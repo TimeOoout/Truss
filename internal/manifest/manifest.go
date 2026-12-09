@@ -1,0 +1,353 @@
+// Package manifest 定义 Truss 插件清单（Manifest）的数据结构，并完成「结构级」校验。
+//
+// 职责边界很重要：
+//
+//   - 本包只看**单个** Manifest，回答「这份清单本身写得对不对」；
+//   - 跨插件的规则（有没有环、依赖的插件是否存在、版本能不能满足）属于图规则，
+//     在 internal/gate 里做，本包不碰。
+//
+// 这样切分的原因是可测试性：结构规则是纯函数，几毫秒就能跑完几百个用例；
+// 图规则需要构造多份清单，单独一层更好写、也更好替换算法。
+//
+// 规格定义见 docs/manifest.md，改动先从那里改起。
+package manifest
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"strings"
+)
+
+// APIVersionV1 是本包唯一支持的清单版本。
+//
+// 用显式版本号而不是省略，是为了将来加字段时不至于让老清单悄悄失效。
+const APIVersionV1 = "truss/v1"
+
+// Mode 是插件运行形态。
+type Mode string
+
+const (
+	// ModeNative 表示插件编译为 WASM，由 wazero 在宿主进程内加载。
+	ModeNative Mode = "native"
+
+	// ModeExternal 表示插件是独立子进程，通过 localhost HTTP 与框架通信。
+	ModeExternal Mode = "external"
+)
+
+// Manifest 是一份完整的插件清单。
+//
+// 顶层刻意分成 **declared** 和 **observed** 两段，因为它们性质不同：
+// declared 是作者的声明，Gate 可以修改（这正是修复对象）；
+// observed 是构建期观测到的事实，Gate 只能读——改了就是伪造证据。
+type Manifest struct {
+	APIVersion string    `json:"apiVersion"`
+	Declared   Declared  `json:"declared"`
+	Observed   *Observed `json:"observed,omitempty"`
+}
+
+// Declared 是插件作者声明的部分，五段式：身份 / 依赖 / 能力 / 工具 / 运行时。
+type Declared struct {
+	Name         string       `json:"name"`
+	Version      string       `json:"version"`
+	Mode         Mode         `json:"mode"`
+	Dependencies Dependencies `json:"dependencies"`
+	Capabilities Capabilities `json:"capabilities"`
+	Tools        []Tool       `json:"tools"`
+	Runtime      Runtime      `json:"runtime"`
+	Metadata     Metadata     `json:"metadata"`
+}
+
+// Dependencies 把依赖分成硬、软两类。
+//
+// 分开不是为了好看：硬依赖缺失会直接导致启动失败，软依赖缺失只是功能降级。
+// 这个区别直接进入修复代价模型——删硬边比删软边贵得多。
+type Dependencies struct {
+	Hard []Dependency `json:"hard"`
+	Soft []Dependency `json:"soft"`
+}
+
+// Dependency 是一条依赖声明，对应依赖图上的一条边。
+type Dependency struct {
+	// Name 是被依赖插件的名字。
+	Name string `json:"name"`
+
+	// VersionRange 只支持两种写法：精确的 "1.2.3"，或下界 ">=1.2.0"。
+	// 刻意不支持 ^ / ~ / 区间——本项目插件规模小，用不上，解析成本却是实打实的。
+	VersionRange string `json:"versionRange"`
+
+	// OnFailure 声明依赖不满足时的行为：abort（中止安装）| degrade（降级运行）| ignore（忽略）。
+	OnFailure string `json:"onFailure"`
+}
+
+// Capabilities 是能力网关鉴权的依据。
+//
+// Provides 是本插件对外提供的能力；Requires 是本插件可以调用的宿主能力。
+// 二者在运行时会被 Bus 检查——没声明就用，直接拒绝。
+type Capabilities struct {
+	Provides []string `json:"provides"`
+	Requires []string `json:"requires"`
+}
+
+// Tool 是插件对外暴露的一个方法，也是「插件即对象」里那个对象的唯一可见接口。
+type Tool struct {
+	Name         string `json:"name"`
+	Description  string `json:"description"`
+
+	// InputSchema / OutputSchema 保留原始 JSON，不解析成具体类型：
+	// 一方面避免把 JSON Schema 的全部表达力压进结构体，
+	// 另一方面原样透传给调用方，schema 不会被中间层改坏。
+	InputSchema  json.RawMessage `json:"inputSchema"`
+	OutputSchema json.RawMessage `json:"outputSchema"`
+
+	// Capabilities 是这个工具用到的能力，必须被 Provides 覆盖（规则 M-008）。
+	Capabilities []string `json:"capabilities"`
+}
+
+// Runtime 描述怎么把插件跑起来。
+type Runtime struct {
+	// Entry 是 native 插件的 wasm 文件相对路径。
+	Entry string `json:"entry,omitempty"`
+
+	// Command 是 external 插件的启动命令。
+	Command string `json:"command,omitempty"`
+
+	Args   []string `json:"args,omitempty"`
+	Health Health   `json:"health"`
+}
+
+// Health 描述健康检查方式。
+type Health struct {
+	// Type 取 call（调用某个工具探活）、tcp（连端口）、none（不做检查）。
+	Type string `json:"type"`
+
+	// Tool 是 Type == call 时要调用的工具名。
+	Tool string `json:"tool,omitempty"`
+
+	// TimeoutMs 是单次检查的超时，0 表示用框架默认值。
+	TimeoutMs int `json:"timeoutMs,omitempty"`
+}
+
+// Metadata 是辅助信息，不参与任何校验决策。
+type Metadata struct {
+	SDKVersion string `json:"sdkVersion,omitempty"`
+	Author     string `json:"author,omitempty"`
+	Homepage   string `json:"homepage,omitempty"`
+}
+
+// Observed 是构建期写入的观测事实，安装期只读。
+//
+// 存在的意义：发现「隐藏依赖」（代码里用了、清单里没声明）和「过度声明」
+// （清单里写了、代码里没用）。这两类偏差只靠静态读清单是看不出来的。
+//
+// External 插件没有构建步骤，这一整段可以为 nil，此时 Gate 会跳过相关规则
+// 并在诊断中标 unverified——诚实地承认「没校验」，而不是假装校验过。
+type Observed struct {
+	// Toolchain 记录构建用的工具链版本，便于复现。
+	Toolchain string `json:"toolchain,omitempty"`
+
+	// PluginRefs 是代码里静态引用到的**插件**名字（通过 SDK 的跨插件调用 API）。
+	PluginRefs []string `json:"pluginRefs,omitempty"`
+
+	// CapabilitiesUsed 是代码里实际用到的宿主能力。
+	CapabilitiesUsed []string `json:"capabilitiesUsed,omitempty"`
+
+	// Imports 是代码里实际 import 的第三方包，用于排查依赖污染。
+	Imports []string `json:"imports,omitempty"`
+
+	// BuiltAt 是构建时间，RFC3339 格式。
+	BuiltAt string `json:"builtAt,omitempty"`
+
+	// Artifact 描述产物，用于校验「清单和二进制是不是一对」。
+	Artifact Artifact `json:"artifact"`
+}
+
+// Artifact 记录产物指纹。
+type Artifact struct {
+	SHA256 string `json:"sha256,omitempty"`
+	Size   int64  `json:"size,omitempty"`
+}
+
+// Severity 是诊断级别。
+type Severity string
+
+const (
+	SeverityError   Severity = "error"   // 必须修，否则拒绝安装
+	SeverityWarning Severity = "warning" // 可以装，但需要提示
+)
+
+// Violation 是一条结构化诊断。
+//
+// 结构化（而不是拼一段字符串）是 Gate 的关键设计：LLM 拿到规则 ID 和定位路径，
+// 能精确地改对应字段；人拿到也能直接定位。这直接支撑「结构化反馈驱动收敛」。
+type Violation struct {
+	RuleID   string   `json:"ruleId"`
+	Severity Severity `json:"severity"`
+	Path     string   `json:"path"`    // JSON 路径，如 declared.tools[0].name
+	Message  string   `json:"message"`
+}
+
+func (v Violation) String() string {
+	return fmt.Sprintf("%s %s at %s: %s", v.Severity, v.RuleID, v.Path, v.Message)
+}
+
+// Parse 解析并做**结构级**校验。
+//
+// 用 DisallowUnknownFields 是刻意的：LLM 生成清单时最常见的错误之一是把字段名
+// 拼错（depedencies / version_range）。宽松解析会让这类错误静默通过，
+// 然后在运行期以更难查的形式爆出来。宁可在这里直接拒绝。
+func Parse(data []byte) (*Manifest, []Violation, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+
+	var m Manifest
+	if err := dec.Decode(&m); err != nil {
+		return nil, nil, fmt.Errorf("解析 manifest: %w", err)
+	}
+
+	// 拒绝尾随内容：一个文件里塞了两份 JSON 是明显的生成错误，
+	// 而 json.Decoder 默认会静默忽略后面的部分。
+	if dec.More() {
+		return nil, nil, fmt.Errorf("解析 manifest: 文件包含多余内容（JSON 之后还有数据）")
+	}
+
+	return &m, m.Validate(), nil
+}
+
+var namePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+
+// Validate 做结构级校验，返回全部违规项（不短路，便于一次性把问题报全）。
+//
+// 规则编号与 docs/manifest.md 的 4.1 节一一对应。
+func (m *Manifest) Validate() []Violation {
+	var out []Violation
+	add := func(id string, path, msg string) {
+		out = append(out, Violation{RuleID: id, Severity: SeverityError, Path: path, Message: msg})
+	}
+
+	// M-001 版本标记
+	if m.APIVersion != APIVersionV1 {
+		add("M-001", "apiVersion", fmt.Sprintf("必须是 %q，实际是 %q", APIVersionV1, m.APIVersion))
+	}
+
+	d := &m.Declared
+
+	// M-002 名字
+	if !namePattern.MatchString(d.Name) {
+		add("M-002", "declared.name", "名字必须非空且只含小写字母、数字、连字符")
+	}
+
+	// M-003 版本号
+	if _, err := ParseVersion(d.Version); err != nil {
+		add("M-003", "declared.version", err.Error())
+	}
+
+	// M-004 模式
+	if d.Mode != ModeNative && d.Mode != ModeExternal {
+		add("M-004", "declared.mode", fmt.Sprintf("必须是 %q 或 %q", ModeNative, ModeExternal))
+	}
+
+	// M-005 模式与运行时匹配
+	switch d.Mode {
+	case ModeNative:
+		if strings.TrimSpace(d.Runtime.Entry) == "" {
+			add("M-005", "declared.runtime.entry", "native 插件必须指定 wasm 入口文件")
+		}
+	case ModeExternal:
+		if strings.TrimSpace(d.Runtime.Command) == "" {
+			add("M-005", "declared.runtime.command", "external 插件必须指定启动命令")
+		}
+	}
+
+	// M-006 工具名唯一
+	seenTool := make(map[string]bool, len(d.Tools))
+	for i, t := range d.Tools {
+		path := fmt.Sprintf("declared.tools[%d].name", i)
+		if t.Name == "" {
+			add("M-006", path, "工具名不能为空")
+			continue
+		}
+		if seenTool[t.Name] {
+			add("M-006", path, fmt.Sprintf("工具名 %q 重复", t.Name))
+		}
+		seenTool[t.Name] = true
+	}
+
+	// M-007 schema 合法性（浅校验：必须是 JSON 对象且带 type 字段）
+	for i, t := range d.Tools {
+		if !looksLikeSchema(t.InputSchema) {
+			add("M-007", fmt.Sprintf("declared.tools[%d].inputSchema", i), "inputSchema 不是合法的 JSON Schema")
+		}
+		if !looksLikeSchema(t.OutputSchema) {
+			add("M-007", fmt.Sprintf("declared.tools[%d].outputSchema", i), "outputSchema 不是合法的 JSON Schema")
+		}
+	}
+
+	// M-008 工具能力必须被 provides 覆盖
+	provides := toSet(d.Capabilities.Provides)
+	for i, t := range d.Tools {
+		for _, c := range t.Capabilities {
+			if !provides[c] {
+				add("M-008", fmt.Sprintf("declared.tools[%d].capabilities", i),
+					fmt.Sprintf("能力 %q 未在 declared.capabilities.provides 中声明", c))
+			}
+		}
+	}
+
+	// M-009 requires 里不能有空串
+	for i, c := range d.Capabilities.Requires {
+		if strings.TrimSpace(c) == "" {
+			add("M-009", fmt.Sprintf("declared.capabilities.requires[%d]", i), "能力名不能为空")
+		}
+	}
+
+	// M-010 依赖不能指向自己；M-011 版本范围语法
+	checkDeps := func(kind string, deps []Dependency) {
+		for i, dep := range deps {
+			path := fmt.Sprintf("declared.dependencies.%s[%d]", kind, i)
+			if dep.Name == d.Name {
+				add("M-010", path+".name", "插件不能依赖自己")
+			}
+			if _, err := ParseRange(dep.VersionRange); err != nil {
+				add("M-011", path+".versionRange", err.Error())
+			}
+			switch dep.OnFailure {
+			case "abort", "degrade", "ignore":
+			default:
+				add("M-011", path+".onFailure",
+					fmt.Sprintf("必须是 abort / degrade / ignore 之一，实际是 %q", dep.OnFailure))
+			}
+		}
+	}
+	checkDeps("hard", d.Dependencies.Hard)
+	checkDeps("soft", d.Dependencies.Soft)
+
+	return out
+}
+
+// toSet 把字符串切片转成集合，用于 O(1) 的包含判断。
+func toSet(xs []string) map[string]bool {
+	s := make(map[string]bool, len(xs))
+	for _, x := range xs {
+		s[x] = true
+	}
+	return s
+}
+
+// looksLikeSchema 做 JSON Schema 的浅校验。
+//
+// 目前只要求「能被解析成对象，且带 type 字段」。完整的 JSON Schema 校验需要引入
+// 第三方库（会增加二进制体积），留到 v2 再评估——v1 阶段「生成物是否合规」的
+// 主要矛盾在依赖声明，不在 schema 的深层结构。
+func looksLikeSchema(raw json.RawMessage) bool {
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return false
+	}
+	var obj map[string]any
+	if err := json.Unmarshal(raw, &obj); err != nil {
+		return false
+	}
+	_, ok := obj["type"]
+	return ok
+}

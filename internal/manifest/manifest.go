@@ -92,8 +92,8 @@ type Capabilities struct {
 
 // Tool 是插件对外暴露的一个方法，也是「插件即对象」里那个对象的唯一可见接口。
 type Tool struct {
-	Name         string `json:"name"`
-	Description  string `json:"description"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
 
 	// InputSchema / OutputSchema 保留原始 JSON，不解析成具体类型：
 	// 一方面避免把 JSON Schema 的全部表达力压进结构体，
@@ -184,7 +184,7 @@ const (
 type Violation struct {
 	RuleID   string   `json:"ruleId"`
 	Severity Severity `json:"severity"`
-	Path     string   `json:"path"`    // JSON 路径，如 declared.tools[0].name
+	Path     string   `json:"path"` // JSON 路径，如 declared.tools[0].name
 	Message  string   `json:"message"`
 }
 

@@ -8,11 +8,11 @@ import (
 	"github.com/TimeOoout/truss/internal/manifest"
 )
 
-// maxCheckBody 限制请求体大小（1 MiB）。
+// maxBody 限制请求体大小（1 MiB）。
 //
-// 一次校验的输入是一批清单，正常只有几十 KB。设上限是为了防止
+// 一次校验/修复的输入是一批清单，正常只有几十 KB。设上限是为了防止
 // 畸形请求把内存吃掉——HTTP 服务暴露给本机界面，但也不该无限信任输入。
-const maxCheckBody = 1 << 20
+const maxBody = 1 << 20
 
 // checkRequest 是 POST /v1/check 的请求体。
 //
@@ -38,7 +38,7 @@ type checkResponse struct {
 // 严格遵守 CONVENTIONS 第 3 条：只做解码、调用、编码，不含任何业务规则。
 func handleCheck(w http.ResponseWriter, r *http.Request) {
 	// 限制读取大小，避免超大请求体。
-	body := http.MaxBytesReader(w, r.Body, maxCheckBody)
+	body := http.MaxBytesReader(w, r.Body, maxBody)
 
 	dec := json.NewDecoder(body)
 

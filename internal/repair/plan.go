@@ -8,6 +8,7 @@
 package repair
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -69,6 +70,27 @@ func (k OpKind) String() string {
 	default:
 		return fmt.Sprintf("unknown(%d)", int(k))
 	}
+}
+
+// MarshalJSON 让修复原语在 API 里以名字出现（"drop-hard"），
+// 而不是枚举数字（0/1/2）。同一个响应，人读起来差别很大。
+func (k OpKind) MarshalJSON() ([]byte, error) {
+	return json.Marshal(k.String())
+}
+
+// UnmarshalJSON 是 MarshalJSON 的逆操作，用于测试与计划回放。
+func (k *OpKind) UnmarshalJSON(b []byte) error {
+	var s string
+	if err := json.Unmarshal(b, &s); err != nil {
+		return err
+	}
+	for _, c := range []OpKind{OpDropHard, OpDropSoft, OpChangeVersion, OpAddEdge, OpAddCapability} {
+		if c.String() == s {
+			*k = c
+			return nil
+		}
+	}
+	return fmt.Errorf("未知的修复原语 %q", s)
 }
 
 // CostModel 是代价表。
@@ -181,12 +203,18 @@ type Plan struct {
 	// Total 是全部操作的代价之和。
 	Total int `json:"total"`
 
-	// Unresolved 是修复后仍然无法消除的违规。
+	// Unresolved 是修复结束后仍然存在的阻塞级违规。
 	//
-	// 保留它而不是丢掉，是为了让调用方能区分两种情况：
-	//   - 「有解，但超预算」：Unresolved 为空，Total > Budget；
-	//   - 「根本修不掉」：Unresolved 非空（例如 JSON Schema 非法、模式不匹配）。
+	// 它只回答「还剩什么没解决」，不回答「为什么没解决」。要区分原因，
+	// 看 BudgetExhausted：为 true 表示是预算不够，否则是客观上修不掉
+	// （例如 JSON Schema 非法、模式与运行时配置不匹配）。
 	Unresolved []string `json:"unresolved,omitempty"`
+
+	// BudgetExhausted 表示循环是因为「再做任何一条操作都会超预算」而停止的。
+	//
+	// 没有这个字段，调用方无法判断「加预算还有救」还是「加多少都没救」，
+	// 而这恰好是 Gate 三元输出要区分的关键信息。
+	BudgetExhausted bool `json:"budgetExhausted,omitempty"`
 }
 
 // Feasible 判断方案是否在预算内且没有遗留问题。

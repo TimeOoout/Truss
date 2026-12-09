@@ -44,6 +44,9 @@ func NewRouter(version string) http.Handler {
 	// 「安装时真正执行的」是同一份逻辑。
 	mux.HandleFunc("POST /v1/check", handleCheck)
 
+	// 带预算的修复：在校验的基础上生成修复计划并返回修好的清单。
+	mux.HandleFunc("POST /v1/repair", handleRepair)
+
 	// 包一层 panic 恢复，保证单个 handler 出错不会打垮整个进程。
 	// 对插件宿主来说这条尤其重要：插件的错误不能传染给框架。
 	return recoverMiddleware(mux)

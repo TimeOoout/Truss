@@ -86,8 +86,8 @@ type Range struct {
 type rangeOp int
 
 const (
-	opExact  rangeOp = iota // "1.2.3"
-	opAtLeast               // ">=1.2.3"
+	opExact   rangeOp = iota // "1.2.3"
+	opAtLeast                // ">=1.2.3"
 )
 
 // ParseRange 解析版本范围。

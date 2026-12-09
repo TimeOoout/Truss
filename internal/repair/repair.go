@@ -68,6 +68,7 @@ func Repair(ms []*manifest.Manifest, cfg Config) (Result, error) {
 	plan := Plan{Budget: cfg.Budget}
 	var ops []Op
 	total := 0
+	budgetExhausted := false
 
 	current := beforeRes.Violations
 	for iter := 0; iter < maxIterations; iter++ {
@@ -96,6 +97,7 @@ func Repair(ms []*manifest.Manifest, cfg Config) (Result, error) {
 		// 超预算就停：这里不再尝试更便宜的候选，因为 pickBest 已经按
 		// 「收益/代价」选过了，更便宜的候选要么收益更低、要么不存在。
 		if cfg.Budget > 0 && total+op.Cost > cfg.Budget {
+			budgetExhausted = true
 			break
 		}
 
@@ -112,8 +114,13 @@ func Repair(ms []*manifest.Manifest, cfg Config) (Result, error) {
 
 	afterRes, _ := gate.Check(cur)
 
+	// 空计划也返回 [] 而不是 null：调用方可以直接遍历，不必判空。
+	if ops == nil {
+		ops = []Op{}
+	}
 	plan.Ops = ops
 	plan.Total = total
+	plan.BudgetExhausted = budgetExhausted
 	plan.Unresolved = violationKeys(blockingViolations(afterRes.Violations))
 
 	return Result{

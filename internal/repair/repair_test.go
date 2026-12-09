@@ -166,8 +166,34 @@ func TestRepairOverBudget(t *testing.T) {
 	if len(res.Plan.Unresolved) == 0 {
 		t.Fatal("应如实报告未解决的违规")
 	}
+	// 关键区分：这次没修完是「钱不够」，不是「修不掉」。
+	if !res.Plan.BudgetExhausted {
+		t.Fatal("因超预算停止时应标记 BudgetExhausted")
+	}
 	if blocking(res.After) == 0 {
 		t.Fatal("没有执行操作，修复后应仍有违规")
+	}
+}
+
+// TestRepairUnfixable 验证「客观修不掉」的情况不标记 BudgetExhausted。
+//
+// 用一份结构非法（名字含空格，违反 M-002）的清单：候选操作里没有任何一条
+// 能修它，于是循环因「无进展」退出，而不是因为钱不够。
+func TestRepairUnfixable(t *testing.T) {
+	a := mk("bad name", "1.0.0", nil)
+
+	res, err := Repair([]*manifest.Manifest{a}, Config{Budget: 100})
+	if err != nil {
+		t.Fatalf("Repair 失败: %v", err)
+	}
+	if res.Plan.BudgetExhausted {
+		t.Fatal("修不掉不等于超预算，不应标记 BudgetExhausted")
+	}
+	if len(res.Plan.Unresolved) == 0 {
+		t.Fatal("应报告未解决的违规")
+	}
+	if res.Plan.Feasible() {
+		t.Fatal("存在未解决违规时不应判为可行")
 	}
 }
 

@@ -5,7 +5,7 @@
 ## 1. 技术栈
 
 - Go 1.27，**CGO_ENABLED=0**（纯 Go，单文件交付）
-- 内嵌 HTTP：Gin（`-tags nomsgpack`），只做入口与路由，不承载业务逻辑
+- 内嵌 HTTP：标准库 `net/http`（ServeMux 方法路由），只做入口与路由，不承载业务逻辑
 - Native 运行时：wazero + Extism PDK（进程内 WASM 沙箱）
 - External 运行时：`os/exec` + localhost HTTP（进程隔离）
 - 托盘：`gogpu/systray`，隔离在 `internal/tray` 单文件适配层之后，可整体替换
@@ -25,7 +25,7 @@ internal/manifest→  仅标准库
 
 1. **调度层不 import WASM 或子进程实现包**，只依赖 `Runtime` 接口。
 2. **`internal/graph` 与 `internal/gate` 不 import 任何网络 / 进程 / WASM 包**，纯数据结构 + 纯算法，`go test` 毫秒级可跑完几百用例。
-3. **Gin 不承载业务逻辑**，handler 只做解码、调用、编码。
+3. **HTTP 层不承载业务逻辑**，handler 只做解码、调用、编码。
 
 违反以上任一条的 PR 直接驳回。
 

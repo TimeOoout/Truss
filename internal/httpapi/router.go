@@ -48,6 +48,11 @@ func NewRouter(version string) http.Handler {
 		v1.GET("/plugins", func(c *gin.Context) {
 			c.JSON(http.StatusOK, gin.H{"plugins": []any{}})
 		})
+
+		// 安装前校验：把一批清单交给 TrussGate，拿回结构化诊断。
+		// 这是「校验」能力的对外出口，安装流程后续会复用同一套规则，
+		// 保证「接口里能查到的」和「安装时真正执行的」是同一份逻辑。
+		v1.POST("/check", handleCheck)
 	}
 
 	return r

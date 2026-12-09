@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="560" viewBox="0 0 920 560">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
+            markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b4252"/>
+    </marker>
+    <marker id="arrowRed" viewBox="0 0 10 10" refX="9" refY="5"
+            markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#bf616a"/>
+    </marker>
+    <style>
+      .box   { fill:#eceff4; stroke:#4c566a; stroke-width:2; rx:8; }
+      .boxhi { fill:#e5e9f0; stroke:#5e81ac; stroke-width:2.5; rx:8; }
+      .lbl   { font: 600 18px "Segoe UI", "Microsoft YaHei", sans-serif; fill:#2e3440; }
+      .sm    { font: 13px "Segoe UI", "Microsoft YaHei", sans-serif; fill:#4c566a; }
+      .ttl   { font: 700 20px "Segoe UI", "Microsoft YaHei", sans-serif; fill:#2e3440; }
+      .band  { stroke:#d8dee9; stroke-width:1; stroke-dasharray:6 6; }
+      .edge  { stroke:#3b4252; stroke-width:2; fill:none; marker-end:url(#arrow); }
+      .edgeR { stroke:#bf616a; stroke-width:2.5; fill:none; marker-end:url(#arrowRed); }
+    </style>
+  </defs>
+
+  <rect width="920" height="560" fill="#ffffff"/>
+
+  <!-- ───────────── 左图：正常依赖，拓扑分层 ───────────── -->
+  <text class="ttl" x="40" y="44">① 健康依赖图：Kahn 分层</text>
+
+  <line class="band" x1="40" y1="120" x2="520" y2="120"/>
+  <line class="band" x1="40" y1="230" x2="520" y2="230"/>
+  <line class="band" x1="40" y1="340" x2="520" y2="340"/>
+
+  <text class="sm" x="48" y="112">第 2 层（最后启动）</text>
+  <text class="sm" x="48" y="222">第 1 层（同层并发）</text>
+  <text class="sm" x="48" y="332">第 0 层（无依赖，最先启动）</text>
+
+  <!-- 节点 -->
+  <rect class="box" x="300" y="78" width="72" height="44"/>
+  <text class="lbl" x="336" y="106" text-anchor="middle">a</text>
+
+  <rect class="box" x="200" y="188" width="72" height="44"/>
+  <text class="lbl" x="236" y="216" text-anchor="middle">b</text>
+
+  <rect class="box" x="400" y="188" width="72" height="44"/>
+  <text class="lbl" x="436" y="216" text-anchor="middle">c</text>
+
+  <rect class="box" x="300" y="298" width="72" height="44"/>
+  <text class="lbl" x="336" y="326" text-anchor="middle">d</text>
+
+  <!-- 边：a→b, a→c, b→d, c→d -->
+  <path class="edge" d="M 315 122 L 250 186"/>
+  <path class="edge" d="M 357 122 L 422 186"/>
+  <path class="edge" d="M 250 232 L 316 296"/>
+  <path class="edge" d="M 422 232 L 356 296"/>
+
+  <text class="sm" x="300" y="400" text-anchor="middle">结果：[[d], [b, c], [a]]</text>
+  <text class="sm" x="300" y="424" text-anchor="middle">同层节点之间无依赖关系，可以并发启动</text>
+
+  <!-- ───────────── 右图：成环，SCC 收缩 ───────────── -->
+  <text class="ttl" x="560" y="44">② 缺陷图：强连通分量 = 环</text>
+
+  <rect x="548" y="60" width="340" height="380" fill="none" stroke="#e5e9f0" stroke-width="2" rx="10"/>
+
+  <rect class="boxhi" x="676" y="96" width="72" height="44"/>
+  <text class="lbl" x="712" y="124" text-anchor="middle">a</text>
+
+  <rect class="boxhi" x="600" y="250" width="72" height="44"/>
+  <text class="lbl" x="636" y="278" text-anchor="middle">b</text>
+
+  <rect class="boxhi" x="752" y="250" width="72" height="44"/>
+  <text class="lbl" x="788" y="278" text-anchor="middle">c</text>
+
+  <!-- a→b -->
+  <path class="edgeR" d="M 690 140 L 646 246"/>
+  <!-- b→c -->
+  <path class="edgeR" d="M 672 272 L 750 272"/>
+  <!-- c→a -->
+  <path class="edgeR" d="M 778 248 L 734 142"/>
+
+  <text class="sm" x="718" y="330" text-anchor="middle">a → b → c → a</text>
+  <text class="sm" x="718" y="356" text-anchor="middle">三点两两可达 → 一个 SCC</text>
+  <text class="sm" x="718" y="380" text-anchor="middle">Layers() 卡住：第 0 层为空</text>
+  <text class="sm" x="718" y="404" text-anchor="middle">→ 报「3 个节点无法分层」</text>
+
+  <!-- ───────────── 底部：数据流 ───────────── -->
+  <text class="ttl" x="40" y="480">③ 数据流</text>
+
+  <rect class="box" x="40" y="498" width="120" height="40"/>
+  <text class="sm" x="100" y="523" text-anchor="middle">[]*Manifest</text>
+
+  <path class="edge" d="M 162 518 L 196 518"/>
+
+  <rect class="box" x="198" y="498" width="110" height="40"/>
+  <text class="sm" x="253" y="523" text-anchor="middle">Build()</text>
+
+  <path class="edge" d="M 310 518 L 344 518"/>
+
+  <rect class="box" x="346" y="486" width="180" height="64"/>
+  <text class="sm" x="436" y="512" text-anchor="middle">Graph</text>
+  <text class="sm" x="436" y="534" text-anchor="middle">nodes / edges / rev / phant</text>
+
+  <path class="edge" d="M 528 512 L 566 500"/>
+  <path class="edge" d="M 528 528 L 566 540"/>
+
+  <rect class="box" x="568" y="476" width="150" height="40"/>
+  <text class="sm" x="643" y="501" text-anchor="middle">Layers() → 调度</text>
+
+  <rect class="box" x="568" y="524" width="150" height="40"/>
+  <text class="sm" x="643" y="549" text-anchor="middle">Cycles() → 校验</text>
+</svg>

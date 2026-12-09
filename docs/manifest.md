@@ -17,7 +17,7 @@ manifest.json      （本文定义的清单）
 | 段 | 谁写 | Gate 能否修改 | 语义 |
 |---|---|---|---|
 | `declared` | 插件作者（人或 LLM） | **能**（这就是修复对象） | 插件声称自己是什么、需要什么 |
-| `observed` | 构建工具（`truss build`） | **不能**（只读证据） | 构建时实际观测到的事实 |
+| `observed` | 构建工具（`truss build`） | **不能**（只读证据） | 构建时实际观测到的事实（构造方式见 §7） |
 
 `observed` 可以缺省（例如 external 插件没有构建步骤），此时 Gate 只能做声明侧校验，
 并在诊断中标 `unverified`。
@@ -163,3 +163,101 @@ Gate 的图编辑修复需要给每种操作定价。v1 的次序（从贵到便
 只要目标存在，代价接近于零。
 
 这个次序是贪心策略的核心输入，也是论文里「为什么这个问题有结构可利用」的论据。
+
+## 7. `observed` 段的构造
+
+`observed` 不是作者写的，是**构建工具从源码里扫出来的**。它承担一个不可替代的职责：
+发现「代码实际做了什么」与「清单声称做了什么」之间的偏差。
+
+### 7.1 为什么必须由构建期产生
+
+如果在安装期才去分析，会遇到两个问题：
+
+1. WASM 产物里只剩被链接进去的代码，符号已被裁剪，反查「调用了哪个插件」不可靠；
+2. External 插件是任意语言的二进制，根本没法分析。
+
+所以要在**还有源码、且工具链可控**的时候记录下来，作为事实固化进清单。
+
+### 7.2 三个字段的来源
+
+| 字段 | 来源 | 用途 |
+|---|---|---|
+| `pluginRefs` | AST 扫描：`truss.Call(<插件名>, ...)` 的第一个参数 | G-004 欠声明 / G-005 过度声明 |
+| `capabilitiesUsed` | AST 扫描：`truss.FS()` / `truss.Net()` 等入口，查「API → 能力名」映射表 | G-006 能力越权 |
+| `imports` | `go list -deps` 的第三方包集合 | 排查依赖污染（v1 只记录，不参与判定） |
+| `toolchain` | `go version` | 实验可复现性 |
+| `builtAt` | 构建时间（RFC3339） | 实验可复现性 |
+| `artifact` | 产物的 sha256 与字节数 | 校验「清单与二进制是一对」 |
+
+### 7.3 扫描算法
+
+接口约定写在 SDK 里，扫描器只认这几个形状：
+
+```go
+// 跨插件调用：第一个参数必须是字符串字面量
+raw, err := truss.Call("storage-core", "Read", req)
+
+// 宿主能力：按入口函数映射到能力名
+f, err := truss.FS().Open(path)      // → fs.read
+resp, err := truss.Net().Get(url)    // → net.out
+```
+
+扫描骨架（`truss build` 的一部分）：
+
+```
+for each .go 文件:
+    ast.Inspect:
+        若节点是 CallExpr 且被调函数属于 truss 包:
+            若第一个参数是 BasicLit(STRING) → refs += 去引号后的值
+            否则 → 跳过，并记录一条 warning「动态插件名无法静态确定」
+        若节点是 truss.FS / truss.Net / truss.Bus 等方法调用:
+            查映射表 → capabilitiesUsed += 能力名
+```
+
+### 7.4 已知限制
+
+**只认字面量。** 下面这种写法扫不出来：
+
+```go
+target := pickFromConfig()          // 插件名来自配置
+truss.Call(target, "Read", req)     // AST 看不到具体值
+```
+
+后果是 `pluginRefs` 里缺这一项，于是 `declared - refs` 会把它误判成「过度声明」。
+**这正是 G-005 只给 warning、不给 error 的原因**：静态分析有漏检，把漏检当错误会误伤合法插件。
+
+同理，`capabilitiesUsed` 也只看得到通过 SDK 入口直接调用的能力；绕过 SDK 直接 `os.Open` 的代码扫不出来——但那种代码本来也过不了 WASI 编译（WASI 没有 `os` 包），所以实际影响有限。
+
+### 7.5 External 插件：没有 observed
+
+External 插件是任意语言的独立进程，没有 Go 源码可扫，也没有构建步骤。它的 `observed` 只能是 `null`。
+
+此时 Gate 跳过 G-004 / G-005 / G-006，并把结果标为：
+
+```json
+{"ok": true, "unverified": true, "violations": []}
+```
+
+**如实标注「这几条查不了」，好过假装查过。** 覆盖 External 的观测需要安装期试跑记录，属于 v2 的范畴。
+
+### 7.6 手工构造（实验阶段可用）
+
+扫描器属于第三阶段（SDK 与 `truss build`）的工作。在那之前，实验样本里的
+`observed` 可以**手工构造**——这不影响论文结论，因为论文研究的是「已知偏差时，
+Gate 能否检出并修复」，而不是「扫描器有多准」。
+
+最小示例：
+
+```json
+{
+  "observed": {
+    "toolchain": "go1.27.5",
+    "pluginRefs": ["storage-core"],
+    "capabilitiesUsed": ["fs.read"],
+    "imports": ["fmt", "strings"],
+    "builtAt": "2026-12-09T22:00:00+08:00",
+    "artifact": {"sha256": "0000…", "size": 831712}
+  }
+}
+```
+

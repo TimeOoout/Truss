@@ -5,13 +5,28 @@
 package main
 
 import (
+	"context"
+	"flag"
 	"fmt"
-	"runtime"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/TimeOoout/truss/internal/app"
 )
 
 // version 由构建时通过 -ldflags "-X main.version=..." 注入。
 var version = "dev"
 
 func main() {
-	fmt.Printf("truss %s (%s/%s, %s)\n", version, runtime.GOOS, runtime.GOARCH, runtime.Version())
+	addr := flag.String("addr", "127.0.0.1:8420", "HTTP 监听地址")
+	flag.Parse()
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if err := app.Run(ctx, app.Config{Addr: *addr, Version: version}); err != nil {
+		fmt.Fprintln(os.Stderr, "truss:", err)
+		os.Exit(1)
+	}
 }

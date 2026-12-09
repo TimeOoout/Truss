@@ -169,7 +169,7 @@ TrussGate 返回结构化诊断信号（规则 ID、严重级别、定位路径�
 
 | 层 | 选型 | 说明 |
 |---|---|---|
-| 后台进程 | 纯 Go，无 Wails | 体积目标 5–8 MB，上限 15 MB，`go build` 一条命令 |
+| 后台进程 | 纯 Go，无 Wails | 体积目标 10 MB 以内，上限 15 MB，`go build` 一条命令 |
 | 托盘控制 | `gogpu/systray`（纯 Go，零 CGO） | 状态查看、暂停/恢复、退出 |
 | 内部 HTTP | Gin（`-tags nomsgpack` 构建） | 只做入口和路由，薄层 |
 | Native 运行时 | wazero + Extism PDK | 进程内 WASM 沙箱 |
@@ -177,6 +177,8 @@ TrussGate 返回结构化诊断信号（规则 ID、严重级别、定位路径�
 | 依赖图 | 纯 Go（Kahn + Tarjan + 贪心修复） | 可独立单元测试 |
 | 演示前端 | 原生 HTML/JS 单页，Gin 托管，`-tags demo` | 不依赖前端框架，离线可用 |
 | UI（未来） | Wails v3，`server` 构建标签隔离 | 当前不引入 |
+
+体积口径以发布构建（`-trimpath -ldflags "-s -w"`）后的可执行文件为准。实测基线：仅标准库 HTTP 服务的空壳为 6.5 MB，引入 Gin 后 8.3 MB；据此把目标定在 10 MB 以内、上限 15 MB——5–8 MB 的目标在 Go + HTTP 栈下不可达，尽早修正以免中期被追问。
 
 ### 5.2 模块隔离纪律
 

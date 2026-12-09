@@ -178,7 +178,7 @@ BODY = {
      ("将经典的带预算图编辑修复问题应用于“插件依赖图”这一特定异构场景（区分硬依赖与软依赖、识别幻影节点），"
       "结合贪心与局部搜索，输出工程可用的近优修复计划。", False)],
 29: [("架构创新（轻量运行与并发调度）：", True),
-     ("不依赖 WebView，主进程以纯 Go 实现，框架体积目标 5–8 MB、上限 15 MB；"
+     ("不依赖 WebView，主进程以纯 Go 实现，框架体积控制在 10 MB 以内、上限 15 MB；"
       "双模式运行时统一在同一抽象接口之下，兼顾性能与隔离。", False)],
 30: [("(4.2) 项目特色", True)],
 31: [("面向未来的工作流范式：", True),
@@ -307,7 +307,7 @@ for t in d.tables:
                     changed += 1
 print("SIGN date replaced:", changed)
 
-STAGING = r"E:\TimeOoout\.Projects\Truss\.tools\申报书_待替换.docx"
+STAGING = r"E:\TimeOoout\.Projects\Truss\scripts\申报书_待替换.docx"
 
 saved = DST
 try:

@@ -1,0 +1,431 @@
+package repair
+
+import (
+	"fmt"
+	"sort"
+
+	"github.com/TimeOoout/truss/internal/gate"
+	"github.com/TimeOoout/truss/internal/graph"
+	"github.com/TimeOoout/truss/internal/manifest"
+)
+
+// maxIterations 是贪心循环的硬上限，防止任何意外情况下死循环。
+//
+// 取值依据：每次迭代至少消除一条违规，而违规数不会超过「插件数 × 依赖数」，
+// 乘以 4 已经足够宽松。设上限本身比「相信不会出 bug」更可靠。
+const maxIterations = 400
+
+// Config 是修复的输入配置。
+type Config struct {
+	// Budget 是允许的最大总代价。0 表示不限制（仅用于实验对照）。
+	Budget int
+
+	// Cost 是代价表，零值表示使用 DefaultCost。
+	Cost CostModel
+}
+
+// Result 是一次修复的完整结果。
+type Result struct {
+	// Plan 是修复计划（可能为空，表示原本就合规）。
+	Plan Plan `json:"plan"`
+
+	// Manifests 是修复后的清单，与输入顺序一致。
+	//
+	// 返回新切片而不是原地修改：调用方通常需要保留原始清单做对照
+	// （论文实验要比较修复前后，原地改会把「修复前」弄丢）。
+	Manifests []*manifest.Manifest `json:"-"`
+
+	// Before / After 是修复前后各自的校验结果，便于计算可修复率。
+	Before []manifest.Violation `json:"beforeViolations"`
+	After  []manifest.Violation `json:"afterViolations"`
+}
+
+// Repair 对一组插件执行带预算的贪心修复。
+//
+// 算法（两阶段中的第一阶段）：
+//
+//	loop:
+//	  1. 找出当前所有阻塞级违规
+//	  2. 针对每条违规生成候选操作（删边 / 加边 / 改版本 / 加能力）
+//	  3. 对每个候选试算：应用后能消除几条违规，算「单位代价收益」
+//	  4. 选收益最高的一条真正应用
+//	  5. 直到无违规、无候选、无进展或超预算
+//
+// 「试算」而不是「估算」是这里最重要的实现选择：图的违规之间会互相影响
+// （删掉一条边可能同时解开一个环并消除一条幻影），估算很容易高估收益。
+// 插件图规模是几十个节点，试算的代价完全可以接受。
+func Repair(ms []*manifest.Manifest, cfg Config) (Result, error) {
+	if cfg.Cost == (CostModel{}) {
+		cfg.Cost = DefaultCost
+	}
+
+	cur := cloneForEdit(ms)
+	beforeRes, err := gate.Check(cur)
+	if err != nil {
+		return Result{}, fmt.Errorf("repair: 初始校验失败: %w", err)
+	}
+
+	plan := Plan{Budget: cfg.Budget}
+	var ops []Op
+	total := 0
+
+	current := beforeRes.Violations
+	for iter := 0; iter < maxIterations; iter++ {
+		blocking := blockingViolations(current)
+		if len(blocking) == 0 {
+			break
+		}
+
+		cands := candidates(cur, cfg.Cost)
+		if len(cands) == 0 {
+			break
+		}
+
+		best, bestGain, ok := pickBest(cur, cands, blocking, cfg)
+		if !ok || bestGain <= 0 {
+			// 没有任何候选能真正减少违规：继续下去只会空转。
+			break
+		}
+
+		// pickBest 只负责挑，不负责标价——代价要在这里写回操作本身。
+		// 少了这一步，plan.Total 会永远为 0，预算判定也随之失灵
+		// （早期版本正是在这里出过 bug，被 TestRepairOverBudget 抓住）。
+		op := best
+		op.Cost = cfg.Cost.Cost(op.Kind)
+
+		// 超预算就停：这里不再尝试更便宜的候选，因为 pickBest 已经按
+		// 「收益/代价」选过了，更便宜的候选要么收益更低、要么不存在。
+		if cfg.Budget > 0 && total+op.Cost > cfg.Budget {
+			break
+		}
+
+		applyOp(cur, op)
+		total += op.Cost
+		ops = append(ops, op)
+
+		nextRes, err := gate.Check(cur)
+		if err != nil {
+			return Result{}, fmt.Errorf("repair: 应用 %s 后校验失败: %w", op.String(), err)
+		}
+		current = nextRes.Violations
+	}
+
+	afterRes, _ := gate.Check(cur)
+
+	plan.Ops = ops
+	plan.Total = total
+	plan.Unresolved = violationKeys(blockingViolations(afterRes.Violations))
+
+	return Result{
+		Plan:      plan,
+		Manifests: cur,
+		Before:    beforeRes.Violations,
+		After:     afterRes.Violations,
+	}, nil
+}
+
+// pickBest 试算每个候选，返回收益/代价最高的一条。
+//
+// 返回的 gain 是「应用后减少的阻塞级违规数」，用于判断是否还有进展。
+func pickBest(ms []*manifest.Manifest, cands []Op, before []manifest.Violation, cfg Config) (Op, int, bool) {
+	beforeCount := len(before)
+	bestGain := 0
+	bestScore := 0.0
+	var best Op
+	found := false
+
+	for _, op := range cands {
+		trial := cloneForEdit(ms)
+		applyOp(trial, op)
+
+		res, err := gate.Check(trial)
+		if err != nil {
+			continue
+		}
+		after := len(blockingViolations(res.Violations))
+		gain := beforeCount - after
+		if gain <= 0 {
+			continue
+		}
+
+		cost := cfg.Cost.Cost(op.Kind)
+		if cost <= 0 {
+			cost = 1
+		}
+		score := float64(gain) / float64(cost)
+
+		// 并列时用固定规则打破：代价低者优先，再按 Key 字典序。
+		// 没有这条规则，同样的输入可能产出不同的计划，测试和论文实验都不可复现。
+		if !found || score > bestScore ||
+			(score == bestScore && cost < cfg.Cost.Cost(best.Kind)) ||
+			(score == bestScore && cost == cfg.Cost.Cost(best.Kind) && op.Key() < best.Key()) {
+			best, bestGain, bestScore, found = op, gain, score, true
+		}
+	}
+	return best, bestGain, found
+}
+
+// candidates 从当前状态生成全部候选操作。
+//
+// 候选直接来自「图的结构」而不是「违规消息文本」：解析消息字符串既脆弱
+// 又会把 repair 和 gate 的输出格式绑死。
+func candidates(ms []*manifest.Manifest, cost CostModel) []Op {
+	var out []Op
+
+	g, err := graph.Build(ms)
+	if err != nil {
+		return out
+	}
+
+	// 已安装插件的版本索引：加边和改版本都要用到。
+	versions := indexVersions(ms)
+
+	// ① 幻影 / 版本不匹配（G-002 / G-003）
+	for _, ph := range g.Phantoms() {
+		kind := OpDropHard
+		if ph.Kind == graph.Soft {
+			kind = OpDropSoft
+		}
+		out = append(out, Op{Kind: kind, Plugin: ph.From, Target: ph.Name, From: ph.Range})
+
+		// 插件存在只是版本不对时，还可以把版本声明改到某个已装版本上。
+		if ph.NameExists {
+			if v, ok := highestVersion(versions[ph.Name]); ok {
+				out = append(out, Op{
+					Kind: OpChangeVersion, Plugin: ph.From, Target: ph.Name,
+					From: ph.Range, To: v.String(),
+				})
+			}
+		}
+	}
+
+	// ② 环（G-001）：环上任取一条边删掉都能破环。
+	// 一条边只生成一次候选（同一个环里多条边，交给 pickBest 去比代价与收益）。
+	for _, cyc := range g.Cycles() {
+		for i := 0; i < len(cyc); i++ {
+			from := cyc[i]
+			to := cyc[(i+1)%len(cyc)]
+			kind := OpDropHard
+			if isSoftEdge(g, from, to) {
+				kind = OpDropSoft
+			}
+			out = append(out, Op{Kind: kind, Plugin: from, Target: nodeName(to)})
+		}
+	}
+
+	// ③ 欠声明（G-004）与能力越权（G-006）：需要 observed 才可见。
+	for _, m := range ms {
+		if m.Observed == nil {
+			continue
+		}
+		id := nodeIDOf(m)
+
+		declared := declaredNames(m)
+		for _, ref := range m.Observed.PluginRefs {
+			if ref == m.Declared.Name || declared[ref] {
+				continue
+			}
+			v, ok := highestVersion(versions[ref])
+			if !ok {
+				// 引用的插件根本没安装：加边会制造新的幻影，所以不给这个候选。
+				continue
+			}
+			out = append(out, Op{
+				Kind: OpAddEdge, Plugin: id, Target: ref, To: v.String(),
+			})
+		}
+
+		allowed := declaredCapabilities(m)
+		for _, c := range m.Observed.CapabilitiesUsed {
+			if allowed[c] {
+				continue
+			}
+			out = append(out, Op{Kind: OpAddCapability, Plugin: id, Target: c})
+		}
+	}
+
+	return dedupOps(out)
+}
+
+// applyOp 把一条操作作用到清单上（原地修改）。
+func applyOp(ms []*manifest.Manifest, op Op) {
+	m := findByID(ms, op.Plugin)
+	if m == nil {
+		return
+	}
+
+	switch op.Kind {
+	case OpDropHard:
+		m.Declared.Dependencies.Hard = dropDep(m.Declared.Dependencies.Hard, op.Target)
+	case OpDropSoft:
+		m.Declared.Dependencies.Soft = dropDep(m.Declared.Dependencies.Soft, op.Target)
+	case OpChangeVersion:
+		if !changeRange(m.Declared.Dependencies.Hard, op.Target, op.To) {
+			changeRange(m.Declared.Dependencies.Soft, op.Target, op.To)
+		}
+	case OpAddEdge:
+		m.Declared.Dependencies.Hard = append(m.Declared.Dependencies.Hard, manifest.Dependency{
+			Name:         op.Target,
+			VersionRange: op.To,
+			OnFailure:    "abort",
+		})
+	case OpAddCapability:
+		m.Declared.Capabilities.Requires = append(m.Declared.Capabilities.Requires, op.Target)
+	}
+}
+
+func dropDep(deps []manifest.Dependency, name string) []manifest.Dependency {
+	out := deps[:0]
+	for _, d := range deps {
+		if d.Name == name {
+			continue
+		}
+		out = append(out, d)
+	}
+	return out
+}
+
+func changeRange(deps []manifest.Dependency, name, to string) bool {
+	for i := range deps {
+		if deps[i].Name == name {
+			deps[i].VersionRange = to
+			return true
+		}
+	}
+	return false
+}
+
+// blockingViolations 只保留 error 级违规。
+//
+// 修复的目标是「能装上」，warning（过度声明）不阻塞安装，不进入修复循环。
+// 若以后要连 warning 一起修，加一个 Config 开关即可，不必改算法。
+func blockingViolations(vs []manifest.Violation) []manifest.Violation {
+	out := make([]manifest.Violation, 0, len(vs))
+	for _, v := range vs {
+		if v.Severity == manifest.SeverityError {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// cloneForEdit 做一次「足够深」的拷贝。
+//
+// 只深拷贝会被修改的切片（依赖、能力），其余字段（Tools、Observed）是只读的，
+// 共享即可。比整体 JSON 往返快一个数量级，而修复循环里要拷贝成千上万次。
+func cloneForEdit(ms []*manifest.Manifest) []*manifest.Manifest {
+	out := make([]*manifest.Manifest, len(ms))
+	for i, m := range ms {
+		c := *m
+		c.Declared.Dependencies.Hard = append([]manifest.Dependency(nil), m.Declared.Dependencies.Hard...)
+		c.Declared.Dependencies.Soft = append([]manifest.Dependency(nil), m.Declared.Dependencies.Soft...)
+		c.Declared.Capabilities.Provides = append([]string(nil), m.Declared.Capabilities.Provides...)
+		c.Declared.Capabilities.Requires = append([]string(nil), m.Declared.Capabilities.Requires...)
+		out[i] = &c
+	}
+	return out
+}
+
+func findByID(ms []*manifest.Manifest, id string) *manifest.Manifest {
+	for _, m := range ms {
+		if nodeIDOf(m) == id {
+			return m
+		}
+	}
+	return nil
+}
+
+func nodeIDOf(m *manifest.Manifest) string {
+	return m.Declared.Name + "@" + m.Declared.Version
+}
+
+// nodeName 从 "a@1.0.0" 取出插件名。
+func nodeName(id string) string {
+	for i := len(id) - 1; i >= 0; i-- {
+		if id[i] == '@' {
+			return id[:i]
+		}
+	}
+	return id
+}
+
+func indexVersions(ms []*manifest.Manifest) map[string][]manifest.Version {
+	out := make(map[string][]manifest.Version, len(ms))
+	for _, m := range ms {
+		v, err := manifest.ParseVersion(m.Declared.Version)
+		if err != nil {
+			continue
+		}
+		out[m.Declared.Name] = append(out[m.Declared.Name], v)
+	}
+	return out
+}
+
+func highestVersion(vs []manifest.Version) (manifest.Version, bool) {
+	if len(vs) == 0 {
+		return manifest.Version{}, false
+	}
+	best := vs[0]
+	for _, v := range vs[1:] {
+		if v.Compare(best) > 0 {
+			best = v
+		}
+	}
+	return best, true
+}
+
+func declaredNames(m *manifest.Manifest) map[string]bool {
+	out := make(map[string]bool, len(m.Declared.Dependencies.Hard)+len(m.Declared.Dependencies.Soft))
+	for _, d := range m.Declared.Dependencies.Hard {
+		out[d.Name] = true
+	}
+	for _, d := range m.Declared.Dependencies.Soft {
+		out[d.Name] = true
+	}
+	return out
+}
+
+func declaredCapabilities(m *manifest.Manifest) map[string]bool {
+	out := make(map[string]bool, len(m.Declared.Capabilities.Provides)+len(m.Declared.Capabilities.Requires))
+	for _, c := range m.Declared.Capabilities.Provides {
+		out[c] = true
+	}
+	for _, c := range m.Declared.Capabilities.Requires {
+		out[c] = true
+	}
+	return out
+}
+
+func isSoftEdge(g *graph.Graph, from, to string) bool {
+	for _, e := range g.Edges() {
+		if e.From == from && e.To == to {
+			return e.Kind == graph.Soft
+		}
+	}
+	return false
+}
+
+func dedupOps(ops []Op) []Op {
+	seen := make(map[string]bool, len(ops))
+	out := make([]Op, 0, len(ops))
+	for _, op := range ops {
+		k := op.Key()
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, op)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Key() < out[j].Key() })
+	return out
+}
+
+// violationKeys 把违规压成可读的短字符串，用于 Plan.Unresolved。
+func violationKeys(vs []manifest.Violation) []string {
+	out := make([]string, 0, len(vs))
+	for _, v := range vs {
+		out = append(out, v.RuleID+" "+v.Message)
+	}
+	sort.Strings(out)
+	return out
+}

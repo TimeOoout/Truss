@@ -6,10 +6,15 @@ $root = Split-Path -Parent $PSCommandPath
 $env:GOROOT     = "$root\.goSDK\go1.27.5"
 $env:PATH       = "$env:GOROOT\bin;$env:PATH"
 $env:GOCACHE    = "$root\.cache\go-build"
+$env:GOTMPDIR   = "$root\.cache\tmp"
 $env:GOPATH     = "$root\.cache\gopath"
-$env:GOMODCACHE = "$env:GOPATH\pkg\mod"
+$env:GOMODCACHE = "$root\.cache\gopath\pkg\mod"
+$env:GOENV      = "$root\.cache\go.env"
 $env:GOPROXY    = "https://goproxy.cn,direct"
 $env:GOSUMDB    = "sum.golang.google.cn"
+$env:GOFLAGS    = "-tags=nomsgpack -modcacherw"
 $env:CGO_ENABLED = "0"
 
 Write-Host "Go ready: $((& go version))" -ForegroundColor Green
+Write-Host "GOCACHE=$env:GOCACHE" -ForegroundColor DarkGray
+Write-Host "GOTMPDIR=$env:GOTMPDIR" -ForegroundColor DarkGray

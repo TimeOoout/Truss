@@ -1,6 +1,11 @@
-// Package app 负责组装各组件、管理进程生命周期。
+// Package app 是组装点（composition root），负责把各子系统拼起来并管理进程生命周期。
 //
-// 它知道所有子系统的存在，但子系统的实现包不应该反过来 import 它。
+// 依赖方向是单向的：
+//
+//	cmd/truss → app → {httpapi, gate, scheduler, bus, runtime}
+//
+// 任何子系统都不应该反过来 import app。这条规则保证了 app 可以随时重写
+// 组装逻辑，而不会牵连底层实现。
 package app
 
 import (
@@ -15,43 +20,80 @@ import (
 	"github.com/TimeOoout/truss/internal/httpapi"
 )
 
-// Config 是进程级配置，后续从文件或环境变量解析。
+// Config 是进程级配置。
+//
+// 现在只有两个字段，后续会扩展为从配置文件/环境变量解析。
+// 把它做成结构体而不是一堆函数参数，是为了加字段时不破坏调用方。
 type Config struct {
-	Addr    string // HTTP 监听地址
-	Version string // 构建时注入的版本号
+	// Addr 是 HTTP 监听地址，例如 "127.0.0.1:8420"。
+	Addr string
+
+	// Version 是构建时注入的版本号，仅用于日志和 /healthz 返回。
+	Version string
 }
 
-// Run 启动框架并阻塞直到 ctx 被取消。
+// Run 启动框架，阻塞直到 ctx 被取消或发生不可恢复的错误。
+//
+// 返回 nil 表示正常退出（收到了取消信号）；返回 error 表示启动失败
+// 或运行期出现致命错误。
 func Run(ctx context.Context, cfg Config) error {
-	srv := &http.Server{
-		Handler:           httpapi.NewRouter(cfg.Version),
-		ReadHeaderTimeout: 5 * time.Second,
-	}
-
+	// 先手动 Listen 再交给 Server.Serve，而不是直接用 ListenAndServe。
+	// 原因：端口被占用这类错误应该在这里同步返回（属于启动失败），
+	// 而不是等到 goroutine 里才暴露——否则调用方拿到的是一个已经"启动成功"
+	// 但实际没在监听的进程。
 	ln, err := net.Listen("tcp", cfg.Addr)
 	if err != nil {
 		return fmt.Errorf("listen %s: %w", cfg.Addr, err)
 	}
+
+	srv := &http.Server{
+		Handler: newHandler(cfg.Version),
+
+		// 防慢速攻击（Slowloris）：客户端只发一半请求头就挂着不动，
+		// 不设超时会让连接永久占用 goroutine。
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
 	slog.Info("truss started", "addr", ln.Addr().String(), "version", cfg.Version)
 
+	// Serve 会一直阻塞，所以放到 goroutine 里。
+	// 缓冲为 1 是必要的：即使主流程已经因 ctx 取消而返回，
+	// 这个 goroutine 也不会因为没人接收而永久阻塞（goroutine 泄漏）。
 	serveErr := make(chan error, 1)
 	go func() {
+		// Serve 在正常 Shutdown 时会返回 http.ErrServerClosed，
+		// 那是预期行为，不是错误，必须过滤掉。
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			serveErr <- err
 		}
 	}()
 
+	// 两条退出路径：服务自己挂了，或者外部要求停止。
+	// 用 select 同时等这两件事，谁先来就走谁。
 	select {
 	case err := <-serveErr:
 		return fmt.Errorf("serve: %w", err)
 	case <-ctx.Done():
 	}
 
+	// 优雅关闭：给正在处理的请求留时间处理完。
+	// 用独立的 context（Background）而不是原来的 ctx——
+	// 因为原 ctx 此时已经取消了，拿它做超时会立刻 expire。
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		return fmt.Errorf("shutdown: %w", err)
 	}
+
 	slog.Info("truss stopped")
 	return nil
+}
+
+// newHandler 构造整个 HTTP 处理链。
+//
+// 单独抽成一个函数，是为了以后加中间件（访问日志、鉴权、panic 恢复）
+// 时有唯一的落点，而不是散落在 Run 里。
+func newHandler(version string) http.Handler {
+	return httpapi.NewRouter(version)
 }

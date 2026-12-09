@@ -1,7 +1,10 @@
-// Command truss 是 Truss 桌面微内核框架的入口。
+// Command truss 是 Truss 桌面微内核框架的唯一入口。
 //
-// 设计约束见 CONVENTIONS.md：核心只保留入口、调度、通信与生命周期管理，
-// 业务能力全部外置为插件。
+// 这个文件刻意保持极薄：只做三件事——解析命令行参数、接管系统信号、
+// 把控制权交给 internal/app。所有依赖的组装都发生在 app 里，不在 main。
+//
+// 这样做的原因：main 一旦开始 new 各种对象，就会变成整个项目最大的耦合点，
+// 后面加一个子系统就要改一次 main。保持它是"壳"，加多少功能都不用动它。
 package main
 
 import (
@@ -15,18 +18,38 @@ import (
 	"github.com/TimeOoout/truss/internal/app"
 )
 
-// version 由构建时通过 -ldflags "-X main.version=..." 注入。
+// version 是构建时注入的版本号，默认 dev。
+//
+// 正式构建时通过链接器写入：
+//
+//	go build -ldflags "-X main.version=0.1.0"
+//
+// 注入而不是从文件读取，是为了让单个 exe 自带版本信息，
+// 不依赖任何外部资源文件。
 var version = "dev"
 
 func main() {
+	// 监听地址做成参数而不是写死，理由是：
+	//   - 端口冲突时不用改代码重编译（这对答辩演示很重要）；
+	//   - 以后可以支持多实例同时运行、各自监听不同端口。
 	addr := flag.String("addr", "127.0.0.1:8420", "HTTP 监听地址")
+
+	// 注意默认值绑的是 127.0.0.1 而不是 0.0.0.0：
+	// 这是本地软件，只应被本机访问，不该暴露到局域网。
 	flag.Parse()
 
+	// 用 context 传播取消信号，而不是在 app 内部各自监听 os.Signal。
+	// 好处是所有子系统共享同一个 ctx，Ctrl+C 时能统一、有序地退出。
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	if err := app.Run(ctx, app.Config{Addr: *addr, Version: version}); err != nil {
+		// 错误统一打到 stderr，并以非 0 退出码结束，
+		// 方便脚本/服务管理器判断进程是否正常退出。
 		fmt.Fprintln(os.Stderr, "truss:", err)
 		os.Exit(1)
 	}
+
+	// 正常退出（ctx 被取消）时什么都不用做：
+	// 清理工作已经由 app.Run 在返回前完成。
 }

@@ -1,0 +1,238 @@
+// Package gate 是 TrussGate 的校验层：对一组插件执行结构规则与图规则，
+// 产出结构化的违规清单。
+//
+// 本包目前只做**判定**，不做修复。修复（Truss Repair）是独立的一层，
+// 因为它需要代价模型和搜索算法，混在一起会让这里的每个测试都变慢。
+//
+// 规则编号与 docs/manifest.md 第 4 节一一对应：
+//
+//	M-xxx  结构规则，看单个清单   → 委托 manifest.Validate 完成
+//	G-xxx  图规则，看整体依赖图   → 本包实现
+//
+// 设计上最重要的一个决定：**输出是结构化的 Violation 切片，而不是一串错误字符串**。
+// 因为下游有两类使用者：
+//   - 人：需要知道哪条规则、哪个字段错了；
+//   - LLM：需要拿到规则 ID 和路径，才能精确地改对应字段，而不是重写整份清单。
+// 这也是「结构化反馈驱动收敛」这个辅助创新点的技术基础。
+package gate
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/TimeOoout/truss/internal/graph"
+	"github.com/TimeOoout/truss/internal/manifest"
+)
+
+// 图规则编号。定义成常量而不是散落的字符串字面量，是为了让测试和下游
+// 都能引用同一个来源，改名字时不会漏改。
+const (
+	RuleCycle        = "G-001" // 依赖图存在环
+	RulePhantom      = "G-002" // 依赖指向不存在的插件
+	RuleVersionMiss  = "G-003" // 插件存在但版本范围不满足
+	RuleUnderDeclare = "G-004" // 代码里用了、清单里没声明（隐藏依赖）
+	RuleOverDeclare  = "G-005" // 清单里声明了、代码里没用（过度声明）
+	RuleCapability   = "G-006" // 代码用到的能力没有声明
+)
+
+// Result 是一次校验的完整结果。
+type Result struct {
+	// Violations 是全部违规项，按规则编号、路径排序，保证输出稳定。
+	Violations []manifest.Violation `json:"violations"`
+
+	// Unverified 表示有插件缺少 observed 段，导致 G-004/G-005/G-006 无法执行。
+	//
+	// 不把这种情况当作违规：external 插件没有构建步骤，天然没有观测数据。
+	// 但必须如实标注「这几条我没法校验」，而不是假装通过。
+	Unverified bool `json:"unverified"`
+}
+
+// Blocking 返回是否存在必须修复才能安装的问题（error 级）。
+func (r Result) Blocking() bool {
+	for _, v := range r.Violations {
+		if v.Severity == manifest.SeverityError {
+			return true
+		}
+	}
+	return false
+}
+
+// Rules 返回命中的规则编号（去重、排序），便于快速断言与日志输出。
+func (r Result) Rules() []string {
+	seen := make(map[string]bool, len(r.Violations))
+	var out []string
+	for _, v := range r.Violations {
+		if seen[v.RuleID] {
+			continue
+		}
+		seen[v.RuleID] = true
+		out = append(out, v.RuleID)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Check 对一组插件执行完整校验（结构规则 + 图规则）。
+//
+// 集合的语义是「即将共存的全部插件」，通常等于「已安装 + 待安装」。
+// 顺序无关：建图会自己建立索引。
+func Check(ms []*manifest.Manifest) (Result, error) {
+	var res Result
+
+	// 第一步：结构规则。先做这一步，是因为图规则依赖清单里的版本号、
+	// 依赖范围等字段都是合法的——脏数据进去只会让后面的报错难以理解。
+	for _, m := range ms {
+		res.Violations = append(res.Violations, m.Validate()...)
+	}
+
+	g, err := graph.Build(ms)
+	if err != nil {
+		// 建图失败说明清单本身有问题（如版本号非法），此时结构规则
+		// 已经在上面报出来了，这里把底层错误返回给调用方用于日志。
+		sortViolations(res.Violations)
+		return res, fmt.Errorf("gate: 构建依赖图失败: %w", err)
+	}
+
+	// G-001 环
+	for _, cyc := range g.Cycles() {
+		res.Violations = append(res.Violations, manifest.Violation{
+			RuleID:   RuleCycle,
+			Severity: manifest.SeverityError,
+			Path:     "declared.dependencies",
+			Message:  "依赖成环: " + strings.Join(cyc, " → "),
+		})
+	}
+
+	// G-002 / G-003 解析不了的依赖边
+	for _, ph := range g.Phantoms() {
+		rule, msg := RulePhantom, fmt.Sprintf("%s 依赖的插件 %q 不存在", ph.From, ph.Name)
+		if ph.NameExists {
+			rule = RuleVersionMiss
+			msg = fmt.Sprintf("%s 依赖 %q 的版本 %q 无法满足（该插件存在，但已装版本都不匹配）",
+				ph.From, ph.Name, ph.Range)
+		}
+		res.Violations = append(res.Violations, manifest.Violation{
+			RuleID:   rule,
+			Severity: manifest.SeverityError,
+			Path:     "declared.dependencies." + strings.ToLower(ph.Kind.String()),
+			Message:  msg,
+		})
+	}
+
+	// G-004 / G-005 / G-006：需要 observed 段才能判断
+	for _, m := range ms {
+		obs := m.Observed
+		if obs == nil {
+			res.Unverified = true
+			continue
+		}
+		res.Violations = append(res.Violations, checkObserved(m)...)
+	}
+
+	sortViolations(res.Violations)
+	return res, nil
+}
+
+// checkObserved 比对「声明」与「观测」，找出欠声明、过度声明与越权能力。
+func checkObserved(m *manifest.Manifest) []manifest.Violation {
+	var out []manifest.Violation
+	d := &m.Declared
+	self := d.Name
+
+	// 声明侧的插件名集合（硬 + 软）。
+	declared := make(map[string]bool, len(d.Dependencies.Hard)+len(d.Dependencies.Soft))
+	for _, dep := range d.Dependencies.Hard {
+		declared[dep.Name] = true
+	}
+	for _, dep := range d.Dependencies.Soft {
+		declared[dep.Name] = true
+	}
+
+	// 观测侧的插件引用集合。
+	refs := make(map[string]bool, len(m.Observed.PluginRefs))
+	for _, r := range m.Observed.PluginRefs {
+		if r == self {
+			// 自引用已经由 M-010 报过，这里不重复计。
+			continue
+		}
+		refs[r] = true
+	}
+
+	// G-004 欠声明：代码里调用了某个插件，清单却没声明这条依赖。
+	// 这是 Native 模式下 SDK 无法保证的部分，也是「隐藏依赖」的主要形态。
+	var missing []string
+	for name := range refs {
+		if !declared[name] {
+			missing = append(missing, name)
+		}
+	}
+	sort.Strings(missing)
+	for _, name := range missing {
+		out = append(out, manifest.Violation{
+			RuleID:   RuleUnderDeclare,
+			Severity: manifest.SeverityError,
+			Path:     "declared.dependencies",
+			Message:  fmt.Sprintf("代码中引用了插件 %q，但清单未声明该依赖", name),
+		})
+	}
+
+	// G-005 过度声明：清单声明了，静态观测却没发现引用。
+	// 只给 warning 而不是 error：静态分析看不到运行期的动态调用
+	// （比如通过字符串拼出来的插件名），误报的代价比漏报高。
+	var extra []string
+	for name := range declared {
+		if !refs[name] {
+			extra = append(extra, name)
+		}
+	}
+	sort.Strings(extra)
+	for _, name := range extra {
+		out = append(out, manifest.Violation{
+			RuleID:   RuleOverDeclare,
+			Severity: manifest.SeverityWarning,
+			Path:     "declared.dependencies",
+			Message:  fmt.Sprintf("清单声明了依赖 %q，但代码中未见引用（可能是动态调用，也可能是过度声明）", name),
+		})
+	}
+
+	// G-006 能力越权：代码用了清单没声明（也没提供）的宿主能力。
+	allowed := make(map[string]bool, len(d.Capabilities.Requires)+len(d.Capabilities.Provides))
+	for _, c := range d.Capabilities.Requires {
+		allowed[c] = true
+	}
+	for _, c := range d.Capabilities.Provides {
+		allowed[c] = true
+	}
+	var undeclared []string
+	for _, c := range m.Observed.CapabilitiesUsed {
+		if !allowed[c] {
+			undeclared = append(undeclared, c)
+		}
+	}
+	sort.Strings(undeclared)
+	for _, c := range undeclared {
+		out = append(out, manifest.Violation{
+			RuleID:   RuleCapability,
+			Severity: manifest.SeverityError,
+			Path:     "declared.capabilities",
+			Message:  fmt.Sprintf("代码使用了未声明的能力 %q", c),
+		})
+	}
+
+	return out
+}
+
+// sortViolations 让输出顺序稳定：先按规则编号，再按路径，最后按消息。
+// 稳定的顺序让测试可以做精确断言，也让 CLI 输出可读。
+func sortViolations(vs []manifest.Violation) {
+	sort.SliceStable(vs, func(i, j int) bool {
+		if vs[i].RuleID != vs[j].RuleID {
+			return vs[i].RuleID < vs[j].RuleID
+		}
+		if vs[i].Path != vs[j].Path {
+			return vs[i].Path < vs[j].Path
+		}
+		return vs[i].Message < vs[j].Message
+	})
+}

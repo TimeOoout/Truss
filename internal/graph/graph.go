@@ -67,6 +67,14 @@ type Phantom struct {
 	Name  string
 	Range string
 	Kind  Kind
+
+	// NameExists 表示「这个名字的插件存在，只是版本不满足」。
+	//
+	// 这个区分对修复算法很关键：
+	//   - NameExists == false → 幻影节点，只能删边或补装，属于 G-002；
+	//   - NameExists == true  → 版本不匹配，优先考虑改版本声明，属于 G-003。
+	// 二者的修复代价和操作完全不同，所以必须在建图时就记下来。
+	NameExists bool
 }
 
 // Graph 是构造好的依赖图。
@@ -129,9 +137,13 @@ func (g *Graph) link(from string, deps []manifest.Dependency, kind Kind) error {
 
 		target, ok := g.resolve(dep.Name, r)
 		if !ok {
-			// 解析不到不是错误——这正是「幻影节点」这种缺陷，交给 Gate 去修。
+			// 解析不到不是错误——这正是缺陷本身，交给 Gate 去修。
+			// 但要区分「没这个插件」和「有插件但版本不满足」：
+			// 后者修的是版本号，前者修的是边，代价和操作都不一样。
+			_, nameExists := g.byName[dep.Name]
 			g.phant = append(g.phant, Phantom{
 				From: from, Name: dep.Name, Range: dep.VersionRange, Kind: kind,
+				NameExists: nameExists,
 			})
 			continue
 		}

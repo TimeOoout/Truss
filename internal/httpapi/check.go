@@ -46,7 +46,7 @@ func handleCheck(c *gin.Context) {
 		// 建图失败说明清单本身有结构性错误（如版本号非法）。
 		// 这类问题已经由 gate.Check 记进 Violations，所以仍然返回 200，
 		// 把诊断交给调用方，而不是用一个 500 把它盖掉。
-		c.JSON(http.StatusOK, checkResponse{
+		c.PureJSON(http.StatusOK, checkResponse{
 			OK:         false,
 			Unverified: res.Unverified,
 			Violations: nonNil(res.Violations),
@@ -54,7 +54,7 @@ func handleCheck(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, checkResponse{
+	c.PureJSON(http.StatusOK, checkResponse{
 		OK:         !res.Blocking(),
 		Unverified: res.Unverified,
 		Violations: nonNil(res.Violations),

@@ -216,6 +216,25 @@ func (g *Graph) Edges() []Edge {
 	return out
 }
 
+// InnerEdges 返回两端都落在给定节点集合内的边，按 (From, To) 排序。
+//
+// 用途是「破环候选」：一个强连通分量内部的任意一条边都可能是破环的切口。
+// 之所以需要它，是因为 SCC 只告诉我们「哪些点互相可达」，不告诉我们
+// 它们之间具体有哪些边——按节点顺序去猜边会猜错。
+func (g *Graph) InnerEdges(nodes []string) []Edge {
+	in := make(map[string]bool, len(nodes))
+	for _, n := range nodes {
+		in[n] = true
+	}
+	var out []Edge
+	for _, e := range g.Edges() {
+		if in[e.From] && in[e.To] {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
 // Phantoms 返回所有幻影边，按 (From, Name) 排序。
 func (g *Graph) Phantoms() []Phantom {
 	out := append([]Phantom(nil), g.phant...)

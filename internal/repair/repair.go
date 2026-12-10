@@ -55,6 +55,15 @@ type Result struct {
 // （删掉一条边可能同时解开一个环并消除一条幻影），估算很容易高估收益。
 // 插件图规模是几十个节点，试算的代价完全可以接受。
 func Repair(ms []*manifest.Manifest, cfg Config) (Result, error) {
+	return repairWith(ms, cfg, nil)
+}
+
+// repairWith 是 Repair 的内部实现。
+//
+// forbidden 是「禁止使用」的操作集合（按 Op.Key() 匹配）。
+// 存在的意义是给局部搜索用：想验证「不用某条操作能不能修得更好」时，
+// 把它禁掉再跑一遍贪心即可，不必重写一套算法。
+func repairWith(ms []*manifest.Manifest, cfg Config, forbidden map[string]bool) (Result, error) {
 	if cfg.Cost == (CostModel{}) {
 		cfg.Cost = DefaultCost
 	}
@@ -77,7 +86,7 @@ func Repair(ms []*manifest.Manifest, cfg Config) (Result, error) {
 			break
 		}
 
-		cands := candidates(cur, cfg.Cost)
+		cands := forbid(candidates(cur, cfg.Cost), forbidden)
 		if len(cands) == 0 {
 			break
 		}
@@ -206,17 +215,19 @@ func candidates(ms []*manifest.Manifest, cost CostModel) []Op {
 		}
 	}
 
-	// ② 环（G-001）：环上任取一条边删掉都能破环。
-	// 一条边只生成一次候选（同一个环里多条边，交给 pickBest 去比代价与收益）。
+	// ② 环（G-001）：取分量内部**真实存在**的边作为破环切口。
+	//
+	// 这里必须用 InnerEdges 而不是按节点顺序去猜边：
+	//   - SCC 只保证点集互相可达，不保证 sorted 顺序里相邻两点之间有边；
+	//   - 自环（a→a）若和别的环落在同一个分量里，会被节点顺序彻底漏掉。
+	// 早期版本正是按 cyc[i]→cyc[i+1] 生成的，导致「修不掉的环」被误判为不可修复。
 	for _, cyc := range g.Cycles() {
-		for i := 0; i < len(cyc); i++ {
-			from := cyc[i]
-			to := cyc[(i+1)%len(cyc)]
+		for _, e := range g.InnerEdges(cyc) {
 			kind := OpDropHard
-			if isSoftEdge(g, from, to) {
+			if e.Kind == graph.Soft {
 				kind = OpDropSoft
 			}
-			out = append(out, Op{Kind: kind, Plugin: from, Target: nodeName(to)})
+			out = append(out, Op{Kind: kind, Plugin: e.From, Target: nodeName(e.To)})
 		}
 	}
 
@@ -401,15 +412,6 @@ func declaredCapabilities(m *manifest.Manifest) map[string]bool {
 		out[c] = true
 	}
 	return out
-}
-
-func isSoftEdge(g *graph.Graph, from, to string) bool {
-	for _, e := range g.Edges() {
-		if e.From == from && e.To == to {
-			return e.Kind == graph.Soft
-		}
-	}
-	return false
 }
 
 func dedupOps(ops []Op) []Op {

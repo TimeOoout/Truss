@@ -93,8 +93,35 @@ func repairWith(ms []*manifest.Manifest, cfg Config, forbidden map[string]bool) 
 
 		best, bestGain, ok := pickBest(cur, cands, blocking, cfg)
 		if !ok || bestGain <= 0 {
-			// 没有任何候选能真正减少违规：继续下去只会空转。
-			break
+			// 没有正收益的候选，不代表无解：有些缺陷需要「先变差/不变、
+			// 再变好」的两步操作（补一条声明先造出环，再删另一条边破环）。
+			// 贪心只看一步，会在这里误判为不可修复——这正是前瞻要补的洞。
+			pair, foundPair := pickLookahead(cur, cands, blocking, cfg)
+			if !foundPair {
+				break
+			}
+
+			pairCost := 0
+			for _, p := range pair {
+				pairCost += p.Cost
+			}
+			if cfg.Budget > 0 && total+pairCost > cfg.Budget {
+				budgetExhausted = true
+				break
+			}
+
+			for _, p := range pair {
+				applyOp(cur, p)
+				total += p.Cost
+				ops = append(ops, p)
+			}
+
+			nextRes, err := gate.Check(cur)
+			if err != nil {
+				return Result{}, fmt.Errorf("repair: 前瞻后校验失败: %w", err)
+			}
+			current = nextRes.Violations
+			continue
 		}
 
 		// pickBest 只负责挑，不负责标价——代价要在这里写回操作本身。
@@ -179,6 +206,70 @@ func pickBest(ms []*manifest.Manifest, cands []Op, before []manifest.Violation, 
 		}
 	}
 	return best, bestGain, found
+}
+
+// pickLookahead 在两步范围内寻找「中性 + 改善」的组合。
+//
+// 存在的原因：有些修复必须先做一步「不改善也不恶化」的操作。
+// 典型场景是补声明：给 b 补上对 c 的依赖，会先和 c→b 形成环（违规数不变），
+// 然后再删掉 c→b 才把两条缺陷一起解决。只做一步的贪心在这里必然卡死。
+//
+// 策略：先尝试所有「不增加违规数」的第一步，再看从那个状态出发有没有
+// 能减少违规的第二步。找到就返回这对操作。
+//
+// 搜索是 O(C²) 次校验，C 是候选数——几十的量级，完全可以接受。
+func pickLookahead(ms []*manifest.Manifest, cands []Op, before []manifest.Violation, cfg Config) ([]Op, bool) {
+	beforeCount := len(before)
+
+	// 排序保证同样的输入产出同样的前瞻结果（可复现性是硬要求）。
+	firsts := append([]Op(nil), cands...)
+	sort.SliceStable(firsts, func(i, j int) bool { return firsts[i].Key() < firsts[j].Key() })
+
+	for _, first := range firsts {
+		first.Cost = cfg.Cost.Cost(first.Kind)
+		if cfg.Budget > 0 && first.Cost > cfg.Budget {
+			continue
+		}
+
+		mid := cloneForEdit(ms)
+		applyOp(mid, first)
+
+		midRes, err := gate.Check(mid)
+		if err != nil {
+			continue
+		}
+		midCount := len(blockingViolations(midRes.Violations))
+		if midCount > beforeCount {
+			continue // 不允许第一步就变差
+		}
+		if midCount < beforeCount {
+			// 其实第一步就有收益（正常路径应已处理），直接用它。
+			return []Op{first}, true
+		}
+
+		seconds := candidates(mid, cfg.Cost)
+		sort.SliceStable(seconds, func(i, j int) bool { return seconds[i].Key() < seconds[j].Key() })
+
+		for _, second := range seconds {
+			second.Cost = cfg.Cost.Cost(second.Kind)
+			if cfg.Budget > 0 && first.Cost+second.Cost > cfg.Budget {
+				continue
+			}
+
+			trial := cloneForEdit(mid)
+			applyOp(trial, second)
+
+			res, err := gate.Check(trial)
+			if err != nil {
+				continue
+			}
+			if len(blockingViolations(res.Violations)) < beforeCount {
+				return []Op{first, second}, true
+			}
+		}
+	}
+
+	return nil, false
 }
 
 // candidates 从当前状态生成全部候选操作。

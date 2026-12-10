@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // APIVersionV1 是本包唯一支持的清单版本。
@@ -49,14 +50,71 @@ type Manifest struct {
 
 // Declared 是插件作者声明的部分，五段式：身份 / 依赖 / 能力 / 工具 / 运行时。
 type Declared struct {
-	Name         string       `json:"name"`
-	Version      string       `json:"version"`
+	// ID 是全局唯一标识（UUIDv7）。
+	//
+	// 由**安装时**的框架分配，生成方自带的只作建议——LLM 生成 UUID 会重复、
+	// 会编造。依赖引用仍以 name 为主，id 作为可选强约束（给了就必须匹配）。
+	ID string `json:"id,omitempty"`
+
+	Name    string `json:"name"`
+	Version string `json:"version"`
+
+	// Publisher 是发布者标识（反向域名或用户名）。
+	//
+	// 刻意不叫 author：「作者」暗示可信，而它只是清单里的一行字，
+	// 在 v2 引入签名之前不可信。
+	Publisher string `json:"publisher,omitempty"`
+
+	License string `json:"license,omitempty"`
+
+	// RequiresTruss 是本插件要求的最低框架版本。
+	RequiresTruss string `json:"requiresTruss,omitempty"`
+
 	Mode         Mode         `json:"mode"`
 	Dependencies Dependencies `json:"dependencies"`
 	Capabilities Capabilities `json:"capabilities"`
+	Cache        *Cache       `json:"cache,omitempty"`
 	Tools        []Tool       `json:"tools"`
 	Runtime      Runtime      `json:"runtime"`
 	Metadata     Metadata     `json:"metadata"`
+}
+
+// CacheMode 是插件的缓存使用方式。
+type CacheMode string
+
+const (
+	// CacheShared 表示参与内容寻址的共享缓存（默认）。
+	CacheShared CacheMode = "shared"
+
+	// CacheOff 表示该插件的请求不走缓存、不写盘。
+	// 用于处理敏感数据的插件：宁可重复下载，也不把内容留在磁盘上。
+	CacheOff CacheMode = "off"
+)
+
+// 缓存规格的全局边界。
+//
+// 插件只能收紧，不能放宽——存储位置、总配额、淘汰策略由宿主决定，
+// 否则一个插件就能把磁盘写满。
+const (
+	// MaxCacheEntryBytes 是单条缓存的上限（8 MiB），超出即收紧。
+	MaxCacheEntryBytes int64 = 8 << 20
+
+	// DefaultCacheTTL 是默认新鲜期，也是插件可声明的上限。
+	DefaultCacheTTL = 24 * time.Hour
+)
+
+// Cache 是插件的缓存偏好，整段可选，缺省等价于 shared。
+type Cache struct {
+	Mode CacheMode `json:"mode,omitempty"`
+
+	// TTL 是插件希望的新鲜期，如 "1h"。只能比全局默认更短。
+	TTL string `json:"ttl,omitempty"`
+
+	// MaxEntryBytes 是插件的单条上限，只能比全局上限更小。
+	MaxEntryBytes int64 `json:"maxEntryBytes,omitempty"`
+
+	// AcceptStale 表示断网时是否接受过期内容。
+	AcceptStale bool `json:"acceptStale,omitempty"`
 }
 
 // Dependencies 把依赖分成硬、软两类。
@@ -215,15 +273,33 @@ func Parse(data []byte) (*Manifest, []Violation, error) {
 	return &m, m.Validate(), nil
 }
 
-var namePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+var (
+	// namePattern 限制插件名：小写字母、数字、连字符。
+	namePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+
+	// uuidV7Pattern 只接受 v7 版本的 UUID（第 13 位固定为 7，变体位为 8/9/a/b）。
+	uuidV7Pattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+
+	// publisherPattern 接受反向域名或用户名形态，允许斜杠（如 github.com/TimeOoout）。
+	// 允许大写：GitHub 用户名不区分大小写，比较时由框架统一转小写。
+	publisherPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9./-]*$`)
+
+	// licensePattern 是 SPDX 标识符的宽松形态（如 MIT、Apache-2.0、GPL-3.0+）。
+	licensePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+-]*$`)
+)
 
 // Validate 做结构级校验，返回全部违规项（不短路，便于一次性把问题报全）。
 //
 // 规则编号与 docs/manifest.md 的 4.1 节一一对应。
 func (m *Manifest) Validate() []Violation {
 	var out []Violation
-	add := func(id string, path, msg string) {
+	add := func(id, path, msg string) {
 		out = append(out, Violation{RuleID: id, Severity: SeverityError, Path: path, Message: msg})
+	}
+	// warn 用于「可以装，但需要提示」的情况。缓存参数超出上限走这里：
+	// 自动收紧即可，没必要因为一个参数让整个插件装不上。
+	warn := func(id, path, msg string) {
+		out = append(out, Violation{RuleID: id, Severity: SeverityWarning, Path: path, Message: msg})
 	}
 
 	// M-001 版本标记
@@ -322,6 +398,64 @@ func (m *Manifest) Validate() []Violation {
 	}
 	checkDeps("hard", d.Dependencies.Hard)
 	checkDeps("soft", d.Dependencies.Soft)
+
+	// M-012 全局唯一标识（可缺省，安装时由框架分配）
+	if d.ID != "" && !uuidV7Pattern.MatchString(d.ID) {
+		add("M-012", "declared.id", "id 必须是 UUIDv7 形式（小写十六进制，第三段以 7 开头）")
+	}
+
+	// M-013 发布者标识
+	if d.Publisher != "" && !publisherPattern.MatchString(d.Publisher) {
+		add("M-013", "declared.publisher", "publisher 只能含字母、数字、点、斜杠与连字符（大小写不敏感）")
+	}
+
+	// M-014 许可证
+	if d.License != "" && (!licensePattern.MatchString(d.License) || len(d.License) > 64) {
+		add("M-014", "declared.license", "license 不是合法的 SPDX 标识符")
+	}
+
+	// M-015 最低框架版本
+	if d.RequiresTruss != "" {
+		if _, err := ParseVersion(d.RequiresTruss); err != nil {
+			add("M-015", "declared.requiresTruss", err.Error())
+		}
+	}
+
+	// C-001 ~ C-003 缓存偏好：只能收紧，不能放宽
+	if d.Cache != nil {
+		switch d.Cache.Mode {
+		case "", CacheShared, CacheOff:
+			// 合法；空串等价于 shared
+		case "private":
+			add("C-001", "declared.cache.mode", "v1 不支持 private 缓存（需要命名空间隔离，计划 v2）")
+		default:
+			add("C-001", "declared.cache.mode",
+				fmt.Sprintf("mode 必须是 shared 或 off，实际是 %q", d.Cache.Mode))
+		}
+
+		if d.Cache.TTL != "" {
+			ttl, err := time.ParseDuration(d.Cache.TTL)
+			switch {
+			case err != nil:
+				add("C-002", "declared.cache.ttl", "ttl 不是合法的时间长度（如 1h、30m）")
+			case ttl <= 0:
+				add("C-002", "declared.cache.ttl", "ttl 必须大于 0")
+			case ttl > DefaultCacheTTL:
+				warn("C-002", "declared.cache.ttl",
+					fmt.Sprintf("ttl %s 超过全局默认 %s，运行时会收紧到 %s",
+						ttl, DefaultCacheTTL, DefaultCacheTTL))
+			}
+		}
+
+		switch {
+		case d.Cache.MaxEntryBytes < 0:
+			add("C-003", "declared.cache.maxEntryBytes", "maxEntryBytes 不能为负")
+		case d.Cache.MaxEntryBytes > MaxCacheEntryBytes:
+			warn("C-003", "declared.cache.maxEntryBytes",
+				fmt.Sprintf("maxEntryBytes %d 超过全局上限 %d，运行时会收紧",
+					d.Cache.MaxEntryBytes, MaxCacheEntryBytes))
+		}
+	}
 
 	return out
 }

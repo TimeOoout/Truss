@@ -32,8 +32,12 @@ build.json 是旧的」这种无法自检的状态；合在一个文件里，二
   "apiVersion": "truss/v1",
 
   "declared": {
+    "id": "018f4c2a-7b3e-7c9a-9f21-3d5e8a6b0c11",
     "name": "text-tools",
     "version": "0.1.0",
+    "publisher": "github.com/TimeOoout",
+    "license": "MIT",
+    "requiresTruss": "0.7.0",
     "mode": "native",
 
     "dependencies": {
@@ -70,6 +74,13 @@ build.json 是旧的」这种无法自检的状态；合在一个文件里，二
     "runtime": {
       "entry": "plugin.wasm",
       "health": { "type": "call", "tool": "ToUpper", "timeoutMs": 3000 }
+    },
+
+    "cache": {
+      "mode": "shared",
+      "ttl": "1h",
+      "maxEntryBytes": 4194304,
+      "acceptStale": false
     },
 
     "metadata": { "sdkVersion": "0.1.0" }
@@ -124,6 +135,24 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 | `M-009` | `declared.capabilities.requires` 中不得出现空串 | 是（删除） |
 | `M-010` | 依赖名不得与本插件同名 | 是（删边） |
 | `M-011` | `versionRange` 语法合法 | 是（改版本） |
+| `M-012` | `id` 若给出，必须是合法 UUIDv7 | 是（重新分配） |
+| `M-013` | `publisher` 若给出，只含字母、数字、`.` `/` `-`（大小写不敏感，比较时统一小写） | 否 |
+| `M-014` | `license` 若给出，形如 SPDX 标识符（字母数字与 `.` `-` `+`） | 否 |
+| `M-015` | `requiresTruss` 若给出，必须是三段版本号 | 是（改版本） |
+
+### 4.1.1 身份字段与可信度
+
+清单里的身份信息分两类，**可信度完全不同**：
+
+| 字段 | 谁产生 | 可信吗 |
+|---|---|---|
+| `id` | **安装时由 Truss 分配**（UUIDv7，含时间戳、按时间有序） | 可信。生成方自带的 `id` 只作建议，不一致时以框架分配为准 |
+| `publisher` | 生成方自述 | **不可信**。v2 引入签名之前，它只是一行字 |
+| `name` / `version` | 生成方自述 | 不可信，但可读，用于展示与依赖引用 |
+| `observed.artifact.sha256` | 构建期计算 | 可信（由构建工具写入） |
+
+之所以不让 LLM 生成 `id`：它会重复、会编造。依赖引用仍以 `name` 为主（可读、不易写错），
+`id` 作为可选的强约束——同时给了就必须匹配，用于防同名冒用。
 
 ### 4.2 图规则（`internal/gate` 负责）
 
@@ -138,6 +167,22 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 
 `G-004` 与 `G-005` 就是「隐藏依赖」与「过度声明」的落点。两者都只在 `observed`
 存在时才有意义；缺失时 Gate 跳过并在结果里标 `unverified`。
+
+### 4.3 缓存规则（`internal/manifest` 负责）
+
+| ID | 规则 | 处理 |
+|---|---|---|
+| `C-001` | `cache.mode` ∈ {`shared`, `off`} | 其它值（含 `private`）报 error |
+| `C-002` | `cache.ttl` 可被 `time.ParseDuration` 解析，且不超过全局默认 24h | 超出：收紧到 24h 并给 warning |
+| `C-003` | `cache.maxEntryBytes` 不超过全局上限 8 MiB | 超出：收紧并给 warning |
+
+`cache` 段可选，缺省等价于 `{ "mode": "shared" }`。
+
+三条设计原则：
+
+1. **插件只能收紧，不能放宽**——存储位置、总配额、淘汰策略由宿主决定。否则一个插件就能把磁盘写满。
+2. **`mode: off`** 用于处理敏感数据的插件：其请求不走缓存、不写盘。
+3. **`private`（私有命名空间）** 需要隔离与配额治理，v1 不支持，v2 再评估。
 
 ## 5. 能力鉴权模型
 

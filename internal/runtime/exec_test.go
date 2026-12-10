@@ -1,0 +1,203 @@
+package runtime
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/TimeOoout/truss/internal/manifest"
+)
+
+// TestMain 复用测试二进制自身作为「假插件」。
+//
+// 这是 Go 里常用的小技巧：子进程带着 TRUSS_TEST_PLUGIN=1 启动时，
+// 不跑测试，而是起一个 HTTP 服务充当插件。好处是不必在测试里再编译一个二进制，
+// 也不会引入外部依赖。
+func TestMain(m *testing.M) {
+	if os.Getenv("TRUSS_TEST_PLUGIN") == "1" {
+		runFakePlugin()
+		return
+	}
+	os.Exit(m.Run())
+}
+
+func runFakePlugin() {
+	// 可选延迟，用来测试启动超时。
+	if v := os.Getenv("TRUSS_TEST_PLUGIN_DELAY_MS"); v != "" {
+		if d, err := strconv.Atoi(v); err == nil {
+			time.Sleep(time.Duration(d) * time.Millisecond)
+		}
+	}
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "listen:", err)
+		os.Exit(1)
+	}
+	fmt.Printf("%s%s\n", addrPrefix, ln.Addr().String())
+
+	mux := http.NewServeMux()
+	mux.HandleFunc(PathHealth, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	mux.HandleFunc(PathCall, func(w http.ResponseWriter, r *http.Request) {
+		var req CallRequest
+		_ = json.NewDecoder(r.Body).Decode(&req)
+
+		// method == "fail" 时返回业务错误，用来验证错误透传。
+		if req.Method == "fail" {
+			_ = json.NewEncoder(w).Encode(CallResponse{Error: "boom"})
+			return
+		}
+		// 其余方法原样回声，方便断言载荷没有被改动。
+		_ = json.NewEncoder(w).Encode(CallResponse{Data: req.Data})
+	})
+
+	_ = http.Serve(ln, mux)
+}
+
+// TestExecLifecycle 覆盖完整生命周期：启动 → 健康检查 → 调用 → 停止。
+func TestExecLifecycle(t *testing.T) {
+	ctx := context.Background()
+
+	e, err := NewExec(os.Args[0], []string{"-test.run=^$"}, WithEnv("TRUSS_TEST_PLUGIN=1"))
+	if err != nil {
+		t.Fatalf("NewExec 失败: %v", err)
+	}
+
+	if err := e.Start(ctx); err != nil {
+		t.Fatalf("Start 失败: %v", err)
+	}
+	defer func() { _ = e.Stop(ctx) }()
+
+	if e.Addr() == "" {
+		t.Fatal("Start 后应拿到监听地址")
+	}
+	if err := e.Health(ctx); err != nil {
+		t.Fatalf("Health 失败: %v", err)
+	}
+
+	out, err := e.Call(ctx, "echo", json.RawMessage(`{"x":1}`))
+	if err != nil {
+		t.Fatalf("Call 失败: %v", err)
+	}
+	if string(out) != `{"x":1}` {
+		t.Fatalf("回显不一致: %s", out)
+	}
+
+	// 业务错误要能透传出来，而不是被当成传输层错误吞掉。
+	if _, err := e.Call(ctx, "fail", nil); err == nil {
+		t.Fatal("fail 方法应返回错误")
+	} else if !strings.Contains(err.Error(), "boom") {
+		t.Fatalf("错误里应带上插件返回的原因，实际: %v", err)
+	}
+
+	if err := e.Stop(ctx); err != nil {
+		t.Fatalf("Stop 失败: %v", err)
+	}
+	if _, err := e.Call(ctx, "echo", nil); !errors.Is(err, ErrStopped) {
+		t.Fatalf("停止后调用应返回 ErrStopped，实际: %v", err)
+	}
+	// Stop 幂等
+	if err := e.Stop(ctx); err != nil {
+		t.Fatalf("重复 Stop 应幂等，实际: %v", err)
+	}
+}
+
+// TestExecDoubleStart 验证重复启动被拒绝。
+func TestExecDoubleStart(t *testing.T) {
+	ctx := context.Background()
+	e, _ := NewExec(os.Args[0], []string{"-test.run=^$"}, WithEnv("TRUSS_TEST_PLUGIN=1"))
+	if err := e.Start(ctx); err != nil {
+		t.Fatalf("Start 失败: %v", err)
+	}
+	defer func() { _ = e.Stop(ctx) }()
+
+	if err := e.Start(ctx); !errors.Is(err, ErrAlreadyStarted) {
+		t.Fatalf("重复 Start 应返回 ErrAlreadyStarted，实际: %v", err)
+	}
+}
+
+// TestExecCallBeforeStart 验证未启动时的调用被拒绝。
+func TestExecCallBeforeStart(t *testing.T) {
+	e, _ := NewExec("whatever", nil)
+	if _, err := e.Call(context.Background(), "x", nil); !errors.Is(err, ErrNotStarted) {
+		t.Fatalf("未启动时调用应返回 ErrNotStarted，实际: %v", err)
+	}
+	if err := e.Health(context.Background()); !errors.Is(err, ErrNotStarted) {
+		t.Fatalf("未启动时 Health 应返回 ErrNotStarted，实际: %v", err)
+	}
+}
+
+// TestExecStartMissingBinary 验证命令不存在时报错。
+func TestExecStartMissingBinary(t *testing.T) {
+	e, _ := NewExec("truss-definitely-not-a-real-binary-xyz", nil)
+	if err := e.Start(context.Background()); err == nil {
+		t.Fatal("启动不存在的命令应报错")
+	}
+}
+
+// TestExecStartupTimeout 验证插件迟迟不上报地址时会超时并清理进程。
+func TestExecStartupTimeout(t *testing.T) {
+	e, _ := NewExec(os.Args[0], []string{"-test.run=^$"},
+		WithEnv("TRUSS_TEST_PLUGIN=1", "TRUSS_TEST_PLUGIN_DELAY_MS=2000"),
+		WithTimeouts(100*time.Millisecond, 0, 0),
+	)
+	err := e.Start(context.Background())
+	if !errors.Is(err, ErrTimeout) {
+		t.Fatalf("应返回 ErrTimeout，实际: %v", err)
+	}
+}
+
+// TestNewExecFromManifest 验证能从清单构造，并且只接受 external 模式。
+func TestNewExecFromManifest(t *testing.T) {
+	// 子进程要继承这个变量才会变成假插件。
+	t.Setenv("TRUSS_TEST_PLUGIN", "1")
+
+	m := &manifest.Manifest{
+		APIVersion: manifest.APIVersionV1,
+		Declared: manifest.Declared{
+			Name:    "fake",
+			Version: "1.0.0",
+			Mode:    manifest.ModeExternal,
+			Runtime: manifest.Runtime{
+				Command: os.Args[0],
+				Args:    []string{"-test.run=^$"},
+				Health:  manifest.Health{Type: "call", TimeoutMs: 2000},
+			},
+		},
+	}
+
+	e, err := NewExecFromManifest(m)
+	if err != nil {
+		t.Fatalf("NewExecFromManifest 失败: %v", err)
+	}
+
+	ctx := context.Background()
+	if err := e.Start(ctx); err != nil {
+		t.Fatalf("Start 失败: %v", err)
+	}
+	defer func() { _ = e.Stop(ctx) }()
+
+	if err := e.Health(ctx); err != nil {
+		t.Fatalf("Health 失败: %v", err)
+	}
+	if _, err := e.Call(ctx, "echo", json.RawMessage(`"ok"`)); err != nil {
+		t.Fatalf("Call 失败: %v", err)
+	}
+
+	// native 模式应被拒绝。
+	native := *m
+	native.Declared.Mode = manifest.ModeNative
+	if _, err := NewExecFromManifest(&native); err == nil {
+		t.Fatal("native 模式不应构造出 Exec")
+	}
+}

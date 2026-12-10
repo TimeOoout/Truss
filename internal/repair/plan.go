@@ -197,7 +197,8 @@ func (o Op) String() string {
 type Plan struct {
 	Ops []Op `json:"ops"`
 
-	// Budget 是本次修复允许的代价上限。Total 超过它就意味着「不可修复」。
+	// Budget 是本次修复允许的代价上限。**0 或负数表示不限预算**，
+	// 这个语义只在 Feasible() 里解释一次。
 	Budget int `json:"budget"`
 
 	// Total 是全部操作的代价之和。
@@ -217,9 +218,20 @@ type Plan struct {
 	BudgetExhausted bool `json:"budgetExhausted,omitempty"`
 }
 
-// Feasible 判断方案是否在预算内且没有遗留问题。
+// Feasible 判断方案是否可用。
+//
+// Budget 的语义只在**这一处**解释：Budget <= 0 表示不限预算，此时只检查
+// 是否还有未解决的违规。早期版本写成 `Total <= Budget`，导致「不传 budget」
+// 的修复明明已经成功，却返回 feasible:false——同一个 0 在注释和实现里
+// 被解释成了两种东西。
 func (p Plan) Feasible() bool {
-	return len(p.Unresolved) == 0 && p.Total <= p.Budget
+	if len(p.Unresolved) > 0 {
+		return false
+	}
+	if p.Budget <= 0 {
+		return true // 不限预算
+	}
+	return p.Total <= p.Budget
 }
 
 // Empty 表示没有任何操作（即原清单已经合规）。

@@ -55,6 +55,7 @@ type Exec struct {
 	stderr  *lineBuffer
 	started bool
 	stopped bool
+	failed  bool // 启动失败过；实例不可再用
 
 	// exited 在子进程退出时关闭，用于让等待中的调用尽快失败。
 	exited chan struct{}
@@ -134,6 +135,10 @@ func NewExecFromManifest(m *manifest.Manifest) (*Exec, error) {
 }
 
 // Start 启动子进程并等待它上报监听地址。
+//
+// 一次性语义：Start 失败后这个实例就作废了（返回 ErrNotRestartable），
+// 需要重试时请重新 NewExec。这样 exited 通道、cmd、addr 都不必支持复用，
+// 避免「第二次 Start 关闭已关闭的 channel」导致 panic。
 func (e *Exec) Start(ctx context.Context) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -143,6 +148,9 @@ func (e *Exec) Start(ctx context.Context) error {
 	}
 	if e.stopped {
 		return ErrStopped
+	}
+	if e.failed {
+		return ErrNotRestartable
 	}
 
 	startCtx, cancel := context.WithTimeout(ctx, e.startupTimeout)
@@ -191,11 +199,13 @@ func (e *Exec) Start(ctx context.Context) error {
 	case addr, ok := <-addrCh:
 		if !ok || addr == "" {
 			_ = e.killLocked()
+			e.failed = true
 			return fmt.Errorf("runtime: 插件在启动阶段退出: %s", e.stderr.String())
 		}
 		e.addr = normalizeAddr(addr)
 	case <-startCtx.Done():
 		_ = e.killLocked()
+		e.failed = true
 		return fmt.Errorf("%w: 等待插件上报地址（%s）", ErrTimeout, e.startupTimeout)
 	}
 

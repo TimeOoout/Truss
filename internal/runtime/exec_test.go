@@ -157,6 +157,28 @@ func TestExecStartupTimeout(t *testing.T) {
 	}
 }
 
+// TestExecRestartAfterFailure 验证启动失败后重试不会 panic。
+//
+// 回归用例（CR-002）：第一次 Start 超时后，exited 通道已被关闭；
+// 如果允许第二次 Start，新的 Wait goroutine 会再次 close 同一通道，
+// 直接 panic: close of closed channel。现在运行时是一次性对象。
+func TestExecRestartAfterFailure(t *testing.T) {
+	e, _ := NewExec(os.Args[0], []string{"-test.run=^$"},
+		WithEnv("TRUSS_TEST_PLUGIN=1", "TRUSS_TEST_PLUGIN_DELAY_MS=2000"),
+		WithTimeouts(100*time.Millisecond, 0, 0),
+	)
+
+	if err := e.Start(context.Background()); !errors.Is(err, ErrTimeout) {
+		t.Fatalf("首次 Start 应超时，实际: %v", err)
+	}
+
+	// 关键：不 panic，且给出明确错误。
+	err := e.Start(context.Background())
+	if !errors.Is(err, ErrNotRestartable) {
+		t.Fatalf("失败后再次 Start 应返回 ErrNotRestartable，实际: %v", err)
+	}
+}
+
 // TestNewExecFromManifest 验证能从清单构造，并且只接受 external 模式。
 func TestNewExecFromManifest(t *testing.T) {
 	// 子进程要继承这个变量才会变成假插件。

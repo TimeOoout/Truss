@@ -35,6 +35,13 @@ const (
 	RuleUnderDeclare = "G-004" // 代码里用了、清单里没声明（隐藏依赖）
 	RuleOverDeclare  = "G-005" // 清单里声明了、代码里没用（过度声明）
 	RuleCapability   = "G-006" // 代码用到的能力没有声明
+
+	// RuleBatch 是「批次级」问题：重复清单、nil 清单。
+	//
+	// 这类问题不属于任何一个插件自己，但又必须给出可操作的诊断——
+	// 早期版本直接让 graph.Build 报错，调用方拿到 {"ok":false,"violations":[]}，
+	// 等于什么都没说。
+	RuleBatch = "M-016"
 )
 
 // Result 是一次校验的完整结果。
@@ -81,16 +88,56 @@ func (r Result) Rules() []string {
 func Check(ms []*manifest.Manifest) (Result, error) {
 	var res Result
 
-	// 第一步：结构规则。先做这一步，是因为图规则依赖清单里的版本号、
-	// 依赖范围等字段都是合法的——脏数据进去只会让后面的报错难以理解。
-	for _, m := range ms {
+	// 第一步：批次级问题（null、重复），顺带过滤出可用的清单。
+	//
+	// 重复项不能进图：graph.Build 会因为节点重名直接报错，而那个错误
+	// 对调用方没有任何可操作信息。这里提前转成带 path 的诊断。
+	valid := make([]*manifest.Manifest, 0, len(ms))
+	seen := make(map[string]int, len(ms))
+
+	for i, m := range ms {
+		if m == nil {
+			res.Violations = append(res.Violations, manifest.Violation{
+				RuleID:   RuleBatch,
+				Severity: manifest.SeverityError,
+				Path:     fmt.Sprintf("manifests[%d]", i),
+				Message:  "清单为 null，无法校验",
+			})
+			continue
+		}
+
+		key := m.Declared.Name + "@" + m.Declared.Version
+		if first, dup := seen[key]; dup {
+			res.Violations = append(res.Violations, manifest.Violation{
+				RuleID:   RuleBatch,
+				Severity: manifest.SeverityError,
+				Path:     fmt.Sprintf("manifests[%d]", i),
+				Message:  fmt.Sprintf("清单 %s 与 manifests[%d] 重复", key, first),
+			})
+			continue
+		}
+		seen[key] = i
+		valid = append(valid, m)
+
+		// 第二步：结构规则。先做这一步，是因为图规则依赖清单里的版本号、
+		// 依赖范围等字段都是合法的——脏数据进去只会让后面的报错难以理解。
 		res.Violations = append(res.Violations, m.Validate()...)
 	}
 
-	g, err := graph.Build(ms)
+	g, err := graph.Build(valid)
 	if err != nil {
 		// 建图失败说明清单本身有问题（如版本号非法），此时结构规则
 		// 已经在上面报出来了，这里把底层错误返回给调用方用于日志。
+		// 如果连结构规则都没报出东西，补一条批次级诊断——
+		// 绝不能让调用方拿到「ok:false 但 violations 为空」这种无信息的结果。
+		if len(res.Violations) == 0 {
+			res.Violations = append(res.Violations, manifest.Violation{
+				RuleID:   RuleBatch,
+				Severity: manifest.SeverityError,
+				Path:     "manifests",
+				Message:  "依赖图构建失败: " + err.Error(),
+			})
+		}
 		sortViolations(res.Violations)
 		return res, fmt.Errorf("gate: 构建依赖图失败: %w", err)
 	}
@@ -122,7 +169,7 @@ func Check(ms []*manifest.Manifest) (Result, error) {
 	}
 
 	// G-004 / G-005 / G-006：需要 observed 段才能判断
-	for _, m := range ms {
+	for _, m := range valid {
 		obs := m.Observed
 		if obs == nil {
 			res.Unverified = true

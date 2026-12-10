@@ -44,6 +44,12 @@ type Result struct {
 	// Before / After 是修复前后各自的校验结果，便于计算可修复率。
 	Before []manifest.Violation `json:"beforeViolations"`
 	After  []manifest.Violation `json:"afterViolations"`
+
+	// Unverified 表示有清单缺少 observed 段，G-004/G-005/G-006 没有执行。
+	//
+	// 必须往外传：否则调用方看到的 "afterViolations 为空" 会被理解成
+	// 「全部校验都通过了」，而实际上有几条规则根本没跑。
+	Unverified bool `json:"unverified"`
 }
 
 // Repair 对一组插件执行带预算的贪心修复。
@@ -169,10 +175,11 @@ func repairWith(ms []*manifest.Manifest, cfg Config, forbidden map[string]bool) 
 	plan.Unresolved = violationKeys(blockingViolations(afterRes.Violations))
 
 	return Result{
-		Plan:      plan,
-		Manifests: cur,
-		Before:    beforeRes.Violations,
-		After:     afterRes.Violations,
+		Plan:       plan,
+		Manifests:  cur,
+		Before:     beforeRes.Violations,
+		After:      afterRes.Violations,
+		Unverified: beforeRes.Unverified || afterRes.Unverified,
 	}, nil
 }
 

@@ -22,9 +22,19 @@ type repairRequest struct {
 // 把「计划」和「修复后的清单」一起返回，是为了让调用方既能看人话
 // （ops 列表），又能直接拿去用（repaired），不必自己再执行一遍计划。
 type repairResponse struct {
-	// Feasible 表示方案是否既在预算内、又没有遗留问题。
+	// Feasible 表示方案是否可用：没有遗留的阻塞问题，且代价不超过预算。
 	// 注意它和 Plan.Unresolved 的区别：超预算时 Unresolved 为空但 Feasible 为 false。
 	Feasible bool `json:"feasible"`
+
+	// Status 用一句话说明这次结论的强度，避免调用方只盯着 feasible 一个布尔值：
+	//
+	//	verified        全部校验执行完毕，且方案可行
+	//	structural_only 有清单缺 observed，G-004/5/6 没执行（"没报错"不等于"查过了"）
+	//	unverified      方案不可行，结论不可依赖
+	Status string `json:"status"`
+
+	// Unverified 与 Status 表达同一件事，保留布尔形式方便客户端判断。
+	Unverified bool `json:"unverified"`
 
 	Plan repair.Plan `json:"plan"`
 
@@ -78,11 +88,22 @@ func handleRepair(w http.ResponseWriter, r *http.Request) {
 		fixed = []*manifest.Manifest{}
 	}
 
+	feasible := res.Plan.Feasible()
+	status := "verified"
+	switch {
+	case !feasible:
+		status = "unverified"
+	case res.Unverified:
+		status = "structural_only"
+	}
+
 	writeJSON(w, http.StatusOK, repairResponse{
-		Feasible: res.Plan.Feasible(),
-		Plan:     res.Plan,
-		Before:   nonNil(res.Before),
-		After:    nonNil(res.After),
-		Fixed:    fixed,
+		Feasible:   feasible,
+		Status:     status,
+		Unverified: res.Unverified,
+		Plan:       res.Plan,
+		Before:     nonNil(res.Before),
+		After:      nonNil(res.After),
+		Fixed:      fixed,
 	})
 }

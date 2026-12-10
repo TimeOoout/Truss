@@ -42,6 +42,13 @@ var (
 	ErrStopped        = errors.New("runtime: 插件已经停止")
 	ErrTimeout        = errors.New("runtime: 操作超时")
 	ErrUnhealthy      = errors.New("runtime: 健康检查失败")
+
+	// ErrNotRestartable 表示这个运行时实例已经失败过，不能再启动。
+	//
+	// 运行时被设计成一次性对象：Start/Stop 的生命周期内只有一次启动机会。
+	// 需要重启时由上层重新构造一个实例——这样 cmd、addr、exited 等状态
+	// 都不必支持复用，也就不会出现「重启时 close 已关闭的 channel」这类问题。
+	ErrNotRestartable = errors.New("runtime: 运行时实例已失效，请重新创建")
 )
 
 // 协议路径（v1 固定）。

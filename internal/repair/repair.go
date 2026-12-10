@@ -22,6 +22,12 @@ type Config struct {
 
 	// Cost 是代价表，零值表示使用 DefaultCost。
 	Cost CostModel
+
+	// NoLookahead 关闭一步前瞻，退回纯贪心。
+	//
+	// 只用于实验对照（论文里的消融表）：比较「纯贪心」与「贪心 + 前瞻」
+	// 在同一批样本上的表现。生产路径不要打开它。
+	NoLookahead bool
 }
 
 // Result 是一次修复的完整结果。
@@ -93,6 +99,9 @@ func repairWith(ms []*manifest.Manifest, cfg Config, forbidden map[string]bool) 
 
 		best, bestGain, ok := pickBest(cur, cands, blocking, cfg)
 		if !ok || bestGain <= 0 {
+			if cfg.NoLookahead {
+				break // 消融对照：纯贪心到此为止
+			}
 			// 没有正收益的候选，不代表无解：有些缺陷需要「先变差/不变、
 			// 再变好」的两步操作（补一条声明先造出环，再删另一条边破环）。
 			// 贪心只看一步，会在这里误判为不可修复——这正是前瞻要补的洞。

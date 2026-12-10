@@ -22,6 +22,9 @@ import (
 func NewRouter(version string) http.Handler {
 	mux := http.NewServeMux()
 
+	// 演示页：浏览器打开根路径即可操作，无需任何前端构建。
+	mux.HandleFunc("GET /{$}", handleIndex)
+
 	// 健康检查：给托盘、外部探活和运维用。
 	// 不挂 /v1 前缀，因为它描述的是进程本身，不是业务资源。
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {

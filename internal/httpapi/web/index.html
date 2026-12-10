@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Truss — 校验与修复演示</title>
+<style>
+  :root {
+    --bg: #f7f8fa; --panel: #fff; --ink: #1f2430; --muted: #6b7280;
+    --line: #e5e7eb; --err: #d64545; --warn: #b7791f; --ok: #2f855a;
+    --accent: #3b5bdb; --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 14px/1.6 system-ui, "Microsoft YaHei", sans-serif;
+  }
+  header {
+    display: flex; align-items: baseline; gap: 14px;
+    padding: 16px 24px; border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: .5px; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  main { display: grid; grid-template-columns: 420px 1fr; gap: 16px; padding: 16px 24px 40px; }
+  section { min-width: 0; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px 16px; margin-bottom: 14px;
+  }
+  .card h2 {
+    margin: 0 0 10px; font-size: 13px; color: var(--muted);
+    font-weight: 600; letter-spacing: .4px;
+  }
+  .cases { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .cases button {
+    border: 1px solid var(--line); background: #fbfbfd; color: var(--ink);
+    padding: 6px 10px; border-radius: 7px; cursor: pointer; font-size: 13px;
+  }
+  .cases button:hover { border-color: var(--accent); color: var(--accent); }
+  .cases button.active { border-color: var(--accent); color: var(--accent); background: #eef2ff; }
+  textarea {
+    width: 100%; height: 320px; resize: vertical; padding: 10px;
+    border: 1px solid var(--line); border-radius: 8px;
+    font: 12.5px/1.5 var(--mono); background: #fcfcfd; color: var(--ink);
+  }
+  .controls { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .controls label { color: var(--muted); font-size: 13px; }
+  .controls input {
+    width: 70px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px;
+    font: 13px var(--mono);
+  }
+  .controls .spacer { flex: 1; }
+  .btn {
+    border: 0; border-radius: 7px; padding: 8px 16px; cursor: pointer;
+    font-size: 13.5px; color: #fff; background: var(--accent);
+  }
+  .btn.ghost { background: #4b5563; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .hint { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
+  .violation {
+    display: grid; grid-template-columns: 74px 1fr; gap: 10px;
+    padding: 10px 12px; border: 1px solid var(--line); border-left-width: 4px;
+    border-radius: 8px; margin-bottom: 8px; background: #fff;
+  }
+  .violation.error { border-left-color: var(--err); }
+  .violation.warning { border-left-color: var(--warn); }
+  .violation .rule { font: 600 12.5px var(--mono); color: var(--muted); }
+  .violation .msg { font-size: 13.5px; }
+  .violation .path { font: 12px var(--mono); color: var(--muted); margin-top: 3px; }
+  .badge {
+    display: inline-block; padding: 1px 7px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 600;
+  }
+  .badge.ok { background: #e6f4ea; color: var(--ok); }
+  .badge.err { background: #fdecec; color: var(--err); }
+  .badge.warn { background: #fdf3e3; color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  td.num { font-family: var(--mono); text-align: right; }
+  .empty { color: var(--muted); padding: 6px 2px; font-size: 13px; }
+  .kpis { display: flex; gap: 18px; flex-wrap: wrap; }
+  .kpi { min-width: 92px; }
+  .kpi .v { font: 600 20px/1.2 var(--mono); }
+  .kpi .k { color: var(--muted); font-size: 12px; }
+  pre {
+    margin: 8px 0 0; padding: 10px; background: #f3f4f7; border-radius: 8px;
+    max-height: 260px; overflow: auto; font: 12px/1.5 var(--mono);
+  }
+  details summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+  #status { margin-left: auto; color: var(--muted); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Truss</h1>
+  <span class="sub">TrussGate 校验与修复演示</span>
+  <span id="status"></span>
+</header>
+
+<main>
+  <section>
+    <div class="card">
+      <h2>① 选一个案例</h2>
+      <div class="cases" id="cases"></div>
+      <h2 style="margin-top:14px">② 插件清单（manifests）</h2>
+      <textarea id="body" spellcheck="false"></textarea>
+      <div class="controls">
+        <label for="budget">预算</label>
+        <input id="budget" type="number" min="0" value="10">
+        <div class="spacer"></div>
+        <button class="btn ghost" id="check">校验</button>
+        <button class="btn" id="repair">修复</button>
+      </div>
+      <div class="hint">校验走 <code>POST /v1/check</code>，修复走 <code>POST /v1/repair</code>。</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="card">
+      <h2>结果概览</h2>
+      <div class="kpis" id="kpis"><div class="empty">还没有结果</div></div>
+    </div>
+
+    <div class="card">
+      <h2>违规清单</h2>
+      <div id="violations"><div class="empty">点「校验」或「修复」后显示</div></div>
+    </div>
+
+    <div class="card" id="planCard" hidden>
+      <h2>修复计划</h2>
+      <div id="plan"></div>
+      <details>
+        <summary>修复后的清单</summary>
+        <pre id="repaired"></pre>
+      </details>
+    </div>
+  </section>
+</main>
+
+<script>
+const CASES = [
+  {
+    name: "幻影依赖",
+    budget: 10,
+    manifests: [
+      { apiVersion: "truss/v1", declared: {
+          name: "text-tools", version: "1.0.0", mode: "native",
+          dependencies: { hard: [{ name: "ghost", versionRange: "1.0.0", onFailure: "abort" }] },
+          runtime: { entry: "plugin.wasm" } } }
+    ]
+  },
+  {
+    name: "版本不满足",
+    budget: 10,
+    manifests: [
+      { apiVersion: "truss/v1", declared: {
+          name: "a", version: "1.0.0", mode: "native",
+          dependencies: { hard: [{ name: "b", versionRange: ">=2.0.0", onFailure: "abort" }] },
+          runtime: { entry: "plugin.wasm" } } },
+      { apiVersion: "truss/v1", declared: {
+          name: "b", version: "1.0.0", mode: "native",
+          runtime: { entry: "plugin.wasm" } } }
+    ]
+  },
+  {
+    name: "互为依赖",
+    budget: 10,
+    manifests: [
+      { apiVersion: "truss/v1", declared: {
+          name: "a", version: "1.0.0", mode: "native",
+          dependencies: { hard: [{ name: "b", versionRange: "1.0.0", onFailure: "abort" }] },
+          runtime: { entry: "plugin.wasm" } } },
+      { apiVersion: "truss/v1", declared: {
+          name: "b", version: "1.0.0", mode: "native",
+          dependencies: { hard: [{ name: "a", versionRange: "1.0.0", onFailure: "abort" }] },
+          runtime: { entry: "plugin.wasm" } } }
+    ]
+  },
+  {
+    name: "隐藏依赖",
+    budget: 10,
+    manifests: [
+      { apiVersion: "truss/v1",
+        declared: { name: "a", version: "1.0.0", mode: "native", runtime: { entry: "plugin.wasm" } },
+        observed: { pluginRefs: ["storage"], capabilitiesUsed: ["fs.read"] } },
+      { apiVersion: "truss/v1",
+        declared: { name: "storage", version: "1.0.0", mode: "native", runtime: { entry: "plugin.wasm" } },
+        observed: {} }
+    ]
+  },
+  {
+    name: "两步修复",
+    budget: 10,
+    manifests: [
+      { apiVersion: "truss/v1",
+        declared: { name: "a", version: "1.0.0", mode: "native", runtime: { entry: "plugin.wasm" } },
+        observed: { pluginRefs: ["c"] } },
+      { apiVersion: "truss/v1",
+        declared: { name: "b", version: "1.0.0", mode: "native", runtime: { entry: "plugin.wasm" } },
+        observed: { pluginRefs: ["c"] } },
+      { apiVersion: "truss/v1",
+        declared: { name: "c", version: "1.0.0", mode: "native",
+          dependencies: { hard: [{ name: "b", versionRange: "1.0.0", onFailure: "abort" }] },
+          runtime: { entry: "plugin.wasm" } },
+        observed: {} }
+    ]
+  },
+  {
+    name: "预算不足",
+    budget: 3,
+    manifests: [
+      { apiVersion: "truss/v1", declared: {
+          name: "a", version: "1.0.0", mode: "native",
+          dependencies: { hard: [{ name: "ghost", versionRange: "1.0.0", onFailure: "abort" }] },
+          runtime: { entry: "plugin.wasm" } } }
+    ]
+  }
+];
+
+const KIND = {
+  "drop-hard": "删硬依赖", "drop-soft": "删软依赖",
+  "change-version": "改版本", "add-edge": "补依赖", "add-capability": "补能力"
+};
+
+const $ = id => document.getElementById(id);
+const status = msg => { $("status").textContent = msg || ""; };
+
+function selectCase(i) {
+  const c = CASES[i];
+  [...$("cases").children].forEach((b, j) => b.classList.toggle("active", i === j));
+  $("body").value = JSON.stringify({ manifests: c.manifests }, null, 2);
+  $("budget").value = c.budget;
+  $("planCard").hidden = true;
+  $("violations").innerHTML = '<div class="empty">点「校验」或「修复」后显示</div>';
+  $("kpis").innerHTML = '<div class="empty">还没有结果</div>';
+}
+
+CASES.forEach((c, i) => {
+  const b = document.createElement("button");
+  b.textContent = c.name;
+  b.onclick = () => selectCase(i);
+  $("cases").appendChild(b);
+});
+
+function payload(extra) {
+  const raw = JSON.parse($("body").value);
+  return Object.assign({}, raw, extra);
+}
+
+function renderKpis(items) {
+  $("kpis").innerHTML = items.map(it =>
+    `<div class="kpi"><div class="v" style="color:${it.color || "var(--ink)"}">${it.v}</div>
+     <div class="k">${it.k}</div></div>`).join("");
+}
+
+function renderViolations(list, title) {
+  if (!list || !list.length) {
+    return `<div class="empty">${title || ""}无违规 ✓</div>`;
+  }
+  return list.map(v => {
+    const sev = v.severity === "error" ? "error" : "warning";
+    return `<div class="violation ${sev}">
+      <div class="rule">${v.ruleId}<br><span class="badge ${sev === "error" ? "err" : "warn"}">${v.severity}</span></div>
+      <div><div class="msg">${escapeHtml(v.message)}</div>
+      <div class="path">${escapeHtml(v.path)}</div></div></div>`;
+  }).join("");
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+async function call(path, body) {
+  status("请求中…");
+  const t0 = performance.now();
+  const r = await fetch(path, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  const ms = (performance.now() - t0).toFixed(1);
+  const data = await r.json();
+  status(`${path} → ${r.status}，${ms} ms`);
+  return { status: r.status, data };
+}
+
+$("check").onclick = async () => {
+  try {
+    const { status: st, data } = await call("/v1/check", payload({}));
+    if (st !== 200) { $("violations").innerHTML = `<div class="empty">${escapeHtml(data.error)}</div>`; return; }
+    const errs = data.violations.filter(v => v.severity === "error").length;
+    const warns = data.violations.length - errs;
+    renderKpis([
+      { k: "结论", v: data.ok ? "可安装" : "拒绝", color: data.ok ? "var(--ok)" : "var(--err)" },
+      { k: "阻塞违规", v: errs, color: errs ? "var(--err)" : "var(--ok)" },
+      { k: "警告", v: warns, color: warns ? "var(--warn)" : "var(--muted)" },
+      { k: "观测", v: data.unverified ? "部分未验证" : "完整", color: data.unverified ? "var(--warn)" : "var(--ok)" }
+    ]);
+    $("violations").innerHTML = renderViolations(data.violations);
+    $("planCard").hidden = true;
+  } catch (e) {
+    $("violations").innerHTML = `<div class="empty">请求失败：${escapeHtml(e.message)}</div>`;
+  }
+};
+
+$("repair").onclick = async () => {
+  try {
+    const budget = parseInt($("budget").value, 10) || 0;
+    const { status: st, data } = await call("/v1/repair", payload({ budget }));
+    if (st !== 200) { $("violations").innerHTML = `<div class="empty">${escapeHtml(data.error)}</div>`; return; }
+
+    const p = data.plan;
+    renderKpis([
+      { k: "结论", v: data.feasible ? "可修复" : "不可修复", color: data.feasible ? "var(--ok)" : "var(--err)" },
+      { k: "操作数", v: (p.ops || []).length },
+      { k: "总代价", v: `${p.total} / ${p.budget || "∞"}` },
+      { k: "修复后阻塞", v: data.afterViolations.filter(v => v.severity === "error").length }
+    ]);
+
+    $("violations").innerHTML = renderViolations(data.beforeViolations, "修复前：");
+
+    $("planCard").hidden = false;
+    const rows = (p.ops || []).map(op => {
+      const target = op.target ? escapeHtml(op.target) : "";
+      const change = (op.from || op.to)
+        ? `<span style="color:var(--muted)">${escapeHtml(op.from || "")} → ${escapeHtml(op.to || "")}</span>` : "";
+      return `<tr><td>${KIND[op.kind] || op.kind}</td>
+        <td>${escapeHtml(op.plugin)}${target ? " → " + target : ""}<br>${change}</td>
+        <td class="num">${op.cost}</td></tr>`;
+    }).join("");
+
+    let html = "";
+    if (!rows) {
+      html = `<div class="empty">原清单已合规，无需操作</div>`;
+    } else {
+      html = `<table><thead><tr><th>操作</th><th>对象</th><th class="num">代价</th></tr></thead>
+              <tbody>${rows}</tbody></table>`;
+    }
+    if (p.budgetExhausted) {
+      html += `<div class="hint" style="color:var(--warn)">预算不足：还有违规没修完，提高预算可能可以修复。</div>`;
+    }
+    if ((p.unresolved || []).length) {
+      html += `<div class="hint" style="color:var(--err)">未解决：<br>${p.unresolved.map(escapeHtml).join("<br>")}</div>`;
+    }
+    if (data.feasible) {
+      html += `<div class="hint" style="color:var(--ok)">修复后重新校验：0 条阻塞违规 ✓</div>`;
+    }
+    $("plan").innerHTML = html;
+    $("repaired").textContent = JSON.stringify(data.repaired, null, 2);
+  } catch (e) {
+    $("violations").innerHTML = `<div class="empty">请求失败：${escapeHtml(e.message)}</div>`;
+  }
+};
+
+selectCase(0);
+</script>
+</body>
+</html>

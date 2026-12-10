@@ -18,7 +18,8 @@ const maxImproveRounds = 32
 // maxOptimalStates 是穷举搜索访问状态数的上限。
 //
 // 超过就放弃并返回 computed=false：对照组宁可「不算」，也不能把测试跑成几分钟。
-const maxOptimalStates = 20000
+// 声明成变量而不是常量，是为了让测试能临时调小它，快速验证「放弃」这条路径。
+var maxOptimalStates = 20000
 
 // Optimal 探索状态空间，返回代价最低的可行方案。
 //

@@ -168,7 +168,13 @@ func TestOptimalIsLowerBound(t *testing.T) {
 
 // TestOptimalTooLarge 验证候选过多时穷举主动放弃，而不是把测试跑死。
 func TestOptimalTooLarge(t *testing.T) {
-	// 8 个插件、每个两条幻影依赖 → 16 个候选，超过上限 14。
+	// 临时把状态上限调到很低，模拟「搜索空间爆炸」。
+	// 这样既验证了放弃逻辑，又不必真的跑两万次校验（否则单测要 1.7 秒）。
+	old := maxOptimalStates
+	maxOptimalStates = 200
+	defer func() { maxOptimalStates = old }()
+
+	// 8 个插件、每个两条幻影依赖 → 组合空间远超上限。
 	ms := make([]*manifest.Manifest, 0, 8)
 	for i := 0; i < 8; i++ {
 		name := string(rune('a' + i))
@@ -180,7 +186,7 @@ func TestOptimalTooLarge(t *testing.T) {
 	}
 
 	if _, ok, computed := Optimal(ms, Config{Budget: 100}, 8); computed {
-		t.Fatalf("候选数超过上限时应放弃计算，实际算了（ok=%v）", ok)
+		t.Fatalf("状态数超过上限时应放弃计算，实际算了（ok=%v）", ok)
 	}
 }
 

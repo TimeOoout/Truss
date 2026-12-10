@@ -1,3 +1,10 @@
+//go:build eval
+
+// 消融实验体积较大（上百组随机样本 + 穷举对照），放在 eval 构建标签后面：
+//
+//	go test -tags eval -run TestAblation -v ./internal/repair
+//
+// 日常 `go test ./...` 不会跑它，保证普通开发循环保持秒级。
 package repair
 
 import (

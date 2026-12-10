@@ -79,16 +79,20 @@ internal/repair/    代价模型与修复
 ## 开发
 
 ```bash
-go test ./...    # 67 个用例，约 0.1 秒
+go test ./...    # 73 个用例，约 1.5 秒
 go vet ./...
+
+# 修复质量的消融实验（较慢，单独跑）
+go test -tags eval -run TestAblation -v ./internal/repair
 ```
 
-工程约定见 [CONVENTIONS.md](CONVENTIONS.md)，依赖图图示见 [docs/graph.svg](docs/graph.svg)。
+工程约定见 [CONVENTIONS.md](CONVENTIONS.md)，依赖图图示见 [docs/graph.svg](docs/graph.svg)，
+修复质量实验见 [docs/repair-eval.md](docs/repair-eval.md)。
 
 ## 路线图
 
 - [x] 清单校验、依赖图、规则校验、贪心修复、HTTP 接口
-- [ ] 局部搜索与近似比评估
+- [x] 前瞻与局部搜索，以及最优解对照
 - [ ] 插件运行时（wazero WASM / 子进程）
 - [ ] 调度器与能力网关
 - [ ] SDK 与 `truss build`

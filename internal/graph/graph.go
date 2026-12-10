@@ -68,6 +68,12 @@ type Phantom struct {
 	Range string
 	Kind  Kind
 
+	// OnFailure 是声明里的降级策略，原样带出来给 Gate 判定严重级别用。
+	//
+	// 图这一层不解释它（那是 Gate 的职责），但必须传递：否则 Gate 只能
+	// 按 Kind 猜，而 soft+ignore 和 soft+degrade 的严重级别不同。
+	OnFailure string
+
 	// NameExists 表示「这个名字的插件存在，只是版本不满足」。
 	//
 	// 这个区分对修复算法很关键：
@@ -143,7 +149,7 @@ func (g *Graph) link(from string, deps []manifest.Dependency, kind Kind) error {
 			_, nameExists := g.byName[dep.Name]
 			g.phant = append(g.phant, Phantom{
 				From: from, Name: dep.Name, Range: dep.VersionRange, Kind: kind,
-				NameExists: nameExists,
+				OnFailure: dep.OnFailure, NameExists: nameExists,
 			})
 			continue
 		}

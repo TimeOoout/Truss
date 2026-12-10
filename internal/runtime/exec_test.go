@@ -179,6 +179,71 @@ func TestExecRestartAfterFailure(t *testing.T) {
 	}
 }
 
+// TestNormalizeAddr 验证只接受本机回环地址。
+func TestNormalizeAddr(t *testing.T) {
+	cases := []struct {
+		in string
+		ok bool
+	}{
+		{"127.0.0.1:8080", true},
+		{"[::1]:8080", true},
+		{"localhost:8080", true},
+		{"http://127.0.0.1:9", true},
+		{"example.com:80", false},
+		{"192.168.1.5:80", false},
+		{"nonsense", false},
+		{"", false},
+	}
+	for _, c := range cases {
+		_, err := normalizeAddr(c.in)
+		if c.ok && err != nil {
+			t.Fatalf("%q 应被接受，实际: %v", c.in, err)
+		}
+		if !c.ok && err == nil {
+			t.Fatalf("%q 应被拒绝", c.in)
+		}
+	}
+}
+
+// TestHealthTimesOutOnSilentServer 验证「接受连接但永不响应」时能按时失败。
+//
+// 回归用例（CR-007）：healthTimeout 曾经只用于重试间隔，请求本身用的是
+// 调用方 ctx，插件不响应就会一直挂着。
+func TestHealthTimesOutOnSilentServer(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	defer ln.Close()
+
+	// 只 accept，不读不写。
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			_ = conn // 故意不关、不响应
+		}
+	}()
+
+	e, _ := NewExec("x", nil)
+	e.addr = ln.Addr().String()
+	e.started = true
+	e.healthTimeout = 200 * time.Millisecond
+
+	start := time.Now()
+	err = e.Health(context.Background())
+	elapsed := time.Since(start)
+
+	if err == nil {
+		t.Fatal("无响应的插件不应通过健康检查")
+	}
+	if elapsed > 2*time.Second {
+		t.Fatalf("Health 应在 healthTimeout 附近失败，实际耗时 %v", elapsed)
+	}
+}
+
 // TestNewExecFromManifest 验证能从清单构造，并且只接受 external 模式。
 func TestNewExecFromManifest(t *testing.T) {
 	// 子进程要继承这个变量才会变成假插件。

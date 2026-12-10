@@ -2,7 +2,7 @@
 
 面向 LLM 生成插件的桌面插件宿主。
 
-> 早期开发中：算法层（清单校验、依赖图、修复）已完成，插件运行时尚未实现。
+> 早期开发中：算法层（清单校验、依赖图、修复）与 External 插件运行时已完成，调度器与 Native 运行时尚未实现。
 > 当前构建约 7 MB，零第三方依赖。
 
 ## 是什么
@@ -15,7 +15,8 @@ Truss 是一个常驻后台的插件宿主（对用户而言就是个**软件中
 
 - 校验插件清单，把缺陷变成结构化诊断；
 - 在预算内自动修复能修的问题，修不了就明确拒绝；
-- 按依赖图调度插件，同层并发、环检测。
+- 按依赖图调度插件，同层并发、环检测；
+- 把插件跑起来：Native 走 WASM 沙箱，External 走子进程 + 本机 HTTP。
 
 生成插件的大模型/agent 在框架之外，二者只通过"插件包"交接。
 
@@ -26,8 +27,11 @@ Truss 是一个常驻后台的插件宿主（对用户而言就是个**软件中
 | 校验一批插件能否共存 | `POST /v1/check` |
 | 带预算修复并返回修好的清单 | `POST /v1/repair` |
 | 健康检查 / 插件列表 | `GET /healthz`、`GET /v1/plugins` |
+| 浏览器演示页（内嵌，无需前端构建） | `GET /` |
 
-校验规则分两层：11 条结构规则（看单个清单）+ 6 条图规则（看整个依赖图：环、幻影节点、版本不满足、隐藏依赖、过度声明、能力越权）。规格见 [docs/manifest.md](docs/manifest.md)。
+校验规则分三层：17 条结构与缓存规则（看单个清单，`M-*` / `C-*`）+ 1 条批次规则（`M-016`：重复清单、`null`）+ 6 条图规则（看整个依赖图：环、幻影节点、版本不满足、隐藏依赖、过度声明、能力越权）。规格见 [docs/manifest.md](docs/manifest.md)。
+
+**严重级别按依赖强度决定**：硬依赖缺失是 `error`，软依赖缺失 + `degrade` 是 `warning`，软依赖 + `ignore` 不报错；依赖成环无论软硬都是 `error`。
 
 ## 怎么用
 
@@ -35,13 +39,15 @@ Truss 是一个常驻后台的插件宿主（对用户而言就是个**软件中
 
 ```bash
 go build -trimpath -ldflags "-s -w" -o bin/truss.exe ./cmd/truss
-./bin/truss.exe
+./bin/truss.exe            # 默认监听 127.0.0.1:7777，可用 -addr 改
 ```
+
+打开 <http://127.0.0.1:7777> 可以直接在页面上选案例、改清单、点校验与修复。
 
 校验一份清单：
 
 ```bash
-curl -s -X POST http://127.0.0.1:8420/v1/check \
+curl -s -X POST http://127.0.0.1:7777/v1/check \
   -H "Content-Type: application/json" \
   -d '{"manifests":[{
         "apiVersion":"truss/v1",
@@ -60,26 +66,29 @@ curl -s -X POST http://127.0.0.1:8420/v1/check \
    "message":"text-tools@1.0.0 依赖的插件 \"ghost\" 不存在"}]}
 ```
 
-把 `/v1/check` 换成 `/v1/repair` 并加上 `"budget": 10`，会返回修复计划与修好的清单。
+把 `/v1/check` 换成 `/v1/repair` 并加上 `"budget": 10`，会返回修复计划与修好的清单。`budget` 省略或为 `0` 表示不限预算。
+
+修复结果的 `status` 字段说明结论强度：`verified`（全部校验跑完且可行）、`structural_only`（有清单缺可信的 `observed`，G-004/5/6 未真正校验）、`unverified`（方案不可行）。
 
 ## 结构
 
 ```
 cmd/truss/          程序入口
 internal/app/       组装与生命周期
-internal/httpapi/   HTTP 层
-internal/manifest/  清单结构与校验
+internal/httpapi/   HTTP 层与内嵌演示页
+internal/manifest/  清单结构、身份字段与校验
 internal/graph/     依赖图算法（纯函数，零依赖）
-internal/gate/      图规则校验
-internal/repair/    代价模型与修复
+internal/gate/      图规则与批次规则
+internal/repair/    代价模型、贪心 / 前瞻 / 局部搜索
+internal/runtime/   插件运行时接口与 External 实现
 ```
 
-依赖方向单向：`cmd → app → {httpapi, gate}`，`gate → {graph, manifest}`。算法层不 import 任何网络/进程/WASM 包，所以能在毫秒级跑完测试。
+依赖方向单向：`cmd → app → {httpapi, gate, repair, runtime}`，`gate → {graph, manifest}`，`runtime → manifest`。算法层不 import 任何网络/进程/WASM 包，所以能在毫秒级跑完测试。
 
 ## 开发
 
 ```bash
-go test ./...    # 73 个用例，约 1.5 秒
+go test ./...    # 117 个用例，约 1.5 秒
 go vet ./...
 
 # 修复质量的消融实验（较慢，单独跑）
@@ -93,10 +102,12 @@ go test -tags eval -run TestAblation -v ./internal/repair
 
 - [x] 清单校验、依赖图、规则校验、贪心修复、HTTP 接口
 - [x] 前瞻与局部搜索，以及最优解对照
-- [ ] 插件运行时（wazero WASM / 子进程）
-- [ ] 调度器与能力网关
+- [x] External 运行时（子进程 + 本机 HTTP）
+- [x] 演示页（`go:embed` 单页）
+- [ ] 调度器与注册表
+- [ ] Native 运行时（wazero WASM）
+- [ ] 能力网关与共享缓存
 - [ ] SDK 与 `truss build`
-- [ ] 演示前端
 
 ## License
 

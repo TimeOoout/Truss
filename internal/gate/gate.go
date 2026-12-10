@@ -153,16 +153,29 @@ func Check(ms []*manifest.Manifest) (Result, error) {
 	}
 
 	// G-002 / G-003 解析不了的依赖边
+	//
+	// 严重级别由「依赖强度 + 降级策略」决定（D1：Kind 权威）：
+	//   - 硬依赖缺失 → error（缺了启动不了）
+	//   - 软依赖 + degrade → warning（可以降级，但要让人看见）
+	//   - 软依赖 + ignore → 不报（作者已明确表示缺失也不在意）
 	for _, ph := range g.Phantoms() {
+		sev, skip := dependencySeverity(ph)
+		if skip {
+			continue
+		}
+
 		rule, msg := RulePhantom, fmt.Sprintf("%s 依赖的插件 %q 不存在", ph.From, ph.Name)
 		if ph.NameExists {
 			rule = RuleVersionMiss
 			msg = fmt.Sprintf("%s 依赖 %q 的版本 %q 无法满足（该插件存在，但已装版本都不匹配）",
 				ph.From, ph.Name, ph.Range)
 		}
+		if sev == manifest.SeverityWarning {
+			msg += "（软依赖，可降级）"
+		}
 		res.Violations = append(res.Violations, manifest.Violation{
 			RuleID:   rule,
-			Severity: manifest.SeverityError,
+			Severity: sev,
 			Path:     "declared.dependencies." + strings.ToLower(ph.Kind.String()),
 			Message:  msg,
 		})
@@ -175,11 +188,31 @@ func Check(ms []*manifest.Manifest) (Result, error) {
 			res.Unverified = true
 			continue
 		}
+		// 观测数据不是构建期写入的（或没写来源），结论仍然给出，
+		// 但必须让调用方知道「这些结论建立在自述数据上」。
+		if !obs.Trusted() {
+			res.Unverified = true
+		}
 		res.Violations = append(res.Violations, checkObserved(m)...)
 	}
 
 	sortViolations(res.Violations)
 	return res, nil
+}
+
+// dependencySeverity 按「依赖强度 + 降级策略」决定严重级别，返回是否跳过。
+//
+// D1 的结论是 Kind 权威：调度只按 Kind 分层、代价模型只按 Kind 定价。
+// 如果让 onFailure 反过来决定「这条依赖是否必需」，就会出现
+// 「Gate 报 warning、调度却在等它」的割裂。
+func dependencySeverity(ph graph.Phantom) (manifest.Severity, bool) {
+	if ph.Kind == graph.Hard {
+		return manifest.SeverityError, false
+	}
+	if ph.OnFailure == "ignore" {
+		return "", true // 作者明确表示缺失也不在意
+	}
+	return manifest.SeverityWarning, false
 }
 
 // checkObserved 比对「声明」与「观测」，找出欠声明、过度声明与越权能力。

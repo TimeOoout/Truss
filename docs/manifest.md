@@ -131,14 +131,20 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 | `M-005` | native 必须有 `runtime.entry`；external 必须有 `runtime.command` | 否 |
 | `M-006` | 工具名在插件内唯一 | 否 |
 | `M-007` | 每个工具的 `inputSchema` / `outputSchema` 必须是合法 JSON Schema | 否 |
-| `M-008` | `tools[].capabilities` ⊆ `declared.capabilities.provides` | 是（改声明） |
-| `M-009` | `declared.capabilities.requires` 中不得出现空串 | 是（删除） |
+| `M-008` | `tools[].capabilities` ⊆ `declared.capabilities.provides` | 否（v1 未实现自动补 provides） |
+| `M-009` | `declared.capabilities.requires` 中不得出现空串 | 否（v1 未实现自动删除） |
 | `M-010` | 依赖名不得与本插件同名 | 是（删边） |
-| `M-011` | `versionRange` 语法合法 | 是（改版本） |
-| `M-012` | `id` 若给出，必须是合法 UUIDv7 | 是（重新分配） |
+| `M-011` | `versionRange` 语法合法 | 否（无法推断作者意图，需重新生成） |
+| `M-012` | `id` 若给出，必须是合法 UUIDv7 | 否（v1 未实现自动清除） |
 | `M-013` | `publisher` 若给出，只含字母、数字、`.` `/` `-`（大小写不敏感，比较时统一小写） | 否 |
 | `M-014` | `license` 若给出，形如 SPDX 标识符（字母数字与 `.` `-` `+`） | 否 |
-| `M-015` | `requiresTruss` 若给出，必须是三段版本号 | 是（改版本） |
+| `M-015` | `requiresTruss` 若给出，必须是三段版本号 | 否（v1 未实现自动清除） |
+| `M-017` | `hard` 依赖只能 `abort`；`soft` 依赖只能 `degrade` / `ignore`（省略等价于 `abort` / `degrade`） | 否 |
+| `M-018` | `observed.source` ∈ {`build`, `runtime`, `self-reported`}，可省略 | 否 |
+
+> **「可修复」只列实现过的。** 早期版本把 M-008/M-009/M-011/M-012/M-015 标成可修复，
+> 但 `repair` 根本没有对应的操作原语——文档承诺了代码没做的事，比不承诺更糟。
+> 这些规则在 v1 一律走「诊断 + 提示重新生成」，等原语补齐后再改回「是」。
 
 ### 4.1.1 身份字段与可信度
 
@@ -165,8 +171,22 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 | `G-005` | 声明的依赖 ⊆ `observed.pluginRefs`（发现过度声明） | 是（删边） |
 | `G-006` | `observed.capabilitiesUsed` ⊆ `requires` ∪ `provides` | 是（加能力） |
 
+**严重级别由依赖强度决定（D1：`Kind` 权威）**：
+
+| 情况 | 级别 |
+|---|---|
+| 硬依赖缺失 / 版本不满足 | `error` |
+| 软依赖缺失 + `degrade` | `warning`（可降级，但要让人看见） |
+| 软依赖缺失 + `ignore` | 不报 |
+| 依赖成环（含纯软环） | `error`（环是结构缺陷，与依赖强度无关） |
+
 `G-004` 与 `G-005` 就是「隐藏依赖」与「过度声明」的落点。两者都只在 `observed`
-存在时才有意义；缺失时 Gate 跳过并在结果里标 `unverified`。
+存在时才有意义；缺失时 Gate 跳过并在结果里标 `unverified`。`observed.source`
+不是 `build` 时同样标 `unverified`——结论仍然给出，但必须让人知道它建立在自述数据上。
+
+**批次级规则**（`M-016`，由 Gate 在入口处理）：同一批清单里出现重复的
+`name@version`，或出现 `null` 元素。两者都会产生带 `path`（`manifests[i]`）
+的诊断，而不是让 `graph.Build` 报一个调用方无法处理的错误。
 
 ### 4.3 缓存规则（`internal/manifest` 负责）
 
@@ -296,6 +316,7 @@ Gate 能否检出并修复」，而不是「扫描器有多准」。
 ```json
 {
   "observed": {
+    "source": "build",
     "toolchain": "go1.27.5",
     "pluginRefs": ["storage-core"],
     "capabilitiesUsed": ["fs.read"],
@@ -305,4 +326,9 @@ Gate 能否检出并修复」，而不是「扫描器有多准」。
   }
 }
 ```
+
+**`source` 决定可信度**：只有 `build`（由 `truss build` 写入）会被当作可信来源；
+省略或 `self-reported` 时 Gate 仍然执行 G-004/5/6，但结果会标 `unverified`——
+统计结论照样能用，只是要明确标注「数据是手工构造的」。
+实验阶段手工构造 `observed` 时请写 `"source": "self-reported"`，不要写 `build`。
 

@@ -1,13 +1,13 @@
 package runtime
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -31,6 +31,13 @@ const (
 	DefaultStartupTimeout = 10 * time.Second
 	DefaultHealthTimeout  = 5 * time.Second
 	DefaultCallTimeout    = 30 * time.Second
+)
+
+// 读取上限。插件是不可信代码，不能让它用一个超大响应把宿主内存吃光。
+const (
+	maxHealthBody    = 64 << 10 // 健康检查响应只用来判断状态
+	maxCallResponse  = 8 << 20  // 单次调用响应上限
+	maxAddrLineBytes = 1 << 20  // 上报地址的单行长度上限
 )
 
 // Exec 是 External 插件的运行时：子进程 + localhost HTTP。
@@ -160,10 +167,11 @@ func (e *Exec) Start(ctx context.Context) error {
 	cmd.Env = append(os.Environ(), e.env...)
 	cmd.Stderr = e.stderr
 
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return fmt.Errorf("runtime: 接管 stdout 失败: %w", err)
-	}
+	// 用注入 writer 而不是 StdoutPipe：os/exec 文档要求「读完 pipe 之前不要
+	// 调 Wait」，而我们必须在 Start 返回前就让 Wait 跑起来（好尽早关闭 exited）。
+	// 注入 io.Writer 后，exec 会在 Wait 内部同步排空输出，时序问题消失。
+	addrCh := make(chan string, 1)
+	cmd.Stdout = &addrScanner{addr: addrCh}
 
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("runtime: 启动 %q 失败: %w", e.command, err)
@@ -179,30 +187,20 @@ func (e *Exec) Start(ctx context.Context) error {
 		close(e.exited)
 	}()
 
-	addrCh := make(chan string, 1)
-	go func() {
-		defer close(addrCh)
-		sc := bufio.NewScanner(stdout)
-		for sc.Scan() {
-			line := sc.Text()
-			if rest, ok := strings.CutPrefix(line, addrPrefix); ok {
-				select {
-				case addrCh <- strings.TrimSpace(rest):
-				default:
-				}
-			}
-			// 其余输出继续排空，避免管道写满把子进程卡住。
-		}
-	}()
-
 	select {
-	case addr, ok := <-addrCh:
-		if !ok || addr == "" {
+	case addr := <-addrCh:
+		normalized, err := normalizeAddr(addr)
+		if err != nil {
 			_ = e.killLocked()
 			e.failed = true
-			return fmt.Errorf("runtime: 插件在启动阶段退出: %s", e.stderr.String())
+			return err
 		}
-		e.addr = normalizeAddr(addr)
+		e.addr = normalized
+	case <-e.exited:
+		// 进程没上报地址就退出了。killLocked 是幂等的，这里只是保证清理。
+		_ = e.killLocked()
+		e.failed = true
+		return fmt.Errorf("runtime: 插件在启动阶段退出: %s", e.stderr.String())
 	case <-startCtx.Done():
 		_ = e.killLocked()
 		e.failed = true
@@ -211,6 +209,43 @@ func (e *Exec) Start(ctx context.Context) error {
 
 	e.started = true
 	return nil
+}
+
+// addrScanner 从子进程 stdout 里提取 TRUSS_ADDR 行。
+//
+// 它同时负责排空 stdout：即使插件疯狂打日志，也只会被逐行丢弃，
+// 不会因为管道写满把子进程卡住。
+type addrScanner struct {
+	mu   sync.Mutex
+	buf  []byte
+	addr chan<- string
+}
+
+func (s *addrScanner) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.buf = append(s.buf, p...)
+	for {
+		i := bytes.IndexByte(s.buf, '\n')
+		if i < 0 {
+			break
+		}
+		line := string(s.buf[:i])
+		s.buf = s.buf[i+1:]
+		if rest, ok := strings.CutPrefix(line, addrPrefix); ok {
+			select {
+			case s.addr <- strings.TrimSpace(rest):
+			default: // 只取第一行，后面的忽略
+			}
+		}
+	}
+
+	// 插件如果打印一条永不换行的超长行，不能让它无限吃内存。
+	if len(s.buf) > maxAddrLineBytes {
+		s.buf = s.buf[len(s.buf)-maxAddrLineBytes:]
+	}
+	return len(p), nil
 }
 
 // Health 探测插件是否就绪，按 healthTimeout 重试。
@@ -229,28 +264,38 @@ func (e *Exec) Health(ctx context.Context) error {
 	deadline := time.Now().Add(e.healthTimeout)
 	var last error
 	for {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+addr+PathHealth, nil)
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			if last == nil {
+				last = ErrUnhealthy
+			}
+			return fmt.Errorf("%w: %v", ErrUnhealthy, last)
+		}
+
+		// 每次尝试都用「剩余时间」派生 context。
+		// 只用外层 ctx 的话，插件如果 accept 之后永不响应，Do 会一直阻塞——
+		// healthTimeout 就变成了"重试间隔"而不是"总超时"。
+		attemptCtx, cancel := context.WithTimeout(ctx, remaining)
+		req, err := http.NewRequestWithContext(attemptCtx, http.MethodGet, "http://"+addr+PathHealth, nil)
 		if err != nil {
+			cancel()
 			return err
 		}
+
 		resp, err := e.client.Do(req)
 		if err == nil {
-			_, _ = io.Copy(io.Discard, resp.Body)
+			// 健康检查的响应内容没有意义，但仍要限长读取，避免超大响应吃内存。
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxHealthBody))
 			_ = resp.Body.Close()
 			if resp.StatusCode == http.StatusOK {
+				cancel()
 				return nil
 			}
 			last = fmt.Errorf("%w: 状态码 %d", ErrUnhealthy, resp.StatusCode)
 		} else {
 			last = err
 		}
-
-		if time.Now().After(deadline) {
-			if last == nil {
-				last = ErrUnhealthy
-			}
-			return fmt.Errorf("%w: %v", ErrUnhealthy, last)
-		}
+		cancel()
 
 		select {
 		case <-ctx.Done():
@@ -304,8 +349,17 @@ func (e *Exec) Call(ctx context.Context, method string, in json.RawMessage) (jso
 		return nil, fmt.Errorf("runtime: 插件返回状态码 %d: %s", resp.StatusCode, strings.TrimSpace(string(msg)))
 	}
 
+	// 限长读取：插件是不可信代码，不能用超大响应把宿主内存吃光。
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxCallResponse+1))
+	if err != nil {
+		return nil, fmt.Errorf("runtime: 读取插件响应失败: %w", err)
+	}
+	if len(raw) > maxCallResponse {
+		return nil, fmt.Errorf("runtime: 插件响应超过 %d 字节上限", maxCallResponse)
+	}
+
 	var out CallResponse
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, fmt.Errorf("runtime: 解析插件响应失败: %w", err)
 	}
 	if out.Error != "" {
@@ -367,21 +421,39 @@ func (e *Exec) Addr() string {
 // Stderr 返回子进程最近的标准错误输出（调试用）。
 func (e *Exec) Stderr() string { return e.stderr.String() }
 
-// normalizeAddr 补全 scheme，容忍插件只打印 host:port 的情况。
-func normalizeAddr(addr string) string {
-	if strings.HasPrefix(addr, "http://") || strings.HasPrefix(addr, "https://") {
-		return strings.TrimPrefix(strings.TrimPrefix(addr, "http://"), "https://")
+// normalizeAddr 补全 scheme 并校验地址确实指向本机。
+//
+// 不信任插件上报的任意主机：External 插件本来就有网络权限，但宿主不该
+// 主动把调用数据 POST 到一个外部地址——那等于给插件一个免费的数据外发通道。
+func normalizeAddr(addr string) (string, error) {
+	addr = strings.TrimPrefix(strings.TrimPrefix(addr, "http://"), "https://")
+
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return "", fmt.Errorf("runtime: 插件上报的地址 %q 不合法: %w", addr, err)
 	}
-	return addr
+	if port == "" {
+		return "", fmt.Errorf("runtime: 插件上报的地址 %q 缺少端口", addr)
+	}
+	if host != "localhost" {
+		ip := net.ParseIP(host)
+		if ip == nil || !ip.IsLoopback() {
+			return "", fmt.Errorf("runtime: 插件上报的地址 %q 不是本机回环地址", addr)
+		}
+	}
+	return addr, nil
 }
 
 // lineBuffer 保留最近 N 行输出，用于失败时给出可读的诊断信息。
 //
 // 不用无限缓冲：插件可能疯狂打日志，把内存吃光。
+// 按「整行」入库，半行留在 partial 里等待下一次写入——否则一次 Write
+// 恰好截断在中间时，日志会被拆成两行，诊断信息读起来是断的。
 type lineBuffer struct {
-	mu    sync.Mutex
-	max   int
-	lines []string
+	mu      sync.Mutex
+	max     int
+	lines   []string
+	partial []byte
 }
 
 func newLineBuffer(max int) *lineBuffer {
@@ -392,20 +464,41 @@ func (b *lineBuffer) Write(p []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
-	for _, line := range strings.Split(strings.TrimRight(string(p), "\n"), "\n") {
-		if strings.TrimSpace(line) == "" {
-			continue
+	b.partial = append(b.partial, p...)
+	for {
+		i := bytes.IndexByte(b.partial, '\n')
+		if i < 0 {
+			break
 		}
-		b.lines = append(b.lines, line)
-		if len(b.lines) > b.max {
-			b.lines = b.lines[len(b.lines)-b.max:]
-		}
+		b.push(string(b.partial[:i]))
+		b.partial = b.partial[i+1:]
+	}
+
+	// 插件打印一条永不换行的超长行时，保住尾部即可。
+	if len(b.partial) > 64<<10 {
+		b.partial = b.partial[len(b.partial)-(64<<10):]
 	}
 	return len(p), nil
+}
+
+// push 追加一行并裁剪到上限。调用方需持有锁。
+func (b *lineBuffer) push(line string) {
+	if strings.TrimSpace(line) == "" {
+		return
+	}
+	b.lines = append(b.lines, line)
+	if len(b.lines) > b.max {
+		b.lines = b.lines[len(b.lines)-b.max:]
+	}
 }
 
 func (b *lineBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return strings.Join(b.lines, "\n")
+
+	out := append([]string(nil), b.lines...)
+	if len(b.partial) > 0 {
+		out = append(out, string(b.partial))
+	}
+	return strings.Join(out, "\n")
 }

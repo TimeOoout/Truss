@@ -202,6 +202,15 @@ type Metadata struct {
 // External 插件没有构建步骤，这一整段可以为 nil，此时 Gate 会跳过相关规则
 // 并在诊断中标 unverified——诚实地承认「没校验」，而不是假装校验过。
 type Observed struct {
+	// Source 说明这份观测数据从哪来，决定它的可信度。
+	//
+	//	build          由 truss build 在构建期写入，最可信
+	//	runtime        运行期采集
+	//	self-reported  插件自述（LLM 手写），不可信
+	//
+	// 省略时**按 self-reported 处理**：不能因为不写字段就白得一份"可信"。
+	Source string `json:"source,omitempty"`
+
 	// Toolchain 记录构建用的工具链版本，便于复现。
 	Toolchain string `json:"toolchain,omitempty"`
 
@@ -219,6 +228,21 @@ type Observed struct {
 
 	// Artifact 描述产物，用于校验「清单和二进制是不是一对」。
 	Artifact Artifact `json:"artifact"`
+}
+
+// observed.source 的取值。空值按 self-reported 处理。
+const (
+	ObservedBuild        = "build"
+	ObservedRuntime      = "runtime"
+	ObservedSelfReported = "self-reported"
+)
+
+// Trusted 表示观测数据是否来自构建期（唯一可信的来源）。
+//
+// v1 只是一个标记：没有签名时，任何"可信"都是自述。等 truss build 落地后，
+// 构建期写入的 observed 才有实际约束力；v2 再加签名。
+func (o *Observed) Trusted() bool {
+	return o != nil && o.Source == ObservedBuild
 }
 
 // Artifact 记录产物指纹。
@@ -388,11 +412,30 @@ func (m *Manifest) Validate() []Violation {
 			if _, err := ParseRange(dep.VersionRange); err != nil {
 				add("M-011", path+".versionRange", err.Error())
 			}
-			switch dep.OnFailure {
-			case "abort", "degrade", "ignore":
-			default:
-				add("M-011", path+".onFailure",
-					fmt.Sprintf("必须是 abort / degrade / ignore 之一，实际是 %q", dep.OnFailure))
+
+			// M-017：Kind 与 onFailure 必须自洽。
+			//
+			// 权威来源是 Kind（D1）：hard 表示"没有它不能启动"，soft 表示"可选"。
+			// onFailure 只负责细化 soft 的处理方式，不能反过来推翻 Kind。
+			// 否则会出现 hard+ignore（说必须、又说没有也行）这种自相矛盾，
+			// 而调度层只按 Kind 分层，最终"声明"与"行为"对不上。
+			switch kind {
+			case "hard":
+				if dep.OnFailure != "" && dep.OnFailure != "abort" {
+					add("M-017", path+".onFailure",
+						fmt.Sprintf("硬依赖只能 abort（缺失即无法启动），实际是 %q；如果允许缺失请改成软依赖", dep.OnFailure))
+				}
+			case "soft":
+				switch dep.OnFailure {
+				case "", "degrade", "ignore":
+					// 合法：省略等价于 degrade
+				case "abort":
+					add("M-017", path+".onFailure",
+						"软依赖不能 abort（它本来就允许缺失）；如果缺失必须中止，请改成硬依赖")
+				default:
+					add("M-017", path+".onFailure",
+						fmt.Sprintf("必须是 degrade 或 ignore，实际是 %q", dep.OnFailure))
+				}
 			}
 		}
 	}
@@ -418,6 +461,19 @@ func (m *Manifest) Validate() []Violation {
 	if d.RequiresTruss != "" {
 		if _, err := ParseVersion(d.RequiresTruss); err != nil {
 			add("M-015", "declared.requiresTruss", err.Error())
+		}
+	}
+
+	// M-018 observed 来源必须合法。
+	//
+	// 这条规则不解决"数据可伪造"（那是签名的事），但至少让"这份观测是
+	// 构建期统计的还是插件自己写的"变成显式信息，Gate 才能据此决定严重级别。
+	if m.Observed != nil {
+		switch m.Observed.Source {
+		case "", ObservedBuild, ObservedRuntime, ObservedSelfReported:
+		default:
+			add("M-018", "observed.source",
+				fmt.Sprintf("必须是 build / runtime / self-reported 之一，实际是 %q", m.Observed.Source))
 		}
 	}
 

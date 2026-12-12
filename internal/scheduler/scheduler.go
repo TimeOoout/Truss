@@ -238,6 +238,16 @@ func (s *Scheduler) startOne(ctx context.Context, inst *Instance) error {
 		return fmt.Errorf("%s 健康检查失败: %w", inst.ID, err)
 	}
 
+	// 启动期间可能已经被 Stop：再检查一次，避免"停止后又被置为 running"。
+	s.mu.Lock()
+	stopped := s.stopped
+	s.mu.Unlock()
+	if stopped {
+		_ = inst.Runtime.Stop(context.WithoutCancel(ctx))
+		inst.set(StateStopped, nil)
+		return ErrStopped
+	}
+
 	inst.set(StateRunning, nil)
 	return nil
 }

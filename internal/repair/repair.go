@@ -235,8 +235,8 @@ func pickBest(ms []*manifest.Manifest, cands []Op, before []manifest.Violation, 
 		// 并列时用固定规则打破：代价低者优先，再按 Key 字典序。
 		// 没有这条规则，同样的输入可能产出不同的计划，测试和论文实验都不可复现。
 		if !found || score > bestScore ||
-			(score == bestScore && cost < cfg.Cost.Cost(best.Kind)) ||
-			(score == bestScore && cost == cfg.Cost.Cost(best.Kind) && op.Key() < best.Key()) {
+			(score == bestScore && cost < cfg.Cost.Cost(best.Kind)+stagePenalty(ms, best)) ||
+			(score == bestScore && cost == cfg.Cost.Cost(best.Kind)+stagePenalty(ms, best) && op.Key() < best.Key()) {
 			best, bestGain, bestScore, found = op, gain, score, true
 		}
 	}
@@ -261,7 +261,7 @@ func pickLookahead(ms []*manifest.Manifest, cands []Op, before []manifest.Violat
 	sort.SliceStable(firsts, func(i, j int) bool { return firsts[i].Key() < firsts[j].Key() })
 
 	for _, first := range firsts {
-		first.Cost = cfg.Cost.Cost(first.Kind)
+		first.Cost = cfg.Cost.Cost(first.Kind) + stagePenalty(ms, first)
 		if cfg.Budget > 0 && first.Cost > cfg.Budget {
 			continue
 		}
@@ -288,7 +288,7 @@ func pickLookahead(ms []*manifest.Manifest, cands []Op, before []manifest.Violat
 		sort.SliceStable(seconds, func(i, j int) bool { return seconds[i].Key() < seconds[j].Key() })
 
 		for _, second := range seconds {
-			second.Cost = cfg.Cost.Cost(second.Kind)
+			second.Cost = cfg.Cost.Cost(second.Kind) + stagePenalty(mid, second)
 			if cfg.Budget > 0 && first.Cost+second.Cost > cfg.Budget {
 				continue
 			}

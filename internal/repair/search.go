@@ -97,7 +97,7 @@ func Optimal(ms []*manifest.Manifest, cfg Config, maxOps int) (Result, bool, boo
 		}
 
 		for _, op := range candidates(cur, cfg.Cost) {
-			op.Cost = cfg.Cost.Cost(op.Kind)
+			op.Cost = cfg.Cost.Cost(op.Kind) + stagePenalty(cur, op)
 			if cfg.Budget > 0 && cost+op.Cost > cfg.Budget {
 				continue
 			}

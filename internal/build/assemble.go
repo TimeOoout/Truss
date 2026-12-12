@@ -40,6 +40,9 @@ type pluginMeta struct {
 	Capabilities manifest.Capabilities `json:"capabilities"`
 	Tools        []manifest.Tool       `json:"tools"`
 	Cache        *manifest.Cache       `json:"cache,omitempty"`
+	Stage        manifest.Stage        `json:"stage,omitempty"`
+	Codename     string                `json:"codename,omitempty"`
+	Environments []string              `json:"environments,omitempty"`
 }
 
 // Assemble 用作者元数据与产物字节合成清单和插件包。
@@ -67,6 +70,9 @@ func Assemble(metaRaw, artifact []byte, target, toolchain string) (manifestJSON,
 			Capabilities: meta.Capabilities,
 			Tools:        meta.Tools,
 			Cache:        meta.Cache,
+			Stage:        meta.Stage,
+			Codename:     meta.Codename,
+			Environments: meta.Environments,
 		},
 		Observed: &manifest.Observed{
 			Source:    manifest.ObservedBuild,

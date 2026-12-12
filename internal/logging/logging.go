@@ -12,7 +12,7 @@
 //	  framework.log   人读的文本
 //	  crash-<ts>.json 崩溃现场（panic 栈 + 最近事件）
 //
-// milestone: M5
+// truss: v1.0.0-beta.1
 package logging
 
 import (

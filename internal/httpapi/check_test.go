@@ -27,7 +27,7 @@ func postCheck(t *testing.T, body string) (int, checkResponse) {
 	return w.Code, resp
 }
 
-// 一份最小但结构合法的清单：native 模式 + wasm 入口，无依赖、无工具。
+// 一份最小但结构合法的清单：wasm 模式 + wasm 入口，无依赖、无工具。
 const cleanManifest = `{
   "apiVersion": "truss/v1",
   "declared": {

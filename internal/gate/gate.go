@@ -19,7 +19,7 @@
 //   - LLM：需要拿到规则 ID 和路径，才能精确地改对应字段，而不是重写整份清单。
 //
 // 这也是「结构化反馈驱动收敛」这个辅助创新点的技术基础。
-// milestone: M0
+// truss: v1.0.0-beta.1
 package gate
 
 import (
@@ -56,7 +56,7 @@ type Result struct {
 
 	// Unverified 表示有插件缺少 observed 段，导致 G-004/G-005/G-006 无法执行。
 	//
-	// 不把这种情况当作违规：external 插件没有构建步骤，天然没有观测数据。
+	// 不把这种情况当作违规：第三方 exec 插件没有构建步骤，天然没有观测数据。
 	// 但必须如实标注「这几条我没法校验」，而不是假装通过。
 	Unverified bool `json:"unverified"`
 }
@@ -246,7 +246,7 @@ func checkObserved(m *manifest.Manifest) []manifest.Violation {
 	}
 
 	// G-004 欠声明：代码里调用了某个插件，清单却没声明这条依赖。
-	// 这是 Native 模式下 SDK 无法保证的部分，也是「隐藏依赖」的主要形态。
+	// 这是 SDK 无法保证的部分，也是「隐藏依赖」的主要形态。
 	var missing []string
 	for name := range refs {
 		if !declared[name] {

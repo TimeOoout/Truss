@@ -145,7 +145,7 @@ func repairWith(ms []*manifest.Manifest, cfg Config, forbidden map[string]bool) 
 		// 少了这一步，plan.Total 会永远为 0，预算判定也随之失灵
 		// （早期版本正是在这里出过 bug，被 TestRepairOverBudget 抓住）。
 		op := best
-		op.Cost = cfg.Cost.Cost(op.Kind)
+		op.Cost = cfg.Cost.Cost(op.Kind) + stagePenalty(cur, op)
 
 		// 超预算就停：这里不再尝试更便宜的候选，因为 pickBest 已经按
 		// 「收益/代价」选过了，更便宜的候选要么收益更低、要么不存在。
@@ -187,6 +187,19 @@ func repairWith(ms []*manifest.Manifest, cfg Config, forbidden map[string]bool) 
 	}, nil
 }
 
+// stagePenalty 返回删边操作因插件发布阶段而增加的代价。
+//
+// release 阶段的插件已有用户依赖，删掉它的依赖比删 alpha 的更贵。
+func stagePenalty(ms []*manifest.Manifest, op Op) int {
+	if op.Kind != OpDropHard && op.Kind != OpDropSoft {
+		return 0
+	}
+	if m := findByID(ms, op.Plugin); m != nil {
+		return m.Declared.Stage.Penalty()
+	}
+	return 0
+}
+
 // pickBest 试算每个候选，返回收益/代价最高的一条。
 //
 // 返回的 gain 是「应用后减少的阻塞级违规数」，用于判断是否还有进展。
@@ -213,7 +226,7 @@ func pickBest(ms []*manifest.Manifest, cands []Op, before []manifest.Violation, 
 			continue
 		}
 
-		cost := cfg.Cost.Cost(op.Kind)
+		cost := cfg.Cost.Cost(op.Kind) + stagePenalty(ms, op)
 		if cost <= 0 {
 			cost = 1
 		}

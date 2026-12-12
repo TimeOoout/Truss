@@ -8,7 +8,7 @@
 //
 // 这一层刻意不碰文件系统、不碰权限——"插件能做什么"由能力网关决定，
 // 运行时只负责"把插件跑起来并转发调用"。
-// milestone: M2
+// truss: v1.0.0-beta.1
 package runtime
 
 import (

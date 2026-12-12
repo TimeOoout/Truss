@@ -41,7 +41,7 @@ const (
 	maxAddrLineBytes = 1 << 20  // 上报地址的单行长度上限
 )
 
-// Exec 是 External 插件的运行时：子进程 + localhost HTTP。
+// Exec 是 exec 插件的运行时：子进程 + localhost HTTP。
 //
 // 选择 HTTP 而不是 stdio 管道作为调用通道，原因有三：
 //   - 插件可以用任意语言实现，只要会起 HTTP 服务；
@@ -502,7 +502,7 @@ func (e *Exec) Stderr() string { return e.stderr.String() }
 
 // normalizeAddr 补全 scheme 并校验地址确实指向本机。
 //
-// 不信任插件上报的任意主机：External 插件本来就有网络权限，但宿主不该
+// 不信任插件上报的任意主机：exec 插件本来就有网络权限，但宿主不该
 // 主动把调用数据 POST 到一个外部地址——那等于给插件一个免费的数据外发通道。
 func normalizeAddr(addr string) (string, error) {
 	addr = strings.TrimPrefix(strings.TrimPrefix(addr, "http://"), "https://")

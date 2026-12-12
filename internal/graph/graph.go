@@ -11,7 +11,7 @@
 //	边   = 依赖声明，方向是「依赖方 → 被依赖方」
 //
 // 也就是说，A 依赖 B 时，边是 A→B，而拓扑分层时 B 必须排在 A 前面。
-// milestone: M0
+// truss: v1.0.0-beta.1
 package graph
 
 import (

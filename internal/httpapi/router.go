@@ -7,7 +7,7 @@
 // （当前是内嵌演示页，M16 会换成官方 UI），框架带来的路由性能优势在这里毫无意义，
 // 却会引入 HTTP/3、BSON、validator 等一整套用不到的依赖（实测让二进制从 8 MB 涨到 14 MB）。
 //
-// milestone: M1
+// truss: v1.0.0-beta.1
 package httpapi
 
 import (
@@ -125,7 +125,7 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	// 卸载。用路径参数而不是 query，语义更直观。
 	mux.HandleFunc("DELETE /v1/plugins/{id}", handleUninstall(deps.store))
 
-	// 能力调用：native 插件的文件操作都从这里过，宿主负责鉴权与记录。
+	// 能力调用：SDK 开发的插件的文件操作都从这里过，宿主负责鉴权与记录。
 	mux.HandleFunc("POST /v1/capability", handleCapability(deps.capability))
 
 	// 带预算的修复：在校验的基础上生成修复计划并返回修好的清单。

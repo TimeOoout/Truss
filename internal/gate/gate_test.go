@@ -8,7 +8,7 @@ import (
 )
 
 // mk 构造一个结构合法的清单，测试只关注依赖与观测段。
-// 用 native + wasm 入口是为了让 M-005 通过，避免结构规则干扰图规则的断言。
+// 用 wasm + sdk 入口是为了让 M-005 通过，避免结构规则干扰图规则的断言。
 func mk(name string, hard, soft []manifest.Dependency) *manifest.Manifest {
 	return &manifest.Manifest{
 		APIVersion: manifest.APIVersionV1,
@@ -169,7 +169,7 @@ func TestCheckCapability(t *testing.T) {
 // TestCheckUnverified 验证缺少 observed 时标记 unverified，而不是报违规。
 func TestCheckUnverified(t *testing.T) {
 	a := mk("a", nil, nil)
-	// 不设置 Observed：模拟 external 插件没有构建步骤的情况。
+	// 不设置 Observed：模拟 第三方 exec 插件没有构建步骤的情况。
 
 	res, err := Check([]*manifest.Manifest{a})
 	if err != nil {

@@ -10,7 +10,7 @@
 // 图规则需要构造多份清单，单独一层更好写、也更好替换算法。
 //
 // 规格定义见 docs/manifest.md，改动先从那里改起。
-// milestone: M0
+// truss: v1.0.0-beta.1
 package manifest
 
 import (
@@ -74,14 +74,70 @@ type Declared struct {
 	Mode Mode `json:"mode"`
 
 	// SDK 表示这份插件是否由 Truss SDK 开发（native）。
-	// native 与 external 描述的是**作者身份**，mode 描述的是**运行形态**。
-	SDK          bool         `json:"sdk,omitempty"`
+	// sdk 描述的是**作者身份**，mode 描述的是**运行形态**。
+	SDK bool `json:"sdk,omitempty"`
+
+	// Stage 是发布阶段：alpha / beta / rc / release。省略等价于 alpha。
+	//
+	// 它参与修复代价：删掉一个 release 插件的依赖，比删 alpha 的更贵——
+	// 前者已经有用户在依赖，后者本来就不稳定。
+	Stage Stage `json:"stage,omitempty"`
+
+	// Codename 是版本名（个性化，可留空），只用于展示。
+	Codename string `json:"codename,omitempty"`
+
+	// Environments 是环境兼容性标签，如 ["windows/amd64", "linux"]。
+	//
+	// 省略表示不限。安装与启动前都会检查：跑不起来的插件不该被装进去。
+	Environments []string     `json:"environments,omitempty"`
 	Dependencies Dependencies `json:"dependencies"`
 	Capabilities Capabilities `json:"capabilities"`
 	Cache        *Cache       `json:"cache,omitempty"`
 	Tools        []Tool       `json:"tools"`
 	Runtime      Runtime      `json:"runtime"`
 	Metadata     Metadata     `json:"metadata"`
+}
+
+// 发布阶段。空值按 alpha 处理（最不稳定）。
+type Stage string
+
+const (
+	StageAlpha   Stage = "alpha"
+	StageBeta    Stage = "beta"
+	StageRC      Stage = "rc"
+	StageRelease Stage = "release"
+)
+
+// Penalty 返回删边类操作在该阶段上的额外代价。
+//
+// 稳定阶段的插件已经有人依赖，删掉它的依赖代价更高；alpha 阶段不加价。
+// 省略 stage 时按 0 处理，保持既有样本的代价不变。
+func (s Stage) Penalty() int {
+	switch s {
+	case StageBeta:
+		return 1
+	case StageRC:
+		return 2
+	case StageRelease:
+		return 3
+	default:
+		return 0
+	}
+}
+
+// Supported 判断清单声明的环境是否覆盖当前平台。
+//
+// 标签格式：`os` 或 `os/arch`（如 windows、linux/amd64）。空列表表示不限。
+func (d *Declared) Supported(goos, goarch string) bool {
+	if len(d.Environments) == 0 {
+		return true
+	}
+	for _, env := range d.Environments {
+		if env == goos || env == goos+"/"+goarch {
+			return true
+		}
+	}
+	return false
 }
 
 // CacheMode 是插件的缓存使用方式。
@@ -170,10 +226,10 @@ type Tool struct {
 
 // Runtime 描述怎么把插件跑起来。
 type Runtime struct {
-	// Entry 是 native 插件的 wasm 文件相对路径。
+	// Entry 是 wasm 插件的产物相对路径。
 	Entry string `json:"entry,omitempty"`
 
-	// Command 是 external 插件的启动命令。
+	// Command 是 exec 插件的启动命令。
 	Command string `json:"command,omitempty"`
 
 	Args   []string `json:"args,omitempty"`
@@ -204,7 +260,7 @@ type Metadata struct {
 // 存在的意义：发现「隐藏依赖」（代码里用了、清单里没声明）和「过度声明」
 // （清单里写了、代码里没用）。这两类偏差只靠静态读清单是看不出来的。
 //
-// External 插件没有构建步骤，这一整段可以为 nil，此时 Gate 会跳过相关规则
+// exec 插件没有构建步骤，这一整段可以为 nil，此时 Gate 会跳过相关规则
 // 并在诊断中标 unverified——诚实地承认「没校验」，而不是假装校验过。
 type Observed struct {
 	// Source 说明这份观测数据从哪来，决定它的可信度。
@@ -315,6 +371,9 @@ var (
 
 	// licensePattern 是 SPDX 标识符的宽松形态（如 MIT、Apache-2.0、GPL-3.0+）。
 	licensePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+-]*$`)
+
+	// envPattern 匹配环境标签：os 或 os/arch。
+	envPattern = regexp.MustCompile(`^[a-z0-9]+(/[a-z0-9]+)?$`)
 )
 
 // Validate 做结构级校验，返回全部违规项（不短路，便于一次性把问题报全）。
@@ -357,11 +416,11 @@ func (m *Manifest) Validate() []Violation {
 	switch d.Mode {
 	case ModeWasm:
 		if strings.TrimSpace(d.Runtime.Entry) == "" {
-			add("M-005", "declared.runtime.entry", "native 插件必须指定 wasm 入口文件")
+			add("M-005", "declared.runtime.entry", "wasm 插件必须指定 wasm 入口文件")
 		}
 	case ModeExec:
 		if strings.TrimSpace(d.Runtime.Command) == "" {
-			add("M-005", "declared.runtime.command", "external 插件必须指定启动命令")
+			add("M-005", "declared.runtime.command", "exec 插件必须指定启动命令")
 		}
 	}
 
@@ -525,6 +584,25 @@ func (m *Manifest) Validate() []Violation {
 	if d.Mode == ModeWasm && !d.SDK {
 		add("M-020", "declared.sdk", "mode=wasm 的插件必须由 Truss SDK 开发（sdk 应为 true）")
 	}
+	// M-021 发布阶段与版本名。
+	switch d.Stage {
+	case "", StageAlpha, StageBeta, StageRC, StageRelease:
+	default:
+		add("M-021", "declared.stage",
+			fmt.Sprintf("stage 必须是 alpha / beta / rc / release 之一，实际是 %q", d.Stage))
+	}
+	if len(d.Codename) > 32 {
+		add("M-021", "declared.codename", "codename 最长 32 个字符")
+	}
+
+	// M-022 环境标签格式。
+	for i, env := range d.Environments {
+		if !envPattern.MatchString(env) {
+			add("M-022", fmt.Sprintf("declared.environments[%d]", i),
+				fmt.Sprintf("环境标签 %q 不合法（应形如 windows 或 linux/amd64）", env))
+		}
+	}
+
 	// M-019 健康检查配置。
 	//
 	// 声明了 call 却不写工具名，运行时只能猜；猜错的代价是插件永远起不来。

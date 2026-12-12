@@ -1,5 +1,7 @@
 # Manifest 规格（Truss Spec v1）
 
+> 对应版本：v1.0.0-beta.1（最后核对 2026-12-13）
+
 > 本文是 Manifest 的唯一权威定义。`internal/manifest` 的结构体、Gate 的校验规则、
 > SDK 的代码生成，三者都必须与本文一致；改动先从本文改起。
 
@@ -141,7 +143,9 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 | `M-015` | `requiresTruss` 若给出，必须是三段版本号 | 否（v1 未实现自动清除） |
 | `M-017` | `hard` 依赖只能 `abort`；`soft` 依赖只能 `degrade` / `ignore`（省略等价于 `abort` / `degrade`） | 否 |
 | `M-018` | `observed.source` ∈ {`build`, `runtime`, `self-reported`}，可省略 | 否 |
-| `M-020` | `mode=wasm` 时 `sdk` 必须为 true | 否 |`n| `M-019` | `runtime.health.type` ∈ {`http`, `call`, `tcp`, `none`}；`call` 必须指定存在的 `tool` | 是（补 tool / 改 type） |
+| `M-020` | `mode=wasm` 时 `sdk` 必须为 true | 否 |
+| `M-021` | `stage` ∈ {`alpha`, `beta`, `rc`, `release`}（省略按 alpha）；`codename` ≤ 32 字符 | 否 |
+| `M-022` | `environments` 每项形如 `os` 或 `os/arch`（如 `windows`、`linux/amd64`） | 否 |`n| `M-019` | `runtime.health.type` ∈ {`http`, `call`, `tcp`, `none`}；`call` 必须指定存在的 `tool` | 是（补 tool / 改 type） |
 
 > **「可修复」只列实现过的。** 早期版本把 M-008/M-009/M-011/M-012/M-015 标成可修复，
 > 但 `repair` 根本没有对应的操作原语——文档承诺了代码没做的事，比不承诺更糟。

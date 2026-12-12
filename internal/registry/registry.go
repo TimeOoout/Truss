@@ -8,7 +8,7 @@
 // 为什么 UUID 由这里分配：生成方（LLM）会重复、会编造 UUID。安装是唯一
 // 能保证全局唯一的时刻——同一份清单被装两次，应该得到同一个 ID。
 //
-// milestone: M4
+// truss: v1.0.0-beta.1
 package registry
 
 import (
@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -48,6 +49,7 @@ var (
 	ErrNotFound         = errors.New("registry: 插件未安装")
 	ErrHashMismatch     = errors.New("registry: 产物哈希与清单声明不一致")
 	ErrInvalidEntry     = errors.New("registry: 产物路径不合法")
+	ErrUnsupportedEnv   = errors.New("registry: 当前环境不满足插件声明")
 )
 
 // Record 是一条安装记录。
@@ -202,6 +204,13 @@ func (r *Registry) Install(pkgs []Package) ([]Record, error) {
 			if v.Severity == manifest.SeverityError {
 				return nil, fmt.Errorf("registry: 拒绝安装: [%s] %s", v.RuleID, v.Message)
 			}
+		}
+	}
+
+	// 2.5 环境兼容性：跑不起来的插件不该被装进去。
+	for _, p := range pkgs {
+		if !p.Manifest.Declared.Supported(runtime.GOOS, runtime.GOARCH) {
+			return nil, fmt.Errorf("%w: %s 声明仅支持 %v", ErrUnsupportedEnv, p.Manifest.Declared.Name, p.Manifest.Declared.Environments)
 		}
 	}
 

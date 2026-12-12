@@ -6,7 +6,7 @@
 //
 // 对应 docs/manifest.md 第 6 节。
 //
-// milestone: M0
+// truss: v1.0.0-beta.1
 package repair
 
 import (

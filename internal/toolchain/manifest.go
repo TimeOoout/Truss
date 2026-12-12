@@ -11,9 +11,8 @@ const PinnedVersion = "go1.27.5"
 
 // pinnedSHA 是官方压缩包的 sha256，按 "os/arch" 索引。
 //
-// 目前只收录 Windows 的 zip：Ensure 的解压走 archive/zip，
-// Linux/macOS 的 .tar.gz 还没支持（见 extract 的实现），填进来也用不了。
-// 只填能用的，比填一堆跑不通的诚实。
+// zip 与 tar.gz 都支持（extract 按扩展名分派）。哈希必须来自官方发布页：
+// 镜像若重新打包过，文件就不同了，抄来的哈希会对不上。
 var pinnedSHA = map[string]string{
 	"linux/amd64":  "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91",
 	"linux/arm64":  "6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb",

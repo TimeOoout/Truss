@@ -62,11 +62,14 @@ type RejectedError struct {
 }
 
 func (e *RejectedError) Error() string {
-	if len(e.Violations) == 0 {
-		return "registry: 安装被拒绝"
+	// 只取 error 级别的第一条：violations 里混着 warning，
+	// 拿 warning 当拒绝原因会误导调用方。
+	for _, v := range e.Violations {
+		if v.Severity == manifest.SeverityError {
+			return fmt.Sprintf("registry: 安装被拒绝: [%s] %s", v.RuleID, v.Message)
+		}
 	}
-	return fmt.Sprintf("registry: 安装被拒绝: [%s] %s",
-		e.Violations[0].RuleID, e.Violations[0].Message)
+	return "registry: 安装被拒绝"
 }
 
 // Unwrap 让 errors.Is(err, ErrRejected) 成立。

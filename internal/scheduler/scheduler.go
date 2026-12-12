@@ -87,6 +87,14 @@ type Status struct {
 // Option 是可调参数。
 type Option func(*Scheduler)
 
+// WithContinueOnError 让单个插件启动失败时不再中止整次启动。
+//
+// 本地软件里，一个插件坏了不应该让整个框架起不来——标记失败、记录日志、
+// 继续启动其余插件，比"全有或全无"更符合使用预期。
+func WithContinueOnError() Option {
+	return func(s *Scheduler) { s.continueOnErr = true }
+}
+
 // WithStartTimeout 设置单个插件的启动（含健康检查）超时。
 func WithStartTimeout(d time.Duration) Option {
 	return func(s *Scheduler) {
@@ -106,6 +114,10 @@ type Scheduler struct {
 	layers    [][]string
 	started   bool
 	stopped   bool
+
+	// continueOnErr 为 true 时，单个插件失败不中止整次启动。
+	continueOnErr bool
+	failures      []error
 }
 
 // New 校验输入并构造调度器。
@@ -196,13 +208,22 @@ func (s *Scheduler) Start(ctx context.Context) error {
 
 	for _, layer := range layers {
 		if err := s.startLayer(ctx, layer); err != nil {
+			if s.continueOnErr {
+				s.mu.Lock()
+				s.failures = append(s.failures, err)
+				s.mu.Unlock()
+				continue
+			}
 			// 用 WithoutCancel：调用方的 ctx 可能已经超时，
 			// 但清理动作不该被同一个超时打断。
 			_ = s.Stop(context.WithoutCancel(ctx))
 			return err
 		}
 	}
-	return nil
+	s.mu.Lock()
+	errs := append([]error(nil), s.failures...)
+	s.mu.Unlock()
+	return errors.Join(errs...)
 }
 
 // startLayer 并发启动一层，等全部完成后再交给上一层。

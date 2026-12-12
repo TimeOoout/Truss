@@ -17,12 +17,17 @@
 
 | ID | 问题 | 备注 |
 |---|---|---|
-| CR-045 | `RejectedError.Error()` 可能取到 warning 而不是阻塞项 | 文本问题，不影响 `violations` 数组 |
 | CR-046 | 三处鉴权 fail-open（token 为空时放行） | 测试依赖该行为；需先定"未配置 = 拒绝"还是"未配置 = 开发模式" |
 | CR-047 | `Stop`/`Start` 窗口收窄未闭合 | 20k 压测未复现 |
-| CR-048 | `CapabilitiesUsed` 缺失不标 unverified | 语义待定：能力证据是否会单独缺失 |
-| CR-049 | 装一个合法 wasm 插件后框架下次启动退出 | 因为 wasm 运行时未实现（M10）；应在启动时跳过并记日志，而不是整体失败 |
 | CR-050 | 注释/文档漂移、SDK 超时、测试缺口 | 收尾项 |
+
+## 补充修复（CR-045 / 048 / 049）
+
+| ID | 做法 |
+|---|---|
+| CR-045 | `RejectedError.Error()` 只取 **error 级**的第一条；`violations` 里混着 warning，拿它当拒绝原因会误导 |
+| CR-048 | 引用或能力证据缺失都标 `unverified`（原实现只管引用） |
+| CR-049 | 调度器新增 `WithContinueOnError`：单个插件失败时记录并继续启动其余插件；app 不再因插件失败退出，改为记 `plugin.start.failed` 事件 + 警告日志 |
 
 ## 说明
 

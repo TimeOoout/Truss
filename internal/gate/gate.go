@@ -195,9 +195,8 @@ func Check(ms []*manifest.Manifest) (Result, error) {
 			res.Unverified = true
 			continue
 		}
-		// nil 表示"没扫描过"，空切片表示"扫描了，确实没有引用"。
-		// 引用证据缺失时只影响 G-004/G-005，能力（G-006）仍然可查。
-		if obs.PluginRefs == nil {
+		// 引用或能力证据缺失都意味着"没查全"，如实标注。
+		if obs.PluginRefs == nil || obs.CapabilitiesUsed == nil {
 			res.Unverified = true
 		}
 		if !obs.Trusted() {

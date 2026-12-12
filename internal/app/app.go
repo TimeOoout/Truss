@@ -154,7 +154,7 @@ func Run(ctx context.Context, cfg Config) error {
 		)
 	}
 
-	sched, err := scheduler.New(manifests, factory)
+	sched, err := scheduler.New(manifests, factory, scheduler.WithContinueOnError())
 	if err != nil {
 		return fmt.Errorf("构造调度器失败: %w", err)
 	}
@@ -208,8 +208,10 @@ func Run(ctx context.Context, cfg Config) error {
 
 	// 服务已经在监听，现在启动插件：它们的启动钩子会回调能力接口。
 	if err := sched.Start(ctx); err != nil {
-		_ = srv.Shutdown(context.Background())
-		return fmt.Errorf("启动插件失败: %w", err)
+		// 单个插件失败不阻断框架启动：标记失败、留日志、继续服务。
+		// 本地软件里，一个插件坏了不该让整个框架起不来。
+		lg.Error("plugin.start.failed", map[string]any{"error": err.Error()})
+		slog.Warn("部分插件启动失败", "error", err)
 	}
 	defer func() { _ = sched.Stop(context.WithoutCancel(ctx)) }()
 

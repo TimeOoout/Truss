@@ -113,7 +113,7 @@ func TestObservedSelfReportedIsUnverified(t *testing.T) {
 // TestObservedBuildIsTrusted 验证构建期来源不标 unverified。
 func TestObservedBuildIsTrusted(t *testing.T) {
 	a := mk("a", nil, nil)
-	a.Observed = &manifest.Observed{Source: manifest.ObservedBuild, PluginRefs: []string{}}
+	a.Observed = &manifest.Observed{Source: manifest.ObservedBuild, PluginRefs: []string{}, CapabilitiesUsed: []string{}}
 
 	res, err := Check([]*manifest.Manifest{a})
 	if err != nil {

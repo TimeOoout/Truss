@@ -17,7 +17,6 @@
 
 | ID | 问题 | 备注 |
 |---|---|---|
-| CR-046 | 三处鉴权 fail-open（token 为空时放行） | 测试依赖该行为；需先定"未配置 = 拒绝"还是"未配置 = 开发模式" |
 | CR-047 | `Stop`/`Start` 窗口收窄未闭合 | 20k 压测未复现 |
 | CR-050 | 注释/文档漂移、SDK 超时、测试缺口 | 收尾项 |
 
@@ -28,6 +27,7 @@
 | CR-045 | `RejectedError.Error()` 只取 **error 级**的第一条；`violations` 里混着 warning，拿它当拒绝原因会误导 |
 | CR-048 | 引用或能力证据缺失都标 `unverified`（原实现只管引用） |
 | CR-049 | 调度器新增 `WithContinueOnError`：单个插件失败时记录并继续启动其余插件；app 不再因插件失败退出，改为记 `plugin.start.failed` 事件 + 警告日志 |
+| CR-046 | 鉴权改为**默认拒绝**：`token` 为空、能力端点未配置身份、SDK 拿不到令牌，一律拒绝。测试与本地调试走显式 `WithInsecureNoAuth()` / `TRUSS_INSECURE=1` |
 
 ## 说明
 

@@ -6,6 +6,7 @@
 // v1 使用标准库 net/http 而不是 Web 框架：本服务的路由只有 4 个、流量来自本机
 // 托盘界面，框架带来的路由性能优势在这里毫无意义，却会引入 HTTP/3、BSON、
 // validator 等一整套用不到的依赖（实测让二进制从 8 MB 涨到 14 MB）。
+// milestone: M1
 package httpapi
 
 import (

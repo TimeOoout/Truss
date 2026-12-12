@@ -10,6 +10,7 @@
 // 图规则需要构造多份清单，单独一层更好写、也更好替换算法。
 //
 // 规格定义见 docs/manifest.md，改动先从那里改起。
+// milestone: M0
 package manifest
 
 import (

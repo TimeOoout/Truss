@@ -2,7 +2,7 @@
 
 面向 LLM 生成插件的桌面插件宿主。
 
-> 早期开发中：算法层（清单校验、依赖图、修复）与 External 插件运行时已完成，调度器与 Native 运行时尚未实现。
+> 开发中。**进度与里程碑见 [ROADMAP.md](ROADMAP.md)**——它是唯一事实来源，本文件不重复写状态。
 > 当前构建约 7 MB，零第三方依赖。
 
 ## 是什么
@@ -101,15 +101,7 @@ go test -tags eval -run TestAblation -v ./internal/repair
 
 ## 路线图
 
-- [x] 清单校验、依赖图、规则校验、贪心修复、HTTP 接口
-- [x] 前瞻与局部搜索，以及最优解对照
-- [x] External 运行时（子进程 + 本机 HTTP）
-- [x] 演示页（`go:embed` 单页）
-- [x] 调度器（Kahn 分层、同层并发、失败回滚）
-- [ ] 注册表与安装流程
-- [ ] Native 运行时（wazero WASM）
-- [ ] 能力网关与共享缓存
-- [ ] SDK 与 `truss build`
+见 [ROADMAP.md](ROADMAP.md)：里程碑、验收标准、技术债与技术文档同步清单都在那里。
 
 ## License
 

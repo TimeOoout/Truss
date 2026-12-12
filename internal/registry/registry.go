@@ -374,6 +374,9 @@ func entryPath(m *manifest.Manifest) (string, error) {
 	return p, nil
 }
 
+// Root 返回数据根目录。
+func (r *Registry) Root() string { return r.root }
+
 // DataDirFor 返回某个插件的数据目录：<root>/.data/<publisher>/<name>。
 //
 // 按 publisher/name 而不是 name-version：升级换版本时数据必须保留。

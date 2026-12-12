@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -55,6 +56,10 @@ type Exec struct {
 	healthTimeout  time.Duration
 	callTimeout    time.Duration
 
+	// 插件的工作目录与数据目录（由注册表分配，见 registry.DataDirFor）。
+	workDir string
+	dataDir string
+
 	// 健康检查方式，来自清单的 runtime.health。
 	// 空字符串等价于 http（GET /health），保持对早期清单的兼容。
 	healthType string
@@ -96,6 +101,17 @@ func WithTimeouts(startup, health, call time.Duration) ExecOption {
 	}
 }
 
+// WithWorkDir 设置插件的工作目录与数据目录。
+//
+// 工作目录就是插件自己的目录（产物所在处）；数据目录是注册表分配的
+// .data/<publisher>/<name>，跨版本保留。
+func WithWorkDir(dir, dataDir string) ExecOption {
+	return func(e *Exec) {
+		e.workDir = dir
+		e.dataDir = dataDir
+	}
+}
+
 // NewExec 用命令与参数构造子进程运行时。
 func NewExec(command string, args []string, opts ...ExecOption) (*Exec, error) {
 	if strings.TrimSpace(command) == "" {
@@ -120,15 +136,15 @@ func NewExec(command string, args []string, opts ...ExecOption) (*Exec, error) {
 // NewExecFromManifest 按清单里的运行时配置构造。
 //
 // 只接受 external 模式：native（WASM）由另一套实现负责。
-func NewExecFromManifest(m *manifest.Manifest) (*Exec, error) {
+func NewExecFromManifest(m *manifest.Manifest, opts ...ExecOption) (*Exec, error) {
 	if m.Declared.Mode != manifest.ModeExec {
-		return nil, fmt.Errorf("runtime: 清单模式是 %q，不是 external", m.Declared.Mode)
+		return nil, fmt.Errorf("runtime: 清单模式是 %q，不是 exec", m.Declared.Mode)
 	}
 	if strings.TrimSpace(m.Declared.Runtime.Command) == "" {
 		return nil, errors.New("runtime: 清单缺少 runtime.command")
 	}
 
-	e, err := NewExec(m.Declared.Runtime.Command, m.Declared.Runtime.Args)
+	e, err := NewExec(m.Declared.Runtime.Command, m.Declared.Runtime.Args, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -172,9 +188,27 @@ func (e *Exec) Start(ctx context.Context) error {
 	startCtx, cancel := context.WithTimeout(ctx, e.startupTimeout)
 	defer cancel()
 
-	cmd := exec.Command(e.command, e.args...)
+	// 相对路径按插件目录解析：exec.Command 只查 PATH，不会看 cmd.Dir。
+	// 清单里的 command 是相对产物名（plugin.exe），必须补成绝对路径。
+	cmdPath := e.command
+	if !filepath.IsAbs(cmdPath) && e.workDir != "" {
+		cmdPath = filepath.Join(e.workDir, cmdPath)
+	}
+
+	cmd := exec.Command(cmdPath, e.args...)
 	cmd.Env = append(os.Environ(), e.env...)
 	cmd.Stderr = e.stderr
+
+	// 工作目录 = 插件自己的目录；数据目录由注册表分配，跨版本保留。
+	if e.workDir != "" {
+		cmd.Dir = e.workDir
+	}
+	if e.workDir != "" {
+		cmd.Env = append(cmd.Env, "TRUSS_PLUGIN_DIR="+e.workDir)
+	}
+	if e.dataDir != "" {
+		cmd.Env = append(cmd.Env, "TRUSS_PLUGIN_DATA="+e.dataDir)
+	}
 
 	// 用注入 writer 而不是 StdoutPipe：os/exec 文档要求「读完 pipe 之前不要
 	// 调 Wait」，而我们必须在 Start 返回前就让 Wait 跑起来（好尽早关闭 exited）。

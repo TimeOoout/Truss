@@ -15,6 +15,9 @@ package app
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -24,9 +27,13 @@ import (
 	"runtime/debug"
 	"time"
 
+	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/internal/logging"
+	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/internal/runtime"
+	"github.com/TimeOoout/truss/internal/scheduler"
 )
 
 // Config 是进程级配置。
@@ -94,8 +101,54 @@ func Run(ctx context.Context, cfg Config) error {
 	defer func() { _ = lg.Close() }()
 	lg.Info("app.started", map[string]any{"addr": cfg.Addr, "version": cfg.Version})
 
+	// 宿主令牌：插件用 X-Truss-Token 证明自己是框架启动的那个进程。
+	token := newToken()
+
+	// 已安装插件 → 清单、数据目录、产物目录。
+	manifests, dirs, pluginDirs, err := loadInstalled(reg)
+	if err != nil {
+		return fmt.Errorf("读取已安装插件失败: %w", err)
+	}
+
+	// dataRoot 必须是单参数闭包：capability 不认识 publisher/name 的拼法。
+	// 注意：按插件名索引，同名不同 publisher 会撞车（v1 接受，安装前会校验）。
+	dataRoot := func(plugin string) (string, error) {
+		d, ok := dirs[plugin]
+		if !ok {
+			return "", fmt.Errorf("未知插件 %q", plugin)
+		}
+		return d, nil
+	}
+
+	hostAddr := ln.Addr().String()
+	factory := func(m *manifest.Manifest) (runtime.Runtime, error) {
+		name := m.Declared.Name
+		return runtime.NewExecFromManifest(m,
+			runtime.WithWorkDir(pluginDirs[name], dirs[name]),
+			runtime.WithEnv(
+				"TRUSS_HOST_ADDR="+hostAddr,
+				"TRUSS_HOST_TOKEN="+token,
+			),
+		)
+	}
+
+	sched, err := scheduler.New(manifests, factory)
+	if err != nil {
+		return fmt.Errorf("构造调度器失败: %w", err)
+	}
+	if err := sched.Start(ctx); err != nil {
+		return fmt.Errorf("启动插件失败: %w", err)
+	}
+	defer func() { _ = sched.Stop(context.WithoutCancel(ctx)) }()
+
+	capDeps := httpapi.CapabilityDeps{
+		Host:  capability.NewHost(capability.NewPolicy(manifests), dataRoot),
+		Token: token,
+		Log:   lg.Info,
+	}
+
 	srv := &http.Server{
-		Handler: withLogging(lg, newHandler(cfg.Version, loggedStore{reg: reg, lg: lg})),
+		Handler: withLogging(lg, newHandler(cfg.Version, loggedStore{reg: reg, lg: lg}, capDeps)),
 
 		// 防慢速攻击（Slowloris）：客户端只发一半请求头就挂着不动，
 		// 不设超时会让连接永久占用 goroutine。
@@ -156,8 +209,39 @@ func Run(ctx context.Context, cfg Config) error {
 //
 // 单独抽成一个函数，是为了以后加中间件（访问日志、鉴权、panic 恢复）
 // 时有唯一的落点，而不是散落在 Run 里。
-func newHandler(version string, store httpapi.PluginStore) http.Handler {
-	return httpapi.NewRouter(version, httpapi.WithStore(store))
+func newHandler(version string, store httpapi.PluginStore, caps httpapi.CapabilityDeps) http.Handler {
+	return httpapi.NewRouter(version, httpapi.WithStore(store), httpapi.WithCapability(caps))
+}
+
+// newToken 生成宿主令牌。
+func newToken() string {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		// 极端情况下退回时间戳：宁可令牌可预测，也不让框架起不来。
+		return fmt.Sprintf("%d", time.Now().UnixNano())
+	}
+	return hex.EncodeToString(b)
+}
+
+// loadInstalled 读出全部已安装插件，并建立 名称 → 数据/产物目录 的映射。
+func loadInstalled(reg *registry.Registry) (
+	[]*manifest.Manifest, map[string]string, map[string]string, error,
+) {
+	recs := reg.List()
+	manifests := make([]*manifest.Manifest, 0, len(recs))
+	dirs := make(map[string]string, len(recs))
+	pluginDirs := make(map[string]string, len(recs))
+
+	for _, rec := range recs {
+		var m manifest.Manifest
+		if err := json.Unmarshal(rec.Manifest, &m); err != nil {
+			return nil, nil, nil, fmt.Errorf("清单 %s 损坏: %w", rec.ID, err)
+		}
+		manifests = append(manifests, &m)
+		dirs[rec.Name] = reg.DataDir(rec)
+		pluginDirs[rec.Name] = filepath.Join(reg.Root(), ".plugin", rec.Dir)
+	}
+	return manifests, dirs, pluginDirs, nil
 }
 
 // loggedStore 在注册表外面包一层事件记录。

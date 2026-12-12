@@ -172,26 +172,35 @@ func (h *Host) Write(plugin, path string, data []byte) error {
 // 只做字符串前缀检查挡不住 `data/link -> /etc`：路径本身合法，
 // 解析之后才跑出根目录。
 func (h *Host) checkReal(plugin, full string) error {
-	real, err := filepath.EvalSymlinks(full)
-	if err != nil {
-		// 只有"确实不存在"才放行（新文件的情况）；其余错误必须拒绝——
-		// Windows 的 junction 在 EvalSymlinks 里也可能报非 NotExist 的错误。
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return fmt.Errorf("capability: 无法解析路径 %q: %w", full, err)
-	}
 	root, err := h.dataRoot(plugin)
 	if err != nil {
 		return err
 	}
-	rootReal, err := filepath.EvalSymlinks(root)
-	if err != nil {
-		rootReal = root
+	// 逐段检查：任何一级是符号链接 / junction 都拒绝。
+	//
+	// 不用 EvalSymlinks 判：Windows 上 ERROR_PATH_NOT_FOUND 会被映射成
+	// fs.ErrNotExist，junction 恰好走"不存在就放行"的分支（验收实测）。
+	rel, err := filepath.Rel(root, full)
+	if err != nil || strings.HasPrefix(rel, "..") {
+		return fmt.Errorf("capability: 路径不在数据目录内: %q", full)
 	}
-	base := filepath.Clean(rootReal) + string(os.PathSeparator)
-	if !strings.HasPrefix(filepath.Clean(real)+string(os.PathSeparator), base) {
-		return fmt.Errorf("capability: 路径经符号链接逃出数据目录: %q", full)
+
+	cur := root
+	for _, part := range strings.Split(rel, string(os.PathSeparator)) {
+		if part == "" || part == "." {
+			continue
+		}
+		cur = filepath.Join(cur, part)
+		fi, err := os.Lstat(cur)
+		if err != nil {
+			if os.IsNotExist(err) {
+				return nil // 尾部还不存在，前面的段都已确认过
+			}
+			return fmt.Errorf("capability: 无法检查 %q: %w", cur, err)
+		}
+		if fi.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("capability: 路径经过符号链接 %q", cur)
+		}
 	}
 	return nil
 }

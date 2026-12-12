@@ -171,6 +171,13 @@ func New(ms []*manifest.Manifest, f Factory, opts ...Option) (*Scheduler, error)
 			}
 			rt, err := f(m)
 			if err != nil {
+				// 构造阶段也要尊重 continueOnErr：wasm 插件在 M10 之前
+				// 创建不出运行时，不该让整个框架起不来（验收 CR-049）。
+				if s.continueOnErr {
+					s.failures = append(s.failures,
+						fmt.Errorf("为 %s 创建运行时失败: %w", id, err))
+					continue
+				}
 				return nil, fmt.Errorf("scheduler: 为 %s 创建运行时失败: %w", id, err)
 			}
 			s.instances[id] = &Instance{

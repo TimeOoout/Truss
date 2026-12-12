@@ -30,6 +30,12 @@ import (
 var version = "dev"
 
 func main() {
+	// 子命令先于 flag 解析：`truss build` 用的是自己的 FlagSet，
+	// 混在一起会让 -addr 之类的参数出现在不该出现的地方。
+	if len(os.Args) > 1 && os.Args[1] == "build" {
+		os.Exit(runBuild(os.Args[2:]))
+	}
+
 	// 监听地址做成参数而不是写死，理由是：
 	//   - 端口冲突时不用改代码重编译（这对答辩演示很重要）；
 	//   - 以后可以支持多实例同时运行、各自监听不同端口。

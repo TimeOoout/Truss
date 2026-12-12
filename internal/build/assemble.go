@@ -1,0 +1,128 @@
+// Package build 把插件源码编译成可直接安装的插件包。
+//
+// 一个插件包 = manifest.json + 一个产物文件。
+// 清单由两部分合成：
+//   - declared：作者写在 plugin.json 里（名称、工具、依赖、能力）；
+//   - observed：构建期写入（工具链、产物哈希、大小、时间）。
+//
+// observed.source 在这里被写成 "build"——这是它唯一诚实的来源，
+// 安装器不会替它撒谎（见 devnote 0005）。
+package build
+
+import (
+	"archive/zip"
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"github.com/TimeOoout/truss/internal/manifest"
+)
+
+// 构建目标。
+const (
+	TargetWASM = "wasm"
+	TargetExec = "exec"
+)
+
+// pluginMeta 是作者写在源码目录里的 plugin.json。
+//
+// 只有 declared 里与构建无关的部分：runtime 与 observed 由构建期决定，
+// 作者写在这里也不会被采用——避免"作者声称自己在 wasm 上跑"这种不一致。
+type pluginMeta struct {
+	Name         string                `json:"name"`
+	Version      string                `json:"version"`
+	Publisher    string                `json:"publisher,omitempty"`
+	License      string                `json:"license,omitempty"`
+	Dependencies manifest.Dependencies `json:"dependencies"`
+	Capabilities manifest.Capabilities `json:"capabilities"`
+	Tools        []manifest.Tool       `json:"tools"`
+	Cache        *manifest.Cache       `json:"cache,omitempty"`
+}
+
+// Assemble 用作者元数据与产物字节合成清单和插件包。
+//
+// 纯函数：不碰文件系统、不跑编译器。这样测试只需要几十字节的假产物，
+// 不必真的编译一个 WASM。
+func Assemble(metaRaw, artifact []byte, target, toolchain string) (manifestJSON, archive []byte, err error) {
+	var meta pluginMeta
+	if err := json.Unmarshal(metaRaw, &meta); err != nil {
+		return nil, nil, fmt.Errorf("build: plugin.json 解析失败: %w", err)
+	}
+
+	sum := sha256.Sum256(artifact)
+	hash := hex.EncodeToString(sum[:])
+
+	m := manifest.Manifest{
+		APIVersion: manifest.APIVersionV1,
+		Declared: manifest.Declared{
+			Name:         meta.Name,
+			Version:      meta.Version,
+			Publisher:    meta.Publisher,
+			License:      meta.License,
+			Dependencies: meta.Dependencies,
+			Capabilities: meta.Capabilities,
+			Tools:        meta.Tools,
+			Cache:        meta.Cache,
+		},
+		Observed: &manifest.Observed{
+			Source:    manifest.ObservedBuild,
+			Toolchain: toolchain,
+			BuiltAt:   time.Now().UTC().Format(time.RFC3339),
+			Artifact:  manifest.Artifact{SHA256: hash, Size: int64(len(artifact))},
+		},
+	}
+
+	var entry string
+	switch target {
+	case TargetWASM:
+		m.Declared.Mode = manifest.ModeNative
+		entry = "plugin.wasm"
+		m.Declared.Runtime.Entry = entry
+	case TargetExec:
+		m.Declared.Mode = manifest.ModeExternal
+		entry = "plugin.exe"
+		m.Declared.Runtime.Command = entry
+	default:
+		return nil, nil, fmt.Errorf("build: 未知构建目标 %q（应为 wasm 或 exec）", target)
+	}
+
+	manifestJSON, err = json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return nil, nil, fmt.Errorf("build: 序列化清单失败: %w", err)
+	}
+
+	// 顺带自检：生成的清单必须能通过结构校验，否则装上去也是废的。
+	if _, vs, err := manifest.Parse(manifestJSON); err != nil {
+		return nil, nil, fmt.Errorf("build: 生成的清单无法解析: %w", err)
+	} else if len(vs) > 0 {
+		return nil, nil, fmt.Errorf("build: 生成的清单不合法: %s", vs[0].Message)
+	}
+
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	if err := addFile(zw, "manifest.json", manifestJSON); err != nil {
+		return nil, nil, err
+	}
+	if err := addFile(zw, entry, artifact); err != nil {
+		return nil, nil, err
+	}
+	if err := zw.Close(); err != nil {
+		return nil, nil, fmt.Errorf("build: 打包失败: %w", err)
+	}
+
+	return manifestJSON, buf.Bytes(), nil
+}
+
+func addFile(zw *zip.Writer, name string, data []byte) error {
+	w, err := zw.Create(name)
+	if err != nil {
+		return fmt.Errorf("build: 创建 %s 失败: %w", name, err)
+	}
+	if _, err := w.Write(data); err != nil {
+		return fmt.Errorf("build: 写入 %s 失败: %w", name, err)
+	}
+	return nil
+}

@@ -1,0 +1,333 @@
+// Package scheduler 按依赖图的拓扑分层启动插件。
+//
+// 分层来自 internal/graph 的 Kahn 算法：第 0 层是没有硬依赖的插件，
+// 上一层依赖下一层。同一层内的插件互不依赖，可以并发启动。
+//
+// 这一层刻意只做三件事：启动、探活、停止。它不碰能力鉴权、不碰缓存——
+// 那些属于 Bus/能力网关，混进来会让调度器变成第二个"什么都管"的地方。
+package scheduler
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/TimeOoout/truss/internal/gate"
+	"github.com/TimeOoout/truss/internal/graph"
+	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/runtime"
+)
+
+// State 是单个插件的调度状态。
+type State string
+
+const (
+	StatePending State = "pending"
+	StateRunning State = "running"
+	StateFailed  State = "failed"
+	StateStopped State = "stopped"
+)
+
+// 调度器错误。上层据此区分「已经跑起来了」和「已经关了」。
+var (
+	ErrAlreadyStarted = errors.New("scheduler: 已经启动")
+	ErrStopped        = errors.New("scheduler: 已经停止")
+)
+
+// Factory 为一个插件创建运行时实例。
+//
+// 做成函数而不是让调度器自己判断 native/external：调度器不需要知道
+// 插件是 WASM 还是子进程，那是运行时的实现细节。
+type Factory func(*manifest.Manifest) (runtime.Runtime, error)
+
+// Instance 是一个插件的调度记录。
+type Instance struct {
+	ID       string
+	Manifest *manifest.Manifest
+	Runtime  runtime.Runtime
+
+	mu    sync.Mutex
+	state State
+	err   error
+	layer int
+}
+
+// Status 是某个插件在调度器里的当前状态。
+func (i *Instance) Status() Status {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	out := Status{ID: i.ID, State: i.state, Layer: i.layer}
+	if i.err != nil {
+		out.Error = i.err.Error()
+	}
+	return out
+}
+
+func (i *Instance) set(state State, err error) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.state = state
+	i.err = err
+}
+
+// Status 是对外报告的快照。
+type Status struct {
+	ID    string `json:"id"`
+	State State  `json:"state"`
+	Layer int    `json:"layer"`
+	Error string `json:"error,omitempty"`
+}
+
+// Option 是可调参数。
+type Option func(*Scheduler)
+
+// WithStartTimeout 设置单个插件的启动（含健康检查）超时。
+func WithStartTimeout(d time.Duration) Option {
+	return func(s *Scheduler) {
+		if d > 0 {
+			s.startTimeout = d
+		}
+	}
+}
+
+// Scheduler 管理一批插件的启停。
+type Scheduler struct {
+	factory      Factory
+	startTimeout time.Duration
+
+	mu        sync.Mutex
+	instances map[string]*Instance
+	layers    [][]string
+	started   bool
+	stopped   bool
+}
+
+// New 校验输入并构造调度器。
+//
+// 构造阶段就拒绝三类输入，而不是等到 Start 才失败：
+//   - 阻塞级违规（缺依赖、成环、能力越权）——跑起来也是错的；
+//   - 依赖图建不起来（版本号非法等）；
+//   - 有环——分层本身无解。
+func New(ms []*manifest.Manifest, f Factory, opts ...Option) (*Scheduler, error) {
+	if f == nil {
+		return nil, errors.New("scheduler: factory 不能为空")
+	}
+
+	s := &Scheduler{
+		factory:      f,
+		startTimeout: 10 * time.Second,
+		instances:    make(map[string]*Instance, len(ms)),
+	}
+	for _, opt := range opts {
+		opt(s)
+	}
+
+	res, err := gate.Check(ms)
+	if err != nil {
+		return nil, fmt.Errorf("scheduler: 校验失败: %w", err)
+	}
+	if res.Blocking() {
+		// 只报第一条，避免把几十条诊断塞进一个 error；完整诊断在 res.Violations。
+		for _, v := range res.Violations {
+			if v.Severity == manifest.SeverityError {
+				return nil, fmt.Errorf("scheduler: 存在阻塞级违规，拒绝调度: [%s] %s", v.RuleID, v.Message)
+			}
+		}
+	}
+
+	g, err := graph.Build(ms)
+	if err != nil {
+		return nil, fmt.Errorf("scheduler: 构建依赖图失败: %w", err)
+	}
+	layers, err := g.Layers()
+	if err != nil {
+		return nil, fmt.Errorf("scheduler: 依赖成环，无法分层: %w", err)
+	}
+
+	s.layers = layers
+	for layerIdx, layer := range layers {
+		for _, id := range layer {
+			m := findByNodeID(ms, id)
+			if m == nil {
+				return nil, fmt.Errorf("scheduler: 图层里的节点 %q 找不到对应清单", id)
+			}
+			rt, err := f(m)
+			if err != nil {
+				return nil, fmt.Errorf("scheduler: 为 %s 创建运行时失败: %w", id, err)
+			}
+			s.instances[id] = &Instance{
+				ID:       id,
+				Manifest: m,
+				Runtime:  rt,
+				state:    StatePending,
+				layer:    layerIdx,
+			}
+		}
+	}
+
+	return s, nil
+}
+
+// Start 按层启动全部插件。
+//
+// 任何一层失败都会**回滚**：已经启动的插件被停掉，调度器标记为已停止。
+// 不回滚会留下一半插件在跑——对用户来说比"没启动"更难解释。
+func (s *Scheduler) Start(ctx context.Context) error {
+	s.mu.Lock()
+	// 先判 stopped：启动失败回滚后 started 和 stopped 都为 true，
+	// 此时最准确的答复是「这个调度器已经停止」，而不是「已经启动过」。
+	if s.stopped {
+		s.mu.Unlock()
+		return ErrStopped
+	}
+	if s.started {
+		s.mu.Unlock()
+		return ErrAlreadyStarted
+	}
+	s.started = true
+	layers := s.layers
+	s.mu.Unlock()
+
+	for _, layer := range layers {
+		if err := s.startLayer(ctx, layer); err != nil {
+			// 用 WithoutCancel：调用方的 ctx 可能已经超时，
+			// 但清理动作不该被同一个超时打断。
+			_ = s.Stop(context.WithoutCancel(ctx))
+			return err
+		}
+	}
+	return nil
+}
+
+// startLayer 并发启动一层，等全部完成后再交给上一层。
+func (s *Scheduler) startLayer(ctx context.Context, layer []string) error {
+	errs := make([]error, len(layer))
+	var wg sync.WaitGroup
+
+	for i, id := range layer {
+		wg.Add(1)
+		go func(i int, id string) {
+			defer wg.Done()
+			errs[i] = s.startOne(ctx, s.instances[id])
+		}(i, id)
+	}
+	wg.Wait()
+
+	return errors.Join(errs...)
+}
+
+// startOne 启动并探活一个插件。
+func (s *Scheduler) startOne(ctx context.Context, inst *Instance) error {
+	runCtx, cancel := context.WithTimeout(ctx, s.startTimeout)
+	defer cancel()
+
+	if err := inst.Runtime.Start(runCtx); err != nil {
+		inst.set(StateFailed, err)
+		return fmt.Errorf("启动 %s 失败: %w", inst.ID, err)
+	}
+
+	// 进程起来了不等于能用：健康检查不过就当启动失败处理，
+	// 否则上层会拿到一个"已启动但一调就报错"的插件。
+	if err := inst.Runtime.Health(runCtx); err != nil {
+		_ = inst.Runtime.Stop(context.WithoutCancel(ctx))
+		inst.set(StateFailed, err)
+		return fmt.Errorf("%s 健康检查失败: %w", inst.ID, err)
+	}
+
+	inst.set(StateRunning, nil)
+	return nil
+}
+
+// Stop 按层逆序停止全部插件。可重复调用。
+func (s *Scheduler) Stop(ctx context.Context) error {
+	s.mu.Lock()
+	if s.stopped {
+		s.mu.Unlock()
+		return nil
+	}
+	s.stopped = true
+	layers := s.layers
+	s.mu.Unlock()
+
+	var errs []error
+	// 逆序：先停依赖别人的，再停被依赖的。
+	// 反过来会让「还在被调用」的插件先消失，日志里全是不必要的调用失败。
+	for i := len(layers) - 1; i >= 0; i-- {
+		errs = append(errs, s.stopLayer(ctx, layers[i])...)
+	}
+	return errors.Join(errs...)
+}
+
+func (s *Scheduler) stopLayer(ctx context.Context, layer []string) []error {
+	errs := make([]error, len(layer))
+	var wg sync.WaitGroup
+
+	for i, id := range layer {
+		wg.Add(1)
+		go func(i int, id string) {
+			defer wg.Done()
+			inst := s.instances[id]
+
+			inst.mu.Lock()
+			state := inst.state
+			inst.mu.Unlock()
+
+			// 没跑起来的不用停：pending 从未 Start，failed 已在失败路径清理过。
+			if state != StateRunning {
+				return
+			}
+			if err := inst.Runtime.Stop(ctx); err != nil {
+				errs[i] = fmt.Errorf("停止 %s 失败: %w", id, err)
+				inst.set(StateFailed, err)
+				return
+			}
+			inst.set(StateStopped, nil)
+		}(i, id)
+	}
+	wg.Wait()
+	return errs
+}
+
+// Status 返回按层、按 ID 排序的状态快照。
+func (s *Scheduler) Status() []Status {
+	s.mu.Lock()
+	instances := make([]*Instance, 0, len(s.instances))
+	for _, inst := range s.instances {
+		instances = append(instances, inst)
+	}
+	s.mu.Unlock()
+
+	out := make([]Status, 0, len(instances))
+	for _, inst := range instances {
+		out = append(out, inst.Status())
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Layer != out[j].Layer {
+			return out[i].Layer < out[j].Layer
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out
+}
+
+// Layers 返回分层结果（调试与测试用）。
+func (s *Scheduler) Layers() [][]string {
+	out := make([][]string, len(s.layers))
+	for i, l := range s.layers {
+		out[i] = append([]string(nil), l...)
+	}
+	return out
+}
+
+// findByNodeID 在清单集合里找 id 对应的那一份。
+func findByNodeID(ms []*manifest.Manifest, id string) *manifest.Manifest {
+	for _, m := range ms {
+		if manifest.NodeID(m.Declared.Name, m.Declared.Version) == id {
+			return m
+		}
+	}
+	return nil
+}

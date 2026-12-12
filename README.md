@@ -81,14 +81,15 @@ internal/graph/     依赖图算法（纯函数，零依赖）
 internal/gate/      图规则与批次规则
 internal/repair/    代价模型、贪心 / 前瞻 / 局部搜索
 internal/runtime/   插件运行时接口与 External 实现
+internal/scheduler/ 按拓扑分层启停插件（同层并发、失败回滚）
 ```
 
-依赖方向单向：`cmd → app → {httpapi, gate, repair, runtime}`，`gate → {graph, manifest}`，`runtime → manifest`。算法层不 import 任何网络/进程/WASM 包，所以能在毫秒级跑完测试。
+依赖方向单向：`cmd → app → {httpapi, gate, repair, scheduler}`，`scheduler → {gate, graph, runtime}`，`gate → {graph, manifest}`，`runtime → manifest`。算法层不 import 任何网络/进程/WASM 包，所以能在毫秒级跑完测试。
 
 ## 开发
 
 ```bash
-go test ./...    # 117 个用例，约 1.5 秒
+go test ./...    # 137 个用例，约 1.5 秒
 go vet ./...
 
 # 修复质量的消融实验（较慢，单独跑）
@@ -104,7 +105,8 @@ go test -tags eval -run TestAblation -v ./internal/repair
 - [x] 前瞻与局部搜索，以及最优解对照
 - [x] External 运行时（子进程 + 本机 HTTP）
 - [x] 演示页（`go:embed` 单页）
-- [ ] 调度器与注册表
+- [x] 调度器（Kahn 分层、同层并发、失败回滚）
+- [ ] 注册表与安装流程
 - [ ] Native 运行时（wazero WASM）
 - [ ] 能力网关与共享缓存
 - [ ] SDK 与 `truss build`

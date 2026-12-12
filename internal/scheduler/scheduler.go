@@ -174,6 +174,16 @@ func New(ms []*manifest.Manifest, f Factory, opts ...Option) (*Scheduler, error)
 				// 构造阶段也要尊重 continueOnErr：wasm 插件在 M10 之前
 				// 创建不出运行时，不该让整个框架起不来（验收 CR-049）。
 				if s.continueOnErr {
+					// 关键：仍然要为它建一个"失败"实例。
+					// layers 里保留了这个节点，Start 会按 ID 取实例——
+					// 不建实例就会拿到 nil 并 panic（第二次验收实测）。
+					s.instances[id] = &Instance{
+						ID:       id,
+						Manifest: m,
+						state:    StateFailed,
+						err:      err,
+						layer:    layerIdx,
+					}
 					s.failures = append(s.failures,
 						fmt.Errorf("为 %s 创建运行时失败: %w", id, err))
 					continue
@@ -252,6 +262,10 @@ func (s *Scheduler) startLayer(ctx context.Context, layer []string) error {
 
 // startOne 启动并探活一个插件。
 func (s *Scheduler) startOne(ctx context.Context, inst *Instance) error {
+	// 构造阶段就失败的实例没有运行时，直接跳过（CR-049）。
+	if inst == nil || inst.Runtime == nil {
+		return nil
+	}
 	runCtx, cancel := context.WithTimeout(ctx, s.startTimeout)
 	defer cancel()
 

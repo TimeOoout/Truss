@@ -2,7 +2,6 @@ package registry
 
 import (
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -181,11 +180,8 @@ func TestInstallCreatesDataDirs(t *testing.T) {
 		t.Fatalf("Install 失败: %v", err)
 	}
 
-	for _, sub := range []string{"data", "tmp"} {
-		p := filepath.Join(root, "plugins", recs[0].Dir, sub)
-		if st, err := os.Stat(p); err != nil || !st.IsDir() {
-			t.Fatalf("缺少目录 %s: %v", p, err)
-		}
+	if st, err := os.Stat(r.DataDir(recs[0])); err != nil || !st.IsDir() {
+		t.Fatalf("缺少数据目录: %v", err)
 	}
 }
 

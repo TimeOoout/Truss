@@ -31,7 +31,15 @@ import (
 const (
 	indexFile    = "index.json"
 	indexVersion = 1
-	pluginsDir   = "plugins"
+
+	// pluginsDir 存放插件产物；dataDir 存放每个插件的数据。
+	// 两者分开：升级换版本会换产物目录，但数据必须跟着插件走。
+	pluginsDir = ".plugin"
+	dataDir    = ".data"
+
+	// unknownPublisher 用来兜住没写 publisher 的清单：
+	// 否则数据目录会变成 .data//<name>，在 Windows 上等于根目录。
+	unknownPublisher = "unknown"
 )
 
 // 注册表错误。上层据此区分「重复安装」「没装过」「产物被动过」。
@@ -259,14 +267,9 @@ func (r *Registry) installOne(p Package) (Record, error) {
 	if err := os.MkdirAll(pluginDir, 0o755); err != nil {
 		return Record{}, fmt.Errorf("registry: 创建插件目录失败: %w", err)
 	}
-	// 每个插件一个可写数据目录与临时目录（ROADMAP M6）。
-	//
-	// 注意：这是**约定**，不是强制。框架与 External 插件同用户令牌，
-	// 系统层面无法区分两者；真正的强制隔离在 M10（WASM 的 preopen 目录）。
-	for _, sub := range []string{"data", "tmp"} {
-		if err := os.MkdirAll(filepath.Join(pluginDir, sub), 0o755); err != nil {
-			return Record{}, fmt.Errorf("registry: 创建 %s 目录失败: %w", sub, err)
-		}
+	// 数据目录按 publisher/name 分组：与版本无关，升级不会丢数据（ROADMAP M6）。
+	if err := os.MkdirAll(r.DataDirFor(d.Publisher, d.Name), 0o755); err != nil {
+		return Record{}, fmt.Errorf("registry: 创建数据目录失败: %w", err)
 	}
 	if err := os.WriteFile(filepath.Join(pluginDir, entry), p.Entry, 0o644); err != nil {
 		return Record{}, fmt.Errorf("registry: 写入产物失败: %w", err)
@@ -369,6 +372,22 @@ func entryPath(m *manifest.Manifest) (string, error) {
 		return "", fmt.Errorf("%w: 不允许子目录或路径穿越 %q", ErrInvalidEntry, p)
 	}
 	return p, nil
+}
+
+// DataDirFor 返回某个插件的数据目录：<root>/.data/<publisher>/<name>。
+//
+// 按 publisher/name 而不是 name-version：升级换版本时数据必须保留。
+// publisher 为空时归一到 unknown，避免拼出空路径段。
+func (r *Registry) DataDirFor(publisher, name string) string {
+	if strings.TrimSpace(publisher) == "" {
+		publisher = unknownPublisher
+	}
+	return filepath.Join(r.root, dataDir, publisher, name)
+}
+
+// DataDir 返回一条安装记录对应的数据目录。
+func (r *Registry) DataDir(rec Record) string {
+	return r.DataDirFor(rec.Publisher, rec.Name)
 }
 
 // decodeManifest 把记录里的清单原文还原成对象。

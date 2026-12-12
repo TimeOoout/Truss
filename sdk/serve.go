@@ -53,6 +53,12 @@ func Serve(p Plugin) error {
 	srv := &http.Server{
 		Handler:           newHandler(p),
 		ReadHeaderTimeout: 5 * time.Second,
+
+		// 与宿主侧对齐：读完整请求 30 秒、回写 60 秒（工具可能慢）、
+		// 空闲连接 120 秒。只设 ReadHeaderTimeout 挡不住慢速请求体（CR-061）。
+		ReadTimeout:  30 * time.Second,
+		WriteTimeout: 60 * time.Second,
+		IdleTimeout:  120 * time.Second,
 	}
 
 	// 收到信号后优雅关闭：给正在执行的工具留时间把结果写完。

@@ -50,8 +50,9 @@ func handleCapability(deps CapabilityDeps) http.HandlerFunc {
 			return
 		}
 
+		body := http.MaxBytesReader(w, r.Body, maxUpload)
 		var req capabilityRequest
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		if err := json.NewDecoder(body).Decode(&req); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "请求不是合法 JSON"})
 			return
 		}

@@ -25,6 +25,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"runtime/debug"
 	"time"
@@ -104,7 +105,15 @@ func Run(ctx context.Context, cfg Config) error {
 	lg.Info("app.started", map[string]any{"addr": cfg.Addr, "version": cfg.Version})
 
 	// 宿主令牌：插件用 X-Truss-Token 证明自己是框架启动的那个进程。
+	//
+	// 管理员令牌另外生成并落盘：安装/卸载端点需要它，而它没有别的下发渠道
+	// （插件拿到的是各自的能力令牌）。文件权限 0600，只在同一用户下可读。
 	token := newToken()
+	adminTokenPath := filepath.Join(dataDir, "admin.token")
+	if err := os.WriteFile(adminTokenPath, []byte(token), 0o600); err != nil {
+		return fmt.Errorf("写管理员令牌失败: %w", err)
+	}
+	lg.Info("admin.token", map[string]any{"path": adminTokenPath})
 
 	// 已安装插件 → 清单、数据目录、产物目录。
 	manifests, dirs, pluginDirs, err := loadInstalled(reg)

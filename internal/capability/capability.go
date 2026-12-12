@@ -101,6 +101,23 @@ func (h *Host) resolve(plugin, path string) (string, error) {
 	return full, nil
 }
 
+// checkAncestor 检查最近的已存在祖先目录是否仍在数据目录内。
+//
+// 写入新文件时目标还不存在，EvalSymlinks 无从解析；但父目录可能是
+// junction / 符号链接，必须先解析它。
+func (h *Host) checkAncestor(plugin, dir string) error {
+	for {
+		if _, err := os.Lstat(dir); err == nil {
+			return h.checkReal(plugin, dir)
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return nil
+		}
+		dir = parent
+	}
+}
+
 // Read 读插件数据目录下的文件。
 func (h *Host) Read(plugin, path string) ([]byte, error) {
 	if err := h.policy.Allow(plugin, Read); err != nil {
@@ -136,6 +153,10 @@ func (h *Host) Write(plugin, path string, data []byte) error {
 	if err != nil {
 		return err
 	}
+	// 建目录之前先检查已存在的最近祖先：否则 MkdirAll 会顺着 junction 在外部建目录。
+	if err := h.checkAncestor(plugin, filepath.Dir(full)); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 		return err
 	}
@@ -153,7 +174,12 @@ func (h *Host) Write(plugin, path string, data []byte) error {
 func (h *Host) checkReal(plugin, full string) error {
 	real, err := filepath.EvalSymlinks(full)
 	if err != nil {
-		return nil // 文件还不存在（写入新文件的情况），交给 MkdirAll/WriteFile
+		// 只有"确实不存在"才放行（新文件的情况）；其余错误必须拒绝——
+		// Windows 的 junction 在 EvalSymlinks 里也可能报非 NotExist 的错误。
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return fmt.Errorf("capability: 无法解析路径 %q: %w", full, err)
 	}
 	root, err := h.dataRoot(plugin)
 	if err != nil {
@@ -179,6 +205,9 @@ func (h *Host) Stat(plugin, path string) (os.FileInfo, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := h.checkReal(plugin, full); err != nil {
+		return nil, err
+	}
 	return os.Stat(full)
 }
 
@@ -189,6 +218,9 @@ func (h *Host) List(plugin, path string) ([]os.DirEntry, error) {
 	}
 	full, err := h.resolve(plugin, path)
 	if err != nil {
+		return nil, err
+	}
+	if err := h.checkReal(plugin, full); err != nil {
 		return nil, err
 	}
 	return os.ReadDir(full)

@@ -278,10 +278,10 @@ type Observed struct {
 	Toolchain string `json:"toolchain,omitempty"`
 
 	// PluginRefs 是代码里静态引用到的**插件**名字（通过 SDK 的跨插件调用 API）。
-	PluginRefs []string `json:"pluginRefs,omitempty"`
+	PluginRefs []string `json:"pluginRefs"`
 
 	// CapabilitiesUsed 是代码里实际用到的宿主能力。
-	CapabilitiesUsed []string `json:"capabilitiesUsed,omitempty"`
+	CapabilitiesUsed []string `json:"capabilitiesUsed"`
 
 	// Imports 是代码里实际 import 的第三方包，用于排查依赖污染。
 	Imports []string `json:"imports,omitempty"`

@@ -137,5 +137,5 @@ func Run(ctx context.Context, cfg Config) error {
 // 单独抽成一个函数，是为了以后加中间件（访问日志、鉴权、panic 恢复）
 // 时有唯一的落点，而不是散落在 Run 里。
 func newHandler(version string, reg *registry.Registry) http.Handler {
-	return httpapi.NewRouter(version, httpapi.WithPluginLister(reg.List))
+	return httpapi.NewRouter(version, httpapi.WithStore(reg))
 }

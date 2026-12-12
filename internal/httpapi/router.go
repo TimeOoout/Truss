@@ -28,11 +28,24 @@ type Option func(*routerDeps)
 type routerDeps struct {
 	// plugins 返回已安装插件；为 nil 时 /v1/plugins 返回空列表。
 	plugins func() []registry.Record
+
+	// store 支持安装/卸载；为 nil 时相关端点返回 503。
+	store PluginStore
 }
 
 // WithPluginLister 注入插件列表来源（通常是 registry.List）。
 func WithPluginLister(fn func() []registry.Record) Option {
 	return func(d *routerDeps) { d.plugins = fn }
+}
+
+// WithStore 注入完整的安装存储（列表 + 安装 + 卸载）。
+func WithStore(store PluginStore) Option {
+	return func(d *routerDeps) {
+		d.store = store
+		if store != nil {
+			d.plugins = store.List
+		}
+	}
 }
 
 // pluginEntry 是 /v1/plugins 的单个条目。
@@ -96,6 +109,13 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	// 安装流程（ROADMAP M4）会复用同一套规则，保证「接口里查到的」与
 	// 「安装时真正执行的」是同一份逻辑。
 	mux.HandleFunc("POST /v1/check", handleCheck)
+
+	// 安装一个插件包（zip）。body 直接是 zip 字节，不再套一层 JSON/base64：
+	// 少一层编码就少一次内存拷贝和一次出错机会。
+	mux.HandleFunc("POST /v1/plugins/install", handleInstall(deps.store))
+
+	// 卸载。用路径参数而不是 query，语义更直观。
+	mux.HandleFunc("DELETE /v1/plugins/{id}", handleUninstall(deps.store))
 
 	// 带预算的修复：在校验的基础上生成修复计划并返回修好的清单。
 	mux.HandleFunc("POST /v1/repair", handleRepair)

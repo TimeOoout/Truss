@@ -8,7 +8,7 @@
 一个插件包 = 两个文件：
 
 ```
-plugin.wasm        （native）  或  <可执行文件>（external）
+plugin.wasm        （wasm）  或  <可执行文件>（exec）
 manifest.json      （本文定义的清单）
 ```
 
@@ -19,7 +19,7 @@ manifest.json      （本文定义的清单）
 | `declared` | 插件作者（人或 LLM） | **能**（这就是修复对象） | 插件声称自己是什么、需要什么 |
 | `observed` | 构建工具（`truss build`） | **不能**（只读证据） | 构建时实际观测到的事实（构造方式见 §7） |
 
-`observed` 可以缺省（例如 external 插件没有构建步骤），此时 Gate 只能做声明侧校验，
+`observed` 可以缺省（例如第三方 exec 插件没有构建步骤），此时 Gate 只能做声明侧校验，
 并在诊断中标 `unverified`。
 
 **为什么合在一个文件而不是拆两个**：配对完整性。拆文件会出现「wasm 是新的、
@@ -38,7 +38,7 @@ build.json 是旧的」这种无法自检的状态；合在一个文件里，二
     "publisher": "github.com/TimeOoout",
     "license": "MIT",
     "requiresTruss": "0.7.0",
-    "mode": "native",
+    "mode": "wasm",
 
     "dependencies": {
       "hard": [
@@ -127,8 +127,8 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 | `M-001` | `apiVersion` 必须是 `truss/v1` | 否 |
 | `M-002` | `name` 非空，只含 `[a-z0-9-]` | 否 |
 | `M-003` | `version` 是合法三段版本号 | 否 |
-| `M-004` | `mode` ∈ {`native`, `external`} | 否 |
-| `M-005` | native 必须有 `runtime.entry`；external 必须有 `runtime.command` | 否 |
+| `M-004` | `mode` ∈ {`wasm`, `exec`} | 否 |
+| `M-005` | wasm 必须有 `runtime.entry`；exec 必须有 `runtime.command` | 否 |
 | `M-006` | 工具名在插件内唯一 | 否 |
 | `M-007` | 每个工具的 `inputSchema` / `outputSchema` 必须是合法 JSON Schema | 否 |
 | `M-008` | `tools[].capabilities` ⊆ `declared.capabilities.provides` | 否（v1 未实现自动补 provides） |
@@ -141,7 +141,7 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 | `M-015` | `requiresTruss` 若给出，必须是三段版本号 | 否（v1 未实现自动清除） |
 | `M-017` | `hard` 依赖只能 `abort`；`soft` 依赖只能 `degrade` / `ignore`（省略等价于 `abort` / `degrade`） | 否 |
 | `M-018` | `observed.source` ∈ {`build`, `runtime`, `self-reported`}，可省略 | 否 |
-| `M-019` | `runtime.health.type` ∈ {`http`, `call`, `tcp`, `none`}；`call` 必须指定存在的 `tool` | 是（补 tool / 改 type） |
+| `M-020` | `mode=wasm` 时 `sdk` 必须为 true | 否 |`n| `M-019` | `runtime.health.type` ∈ {`http`, `call`, `tcp`, `none`}；`call` 必须指定存在的 `tool` | 是（补 tool / 改 type） |
 
 > **「可修复」只列实现过的。** 早期版本把 M-008/M-009/M-011/M-012/M-015 标成可修复，
 > 但 `repair` 根本没有对应的操作原语——文档承诺了代码没做的事，比不承诺更糟。
@@ -240,7 +240,7 @@ Gate 的图编辑修复需要给每种操作定价。v1 的次序（从贵到便
 如果在安装期才去分析，会遇到两个问题：
 
 1. WASM 产物里只剩被链接进去的代码，符号已被裁剪，反查「调用了哪个插件」不可靠；
-2. External 插件是任意语言的二进制，根本没法分析。
+2. 第三方 exec 插件是任意语言的二进制，根本没法分析。
 
 所以要在**还有源码、且工具链可控**的时候记录下来，作为事实固化进清单。
 

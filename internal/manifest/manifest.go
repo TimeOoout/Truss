@@ -518,6 +518,13 @@ func (m *Manifest) Validate() []Violation {
 		}
 	}
 
+	// M-020 wasm 形式的插件必须由 SDK 开发。
+	//
+	// 手写的 WASI 导出可以做成 wasm，但不在支持范围内：sdk 提供了
+	// 导出函数与协议约定，绕开它等于绕开了整个能力网关。
+	if d.Mode == ModeWasm && !d.SDK {
+		add("M-020", "declared.sdk", "mode=wasm 的插件必须由 Truss SDK 开发（sdk 应为 true）")
+	}
 	// M-019 健康检查配置。
 	//
 	// 声明了 call 却不写工具名，运行时只能猜；猜错的代价是插件永远起不来。

@@ -60,6 +60,7 @@ func Assemble(metaRaw, artifact []byte, target, toolchain string) (manifestJSON,
 		Declared: manifest.Declared{
 			Name:         meta.Name,
 			Version:      meta.Version,
+			SDK:          true,
 			Publisher:    meta.Publisher,
 			License:      meta.License,
 			Dependencies: meta.Dependencies,

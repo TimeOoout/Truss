@@ -16,7 +16,7 @@ Truss 是一个常驻后台的插件宿主（对用户而言就是个**软件中
 - 校验插件清单，把缺陷变成结构化诊断；
 - 在预算内自动修复能修的问题，修不了就明确拒绝；
 - 按依赖图调度插件，同层并发、环检测；
-- 把插件跑起来：Native 走 WASM 沙箱，External 走子进程 + 本机 HTTP。
+- 把插件跑起来：SDK 开发的插件可选 wasm 沙箱或独立进程（exec）；第三方插件以子进程接入。
 
 生成插件的大模型/agent 在框架之外，二者只通过"插件包"交接。
 
@@ -52,7 +52,7 @@ curl -s -X POST http://127.0.0.1:7777/v1/check \
   -d '{"manifests":[{
         "apiVersion":"truss/v1",
         "declared":{
-          "name":"text-tools","version":"1.0.0","mode":"native",
+          "name":"text-tools","version":"1.0.0","mode":"wasm",
           "dependencies":{"hard":[{"name":"ghost","versionRange":"1.0.0","onFailure":"abort"}]},
           "runtime":{"entry":"plugin.wasm"}
         }
@@ -80,7 +80,7 @@ internal/manifest/  清单结构、身份字段与校验
 internal/graph/     依赖图算法（纯函数，零依赖）
 internal/gate/      图规则与批次规则
 internal/repair/    代价模型、贪心 / 前瞻 / 局部搜索
-internal/runtime/   插件运行时接口与 External 实现
+internal/runtime/   插件运行时接口与 exec 实现
 internal/scheduler/ 按拓扑分层启停插件（同层并发、失败回滚）
 ```
 

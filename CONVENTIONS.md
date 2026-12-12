@@ -6,8 +6,8 @@
 
 - Go 1.27，**CGO_ENABLED=0**（纯 Go，单文件交付）
 - 内嵌 HTTP：标准库 `net/http`（ServeMux 方法路由），只做入口与路由，不承载业务逻辑
-- Native 运行时：wazero + Extism PDK（进程内 WASM 沙箱）
-- External 运行时：`os/exec` + localhost HTTP（进程隔离）
+- wasm 运行时：wazero + Extism PDK（进程内 WASM 沙箱）
+- exec 运行时：`os/exec` + localhost HTTP（进程隔离）
 - 托盘：`gogpu/systray`，隔离在 `internal/tray` 单文件适配层之后，可整体替换
 
 ## 2. 分层与依赖方向

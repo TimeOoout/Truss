@@ -6,9 +6,9 @@
 - **评审版本**：`v1.0.9-beta.2`（本轮修复后按 ROADMAP §0.2 应落到 `v1.0.9-beta.3`）
 - **基线**：`main` @ `037136f`，工作区干净
 - **测试基线**：200 个用例（含子用例，167 个顶层）/ `go vet` / `gofmt -l` 全绿
-- **验收状态**：**第二次验收仍未通过**（2026-12-13，`v1.0.9-beta.3`）：
-  CR-042 与 SDK 默认拒绝已通过；CR-049 的修复引入启动 panic，见
-  [08-acceptance-2.md](08-acceptance-2.md)
+- **验收状态**：**通过（第三次验收）**（2026-12-13，`v1.0.9-beta.3`）；
+  CR-049 返工通过，待按 ROADMAP §0.2 落到 `v1.0.9-beta`，见
+  [09-acceptance-3.md](09-acceptance-3.md)
 - **范围**：第三轮 CR。重点复核第二轮新增与修复的代码：能力身份、能力文件边界、
   `RejectedError`、Gate 的 `nil` vs `[]`、exec 令牌与工作目录、安装鉴权
 - **方法**：全量阅读 + `go vet` / `gofmt` / `go test` / `go test -cover`
@@ -129,6 +129,7 @@ stage penalty、读写上限都有代码与测试，`CR-025/027/028/030` 可以�
 | [06-evidence.md](06-evidence.md) | 基线命令、探针输出、复现片段、归档状态 |
 | [07-acceptance.md](07-acceptance.md) | 修复验收（第一次）：逐项结果、未通过项证据、返工清单 |
 | [08-acceptance-2.md](08-acceptance-2.md) | 修复验收（第二次）：CR-042/CR-046 通过，CR-049 panic 返工 |
+| [09-acceptance-3.md](09-acceptance-3.md) | 修复验收（第三次）：**通过**，第三轮 CR 闭合 |
 
 ---
 
@@ -155,4 +156,5 @@ stage penalty、读写上限都有代码与测试，`CR-025/027/028/030` 可以�
   按 [.codereview/README.md](../README.md) 规则 3，同一天第二次评审用 `2026-12-13-02`，
   不新建 `2026-12-14`。
 - 本轮只新增评审材料，未修改源码；临时探针已删除，`git status` 干净。
-- `RESULT.md` 已由项目负责人补写（`v1.0.9-beta.3`）；验收结论见 [07-acceptance.md](07-acceptance.md)。
+- `RESULT.md` / `RESULT-2.md` 已由项目负责人补写（`v1.0.9-beta.3`）；
+  验收结论见 [09-acceptance-3.md](09-acceptance-3.md)（第三次验收，通过）。

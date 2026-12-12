@@ -29,8 +29,6 @@ internal/httpapi/auth_test.go              安装/卸载必须带令牌
 |---|---|
 | CR-027 | 能力请求的 `plugin` 是自述字段，所有插件共用一个 token，可互相冒充 |
 | CR-028 | 安装被 Gate 拒绝时返回 500，丢掉结构化 violations |
-| CR-029 | `Stop` 与进行中的 `Start` 存在竞态，停止后仍可能被置为 running |
-| CR-030 | stage penalty 没进入前瞻与 `Optimal`，预算口径不一致 |
 | CR-031 | 插件 `/call` 端点无鉴权 |
 | CR-034 | capability 读写无上限；`resolve` 注释声称拒绝符号链接但未实现 |
 | 文档 | README 规则数量、manifest.md 的 M-019 坏行、wasm 可选表述、`status: verified` 语义 |

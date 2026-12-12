@@ -259,6 +259,15 @@ func (r *Registry) installOne(p Package) (Record, error) {
 	if err := os.MkdirAll(pluginDir, 0o755); err != nil {
 		return Record{}, fmt.Errorf("registry: 创建插件目录失败: %w", err)
 	}
+	// 每个插件一个可写数据目录与临时目录（ROADMAP M6）。
+	//
+	// 注意：这是**约定**，不是强制。框架与 External 插件同用户令牌，
+	// 系统层面无法区分两者；真正的强制隔离在 M10（WASM 的 preopen 目录）。
+	for _, sub := range []string{"data", "tmp"} {
+		if err := os.MkdirAll(filepath.Join(pluginDir, sub), 0o755); err != nil {
+			return Record{}, fmt.Errorf("registry: 创建 %s 目录失败: %w", sub, err)
+		}
+	}
 	if err := os.WriteFile(filepath.Join(pluginDir, entry), p.Entry, 0o644); err != nil {
 		return Record{}, fmt.Errorf("registry: 写入产物失败: %w", err)
 	}

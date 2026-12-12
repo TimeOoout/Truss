@@ -1,6 +1,8 @@
 package registry
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -164,6 +166,26 @@ func TestUninstall(t *testing.T) {
 	}
 	if err := r.Uninstall(recs[0].ID); err == nil {
 		t.Fatal("重复卸载应报错")
+	}
+}
+
+// TestInstallCreatesDataDirs 验证安装时创建约定的可写目录。
+func TestInstallCreatesDataDirs(t *testing.T) {
+	root := t.TempDir()
+	r, err := Open(root)
+	if err != nil {
+		t.Fatalf("Open 失败: %v", err)
+	}
+	recs, err := r.Install([]Package{{Manifest: mk("a", "1.0.0"), Entry: []byte("x")}})
+	if err != nil {
+		t.Fatalf("Install 失败: %v", err)
+	}
+
+	for _, sub := range []string{"data", "tmp"} {
+		p := filepath.Join(root, "plugins", recs[0].Dir, sub)
+		if st, err := os.Stat(p); err != nil || !st.IsDir() {
+			t.Fatalf("缺少目录 %s: %v", p, err)
+		}
 	}
 }
 

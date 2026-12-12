@@ -29,6 +29,10 @@ import (
 // 不保留全部：崩溃现场只需要"崩溃前发生了什么"。
 const recentCap = 200
 
+// maxFileBytes 是单个事件文件的上限。超过就轮转，
+// 否则一次长跑会把 events.jsonl 写成几百 MB，谁都不想打开它。
+const maxFileBytes = 8 << 20
+
 // Event 是一条日志事件。
 type Event struct {
 	TS     time.Time      `json:"ts"`
@@ -45,6 +49,8 @@ type Logger struct {
 	events *os.File
 	text   *os.File
 	recent []Event
+	seq    int
+	bytes  int64
 	closed bool
 }
 
@@ -60,6 +66,10 @@ func Open(root string, meta map[string]any) (*Logger, error) {
 	if err != nil {
 		return nil, fmt.Errorf("logging: 打开事件文件失败: %w", err)
 	}
+	var written int64
+	if st, err := events.Stat(); err == nil {
+		written = st.Size()
+	}
 	text, err := os.OpenFile(filepath.Join(dir, "framework.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err != nil {
 		_ = events.Close()
@@ -74,7 +84,7 @@ func Open(root string, meta map[string]any) (*Logger, error) {
 	raw, _ := json.MarshalIndent(meta, "", "  ")
 	_ = os.WriteFile(filepath.Join(dir, "meta.json"), raw, 0o644)
 
-	return &Logger{dir: dir, events: events, text: text}, nil
+	return &Logger{dir: dir, events: events, text: text, seq: 1, bytes: written}, nil
 }
 
 // Dir 返回会话目录。
@@ -91,7 +101,14 @@ func (l *Logger) Log(level, name string, fields map[string]any) {
 	ev := Event{TS: time.Now().UTC(), Level: level, Name: name, Fields: fields}
 
 	if raw, err := json.Marshal(ev); err == nil {
-		_, _ = l.events.Write(append(raw, '\n'))
+		line := append(raw, '\n')
+		// 超过单文件上限就轮转，避免长期运行写成一个巨大的文件。
+		if l.bytes+int64(len(line)) > maxFileBytes {
+			l.rotateLocked()
+		}
+		if n, err := l.events.Write(line); err == nil {
+			l.bytes += int64(n)
+		}
 		// Sync 是这里的核心：不 Sync 就等于在用缓冲区，崩溃会丢。
 		_ = l.events.Sync()
 	}
@@ -156,6 +173,22 @@ func (l *Logger) Crash(v any, stack []byte) error {
 		return fmt.Errorf("logging: 写崩溃现场失败: %w", err)
 	}
 	return nil
+}
+
+// rotateLocked 切换到一个新的事件文件。调用方必须持有锁。
+func (l *Logger) rotateLocked() {
+	_ = l.events.Close()
+
+	l.seq++
+	name := fmt.Sprintf("events-%d.jsonl", l.seq)
+	f, err := os.OpenFile(filepath.Join(l.dir, name), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		// 轮转失败不应该让日志系统整个停摆：继续写旧结构（此时 events 为已关闭的句柄，
+		// 写入会失败但不会 panic），下一个事件再试。
+		return
+	}
+	l.events = f
+	l.bytes = 0
 }
 
 // Close 关闭文件句柄。

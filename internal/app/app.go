@@ -77,9 +77,17 @@ func Run(ctx context.Context, cfg Config) error {
 	slog.Info("registry opened", "root", dataDir, "installed", len(reg.List()))
 
 	// 日志按启动时间分组；每条事件即写即刷（见 internal/logging 的说明）。
+	// meta 里记一份插件快照：崩溃后回看"当时装了什么"，比事后猜有用。
+	snapshot := make([]map[string]any, 0)
+	for _, rec := range reg.List() {
+		snapshot = append(snapshot, map[string]any{
+			"id": rec.ID, "name": rec.Name, "version": rec.Version,
+		})
+	}
 	lg, err := logging.Open(filepath.Join(dataDir, "logs"), map[string]any{
 		"version": cfg.Version,
 		"addr":    cfg.Addr,
+		"plugins": snapshot,
 	})
 	if err != nil {
 		return fmt.Errorf("打开日志失败: %w", err)
@@ -88,7 +96,7 @@ func Run(ctx context.Context, cfg Config) error {
 	lg.Info("app.started", map[string]any{"addr": cfg.Addr, "version": cfg.Version})
 
 	srv := &http.Server{
-		Handler: withLogging(lg, newHandler(cfg.Version, reg)),
+		Handler: withLogging(lg, newHandler(cfg.Version, loggedStore{reg: reg, lg: lg})),
 
 		// 防慢速攻击（Slowloris）：客户端只发一半请求头就挂着不动，
 		// 不设超时会让连接永久占用 goroutine。
@@ -149,8 +157,42 @@ func Run(ctx context.Context, cfg Config) error {
 //
 // 单独抽成一个函数，是为了以后加中间件（访问日志、鉴权、panic 恢复）
 // 时有唯一的落点，而不是散落在 Run 里。
-func newHandler(version string, reg *registry.Registry) http.Handler {
-	return httpapi.NewRouter(version, httpapi.WithStore(reg))
+func newHandler(version string, store httpapi.PluginStore) http.Handler {
+	return httpapi.NewRouter(version, httpapi.WithStore(store))
+}
+
+// loggedStore 在注册表外面包一层事件记录。
+//
+// 用装饰器而不是让 registry 依赖 logging：注册表是纯存储，不该知道日志长什么样；
+// 这样也让 registry 的测试不需要准备日志目录。
+type loggedStore struct {
+	reg *registry.Registry
+	lg  *logging.Logger
+}
+
+func (s loggedStore) List() []registry.Record { return s.reg.List() }
+
+func (s loggedStore) InstallZip(raw []byte) ([]registry.Record, error) {
+	recs, err := s.reg.InstallZip(raw)
+	if err != nil {
+		s.lg.Error("plugin.install.failed", map[string]any{"error": err.Error()})
+		return nil, err
+	}
+	for _, rec := range recs {
+		s.lg.Info("plugin.installed", map[string]any{
+			"id": rec.ID, "name": rec.Name, "version": rec.Version, "hash": rec.Hash,
+		})
+	}
+	return recs, nil
+}
+
+func (s loggedStore) Uninstall(id string) error {
+	if err := s.reg.Uninstall(id); err != nil {
+		s.lg.Error("plugin.uninstall.failed", map[string]any{"id": id, "error": err.Error()})
+		return err
+	}
+	s.lg.Info("plugin.uninstalled", map[string]any{"id": id})
+	return nil
 }
 
 // withLogging 记录每个请求，并在 panic 时写崩溃现场。

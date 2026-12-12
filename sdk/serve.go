@@ -92,7 +92,8 @@ func newHandler(p Plugin) http.Handler {
 			return
 		}
 
-		out, err := tool.Run(r.Context(), req.Data)
+		// 把宿主句柄注入 ctx：业务函数用 sdk.ReadFile 等能力时从这里取。
+		out, err := tool.Run(withHost(r.Context(), newHost()), req.Data)
 		writeCall(w, out, err)
 	})
 

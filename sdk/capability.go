@@ -1,0 +1,131 @@
+//go:build !wasip1
+
+package sdk
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"time"
+)
+
+// host 是插件对宿主能力网关的句柄。
+//
+// 地址与令牌都来自宿主注入的环境变量：令牌防止同机其它进程冒充插件
+// 调用宿主的能力接口。
+type host struct {
+	addr  string
+	token string
+	dir   string // 插件数据目录（宿主分配）
+}
+
+// ErrNoHost 表示当前 ctx 里没有宿主句柄（通常是在测试或直接调用时漏了注入）。
+var ErrNoHost = errors.New("sdk: 当前上下文没有宿主句柄")
+
+type hostKey struct{}
+
+// hostFrom 从 ctx 取宿主句柄。
+func hostFrom(ctx context.Context) (*host, error) {
+	h, ok := ctx.Value(hostKey{}).(*host)
+	if !ok || h == nil {
+		return nil, ErrNoHost
+	}
+	return h, nil
+}
+
+// withHost 把宿主句柄放进 ctx。
+func withHost(ctx context.Context, h *host) context.Context {
+	return context.WithValue(ctx, hostKey{}, h)
+}
+
+// newHost 从环境变量构造宿主句柄。
+func newHost() *host {
+	return &host{
+		addr:  os.Getenv("TRUSS_HOST_ADDR"),
+		token: os.Getenv("TRUSS_HOST_TOKEN"),
+		dir:   os.Getenv("TRUSS_PLUGIN_DATA"),
+	}
+}
+
+// callHost 调用一个能力，返回结果 JSON。
+func callHost(ctx context.Context, capability string, args map[string]any) ([]byte, error) {
+	h, err := hostFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if h.addr == "" {
+		return nil, errors.New("sdk: 未设置 TRUSS_HOST_ADDR")
+	}
+
+	body, err := json.Marshal(map[string]any{
+		"capability": capability,
+		"args":       args,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	reqCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost,
+		"http://"+h.addr+"/v1/capability", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Truss-Token", h.token)
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("sdk: 调用能力 %s 失败: %w", capability, err)
+	}
+	defer resp.Body.Close()
+
+	var out struct {
+		Data  json.RawMessage `json:"data"`
+		Error string          `json:"error"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	if out.Error != "" {
+		return nil, fmt.Errorf("sdk: %s", out.Error)
+	}
+	return out.Data, nil
+}
+
+// ReadFile 读插件数据目录下的文件。
+func ReadFile(ctx context.Context, path string) ([]byte, error) {
+	raw, err := callHost(ctx, "fs.read", map[string]any{"path": path})
+	if err != nil {
+		return nil, err
+	}
+	var s string
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return nil, err
+	}
+	return []byte(s), nil
+}
+
+// WriteFile 写插件数据目录下的文件。
+func WriteFile(ctx context.Context, path string, data []byte) error {
+	_, err := callHost(ctx, "fs.write", map[string]any{
+		"path": path,
+		"data": string(data),
+	})
+	return err
+}
+
+// DataDir 返回宿主分配给这个插件的数据目录。
+func DataDir(ctx context.Context) (string, error) {
+	h, err := hostFrom(ctx)
+	if err != nil {
+		return "", err
+	}
+	return h.dir, nil
+}

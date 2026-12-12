@@ -1,4 +1,3 @@
-// milestone: M0
 package repair
 
 import (

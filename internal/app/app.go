@@ -2,10 +2,14 @@
 //
 // 依赖方向是单向的：
 //
-//	cmd/truss → app → {httpapi, gate, scheduler, bus, runtime}
+//	cmd/truss → app → {httpapi, gate, repair, scheduler, runtime}
+//
+// 图中没有 registry 与 bus：它们还没实现（见 ROADMAP M4 / M8），
+// 实现之后接入这里，仍然保持"只有 app 认识所有子系统"。
 //
 // 任何子系统都不应该反过来 import app。这条规则保证了 app 可以随时重写
 // 组装逻辑，而不会牵连底层实现。
+//
 // milestone: M3
 package app
 
@@ -32,6 +36,9 @@ type Config struct {
 	// Version 是构建时注入的版本号，仅用于日志和 /healthz 返回。
 	Version string
 }
+
+// 目前只有监听地址与版本两个字段。配置文件的解析放在 M4（随安装流程一起），
+// 因为那之前没有需要持久化的用户配置。加字段放在结构体里，正是为了那时不破坏调用方。
 
 // Run 启动框架，阻塞直到 ctx 被取消或发生不可恢复的错误。
 //

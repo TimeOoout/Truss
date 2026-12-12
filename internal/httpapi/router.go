@@ -3,9 +3,10 @@
 // 这是 CONVENTIONS.md 里定下的第三条纪律：handler 只做「解码 → 调用 → 编码」，
 // 业务规则一律下沉到 internal/gate、internal/repair 等包。
 //
-// v1 使用标准库 net/http 而不是 Web 框架：本服务的路由只有 4 个、流量来自本机
-// 托盘界面，框架带来的路由性能优势在这里毫无意义，却会引入 HTTP/3、BSON、
-// validator 等一整套用不到的依赖（实测让二进制从 8 MB 涨到 14 MB）。
+// v1 使用标准库 net/http 而不是 Web 框架：本服务的路由只有 4 个、流量来自本机界面
+// （当前是内嵌演示页，M16 会换成官方 UI），框架带来的路由性能优势在这里毫无意义，
+// 却会引入 HTTP/3、BSON、validator 等一整套用不到的依赖（实测让二进制从 8 MB 涨到 14 MB）。
+//
 // milestone: M1
 package httpapi
 
@@ -35,7 +36,7 @@ func NewRouter(version string) http.Handler {
 		})
 	})
 
-	// 插件列表与依赖图（占位，等待 internal/registry 就绪后替换）。
+	// 插件列表与依赖图。目前返回空数组，等 internal/registry 落地后填充（ROADMAP M4）。
 	// 用 []any{} 而不是 nil：nil 会序列化成 null，调用方还要额外判空。
 	mux.HandleFunc("GET /v1/plugins", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{
@@ -44,7 +45,7 @@ func NewRouter(version string) http.Handler {
 	})
 
 	// 安装前校验：把一批清单交给 TrussGate，拿回结构化诊断。
-	// 安装流程后续会复用同一套规则，保证「接口里查到的」与
+	// 安装流程（ROADMAP M4）会复用同一套规则，保证「接口里查到的」与
 	// 「安装时真正执行的」是同一份逻辑。
 	mux.HandleFunc("POST /v1/check", handleCheck)
 

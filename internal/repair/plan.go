@@ -5,6 +5,8 @@
 // 也便于论文里把「代价假设」和「算法效果」分开讨论。
 //
 // 对应 docs/manifest.md 第 6 节。
+//
+// milestone: M0
 package repair
 
 import (

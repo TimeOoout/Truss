@@ -2,65 +2,83 @@
 
 > 对应版本：v1.0.9-beta（最后核对 2026-12-13）
 
-本文件是给人和 AI 共同遵守的工程约束。改动架构约定时先改这里，再改代码。
+本文件是给人**和 AI** 共同遵守的工程约束。改动架构约定时先改这里，再改代码。
+进度与版本规则见 [ROADMAP.md](ROADMAP.md)；决策理由见 `.devnote/`。
 
 ## 1. 技术栈
 
-- Go 1.27，**CGO_ENABLED=0**（纯 Go，单文件交付）
-- 内嵌 HTTP：标准库 `net/http`（ServeMux 方法路由），只做入口与路由，不承载业务逻辑
-- wasm 运行时：wazero + Extism PDK（进程内 WASM 沙箱）
-- exec 运行时：`os/exec` + localhost HTTP（进程隔离）
-- 托盘：`gogpu/systray`，隔离在 `internal/tray` 单文件适配层之后，可整体替换
+- Go 1.27，**CGO_ENABLED=0**，单文件交付，**零第三方依赖**（新增依赖必须在 `.devnote` 里论证）
+- 内嵌 HTTP：标准库 `net/http`（ServeMux 方法路由），只做入口与路由
+- exec 运行时：`os/exec` + localhost HTTP（**已实现**）
+- wasm 运行时：wazero（**计划中，M10**）
+- 托盘 / 官方 UI：未实现。引入任何 GUI 依赖都要先评估体积与平台风险
 
 ## 2. 分层与依赖方向
 
 ```
-cmd/truss        →  internal/app        （组装、配置、生命周期）
-internal/app     →  internal/{gate,scheduler,bus,runtime,tray}
-internal/scheduler → internal/{graph,manifest,runtime}   （只依赖接口）
-internal/gate    →  internal/{graph,manifest}
-internal/graph   →  仅标准库
-internal/manifest→  仅标准库
+cmd/truss        → internal/app
+internal/app     → {httpapi, registry, scheduler, capability, logging, runtime}
+internal/httpapi → {gate, repair, manifest, registry, capability}
+internal/repair  → {gate, graph, manifest}
+internal/gate    → {graph, manifest}
+internal/scheduler → {gate, graph, manifest, runtime}
+internal/registry  → {gate, manifest}
+internal/runtime   → manifest
+internal/build     → manifest
+internal/capability→ manifest
+sdk（公开）        → 仅标准库
 ```
 
-三条硬性纪律：
+四条硬性纪律：
 
-1. **调度层不 import WASM 或子进程实现包**，只依赖 `Runtime` 接口。
-2. **`internal/graph` 与 `internal/gate` 不 import 任何网络 / 进程 / WASM 包**，纯数据结构 + 纯算法，`go test` 毫秒级可跑完几百用例。
-3. **HTTP 层不承载业务逻辑**，handler 只做解码、调用、编码。
+1. **调度层不 import 具体运行时实现**，只依赖 `Runtime` 接口。
+2. **`graph` / `gate` / `repair` 不 import 网络、进程、WASM 包**：纯数据结构 + 纯算法，测试毫秒级。
+3. **HTTP 层不承载业务逻辑**：handler 只做解码、调用、编码。
+4. **插件的一切越界操作必须经宿主能力网关**（`internal/capability`）；
+   native 插件通过 `sdk` 调用，宿主持有唯一实现。
 
-违反以上任一条的 PR 直接驳回。
+违反以上任一条的改动不予合入。
 
 ## 3. 领域模型
 
 插件按**对象**建模，不按配置文件建模：
 
-| 对象概念 | 对应 |
+| 概念 | 字段 |
 |---|---|
-| 对象身份 | `name` + `version` |
-| 对象方法 | 工具定义（含 JSON Schema），唯一对外接口 |
-| 对象引用 | 硬依赖 / 软依赖 |
-| 生命周期 | 安装 → 实例化 → 调用 → 销毁 |
-| 方法调用 | 消息 `{对象, 方法, 参数}`，经 Bus 路由 + 能力鉴权 |
+| 身份 | `id`（安装时分配的 UUIDv7）+ `publisher` + `name` + `version` |
+| 形态 | `mode`（`wasm` / `exec`）+ `sdk`（是否 SDK 开发）+ `stage` + `environments` |
+| 方法 | `tools`（含 JSON Schema），唯一对外接口 |
+| 引用 | 硬依赖 / 软依赖（`onFailure` 只细化软依赖） |
+| 能力 | `capabilities.provides` / `requires`，是鉴权与审计的依据 |
+| 生命周期 | 安装 → 调度启动 → 调用 → 停止 → 卸载 |
 
-Gate 的校验规则都落在对象引用图上：无环、无幻影节点、能力声明与工具定义一致。
+Gate 的规则都落在对象引用图上：无环、无幻影、版本可满足、能力声明自洽。
 
 ## 4. 编码风格
 
-- 接口只在**有第二个实现**时引入；不写 `Manager` / `Helper` / `Util` 这类空壳。
-- 构造函数 `NewXxx(...) (*Xxx, error)` 负责不变式校验，不暴露裸 struct 字面量做初始化。
-- 错误用 `fmt.Errorf("...: %w", err)` 包装；对用户可见的拒绝走结构化诊断（规则 ID、级别、定位路径），不返回到处拼接的字符串。
-- 所有对外的入口（HTTP handler、插件调用）必须有超时与 panic 恢复。
-- 日志用 `log/slog`，不引第三方日志库。
+- 接口只在**有第二个实现**时引入；不写 `Manager` / `Helper` / `Util` 空壳。
+- 构造函数 `NewXxx(...) (*Xxx, error)` 负责不变式校验。
+- 错误用 `fmt.Errorf("...: %w", err)` 包装；对用户的拒绝走**结构化诊断**（规则 ID、级别、路径）。
+- 对外入口（HTTP handler、插件调用）必须有超时与 panic 恢复。
+- 日志用 `log/slog`；事件一律走 `internal/logging`（每条即写即刷）。
+- **每个文件开头三段式**：本文件在包内/全局的作用 → 技术路线与原因 → `// truss: vX.Y.Z-<stage>`。
 
 ## 5. 测试要求
 
-- `internal/graph`、`internal/gate`：表驱动单测，覆盖环、幻影节点、能力不一致、预算边界。
-- 近似质量测试：小规模图上与 ILP/穷举最优解比对，记录近似比。
-- 运行 `go test ./...` 必须在毫秒到秒级完成；涉及进程/WASM 的测试打 `-short` 跳过。
+- `graph` / `gate` / `repair` / `manifest`：表驱动单测，覆盖环、幻影、版本、能力、预算边界。
+- 近似质量：与 `repair.Optimal`（状态空间穷举）比对，不引入外部求解器。
+- 涉及进程的测试**直接跑**（`internal/runtime` 会真的起子进程），不靠 `-short` 跳过。
+- 新增或收紧校验规则时，必须同步更新全部样本清单——否则测试会成片失败。
+- 提交前必须 `go vet ./...` 与 `go test ./...` 通过。
 
 ## 6. 提交规范
 
-- 提交信息用祈使句，首行 ≤ 50 字符：`add phantom-edge detection to gate`
+- 提交信息用祈使句，首行 <= 72 字符；中文可以。
 - 一个提交只做一件事；格式化与逻辑改动分开。
-- 提交前必须 `go vet ./...` 与 `go test ./...` 通过。
+- 改了行为就要在提交信息里说明**影响范围**（哪个包、哪个接口）。
+
+## 7. 版本与文档
+
+- 版本规则见 ROADMAP §0.2：`alpha` / `beta.N` / `beta` / `rc` / `release`，**禁止裸版本号**。
+- 文档头写 `> 对应版本：vX.Y.Z-<stage>`；代码头写 `// truss: vX.Y.Z-<stage>`。
+- CR 产物必须带版本：评审结果开头写评审版本，`RESULT.md` 写 `更新前 → 更新后`。

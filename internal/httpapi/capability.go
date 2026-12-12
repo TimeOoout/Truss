@@ -22,6 +22,10 @@ type CapabilityDeps struct {
 	// 能力请求的身份由令牌解析，而不是相信请求体里的自述字段。
 	Plugins map[string]string
 
+	// Insecure 关闭鉴权，只用于测试与本地调试。
+	// 默认必须为 false：鉴权的默认值只能是"拒绝"。
+	Insecure bool
+
 	// Log 记录每一次能力调用。宿主必须能回答"谁在什么时候读了什么"。
 	Log func(event string, fields map[string]any)
 }
@@ -43,10 +47,11 @@ func handleCapability(deps CapabilityDeps) http.HandlerFunc {
 			return
 		}
 		// 身份由令牌解析：请求体里的 plugin 字段不可信（CR-027）。
+		// 未配置插件令牌时默认拒绝，而不是相信自述身份（CR-046）。
 		plugin, ok := deps.Plugins[r.Header.Get("X-Truss-Token")]
-		if len(deps.Plugins) > 0 && !ok {
-			deps.log("capability.denied", map[string]any{"reason": "bad-token"})
-			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
+		if !deps.Insecure && (!ok || len(deps.Plugins) == 0) {
+			deps.log("capability.denied", map[string]any{"reason": "no-identity"})
+			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效或未配置"})
 			return
 		}
 

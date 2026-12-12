@@ -47,7 +47,7 @@ func newInstallRouter(t *testing.T) (http.Handler, *registry.Registry) {
 	if err != nil {
 		t.Fatalf("Open 注册表失败: %v", err)
 	}
-	return NewRouter("test", WithStore(reg)), reg
+	return NewRouter("test", WithStore(reg), WithInsecureNoAuth()), reg
 }
 
 // TestInstallEndpoint 验证正常安装后列表可见。

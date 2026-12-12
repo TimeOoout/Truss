@@ -43,6 +43,12 @@ func WithPluginLister(fn func() []registry.Record) Option {
 	return func(d *routerDeps) { d.plugins = fn }
 }
 
+// WithInsecureNoAuth 关闭鉴权，只用于测试与本地调试。
+// 名字本身就说明它不安全——生产路径不要用它。
+func WithInsecureNoAuth() Option {
+	return func(d *routerDeps) { d.capability.Insecure = true }
+}
+
 // WithCapability 注入能力网关。
 func WithCapability(deps CapabilityDeps) Option {
 	return func(d *routerDeps) { d.capability = deps }
@@ -122,10 +128,10 @@ func NewRouter(version string, opts ...Option) http.Handler {
 
 	// 安装一个插件包（zip）。body 直接是 zip 字节，不再套一层 JSON/base64：
 	// 少一层编码就少一次内存拷贝和一次出错机会。
-	mux.HandleFunc("POST /v1/plugins/install", handleInstall(deps.store, deps.capability.Token))
+	mux.HandleFunc("POST /v1/plugins/install", handleInstall(deps.store, deps.capability.Token, deps.capability.Insecure))
 
 	// 卸载。用路径参数而不是 query，语义更直观。
-	mux.HandleFunc("DELETE /v1/plugins/{id}", handleUninstall(deps.store, deps.capability.Token))
+	mux.HandleFunc("DELETE /v1/plugins/{id}", handleUninstall(deps.store, deps.capability.Token, deps.capability.Insecure))
 
 	// 能力调用：SDK 开发的插件的文件操作都从这里过，宿主负责鉴权与记录。
 	mux.HandleFunc("POST /v1/capability", handleCapability(deps.capability))

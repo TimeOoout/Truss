@@ -28,20 +28,24 @@ type PluginStore interface {
 
 // authorized 校验请求是否来自框架自己。
 //
-// token 为空表示未配置鉴权（测试场景），此时放行。
-func authorized(r *http.Request, token string) bool {
-	if token == "" {
+// 默认是"拒绝"：token 为空说明配置缺失，此时放行等于静默全开（CR-046）。
+// 只有显式开启 Insecure（测试/本地调试）才跳过校验。
+func authorized(r *http.Request, token string, insecure bool) bool {
+	if insecure {
 		return true
+	}
+	if token == "" {
+		return false
 	}
 	return r.Header.Get("X-Truss-Token") == token
 }
 
 // handleInstall 安装一个插件包（zip）。
-func handleInstall(store PluginStore, token string) http.HandlerFunc {
+func handleInstall(store PluginStore, token string, insecure bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// 变更类端点必须校验令牌：否则本机任意页面都能跨站安装插件，
 		// 而装进去的插件下次启动就会运行。
-		if !authorized(r, token) {
+		if !authorized(r, token, insecure) {
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
 			return
 		}
@@ -92,9 +96,9 @@ func handleInstall(store PluginStore, token string) http.HandlerFunc {
 }
 
 // handleUninstall 卸载指定 ID 的插件。
-func handleUninstall(store PluginStore, token string) http.HandlerFunc {
+func handleUninstall(store PluginStore, token string, insecure bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !authorized(r, token) {
+		if !authorized(r, token, insecure) {
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
 			return
 		}

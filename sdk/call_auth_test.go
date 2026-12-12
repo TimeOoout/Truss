@@ -11,12 +11,13 @@ import (
 // TestCallRequiresToken 验证宿主调用插件时必须带令牌（CR-031）。
 func TestCallRequiresToken(t *testing.T) {
 	t.Setenv("TRUSS_HOST_TOKEN", "secret")
+	t.Setenv("TRUSS_INSECURE", "0")
 
 	h := newHandler(testPlugin())
-	body := bytes.NewBufferString(`{"method":"ToUpper","data":"abc"}`)
 
 	// 无令牌
-	req := httptest.NewRequest(http.MethodPost, pathCall, body)
+	req := httptest.NewRequest(http.MethodPost, pathCall,
+		bytes.NewBufferString(`{"method":"ToUpper","data":"abc"}`))
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 

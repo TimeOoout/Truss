@@ -31,11 +31,19 @@ type routerDeps struct {
 
 	// store 支持安装/卸载；为 nil 时相关端点返回 503。
 	store PluginStore
+
+	// capability 是能力网关依赖；为 nil 时 /v1/capability 返回 503。
+	capability CapabilityDeps
 }
 
 // WithPluginLister 注入插件列表来源（通常是 registry.List）。
 func WithPluginLister(fn func() []registry.Record) Option {
 	return func(d *routerDeps) { d.plugins = fn }
+}
+
+// WithCapability 注入能力网关。
+func WithCapability(deps CapabilityDeps) Option {
+	return func(d *routerDeps) { d.capability = deps }
 }
 
 // WithStore 注入完整的安装存储（列表 + 安装 + 卸载）。
@@ -116,6 +124,9 @@ func NewRouter(version string, opts ...Option) http.Handler {
 
 	// 卸载。用路径参数而不是 query，语义更直观。
 	mux.HandleFunc("DELETE /v1/plugins/{id}", handleUninstall(deps.store))
+
+	// 能力调用：native 插件的文件操作都从这里过，宿主负责鉴权与记录。
+	mux.HandleFunc("POST /v1/capability", handleCapability(deps.capability))
 
 	// 带预算的修复：在校验的基础上生成修复计划并返回修好的清单。
 	mux.HandleFunc("POST /v1/repair", handleRepair)

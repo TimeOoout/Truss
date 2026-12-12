@@ -72,6 +72,9 @@ func handleRepair(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+	if tooManyManifests(w, len(req.Manifests)) {
+		return
+	}
 
 	res, err := repair.Repair(req.Manifests, repair.Config{Budget: req.Budget})
 	if err != nil {

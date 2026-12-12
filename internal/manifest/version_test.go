@@ -19,7 +19,8 @@ func TestParseVersion(t *testing.T) {
 		{name: "非数字", in: "1.a.3", wantErr: true},
 		{name: "负数", in: "1.-2.3", wantErr: true},
 		{name: "前导零", in: "1.02.3", wantErr: true},
-		{name: "带空格", in: " 1.2.3 ", want: Version{1, 2, 3}},
+		// 严格解析：外层空白不再被悄悄裁掉（CR-009）。
+		{name: "带空格", in: " 1.2.3 ", wantErr: true},
 	}
 
 	for _, tt := range tests {

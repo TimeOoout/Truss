@@ -54,8 +54,13 @@ func cmpInt(a, b int) int {
 }
 
 // ParseVersion 解析 "1.2.3" 形式的三段版本号。
+//
+// 解析是**严格**的：不接受外层空白、正负号、前导零。
+// 宽松解析会让「清单里写的是什么」和「框架认定的版本」不一致——
+// 例如 "+1.2.3" 被当成 1.2.3 之后，依赖图节点是 a@1.2.3，
+// 而修复层按原始字符串找 a@+1.2.3，找不到就静默跳过（CR-009）。
 func ParseVersion(s string) (Version, error) {
-	parts := strings.Split(strings.TrimSpace(s), ".")
+	parts := strings.Split(s, ".")
 	if len(parts) != 3 {
 		return Version{}, fmt.Errorf("版本号 %q 必须是 MAJOR.MINOR.PATCH 三段", s)
 	}
@@ -67,6 +72,12 @@ func ParseVersion(s string) (Version, error) {
 		if p == "" || (len(p) > 1 && p[0] == '0') {
 			return Version{}, fmt.Errorf("版本号 %q 的第 %d 段不合法", s, i+1)
 		}
+		// 逐字符检查：Atoi 会接受 "+1"，那不是版本号的写法。
+		for j := 0; j < len(p); j++ {
+			if p[j] < '0' || p[j] > '9' {
+				return Version{}, fmt.Errorf("版本号 %q 的第 %d 段只能是十进制数字", s, i+1)
+			}
+		}
 		n, err := strconv.Atoi(p)
 		if err != nil || n < 0 {
 			return Version{}, fmt.Errorf("版本号 %q 的第 %d 段不是非负整数", s, i+1)
@@ -75,6 +86,21 @@ func ParseVersion(s string) (Version, error) {
 	}
 
 	return Version{Major: nums[0], Minor: nums[1], Patch: nums[2]}, nil
+}
+
+// NodeID 返回规范的插件标识 name@MAJOR.MINOR.PATCH。
+//
+// 依赖图节点、修复操作的目标、状态去重的键**必须**都由它生成。
+// 早期版本里 graph 用规范形式、repair 用原始字符串，结果同一份清单
+// 在两个层得到不同的 ID，表现为「校验通过、修复却找不到节点」。
+//
+// 版本非法时退回原始字符串：这类清单在 Validate 阶段已经报错，
+// 这里再抛错只会让调用方多写一段无意义的错误处理。
+func NodeID(name, version string) string {
+	if v, err := ParseVersion(version); err == nil {
+		return name + "@" + v.String()
+	}
+	return name + "@" + version
 }
 
 // Range 是版本约束，v1 只支持两种形式。

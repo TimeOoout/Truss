@@ -55,6 +55,11 @@ type Exec struct {
 	healthTimeout  time.Duration
 	callTimeout    time.Duration
 
+	// 健康检查方式，来自清单的 runtime.health。
+	// 空字符串等价于 http（GET /health），保持对早期清单的兼容。
+	healthType string
+	healthTool string
+
 	mu      sync.Mutex
 	cmd     *exec.Cmd
 	addr    string
@@ -132,6 +137,10 @@ func NewExecFromManifest(m *manifest.Manifest) (*Exec, error) {
 	if ms := m.Declared.Runtime.Health.TimeoutMs; ms > 0 {
 		e.healthTimeout = time.Duration(ms) * time.Millisecond
 	}
+
+	// 健康检查方式：清单声明了就用声明的方式，没声明就退回 GET /health。
+	e.healthType = m.Declared.Runtime.Health.Type
+	e.healthTool = m.Declared.Runtime.Health.Tool
 
 	// 把插件身份注入环境变量，便于插件打日志、也便于排查多实例问题。
 	e.env = append(e.env,
@@ -261,6 +270,11 @@ func (e *Exec) Health(ctx context.Context) error {
 		return ErrNotStarted
 	}
 
+	// 清单声明 none：作者明确表示不需要探活，直接通过。
+	if e.healthType == "none" {
+		return nil
+	}
+
 	deadline := time.Now().Add(e.healthTimeout)
 	var last error
 	for {
@@ -276,26 +290,11 @@ func (e *Exec) Health(ctx context.Context) error {
 		// 只用外层 ctx 的话，插件如果 accept 之后永不响应，Do 会一直阻塞——
 		// healthTimeout 就变成了"重试间隔"而不是"总超时"。
 		attemptCtx, cancel := context.WithTimeout(ctx, remaining)
-		req, err := http.NewRequestWithContext(attemptCtx, http.MethodGet, "http://"+addr+PathHealth, nil)
-		if err != nil {
-			cancel()
-			return err
-		}
-
-		resp, err := e.client.Do(req)
-		if err == nil {
-			// 健康检查的响应内容没有意义，但仍要限长读取，避免超大响应吃内存。
-			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxHealthBody))
-			_ = resp.Body.Close()
-			if resp.StatusCode == http.StatusOK {
-				cancel()
-				return nil
-			}
-			last = fmt.Errorf("%w: 状态码 %d", ErrUnhealthy, resp.StatusCode)
-		} else {
-			last = err
-		}
+		last = e.probe(attemptCtx, addr, remaining)
 		cancel()
+		if last == nil {
+			return nil
+		}
 
 		select {
 		case <-ctx.Done():
@@ -303,6 +302,52 @@ func (e *Exec) Health(ctx context.Context) error {
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
+}
+
+// probe 执行一次健康检查，返回 nil 表示健康。
+//
+// 三种方式对应清单里 health.type 的取值：
+//
+//	http（默认）  GET /health
+//	call          调用 health.tool 指定的工具
+//	tcp           连一下监听端口
+func (e *Exec) probe(ctx context.Context, addr string, remaining time.Duration) error {
+	switch e.healthType {
+	case "call":
+		if e.healthTool == "" {
+			return fmt.Errorf("%w: type=call 但未指定 tool", ErrUnhealthy)
+		}
+		if _, err := e.Call(ctx, e.healthTool, nil); err != nil {
+			return err
+		}
+		return nil
+
+	case "tcp":
+		conn, err := net.DialTimeout("tcp", addr, remaining)
+		if err != nil {
+			return err
+		}
+		_ = conn.Close()
+		return nil
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+addr+PathHealth, nil)
+	if err != nil {
+		return err
+	}
+
+	resp, err := e.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	// 健康检查的响应内容没有意义，但仍要限长读取，避免超大响应吃内存。
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxHealthBody))
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("%w: 状态码 %d", ErrUnhealthy, resp.StatusCode)
+	}
+	return nil
 }
 
 // Call 调用插件的一个方法。

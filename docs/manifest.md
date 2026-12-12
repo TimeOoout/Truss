@@ -141,6 +141,7 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 | `M-015` | `requiresTruss` 若给出，必须是三段版本号 | 否（v1 未实现自动清除） |
 | `M-017` | `hard` 依赖只能 `abort`；`soft` 依赖只能 `degrade` / `ignore`（省略等价于 `abort` / `degrade`） | 否 |
 | `M-018` | `observed.source` ∈ {`build`, `runtime`, `self-reported`}，可省略 | 否 |
+| `M-019` | `runtime.health.type` ∈ {`http`, `call`, `tcp`, `none`}；`call` 必须指定存在的 `tool` | 是（补 tool / 改 type） |
 
 > **「可修复」只列实现过的。** 早期版本把 M-008/M-009/M-011/M-012/M-015 标成可修复，
 > 但 `repair` 根本没有对应的操作原语——文档承诺了代码没做的事，比不承诺更糟。

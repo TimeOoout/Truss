@@ -52,6 +52,20 @@ func Run(ctx context.Context, cfg Config) error {
 		// 防慢速攻击（Slowloris）：客户端只发一半请求头就挂着不动，
 		// 不设超时会让连接永久占用 goroutine。
 		ReadHeaderTimeout: 5 * time.Second,
+
+		// ReadTimeout 覆盖「读完整个请求体」的耗时：1 MiB 的清单集合在
+		// 慢网络下也不该拖过 30 秒。
+		ReadTimeout: 30 * time.Second,
+
+		// WriteTimeout 给 /v1/repair 留足时间：它是 CPU 密集操作，
+		// 大图上的贪心 + 前瞻可能跑几百毫秒，但不应无限期占用连接。
+		WriteTimeout: 60 * time.Second,
+
+		// IdleTimeout 控制 keep-alive 空闲连接，避免大量闲置连接堆积。
+		IdleTimeout: 120 * time.Second,
+
+		// 限制请求头大小，避免超大 header 占内存。
+		MaxHeaderBytes: 64 << 10,
 	}
 
 	slog.Info("truss started", "addr", ln.Addr().String(), "version", cfg.Version)

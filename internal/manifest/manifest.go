@@ -513,7 +513,36 @@ func (m *Manifest) Validate() []Violation {
 		}
 	}
 
+	// M-019 健康检查配置。
+	//
+	// 声明了 call 却不写工具名，运行时只能猜；猜错的代价是插件永远起不来。
+	// 这类「配置不完整」必须在安装期就拦下。
+	switch d.Runtime.Health.Type {
+	case "", "http", "call", "tcp", "none":
+	default:
+		add("M-019", "declared.runtime.health.type",
+			fmt.Sprintf("必须是 call / tcp / none / http 之一，实际是 %q", d.Runtime.Health.Type))
+	}
+	if d.Runtime.Health.Type == "call" {
+		if d.Runtime.Health.Tool == "" {
+			add("M-019", "declared.runtime.health.tool", "type=call 时必须指定 tool")
+		} else if !hasTool(d.Tools, d.Runtime.Health.Tool) {
+			add("M-019", "declared.runtime.health.tool",
+				fmt.Sprintf("健康检查工具 %q 不在 tools 里", d.Runtime.Health.Tool))
+		}
+	}
+
 	return out
+}
+
+// hasTool 判断工具名是否在清单里。
+func hasTool(tools []Tool, name string) bool {
+	for _, t := range tools {
+		if t.Name == name {
+			return true
+		}
+	}
+	return false
 }
 
 // toSet 把字符串切片转成集合，用于 O(1) 的包含判断。

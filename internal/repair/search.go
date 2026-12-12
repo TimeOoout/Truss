@@ -102,7 +102,9 @@ func Optimal(ms []*manifest.Manifest, cfg Config, maxOps int) (Result, bool, boo
 				continue
 			}
 			trial := cloneForEdit(cur)
-			applyOp(trial, op)
+			if err := applyOp(trial, op); err != nil {
+				continue
+			}
 			dfs(trial, append(ops, op), cost+op.Cost)
 		}
 	}

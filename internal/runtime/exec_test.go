@@ -57,7 +57,12 @@ func runFakePlugin() {
 			_ = json.NewEncoder(w).Encode(CallResponse{Error: "boom"})
 			return
 		}
-		// 其余方法原样回声，方便断言载荷没有被改动。
+		// 未知方法也要报错：真实插件的工具是白名单，不会"什么都能调"。
+		if req.Method != "echo" {
+			_ = json.NewEncoder(w).Encode(CallResponse{Error: "unknown method: " + req.Method})
+			return
+		}
+		// echo 原样回声，方便断言载荷没有被改动。
 		_ = json.NewEncoder(w).Encode(CallResponse{Data: req.Data})
 	})
 
@@ -244,6 +249,68 @@ func TestHealthTimesOutOnSilentServer(t *testing.T) {
 	}
 }
 
+// healthManifest 构造一份带指定健康检查方式的 external 清单。
+func healthManifest(t *testing.T, h manifest.Health) *manifest.Manifest {
+	t.Helper()
+	return &manifest.Manifest{
+		APIVersion: manifest.APIVersionV1,
+		Declared: manifest.Declared{
+			Name:    "fake",
+			Version: "1.0.0",
+			Mode:    manifest.ModeExternal,
+			Tools: []manifest.Tool{{
+				Name:         "echo",
+				InputSchema:  []byte(`{"type":"object"}`),
+				OutputSchema: []byte(`{"type":"object"}`),
+			}},
+			Runtime: manifest.Runtime{
+				Command: os.Args[0],
+				Args:    []string{"-test.run=^$"},
+				Health:  h,
+			},
+		},
+	}
+}
+
+// TestHealthTypeModes 验证清单声明的健康检查方式真的被执行（CR-015）。
+func TestHealthTypeModes(t *testing.T) {
+	t.Setenv("TRUSS_TEST_PLUGIN", "1")
+	ctx := context.Background()
+
+	cases := []struct {
+		name string
+		h    manifest.Health
+		ok   bool
+	}{
+		{"http", manifest.Health{Type: "http", TimeoutMs: 1000}, true},
+		{"call 存在工具", manifest.Health{Type: "call", Tool: "echo", TimeoutMs: 1000}, true},
+		{"call 不存在的工具", manifest.Health{Type: "call", Tool: "nope", TimeoutMs: 300}, false},
+		{"tcp", manifest.Health{Type: "tcp", TimeoutMs: 1000}, true},
+		{"none", manifest.Health{Type: "none"}, true},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			e, err := NewExecFromManifest(healthManifest(t, c.h))
+			if err != nil {
+				t.Fatalf("构造失败: %v", err)
+			}
+			if err := e.Start(ctx); err != nil {
+				t.Fatalf("启动失败: %v", err)
+			}
+			defer func() { _ = e.Stop(ctx) }()
+
+			err = e.Health(ctx)
+			if c.ok && err != nil {
+				t.Fatalf("应通过健康检查，实际: %v", err)
+			}
+			if !c.ok && err == nil {
+				t.Fatal("应判定为不健康")
+			}
+		})
+	}
+}
+
 // TestNewExecFromManifest 验证能从清单构造，并且只接受 external 模式。
 func TestNewExecFromManifest(t *testing.T) {
 	// 子进程要继承这个变量才会变成假插件。
@@ -258,7 +325,7 @@ func TestNewExecFromManifest(t *testing.T) {
 			Runtime: manifest.Runtime{
 				Command: os.Args[0],
 				Args:    []string{"-test.run=^$"},
-				Health:  manifest.Health{Type: "call", TimeoutMs: 2000},
+				Health:  manifest.Health{Type: "http", TimeoutMs: 2000},
 			},
 		},
 	}

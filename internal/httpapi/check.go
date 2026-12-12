@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"github.com/TimeOoout/truss/internal/gate"
@@ -13,6 +14,24 @@ import (
 // 一次校验/修复的输入是一批清单，正常只有几十 KB。设上限是为了防止
 // 畸形请求把内存吃掉——HTTP 服务暴露给本机界面，但也不该无限信任输入。
 const maxBody = 1 << 20
+
+// maxManifests 是一次请求允许的清单数量上限。
+//
+// 只限制请求体大小不够：几百份互相依赖的清单塞进 1 MiB 很容易，
+// 而修复的复杂度是「迭代 × 候选²」，足以让 /v1/repair 卡住几秒。
+// 直接限制数量比限制字节更贴近真实成本。
+const maxManifests = 512
+
+// tooManyManifests 超限时写好 400 并返回 true。check 与 repair 共用同一口径。
+func tooManyManifests(w http.ResponseWriter, n int) bool {
+	if n <= maxManifests {
+		return false
+	}
+	writeJSON(w, http.StatusBadRequest, map[string]any{
+		"error": fmt.Sprintf("一次最多处理 %d 份清单，实际 %d 份", maxManifests, n),
+	})
+	return true
+}
 
 // checkRequest 是 POST /v1/check 的请求体。
 //
@@ -60,6 +79,9 @@ func handleCheck(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{
 			"error": "缺少 manifests 字段",
 		})
+		return
+	}
+	if tooManyManifests(w, len(req.Manifests)) {
 		return
 	}
 

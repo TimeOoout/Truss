@@ -126,7 +126,9 @@ func repairWith(ms []*manifest.Manifest, cfg Config, forbidden map[string]bool) 
 			}
 
 			for _, p := range pair {
-				applyOp(cur, p)
+				if err := applyOp(cur, p); err != nil {
+					break
+				}
 				total += p.Cost
 				ops = append(ops, p)
 			}
@@ -152,7 +154,9 @@ func repairWith(ms []*manifest.Manifest, cfg Config, forbidden map[string]bool) 
 			break
 		}
 
-		applyOp(cur, op)
+		if err := applyOp(cur, op); err != nil {
+			return Result{}, fmt.Errorf("repair: 应用 %s 失败: %w", op.String(), err)
+		}
 		total += op.Cost
 		ops = append(ops, op)
 
@@ -195,7 +199,9 @@ func pickBest(ms []*manifest.Manifest, cands []Op, before []manifest.Violation, 
 
 	for _, op := range cands {
 		trial := cloneForEdit(ms)
-		applyOp(trial, op)
+		if err := applyOp(trial, op); err != nil {
+			continue // 目标节点不存在：这条候选本来就不成立
+		}
 
 		res, err := gate.Check(trial)
 		if err != nil {
@@ -248,7 +254,9 @@ func pickLookahead(ms []*manifest.Manifest, cands []Op, before []manifest.Violat
 		}
 
 		mid := cloneForEdit(ms)
-		applyOp(mid, first)
+		if err := applyOp(mid, first); err != nil {
+			continue
+		}
 
 		midRes, err := gate.Check(mid)
 		if err != nil {
@@ -273,7 +281,9 @@ func pickLookahead(ms []*manifest.Manifest, cands []Op, before []manifest.Violat
 			}
 
 			trial := cloneForEdit(mid)
-			applyOp(trial, second)
+			if err := applyOp(trial, second); err != nil {
+				continue
+			}
 
 			res, err := gate.Check(trial)
 			if err != nil {
@@ -373,10 +383,14 @@ func candidates(ms []*manifest.Manifest, cost CostModel) []Op {
 }
 
 // applyOp 把一条操作作用到清单上（原地修改）。
-func applyOp(ms []*manifest.Manifest, op Op) {
+// applyOp 把一条操作应用到清单上。
+//
+// 找不到目标节点时返回错误，不再静默 return：静默失败会让调用方以为
+// 「操作生效了但没有效果」，最后表现为「修不掉」，而真正的原因是 ID 对不上。
+func applyOp(ms []*manifest.Manifest, op Op) error {
 	m := findByID(ms, op.Plugin)
 	if m == nil {
-		return
+		return fmt.Errorf("找不到插件 %q", op.Plugin)
 	}
 
 	switch op.Kind {
@@ -397,6 +411,7 @@ func applyOp(ms []*manifest.Manifest, op Op) {
 	case OpAddCapability:
 		m.Declared.Capabilities.Requires = append(m.Declared.Capabilities.Requires, op.Target)
 	}
+	return nil
 }
 
 func dropDep(deps []manifest.Dependency, name string) []manifest.Dependency {
@@ -460,8 +475,9 @@ func findByID(ms []*manifest.Manifest, id string) *manifest.Manifest {
 	return nil
 }
 
+// nodeIDOf 返回清单的规范节点 ID，与 graph 层保持一致。
 func nodeIDOf(m *manifest.Manifest) string {
-	return m.Declared.Name + "@" + m.Declared.Version
+	return manifest.NodeID(m.Declared.Name, m.Declared.Version)
 }
 
 // nodeName 从 "a@1.0.0" 取出插件名。

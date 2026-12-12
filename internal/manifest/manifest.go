@@ -71,7 +71,7 @@ type Declared struct {
 	// RequiresTruss 是本插件要求的最低框架版本。
 	RequiresTruss string `json:"requiresTruss,omitempty"`
 
-	Mode         Mode         `json:"mode"`
+	Mode Mode `json:"mode"`
 
 	// SDK 表示这份插件是否由 Truss SDK 开发（native）。
 	// native 与 external 描述的是**作者身份**，mode 描述的是**运行形态**。

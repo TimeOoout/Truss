@@ -9,10 +9,10 @@ import (
 
 const twoIdenticalManifests = `{"manifests":[
   {"apiVersion":"truss/v1","declared":{
-    "name":"a","version":"1.0.0","mode":"wasm",
+    "name":"a","version":"1.0.0","mode":"wasm","sdk":true,
     "runtime":{"entry":"plugin.wasm"}}},
   {"apiVersion":"truss/v1","declared":{
-    "name":"a","version":"1.0.0","mode":"wasm",
+    "name":"a","version":"1.0.0","mode":"wasm","sdk":true,
     "runtime":{"entry":"plugin.wasm"}}}
 ]}`
 

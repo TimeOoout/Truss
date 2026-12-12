@@ -15,7 +15,7 @@ func mk(name string, hard, soft []manifest.Dependency) *manifest.Manifest {
 		Declared: manifest.Declared{
 			Name:    name,
 			Version: "1.0.0",
-			Mode:    manifest.ModeWasm,
+			Mode:    manifest.ModeWasm, SDK: true,
 			Dependencies: manifest.Dependencies{
 				Hard: hard,
 				Soft: soft,

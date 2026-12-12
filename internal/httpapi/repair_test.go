@@ -38,7 +38,7 @@ func phantomBody(budget string) string {
 	return `{"manifests":[{
       "apiVersion":"truss/v1",
       "declared":{
-        "name":"a","version":"1.0.0","mode":"wasm",
+        "name":"a","version":"1.0.0","mode":"wasm","sdk":true,
         "dependencies":{"hard":[{"name":"ghost","versionRange":"1.0.0","onFailure":"abort"}]},
         "runtime":{"entry":"plugin.wasm"}
       }

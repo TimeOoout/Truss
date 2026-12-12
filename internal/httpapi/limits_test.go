@@ -16,7 +16,7 @@ func TestManifestCountLimit(t *testing.T) {
 			b.WriteString(",")
 		}
 		fmt.Fprintf(&b, `{"apiVersion":"truss/v1","declared":{
-          "name":"p%d","version":"1.0.0","mode":"wasm",
+          "name":"p%d","version":"1.0.0","mode":"wasm","sdk":true,
           "runtime":{"entry":"plugin.wasm"}}}`, i)
 	}
 	b.WriteString(`]}`)
@@ -41,7 +41,7 @@ func TestManifestCountAtLimit(t *testing.T) {
 			b.WriteString(",")
 		}
 		fmt.Fprintf(&b, `{"apiVersion":"truss/v1","declared":{
-          "name":"p%d","version":"1.0.0","mode":"wasm",
+          "name":"p%d","version":"1.0.0","mode":"wasm","sdk":true,
           "runtime":{"entry":"plugin.wasm"}}}`, i)
 	}
 	b.WriteString(`]}`)

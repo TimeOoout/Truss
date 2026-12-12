@@ -51,8 +51,8 @@ package scheduler
 | M1 | HTTP 接口与演示页 | **已完成** | 4 个端点 + `go:embed` 单页；错误请求有结构化诊断 |
 | M2 | External 运行时 | **已完成** | 子进程 + 本机 HTTP；健康检查四种方式；重启不 panic |
 | M3 | 调度器 | **已完成** | Kahn 分层、同层并发、失败回滚、逆序停止 |
-| M4 | **注册表与安装流程** | **进行中** | 见 §1.1 的逐项清单 |
-| M5 | 日志与崩溃转储 | 未开始 | 按启动时间分组；每条事件即写即刷；panic 时落 `crash-*.json` |
+| M4 | 注册表与安装流程 | **已完成** | 见 §1.1 的逐项清单 |
+| M5 | 日志与崩溃转储 | **进行中** | 按启动时间分组；每条事件即写即刷；panic 时落 `crash-*.json` |
 | M6 | External 目录隔离 | 未开始 | 每个插件只能读写 `plugins/<id>/data/`；越界访问由系统拒绝 |
 | M7 | Go SDK 与 `truss build` | 未开始 | 源码 → wasm/exe + manifest；工具链按需下载并校验 |
 | M8 | 能力网关与授权（最小版） | 未开始 | 声明式能力 + 首次使用确认；路径前缀授权；会话级时效 |
@@ -71,9 +71,9 @@ package scheduler
 | 安装前整体校验 | 已完成 | 「已安装 + 待安装」一起过 `gate.Check`，阻塞级违规整体拒绝 |
 | `/v1/plugins` 返回真实列表 | 已完成 | 注入 `WithPluginLister`；未注入时返回 `[]` |
 | `-data` 数据目录参数 | 已完成 | 默认 `%AppData%\truss`；冒烟测试验证目录自动创建 |
-| 安装/卸载 HTTP 接口 | **未开始** | `POST /v1/plugins/install`、`DELETE /v1/plugins/{id}` |
-| 安装包解析（zip） | **未开始** | 包内 `manifest.json` + 产物；需要考虑路径穿越 |
-| 安装事件与日志 | **未开始** | 依赖 M5 的日志系统 |
+| 安装/卸载 HTTP 接口 | 已完成 | `POST /v1/plugins/install`、`DELETE /v1/plugins/{id}` |
+| 安装包解析（zip） | 已完成 | 路径穿越、绝对路径、zip 炸弹三层防护 |
+| 安装事件与日志 | 移到 M5 | 依赖日志系统，在 M5 一起做 |
 
 > 一处措辞更正：早期 ROADMAP 写「`observed.source` 由安装器写入」。这是错的——
 > 安装器没有参与构建，把 `source` 写成 `build` 就是撒谎。安装器只做两件事：

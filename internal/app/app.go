@@ -22,9 +22,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"time"
 
 	"github.com/TimeOoout/truss/internal/httpapi"
+	"github.com/TimeOoout/truss/internal/logging"
 	"github.com/TimeOoout/truss/internal/registry"
 )
 
@@ -74,8 +76,19 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	slog.Info("registry opened", "root", dataDir, "installed", len(reg.List()))
 
+	// 日志按启动时间分组；每条事件即写即刷（见 internal/logging 的说明）。
+	lg, err := logging.Open(filepath.Join(dataDir, "logs"), map[string]any{
+		"version": cfg.Version,
+		"addr":    cfg.Addr,
+	})
+	if err != nil {
+		return fmt.Errorf("打开日志失败: %w", err)
+	}
+	defer func() { _ = lg.Close() }()
+	lg.Info("app.started", map[string]any{"addr": cfg.Addr, "version": cfg.Version})
+
 	srv := &http.Server{
-		Handler: newHandler(cfg.Version, reg),
+		Handler: withLogging(lg, newHandler(cfg.Version, reg)),
 
 		// 防慢速攻击（Slowloris）：客户端只发一半请求头就挂着不动，
 		// 不设超时会让连接永久占用 goroutine。
@@ -138,4 +151,30 @@ func Run(ctx context.Context, cfg Config) error {
 // 时有唯一的落点，而不是散落在 Run 里。
 func newHandler(version string, reg *registry.Registry) http.Handler {
 	return httpapi.NewRouter(version, httpapi.WithStore(reg))
+}
+
+// withLogging 记录每个请求，并在 panic 时写崩溃现场。
+//
+// 放在最外层而不是 httpapi 里：这一层能看到"所有"请求，包括将来可能加进来的
+// 静态资源与 SSE；而 httpapi 只该关心业务路由。
+func withLogging(l *logging.Logger, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+
+		defer func() {
+			if v := recover(); v != nil {
+				_ = l.Crash(v, debug.Stack())
+				l.Error("http.panic", map[string]any{"method": r.Method, "path": r.URL.Path})
+				http.Error(w, "internal error", http.StatusInternalServerError)
+				return
+			}
+			l.Info("http.request", map[string]any{
+				"method": r.Method,
+				"path":   r.URL.Path,
+				"ms":     time.Since(start).Milliseconds(),
+			})
+		}()
+
+		next.ServeHTTP(w, r)
+	})
 }

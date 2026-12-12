@@ -160,8 +160,12 @@ func (h *Host) Write(plugin, path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 		return err
 	}
-	// 目录建好之后再查一次：父目录本身可能就是符号链接。
+	// 目录建好之后再查一次：父目录本身可能就是链接；
+	// 目标文件若是符号链接，也要在这里被拦住（CR-055）。
 	if err := h.checkReal(plugin, filepath.Dir(full)); err != nil {
+		return err
+	}
+	if err := h.checkReal(plugin, full); err != nil {
 		return err
 	}
 	return os.WriteFile(full, data, 0o644)
@@ -181,7 +185,8 @@ func (h *Host) checkReal(plugin, full string) error {
 	// 不用 EvalSymlinks 判：Windows 上 ERROR_PATH_NOT_FOUND 会被映射成
 	// fs.ErrNotExist，junction 恰好走"不存在就放行"的分支（验收实测）。
 	rel, err := filepath.Rel(root, full)
-	if err != nil || strings.HasPrefix(rel, "..") {
+	// 只有"真的往上走"才算越界；`..hidden.txt` 这种文件名是合法的（CR-055）。
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
 		return fmt.Errorf("capability: 路径不在数据目录内: %q", full)
 	}
 

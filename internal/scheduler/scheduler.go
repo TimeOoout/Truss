@@ -224,6 +224,15 @@ func (s *Scheduler) Start(ctx context.Context) error {
 	s.mu.Unlock()
 
 	for _, layer := range layers {
+		// Stop 之后不要继续拉起后续层：Stop 只停已经 running 的实例，
+		// 进行中的 Start 若不停手，会再起一批进程（CR-056）。
+		s.mu.Lock()
+		stopped := s.stopped
+		s.mu.Unlock()
+		if stopped {
+			return ErrStopped
+		}
+
 		if err := s.startLayer(ctx, layer); err != nil {
 			if s.continueOnErr {
 				s.mu.Lock()

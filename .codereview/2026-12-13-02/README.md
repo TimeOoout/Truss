@@ -6,8 +6,9 @@
 - **评审版本**：`v1.0.9-beta.2`（本轮修复后按 ROADMAP §0.2 应落到 `v1.0.9-beta.3`）
 - **基线**：`main` @ `037136f`，工作区干净
 - **测试基线**：200 个用例（含子用例，167 个顶层）/ `go vet` / `gofmt -l` 全绿
-- **验收状态**：**未通过**（2026-12-13，`v1.0.9-beta.3`）：CR-042 / CR-049 两项 P1 返工，
-  另有 CR-046/047/050 收尾项，见 [07-acceptance.md](07-acceptance.md)
+- **验收状态**：**第二次验收仍未通过**（2026-12-13，`v1.0.9-beta.3`）：
+  CR-042 与 SDK 默认拒绝已通过；CR-049 的修复引入启动 panic，见
+  [08-acceptance-2.md](08-acceptance-2.md)
 - **范围**：第三轮 CR。重点复核第二轮新增与修复的代码：能力身份、能力文件边界、
   `RejectedError`、Gate 的 `nil` vs `[]`、exec 令牌与工作目录、安装鉴权
 - **方法**：全量阅读 + `go vet` / `gofmt` / `go test` / `go test -cover`
@@ -126,7 +127,8 @@ stage penalty、读写上限都有代码与测试，`CR-025/027/028/030` 可以�
 | [04-runtime-and-scheduler.md](04-runtime-and-scheduler.md) | `WithToken`+`WithWorkDir` 复核结论、CR-047 调度窗口、CR-049 wasm 启动失败 |
 | [05-docs-and-tests.md](05-docs-and-tests.md) | CR-050 文档漂移、实现细节、测试缺口与覆盖率 |
 | [06-evidence.md](06-evidence.md) | 基线命令、探针输出、复现片段、归档状态 |
-| [07-acceptance.md](07-acceptance.md) | 修复验收：逐项结果、未通过项证据、返工清单 |
+| [07-acceptance.md](07-acceptance.md) | 修复验收（第一次）：逐项结果、未通过项证据、返工清单 |
+| [08-acceptance-2.md](08-acceptance-2.md) | 修复验收（第二次）：CR-042/CR-046 通过，CR-049 panic 返工 |
 
 ---
 

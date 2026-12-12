@@ -20,6 +20,9 @@ internal/registry/publisher_test.go        路径穿越拒绝 + 正常 publisher
 internal/httpapi/auth_test.go              安装/卸载必须带令牌
 ```
 
+| CR-029 | **已修** | `startOne` 在置为 running 前重新检查 `stopped`；停止后启动返回 `ErrStopped`，并补 `race_test.go` |
+| CR-030 | **已修** | 阶段惩罚进入前瞻与 `Optimal`；补两条用例（穷举 8、前瞻 10） |
+
 ## 未处理（按评审优先级）
 
 | ID | 问题 |

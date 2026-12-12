@@ -37,7 +37,7 @@
 // 技术路线：encoding/json + DisallowUnknownFields 严格解析，而不是校验库——
 // 零第三方依赖是硬约束，且错误信息要带 JSON 路径供 LLM 定位。
 //
-// truss: v1.0.9-beta
+// truss: v1.0.9-beta.1
 ```
 
    依次是：**本文件在包内与全局的作用 → 技术路线与选择原因 → 最后更新版本**。

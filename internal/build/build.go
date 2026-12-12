@@ -40,6 +40,11 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 	if opts.Dir == "" {
 		return Result{}, fmt.Errorf("build: 缺少源码目录")
 	}
+	// wasm 目标暂时不可用：sdk.Serve 的 wasip1 实现属于 M10。
+	// 明确拒绝，而不是让用户编译出一个"能装但跑不起来"的插件。
+	if opts.Target == TargetWASM {
+		return Result{}, fmt.Errorf("build: wasm 目标暂不可用（sdk 的 wasip1 支持在 M10 提供），请使用 --target=exec")
+	}
 	goBin := opts.GoBinary
 	if goBin == "" {
 		goBin = "go"

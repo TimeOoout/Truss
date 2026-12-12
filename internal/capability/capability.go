@@ -29,6 +29,10 @@ const (
 // ErrDenied 表示插件没有声明该能力。调用方据此返回结构化拒绝，而不是 500。
 var ErrDenied = errors.New("capability: 能力未声明")
 
+// maxIOSize 是单次读写的上限。插件是不可信代码，
+// 不能让它一次读走/写入一个 GB 级文件。
+const maxIOSize = 16 << 20
+
 // Policy 记录每个插件声明了哪些能力。
 type Policy struct {
 	// declared[插件名] = 能力集合
@@ -104,6 +108,17 @@ func (h *Host) Read(plugin, path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := h.checkReal(plugin, full); err != nil {
+		return nil, err
+	}
+
+	fi, err := os.Stat(full)
+	if err != nil {
+		return nil, err
+	}
+	if fi.Size() > maxIOSize {
+		return nil, fmt.Errorf("capability: 文件超过 %d 字节上限", maxIOSize)
+	}
 	return os.ReadFile(full)
 }
 
@@ -112,6 +127,9 @@ func (h *Host) Write(plugin, path string, data []byte) error {
 	if err := h.policy.Allow(plugin, Write); err != nil {
 		return err
 	}
+	if len(data) > maxIOSize {
+		return fmt.Errorf("capability: 写入超过 %d 字节上限", maxIOSize)
+	}
 	full, err := h.resolve(plugin, path)
 	if err != nil {
 		return err
@@ -119,7 +137,35 @@ func (h *Host) Write(plugin, path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 		return err
 	}
+	// 目录建好之后再查一次：父目录本身可能就是符号链接。
+	if err := h.checkReal(plugin, filepath.Dir(full)); err != nil {
+		return err
+	}
 	return os.WriteFile(full, data, 0o644)
+}
+
+// checkReal 解析符号链接后重新确认仍在插件数据目录内。
+//
+// 只做字符串前缀检查挡不住 `data/link -> /etc`：路径本身合法，
+// 解析之后才跑出根目录。
+func (h *Host) checkReal(plugin, full string) error {
+	real, err := filepath.EvalSymlinks(full)
+	if err != nil {
+		return nil // 文件还不存在（写入新文件的情况），交给 MkdirAll/WriteFile
+	}
+	root, err := h.dataRoot(plugin)
+	if err != nil {
+		return err
+	}
+	rootReal, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		rootReal = root
+	}
+	base := filepath.Clean(rootReal) + string(os.PathSeparator)
+	if !strings.HasPrefix(filepath.Clean(real)+string(os.PathSeparator), base) {
+		return fmt.Errorf("capability: 路径经符号链接逃出数据目录: %q", full)
+	}
+	return nil
 }
 
 // Stat 返回文件信息。

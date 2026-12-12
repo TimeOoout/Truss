@@ -15,7 +15,10 @@ const PinnedVersion = "go1.27.5"
 // Linux/macOS 的 .tar.gz 还没支持（见 extract 的实现），填进来也用不了。
 // 只填能用的，比填一堆跑不通的诚实。
 var pinnedSHA = map[string]string{
-	"windows/amd64": "d32fac0b088b92c35df5c230fd5e8a71f3b68c5196c5c53dd349cbcb989e1847",
+	"linux/amd64":  "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91",
+	"linux/arm64":  "6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb",
+	"darwin/amd64": "830cfc7aa9cac957f03908131bee2a0e0e5d5b22f1596e2b5dcdd8740e1ee597",
+	"darwin/arm64": "fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0", "windows/amd64": "d32fac0b088b92c35df5c230fd5e8a71f3b68c5196c5c53dd349cbcb989e1847",
 	"windows/arm64": "b7e41817ec8dac63a69df507c489b0ea4d958e7fd14fd16e2cf3656b14abf2ef",
 }
 

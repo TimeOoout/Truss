@@ -1,7 +1,9 @@
 package toolchain
 
 import (
+	"archive/tar"
 	"archive/zip"
+	"compress/gzip"
 	"context"
 	"fmt"
 	"io"
@@ -21,14 +23,14 @@ func Ensure(ctx context.Context, root string, a Archive, client *http.Client) (s
 		return bin, nil
 	}
 
-	zipPath := filepath.Join(root, a.Version+".zip")
-	if _, err := os.Stat(zipPath); err != nil {
-		if err := Download(ctx, a, zipPath, client); err != nil {
+	archivePath := filepath.Join(root, archiveName(a))
+	if _, err := os.Stat(archivePath); err != nil {
+		if err := Download(ctx, a, archivePath, client); err != nil {
 			return "", err
 		}
 	}
 
-	if err := extract(zipPath, filepath.Join(root, a.Version)); err != nil {
+	if err := extract(archivePath, filepath.Join(root, a.Version)); err != nil {
 		return "", err
 	}
 	if _, err := os.Stat(bin); err != nil {
@@ -44,23 +46,42 @@ func goBinaryName() string {
 	return "go"
 }
 
-// extract 解压工具链，拒绝路径穿越。
-//
-// 与安装包同一类问题：zip 里的名字是攻击面，必须在写入前校验。
-func extract(zipPath, dest string) error {
-	zr, err := zip.OpenReader(zipPath)
+func archiveName(a Archive) string {
+	if a.GOOS == "windows" {
+		return a.Version + ".zip"
+	}
+	return a.Version + ".tar.gz"
+}
+
+// extract 按扩展名分派解压。两种格式都必须拒绝路径穿越。
+func extract(path, dest string) error {
+	if strings.HasSuffix(path, ".tar.gz") {
+		return extractTarGz(path, dest)
+	}
+	return extractZip(path, dest)
+}
+
+// safePath 把压缩包内的名字映射到目标路径，拒绝穿越与绝对路径。
+func safePath(dest, name string) (string, error) {
+	clean := filepath.Clean(name)
+	if strings.HasPrefix(clean, "..") || filepath.IsAbs(clean) {
+		return "", fmt.Errorf("toolchain: 压缩包含非法路径 %q", name)
+	}
+	return filepath.Join(dest, clean), nil
+}
+
+func extractZip(path, dest string) error {
+	zr, err := zip.OpenReader(path)
 	if err != nil {
 		return fmt.Errorf("toolchain: 打开压缩包失败: %w", err)
 	}
 	defer zr.Close()
 
 	for _, f := range zr.File {
-		clean := filepath.Clean(f.Name)
-		if strings.HasPrefix(clean, "..") || filepath.IsAbs(clean) {
-			return fmt.Errorf("toolchain: 压缩包含非法路径 %q", f.Name)
+		target, err := safePath(dest, f.Name)
+		if err != nil {
+			return err
 		}
-		target := filepath.Join(dest, clean)
-
 		if f.FileInfo().IsDir() {
 			if err := os.MkdirAll(target, 0o755); err != nil {
 				return err
@@ -70,26 +91,72 @@ func extract(zipPath, dest string) error {
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return err
 		}
-		if err := writeEntry(f, target); err != nil {
+		rc, err := f.Open()
+		if err != nil {
 			return err
 		}
+		if err := writeTo(target, rc, f.Mode()); err != nil {
+			_ = rc.Close()
+			return err
+		}
+		_ = rc.Close()
 	}
 	return nil
 }
 
-func writeEntry(f *zip.File, target string) error {
-	rc, err := f.Open()
+func extractTarGz(path, dest string) error {
+	f, err := os.Open(path)
 	if err != nil {
 		return err
 	}
-	defer rc.Close()
+	defer f.Close()
 
-	out, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, f.Mode())
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return fmt.Errorf("toolchain: gzip 解析失败: %w", err)
+	}
+	defer gz.Close()
+
+	tr := tar.NewReader(gz)
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("toolchain: tar 解析失败: %w", err)
+		}
+
+		target, err := safePath(dest, h.Name)
+		if err != nil {
+			return err
+		}
+
+		switch h.Typeflag {
+		case tar.TypeDir:
+			if err := os.MkdirAll(target, 0o755); err != nil {
+				return err
+			}
+		case tar.TypeReg:
+			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+				return err
+			}
+			if err := writeTo(target, tr, os.FileMode(h.Mode)); err != nil {
+				return err
+			}
+		default:
+			// 符号链接等类型一律跳过：解压工具链不需要它们，
+			// 而链接名可以指向任意位置，是路径穿越的另一个入口。
+		}
+	}
+}
+
+func writeTo(target string, r io.Reader, mode os.FileMode) error {
+	out, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
 	if err != nil {
 		return err
 	}
 	defer out.Close()
-
-	_, err = io.Copy(out, rc)
+	_, err = io.Copy(out, r)
 	return err
 }

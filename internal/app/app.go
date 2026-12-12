@@ -30,13 +30,10 @@ import (
 	"runtime/debug"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/internal/logging"
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/registry"
-	"github.com/TimeOoout/truss/internal/runtime"
-	"github.com/TimeOoout/truss/internal/scheduler"
 )
 
 // Config 是进程级配置。
@@ -115,59 +112,22 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	lg.Info("admin.token", map[string]any{"path": adminTokenPath})
 
-	// 已安装插件 → 清单、数据目录、产物目录。
-	manifests, dirs, pluginDirs, err := loadInstalled(reg)
-	if err != nil {
-		return fmt.Errorf("读取已安装插件失败: %w", err)
-	}
-
-	// dataRoot 必须是单参数闭包：capability 不认识 publisher/name 的拼法。
-	// 注意：按插件名索引，同名不同 publisher 会撞车（v1 接受，安装前会校验）。
-	dataRoot := func(plugin string) (string, error) {
-		d, ok := dirs[plugin]
-		if !ok {
-			return "", fmt.Errorf("未知插件 %q", plugin)
-		}
-		return d, nil
-	}
-
 	hostAddr := ln.Addr().String()
 
-	// 每个插件一个独立令牌：插件调用宿主时用它标识身份（CR-027），
-	// 宿主调用插件时也用它证明来源（CR-031）。
-	pluginTokens := make(map[string]string, len(manifests))
-	tokenToPlugin := make(map[string]string, len(manifests))
-
-	factory := func(m *manifest.Manifest) (runtime.Runtime, error) {
-		name := m.Declared.Name
-		pt := newToken()
-		pluginTokens[name] = pt
-		tokenToPlugin[pt] = name
-
-		return runtime.NewExecFromManifest(m,
-			runtime.WithWorkDir(pluginDirs[name], dirs[name]),
-			runtime.WithToken(pt),
-			runtime.WithEnv(
-				"TRUSS_HOST_ADDR="+hostAddr,
-				"TRUSS_HOST_TOKEN="+pt,
-			),
-		)
+	// 清单、能力策略、令牌映射、调度器都随安装/卸载变化（CR-051），
+	// 统一交给 stack 管理；这里先加载一次。
+	st := newStack(reg, hostAddr, lg.Info)
+	if err := st.load(ctx); err != nil {
+		return err
 	}
 
-	sched, err := scheduler.New(manifests, factory, scheduler.WithContinueOnError())
-	if err != nil {
-		return fmt.Errorf("构造调度器失败: %w", err)
-	}
-	// 插件的启动放在 HTTP 服务开始监听之后（见下方）：
-	// 启动钩子会回调宿主的能力接口，监听没起来时回调必然失败。
-
-	store := &loggedStore{reg: reg, lg: lg, sched: sched}
+	store := &loggedStore{reg: reg, lg: lg, st: st}
 
 	capDeps := httpapi.CapabilityDeps{
-		Host:    capability.NewHost(capability.NewPolicy(manifests), dataRoot),
-		Token:   token,
-		Plugins: tokenToPlugin,
-		Log:     lg.Info,
+		Host:      hostProxy{st},
+		Token:     token,
+		PluginsFn: st.pluginsNow,
+		Log:       lg.Info,
 	}
 
 	srv := &http.Server{
@@ -207,13 +167,8 @@ func Run(ctx context.Context, cfg Config) error {
 	}()
 
 	// 服务已经在监听，现在启动插件：它们的启动钩子会回调能力接口。
-	if err := sched.Start(ctx); err != nil {
-		// 单个插件失败不阻断框架启动：标记失败、留日志、继续服务。
-		// 本地软件里，一个插件坏了不该让整个框架起不来。
-		lg.Error("plugin.start.failed", map[string]any{"error": err.Error()})
-		slog.Warn("部分插件启动失败", "error", err)
-	}
-	defer func() { _ = sched.Stop(context.WithoutCancel(ctx)) }()
+	st.start(ctx)
+	defer func() { st.stop(context.WithoutCancel(ctx)) }()
 
 	// 两条退出路径：服务自己挂了，或者外部要求停止。
 	// 用 select 同时等这两件事，谁先来就走谁。
@@ -281,9 +236,9 @@ func loadInstalled(reg *registry.Registry) (
 // 用装饰器而不是让 registry 依赖 logging：注册表是纯存储，不该知道日志长什么样；
 // 这样也让 registry 的测试不需要准备日志目录。
 type loggedStore struct {
-	reg   *registry.Registry
-	lg    *logging.Logger
-	sched *scheduler.Scheduler
+	reg *registry.Registry
+	lg  *logging.Logger
+	st  *stack
 }
 
 func (s *loggedStore) List() []registry.Record { return s.reg.List() }
@@ -299,15 +254,21 @@ func (s *loggedStore) InstallZip(raw []byte) ([]registry.Record, error) {
 			"id": rec.ID, "name": rec.Name, "version": rec.Version, "hash": rec.Hash,
 		})
 	}
+	// 装完立刻重建运行时：新插件要能启动、能力要生效（CR-051）。
+	if err := s.st.reload(context.WithoutCancel(context.Background())); err != nil {
+		s.lg.Error("plugin.activate.failed", map[string]any{"error": err.Error()})
+	}
 	return recs, nil
 }
 
 func (s *loggedStore) Uninstall(id string) error {
 	// 先停插件：产物 exe 被运行中的进程占用时，删除会失败。
-	if s.sched != nil {
+	if s.st != nil {
 		for _, rec := range s.reg.List() {
 			if rec.ID == id {
-				_ = s.sched.StopOne(context.WithoutCancel(context.Background()), manifest.NodeID(rec.Name, rec.Version))
+				if sched := s.st.schedNow(); sched != nil {
+					_ = sched.StopOne(context.WithoutCancel(context.Background()), manifest.NodeID(rec.Name, rec.Version))
+				}
 			}
 		}
 	}
@@ -317,6 +278,10 @@ func (s *loggedStore) Uninstall(id string) error {
 		return err
 	}
 	s.lg.Info("plugin.uninstalled", map[string]any{"id": id})
+	// 卸载后重建：撤销旧令牌、移除能力授权（CR-051）。
+	if err := s.st.reload(context.WithoutCancel(context.Background())); err != nil {
+		s.lg.Error("plugin.deactivate.failed", map[string]any{"error": err.Error()})
+	}
 	return nil
 }
 

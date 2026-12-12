@@ -9,18 +9,31 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
+	"os"
 
 	"github.com/TimeOoout/truss/internal/capability"
 )
 
 // CapabilityDeps 是能力端点的依赖。
+// CapabilityHost 是能力网关的接口：*capability.Host 实现它，
+// 应用层还可以用代理包一层，让每次请求都取"当前"宿主（CR-051）。
+type CapabilityHost interface {
+	Read(plugin, path string) ([]byte, error)
+	Write(plugin, path string, data []byte) error
+	Stat(plugin, path string) (os.FileInfo, error)
+	List(plugin, path string) ([]os.DirEntry, error)
+}
+
 type CapabilityDeps struct {
-	Host  *capability.Host
+	Host  CapabilityHost
 	Token string
 
 	// Plugins 是「插件令牌 → 插件名」的映射。
 	// 能力请求的身份由令牌解析，而不是相信请求体里的自述字段。
 	Plugins map[string]string
+
+	// PluginsFn 在非 nil 时替代 Plugins，用于运行期可变的令牌表。
+	PluginsFn func() map[string]string
 
 	// Insecure 关闭鉴权，只用于测试与本地调试。
 	// 默认必须为 false：鉴权的默认值只能是"拒绝"。
@@ -48,8 +61,12 @@ func handleCapability(deps CapabilityDeps) http.HandlerFunc {
 		}
 		// 身份由令牌解析：请求体里的 plugin 字段不可信（CR-027）。
 		// 未配置插件令牌时默认拒绝，而不是相信自述身份（CR-046）。
-		plugin, ok := deps.Plugins[r.Header.Get("X-Truss-Token")]
-		if !deps.Insecure && (!ok || len(deps.Plugins) == 0) {
+		plugins := deps.Plugins
+		if deps.PluginsFn != nil {
+			plugins = deps.PluginsFn()
+		}
+		plugin, ok := plugins[r.Header.Get("X-Truss-Token")]
+		if !deps.Insecure && (!ok || len(plugins) == 0) {
 			deps.log("capability.denied", map[string]any{"reason": "no-identity"})
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效或未配置"})
 			return

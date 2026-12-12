@@ -193,8 +193,11 @@ func Check(ms []*manifest.Manifest) (Result, error) {
 			res.Unverified = true
 			continue
 		}
-		// 观测数据不是构建期写入的（或没写来源），结论仍然给出，
-		// 但必须让调用方知道「这些结论建立在自述数据上」。
+		// nil 表示"没扫描过"，空切片表示"扫描了，确实没有引用"。
+		// 引用证据缺失时只影响 G-004/G-005，能力（G-006）仍然可查。
+		if obs.PluginRefs == nil {
+			res.Unverified = true
+		}
 		if !obs.Trusted() {
 			res.Unverified = true
 		}
@@ -222,6 +225,10 @@ func dependencySeverity(ph graph.Phantom) (manifest.Severity, bool) {
 
 // checkObserved 比对「声明」与「观测」，找出欠声明、过度声明与越权能力。
 func checkObserved(m *manifest.Manifest) []manifest.Violation {
+	// 没有引用证据时，把「声明了的所有依赖」当成「被引用」：
+	// 这样 G-004/G-005 都不会误报，但 G-006（能力）仍然照常检查。
+	unscannedRefs := m.Observed.PluginRefs == nil
+
 	var out []manifest.Violation
 	d := &m.Declared
 	self := d.Name
@@ -236,13 +243,19 @@ func checkObserved(m *manifest.Manifest) []manifest.Violation {
 	}
 
 	// 观测侧的插件引用集合。
-	refs := make(map[string]bool, len(m.Observed.PluginRefs))
-	for _, r := range m.Observed.PluginRefs {
-		if r == self {
-			// 自引用已经由 M-010 报过，这里不重复计。
-			continue
+	var refs map[string]bool
+	if unscannedRefs {
+		// 没扫描过引用：把声明集合当作引用集合，G-004/G-005 自然全部通过。
+		refs = declared
+	} else {
+		refs = make(map[string]bool, len(m.Observed.PluginRefs))
+		for _, r := range m.Observed.PluginRefs {
+			if r == self {
+				// 自引用已经由 M-010 报过，这里不重复计。
+				continue
+			}
+			refs[r] = true
 		}
-		refs[r] = true
 	}
 
 	// G-004 欠声明：代码里调用了某个插件，清单却没声明这条依赖。

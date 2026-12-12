@@ -42,16 +42,19 @@
 
 | 日期 | 主题 | 基线 | 入口 | 状态 |
 |---|---|---|---|---|
-| 2026-12-11 | API / Repair / Gate / Runtime 全面评审（B 方案：语义评审优先） | `5fb673d` + 工作区 `cmd/truss/main.go` 未提交修改 | [2026-12-11/README.md](2026-12-11/README.md) | **D1–D3 未决**，见 [05-open-decisions.md](2026-12-11/05-open-decisions.md) |
+| 2026-12-11 | 第一轮：API / Repair / Gate / Runtime 全面评审（B 方案：语义评审优先） | `5fb673d` + 工作区 `cmd/truss/main.go` 未提交修改 | [2026-12-11/README.md](2026-12-11/README.md) | 已处理（P0 已修，D2/部分安全项仍开放），见 [RESULT.md](2026-12-11/RESULT.md) |
+| 2026-12-13 | 第二轮：Build / Install / Capability / Scheduler 全面评审（版本保持 `v1.0.9-beta.1`） | `14f026d`（工作区干净） | [2026-12-13/README.md](2026-12-13/README.md) | **Findings 待处理** |
 
-本次评审的快速入口：
+最近一次评审（2026-12-13）的快速入口：
 
-- [评审入口](2026-12-11/README.md)
-- [项目理解/模块地图](2026-12-11/00-context.md)
-- [三个未决语义决策](2026-12-11/05-open-decisions.md)
-- [复现证据](2026-12-11/06-evidence.md)
+- [评审入口](2026-12-13/README.md)
+- [Build / observed / 能力身份](2026-12-13/01-build-and-trust.md)
+- [安装 / Registry / HTTP](2026-12-13/02-install-and-http.md)
+- [调度 / 修复 / 日志](2026-12-13/03-scheduler-repair-and-logging.md)
+- [文档与测试](2026-12-13/04-docs-and-tests.md)
+- [复现证据](2026-12-13/05-evidence.md)
 
-> 本次评审的 CR-021 是一个**工作区未提交修改**（默认监听被改成 `0.0.0.0:7777`），不是评审产生的；提交/演示前请先确认。
+第一轮存档：[2026-12-11/README.md](2026-12-11/README.md) · [处理记录](2026-12-11/RESULT.md)
 
 ---
 

@@ -14,18 +14,31 @@ import (
 const maxUpload = 64 << 20
 
 // PluginStore 是插件安装/卸载的存储接口。
-//
-// 用接口而不是直接依赖 *registry.Registry：handler 只关心这四个动作，
-// 测试里可以塞一个假实现，不必真的读写磁盘。
 type PluginStore interface {
 	List() []registry.Record
 	InstallZip(raw []byte) ([]registry.Record, error)
 	Uninstall(id string) error
 }
 
+// authorized 校验请求是否来自框架自己。
+//
+// token 为空表示未配置鉴权（测试场景），此时放行。
+func authorized(r *http.Request, token string) bool {
+	if token == "" {
+		return true
+	}
+	return r.Header.Get("X-Truss-Token") == token
+}
+
 // handleInstall 安装一个插件包（zip）。
-func handleInstall(store PluginStore) http.HandlerFunc {
+func handleInstall(store PluginStore, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// 变更类端点必须校验令牌：否则本机任意页面都能跨站安装插件，
+		// 而装进去的插件下次启动就会运行。
+		if !authorized(r, token) {
+			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
+			return
+		}
 		if store == nil {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]any{
 				"error": "注册表未接入，无法安装",
@@ -43,13 +56,12 @@ func handleInstall(store PluginStore) http.HandlerFunc {
 
 		recs, err := store.InstallZip(raw)
 		if err != nil {
-			// 分类映射：请求问题 400、状态冲突 409、其余 500。
-			// 这决定了调用方能不能自动重试，必须分清楚。
 			code := http.StatusInternalServerError
 			switch {
 			case errors.Is(err, registry.ErrBadPackage),
 				errors.Is(err, registry.ErrInvalidEntry),
-				errors.Is(err, registry.ErrHashMismatch):
+				errors.Is(err, registry.ErrHashMismatch),
+				errors.Is(err, registry.ErrUnsupportedEnv):
 				code = http.StatusBadRequest
 			case errors.Is(err, registry.ErrAlreadyInstalled),
 				errors.Is(err, registry.ErrNotFound):
@@ -64,8 +76,12 @@ func handleInstall(store PluginStore) http.HandlerFunc {
 }
 
 // handleUninstall 卸载指定 ID 的插件。
-func handleUninstall(store PluginStore) http.HandlerFunc {
+func handleUninstall(store PluginStore, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if !authorized(r, token) {
+			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
+			return
+		}
 		if store == nil {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]any{
 				"error": "注册表未接入，无法卸载",

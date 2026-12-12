@@ -120,10 +120,10 @@ func NewRouter(version string, opts ...Option) http.Handler {
 
 	// 安装一个插件包（zip）。body 直接是 zip 字节，不再套一层 JSON/base64：
 	// 少一层编码就少一次内存拷贝和一次出错机会。
-	mux.HandleFunc("POST /v1/plugins/install", handleInstall(deps.store))
+	mux.HandleFunc("POST /v1/plugins/install", handleInstall(deps.store, deps.capability.Token))
 
 	// 卸载。用路径参数而不是 query，语义更直观。
-	mux.HandleFunc("DELETE /v1/plugins/{id}", handleUninstall(deps.store))
+	mux.HandleFunc("DELETE /v1/plugins/{id}", handleUninstall(deps.store, deps.capability.Token))
 
 	// 能力调用：SDK 开发的插件的文件操作都从这里过，宿主负责鉴权与记录。
 	mux.HandleFunc("POST /v1/capability", handleCapability(deps.capability))

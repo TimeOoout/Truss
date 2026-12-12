@@ -52,7 +52,7 @@ Bus（未实现）：消息路由 + 能力网关鉴权
 | 运行时 | [runtime.go](../../internal/runtime/runtime.go)、[exec.go](../../internal/runtime/exec.go) | External 子进程已实现，**未接入 app/scheduler** |
 | 演示页 | [index.html](../../internal/httpapi/web/index.html) | `go:embed` 单页，只走 check/repair |
 | 文档/决策/踩坑 | [manifest.md](../../docs/manifest.md)、[repair-eval.md](../../docs/repair-eval.md)、[.devnote](../../.devnote/README.md)、[.debug](../../.debug/README.md) | 规格、ADR、调试记录质量高 |
-| 脚本 | [scripts](../../scripts/format_docx.py) | 申报书排版的一次性工具，不属于 Truss 核心 |
+| 脚本 | [.scripts](../../.scripts/format_docx.py) | 申报书排版的一次性工具，已移出版本控制 |
 
 未实现：registry、scheduler、Bus/能力网关、Native WASM、`truss build`、安装/调用/SSE、托盘、产品 UI。
 

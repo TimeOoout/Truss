@@ -239,7 +239,7 @@ if !computed {
 
 - **Severity**：P2（工程）
 - **Status**：代码阅读
-- **Where**：[scripts/format_docx.py](../../scripts/format_docx.py#L14-L15)、[env.ps1](../../env.ps1)、仓库根目录
+- **Where**：[.scripts/format_docx.py](../../.scripts/format_docx.py#L14-L15)、[env.ps1](../../env.ps1)、仓库根目录
 
 ### 1. 申报书脚本被 git 跟踪，且含本机绝对路径
 

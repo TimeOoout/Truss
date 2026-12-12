@@ -52,7 +52,7 @@ func TestCheckClean(t *testing.T) {
 	a := mk("a", []manifest.Dependency{dep("b", "1.0.0")}, nil)
 	b := mk("b", nil, nil)
 	a.Observed = &manifest.Observed{Source: manifest.ObservedBuild, PluginRefs: []string{"b"}}
-	b.Observed = &manifest.Observed{Source: manifest.ObservedBuild}
+	b.Observed = &manifest.Observed{Source: manifest.ObservedBuild, PluginRefs: []string{}}
 
 	res, err := Check([]*manifest.Manifest{a, b})
 	if err != nil {

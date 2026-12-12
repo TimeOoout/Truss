@@ -394,7 +394,14 @@ func (r *Registry) DataDirFor(publisher, name string) string {
 	if strings.TrimSpace(publisher) == "" {
 		publisher = unknownPublisher
 	}
-	return filepath.Join(r.root, dataDir, publisher, name)
+	dir := filepath.Join(r.root, dataDir, publisher, name)
+
+	// 防御：即使校验漏了（或旧记录里存了坏 publisher），也不允许把数据目录带出 root。
+	base := filepath.Join(r.root, dataDir) + string(os.PathSeparator)
+	if !strings.HasPrefix(filepath.Clean(dir)+string(os.PathSeparator), base) {
+		dir = filepath.Join(r.root, dataDir, unknownPublisher, name)
+	}
+	return dir
 }
 
 // DataDir 返回一条安装记录对应的数据目录。

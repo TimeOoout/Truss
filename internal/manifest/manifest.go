@@ -512,8 +512,17 @@ func (m *Manifest) Validate() []Violation {
 	}
 
 	// M-013 发布者标识
-	if d.Publisher != "" && !publisherPattern.MatchString(d.Publisher) {
-		add("M-013", "declared.publisher", "publisher 只能含字母、数字、点、斜杠与连字符（大小写不敏感）")
+	if d.Publisher != "" {
+		if !publisherPattern.MatchString(d.Publisher) {
+			add("M-013", "declared.publisher", "publisher 只能含字母、数字、点、斜杠与连字符（大小写不敏感）")
+		}
+		// publisher 会拼进数据目录，必须挡住路径穿越。
+		for _, seg := range strings.Split(d.Publisher, "/") {
+			if seg == "" || seg == "." || seg == ".." {
+				add("M-013", "declared.publisher", "publisher 的每一段都不能为空、. 或 ..")
+				break
+			}
+		}
 	}
 
 	// M-014 许可证

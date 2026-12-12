@@ -1,3 +1,9 @@
+// 本文件（exec.go）：External 插件的子进程运行时。
+//
+// 插件 bind 到 :0 再上报端口，避免宿主先占端口的竞态；调用走 localhost HTTP，便于任意语言实现与手工 curl 调试。
+//
+// truss: v1.0.9-beta.2
+
 package runtime
 
 import (

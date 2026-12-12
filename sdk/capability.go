@@ -1,5 +1,11 @@
 //go:build !wasip1
 
+// 本文件（capability.go）：插件侧的 sdk.ReadFile / WriteFile 等能力调用。
+//
+// 对外是普通函数，内部从 ctx 取宿主句柄：调用处干净，测试时可以往 ctx 里塞假宿主，不依赖全局状态。
+//
+// truss: v1.0.9-beta.2
+
 package sdk
 
 import (

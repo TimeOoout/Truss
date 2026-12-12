@@ -1,3 +1,9 @@
+// 本文件（repair.go）：/v1/repair 端点，返回修复计划与修好的清单。
+//
+// 把计划与结果一起返回：调用方既能读人话（ops），也能直接使用（repaired）；status 三档说明结论强度，避免把“没查”当成“通过”。
+//
+// truss: v1.0.9-beta.2
+
 package httpapi
 
 import (

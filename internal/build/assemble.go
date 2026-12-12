@@ -7,6 +7,12 @@
 //
 // observed.source 在这里被写成 "build"——这是它唯一诚实的来源，
 // 安装器不会替它撒谎（见 devnote 0005）。
+// 本文件（assemble.go）：把作者元数据与产物字节合成清单和插件包，不跑编译器。
+//
+// 纯函数实现：测试只需要几十字节的假产物，不必真的编译 WASM；生成后立刻用 manifest.Parse 自检，避免产出一个装不上的包。
+//
+// truss: v1.0.9-beta.2
+
 package build
 
 import (

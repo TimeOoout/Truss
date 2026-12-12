@@ -1,3 +1,9 @@
+// 本文件（ensure.go）：按需获取工具链并解压。
+//
+// 本地已有就直接用（离线优先）；解压按扩展名分派 zip / tar.gz，两者都检查路径穿越，符号链接直接跳过。
+//
+// truss: v1.0.9-beta.2
+
 package toolchain
 
 import (

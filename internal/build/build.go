@@ -1,3 +1,9 @@
+// 本文件（build.go）：调用 Go 工具链编译插件，再把产物交给 assemble 打包。
+//
+// 用 exec.Command 而不是链接 go/build 包：工具链可能是下载来的，路径由调用方决定；编译前清掉 GOROOT，避免配错标准库。
+//
+// truss: v1.0.9-beta.2
+
 package build
 
 import (

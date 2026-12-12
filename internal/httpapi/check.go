@@ -1,3 +1,9 @@
+// 本文件（check.go）：/v1/check 端点，把一批清单交给 Gate 校验。
+//
+// 严格解码（DisallowUnknownFields）+ 数量上限：LLM 最容易拼错字段名，宽松解析会让错误以“什么都没发生”的形式呈现。
+//
+// truss: v1.0.9-beta.2
+
 package httpapi
 
 import (

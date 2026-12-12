@@ -78,7 +78,14 @@ func callHost(ctx context.Context, capability string, args map[string]any) ([]by
 		return nil, err
 	}
 
-	reqCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	// 超时可由宿主通过 TRUSS_CALL_TIMEOUT 覆盖（形如 10s），默认 30 秒。
+	timeout := 30 * time.Second
+	if v := os.Getenv("TRUSS_CALL_TIMEOUT"); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d > 0 {
+			timeout = d
+		}
+	}
+	reqCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost,

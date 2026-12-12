@@ -261,17 +261,18 @@ func (s *Scheduler) startOne(ctx context.Context, inst *Instance) error {
 		return fmt.Errorf("%s 健康检查失败: %w", inst.ID, err)
 	}
 
-	// 启动期间可能已经被 Stop：再检查一次，避免"停止后又被置为 running"。
+	// 启动期间可能已经被 Stop：检查与置位必须在同一把锁里完成，
+	// 否则"检查通过 → Stop 跑完 → 再置 running"的窗口仍然存在（CR-047）。
 	s.mu.Lock()
-	stopped := s.stopped
-	s.mu.Unlock()
-	if stopped {
+	if s.stopped {
+		s.mu.Unlock()
 		_ = inst.Runtime.Stop(context.WithoutCancel(ctx))
 		inst.set(StateStopped, nil)
 		return ErrStopped
 	}
-
 	inst.set(StateRunning, nil)
+	s.mu.Unlock()
+
 	return nil
 }
 

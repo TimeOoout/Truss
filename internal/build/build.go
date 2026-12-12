@@ -69,7 +69,7 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 
 	cmd := exec.CommandContext(ctx, goBin, args...)
 	cmd.Dir = opts.Dir
-	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
+	cmd.Env = envFor(goBin)
 	if opts.Target == TargetWASM {
 		cmd.Env = append(cmd.Env, "GOOS=wasip1", "GOARCH=wasm")
 	} else {
@@ -132,4 +132,22 @@ func artifactName(target string) string {
 func sha256Hex(b []byte) (string, error) {
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:]), nil
+}
+
+// envFor 构造子进程环境。
+//
+// 用托管工具链时必须清掉 GOROOT 等变量：它们会指向另一份 Go，
+// 让下载下来的 go 用错标准库，报错信息还会完全误导。
+func envFor(goBin string) []string {
+	env := make([]string, 0, len(os.Environ())+3)
+	for _, kv := range os.Environ() {
+		// 只清 GOROOT：它一定指向"另一份 Go"，留着会让下载的 go 用错标准库。
+		// GOPATH/GOCACHE 等反而要保留——它们通常已被用户配置到可写目录，
+		// 清掉会让 go 回退到 %USERPROFILE%，在受限环境里直接写失败。
+		if strings.HasPrefix(kv, "GOROOT=") {
+			continue
+		}
+		env = append(env, kv)
+	}
+	return append(env, "CGO_ENABLED=0")
 }

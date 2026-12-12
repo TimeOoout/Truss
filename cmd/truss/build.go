@@ -61,7 +61,8 @@ func runBuild(args []string) int {
 
 // managedGo 尝试用框架托管的工具链。
 //
-// 哈希未内置或下载失败时返回错误，由调用方退回 PATH。
+// 工具链放在工作目录下的 .toolchain，方便整体迁移与清理；
+// 可用 TRUSS_TOOLCHAIN_DIR 覆盖（CI 或只读目录场景）。
 func managedGo(ctx context.Context) (string, error) {
 	goos, goarch := toolchain.HostOSArch()
 	a, err := toolchain.Pinned(goos, goarch)
@@ -69,9 +70,14 @@ func managedGo(ctx context.Context) (string, error) {
 		return "", err
 	}
 
-	cache, err := os.UserCacheDir()
-	if err != nil {
-		return "", err
+	root := os.Getenv("TRUSS_TOOLCHAIN_DIR")
+	if root == "" {
+		root = ".toolchain"
 	}
-	return toolchain.Ensure(ctx, filepath.Join(cache, "truss", "toolchains"), a, nil)
+	// 必须转绝对路径：执行构建时子进程的 cwd 是插件源码目录，
+	// 相对路径在那边会解析到错误的位置。
+	if abs, err := filepath.Abs(root); err == nil {
+		root = abs
+	}
+	return toolchain.Ensure(ctx, root, a, nil)
 }

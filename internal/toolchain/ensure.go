@@ -18,7 +18,7 @@ import (
 //
 // 本地已有就直接用（离线场景很重要）；没有才下载、校验、解压。
 func Ensure(ctx context.Context, root string, a Archive, client *http.Client) (string, error) {
-	bin := filepath.Join(root, a.Version, "bin", goBinaryName())
+	bin := filepath.Join(root, a.Version, "go", "bin", goBinaryName())
 	if _, err := os.Stat(bin); err == nil {
 		return bin, nil
 	}

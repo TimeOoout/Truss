@@ -2,7 +2,7 @@
 //
 // 变更类操作必须校验令牌，否则本机任意页面都能跨站装插件；Gate 拒绝时返回 400 + 结构化 violations，供调用方自修。
 //
-// truss: v1.0.9-beta.2
+// truss: v1.0.9-beta.4
 
 package httpapi
 

@@ -12,7 +12,7 @@
 //
 // 本文件（app.go）：组装点：注册表、日志、调度器、能力网关与 HTTP 生命周期。
 //
-// truss: v1.0.9-beta.2
+// truss: v1.0.9-beta.4
 package app
 
 import (
@@ -109,6 +109,10 @@ func Run(ctx context.Context, cfg Config) error {
 	adminTokenPath := filepath.Join(dataDir, "admin.token")
 	if err := os.WriteFile(adminTokenPath, []byte(token), 0o600); err != nil {
 		return fmt.Errorf("写管理员令牌失败: %w", err)
+	}
+	// WriteFile 不会收紧已存在文件的权限，旧文件可能是 0644（CR-052）。
+	if err := os.Chmod(adminTokenPath, 0o600); err != nil {
+		return fmt.Errorf("设置管理员令牌权限失败: %w", err)
 	}
 	lg.Info("admin.token", map[string]any{"path": adminTokenPath})
 

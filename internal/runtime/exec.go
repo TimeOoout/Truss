@@ -2,7 +2,7 @@
 //
 // 插件 bind 到 :0 再上报端口，避免宿主先占端口的竞态；调用走 localhost HTTP，便于任意语言实现与手工 curl 调试。
 //
-// truss: v1.0.9-beta.2
+// truss: v1.0.9-beta.4
 
 package runtime
 
@@ -115,6 +115,23 @@ func WithToken(token string) ExecOption {
 	return func(e *Exec) { e.token = token }
 }
 
+// filteredEnv 继承宿主环境，但剔除框架控制的敏感变量，再追加插件专属值。
+func filteredEnv(inherited []string, extra ...string) []string {
+	blocked := map[string]bool{
+		"TRUSS_INSECURE":   true,
+		"TRUSS_HOST_TOKEN": true,
+		"TRUSS_HOST_ADDR":  true,
+	}
+	out := make([]string, 0, len(inherited)+len(extra))
+	for _, kv := range inherited {
+		if i := strings.IndexByte(kv, '='); i > 0 && blocked[kv[:i]] {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return append(out, extra...)
+}
+
 // WithWorkDir 设置插件的工作目录与数据目录。
 //
 // 工作目录就是插件自己的目录（产物所在处）；数据目录是注册表分配的
@@ -210,7 +227,10 @@ func (e *Exec) Start(ctx context.Context) error {
 	}
 
 	cmd := exec.Command(cmdPath, e.args...)
-	cmd.Env = append(os.Environ(), e.env...)
+	// 继承宿主环境，但滤掉框架自己的敏感变量：
+	// 插件不该看到宿主的 TRUSS_INSECURE（那会关掉它自己的 /call 鉴权，CR-053），
+	// 也不该继承别处的 HOST_TOKEN / HOST_ADDR。
+	cmd.Env = filteredEnv(os.Environ(), e.env...)
 	cmd.Stderr = e.stderr
 
 	// 工作目录 = 插件自己的目录；数据目录由注册表分配，跨版本保留。

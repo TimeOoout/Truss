@@ -2,7 +2,7 @@
 //
 // 把计划与结果一起返回：调用方既能读人话（ops），也能直接使用（repaired）；status 三档说明结论强度，避免把“没查”当成“通过”。
 //
-// truss: v1.0.9-beta.2
+// truss: v1.0.9-beta.4
 
 package httpapi
 

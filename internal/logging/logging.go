@@ -14,7 +14,7 @@
 //
 // 本文件（logging.go）：按启动时间分组的会话日志与崩溃现场。
 //
-// truss: v1.0.9-beta.2
+// truss: v1.0.9-beta.4
 package logging
 
 import (

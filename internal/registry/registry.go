@@ -355,7 +355,7 @@ func (r *Registry) saveLocked() error {
 // 否则清单里的一个字段就能把文件写到插件目录外面。
 func entryPath(m *manifest.Manifest) (string, error) {
 	var p string
-	if m.Declared.Mode == manifest.ModeNative {
+	if m.Declared.Mode == manifest.ModeWasm {
 		p = m.Declared.Runtime.Entry
 	} else {
 		p = filepath.Base(m.Declared.Runtime.Command)

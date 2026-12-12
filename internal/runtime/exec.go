@@ -121,7 +121,7 @@ func NewExec(command string, args []string, opts ...ExecOption) (*Exec, error) {
 //
 // 只接受 external 模式：native（WASM）由另一套实现负责。
 func NewExecFromManifest(m *manifest.Manifest) (*Exec, error) {
-	if m.Declared.Mode != manifest.ModeExternal {
+	if m.Declared.Mode != manifest.ModeExec {
 		return nil, fmt.Errorf("runtime: 清单模式是 %q，不是 external", m.Declared.Mode)
 	}
 	if strings.TrimSpace(m.Declared.Runtime.Command) == "" {

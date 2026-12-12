@@ -16,7 +16,7 @@ func mk(name, version string) *manifest.Manifest {
 		Declared: manifest.Declared{
 			Name:    name,
 			Version: version,
-			Mode:    manifest.ModeNative,
+			Mode:    manifest.ModeWasm,
 			Tools: []manifest.Tool{{
 				Name:         "Ping",
 				InputSchema:  []byte(`{"type":"object"}`),

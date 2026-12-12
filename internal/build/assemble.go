@@ -78,11 +78,11 @@ func Assemble(metaRaw, artifact []byte, target, toolchain string) (manifestJSON,
 	var entry string
 	switch target {
 	case TargetWASM:
-		m.Declared.Mode = manifest.ModeNative
+		m.Declared.Mode = manifest.ModeWasm
 		entry = "plugin.wasm"
 		m.Declared.Runtime.Entry = entry
 	case TargetExec:
-		m.Declared.Mode = manifest.ModeExternal
+		m.Declared.Mode = manifest.ModeExec
 		entry = "plugin.exe"
 		m.Declared.Runtime.Command = entry
 	default:

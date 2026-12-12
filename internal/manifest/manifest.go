@@ -31,11 +31,11 @@ const APIVersionV1 = "truss/v1"
 type Mode string
 
 const (
-	// ModeNative 表示插件编译为 WASM，由 wazero 在宿主进程内加载。
-	ModeNative Mode = "native"
+	// ModeWasm 表示插件编译为 WASM，由 wazero 在宿主进程内加载。
+	ModeWasm Mode = "wasm"
 
-	// ModeExternal 表示插件是独立子进程，通过 localhost HTTP 与框架通信。
-	ModeExternal Mode = "external"
+	// ModeExec 表示插件是独立子进程，通过 localhost HTTP 与框架通信。
+	ModeExec Mode = "exec"
 )
 
 // Manifest 是一份完整的插件清单。
@@ -72,6 +72,10 @@ type Declared struct {
 	RequiresTruss string `json:"requiresTruss,omitempty"`
 
 	Mode         Mode         `json:"mode"`
+
+	// SDK 表示这份插件是否由 Truss SDK 开发（native）。
+	// native 与 external 描述的是**作者身份**，mode 描述的是**运行形态**。
+	SDK          bool         `json:"sdk,omitempty"`
 	Dependencies Dependencies `json:"dependencies"`
 	Capabilities Capabilities `json:"capabilities"`
 	Cache        *Cache       `json:"cache,omitempty"`
@@ -345,17 +349,17 @@ func (m *Manifest) Validate() []Violation {
 	}
 
 	// M-004 模式
-	if d.Mode != ModeNative && d.Mode != ModeExternal {
-		add("M-004", "declared.mode", fmt.Sprintf("必须是 %q 或 %q", ModeNative, ModeExternal))
+	if d.Mode != ModeWasm && d.Mode != ModeExec {
+		add("M-004", "declared.mode", fmt.Sprintf("必须是 %q 或 %q", ModeWasm, ModeExec))
 	}
 
 	// M-005 模式与运行时匹配
 	switch d.Mode {
-	case ModeNative:
+	case ModeWasm:
 		if strings.TrimSpace(d.Runtime.Entry) == "" {
 			add("M-005", "declared.runtime.entry", "native 插件必须指定 wasm 入口文件")
 		}
-	case ModeExternal:
+	case ModeExec:
 		if strings.TrimSpace(d.Runtime.Command) == "" {
 			add("M-005", "declared.runtime.command", "external 插件必须指定启动命令")
 		}

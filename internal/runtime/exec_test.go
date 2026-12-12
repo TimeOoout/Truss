@@ -257,7 +257,7 @@ func healthManifest(t *testing.T, h manifest.Health) *manifest.Manifest {
 		Declared: manifest.Declared{
 			Name:    "fake",
 			Version: "1.0.0",
-			Mode:    manifest.ModeExternal,
+			Mode:    manifest.ModeExec,
 			Tools: []manifest.Tool{{
 				Name:         "echo",
 				InputSchema:  []byte(`{"type":"object"}`),
@@ -321,7 +321,7 @@ func TestNewExecFromManifest(t *testing.T) {
 		Declared: manifest.Declared{
 			Name:    "fake",
 			Version: "1.0.0",
-			Mode:    manifest.ModeExternal,
+			Mode:    manifest.ModeExec,
 			Runtime: manifest.Runtime{
 				Command: os.Args[0],
 				Args:    []string{"-test.run=^$"},
@@ -350,7 +350,7 @@ func TestNewExecFromManifest(t *testing.T) {
 
 	// native 模式应被拒绝。
 	native := *m
-	native.Declared.Mode = manifest.ModeNative
+	native.Declared.Mode = manifest.ModeWasm
 	if _, err := NewExecFromManifest(&native); err == nil {
 		t.Fatal("native 模式不应构造出 Exec")
 	}

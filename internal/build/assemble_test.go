@@ -26,7 +26,7 @@ func TestAssembleWASM(t *testing.T) {
 	if err != nil || len(vs) != 0 {
 		t.Fatalf("生成的清单不合法: %v %v", err, vs)
 	}
-	if m.Declared.Mode != manifest.ModeNative || m.Declared.Runtime.Entry != "plugin.wasm" {
+	if m.Declared.Mode != manifest.ModeWasm || m.Declared.Runtime.Entry != "plugin.wasm" {
 		t.Fatalf("mode/entry 不对: %v %q", m.Declared.Mode, m.Declared.Runtime.Entry)
 	}
 	if m.Observed == nil || m.Observed.Source != manifest.ObservedBuild {
@@ -59,7 +59,7 @@ func TestAssembleExec(t *testing.T) {
 	if err := json.Unmarshal(mraw, &m); err != nil {
 		t.Fatalf("清单不是合法 JSON: %v", err)
 	}
-	if m.Declared.Mode != manifest.ModeExternal || m.Declared.Runtime.Command != "plugin.exe" {
+	if m.Declared.Mode != manifest.ModeExec || m.Declared.Runtime.Command != "plugin.exe" {
 		t.Fatalf("mode/command 不对: %v %q", m.Declared.Mode, m.Declared.Runtime.Command)
 	}
 }

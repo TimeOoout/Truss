@@ -15,7 +15,7 @@ func testManifest(name string, caps ...string) *manifest.Manifest {
 		Declared: manifest.Declared{
 			Name:         name,
 			Version:      "1.0.0",
-			Mode:         manifest.ModeNative,
+			Mode:         manifest.ModeWasm,
 			Capabilities: manifest.Capabilities{Requires: caps},
 		},
 	}

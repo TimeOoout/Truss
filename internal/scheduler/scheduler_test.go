@@ -85,7 +85,7 @@ func mk(name string, hard ...string) *manifest.Manifest {
 		Declared: manifest.Declared{
 			Name:    name,
 			Version: "1.0.0",
-			Mode:    manifest.ModeNative,
+			Mode:    manifest.ModeWasm,
 			Tools: []manifest.Tool{{
 				Name:         "Ping",
 				InputSchema:  []byte(`{"type":"object"}`),

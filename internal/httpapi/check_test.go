@@ -33,7 +33,7 @@ const cleanManifest = `{
   "declared": {
     "name": "a",
     "version": "1.0.0",
-    "mode": "native",
+    "mode": "wasm",
     "runtime": {"entry": "plugin.wasm"}
   }
 }`
@@ -57,7 +57,7 @@ func TestCheckEndpointPhantom(t *testing.T) {
 	body := `{"manifests":[{
       "apiVersion":"truss/v1",
       "declared":{
-        "name":"a","version":"1.0.0","mode":"native",
+        "name":"a","version":"1.0.0","mode":"wasm",
         "dependencies":{"hard":[{"name":"ghost","versionRange":"1.0.0","onFailure":"abort"}]},
         "runtime":{"entry":"plugin.wasm"}
       }
@@ -94,7 +94,7 @@ func TestCheckEndpointBadJSON(t *testing.T) {
 func TestCheckEndpointStructureRule(t *testing.T) {
 	body := `{"manifests":[{
       "apiVersion":"truss/v1",
-      "declared":{"name":"Bad Name","version":"1.0.0","mode":"native",
+      "declared":{"name":"Bad Name","version":"1.0.0","mode":"wasm",
                   "runtime":{"entry":"plugin.wasm"}}
     }]}`
 

@@ -34,7 +34,7 @@ func buildZip(t *testing.T, files map[string][]byte) []byte {
 const validManifest = `{
   "apiVersion": "truss/v1",
   "declared": {
-    "name": "text-tools", "version": "1.0.0", "mode": "native",
+    "name": "text-tools", "version": "1.0.0", "mode": "wasm",
     "tools": [{"name":"Ping","description":"ping","inputSchema":{"type":"object"},"outputSchema":{"type":"object"},"capabilities":[]}],
     "runtime": {"entry": "plugin.wasm"}
   }

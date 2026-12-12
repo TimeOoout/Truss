@@ -9,7 +9,7 @@ func valid() *Manifest {
 		Declared: Declared{
 			Name:    "text-tools",
 			Version: "1.0.0",
-			Mode:    ModeNative,
+			Mode:    ModeWasm,
 			Runtime: Runtime{Entry: "plugin.wasm"},
 		},
 	}
@@ -170,7 +170,7 @@ func TestParseWithNewFields(t *testing.T) {
       "apiVersion": "truss/v1",
       "declared": {
         "id": "018f4c2a-7b3e-7c9a-9f21-3d5e8a6b0c11",
-        "name": "a", "version": "1.0.0", "mode": "native",
+        "name": "a", "version": "1.0.0", "mode": "wasm",
         "publisher": "github.com/TimeOoout",
         "license": "MIT",
         "requiresTruss": "0.7.0",

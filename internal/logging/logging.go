@@ -12,7 +12,7 @@
 //	  framework.log   人读的文本
 //	  crash-<ts>.json 崩溃现场（panic 栈 + 最近事件）
 //
-// truss: v1.0.9-beta
+// truss: v1.0.9-beta.2
 package logging
 
 import (

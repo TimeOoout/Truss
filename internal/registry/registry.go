@@ -8,7 +8,7 @@
 // 为什么 UUID 由这里分配：生成方（LLM）会重复、会编造 UUID。安装是唯一
 // 能保证全局唯一的时刻——同一份清单被装两次，应该得到同一个 ID。
 //
-// truss: v1.0.9-beta
+// truss: v1.0.9-beta.2
 package registry
 
 import (

@@ -10,7 +10,7 @@
 // 任何子系统都不应该反过来 import app。这条规则保证了 app 可以随时重写
 // 组装逻辑，而不会牵连底层实现。
 //
-// truss: v1.0.9-beta
+// truss: v1.0.9-beta.2
 package app
 
 import (

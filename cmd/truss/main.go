@@ -5,7 +5,7 @@
 //
 // 这样做的原因：main 一旦开始 new 各种对象，就会变成整个项目最大的耦合点，
 // 后面加一个子系统就要改一次 main。保持它是"壳"，加多少功能都不用动它。
-// truss: v1.0.9-beta
+// truss: v1.0.9-beta.2
 package main
 
 import (

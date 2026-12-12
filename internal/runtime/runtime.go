@@ -8,6 +8,8 @@
 //
 // 这一层刻意不碰文件系统、不碰权限——"插件能做什么"由能力网关决定，
 // 运行时只负责"把插件跑起来并转发调用"。
+// 本文件（runtime.go）：定义 Runtime 接口与调用协议（/health、/call）。
+//
 // truss: v1.0.9-beta.2
 package runtime
 

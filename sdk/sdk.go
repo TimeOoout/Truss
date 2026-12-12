@@ -13,6 +13,8 @@
 //   - wasip1：导出 WASM 函数（M10 接入）；
 //   - 其它平台：起本机 HTTP 服务，向宿主上报地址。
 //
+// 本文件（sdk.go）：插件作者面向的 Plugin / Tool 类型定义。
+//
 // truss: v1.0.9-beta.2
 package sdk
 

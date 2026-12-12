@@ -3,6 +3,8 @@
 // 插件自己从不直接碰文件系统与网络——exec 插件通过 HTTP、wasm 插件通过
 // 宿主 import，最终都落到这个包。这样"谁在什么时候读了什么"才有单一事实来源。
 //
+// 本文件（capability.go）：宿主能力网关：策略校验与数据目录内的文件操作。
+//
 // truss: v1.0.9-beta.2
 package capability
 

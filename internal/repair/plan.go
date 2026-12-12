@@ -6,6 +6,8 @@
 //
 // 对应 docs/manifest.md 第 6 节。
 //
+// 本文件（plan.go）：定义操作原语、代价模型与修复计划结构。
+//
 // truss: v1.0.9-beta.2
 package repair
 

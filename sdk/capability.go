@@ -18,6 +18,7 @@ import (
 // 地址与令牌都来自宿主注入的环境变量：令牌防止同机其它进程冒充插件
 // 调用宿主的能力接口。
 type host struct {
+	name  string // 插件名，宿主用它查能力策略
 	addr  string
 	token string
 	dir   string // 插件数据目录（宿主分配）
@@ -45,6 +46,7 @@ func withHost(ctx context.Context, h *host) context.Context {
 // newHost 从环境变量构造宿主句柄。
 func newHost() *host {
 	return &host{
+		name:  os.Getenv("TRUSS_PLUGIN_NAME"),
 		addr:  os.Getenv("TRUSS_HOST_ADDR"),
 		token: os.Getenv("TRUSS_HOST_TOKEN"),
 		dir:   os.Getenv("TRUSS_PLUGIN_DATA"),
@@ -62,6 +64,7 @@ func callHost(ctx context.Context, capability string, args map[string]any) ([]by
 	}
 
 	body, err := json.Marshal(map[string]any{
+		"plugin":     h.name,
 		"capability": capability,
 		"args":       args,
 	})

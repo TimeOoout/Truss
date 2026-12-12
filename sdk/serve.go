@@ -36,6 +36,14 @@ func Serve(p Plugin) error {
 	// 宿主从 stdout 读这一行来发现端口；先 flush 再开始服务。
 	fmt.Printf("%s%s\n", addrPrefix, ln.Addr().String())
 
+	// 启动钩子：在开始服务前跑一次，允许使用能力。
+	// 失败只打日志、不阻止启动——插件写不了自己的状态，不该整个起不来。
+	if p.Startup != nil {
+		if err := p.Startup(withHost(context.Background(), newHost())); err != nil {
+			log.Printf("sdk: 启动钩子失败: %v", err)
+		}
+	}
+
 	srv := &http.Server{
 		Handler:           newHandler(p),
 		ReadHeaderTimeout: 5 * time.Second,

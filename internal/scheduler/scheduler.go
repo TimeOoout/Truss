@@ -292,6 +292,33 @@ func (s *Scheduler) stopLayer(ctx context.Context, layer []string) []error {
 	return errs
 }
 
+// StopOne 停止单个插件。
+//
+// 卸载前必须调用它：产物文件被运行中的进程占用时，删除会失败
+// （Windows 上尤其明显）。
+func (s *Scheduler) StopOne(ctx context.Context, id string) error {
+	s.mu.Lock()
+	inst, ok := s.instances[id]
+	s.mu.Unlock()
+	if !ok {
+		return fmt.Errorf("scheduler: 未找到插件 %s", id)
+	}
+
+	inst.mu.Lock()
+	state := inst.state
+	inst.mu.Unlock()
+	if state != StateRunning {
+		return nil // 没在跑，无需停止
+	}
+
+	if err := inst.Runtime.Stop(ctx); err != nil {
+		inst.set(StateFailed, err)
+		return fmt.Errorf("停止 %s 失败: %w", id, err)
+	}
+	inst.set(StateStopped, nil)
+	return nil
+}
+
 // Status 返回按层、按 ID 排序的状态快照。
 func (s *Scheduler) Status() []Status {
 	s.mu.Lock()

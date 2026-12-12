@@ -25,6 +25,12 @@ type Plugin struct {
 	Version string
 
 	Tools []Tool
+
+	// Startup 在插件启动时执行一次，拿到的是注入了宿主句柄的 ctx。
+	//
+	// 存在的理由：启动期也要能用能力（例如恢复状态、追加日志），
+	// 而作者在 main 里拿不到宿主句柄。
+	Startup func(ctx context.Context) error
 }
 
 // Tool 是一个工具（MCP 里的 tool）。

@@ -136,10 +136,10 @@ func Run(ctx context.Context, cfg Config) error {
 	if err != nil {
 		return fmt.Errorf("构造调度器失败: %w", err)
 	}
-	if err := sched.Start(ctx); err != nil {
-		return fmt.Errorf("启动插件失败: %w", err)
-	}
-	defer func() { _ = sched.Stop(context.WithoutCancel(ctx)) }()
+	// 插件的启动放在 HTTP 服务开始监听之后（见下方）：
+	// 启动钩子会回调宿主的能力接口，监听没起来时回调必然失败。
+
+	store := &loggedStore{reg: reg, lg: lg, sched: sched}
 
 	capDeps := httpapi.CapabilityDeps{
 		Host:  capability.NewHost(capability.NewPolicy(manifests), dataRoot),
@@ -148,7 +148,7 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 
 	srv := &http.Server{
-		Handler: withLogging(lg, newHandler(cfg.Version, loggedStore{reg: reg, lg: lg}, capDeps)),
+		Handler: withLogging(lg, newHandler(cfg.Version, store, capDeps)),
 
 		// 防慢速攻击（Slowloris）：客户端只发一半请求头就挂着不动，
 		// 不设超时会让连接永久占用 goroutine。
@@ -182,6 +182,13 @@ func Run(ctx context.Context, cfg Config) error {
 			serveErr <- err
 		}
 	}()
+
+	// 服务已经在监听，现在启动插件：它们的启动钩子会回调能力接口。
+	if err := sched.Start(ctx); err != nil {
+		_ = srv.Shutdown(context.Background())
+		return fmt.Errorf("启动插件失败: %w", err)
+	}
+	defer func() { _ = sched.Stop(context.WithoutCancel(ctx)) }()
 
 	// 两条退出路径：服务自己挂了，或者外部要求停止。
 	// 用 select 同时等这两件事，谁先来就走谁。
@@ -249,13 +256,14 @@ func loadInstalled(reg *registry.Registry) (
 // 用装饰器而不是让 registry 依赖 logging：注册表是纯存储，不该知道日志长什么样；
 // 这样也让 registry 的测试不需要准备日志目录。
 type loggedStore struct {
-	reg *registry.Registry
-	lg  *logging.Logger
+	reg   *registry.Registry
+	lg    *logging.Logger
+	sched *scheduler.Scheduler
 }
 
-func (s loggedStore) List() []registry.Record { return s.reg.List() }
+func (s *loggedStore) List() []registry.Record { return s.reg.List() }
 
-func (s loggedStore) InstallZip(raw []byte) ([]registry.Record, error) {
+func (s *loggedStore) InstallZip(raw []byte) ([]registry.Record, error) {
 	recs, err := s.reg.InstallZip(raw)
 	if err != nil {
 		s.lg.Error("plugin.install.failed", map[string]any{"error": err.Error()})
@@ -269,7 +277,16 @@ func (s loggedStore) InstallZip(raw []byte) ([]registry.Record, error) {
 	return recs, nil
 }
 
-func (s loggedStore) Uninstall(id string) error {
+func (s *loggedStore) Uninstall(id string) error {
+	// 先停插件：产物 exe 被运行中的进程占用时，删除会失败。
+	if s.sched != nil {
+		for _, rec := range s.reg.List() {
+			if rec.ID == id {
+				_ = s.sched.StopOne(context.WithoutCancel(context.Background()), manifest.NodeID(rec.Name, rec.Version))
+			}
+		}
+	}
+
 	if err := s.reg.Uninstall(id); err != nil {
 		s.lg.Error("plugin.uninstall.failed", map[string]any{"id": id, "error": err.Error()})
 		return err

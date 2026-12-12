@@ -11,6 +11,11 @@ import (
 type CapabilityDeps struct {
 	Host  *capability.Host
 	Token string
+
+	// Plugins 是「插件令牌 → 插件名」的映射。
+	// 能力请求的身份由令牌解析，而不是相信请求体里的自述字段。
+	Plugins map[string]string
+
 	// Log 记录每一次能力调用。宿主必须能回答"谁在什么时候读了什么"。
 	Log func(event string, fields map[string]any)
 }
@@ -31,9 +36,10 @@ func handleCapability(deps CapabilityDeps) http.HandlerFunc {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "能力网关未接入"})
 			return
 		}
-		// 令牌防止同机其它进程冒充插件调用宿主。
-		if deps.Token != "" && r.Header.Get("X-Truss-Token") != deps.Token {
-			deps.log("capability.denied", map[string]any{"reason": "bad-token", "cap": "?"})
+		// 身份由令牌解析：请求体里的 plugin 字段不可信（CR-027）。
+		plugin, ok := deps.Plugins[r.Header.Get("X-Truss-Token")]
+		if len(deps.Plugins) > 0 && !ok {
+			deps.log("capability.denied", map[string]any{"reason": "bad-token"})
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
 			return
 		}
@@ -42,6 +48,10 @@ func handleCapability(deps CapabilityDeps) http.HandlerFunc {
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "请求不是合法 JSON"})
 			return
+		}
+		// 用令牌解析出的身份覆盖自述字段。
+		if plugin != "" {
+			req.Plugin = plugin
 		}
 
 		data, err := deps.exec(req)

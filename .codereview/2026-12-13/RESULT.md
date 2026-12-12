@@ -27,11 +27,18 @@ internal/httpapi/auth_test.go              安装/卸载必须带令牌
 
 | ID | 问题 |
 |---|---|
-| CR-027 | 能力请求的 `plugin` 是自述字段，所有插件共用一个 token，可互相冒充 |
 | CR-028 | 安装被 Gate 拒绝时返回 500，丢掉结构化 violations |
-| CR-031 | 插件 `/call` 端点无鉴权 |
 | CR-034 | capability 读写无上限；`resolve` 注释声称拒绝符号链接但未实现 |
 | 文档 | README 规则数量、manifest.md 的 M-019 坏行、wasm 可选表述、`status: verified` 语义 |
+
+## 追加修复（CR-027 / CR-031）
+
+| ID | 做法 |
+|---|---|
+| CR-027 | 每个插件启动时分配独立令牌；能力请求的 `plugin` **由令牌解析**，请求体自述字段被覆盖。冒充另一插件会被解析成自己，从而按自己的能力策略被拒 |
+| CR-031 | 宿主调用插件时带 `X-Truss-Token`；`sdk` 的 `/call` 校验 `TRUSS_HOST_TOKEN`，无令牌直接拒绝 |
+
+新增用例：`httpapi/capability_identity_test.go`（冒充、未知令牌）、`sdk/call_auth_test.go`（无令牌 / 带令牌）。
 
 ## 说明
 

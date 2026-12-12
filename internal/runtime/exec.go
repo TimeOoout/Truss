@@ -60,6 +60,9 @@ type Exec struct {
 	workDir string
 	dataDir string
 
+	// token 是调用插件时要带的令牌，插件用它确认"调用方是宿主"。
+	token string
+
 	// 健康检查方式，来自清单的 runtime.health。
 	// 空字符串等价于 http（GET /health），保持对早期清单的兼容。
 	healthType string
@@ -99,6 +102,11 @@ func WithTimeouts(startup, health, call time.Duration) ExecOption {
 			e.callTimeout = call
 		}
 	}
+}
+
+// WithToken 设置调用插件时携带的令牌。
+func WithToken(token string) ExecOption {
+	return func(e *Exec) { e.token = token }
 }
 
 // WithWorkDir 设置插件的工作目录与数据目录。
@@ -411,6 +419,9 @@ func (e *Exec) Call(ctx context.Context, method string, in json.RawMessage) (jso
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if e.token != "" {
+		req.Header.Set("X-Truss-Token", e.token)
+	}
 
 	resp, err := e.client.Do(req)
 	if err != nil {

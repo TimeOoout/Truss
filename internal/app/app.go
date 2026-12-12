@@ -121,13 +121,24 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 
 	hostAddr := ln.Addr().String()
+
+	// 每个插件一个独立令牌：插件调用宿主时用它标识身份（CR-027），
+	// 宿主调用插件时也用它证明来源（CR-031）。
+	pluginTokens := make(map[string]string, len(manifests))
+	tokenToPlugin := make(map[string]string, len(manifests))
+
 	factory := func(m *manifest.Manifest) (runtime.Runtime, error) {
 		name := m.Declared.Name
+		pt := newToken()
+		pluginTokens[name] = pt
+		tokenToPlugin[pt] = name
+
 		return runtime.NewExecFromManifest(m,
 			runtime.WithWorkDir(pluginDirs[name], dirs[name]),
+			runtime.WithToken(pt),
 			runtime.WithEnv(
 				"TRUSS_HOST_ADDR="+hostAddr,
-				"TRUSS_HOST_TOKEN="+token,
+				"TRUSS_HOST_TOKEN="+pt,
 			),
 		)
 	}
@@ -142,9 +153,10 @@ func Run(ctx context.Context, cfg Config) error {
 	store := &loggedStore{reg: reg, lg: lg, sched: sched}
 
 	capDeps := httpapi.CapabilityDeps{
-		Host:  capability.NewHost(capability.NewPolicy(manifests), dataRoot),
-		Token: token,
-		Log:   lg.Info,
+		Host:    capability.NewHost(capability.NewPolicy(manifests), dataRoot),
+		Token:   token,
+		Plugins: tokenToPlugin,
+		Log:     lg.Info,
 	}
 
 	srv := &http.Server{

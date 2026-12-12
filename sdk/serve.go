@@ -81,6 +81,13 @@ func newHandler(p Plugin) http.Handler {
 	})
 
 	mux.HandleFunc(pathCall, func(w http.ResponseWriter, r *http.Request) {
+		// 宿主调用必须带令牌：否则本机任意进程都能直接调插件工具。
+		if want := os.Getenv("TRUSS_HOST_TOKEN"); want != "" &&
+			r.Header.Get("X-Truss-Token") != want {
+			writeCall(w, nil, fmt.Errorf("令牌无效"))
+			return
+		}
+
 		var req struct {
 			Method string          `json:"method"`
 			Data   json.RawMessage `json:"data"`

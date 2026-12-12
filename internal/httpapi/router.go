@@ -7,7 +7,7 @@
 // （当前是内嵌演示页，M16 会换成官方 UI），框架带来的路由性能优势在这里毫无意义，
 // 却会引入 HTTP/3、BSON、validator 等一整套用不到的依赖（实测让二进制从 8 MB 涨到 14 MB）。
 //
-// truss: v1.0.0-beta.1
+// truss: v1.0.9-beta
 package httpapi
 
 import (

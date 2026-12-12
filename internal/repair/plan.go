@@ -6,7 +6,7 @@
 //
 // 对应 docs/manifest.md 第 6 节。
 //
-// truss: v1.0.0-beta.1
+// truss: v1.0.9-beta
 package repair
 
 import (

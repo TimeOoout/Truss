@@ -5,7 +5,7 @@
 //   - 先写 .tmp，校验通过再 rename（半截文件不会留在磁盘上）；
 //   - 分块下载 + 单块重试，弱网下不必整包重来。
 //
-// truss: v1.0.0-beta.1
+// truss: v1.0.9-beta
 package toolchain
 
 import (

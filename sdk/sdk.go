@@ -13,7 +13,7 @@
 //   - wasip1：导出 WASM 函数（M10 接入）；
 //   - 其它平台：起本机 HTTP 服务，向宿主上报地址。
 //
-// truss: v1.0.0-beta.1
+// truss: v1.0.9-beta
 package sdk
 
 import "context"

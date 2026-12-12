@@ -10,7 +10,7 @@
 // 图规则需要构造多份清单，单独一层更好写、也更好替换算法。
 //
 // 规格定义见 docs/manifest.md，改动先从那里改起。
-// truss: v1.0.0-beta.1
+// truss: v1.0.9-beta
 package manifest
 
 import (

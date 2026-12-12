@@ -294,9 +294,9 @@ truss.Call(target, "Read", req)     // AST 看不到具体值
 
 同理，`capabilitiesUsed` 也只看得到通过 SDK 入口直接调用的能力；绕过 SDK 直接 `os.Open` 的代码扫不出来——但那种代码本来也过不了 WASI 编译（WASI 没有 `os` 包），所以实际影响有限。
 
-### 7.5 External 插件：没有 observed
+### 7.5 第三方 exec 插件：没有 observed
 
-External 插件是任意语言的独立进程，没有 Go 源码可扫，也没有构建步骤。它的 `observed` 只能是 `null`。
+第三方 exec 插件是任意语言的独立进程，没有 Go 源码可扫，也没有构建步骤。它的 `observed` 只能是 `null`。
 
 此时 Gate 跳过 G-004 / G-005 / G-006，并把结果标为：
 
@@ -304,7 +304,7 @@ External 插件是任意语言的独立进程，没有 Go 源码可扫，也没�
 {"ok": true, "unverified": true, "violations": []}
 ```
 
-**如实标注「这几条查不了」，好过假装查过。** 覆盖 External 的观测需要安装期试跑记录，属于 v2 的范畴。
+**如实标注「这几条查不了」，好过假装查过。** 覆盖第三方 exec 插件的观测需要安装期试跑记录，属于 v2 的范畴。
 
 ### 7.6 手工构造（实验阶段可用）
 

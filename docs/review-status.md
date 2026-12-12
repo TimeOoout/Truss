@@ -37,6 +37,6 @@
 ```text
 commit          5300643（本文件随后续提交）
 go vet ./...    通过
-go test ./...   117 个用例全过，约 1.5 秒
+go test ./...   177 个用例全过，约 1.5 秒
 release 构建    7.05 MB（-trimpath -s -w）
 ```

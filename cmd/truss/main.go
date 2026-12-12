@@ -35,6 +35,11 @@ func main() {
 	//   - 以后可以支持多实例同时运行、各自监听不同端口。
 	addr := flag.String("addr", "127.0.0.1:7777", "HTTP 监听地址")
 
+	// 数据目录：注册表索引与插件产物都放这里。
+	// 留空则用系统配置目录（%AppData%\truss），
+	// 显式指定在演示和测试时很有用——可以一套数据一个目录，互不干扰。
+	dataDir := flag.String("data", "", "数据目录（默认使用系统配置目录下的 truss）")
+
 	// 注意默认值绑的是 127.0.0.1 而不是 0.0.0.0：
 	// 这是本地软件，只应被本机访问，不该暴露到局域网。
 	flag.Parse()
@@ -44,7 +49,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := app.Run(ctx, app.Config{Addr: *addr, Version: version}); err != nil {
+	if err := app.Run(ctx, app.Config{Addr: *addr, Version: version, DataDir: *dataDir}); err != nil {
 		// 错误统一打到 stderr，并以非 0 退出码结束，
 		// 方便脚本/服务管理器判断进程是否正常退出。
 		fmt.Fprintln(os.Stderr, "truss:", err)

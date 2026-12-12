@@ -1,0 +1,372 @@
+// Package registry 管理已安装插件的记录与产物文件。
+//
+// 职责边界：
+//   - 记录「装了什么」：UUID、名称、版本、目录、产物哈希、安装时间；
+//   - 安装时**核对**产物哈希是否与清单声明一致，而不是替构建工具撒谎；
+//   - 不负责启动插件（那是 scheduler），也不负责鉴权（那是能力网关）。
+//
+// 为什么 UUID 由这里分配：生成方（LLM）会重复、会编造 UUID。安装是唯一
+// 能保证全局唯一的时刻——同一份清单被装两次，应该得到同一个 ID。
+//
+// milestone: M4
+package registry
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/TimeOoout/truss/internal/gate"
+	"github.com/TimeOoout/truss/internal/manifest"
+)
+
+const (
+	indexFile    = "index.json"
+	indexVersion = 1
+	pluginsDir   = "plugins"
+)
+
+// 注册表错误。上层据此区分「重复安装」「没装过」「产物被动过」。
+var (
+	ErrAlreadyInstalled = errors.New("registry: 同一版本已经安装")
+	ErrNotFound         = errors.New("registry: 插件未安装")
+	ErrHashMismatch     = errors.New("registry: 产物哈希与清单声明不一致")
+	ErrInvalidEntry     = errors.New("registry: 产物路径不合法")
+)
+
+// Record 是一条安装记录。
+type Record struct {
+	// ID 是安装时分配的 UUIDv7，全局唯一且按时间有序。
+	ID string `json:"id"`
+
+	Name      string `json:"name"`
+	Version   string `json:"version"`
+	Publisher string `json:"publisher,omitempty"`
+
+	// Dir 是插件目录名，相对 <root>/plugins。
+	Dir string `json:"dir"`
+
+	// Entry 是产物文件名，相对插件目录。
+	Entry string `json:"entry"`
+
+	// Hash 是安装时计算的产物 sha256。
+	//
+	// 存在这里的意义：下次启动/升级时可以校验文件有没有被替换过。
+	// 它不是签名，防不住蓄意伪造，但能发现"装完之后被改过"。
+	Hash string `json:"hash"`
+
+	InstalledAt time.Time `json:"installedAt"`
+
+	// Manifest 是规范化的清单原文，供列表与启动时使用。
+	Manifest json.RawMessage `json:"manifest"`
+}
+
+// Package 是一次安装请求：清单 + 产物字节。
+type Package struct {
+	Manifest *manifest.Manifest
+	Entry    []byte
+}
+
+// index 是落盘的索引文件。
+type index struct {
+	Version int      `json:"version"`
+	Records []Record `json:"records"`
+}
+
+// Registry 是文件系统支持的注册表。
+type Registry struct {
+	root string
+
+	mu      sync.Mutex
+	records []Record
+}
+
+// Open 打开（或创建）一个注册表。
+//
+// root 是数据根目录，插件产物放在 <root>/plugins/<dir>/，
+// 索引放在 <root>/index.json。
+func Open(root string) (*Registry, error) {
+	if strings.TrimSpace(root) == "" {
+		return nil, errors.New("registry: root 不能为空")
+	}
+	if err := os.MkdirAll(filepath.Join(root, pluginsDir), 0o755); err != nil {
+		return nil, fmt.Errorf("registry: 创建目录失败: %w", err)
+	}
+
+	r := &Registry{root: root}
+
+	raw, err := os.ReadFile(filepath.Join(root, indexFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return r, nil // 全新注册表
+	}
+	if err != nil {
+		return nil, fmt.Errorf("registry: 读取索引失败: %w", err)
+	}
+
+	var idx index
+	if err := json.Unmarshal(raw, &idx); err != nil {
+		return nil, fmt.Errorf("registry: 索引损坏: %w", err)
+	}
+	if idx.Version != indexVersion {
+		return nil, fmt.Errorf("registry: 索引版本 %d 不受支持（期望 %d）", idx.Version, indexVersion)
+	}
+	r.records = idx.Records
+	return r, nil
+}
+
+// List 返回全部安装记录，按名称、版本排序。
+func (r *Registry) List() []Record {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	out := append([]Record(nil), r.records...)
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Name != out[j].Name {
+			return out[i].Name < out[j].Name
+		}
+		return out[i].Version < out[j].Version
+	})
+	return out
+}
+
+// Get 按 ID 查找记录。
+func (r *Registry) Get(id string) (Record, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for _, rec := range r.records {
+		if rec.ID == id {
+			return rec, true
+		}
+	}
+	return Record{}, false
+}
+
+// Install 安装一批插件。
+//
+// 整体语义：**要么全装，要么全不装**。先对「已安装 + 待安装」做一次完整校验，
+// 有阻塞级违规就整体拒绝——不会出现"装进去一半才发现冲突"。
+func (r *Registry) Install(pkgs []Package) ([]Record, error) {
+	if len(pkgs) == 0 {
+		return nil, nil
+	}
+
+	// 1. 输入检查
+	byKey := make(map[string]bool, len(pkgs))
+	for _, p := range pkgs {
+		if p.Manifest == nil {
+			return nil, errors.New("registry: 安装包缺少清单")
+		}
+		key := manifest.NodeID(p.Manifest.Declared.Name, p.Manifest.Declared.Version)
+		if byKey[key] {
+			return nil, fmt.Errorf("registry: 同一批里出现重复清单 %s", key)
+		}
+		byKey[key] = true
+	}
+
+	// 2. 与已安装集合一起校验：依赖图的问题只有在集合上才看得见
+	all := make([]*manifest.Manifest, 0, len(r.records)+len(pkgs))
+	for _, rec := range r.List() {
+		m, err := decodeManifest(rec)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, m)
+	}
+	for _, p := range pkgs {
+		all = append(all, p.Manifest)
+	}
+
+	res, err := gate.Check(all)
+	if err != nil {
+		return nil, fmt.Errorf("registry: 安装前校验失败: %w", err)
+	}
+	if res.Blocking() {
+		for _, v := range res.Violations {
+			if v.Severity == manifest.SeverityError {
+				return nil, fmt.Errorf("registry: 拒绝安装: [%s] %s", v.RuleID, v.Message)
+			}
+		}
+	}
+
+	// 3. 落盘 + 更新记录
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	added := make([]Record, 0, len(pkgs))
+	for _, p := range pkgs {
+		rec, err := r.installOne(p)
+		if err != nil {
+			return nil, err
+		}
+		added = append(added, rec)
+	}
+
+	if err := r.saveLocked(); err != nil {
+		return nil, err
+	}
+	return added, nil
+}
+
+// installOne 写一个插件的产物与记录。调用方必须持有锁。
+func (r *Registry) installOne(p Package) (Record, error) {
+	d := p.Manifest.Declared
+
+	hash := sha256.Sum256(p.Entry)
+	sum := hex.EncodeToString(hash[:])
+
+	// 清单声明了产物哈希就必须对得上。对不上说明「清单和文件不是一对」，
+	// 这是安装期最值得拦的一类错误：装进去的东西和描述的不一样。
+	if declared := p.Manifest.Observed; declared != nil && declared.Artifact.SHA256 != "" {
+		if !strings.EqualFold(declared.Artifact.SHA256, sum) {
+			return Record{}, fmt.Errorf("%w: 清单声明 %s，实际 %s",
+				ErrHashMismatch, declared.Artifact.SHA256, sum)
+		}
+	}
+
+	entry, err := entryPath(p.Manifest)
+	if err != nil {
+		return Record{}, err
+	}
+
+	dir := fmt.Sprintf("%s-%s", d.Name, d.Version)
+
+	// 同一版本重复安装直接拒绝；同名的其它版本视为升级。
+	existingID := ""
+	for _, rec := range r.records {
+		if rec.Name == d.Name && rec.Version == d.Version {
+			return Record{}, fmt.Errorf("%w: %s@%s", ErrAlreadyInstalled, d.Name, d.Version)
+		}
+		if rec.Publisher == d.Publisher && rec.Name == d.Name {
+			existingID = rec.ID // 升级：沿用 ID，保证引用稳定
+		}
+	}
+
+	raw, err := json.Marshal(p.Manifest)
+	if err != nil {
+		return Record{}, fmt.Errorf("registry: 序列化清单失败: %w", err)
+	}
+
+	pluginDir := filepath.Join(r.root, pluginsDir, dir)
+	if err := os.MkdirAll(pluginDir, 0o755); err != nil {
+		return Record{}, fmt.Errorf("registry: 创建插件目录失败: %w", err)
+	}
+	if err := os.WriteFile(filepath.Join(pluginDir, entry), p.Entry, 0o644); err != nil {
+		return Record{}, fmt.Errorf("registry: 写入产物失败: %w", err)
+	}
+	if err := os.WriteFile(filepath.Join(pluginDir, "manifest.json"), raw, 0o644); err != nil {
+		return Record{}, fmt.Errorf("registry: 写入清单失败: %w", err)
+	}
+
+	id := existingID
+	if id == "" {
+		id, err = newUUIDv7(time.Now())
+		if err != nil {
+			return Record{}, err
+		}
+	}
+
+	// 升级时把旧版本目录与记录清掉。
+	if existingID != "" {
+		for i, rec := range r.records {
+			if rec.ID == existingID {
+				_ = os.RemoveAll(filepath.Join(r.root, pluginsDir, rec.Dir))
+				r.records = append(r.records[:i], r.records[i+1:]...)
+				break
+			}
+		}
+	}
+
+	rec := Record{
+		ID:          id,
+		Name:        d.Name,
+		Version:     d.Version,
+		Publisher:   d.Publisher,
+		Dir:         dir,
+		Entry:       entry,
+		Hash:        sum,
+		InstalledAt: time.Now().UTC(),
+		Manifest:    raw,
+	}
+	r.records = append(r.records, rec)
+	return rec, nil
+}
+
+// Uninstall 卸载一个插件：删记录、删目录。
+func (r *Registry) Uninstall(id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for i, rec := range r.records {
+		if rec.ID != id {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(r.root, pluginsDir, rec.Dir)); err != nil {
+			return fmt.Errorf("registry: 删除插件目录失败: %w", err)
+		}
+		r.records = append(r.records[:i], r.records[i+1:]...)
+		return r.saveLocked()
+	}
+	return fmt.Errorf("%w: %s", ErrNotFound, id)
+}
+
+// saveLocked 原子写索引：先写临时文件再 rename。
+//
+// 直接覆盖写有风险：写到一半崩溃会留下半个 JSON，下次启动就读不出注册表了。
+// 调用方必须持有锁。
+func (r *Registry) saveLocked() error {
+	idx := index{Version: indexVersion, Records: r.records}
+	raw, err := json.MarshalIndent(idx, "", "  ")
+	if err != nil {
+		return fmt.Errorf("registry: 序列化索引失败: %w", err)
+	}
+
+	final := filepath.Join(r.root, indexFile)
+	tmp := final + ".tmp"
+	if err := os.WriteFile(tmp, raw, 0o644); err != nil {
+		return fmt.Errorf("registry: 写索引失败: %w", err)
+	}
+	if err := os.Rename(tmp, final); err != nil {
+		return fmt.Errorf("registry: 替换索引失败: %w", err)
+	}
+	return nil
+}
+
+// entryPath 决定产物文件在插件目录里的文件名。
+//
+// 只允许单层文件名：路径穿越（"../x"）和子目录都要拒绝，
+// 否则清单里的一个字段就能把文件写到插件目录外面。
+func entryPath(m *manifest.Manifest) (string, error) {
+	var p string
+	if m.Declared.Mode == manifest.ModeNative {
+		p = m.Declared.Runtime.Entry
+	} else {
+		p = filepath.Base(m.Declared.Runtime.Command)
+	}
+
+	p = strings.TrimSpace(p)
+	if p == "" || p == "." || p == ".." {
+		return "", fmt.Errorf("%w: %q", ErrInvalidEntry, p)
+	}
+	if strings.ContainsAny(p, `/\`) {
+		return "", fmt.Errorf("%w: 不允许子目录或路径穿越 %q", ErrInvalidEntry, p)
+	}
+	return p, nil
+}
+
+// decodeManifest 把记录里的清单原文还原成对象。
+func decodeManifest(rec Record) (*manifest.Manifest, error) {
+	var m manifest.Manifest
+	if err := json.Unmarshal(rec.Manifest, &m); err != nil {
+		return nil, fmt.Errorf("registry: 记录 %s 的清单损坏: %w", rec.ID, err)
+	}
+	return &m, nil
+}

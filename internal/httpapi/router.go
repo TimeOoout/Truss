@@ -14,14 +14,51 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"time"
+
+	"github.com/TimeOoout/truss/internal/registry"
 )
+
+// Option 是路由的可选依赖。
+//
+// 用可变参数而不是在签名里加参数：现有调用方（测试、演示）不用改，
+// 将来接入更多子系统时也不会让 NewRouter 变成一长串未知参数。
+type Option func(*routerDeps)
+
+type routerDeps struct {
+	// plugins 返回已安装插件；为 nil 时 /v1/plugins 返回空列表。
+	plugins func() []registry.Record
+}
+
+// WithPluginLister 注入插件列表来源（通常是 registry.List）。
+func WithPluginLister(fn func() []registry.Record) Option {
+	return func(d *routerDeps) { d.plugins = fn }
+}
+
+// pluginEntry 是 /v1/plugins 的单个条目。
+//
+// 刻意不返回完整清单：列表页只需要身份与状态，把几十份清单全塞进去
+// 会让响应从几 KB 涨到几百 KB，而且调用方还得自己挑字段。
+type pluginEntry struct {
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Version     string    `json:"version"`
+	Publisher   string    `json:"publisher,omitempty"`
+	Hash        string    `json:"hash"`
+	InstalledAt time.Time `json:"installedAt"`
+}
 
 // NewRouter 构造框架对外的 HTTP 路由。
 //
 // 这里只做「注册」：把路径映射到 handler，不包含任何业务判断。
 // 返回 http.Handler 而不是具体类型，是为了让调用方（app）不依赖实现细节，
 // 将来换实现也不用改上层。
-func NewRouter(version string) http.Handler {
+func NewRouter(version string, opts ...Option) http.Handler {
+	deps := routerDeps{}
+	for _, opt := range opts {
+		opt(&deps)
+	}
+
 	mux := http.NewServeMux()
 
 	// 演示页：浏览器打开根路径即可操作，无需任何前端构建。
@@ -36,12 +73,23 @@ func NewRouter(version string) http.Handler {
 		})
 	})
 
-	// 插件列表与依赖图。目前返回空数组，等 internal/registry 落地后填充（ROADMAP M4）。
-	// 用 []any{} 而不是 nil：nil 会序列化成 null，调用方还要额外判空。
+	// 已安装插件列表。没有注入来源时返回空数组，而不是 nil——
+	// nil 会序列化成 null，调用方还要额外判空。
 	mux.HandleFunc("GET /v1/plugins", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]any{
-			"plugins": []any{},
-		})
+		entries := []pluginEntry{}
+		if deps.plugins != nil {
+			for _, rec := range deps.plugins() {
+				entries = append(entries, pluginEntry{
+					ID:          rec.ID,
+					Name:        rec.Name,
+					Version:     rec.Version,
+					Publisher:   rec.Publisher,
+					Hash:        rec.Hash,
+					InstalledAt: rec.InstalledAt,
+				})
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"plugins": entries})
 	})
 
 	// 安装前校验：把一批清单交给 TrussGate，拿回结构化诊断。

@@ -20,9 +20,12 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/TimeOoout/truss/internal/httpapi"
+	"github.com/TimeOoout/truss/internal/registry"
 )
 
 // Config 是进程级配置。
@@ -35,10 +38,11 @@ type Config struct {
 
 	// Version 是构建时注入的版本号，仅用于日志和 /healthz 返回。
 	Version string
-}
 
-// 目前只有监听地址与版本两个字段。配置文件的解析放在 M4（随安装流程一起），
-// 因为那之前没有需要持久化的用户配置。加字段放在结构体里，正是为了那时不破坏调用方。
+	// DataDir 是数据根目录（注册表索引 + 插件产物）。
+	// 为空时用系统配置目录下的 truss（Linux: ~/.config/truss，Windows: %AppData%\truss）。
+	DataDir string
+}
 
 // Run 启动框架，阻塞直到 ctx 被取消或发生不可恢复的错误。
 //
@@ -54,8 +58,24 @@ func Run(ctx context.Context, cfg Config) error {
 		return fmt.Errorf("listen %s: %w", cfg.Addr, err)
 	}
 
+	// 打开注册表。失败就直接返回：数据目录不可用是配置问题，
+	// 带着一个空注册表跑起来只会让后面的安装操作莫名其妙地失败。
+	dataDir := cfg.DataDir
+	if dataDir == "" {
+		base, err := os.UserConfigDir()
+		if err != nil {
+			return fmt.Errorf("确定数据目录失败: %w", err)
+		}
+		dataDir = filepath.Join(base, "truss")
+	}
+	reg, err := registry.Open(dataDir)
+	if err != nil {
+		return fmt.Errorf("打开注册表失败: %w", err)
+	}
+	slog.Info("registry opened", "root", dataDir, "installed", len(reg.List()))
+
 	srv := &http.Server{
-		Handler: newHandler(cfg.Version),
+		Handler: newHandler(cfg.Version, reg),
 
 		// 防慢速攻击（Slowloris）：客户端只发一半请求头就挂着不动，
 		// 不设超时会让连接永久占用 goroutine。
@@ -116,6 +136,6 @@ func Run(ctx context.Context, cfg Config) error {
 //
 // 单独抽成一个函数，是为了以后加中间件（访问日志、鉴权、panic 恢复）
 // 时有唯一的落点，而不是散落在 Run 里。
-func newHandler(version string) http.Handler {
-	return httpapi.NewRouter(version)
+func newHandler(version string, reg *registry.Registry) http.Handler {
+	return httpapi.NewRouter(version, httpapi.WithPluginLister(reg.List))
 }

@@ -201,6 +201,12 @@ func (h *Host) checkReal(plugin, full string) error {
 		if fi.Mode()&os.ModeSymlink != 0 {
 			return fmt.Errorf("capability: 路径经过符号链接 %q", cur)
 		}
+		// Windows 的 junction 不是 ModeSymlink，只能问 Win32 的重解析点属性。
+		if rp, err := hasReparsePoint(cur); err != nil {
+			return fmt.Errorf("capability: 无法检查 %q 的重解析点: %w", cur, err)
+		} else if rp {
+			return fmt.Errorf("capability: 路径经过重解析点（junction / symlink）%q", cur)
+		}
 	}
 	return nil
 }

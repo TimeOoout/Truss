@@ -44,16 +44,19 @@
 |---|---|---|---|---|
 | 2026-12-11 | 第一轮：API / Repair / Gate / Runtime 全面评审（B 方案：语义评审优先） | `5fb673d` + 工作区 `cmd/truss/main.go` 未提交修改 | [2026-12-11/README.md](2026-12-11/README.md) | 已处理（P0 已修，D2/部分安全项仍开放），见 [RESULT.md](2026-12-11/RESULT.md) |
 | 2026-12-13 | 第二轮：Build / Install / Capability / Scheduler 全面评审（版本保持 `v1.0.9-beta.1`） | `14f026d`（工作区干净） | [2026-12-13/README.md](2026-12-13/README.md) | **Findings 待处理** |
+| 2026-12-13-02 | 第三轮：第二轮修复复核（安装鉴权 / 能力文件边界 / Gate 观测语义） | `037136f`（工作区干净，`v1.0.9-beta.2`） | [2026-12-13-02/README.md](2026-12-13-02/README.md) | **Findings 待处理** |
 
-最近一次评审（2026-12-13）的快速入口：
+最近一次评审（2026-12-13-02，第三轮）的快速入口：
 
-- [评审入口](2026-12-13/README.md)
-- [Build / observed / 能力身份](2026-12-13/01-build-and-trust.md)
-- [安装 / Registry / HTTP](2026-12-13/02-install-and-http.md)
-- [调度 / 修复 / 日志](2026-12-13/03-scheduler-repair-and-logging.md)
-- [文档与测试](2026-12-13/04-docs-and-tests.md)
-- [复现证据](2026-12-13/05-evidence.md)
+- [评审入口](2026-12-13-02/README.md)
+- [安装与 HTTP 鉴权](2026-12-13-02/01-install-and-http-auth.md)
+- [能力网关的文件边界](2026-12-13-02/02-capability-fs-boundary.md)
+- [Gate 观测语义](2026-12-13-02/03-gate-observed-semantics.md)
+- [运行时与调度](2026-12-13-02/04-runtime-and-scheduler.md)
+- [文档与测试](2026-12-13-02/05-docs-and-tests.md)
+- [复现证据](2026-12-13-02/06-evidence.md)
 
+上一轮存档：[2026-12-13/README.md](2026-12-13/README.md)（第二轮）·
 第一轮存档：[2026-12-11/README.md](2026-12-11/README.md) · [处理记录](2026-12-11/RESULT.md)
 
 ---

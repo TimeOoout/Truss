@@ -56,6 +56,16 @@ func handleInstall(store PluginStore, token string) http.HandlerFunc {
 
 		recs, err := store.InstallZip(raw)
 		if err != nil {
+			// Gate 拒绝：400 + 结构化诊断，调用方可以按规则 ID 自修。
+			var rejected *registry.RejectedError
+			if errors.As(err, &rejected) {
+				writeJSON(w, http.StatusBadRequest, map[string]any{
+					"error":      err.Error(),
+					"violations": nonNil(rejected.Violations),
+				})
+				return
+			}
+
 			code := http.StatusInternalServerError
 			switch {
 			case errors.Is(err, registry.ErrBadPackage),

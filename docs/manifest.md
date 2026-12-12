@@ -145,7 +145,8 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 | `M-018` | `observed.source` ∈ {`build`, `runtime`, `self-reported`}，可省略 | 否 |
 | `M-020` | `mode=wasm` 时 `sdk` 必须为 true | 否 |
 | `M-021` | `stage` ∈ {`alpha`, `beta`, `rc`, `release`}（省略按 alpha）；`codename` ≤ 32 字符 | 否 |
-| `M-022` | `environments` 每项形如 `os` 或 `os/arch`（如 `windows`、`linux/amd64`） | 否 |`n| `M-019` | `runtime.health.type` ∈ {`http`, `call`, `tcp`, `none`}；`call` 必须指定存在的 `tool` | 是（补 tool / 改 type） |
+| `M-022` | `environments` 每项形如 `os` 或 `os/arch`（如 `windows`、`linux/amd64`） | 否 |
+| `M-019` | `runtime.health.type` ∈ {`http`, `call`, `tcp`, `none`}；`call` 必须指定存在的 `tool` | 否（v1 未实现自动补全） |
 
 > **「可修复」只列实现过的。** 早期版本把 M-008/M-009/M-011/M-012/M-015 标成可修复，
 > 但 `repair` 根本没有对应的操作原语——文档承诺了代码没做的事，比不承诺更糟。

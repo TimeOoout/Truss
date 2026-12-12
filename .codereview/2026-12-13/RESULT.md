@@ -27,8 +27,8 @@ internal/httpapi/auth_test.go              安装/卸载必须带令牌
 
 | ID | 问题 |
 |---|---|
-| CR-028 | 安装被 Gate 拒绝时返回 500，丢掉结构化 violations |
-| 文档 | README 规则数量、manifest.md 的 M-019 坏行、wasm 可选表述、`status: verified` 语义 |
+| CR-028 | **已修**：``RejectedError`` 携带 violations；HTTP 返回 400 + violations 数组 |
+| 文档 | **已修**：README 规则数量 25、wasm 表述、``verified`` 语义；manifest.md 的 M-019 行拆开并改为「否」 |
 
 ## 追加修复（CR-027 / CR-031）
 

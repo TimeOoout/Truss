@@ -52,6 +52,27 @@ var (
 	ErrUnsupportedEnv   = errors.New("registry: 当前环境不满足插件声明")
 )
 
+// RejectedError 表示安装被 Gate 拒绝，携带结构化诊断。
+//
+// 只用字符串会让调用方（尤其是按诊断自修的 LLM）拿不到规则 ID 与路径。
+type RejectedError struct {
+	Violations []manifest.Violation
+}
+
+func (e *RejectedError) Error() string {
+	if len(e.Violations) == 0 {
+		return "registry: 安装被拒绝"
+	}
+	return fmt.Sprintf("registry: 安装被拒绝: [%s] %s",
+		e.Violations[0].RuleID, e.Violations[0].Message)
+}
+
+// Unwrap 让 errors.Is(err, ErrRejected) 成立。
+func (e *RejectedError) Unwrap() error { return ErrRejected }
+
+// ErrRejected 是安装被 Gate 拒绝的哨兵错误。
+var ErrRejected = errors.New("registry: 安装被拒绝")
+
 // Record 是一条安装记录。
 type Record struct {
 	// ID 是安装时分配的 UUIDv7，全局唯一且按时间有序。
@@ -200,11 +221,7 @@ func (r *Registry) Install(pkgs []Package) ([]Record, error) {
 		return nil, fmt.Errorf("registry: 安装前校验失败: %w", err)
 	}
 	if res.Blocking() {
-		for _, v := range res.Violations {
-			if v.Severity == manifest.SeverityError {
-				return nil, fmt.Errorf("registry: 拒绝安装: [%s] %s", v.RuleID, v.Message)
-			}
-		}
+		return nil, &RejectedError{Violations: res.Violations}
 	}
 
 	// 2.5 环境兼容性：跑不起来的插件不该被装进去。

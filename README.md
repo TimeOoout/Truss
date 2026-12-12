@@ -89,7 +89,7 @@ internal/scheduler/ 按拓扑分层启停插件（同层并发、失败回滚）
 ## 开发
 
 ```bash
-go test ./...    # 177 个用例，约 1.5 秒
+go test ./...    # 用例数与耗时见 ROADMAP.md
 go vet ./...
 
 # 修复质量的消融实验（较慢，单独跑）

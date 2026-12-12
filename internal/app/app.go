@@ -20,7 +20,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"os"
 	"path/filepath"
 	"runtime/debug"
 	"time"
@@ -62,13 +61,13 @@ func Run(ctx context.Context, cfg Config) error {
 
 	// 打开注册表。失败就直接返回：数据目录不可用是配置问题，
 	// 带着一个空注册表跑起来只会让后面的安装操作莫名其妙地失败。
+	// 默认落在工作目录下的 .truss：可见、可整体删除、不依赖 AppData 权限。
 	dataDir := cfg.DataDir
 	if dataDir == "" {
-		base, err := os.UserConfigDir()
-		if err != nil {
-			return fmt.Errorf("确定数据目录失败: %w", err)
-		}
-		dataDir = filepath.Join(base, "truss")
+		dataDir = filepath.Join(".", ".truss")
+	}
+	if abs, err := filepath.Abs(dataDir); err == nil {
+		dataDir = abs
 	}
 	reg, err := registry.Open(dataDir)
 	if err != nil {
@@ -84,7 +83,7 @@ func Run(ctx context.Context, cfg Config) error {
 			"id": rec.ID, "name": rec.Name, "version": rec.Version,
 		})
 	}
-	lg, err := logging.Open(filepath.Join(dataDir, "logs"), map[string]any{
+	lg, err := logging.Open(filepath.Join(dataDir, ".log"), map[string]any{
 		"version": cfg.Version,
 		"addr":    cfg.Addr,
 		"plugins": snapshot,

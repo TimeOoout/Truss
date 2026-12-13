@@ -136,6 +136,31 @@
       </details>
     </div>
   </section>
+  <section>
+    <div class="card">
+      <h2>③ 插件（安装 / 运行状态）</h2>
+      <div class="controls">
+        <label for="token">管理员令牌</label>
+        <input id="token" type="password" placeholder="粘贴 .truss/admin.token 的内容"
+               style="flex:1;min-width:260px">
+        <button class="btn ghost" id="saveToken">记住</button>
+        <div class="spacer"></div>
+        <button class="btn ghost" id="refreshPlugins">刷新列表</button>
+      </div>
+      <div class="controls" style="margin-top:10px">
+        <input id="pkg" type="file" accept=".zip">
+        <button class="btn" id="installPkg">安装</button>
+        <span class="hint">令牌只存在当前标签页（sessionStorage），刷新即失效。</span>
+      </div>
+      <div id="plugins" style="margin-top:12px">
+        <div class="empty">点「刷新列表」加载已安装插件</div>
+      </div>
+      <div class="hint" style="margin-top:10px">
+        安装走 <code>POST /v1/plugins/install</code>，卸载走 <code>DELETE /v1/plugins/{id}</code>；
+        两处都需要 <code>X-Truss-Token</code>。
+      </div>
+    </div>
+  </section>
 </main>
 
 <script>
@@ -351,6 +376,89 @@ $("repair").onclick = async () => {
     $("violations").innerHTML = `<div class="empty">请求失败：${escapeHtml(e.message)}</div>`;
   }
 };
+
+// ── 插件管理：令牌存 sessionStorage，不写 cookie、不落盘 ──────────────────────
+function token() { return sessionStorage.getItem("trussToken") || ""; }
+
+function setToken(v) {
+  sessionStorage.setItem("trussToken", v.trim());
+  status(v.trim() ? "令牌已记住（本标签页有效）" : "令牌已清空");
+}
+
+async function api(path, opts) {
+  const headers = Object.assign({}, (opts && opts.headers) || {});
+  if (token()) headers["X-Truss-Token"] = token();
+  const r = await fetch(path, Object.assign({}, opts || {}, { headers }));
+  let data = null;
+  try { data = await r.json(); } catch (e) { /* 空响应 */ }
+  return { status: r.status, data };
+}
+
+function renderPlugins(records, states) {
+  const byId = {};
+  for (const s of states || []) byId[s.id] = s;
+  if (!records || records.length === 0) {
+    $("plugins").innerHTML = '<div class="empty">还没有安装任何插件</div>';
+    return;
+  }
+  const rows = records.map(rec => {
+    const st = byId[rec.name + "@" + rec.version];
+    const state = st ? st.state : "unknown";
+    const color = state === "running" ? "var(--accent)" : "var(--muted)";
+    return `<tr>
+      <td>${escapeHtml(rec.name)}</td>
+      <td>${escapeHtml(rec.version)}</td>
+      <td>${escapeHtml(rec.publisher || "—")}</td>
+      <td style="color:${color}">${escapeHtml(state)}</td>
+      <td><button class="btn ghost" data-uninstall="${escapeHtml(rec.id)}">卸载</button></td>
+    </tr>`;
+  }).join("");
+  $("plugins").innerHTML = `<table style="width:100%;border-collapse:collapse">
+    <thead><tr><th align="left">名字</th><th align="left">版本</th><th align="left">发布者</th>
+    <th align="left">状态</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+  for (const b of document.querySelectorAll("[data-uninstall]")) {
+    b.onclick = () => uninstallPlugin(b.dataset.uninstall);
+  }
+}
+
+async function refreshPlugins() {
+  const [list, st] = await Promise.all([api("/v1/plugins"), api("/v1/plugins/status")]);
+  if (list.status !== 200) {
+    $("plugins").innerHTML = `<div class="empty">读取失败：${escapeHtml((list.data && list.data.error) || list.status)}</div>`;
+    return;
+  }
+  const states = (st.status === 200 && st.data && st.data.plugins) || [];
+  renderPlugins(list.data && list.data.plugins, states);
+}
+
+async function uninstallPlugin(id) {
+  if (!token()) { status("先填管理员令牌（.truss/admin.token）"); return; }
+  const r = await api("/v1/plugins/" + encodeURIComponent(id), { method: "DELETE" });
+  status(r.status === 200 ? "已卸载" : "卸载失败：" + ((r.data && r.data.error) || r.status));
+  refreshPlugins();
+}
+
+$("saveToken").onclick = () => setToken($("token").value);
+$("refreshPlugins").onclick = refreshPlugins;
+$("installPkg").onclick = async () => {
+  if (!token()) { status("先填管理员令牌（.truss/admin.token）"); return; }
+  const f = $("pkg").files[0];
+  if (!f) { status("先选一个插件 zip"); return; }
+  status("安装中…");
+  const r = await api("/v1/plugins/install", { method: "POST", body: await f.arrayBuffer() });
+  if (r.status === 200 && r.data) {
+    status(r.data.activated === false
+      ? "安装成功，但激活失败：" + (r.data.activationError || "")
+      : "安装成功，插件已启动");
+  } else {
+    const vs = (r.data && r.data.violations) || [];
+    status("安装被拒绝：" + ((r.data && r.data.error) || r.status)
+      + (vs.length ? "（" + vs.map(v => v.ruleId).join(", ") + "）" : ""));
+  }
+  refreshPlugins();
+};
+
+if (token()) $("token").value = token();
 
 selectCase(0);
 </script>

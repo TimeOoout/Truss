@@ -124,3 +124,5 @@ sources/hello/   sources/reader/   sources/writer/
 - 只验证 **Windows x64**；Linux/macOS 未验证（交叉编译需要单独处理插件产物）。
 - 页面「构建」功能需要本机有 Go（或联网下载工具链）；只做安装演示时用不到。
 - 程序未签名，首次运行可能被 SmartScreen 拦一次，选「仍要运行」。
+- 托管工具链目录固定为**当前工作目录**下的 `.truss\.toolchain`，与 `-data` 指定的数据目录无关；
+  想换位置用环境变量 `TRUSS_TOOLCHAIN_DIR`。

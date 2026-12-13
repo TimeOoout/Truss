@@ -8,7 +8,9 @@ package httpapi
 
 import (
 	_ "embed"
+	"html"
 	"net/http"
+	"strings"
 )
 
 // indexHTML 是演示页。用 go:embed 打进二进制，
@@ -17,13 +19,21 @@ import (
 //go:embed web/index.html
 var indexHTML []byte
 
-// handleIndex 返回演示页。
+// adminTokenPlaceholder 是页面里等待注入的占位符。
+const adminTokenPlaceholder = "__TRUSS_ADMIN_TOKEN__"
+
+// handleIndex 返回演示页，并把管理员令牌注入占位符。
 //
-// 这一页只是**演示壳**，不是产品 UI：产品形态的界面在项目范围之外，
-// 它的作用是让人在浏览器里点几下，直观看到 Gate 的判定与修复过程。
-func handleIndex(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	// 演示页永远取最新构建版本，避免改完页面后浏览器还拿旧缓存。
-	w.Header().Set("Cache-Control", "no-cache")
-	_, _ = w.Write(indexHTML)
+// 为什么可以直接注入：页面由本进程自己发，能访问 127.0.0.1 的进程本来就能读
+// `<data>/admin.token`；跨站页面受同源策略保护，拿不到注入后的 HTML。
+// 这样演示时不用手工粘贴，也不会把令牌暴露给远程站点。
+func handleIndex(token string) http.HandlerFunc {
+	page := strings.Replace(string(indexHTML), adminTokenPlaceholder,
+		html.EscapeString(token), 1)
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		// 演示页永远取最新构建版本，避免改完页面后浏览器还拿旧缓存。
+		w.Header().Set("Cache-Control", "no-cache")
+		_, _ = w.Write([]byte(page))
+	}
 }

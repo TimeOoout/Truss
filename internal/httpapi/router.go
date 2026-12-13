@@ -107,7 +107,7 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	mux := http.NewServeMux()
 
 	// 演示页：浏览器打开根路径即可操作，无需任何前端构建。
-	mux.HandleFunc("GET /{$}", handleIndex)
+	mux.HandleFunc("GET /{$}", handleIndex(deps.capability.Token))
 
 	// 健康检查：给托盘、外部探活和运维用。
 	// 不挂 /v1 前缀，因为它描述的是进程本身，不是业务资源。

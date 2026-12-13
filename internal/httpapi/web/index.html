@@ -392,8 +392,13 @@ $("repair").onclick = async () => {
   }
 };
 
-// ── 插件管理：令牌存 sessionStorage，不写 cookie、不落盘 ──────────────────────
-function token() { return sessionStorage.getItem("trussToken") || ""; }
+// ── 插件管理：令牌优先用服务端注入的，其次用本标签页记住的 ──────────────────
+const INJECTED_TOKEN = "__TRUSS_ADMIN_TOKEN__";
+
+function token() {
+  if (INJECTED_TOKEN && INJECTED_TOKEN.indexOf("__") !== 0) return INJECTED_TOKEN;
+  return sessionStorage.getItem("trussToken") || "";
+}
 
 function setToken(v) {
   sessionStorage.setItem("trussToken", v.trim());
@@ -503,7 +508,10 @@ async function refreshLogs() {
 
 $("refreshLogs").onclick = refreshLogs;
 
-if (token()) $("token").value = token();
+if (token()) {
+  $("token").value = token();
+  $("token").placeholder = "令牌已由 truss 注入（可覆盖）";
+}
 
 selectCase(0);
 </script>

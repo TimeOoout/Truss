@@ -1,0 +1,26 @@
+package httpapi
+
+import "net/http"
+
+// PluginStatus 是插件运行状态（对外的稳定形状）。
+type PluginStatus struct {
+	ID    string `json:"id"`
+	State string `json:"state"`
+	Layer int    `json:"layer"`
+	Error string `json:"error,omitempty"`
+}
+
+// handlePluginStatus 返回调度器视角的插件状态。
+//
+// 安装成功 ≠ 插件起来了：加载/启动失败要能被调用方看到（CR-071）。
+func handlePluginStatus(status func() []PluginStatus) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if status == nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]any{
+				"error": "调度器未接入",
+			})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"plugins": status()})
+	}
+}

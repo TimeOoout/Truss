@@ -65,8 +65,7 @@ func handleInstall(store PluginStore, token string, insecure bool) http.HandlerF
 		}
 
 		recs, err := store.InstallZip(raw)
-		if err != nil {
-			// Gate 拒绝：400 + 结构化诊断，调用方可以按规则 ID 自修。
+		if err != nil { // Gate 拒绝：400 + 结构化诊断，调用方可以按规则 ID 自修。
 			var rejected *registry.RejectedError
 			if errors.As(err, &rejected) {
 				writeJSON(w, http.StatusBadRequest, map[string]any{
@@ -96,7 +95,17 @@ func handleInstall(store PluginStore, token string, insecure bool) http.HandlerF
 			return
 		}
 
-		writeJSON(w, http.StatusOK, map[string]any{"installed": toEntries(recs)})
+		resp := map[string]any{"installed": toEntries(recs)}
+		// 安装成功不等于插件起来了：激活失败要随响应返回（CR-071）。
+		if rp, ok := store.(interface{ LastActivation() error }); ok {
+			if aerr := rp.LastActivation(); aerr != nil {
+				resp["activated"] = false
+				resp["activationError"] = aerr.Error()
+			} else {
+				resp["activated"] = true
+			}
+		}
+		writeJSON(w, http.StatusOK, resp)
 	}
 }
 

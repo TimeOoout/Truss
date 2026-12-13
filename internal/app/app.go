@@ -28,6 +28,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"sync"
 	"time"
 
 	"github.com/TimeOoout/truss/internal/httpapi"
@@ -134,8 +135,20 @@ func Run(ctx context.Context, cfg Config) error {
 		Log:       lg.Info,
 	}
 
+	// 把调度器状态翻译成 HTTP 的稳定形状（CR-071）。
+	statusFn := func() []httpapi.PluginStatus {
+		var out []httpapi.PluginStatus
+		for _, s := range st.statuses() {
+			out = append(out, httpapi.PluginStatus{
+				ID: s.ID, State: string(s.State), Layer: s.Layer, Error: s.Error,
+			})
+		}
+		return out
+	}
+
 	srv := &http.Server{
-		Handler: withLogging(lg, newHandler(cfg.Version, store, capDeps)),
+		Handler: withLogging(lg, newHandler(cfg.Version, store, capDeps,
+			httpapi.WithPluginStatus(statusFn))),
 
 		// 防慢速攻击（Slowloris）：客户端只发一半请求头就挂着不动，
 		// 不设超时会让连接永久占用 goroutine。
@@ -200,8 +213,9 @@ func Run(ctx context.Context, cfg Config) error {
 //
 // 单独抽成一个函数，是为了以后加中间件（访问日志、鉴权、panic 恢复）
 // 时有唯一的落点，而不是散落在 Run 里。
-func newHandler(version string, store httpapi.PluginStore, caps httpapi.CapabilityDeps) http.Handler {
-	return httpapi.NewRouter(version, httpapi.WithStore(store), httpapi.WithCapability(caps))
+func newHandler(version string, store httpapi.PluginStore, caps httpapi.CapabilityDeps, opts ...httpapi.Option) http.Handler {
+	base := []httpapi.Option{httpapi.WithStore(store), httpapi.WithCapability(caps)}
+	return httpapi.NewRouter(version, append(base, opts...)...)
 }
 
 // newToken 生成宿主令牌。
@@ -243,6 +257,23 @@ type loggedStore struct {
 	reg *registry.Registry
 	lg  *logging.Logger
 	st  *stack
+
+	// actMu 保护 actErr：并发安装时最后一次激活结果会被读到（CR-071）。
+	actMu  sync.Mutex
+	actErr error
+}
+
+// LastActivation 返回最近一次安装/卸载后的激活结果。
+func (s *loggedStore) LastActivation() error {
+	s.actMu.Lock()
+	defer s.actMu.Unlock()
+	return s.actErr
+}
+
+func (s *loggedStore) setActivation(err error) {
+	s.actMu.Lock()
+	s.actErr = err
+	s.actMu.Unlock()
 }
 
 func (s *loggedStore) List() []registry.Record { return s.reg.List() }
@@ -261,6 +292,9 @@ func (s *loggedStore) InstallZip(raw []byte) ([]registry.Record, error) {
 	// 装完立刻重建运行时：新插件要能启动、能力要生效（CR-051）。
 	if err := s.st.reload(context.WithoutCancel(context.Background())); err != nil {
 		s.lg.Error("plugin.activate.failed", map[string]any{"error": err.Error()})
+		s.setActivation(err)
+	} else {
+		s.setActivation(nil)
 	}
 	return recs, nil
 }
@@ -285,6 +319,9 @@ func (s *loggedStore) Uninstall(id string) error {
 	// 卸载后重建：撤销旧令牌、移除能力授权（CR-051）。
 	if err := s.st.reload(context.WithoutCancel(context.Background())); err != nil {
 		s.lg.Error("plugin.deactivate.failed", map[string]any{"error": err.Error()})
+		s.setActivation(err)
+	} else {
+		s.setActivation(nil)
 	}
 	return nil
 }

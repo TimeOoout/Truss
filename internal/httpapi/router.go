@@ -36,6 +36,14 @@ type routerDeps struct {
 
 	// capability 是能力网关依赖；为 nil 时 /v1/capability 返回 503。
 	capability CapabilityDeps
+
+	// status 返回插件运行状态；为 nil 时 /v1/plugins/status 返回 503。
+	status func() []PluginStatus
+}
+
+// WithPluginStatus 注入运行状态来源。
+func WithPluginStatus(fn func() []PluginStatus) Option {
+	return func(d *routerDeps) { d.status = fn }
 }
 
 // WithPluginLister 注入插件列表来源（通常是 registry.List）。
@@ -125,6 +133,9 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	// 安装流程（ROADMAP M4）会复用同一套规则，保证「接口里查到的」与
 	// 「安装时真正执行的」是同一份逻辑。
 	mux.HandleFunc("POST /v1/check", handleCheck)
+
+	// 运行状态：安装成功不代表插件起来了（CR-071）。
+	mux.HandleFunc("GET /v1/plugins/status", handlePluginStatus(deps.status))
 
 	// 安装一个插件包（zip）。body 直接是 zip 字节，不再套一层 JSON/base64：
 	// 少一层编码就少一次内存拷贝和一次出错机会。

@@ -14,12 +14,11 @@ import (
 )
 
 // stack 持有所有"随安装/卸载变化"的状态。
-//
-// 启动时 app 会把清单、能力策略、令牌映射、调度器一次性建好；
-// 如果安装/卸载只改注册表，这四样就都停在旧快照上（CR-051）。
-// 把它们收进一个可重建的对象，安装后整体重建一次即可。
 type stack struct {
 	mu sync.RWMutex
+
+	// reloadMu 串行化重建：两个并发安装不能同时停旧栈、换新栈（CR-071）。
+	reloadMu sync.Mutex
 
 	reg      *registry.Registry
 	hostAddr string
@@ -27,11 +26,10 @@ type stack struct {
 
 	sched  *scheduler.Scheduler
 	host   *capability.Host
-	ctl    map[string]string // token -> plugin
-	tokens map[string]string // plugin -> token
+	ctl    map[string]string
+	tokens map[string]string
 }
 
-// newStack 构造一个尚未加载任何插件的栈。
 func newStack(reg *registry.Registry, hostAddr string,
 	logf func(string, map[string]any)) *stack {
 	return &stack{
@@ -43,7 +41,6 @@ func newStack(reg *registry.Registry, hostAddr string,
 	}
 }
 
-// hostNow / pluginsNow 供 HTTP 层每次请求读取"当前"值。
 func (s *stack) hostNow() *capability.Host {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -56,23 +53,29 @@ func (s *stack) pluginsNow() map[string]string {
 	return s.ctl
 }
 
-// schedNow 返回当前调度器（卸载前需要先停单个插件）。
 func (s *stack) schedNow() *scheduler.Scheduler {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.sched
 }
 
+// statuses 暴露运行状态，供 /v1/plugins/status 与安装响应使用（CR-071）。
+func (s *stack) statuses() []scheduler.Status {
+	s.mu.RLock()
+	sched := s.sched
+	s.mu.RUnlock()
+	if sched == nil {
+		return nil
+	}
+	return sched.Status()
+}
+
 // load 按注册表重建整套运行时状态（不启动）。
 //
-// 会先停掉旧的调度器：安装/卸载是低频操作，重建比热插拔单实例简单得多。
+// 先构建、后替换：构建失败时旧调度器原样运行，不会被"停掉一半"（CR-071）。
 func (s *stack) load(ctx context.Context) error {
-	s.mu.Lock()
-	old := s.sched
-	s.mu.Unlock()
-	if old != nil {
-		_ = old.Stop(context.WithoutCancel(ctx))
-	}
+	s.reloadMu.Lock()
+	defer s.reloadMu.Unlock()
 
 	manifests, dirs, pluginDirs, err := loadInstalled(s.reg)
 	if err != nil {
@@ -110,41 +113,51 @@ func (s *stack) load(ctx context.Context) error {
 		}
 		return d, nil
 	}
+	host := capability.NewHost(capability.NewPolicy(manifests), dataRoot)
+
+	// 新栈构建成功，才停旧栈并替换。
+	s.mu.Lock()
+	old := s.sched
+	s.mu.Unlock()
+	if old != nil {
+		_ = old.Stop(context.WithoutCancel(ctx))
+	}
 
 	s.mu.Lock()
 	s.sched = sched
-	s.host = capability.NewHost(capability.NewPolicy(manifests), dataRoot)
+	s.host = host
 	s.tokens = tokens
 	s.ctl = ctl
 	s.mu.Unlock()
 	return nil
 }
 
-// start 启动当前调度器。失败只记录，不阻断框架。
-func (s *stack) start(ctx context.Context) {
+// startErr 启动当前调度器并返回失败原因（不吞错：CR-071）。
+func (s *stack) startErr(ctx context.Context) error {
 	s.mu.RLock()
 	sched := s.sched
 	s.mu.RUnlock()
 	if sched == nil {
-		return
+		return nil
 	}
-	if err := sched.Start(ctx); err != nil {
-		if s.logf != nil {
-			s.logf("plugin.start.failed", map[string]any{"error": err.Error()})
-		}
+	return sched.Start(ctx)
+}
+
+// start 启动并记录错误，用于框架启动路径。
+func (s *stack) start(ctx context.Context) {
+	if err := s.startErr(ctx); err != nil && s.logf != nil {
+		s.logf("plugin.start.failed", map[string]any{"error": err.Error()})
 	}
 }
 
-// reload 是安装/卸载之后调用的完整重建：load + start。
+// reload 是安装/卸载之后的完整重建：load + start，错误向上传。
 func (s *stack) reload(ctx context.Context) error {
 	if err := s.load(ctx); err != nil {
 		return err
 	}
-	s.start(ctx)
-	return nil
+	return s.startErr(ctx)
 }
 
-// stop 在框架退出时停掉当前调度器。
 func (s *stack) stop(ctx context.Context) {
 	s.mu.RLock()
 	sched := s.sched
@@ -155,8 +168,6 @@ func (s *stack) stop(ctx context.Context) {
 }
 
 // hostProxy 让 HTTP 层始终使用"当前"的能力宿主。
-//
-// router 只在启动时构造一次，没法跟着栈重建；代理把读取推迟到每次调用。
 type hostProxy struct{ st *stack }
 
 func (p hostProxy) Read(plugin, path string) ([]byte, error) {

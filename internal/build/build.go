@@ -70,22 +70,12 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 
 	artifact := filepath.Join(tmp, artifactName(opts.Target))
 
-	args := []string{"build", "-trimpath", "-o", artifact}
-	if opts.Target == TargetWASM {
-		// WASI 目标：无 cgo，纯静态模块。
-		args = append(args, ".")
-	} else {
-		args = append(args, ".")
-	}
+	// wasm 目标在上面的入口检查里已经被拒绝，这里只剩 exec 路径（CR-089）。
+	args := []string{"build", "-trimpath", "-o", artifact, "."}
 
 	cmd := exec.CommandContext(ctx, goBin, args...)
 	cmd.Dir = opts.Dir
-	cmd.Env = envFor(goBin)
-	if opts.Target == TargetWASM {
-		cmd.Env = append(cmd.Env, "GOOS=wasip1", "GOARCH=wasm")
-	} else {
-		cmd.Env = append(cmd.Env, "GOOS="+runtime.GOOS, "GOARCH="+runtime.GOARCH)
-	}
+	cmd.Env = append(envFor(goBin), "GOOS="+runtime.GOOS, "GOARCH="+runtime.GOARCH)
 
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return Result{}, fmt.Errorf("build: 编译失败: %v\n%s", err, strings.TrimSpace(string(out)))

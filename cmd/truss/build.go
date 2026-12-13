@@ -11,7 +11,9 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"strings"
 
 	"github.com/TimeOoout/truss/internal/build"
 	"github.com/TimeOoout/truss/internal/toolchain"
@@ -38,9 +40,13 @@ func runBuild(args []string) int {
 		*out = filepath.Join(".", ".truss", ".bundle")
 	}
 
+	// Ctrl+C 要能中断下载/编译：把信号接进 ctx（CR-089）。
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+
 	// 没指定 --go 时优先用托管工具链；拿不到就退回 PATH 里的 go。
 	if *goBin == "" {
-		if managed, err := managedGo(context.Background()); err == nil {
+		if managed, err := managedGo(ctx); err == nil {
 			*goBin = managed
 		} else {
 			fmt.Fprintln(os.Stderr, "提示: 托管工具链不可用，改用 PATH 中的 go（"+err.Error()+"）")
@@ -48,14 +54,19 @@ func runBuild(args []string) int {
 		}
 	}
 
-	res, err := build.Build(context.Background(), build.Options{
+	res, err := build.Build(ctx, build.Options{
 		Dir:      dir,
 		Target:   *target,
 		OutDir:   *out,
 		GoBinary: *goBin,
 	})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "truss build:", err)
+		// Build 的错误已经带 "build:" 前缀，别叠成 "truss build: build: ..."（CR-089）。
+		msg := err.Error()
+		if !strings.HasPrefix(msg, "build:") {
+			msg = "truss build: " + msg
+		}
+		fmt.Fprintln(os.Stderr, msg)
 		return 1
 	}
 

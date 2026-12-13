@@ -10,7 +10,7 @@
 // 运行时只负责"把插件跑起来并转发调用"。
 // 本文件（runtime.go）：定义 Runtime 接口与调用协议（/health、/call）。
 //
-// truss: v1.0.9-beta.5
+// truss: v1.0.9-rc
 package runtime
 
 import (

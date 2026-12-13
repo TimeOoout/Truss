@@ -15,7 +15,7 @@
 //
 // 本文件（sdk.go）：插件作者面向的 Plugin / Tool 类型定义。
 //
-// truss: v1.0.9-beta.5
+// truss: v1.0.9-rc
 package sdk
 
 import "context"

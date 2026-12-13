@@ -11,7 +11,7 @@
 //
 // 纯函数实现：测试只需要几十字节的假产物，不必真的编译 WASM；生成后立刻用 manifest.Parse 自检，避免产出一个装不上的包。
 //
-// truss: v1.0.9-beta.5
+// truss: v1.0.9-rc
 
 package build
 

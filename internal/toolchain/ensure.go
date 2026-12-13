@@ -2,7 +2,7 @@
 //
 // 本地已有就直接用（离线优先）；解压按扩展名分派 zip / tar.gz，两者都检查路径穿越，符号链接直接跳过。
 //
-// truss: v1.0.9-beta.5
+// truss: v1.0.9-rc
 
 package toolchain
 

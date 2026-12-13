@@ -62,6 +62,14 @@ type pluginMeta struct {
 // 纯函数：不碰文件系统、不跑编译器。这样测试只需要几十字节的假产物，
 // 不必真的编译一个 WASM。
 func Assemble(metaRaw, artifact []byte, target, toolchain string) (manifestJSON, archive []byte, err error) {
+	return AssembleWith(metaRaw, artifact, target, toolchain, nil)
+}
+
+// AssembleWith 与 Assemble 相同，但带上构建期扫描到的能力列表。
+//
+// caps 为 nil 表示"没扫描"（observed 留 nil，Gate 会标 unverified）；
+// 空切片表示"扫描了、没有能力调用"。
+func AssembleWith(metaRaw, artifact []byte, target, toolchain string, caps []string) (manifestJSON, archive []byte, err error) {
 	var meta pluginMeta
 	dec := json.NewDecoder(bytes.NewReader(metaRaw))
 	// 拼错的键必须报错：静默忽略会让作者以为配置生效了（CR-068）。
@@ -95,6 +103,8 @@ func Assemble(metaRaw, artifact []byte, target, toolchain string) (manifestJSON,
 			Toolchain: toolchain,
 			BuiltAt:   buildTime(),
 			Artifact:  manifest.Artifact{SHA256: hash, Size: int64(len(artifact))},
+			// 构建期扫描的结果：安装期补不回来（CR-067）。
+			CapabilitiesUsed: caps,
 		},
 	}
 

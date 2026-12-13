@@ -91,7 +91,12 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 		toolchain = strings.TrimSpace(string(out))
 	}
 
-	manifestJSON, archive, err := Assemble(metaRaw, data, opts.Target, toolchain)
+	// 构建期是唯一能看到源码的时机：把用到的能力扫出来写进 observed（CR-067）。
+	caps, scanErr := ScanCapabilities(opts.Dir)
+	if scanErr != nil {
+		caps = nil // 扫描失败保持"未扫描"，Gate 会标 unverified
+	}
+	manifestJSON, archive, err := AssembleWith(metaRaw, data, opts.Target, toolchain, caps)
 	if err != nil {
 		return Result{}, err
 	}

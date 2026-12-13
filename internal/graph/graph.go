@@ -13,7 +13,7 @@
 // 也就是说，A 依赖 B 时，边是 A→B，而拓扑分层时 B 必须排在 A 前面。
 // 本文件（graph.go）：把清单建成有向图，实现拓扑分层、环检测、幻影节点检测。
 //
-// truss: v1.0.9-beta.4
+// truss: v1.0.9-beta.5
 package graph
 
 import (

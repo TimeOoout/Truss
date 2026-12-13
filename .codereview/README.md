@@ -46,17 +46,20 @@
 | 2026-12-13 | 第二轮：Build / Install / Capability / Scheduler 全面评审（版本保持 `v1.0.9-beta.1`） | `14f026d`（工作区干净） | [2026-12-13/README.md](2026-12-13/README.md) | 已处理/部分在第三轮复核 |
 | 2026-12-13-02 | 第三轮：第二轮修复复核（安装鉴权 / 能力文件边界 / Gate 观测语义） | `037136f`（工作区干净，`v1.0.9-beta.2`） | [2026-12-13-02/README.md](2026-12-13-02/README.md) | **验收通过（第三次）**：第三轮 CR 闭合，见 [09-acceptance-3.md](2026-12-13-02/09-acceptance-3.md) |
 | 2026-12-13-03 | 第四轮：安装/令牌/文件边界/版本同步复核（`v1.0.9-beta.4`） | `ea527e5`（评审开始时工作区干净） | [2026-12-13-03/README.md](2026-12-13-03/README.md) | **验收通过（有条件）**：P1 主路径通过，P2/P3 残留归第五轮，见 [05-acceptance.md](2026-12-13-03/05-acceptance.md) |
+| 2026-12-13-04 | 第五轮：第四轮遗留（CR-051/052/053 残留、CR-057~062）+ 执行命令/工具链/build/repair 口径（`v1.0.9-beta.5`） | `19e0f24`（工作区干净） | [2026-12-13-04/README.md](2026-12-13-04/README.md) | **待修复**：1 条 P1、12 条 P2、14 条 P3，见 [README.md](2026-12-13-04/README.md#结论摘要) |
 
-最近一次评审（2026-12-13-03，第四轮）的快速入口：
+最近一次评审（2026-12-13-04，第五轮）的快速入口：
 
-- [评审入口](2026-12-13-03/README.md)
-- [运行期安装 / admin token / TRUSS_INSECURE](2026-12-13-03/01-runtime-install-and-token.md)
-- [存量边界：文件 / 调度 / 崩溃日志 / 同名身份](2026-12-13-03/02-residual-boundaries.md)
-- [Registry / build / 文档一致性](2026-12-13-03/03-registry-build-docs.md)
-- [复现证据](2026-12-13-03/04-evidence.md)
-- [第四轮修复验收（通过，有条件）](2026-12-13-03/05-acceptance.md)
+- [评审入口](2026-12-13-04/README.md)
+- [执行命令 / 安装诊断 / 重建生命周期 / 产物权限](2026-12-13-04/01-install-command-and-reload.md)
+- [工具链与 `truss build`](2026-12-13-04/02-toolchain-and-build.md)
+- [Repair 搜索与实验口径](2026-12-13-04/03-repair-and-experiments.md)
+- [身份、鉴权与可观测性](2026-12-13-04/04-identity-auth-observability.md)
+- [清单、Gate 与文档一致性](2026-12-13-04/05-manifest-gate-docs.md)
+- [第五轮证据](2026-12-13-04/06-evidence.md)
 
-上一轮存档：[2026-12-13-02/README.md](2026-12-13-02/README.md)（第三轮）·
+上一轮存档：[2026-12-13-03/README.md](2026-12-13-03/README.md)（第四轮）·
+[2026-12-13-02/README.md](2026-12-13-02/README.md)（第三轮）·
 [2026-12-13/README.md](2026-12-13/README.md)（第二轮）·
 第一轮：[2026-12-11/README.md](2026-12-11/README.md) · [处理记录](2026-12-11/RESULT.md)
 

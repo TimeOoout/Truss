@@ -12,7 +12,7 @@
 //
 // 本文件（app.go）：组装点：注册表、日志、调度器、能力网关与 HTTP 生命周期。
 //
-// truss: v1.0.9-beta.4
+// truss: v1.0.9-beta.5
 package app
 
 import (

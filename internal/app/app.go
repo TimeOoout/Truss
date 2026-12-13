@@ -23,7 +23,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -58,17 +57,7 @@ type Config struct {
 // 返回 nil 表示正常退出（收到了取消信号）；返回 error 表示启动失败
 // 或运行期出现致命错误。
 func Run(ctx context.Context, cfg Config) error {
-	// 先手动 Listen 再交给 Server.Serve，而不是直接用 ListenAndServe。
-	// 原因：端口被占用这类错误应该在这里同步返回（属于启动失败），
-	// 而不是等到 goroutine 里才暴露——否则调用方拿到的是一个已经"启动成功"
-	// 但实际没在监听的进程。
-	ln, err := net.Listen("tcp", cfg.Addr)
-	if err != nil {
-		return fmt.Errorf("listen %s: %w", cfg.Addr, err)
-	}
-
-	// 打开注册表。失败就直接返回：数据目录不可用是配置问题，
-	// 带着一个空注册表跑起来只会让后面的安装操作莫名其妙地失败。
+	// 数据目录先解析：单实例锁按它来，端口回退与它无关。
 	// 默认落在工作目录下的 .truss：可见、可整体删除、不依赖 AppData 权限。
 	dataDir := cfg.DataDir
 	if dataDir == "" {
@@ -77,6 +66,26 @@ func Run(ctx context.Context, cfg Config) error {
 	if abs, err := filepath.Abs(dataDir); err == nil {
 		dataDir = abs
 	}
+
+	// 单实例锁：两个进程写同一个 index.json 会互相覆盖
+	//（IDE 里跑着一个、命令行又起一个，就是这种场面）。
+	unlock, err := lockDataDir(dataDir)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
+	// 端口被占用时自动顺延：本地工具不该因为"上次没退干净"就起不来。
+	ln, addr, err := listenWithFallback(cfg.Addr)
+	if err != nil {
+		return err
+	}
+	if addr != cfg.Addr {
+		slog.Warn("端口被占用，已自动顺延", "want", cfg.Addr, "actual", addr)
+	}
+
+	// 打开注册表。失败就直接返回：数据目录不可用是配置问题，
+	// 带着一个空注册表跑起来只会让后面的安装操作莫名其妙地失败。
 	reg, err := registry.Open(dataDir)
 	if err != nil {
 		return fmt.Errorf("打开注册表失败: %w", err)

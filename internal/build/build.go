@@ -114,7 +114,16 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 		return Result{}, fmt.Errorf("build: 创建输出目录失败: %w", err)
 	}
 
-	base := strings.TrimSuffix(filepath.Base(opts.Dir), filepath.Ext(opts.Dir))
+	// 不带参数时 opts.Dir 是 "."：Base(".") + Ext(".") 会把名字削成空，
+	// 产物变成 "-exec.zip"（CR-078）。先转成绝对路径再取文件名。
+	dirForName := opts.Dir
+	if abs, err := filepath.Abs(dirForName); err == nil {
+		dirForName = abs
+	}
+	base := strings.TrimSuffix(filepath.Base(dirForName), filepath.Ext(dirForName))
+	if base == "" || base == "." || base == string(os.PathSeparator) {
+		base = "plugin"
+	}
 	archivePath := filepath.Join(outDir, base+"-"+opts.Target+".zip")
 	if err := os.WriteFile(archivePath, archive, 0o644); err != nil {
 		return Result{}, fmt.Errorf("build: 写插件包失败: %w", err)

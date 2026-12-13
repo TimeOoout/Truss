@@ -223,7 +223,9 @@ func (r *Registry) Install(pkgs []Package) ([]Record, error) {
 
 	res, err := gate.Check(all)
 	if err != nil {
-		return nil, fmt.Errorf("registry: 安装前校验失败: %w", err)
+		// 解析类错误也要走"被拒绝"这条路：否则 HTTP 只能回 500，
+		// 调用方拿不到任何可行动的信息（CR-064）。
+		return nil, fmt.Errorf("%w: %v", ErrRejected, err)
 	}
 	if res.Blocking() {
 		return nil, &RejectedError{Violations: res.Violations}

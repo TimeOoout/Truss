@@ -75,6 +75,11 @@ func handleInstall(store PluginStore, token string, insecure bool) http.HandlerF
 				})
 				return
 			}
+			// 解析类错误没有 violations，但仍然是"输入有问题"，不是服务器故障。
+			if errors.Is(err, registry.ErrRejected) {
+				writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+				return
+			}
 
 			code := http.StatusInternalServerError
 			switch {

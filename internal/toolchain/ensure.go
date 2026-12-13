@@ -30,7 +30,14 @@ func Ensure(ctx context.Context, root string, a Archive, client *http.Client) (s
 	}
 
 	archivePath := filepath.Join(root, archiveName(a))
-	if _, err := os.Stat(archivePath); err != nil {
+	_, statErr := os.Stat(archivePath)
+	if statErr != nil {
+		if err := Download(ctx, a, archivePath, client); err != nil {
+			return "", err
+		}
+	} else if err := verify(archivePath, a.SHA256); err != nil {
+		// 磁盘上已有的包也要校验：跳过校验等于相信"上次留下的东西"（CR-065）。
+		_ = os.Remove(archivePath)
 		if err := Download(ctx, a, archivePath, client); err != nil {
 			return "", err
 		}

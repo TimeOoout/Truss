@@ -71,6 +71,12 @@ func download(ctx context.Context, client *http.Client, url, dst, wantHash strin
 	tmp := dst + ".tmp"
 	_ = os.Remove(tmp)
 
+	// 先建好目录：single/chunked 会直接 os.Create(tmp)，
+	// 目录不存在时全新环境下首次下载必然失败（CR-066）。
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+
 	size, ranged, err := probe(ctx, client, url)
 	if err != nil {
 		return err

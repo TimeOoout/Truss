@@ -141,7 +141,9 @@ func NewRouter(version string, opts ...Option) http.Handler {
 
 	// 包一层 panic 恢复，保证单个 handler 出错不会打垮整个进程。
 	// 对插件宿主来说这条尤其重要：插件的错误不能传染给框架。
-	return recoverMiddleware(mux)
+	// panic 只由最外层的 withLogging 处理：它既要回 500，也要写崩溃现场。
+	// 这里再包一层 recover 会先把 panic 吃掉，导致 crash-*.json 永远不落盘（CR-073）。
+	return mux
 }
 
 // recoverMiddleware 捕获 handler 里的 panic，转成 500 响应。

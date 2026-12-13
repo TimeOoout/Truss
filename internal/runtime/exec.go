@@ -117,6 +117,8 @@ func WithToken(token string) ExecOption {
 
 // filteredEnv 继承宿主环境，但剔除框架控制的敏感变量，再追加插件专属值。
 func filteredEnv(inherited []string, extra ...string) []string {
+	// 键名大小写不敏感：Windows 上 truss_insecure 与 TRUSS_INSECURE 是同一个变量，
+	// 精确匹配会漏掉小写形态（CR-076）。
 	blocked := map[string]bool{
 		"TRUSS_INSECURE":   true,
 		"TRUSS_HOST_TOKEN": true,
@@ -124,7 +126,7 @@ func filteredEnv(inherited []string, extra ...string) []string {
 	}
 	out := make([]string, 0, len(inherited)+len(extra))
 	for _, kv := range inherited {
-		if i := strings.IndexByte(kv, '='); i > 0 && blocked[kv[:i]] {
+		if i := strings.IndexByte(kv, '='); i > 0 && blocked[strings.ToUpper(kv[:i])] {
 			continue
 		}
 		out = append(out, kv)

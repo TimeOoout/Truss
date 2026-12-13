@@ -304,7 +304,12 @@ func (r *Registry) installOne(p Package) (Record, error) {
 	if err := os.MkdirAll(r.DataDirFor(d.Publisher, d.Name), 0o755); err != nil {
 		return Record{}, fmt.Errorf("registry: 创建数据目录失败: %w", err)
 	}
-	if err := os.WriteFile(filepath.Join(pluginDir, entry), p.Entry, 0o644); err != nil {
+	// exec 产物必须可执行：Linux/macOS 上 0644 会让插件永远起不来（CR-072）。
+	entryMode := os.FileMode(0o644)
+	if d.Mode == manifest.ModeExec {
+		entryMode = 0o755
+	}
+	if err := os.WriteFile(filepath.Join(pluginDir, entry), p.Entry, entryMode); err != nil {
 		return Record{}, fmt.Errorf("registry: 写入产物失败: %w", err)
 	}
 	if err := os.WriteFile(filepath.Join(pluginDir, "manifest.json"), raw, 0o644); err != nil {
@@ -323,7 +328,9 @@ func (r *Registry) installOne(p Package) (Record, error) {
 	if existingID != "" {
 		for i, rec := range r.records {
 			if rec.ID == existingID {
-				_ = os.RemoveAll(filepath.Join(r.root, pluginsDir, rec.Dir))
+				if err := os.RemoveAll(filepath.Join(r.root, pluginsDir, rec.Dir)); err != nil {
+					return Record{}, fmt.Errorf("registry: 清理旧版本目录失败: %w", err)
+				}
 				r.records = append(r.records[:i], r.records[i+1:]...)
 				break
 			}

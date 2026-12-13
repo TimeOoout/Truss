@@ -158,6 +158,16 @@ func (s *stack) reload(ctx context.Context) error {
 	return s.startErr(ctx)
 }
 
+// stopAll 停掉当前所有实例：升级会删旧产物目录，进程占着文件就删不掉。
+func (s *stack) stopAll(ctx context.Context) {
+	s.mu.RLock()
+	sched := s.sched
+	s.mu.RUnlock()
+	if sched != nil {
+		_ = sched.Stop(context.WithoutCancel(ctx))
+	}
+}
+
 func (s *stack) stop(ctx context.Context) {
 	s.mu.RLock()
 	sched := s.sched

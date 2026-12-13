@@ -279,6 +279,10 @@ func (s *loggedStore) setActivation(err error) {
 func (s *loggedStore) List() []registry.Record { return s.reg.List() }
 
 func (s *loggedStore) InstallZip(raw []byte) ([]registry.Record, error) {
+	// 升级会删旧版本目录：先把运行中的实例停掉，否则 Windows 上文件被占用（CR-072）。
+	// 安装失败时下面的 reload 会按注册表把旧插件重新拉起来。
+	s.st.stopAll(context.Background())
+
 	recs, err := s.reg.InstallZip(raw)
 	if err != nil {
 		s.lg.Error("plugin.install.failed", map[string]any{"error": err.Error()})

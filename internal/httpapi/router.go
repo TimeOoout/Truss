@@ -161,20 +161,6 @@ func NewRouter(version string, opts ...Option) http.Handler {
 //
 // 标准库没有内置这个能力（框架通常自带），所以自己写一个——只有十行，
 // 比为一个功能引入整个框架划算。
-func recoverMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		defer func() {
-			if rec := recover(); rec != nil {
-				slog.Error("httpapi: handler panic", "path", r.URL.Path, "panic", rec)
-				writeJSON(w, http.StatusInternalServerError, map[string]any{
-					"error": "internal error",
-				})
-			}
-		}()
-		next.ServeHTTP(w, r)
-	})
-}
-
 // writeJSON 是唯一的响应出口。
 //
 // 统一出口的好处：Content-Type、HTML 转义策略、编码错误处理只在一处定义，

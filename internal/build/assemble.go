@@ -38,17 +38,21 @@ const (
 // 只有 declared 里与构建无关的部分：runtime 与 observed 由构建期决定，
 // 作者写在这里也不会被采用——避免"作者声称自己在 wasm 上跑"这种不一致。
 type pluginMeta struct {
-	Name         string                `json:"name"`
-	Version      string                `json:"version"`
-	Publisher    string                `json:"publisher,omitempty"`
-	License      string                `json:"license,omitempty"`
-	Dependencies manifest.Dependencies `json:"dependencies"`
-	Capabilities manifest.Capabilities `json:"capabilities"`
-	Tools        []manifest.Tool       `json:"tools"`
-	Cache        *manifest.Cache       `json:"cache,omitempty"`
-	Stage        manifest.Stage        `json:"stage,omitempty"`
-	Codename     string                `json:"codename,omitempty"`
-	Environments []string              `json:"environments,omitempty"`
+	Name      string `json:"name"`
+	Version   string `json:"version"`
+	Publisher string `json:"publisher,omitempty"`
+	// plugin.json 允许写这两项（与 manifest 的 declared.requiresTruss / metadata 对应），
+	// 缺了它们严格解码会把合法字段当成未知字段报错（CR-068）。
+	RequiresTruss string                `json:"requiresTruss,omitempty"`
+	Metadata      *manifest.Metadata    `json:"metadata,omitempty"`
+	License       string                `json:"license,omitempty"`
+	Dependencies  manifest.Dependencies `json:"dependencies"`
+	Capabilities  manifest.Capabilities `json:"capabilities"`
+	Tools         []manifest.Tool       `json:"tools"`
+	Cache         *manifest.Cache       `json:"cache,omitempty"`
+	Stage         manifest.Stage        `json:"stage,omitempty"`
+	Codename      string                `json:"codename,omitempty"`
+	Environments  []string              `json:"environments,omitempty"`
 }
 
 // Assemble 用作者元数据与产物字节合成清单和插件包。
@@ -70,18 +74,19 @@ func Assemble(metaRaw, artifact []byte, target, toolchain string) (manifestJSON,
 	m := manifest.Manifest{
 		APIVersion: manifest.APIVersionV1,
 		Declared: manifest.Declared{
-			Name:         meta.Name,
-			Version:      meta.Version,
-			SDK:          true,
-			Publisher:    meta.Publisher,
-			License:      meta.License,
-			Dependencies: meta.Dependencies,
-			Capabilities: meta.Capabilities,
-			Tools:        meta.Tools,
-			Cache:        meta.Cache,
-			Stage:        meta.Stage,
-			Codename:     meta.Codename,
-			Environments: meta.Environments,
+			Name:          meta.Name,
+			Version:       meta.Version,
+			SDK:           true,
+			Publisher:     meta.Publisher,
+			License:       meta.License,
+			Dependencies:  meta.Dependencies,
+			Capabilities:  meta.Capabilities,
+			Tools:         meta.Tools,
+			Cache:         meta.Cache,
+			Stage:         meta.Stage,
+			Codename:      meta.Codename,
+			Environments:  meta.Environments,
+			RequiresTruss: meta.RequiresTruss,
 		},
 		Observed: &manifest.Observed{
 			Source:    manifest.ObservedBuild,
@@ -89,6 +94,10 @@ func Assemble(metaRaw, artifact []byte, target, toolchain string) (manifestJSON,
 			BuiltAt:   time.Now().UTC().Format(time.RFC3339),
 			Artifact:  manifest.Artifact{SHA256: hash, Size: int64(len(artifact))},
 		},
+	}
+
+	if meta.Metadata != nil {
+		m.Declared.Metadata = *meta.Metadata
 	}
 
 	var entry string

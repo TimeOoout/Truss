@@ -66,12 +66,18 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 	}
 
 	// 产物先落到临时目录：编译失败时不会在用户目录里留下半个文件。
-	if opts.WorkRoot != "" {
-		if err := os.MkdirAll(opts.WorkRoot, 0o755); err != nil {
+	workRoot := opts.WorkRoot
+	if workRoot != "" {
+		// 必须绝对化：go build 的 -o 是相对 cmd.Dir（插件源码目录）解析的，
+		// 相对路径会让产物落到源码目录里，随后按 cwd 读又找不到。
+		if abs, absErr := filepath.Abs(workRoot); absErr == nil {
+			workRoot = abs
+		}
+		if err := os.MkdirAll(workRoot, 0o755); err != nil {
 			return Result{}, fmt.Errorf("build: 创建临时目录失败: %w", err)
 		}
 	}
-	tmp, err := os.MkdirTemp(opts.WorkRoot, "truss-build-*")
+	tmp, err := os.MkdirTemp(workRoot, "truss-build-*")
 	if err != nil {
 		return Result{}, fmt.Errorf("build: 创建临时目录失败: %w", err)
 	}

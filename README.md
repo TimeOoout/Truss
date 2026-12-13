@@ -30,6 +30,11 @@ Truss 是一个常驻后台的插件宿主（对用户而言就是个**软件中
 | 校验一批插件能否共存 | `POST /v1/check` |
 | 带预算修复并返回修好的清单 | `POST /v1/repair` |
 | 健康检查 / 插件列表 | `GET /healthz`、`GET /v1/plugins` |
+| 插件运行状态 | `GET /v1/plugins/status`（`running` / `failed` / `stopped`） |
+| 查看插件清单原文 | `GET /v1/plugins/{id}/manifest` |
+| 最近事件（含能力调用审计） | `GET /v1/logs?lines=50` |
+| 插件调用宿主能力 | `POST /v1/capability`（需插件令牌） |
+| 从源码构建（页面用） | `POST /v1/build`（需管理员令牌） |
 | 浏览器演示页（内嵌，无需前端构建） | `GET /` |
 
 校验规则分三层：24 条结构与缓存规则（看单个清单，`M-*` / `C-*`）+ 1 条批次规则（`M-016`：重复清单、`null`）+ 6 条图规则（看整个依赖图：环、幻影节点、版本不满足、隐藏依赖、过度声明、能力越权）。规格见 [docs/manifest.md](docs/manifest.md)。

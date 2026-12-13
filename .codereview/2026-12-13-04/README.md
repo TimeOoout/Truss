@@ -115,6 +115,7 @@
 | [07-acceptance.md](07-acceptance.md) | **第五轮修复验收：不通过（返工）**——CR-090 回归、CR-091 记录虚报；含真机端到端证据 |
 | [08-acceptance-2.md](08-acceptance-2.md) | **第二次验收：通过（有条件）**——两条阻塞项已修复并复现；4 条收尾条件 + 台账修正 |
 | [09-ledger-audit.md](09-ledger-audit.md) | `.codereview/bugs` 台账审计：96 条真实状态、27 行状态错标、23 行描述损坏、6 处 RESULT 标注缺口 |
+| [10-acceptance-3.md](10-acceptance-3.md) | **第三次验收（最终）：通过**——第五轮 CR 闭合；4 条收尾条件复核 + 台账复核 + 3 处验收勘误 |
 
 ---
 
@@ -126,6 +127,7 @@
 | 2026-12-13 | 修复记录追加 `RESULT.md`～`RESULT-6.md`（按批次，未合并） |
 | 2026-12-13 | 追加 [07-acceptance.md](07-acceptance.md)：独立探针 + 真机端到端验收，结论**不通过**；新增 CR-090（失败安装停全部插件）与 CR-091（CR-088 虚报），部分项见文件内表格 |
 | 2026-12-13 | 修复记录追加 `RESULT-7.md`～`RESULT-10.md`（返工 + 收尾）；追加 [08-acceptance-2.md](08-acceptance-2.md)（**通过，有条件**）与 [09-ledger-audit.md](09-ledger-audit.md)（台账审计） |
+| 2026-12-13 | 收尾记录 `RESULT-11.md`；追加 [10-acceptance-3.md](10-acceptance-3.md)：**最终验收通过**，版本落 `v1.0.9-beta`，第五轮 CR 闭合 |
 
 ---
 

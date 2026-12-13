@@ -113,6 +113,8 @@
 | [05-manifest-gate-docs.md](05-manifest-gate-docs.md) | CR-077 数据目录、CR-080/081 文档口径、CR-084 Parse 加固、CR-085 诊断去重 |
 | [06-evidence.md](06-evidence.md) | 基线、覆盖率、构建、探针输出、工作区状态 |
 | [07-acceptance.md](07-acceptance.md) | **第五轮修复验收：不通过（返工）**——CR-090 回归、CR-091 记录虚报；含真机端到端证据 |
+| [08-acceptance-2.md](08-acceptance-2.md) | **第二次验收：通过（有条件）**——两条阻塞项已修复并复现；4 条收尾条件 + 台账修正 |
+| [09-ledger-audit.md](09-ledger-audit.md) | `.codereview/bugs` 台账审计：96 条真实状态、27 行状态错标、23 行描述损坏、6 处 RESULT 标注缺口 |
 
 ---
 
@@ -123,6 +125,7 @@
 | 2026-12-13 | 评审归档（本文件 + 01–06），基线 `19e0f24`，版本 `v1.0.9-beta.5` |
 | 2026-12-13 | 修复记录追加 `RESULT.md`～`RESULT-6.md`（按批次，未合并） |
 | 2026-12-13 | 追加 [07-acceptance.md](07-acceptance.md)：独立探针 + 真机端到端验收，结论**不通过**；新增 CR-090（失败安装停全部插件）与 CR-091（CR-088 虚报），部分项见文件内表格 |
+| 2026-12-13 | 修复记录追加 `RESULT-7.md`～`RESULT-10.md`（返工 + 收尾）；追加 [08-acceptance-2.md](08-acceptance-2.md)（**通过，有条件**）与 [09-ledger-audit.md](09-ledger-audit.md)（台账审计） |
 
 ---
 

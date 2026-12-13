@@ -105,8 +105,11 @@ func (l *Logger) Log(level, name string, fields map[string]any) {
 	if raw, err := json.Marshal(ev); err == nil {
 		line := append(raw, '\n')
 		// 超过单文件上限就轮转，避免长期运行写成一个巨大的文件。
-		if l.bytes+int64(len(line)) > maxFileBytes {
+		if l.events == nil || l.bytes+int64(len(line)) > maxFileBytes {
 			l.rotateLocked()
+		}
+		if l.events == nil {
+			return
 		}
 		if n, err := l.events.Write(line); err == nil {
 			l.bytes += int64(n)
@@ -169,24 +172,35 @@ func (l *Logger) Crash(v any, stack []byte) error {
 		return fmt.Errorf("logging: 序列化崩溃现场失败: %w", err)
 	}
 
-	name := fmt.Sprintf("crash-%s.json", time.Now().Format("20060102-150405"))
-	path := filepath.Join(l.dir, name)
-	if err := os.WriteFile(path, raw, 0o644); err != nil {
+	// 时间戳 + 随机后缀：Windows 时钟精度约 15ms，同一时刻两次 panic
+	// 会拿到相同的时间串，只靠纳秒仍然会互相覆盖（CR-087）。
+	ts := time.Now().Format("20060102-150405.000000000")
+	f, err := os.CreateTemp(l.dir, "crash-"+ts+"-*.json")
+	if err != nil {
+		return fmt.Errorf("logging: 创建崩溃现场失败: %w", err)
+	}
+	if _, err := f.Write(raw); err != nil {
+		_ = f.Close()
 		return fmt.Errorf("logging: 写崩溃现场失败: %w", err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("logging: 关闭崩溃现场失败: %w", err)
 	}
 	return nil
 }
 
 // rotateLocked 切换到一个新的事件文件。调用方必须持有锁。
 func (l *Logger) rotateLocked() {
-	_ = l.events.Close()
+	if l.events != nil {
+		_ = l.events.Close()
+	}
 
 	l.seq++
 	name := fmt.Sprintf("events-%d.jsonl", l.seq)
 	f, err := os.OpenFile(filepath.Join(l.dir, name), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err != nil {
-		// 轮转失败不应该让日志系统整个停摆：继续写旧结构（此时 events 为已关闭的句柄，
-		// 写入会失败但不会 panic），下一个事件再试。
+		// 轮转失败：置 nil 让下一条日志重试，否则会一直往已关闭的句柄里写（CR-087）。
+		l.events = nil
 		return
 	}
 	l.events = f

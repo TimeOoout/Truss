@@ -31,6 +31,19 @@ func TestPluginStatusEndpoint(t *testing.T) {
 	}
 }
 
+// TestPluginStatusEmptyIsArray 验证没有插件时返回 [] 而不是 null（CR-092）。
+func TestPluginStatusEmptyIsArray(t *testing.T) {
+	r := NewRouter("test", WithInsecureNoAuth(), WithPluginStatus(func() []PluginStatus { return nil }))
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/plugins/status", nil)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	if !strings.Contains(w.Body.String(), `"plugins":[]`) {
+		t.Fatalf("空列表应序列化为 []，实际 %s", w.Body.String())
+	}
+}
+
 // activationStore 模拟"安装成功但激活失败"。
 type activationStore struct {
 	recs []registry.Record

@@ -21,6 +21,11 @@ func handlePluginStatus(status func() []PluginStatus) http.HandlerFunc {
 			})
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"plugins": status()})
+		list := status()
+		// 空列表返回 [] 而不是 null：客户端不该为"没有插件"写特判（CR-092）。
+		if list == nil {
+			list = []PluginStatus{}
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"plugins": list})
 	}
 }

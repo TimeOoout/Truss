@@ -112,6 +112,17 @@
 | [04-identity-auth-observability.md](04-identity-auth-observability.md) | CR-073 崩溃现场、CR-074 同名身份、CR-075 令牌、CR-076 环境变量、CR-086 能力端点、CR-087 日志、CR-088 publisher |
 | [05-manifest-gate-docs.md](05-manifest-gate-docs.md) | CR-077 数据目录、CR-080/081 文档口径、CR-084 Parse 加固、CR-085 诊断去重 |
 | [06-evidence.md](06-evidence.md) | 基线、覆盖率、构建、探针输出、工作区状态 |
+| [07-acceptance.md](07-acceptance.md) | **第五轮修复验收：不通过（返工）**——CR-090 回归、CR-091 记录虚报；含真机端到端证据 |
+
+---
+
+## 修订记录
+
+| 日期 | 变更 |
+|---|---|
+| 2026-12-13 | 评审归档（本文件 + 01–06），基线 `19e0f24`，版本 `v1.0.9-beta.5` |
+| 2026-12-13 | 修复记录追加 `RESULT.md`～`RESULT-6.md`（按批次，未合并） |
+| 2026-12-13 | 追加 [07-acceptance.md](07-acceptance.md)：独立探针 + 真机端到端验收，结论**不通过**；新增 CR-090（失败安装停全部插件）与 CR-091（CR-088 虚报），部分项见文件内表格 |
 
 ---
 

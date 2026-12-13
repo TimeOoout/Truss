@@ -218,7 +218,7 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 - `requires`：本插件可以调用的宿主能力（文件、网络、其他插件）；
 - `provides`：本插件对外提供的能力，供其他插件 `requires`。
 
-触发点只有一个——**Bus 每次跨边界调用**：
+触发点只有一个——**插件每次调用宿主能力**（`/v1/capability`）：
 把 `{调用方, 目标, 能力}` 交给鉴权表，调用方没有声明该能力就拒绝。
 
 设计上有意做成**最小信息量**：只看「有没有声明」，不做细粒度参数校验（那是 v2 的事）。
@@ -279,11 +279,8 @@ resp, err := truss.Net().Get(url)    // → net.out
 ```
 for each .go 文件:
     ast.Inspect:
-        若节点是 CallExpr 且被调函数属于 truss 包:
-            若第一个参数是 BasicLit(STRING) → refs += 去引号后的值
-            否则 → 跳过，并记录一条 warning「动态插件名无法静态确定」
-        若节点是 truss.FS / truss.Net / truss.Bus 等方法调用:
-            查映射表 → capabilitiesUsed += 能力名
+        若节点是 CallExpr 且被调函数是 sdk.ReadFile / sdk.WriteFile:
+            查映射表 → capabilitiesUsed += 能力名（fs.read / fs.write）
 ```
 
 ### 7.4 已知限制

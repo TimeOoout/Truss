@@ -25,6 +25,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // APIVersionV1 是本包唯一支持的清单版本。
@@ -638,8 +639,8 @@ func (m *Manifest) Validate() []Violation {
 		add("M-021", "declared.stage",
 			fmt.Sprintf("stage 必须是 alpha / beta / rc / release 之一，实际是 %q", d.Stage))
 	}
-	if len(d.Codename) > 32 {
-		add("M-021", "declared.codename", "codename 最长 32 个字符")
+	if utf8.RuneCountInString(d.Codename) > 32 {
+		add("M-021", "declared.codename", "codename 最长 32 个字符（按字符计，不是字节）")
 	}
 
 	// M-022 环境标签格式。

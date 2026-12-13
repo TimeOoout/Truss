@@ -37,8 +37,8 @@
 ## 验收基线
 
 ```text
-commit          5300643（本文件随后续提交）
+commit          8939008（本文件随后续提交）
 go vet ./...    通过
 go test ./...   209 个用例全过，约 1.5 秒
-release 构建    7.05 MB（-trimpath -s -w）
+release 构建    8.52 MiB（-trimpath -s -w）
 ```

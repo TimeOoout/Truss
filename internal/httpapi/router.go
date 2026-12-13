@@ -157,10 +157,6 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	return mux
 }
 
-// recoverMiddleware 捕获 handler 里的 panic，转成 500 响应。
-//
-// 标准库没有内置这个能力（框架通常自带），所以自己写一个——只有十行，
-// 比为一个功能引入整个框架划算。
 // writeJSON 是唯一的响应出口。
 //
 // 统一出口的好处：Content-Type、HTML 转义策略、编码错误处理只在一处定义，

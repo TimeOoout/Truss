@@ -232,8 +232,11 @@ func (r *Registry) Install(pkgs []Package) ([]Record, error) {
 
 	res, err := gate.Check(all)
 	if err != nil {
-		// 解析类错误也要走"被拒绝"这条路：否则 HTTP 只能回 500，
-		// 调用方拿不到任何可行动的信息（CR-064）。
+		// 解析类错误也要走"被拒绝"这条路：否则 HTTP 只能回 500。
+		// 若 Gate 已产出诊断，必须带上——只给一句文本等于丢失可自修的信息（CR-064 残余）。
+		if len(res.Violations) > 0 {
+			return nil, &RejectedError{Violations: res.Violations}
+		}
 		return nil, fmt.Errorf("%w: %v", ErrRejected, err)
 	}
 	if res.Blocking() {

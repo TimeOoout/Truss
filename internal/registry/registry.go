@@ -52,6 +52,7 @@ var (
 	ErrHashMismatch     = errors.New("registry: 产物哈希与清单声明不一致")
 	ErrInvalidEntry     = errors.New("registry: 产物路径不合法")
 	ErrUnsupportedEnv   = errors.New("registry: 当前环境不满足插件声明")
+	ErrNameConflict     = errors.New("registry: 同名插件已被其他发布者占用")
 )
 
 // RejectedError 表示安装被 Gate 拒绝，携带结构化诊断。
@@ -283,6 +284,13 @@ func (r *Registry) installOne(p Package) (Record, error) {
 	// 同一版本重复安装直接拒绝；同名的其它版本视为升级。
 	existingID := ""
 	for _, rec := range r.records {
+		// v1 的身份键是插件名：同名不同发布者会共用产物目录与数据目录，
+		// 其中一个运行的可能是另一个的二进制（CR-074）。与其静默覆盖，
+		// 不如明确拒绝——支持共存需要把键改成 publisher/name，属于 v2。
+		if rec.Name == d.Name && rec.Publisher != d.Publisher {
+			return Record{}, fmt.Errorf("%w: %s 已由 %q 发布，不能再由 %q 发布",
+				ErrNameConflict, d.Name, rec.Publisher, d.Publisher)
+		}
 		if rec.Name == d.Name && rec.Version == d.Version {
 			return Record{}, fmt.Errorf("%w: %s@%s", ErrAlreadyInstalled, d.Name, d.Version)
 		}

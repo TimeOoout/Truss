@@ -88,6 +88,7 @@ func handleInstall(store PluginStore, token string, insecure bool) http.HandlerF
 				errors.Is(err, registry.ErrUnsupportedEnv):
 				code = http.StatusBadRequest
 			case errors.Is(err, registry.ErrAlreadyInstalled),
+				errors.Is(err, registry.ErrNameConflict),
 				errors.Is(err, registry.ErrNotFound):
 				code = http.StatusConflict
 			}

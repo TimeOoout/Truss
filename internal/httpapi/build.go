@@ -45,7 +45,7 @@ type BuildResult struct {
 // 参数校验与输出路径，页面只需要"给我编译一下"这一个动作。
 //
 // 入口：本地演示页；需要管理员令牌。它能执行编译，所以只应在本机启用。
-func handleBuild(store PluginStore, token string, insecure bool, dataDir string) http.HandlerFunc {
+func handleBuild(store PluginStore, token string, insecure bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !authorized(r, token, insecure) {
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
@@ -69,9 +69,9 @@ func handleBuild(store PluginStore, token string, insecure bool, dataDir string)
 				return
 			}
 			caseName = name
-			// 源码落在 <data>/build/src/<插件名>/：目录名就是插件名，
+			// 源码落在 .temp/build/src/<插件名>/：目录名就是插件名，
 			// 这样 CLI 产出的包名自然是 <插件名>-exec.zip。
-			dir = filepath.Join(dataDir, "build", "src", caseName)
+			dir = filepath.Join(".temp", "build", "src", caseName)
 			if err := os.RemoveAll(dir); err != nil {
 				writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "清理旧源码失败: " + err.Error()})
 				return
@@ -96,9 +96,9 @@ func handleBuild(store PluginStore, token string, insecure bool, dataDir string)
 		out := req.Out
 		if out == "" {
 			if caseName != "" {
-				out = filepath.Join(dataDir, "build", caseName)
+				out = filepath.Join(".temp", "build", "out", caseName)
 			} else {
-				out = filepath.Join(dataDir, "build", filepath.Base(filepath.Clean(dir)))
+				out = filepath.Join(".temp", "build", "out", filepath.Base(filepath.Clean(dir)))
 			}
 		}
 		if err := os.MkdirAll(out, 0o755); err != nil {
@@ -118,7 +118,7 @@ func handleBuild(store PluginStore, token string, insecure bool, dataDir string)
 
 		caseDir := filepath.Dir(dir)
 		if caseName != "" {
-			caseDir = filepath.Join(dataDir, "build", caseName)
+			caseDir = filepath.Join(".temp", "build", "out", caseName)
 		}
 		res := BuildResult{CaseDir: caseDir, Warnings: warnings}
 		// 产物名由 CLI 决定：<源码目录名>-exec.zip。

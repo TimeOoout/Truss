@@ -25,7 +25,7 @@ func runBuild(args []string) int {
 	fs.SetOutput(os.Stderr)
 
 	target := fs.String("target", build.TargetExec, "构建目标：exec 或 wasm（wasm 暂不可用）")
-	out := fs.String("out", "", "输出目录（默认 .truss/build）")
+	out := fs.String("out", "", "输出目录（默认 .temp/build）")
 	goBin := fs.String("go", "", "go 命令路径（默认用托管工具链，取不到则退回 PATH）")
 
 	if err := fs.Parse(args); err != nil {
@@ -37,7 +37,7 @@ func runBuild(args []string) int {
 	}
 
 	if *out == "" {
-		*out = filepath.Join(".", ".truss", "build")
+		*out = filepath.Join(".", ".temp", "build")
 	}
 
 	// Ctrl+C 要能中断下载/编译：把信号接进 ctx（CR-089）。

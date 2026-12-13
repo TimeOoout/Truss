@@ -122,9 +122,15 @@ type index struct {
 type Registry struct {
 	root string
 
+	// beforeRemove 在删除旧版本目录前调用（升级时用来停掉占用文件的进程）。
+	beforeRemove func()
+
 	mu      sync.Mutex
 	records []Record
 }
+
+// SetBeforeRemove 注册"删除旧版本目录前"的钩子（升级时停进程用，CR-090）。
+func (r *Registry) SetBeforeRemove(fn func()) { r.beforeRemove = fn }
 
 // Open 打开（或创建）一个注册表。
 //
@@ -219,6 +225,8 @@ func (r *Registry) Install(pkgs []Package) ([]Record, error) {
 		all = append(all, m)
 	}
 	for _, p := range pkgs {
+		// 校验之前就归一：M-013 的校验与后续的目录、比较都要用同一个值（CR-088）。
+		p.Manifest.Declared.Publisher = strings.ToLower(strings.TrimSpace(p.Manifest.Declared.Publisher))
 		all = append(all, p.Manifest)
 	}
 
@@ -260,6 +268,8 @@ func (r *Registry) Install(pkgs []Package) ([]Record, error) {
 
 // installOne 写一个插件的产物与记录。调用方必须持有锁。
 func (r *Registry) installOne(p Package) (Record, error) {
+	// publisher 大小写不敏感：在清单本身上归一，记录与目录才会一致（CR-088）。
+	p.Manifest.Declared.Publisher = strings.ToLower(strings.TrimSpace(p.Manifest.Declared.Publisher))
 	d := p.Manifest.Declared
 
 	hash := sha256.Sum256(p.Entry)
@@ -336,6 +346,9 @@ func (r *Registry) installOne(p Package) (Record, error) {
 	if existingID != "" {
 		for i, rec := range r.records {
 			if rec.ID == existingID {
+				if r.beforeRemove != nil {
+					r.beforeRemove()
+				}
 				if err := os.RemoveAll(filepath.Join(r.root, pluginsDir, rec.Dir)); err != nil {
 					return Record{}, fmt.Errorf("registry: 清理旧版本目录失败: %w", err)
 				}

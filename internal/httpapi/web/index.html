@@ -55,6 +55,7 @@
     font-size: 13.5px; color: #fff; background: var(--accent);
   }
   .btn.ghost { background: #4b5563; }
+.btn.primary { background: var(--accent); color: #111; font-weight: 600; }
   .btn:disabled { opacity: .5; cursor: default; }
   .hint { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
   .violation {
@@ -103,7 +104,14 @@
 </header>
 
 <main>
-  <section>
+  <nav id="tabs" style="display:flex;gap:8px;margin-bottom:12px">
+    <button class="btn ghost" data-tab="check">校验与修复</button>
+    <button class="btn ghost" data-tab="plugins">插件</button>
+    <button class="btn ghost" data-tab="build">构建</button>
+    <button class="btn ghost" data-tab="logs">事件</button>
+  </nav>
+
+  <section data-view="check">
     <div class="card">
       <h2>① 选一个案例</h2>
       <div class="cases" id="cases"></div>
@@ -120,7 +128,7 @@
     </div>
   </section>
 
-  <section>
+  <section data-view="check">
     <div class="card">
       <h2>结果概览</h2>
       <div class="kpis" id="kpis"><div class="empty">还没有结果</div></div>
@@ -140,7 +148,7 @@
       </details>
     </div>
   </section>
-  <section>
+  <section data-view="plugins">
     <div class="card">
       <h2>③ 插件（安装 / 运行状态）</h2>
       <div class="controls">
@@ -166,7 +174,7 @@
       </div>
     </div>
   </section>
-  <section>
+  <section data-view="logs">
     <div class="card">
       <h2>④ 最近事件（含能力调用）</h2>
       <div class="controls">
@@ -179,6 +187,24 @@
       <div class="hint" style="margin-top:8px">
         高亮行是 <code>capability.*</code>：宿主对插件越界操作的鉴权与审计记录。
       </div>
+    </div>
+  </section>
+  <section data-view="build">
+    <div class="card">
+      <h2>⑤ 从源码构建</h2>
+      <div class="controls">
+        <label for="buildDir">源码目录</label>
+        <input id="buildDir" placeholder="例如 .temp\\demo\\plugins\\reader" style="flex:1;min-width:320px">
+        <label style="display:flex;align-items:center;gap:6px;margin-left:10px">
+          <input type="checkbox" id="buildInstall" checked> 构建后立即安装
+        </label>
+        <div class="spacer"></div>
+        <button class="btn" id="doBuild">构建</button>
+      </div>
+      <div class="hint" style="margin-top:8px">
+        后端调用自身的 <code>truss build</code> 子命令；目录需包含 <code>plugin.json</code> 与 <code>.go</code> 文件。
+      </div>
+      <div id="buildResult" style="margin-top:12px"></div>
     </div>
   </section>
 </main>
@@ -539,7 +565,42 @@ if (token()) {
   $("token").placeholder = "令牌已由 truss 注入（可覆盖）";
 }
 
+// ── 视图切换：单页内按标签显示 ──────────────────────────────────────────────
+function showView(name) {
+  for (const s of document.querySelectorAll("[data-view]")) {
+    s.style.display = (s.dataset.view === name) ? "" : "none";
+  }
+  for (const b of document.querySelectorAll("[data-tab]")) {
+    b.classList.toggle("primary", b.dataset.tab === name);
+  }
+  location.hash = name;
+}
+
+for (const b of document.querySelectorAll("[data-tab]")) {
+  b.onclick = () => showView(b.dataset.tab);
+}
+
+$("doBuild").onclick = async () => {
+  const dir = $("buildDir").value.trim();
+  if (!dir) { status("先填源码目录"); return; }
+  status("构建中…");
+  const r = await api("/v1/build", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ dir: dir, install: $("buildInstall").checked })
+  });
+  if (r.status !== 200 || (r.data && r.data.error)) {
+    $("buildResult").innerHTML = `<pre>${escapeHtml((r.data && (r.data.detail || r.data.error)) || r.status)}</pre>`;
+    status("构建失败");
+    return;
+  }
+  $("buildResult").innerHTML = `<pre>${escapeHtml(JSON.stringify(r.data, null, 2))}</pre>`;
+  status("构建完成" + (r.data.install === "ok" ? "并已安装" : ""));
+  if (r.data.install === "ok") refreshPlugins();
+};
+
 selectCase(0);
+showView((location.hash || "#check").slice(1));
 </script>
 </body>
 </html>

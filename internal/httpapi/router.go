@@ -157,7 +157,7 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	mux.HandleFunc("GET /v1/plugins/status", handlePluginStatus(deps.status))
 
 	// 构建：演示页把源码目录交给自身的 `truss build`（需要令牌）。
-	mux.HandleFunc("POST /v1/build", handleBuild(deps.store, deps.capability.Token, deps.capability.Insecure))
+	mux.HandleFunc("POST /v1/build", handleBuild(deps.store, deps.capability.Token, deps.capability.Insecure, deps.dataDir))
 
 	// 插件清单原文：演示页点开详情用。
 	mux.HandleFunc("GET /v1/plugins/{id}/manifest", handlePluginManifest(deps.store))

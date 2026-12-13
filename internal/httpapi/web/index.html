@@ -208,18 +208,26 @@
   </section>
   <section data-view="build">
     <div class="card">
-      <h2>⑤ 从源码构建</h2>
+      <h2>⑤ 从源码构建（粘贴多文件）</h2>
       <div class="controls">
-        <label for="buildDir">源码目录</label>
-        <input id="buildDir" placeholder="例如 .temp\\demo\\plugins\\reader" style="flex:1;min-width:320px">
+        <label for="srcName">文件名</label>
+        <input id="srcName" placeholder="plugin.json 或 main.go" style="width:200px">
+        <span class="hint">一次粘贴一个文件，添加进下面的列表</span>
+      </div>
+      <textarea id="srcBody" spellcheck="false" style="width:100%;height:150px;margin-top:8px" placeholder="粘贴文件内容"></textarea>
+      <div class="controls" style="margin-top:8px">
+        <button class="btn ghost" id="addSrc">添加文件</button>
         <label style="display:flex;align-items:center;gap:6px;margin-left:10px">
           <input type="checkbox" id="buildInstall" checked> 构建后立即安装
         </label>
         <div class="spacer"></div>
         <button class="btn" id="doBuild">构建</button>
       </div>
-      <div class="hint" style="margin-top:8px">
-        后端调用自身的 <code>truss build</code> 子命令；目录需包含 <code>plugin.json</code> 与 <code>.go</code> 文件。
+      <div id="srcList" style="margin-top:10px"><div class="empty">还没有文件</div></div>
+      <div class="hint" style="margin-top:8px">产物落在 <code>&lt;data&gt;/build/&lt;插件名&gt;/</code>；也可以直接填一个已存在的源码目录。</div>
+      <div class="controls" style="margin-top:8px">
+        <label for="buildDir">源码目录</label>
+        <input id="buildDir" placeholder="可选：.temp\\demo\\plugins\\reader" style="flex:1;min-width:260px">
       </div>
       <div id="buildResult" style="margin-top:12px"></div>
     </div>
@@ -644,6 +652,60 @@ async function refreshOverview() {
 }
 
 $("refreshOverview").onclick = refreshOverview;
+
+// ── 粘贴多文件构建：一个文件一次提交，攒够再构建 ────────────────────────────
+const srcFiles = [];
+
+function renderSrc() {
+  if (!srcFiles.length) {
+    $("srcList").innerHTML = '<div class="empty">还没有文件</div>';
+    return;
+  }
+  $("srcList").innerHTML = srcFiles.map((f, i) => `<div style="display:flex;gap:10px;align-items:center;padding:2px 0">
+    <code>${escapeHtml(f.name)}</code>
+    <span class="hint">${f.content.length} 字符</span>
+    <button class="btn ghost" data-rm="${i}">移除</button>
+  </div>`).join("");
+  for (const b of document.querySelectorAll("[data-rm]")) {
+    b.onclick = () => { srcFiles.splice(+b.dataset.rm, 1); renderSrc(); };
+  }
+}
+
+$("addSrc").onclick = () => {
+  const name = $("srcName").value.trim();
+  const body = $("srcBody").value;
+  if (!name) { status("填文件名"); return; }
+  if (!body.trim()) { status("内容为空"); return; }
+  srcFiles.push({ name: name, content: body });
+  $("srcName").value = "";
+  $("srcBody").value = "";
+  renderSrc();
+  status("已添加 " + name);
+};
+
+$("doBuild").onclick = async () => {
+  const dir = $("buildDir").value.trim();
+  if (!srcFiles.length && !dir) { status("先添加文件，或填一个源码目录"); return; }
+  status("构建中…");
+  const body = srcFiles.length
+    ? { files: srcFiles, install: $("buildInstall").checked }
+    : { dir: dir, install: $("buildInstall").checked };
+  const r = await api("/v1/build", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  if (r.status !== 200 || (r.data && r.data.error)) {
+    $("buildResult").innerHTML = `<pre>${escapeHtml((r.data && (r.data.detail || r.data.error)) || r.status)}</pre>`;
+    status("构建失败");
+    return;
+  }
+  $("buildResult").innerHTML = `<pre>${escapeHtml(JSON.stringify(r.data, null, 2))}</pre>`;
+  status("构建完成" + (r.data.install === "ok" ? "，已安装" : ""));
+  if (r.data.install === "ok") { refreshPlugins(); refreshOverview(); }
+};
+
+renderSrc();
 
 selectCase(0);
 showView((location.hash || "#overview").slice(1));

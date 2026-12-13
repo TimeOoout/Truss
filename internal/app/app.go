@@ -49,7 +49,7 @@ type Config struct {
 	Version string
 
 	// DataDir 是数据根目录（注册表索引 + 插件产物）。
-	// 为空时用系统配置目录下的 truss（Linux: ~/.config/truss，Windows: %AppData%\truss）。
+	// 为空时用工作目录下的 .truss（见下方 ResolveDataDir）。
 	DataDir string
 }
 

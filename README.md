@@ -109,3 +109,14 @@ go test -tags eval -run TestAblation -v ./internal/repair
 ## License
 
 待定（计划 MIT）。
+
+## 管理员令牌
+
+安装/卸载端点需要 `X-Truss-Token`。令牌写在 `<data>/.truss/admin.token`（权限 0600），每次启动重新生成：
+
+```bash
+TOKEN=$(cat .truss/admin.token)
+curl -H "X-Truss-Token: $TOKEN" \
+     --data-binary @plugin.zip \
+     http://127.0.0.1:8792/v1/plugins/install
+```

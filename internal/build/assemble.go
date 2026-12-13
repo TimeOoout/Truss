@@ -57,7 +57,10 @@ type pluginMeta struct {
 // 不必真的编译一个 WASM。
 func Assemble(metaRaw, artifact []byte, target, toolchain string) (manifestJSON, archive []byte, err error) {
 	var meta pluginMeta
-	if err := json.Unmarshal(metaRaw, &meta); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(metaRaw))
+	// 拼错的键必须报错：静默忽略会让作者以为配置生效了（CR-068）。
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&meta); err != nil {
 		return nil, nil, fmt.Errorf("build: plugin.json 解析失败: %w", err)
 	}
 

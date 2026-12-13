@@ -226,6 +226,14 @@ func (e *Exec) Start(ctx context.Context) error {
 		cmdPath = filepath.Join(e.workDir, cmdPath)
 	}
 
+	// 纵深防御：即使校验被绕过，也不允许执行插件目录之外的东西。
+	if e.workDir != "" {
+		base := filepath.Clean(e.workDir) + string(os.PathSeparator)
+		if !strings.HasPrefix(filepath.Clean(cmdPath)+string(os.PathSeparator), base) {
+			return fmt.Errorf("runtime: 命令逃出插件目录: %q", cmdPath)
+		}
+	}
+
 	cmd := exec.Command(cmdPath, e.args...)
 	// 继承宿主环境，但滤掉框架自己的敏感变量：
 	// 插件不该看到宿主的 TRUSS_INSECURE（那会关掉它自己的 /call 鉴权，CR-053），

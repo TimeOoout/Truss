@@ -19,6 +19,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -140,6 +141,23 @@ func (d *Declared) Supported(goos, goarch string) bool {
 		}
 	}
 	return false
+}
+
+// isBareCommand 判断命令是否只是"插件目录里的一个文件名"。
+//
+// 不允许任何路径成分：安装期用 Base(command) 定位产物，运行期用 command 执行，
+// 两者只要可能不同，哈希就不再描述真正跑起来的二进制。
+func isBareCommand(cmd string) bool {
+	if cmd == "" || cmd == "." || cmd == ".." {
+		return false
+	}
+	if strings.ContainsAny(cmd, `/\`) {
+		return false
+	}
+	if filepath.IsAbs(cmd) || filepath.VolumeName(cmd) != "" {
+		return false
+	}
+	return true
 }
 
 // CacheMode 是插件的缓存使用方式。
@@ -421,8 +439,14 @@ func (m *Manifest) Validate() []Violation {
 			add("M-005", "declared.runtime.entry", "wasm 插件必须指定 wasm 入口文件")
 		}
 	case ModeExec:
-		if strings.TrimSpace(d.Runtime.Command) == "" {
+		cmd := strings.TrimSpace(d.Runtime.Command)
+		if cmd == "" {
 			add("M-005", "declared.runtime.command", "exec 插件必须指定启动命令")
+		} else if !isBareCommand(cmd) {
+			// 安装期按 Base(command) 校验产物哈希，运行期按 command 原文执行。
+			// 允许路径形态等于允许两者指向不同文件（可执行目录外程序，CR-063）。
+			add("M-005", "declared.runtime.command",
+				"runtime.command 必须是插件目录内的文件名，不能含路径分隔符、盘符或 ..")
 		}
 	}
 

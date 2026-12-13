@@ -24,6 +24,9 @@ type stack struct {
 	hostAddr string
 	logf     func(event string, fields map[string]any)
 
+	// newRuntime 可注入的运行时工厂：测试用它替换真实子进程（集成测试需要）。
+	newRuntime func(*manifest.Manifest) (runtime.Runtime, error)
+
 	sched  *scheduler.Scheduler
 	host   *capability.Host
 	ctl    map[string]string
@@ -90,6 +93,10 @@ func (s *stack) load(ctx context.Context) error {
 		pt := newToken()
 		tokens[name] = pt
 		ctl[pt] = name
+
+		if s.newRuntime != nil {
+			return s.newRuntime(m)
+		}
 
 		return runtime.NewExecFromManifest(m,
 			runtime.WithWorkDir(pluginDirs[name], dirs[name]),

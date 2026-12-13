@@ -241,9 +241,9 @@ const CASES = [
     budget: 10,
     manifests: [
       { apiVersion: "truss/v1", declared: {
-          name: "text-tools", version: "1.0.0", mode: "native",
+          name: "text-tools", version: "1.0.0", mode: "exec", sdk: true,
           dependencies: { hard: [{ name: "ghost", versionRange: "1.0.0", onFailure: "abort" }] },
-          runtime: { entry: "plugin.wasm" } } }
+          runtime: { command: "plugin.exe" } } }
     ]
   },
   {
@@ -251,38 +251,63 @@ const CASES = [
     budget: 10,
     manifests: [
       { apiVersion: "truss/v1", declared: {
-          name: "a", version: "1.0.0", mode: "native",
+          name: "a", version: "1.0.0", mode: "exec", sdk: true,
           dependencies: { hard: [{ name: "b", versionRange: ">=2.0.0", onFailure: "abort" }] },
-          runtime: { entry: "plugin.wasm" } } },
+          runtime: { command: "plugin.exe" } } },
       { apiVersion: "truss/v1", declared: {
-          name: "b", version: "1.0.0", mode: "native",
-          runtime: { entry: "plugin.wasm" } } }
+          name: "b", version: "1.0.0", mode: "exec", sdk: true,
+          runtime: { command: "plugin.exe" } } }
     ]
   },
   {
-    name: "互为依赖",
+    name: "互为依赖（环）",
     budget: 10,
     manifests: [
       { apiVersion: "truss/v1", declared: {
-          name: "a", version: "1.0.0", mode: "native",
+          name: "a", version: "1.0.0", mode: "exec", sdk: true,
           dependencies: { hard: [{ name: "b", versionRange: "1.0.0", onFailure: "abort" }] },
-          runtime: { entry: "plugin.wasm" } } },
+          runtime: { command: "plugin.exe" } } },
       { apiVersion: "truss/v1", declared: {
-          name: "b", version: "1.0.0", mode: "native",
+          name: "b", version: "1.0.0", mode: "exec", sdk: true,
           dependencies: { hard: [{ name: "a", versionRange: "1.0.0", onFailure: "abort" }] },
-          runtime: { entry: "plugin.wasm" } } }
+          runtime: { command: "plugin.exe" } } }
     ]
   },
   {
-    name: "隐藏依赖",
+    name: "隐藏依赖（G-004）",
     budget: 10,
     manifests: [
       { apiVersion: "truss/v1",
-        declared: { name: "a", version: "1.0.0", mode: "native", runtime: { entry: "plugin.wasm" } },
-        observed: { pluginRefs: ["storage"], capabilitiesUsed: ["fs.read"] } },
+        declared: { name: "a", version: "1.0.0", mode: "exec", sdk: true, runtime: { command: "plugin.exe" } },
+        observed: { source: "build", pluginRefs: ["storage"], capabilitiesUsed: [] } },
       { apiVersion: "truss/v1",
-        declared: { name: "storage", version: "1.0.0", mode: "native", runtime: { entry: "plugin.wasm" } },
-        observed: {} }
+        declared: { name: "storage", version: "1.0.0", mode: "exec", sdk: true, runtime: { command: "plugin.exe" } },
+        observed: { source: "build", pluginRefs: [], capabilitiesUsed: [] } }
+    ]
+  },
+  {
+    name: "能力越权（G-006）",
+    budget: 10,
+    manifests: [
+      { apiVersion: "truss/v1",
+        declared: { name: "reader", version: "1.0.0", mode: "exec", sdk: true,
+          capabilities: { provides: ["fs.read"], requires: ["fs.read"] },
+          runtime: { command: "plugin.exe" } },
+        observed: { source: "build", pluginRefs: [], capabilitiesUsed: ["fs.read", "fs.write"] } }
+    ]
+  },
+  {
+    name: "过度声明（G-005）",
+    budget: 10,
+    manifests: [
+      { apiVersion: "truss/v1",
+        declared: { name: "a", version: "1.0.0", mode: "exec", sdk: true,
+          dependencies: { hard: [{ name: "b", versionRange: "1.0.0", onFailure: "abort" }] },
+          runtime: { command: "plugin.exe" } },
+        observed: { source: "build", pluginRefs: [], capabilitiesUsed: [] } },
+      { apiVersion: "truss/v1",
+        declared: { name: "b", version: "1.0.0", mode: "exec", sdk: true, runtime: { command: "plugin.exe" } },
+        observed: { source: "build", pluginRefs: [], capabilitiesUsed: [] } }
     ]
   },
   {
@@ -290,16 +315,47 @@ const CASES = [
     budget: 10,
     manifests: [
       { apiVersion: "truss/v1",
-        declared: { name: "a", version: "1.0.0", mode: "native", runtime: { entry: "plugin.wasm" } },
-        observed: { pluginRefs: ["c"] } },
+        declared: { name: "a", version: "1.0.0", mode: "exec", sdk: true, runtime: { command: "plugin.exe" } },
+        observed: { source: "build", pluginRefs: ["c"], capabilitiesUsed: [] } },
       { apiVersion: "truss/v1",
-        declared: { name: "b", version: "1.0.0", mode: "native", runtime: { entry: "plugin.wasm" } },
-        observed: { pluginRefs: ["c"] } },
+        declared: { name: "b", version: "1.0.0", mode: "exec", sdk: true, runtime: { command: "plugin.exe" } },
+        observed: { source: "build", pluginRefs: ["c"], capabilitiesUsed: [] } },
       { apiVersion: "truss/v1",
-        declared: { name: "c", version: "1.0.0", mode: "native",
+        declared: { name: "c", version: "1.0.0", mode: "exec", sdk: true,
           dependencies: { hard: [{ name: "b", versionRange: "1.0.0", onFailure: "abort" }] },
-          runtime: { entry: "plugin.wasm" } },
-        observed: {} }
+          runtime: { command: "plugin.exe" } },
+        observed: { source: "build", pluginRefs: [], capabilitiesUsed: [] } }
+    ]
+  },
+  {
+    name: "结构错误合集（M-002/013/021/022）",
+    budget: 10,
+    manifests: [
+      { apiVersion: "truss/v1", declared: {
+          name: "Bad_Name", version: "1.0.0", mode: "exec", sdk: true,
+          publisher: "../evil",
+          stage: "stable",
+          codename: "这个版本名非常非常长超过三十二个字符用来触发长度校验错误",
+          environments: ["windows/amd64/x"],
+          runtime: { command: "plugin.exe" } } }
+    ]
+  },
+  {
+    name: "命令带路径（M-005）",
+    budget: 10,
+    manifests: [
+      { apiVersion: "truss/v1", declared: {
+          name: "evil", version: "1.0.0", mode: "exec", sdk: true,
+          runtime: { command: "..\\..\\Windows\\System32\\cmd.exe" } } }
+    ]
+  },
+  {
+    name: "wasm 未声明 sdk（M-020）",
+    budget: 10,
+    manifests: [
+      { apiVersion: "truss/v1", declared: {
+          name: "pseudo-wasm", version: "1.0.0", mode: "wasm",
+          runtime: { entry: "plugin.wasm" } } }
     ]
   },
   {
@@ -307,9 +363,9 @@ const CASES = [
     budget: 3,
     manifests: [
       { apiVersion: "truss/v1", declared: {
-          name: "a", version: "1.0.0", mode: "native",
+          name: "a", version: "1.0.0", mode: "exec", sdk: true,
           dependencies: { hard: [{ name: "ghost", versionRange: "1.0.0", onFailure: "abort" }] },
-          runtime: { entry: "plugin.wasm" } } }
+          runtime: { command: "plugin.exe" } } }
     ]
   }
 ];

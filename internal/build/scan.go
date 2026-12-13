@@ -5,7 +5,8 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"os"
+	"io/fs"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -27,38 +28,31 @@ var capabilityFns = map[string]string{
 // 存在的原因：`observed` 是"构建期看到的事实"，而构建期是**唯一能看到源码**的时机
 // ——安装包里只有 manifest 与产物。不在这里扫，就永远补不回来。
 //
+// 递归遍历子目录：多文件插件经常把工具拆到 tools/ 之类的地方，
+// 只扫顶层会漏掉它们（读源码的能力调用就查不出来）。
+//
 // 返回空切片表示"扫描了、没有能力调用"；返回 nil 表示"没扫描"（调用方应标 unverified）。
 func ScanCapabilities(dir string) ([]string, error) {
-	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, dir, func(fi os.FileInfo) bool {
-		return !strings.HasSuffix(fi.Name(), "_test.go")
-	}, parser.SkipObjectResolution)
+	found := map[string]bool{}
+
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			// 跳过隐藏目录（.git、.truss 等）：它们不是插件源码的一部分。
+			if path != dir && strings.HasPrefix(d.Name(), ".") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(d.Name(), ".go") || strings.HasSuffix(d.Name(), "_test.go") {
+			return nil
+		}
+		return scanFile(path, found)
+	})
 	if err != nil {
 		return nil, fmt.Errorf("build: 扫描源码失败: %w", err)
-	}
-
-	found := map[string]bool{}
-	for _, pkg := range pkgs {
-		for _, file := range pkg.Files {
-			alias := sdkAlias(file)
-			ast.Inspect(file, func(n ast.Node) bool {
-				call, ok := n.(*ast.CallExpr)
-				if !ok {
-					return true
-				}
-				sel, ok := call.Fun.(*ast.SelectorExpr)
-				if !ok {
-					return true
-				}
-				if id, ok := sel.X.(*ast.Ident); !ok || id.Name != alias {
-					return true
-				}
-				if cap, ok := capabilityFns[sel.Sel.Name]; ok {
-					found[cap] = true
-				}
-				return true
-			})
-		}
 	}
 
 	out := make([]string, 0, len(found))
@@ -67,6 +61,35 @@ func ScanCapabilities(dir string) ([]string, error) {
 	}
 	sort.Strings(out)
 	return out, nil
+}
+
+// scanFile 扫一个 .go 文件里对 SDK 能力的调用。
+func scanFile(path string, found map[string]bool) error {
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
+	if err != nil {
+		return fmt.Errorf("build: 解析 %s 失败: %w", filepath.Base(path), err)
+	}
+
+	alias := sdkAlias(file)
+	ast.Inspect(file, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		if id, ok := sel.X.(*ast.Ident); !ok || id.Name != alias {
+			return true
+		}
+		if cap, ok := capabilityFns[sel.Sel.Name]; ok {
+			found[cap] = true
+		}
+		return true
+	})
+	return nil
 }
 
 // sdkAlias 返回 SDK 在当前文件里的本地名字（未导入时给默认值）。

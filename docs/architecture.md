@@ -79,7 +79,7 @@
 ├── .data/<publisher>/<name>/      # 插件数据目录（跨版本保留）
 ├── .log/<会话>/                    # events-*.jsonl + crash-*.json
 ├── .toolchain/<version>/           # 按需下载的 Go 工具链
-└── .bundle/                        # truss build 的输出
+└── build/                          # truss build 的输出（按插件名分目录）
 ```
 
 ## 5. 核心数据结构
@@ -106,7 +106,7 @@ truss build --target=exec ./my-plugin
   5. 打包                    zip 条目带 0755（exec）/ 0644；SOURCE_DATE_EPOCH 可复现
 ```
 
-输出：`.truss/.bundle/<name>-exec.zip`（`manifest.json` + `plugin.exe`）。
+输出：`.truss/build/<name>/<name>-exec.zip`（`manifest.json` + `plugin.exe`）。
 
 ### 6.2 安装：zip → 注册表 → 激活
 

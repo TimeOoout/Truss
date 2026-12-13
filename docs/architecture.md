@@ -78,20 +78,21 @@
 ├── .plugin/<name>-<version>/      # 产物 + manifest.json
 ├── .data/<publisher>/<name>/      # 插件数据目录（跨版本保留）
 ├── .log/<会话>/                    # events-*.jsonl + crash-*.json
-└── .toolchain/<version>/           # 按需下载的 Go 工具链
+├── .toolchain/<version>/           # 按需下载的 Go 工具链
+└── .temp/                          # 构建工作区（临时，可整目录删除）
+    ├── src/<插件名>/               页面「粘贴构建」写入的源码
+    ├── .work/                      编译临时目录（go build 的工作目录）
+    └── <publisher>/<插件名>/       产物 zip + manifest
 ```
 
-### 4.1 本地工作区 `.temp`（不进仓库）
+### 4.1 两个 `.temp` 的分工
 
-```text
-.temp/
-├── plugins/<插件名>/    演示插件源码（plugin.json + *.go），可长期保留
-└── build/
-    ├── src/<插件名>/    页面「粘贴构建」写入的源码
-    └── out/<插件名>/    构建产物，安装后即可删除
-```
+| 路径 | 位置 | 内容 | 生命周期 |
+|---|---|---|---|
+| `.temp/plugins/<名>/` | **仓库**（gitignore） | 演示插件源码 | 长期 |
+| `<data>/.temp/` | **数据目录** | 粘贴源码、编译临时目录、构建产物 | 临时，可整目录删 |
 
-约定：**`.temp` 里的任何东西都不是运行期依赖**，整个目录可以随时删。
+构建产物按 **publisher/插件名** 分组，和 `.data/`、`.plugin/` 的命名习惯一致。
 
 ## 5. 核心数据结构
 
@@ -117,8 +118,8 @@ truss build --target=exec ./my-plugin
   5. 打包                    zip 条目带 0755（exec）/ 0644；SOURCE_DATE_EPOCH 可复现
 ```
 
-输出：`.temp/build/<name>-exec.zip`（`manifest.json` + `plugin.exe`）。
-构建产物是**临时的**：安装后写进 `.truss/.plugin/`，`.temp/build/` 随时可删。
+输出：`<data>/.temp/<publisher>/<name>/<name>-exec.zip`（`manifest.json` + `plugin.exe`）。
+构建产物是**临时的**：安装后写进 `.plugin/`，`<data>/.temp/` 整个目录可删。
 
 ### 6.2 安装：zip → 注册表 → 激活
 

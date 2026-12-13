@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
 )
 
 // SourceFile 是页面粘贴进来的一个源文件。
@@ -21,31 +20,28 @@ type SourceFile struct {
 //
 // 两种模式：
 //   - Dir：编译本机已存在的源码目录；
-//   - Files：把粘贴的文件落到 <data>/build/<插件名>/src/ 再编译。
+//   - Files：把粘贴的文件落到 <data>/.temp/src/<插件名>/ 再编译。
 type BuildRequest struct {
 	Dir     string       `json:"dir,omitempty"`
 	Files   []SourceFile `json:"files,omitempty"`
-	Out     string       `json:"out,omitempty"`
 	Install bool         `json:"install,omitempty"`
 }
 
 // BuildResult 是构建/安装的结果。
 type BuildResult struct {
-	Zip      string   `json:"zip,omitempty"`
-	CaseDir  string   `json:"caseDir,omitempty"`
-	Warnings []string `json:"warnings,omitempty"`
-	Install  string   `json:"install,omitempty"`
-	Error    string   `json:"error,omitempty"`
-	Detail   string   `json:"detail,omitempty"`
+	Zip     string `json:"zip,omitempty"`
+	OutDir  string `json:"outDir,omitempty"`
+	SrcDir  string `json:"srcDir,omitempty"`
+	Install string `json:"install,omitempty"`
+	Error   string `json:"error,omitempty"`
+	Detail  string `json:"detail,omitempty"`
 }
 
 // handleBuild 调用自身的 `truss build` 子命令完成编译，可选地直接安装。
 //
-// 为什么起子进程而不是复用 internal/build：CLI 已经处理了托管工具链、
-// 参数校验与输出路径，页面只需要"给我编译一下"这一个动作。
-//
-// 入口：本地演示页；需要管理员令牌。它能执行编译，所以只应在本机启用。
-func handleBuild(store PluginStore, token string, insecure bool) http.HandlerFunc {
+// 产物落在 <data>/.temp/<publisher>/<插件名>/：构建是临时的，
+// 装进 .plugin/ 之后整个 .temp 可以删。
+func handleBuild(store PluginStore, token string, insecure bool, dataDir string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !authorized(r, token, insecure) {
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
@@ -58,32 +54,49 @@ func handleBuild(store PluginStore, token string, insecure bool) http.HandlerFun
 			return
 		}
 
-		dir := req.Dir
-		caseName := ""
-		var warnings []string
+		srcDir := req.Dir
+		var name, publisher string
 
 		if len(req.Files) > 0 {
-			name, err := pluginNameFromFiles(req.Files)
+			n, p, err := identityFromFiles(req.Files)
 			if err != nil {
 				writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 				return
 			}
-			caseName = name
-			// 源码落在 .temp/build/src/<插件名>/：目录名就是插件名，
-			// 这样 CLI 产出的包名自然是 <插件名>-exec.zip。
-			dir = filepath.Join(".temp", "build", "src", caseName)
-			if err := os.RemoveAll(dir); err != nil {
+			name, publisher = n, p
+			srcDir = filepath.Join(dataDir, ".temp", "src", name)
+			if err := os.RemoveAll(srcDir); err != nil {
 				writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "清理旧源码失败: " + err.Error()})
 				return
 			}
-			if err := writeSourceFiles(dir, req.Files); err != nil {
+			if err := writeSourceFiles(srcDir, req.Files); err != nil {
 				writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 				return
 			}
+		} else if srcDir != "" {
+			name, publisher = identityFromDir(srcDir)
 		}
 
-		if dir == "" {
+		if srcDir == "" {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "缺少 dir 或 files"})
+			return
+		}
+		if name == "" {
+			name = filepath.Base(filepath.Clean(srcDir))
+		}
+		if publisher == "" {
+			publisher = "unknown"
+		}
+		// publisher 会进目录名：允许反向域名（带 /），但不允许 .. 或绝对路径。
+		if err := checkPublisherPath(publisher); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+			return
+		}
+
+		outDir := filepath.Join(dataDir, ".temp", publisher, name)
+		workDir := filepath.Join(dataDir, ".temp", ".work")
+		if err := os.MkdirAll(outDir, 0o755); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "创建输出目录失败: " + err.Error()})
 			return
 		}
 
@@ -93,20 +106,8 @@ func handleBuild(store PluginStore, token string, insecure bool) http.HandlerFun
 			return
 		}
 
-		out := req.Out
-		if out == "" {
-			if caseName != "" {
-				out = filepath.Join(".temp", "build", "out", caseName)
-			} else {
-				out = filepath.Join(".temp", "build", "out", filepath.Base(filepath.Clean(dir)))
-			}
-		}
-		if err := os.MkdirAll(out, 0o755); err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "创建输出目录失败: " + err.Error()})
-			return
-		}
-
-		cmd := exec.Command(exe, "build", "--target=exec", "--out", out, dir)
+		cmd := exec.Command(exe, "build",
+			"--target=exec", "--out", outDir, "--work", workDir, srcDir)
 		combined, err := cmd.CombinedOutput()
 		if err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]any{
@@ -116,13 +117,11 @@ func handleBuild(store PluginStore, token string, insecure bool) http.HandlerFun
 			return
 		}
 
-		caseDir := filepath.Dir(dir)
-		if caseName != "" {
-			caseDir = filepath.Join(".temp", "build", "out", caseName)
+		res := BuildResult{
+			Zip:    filepath.Join(outDir, filepath.Base(filepath.Clean(srcDir))+"-exec.zip"),
+			OutDir: outDir,
+			SrcDir: filepath.Join(filepath.Dir(srcDir), filepath.Base(filepath.Clean(srcDir))),
 		}
-		res := BuildResult{CaseDir: caseDir, Warnings: warnings}
-		// 产物名由 CLI 决定：<源码目录名>-exec.zip。
-		res.Zip = filepath.Join(out, filepath.Base(filepath.Clean(dir))+"-exec.zip")
 
 		if raw, readErr := os.ReadFile(res.Zip); readErr == nil {
 			if req.Install && store != nil {
@@ -140,26 +139,57 @@ func handleBuild(store PluginStore, token string, insecure bool) http.HandlerFun
 	}
 }
 
-// pluginNameFromFiles 从粘贴的文件里找 plugin.json，取出插件名作为目录名。
-func pluginNameFromFiles(files []SourceFile) (string, error) {
-	for _, f := range files {
-		if strings.EqualFold(filepath.Base(f.Name), "plugin.json") {
-			var meta struct {
-				Name string `json:"name"`
-			}
-			if err := json.Unmarshal([]byte(f.Content), &meta); err != nil {
-				return "", fmt.Errorf("plugin.json 不是合法 JSON: %v", err)
-			}
-			if meta.Name == "" {
-				return "", fmt.Errorf("plugin.json 缺少 name")
-			}
-			if strings.ContainsAny(meta.Name, `/\..`) {
-				return "", fmt.Errorf("插件名不能含路径字符: %q", meta.Name)
-			}
-			return meta.Name, nil
+// checkPublisherPath 允许 github.com/foo 这类反向域名，禁止路径穿越。
+func checkPublisherPath(p string) error {
+	if strings.Contains(p, "..") || strings.ContainsAny(p, `\\`) || strings.HasPrefix(p, "/") {
+		return fmt.Errorf("publisher 含非法字符: %q", p)
+	}
+	for _, seg := range strings.Split(p, "/") {
+		if seg == "" || seg == "." {
+			return fmt.Errorf("publisher 含空段: %q", p)
 		}
 	}
-	return "", fmt.Errorf("粘贴的文件里没有 plugin.json")
+	return nil
+}
+
+// identityFromFiles 从粘贴的 plugin.json 里取 name 与 publisher。
+func identityFromFiles(files []SourceFile) (string, string, error) {
+	for _, f := range files {
+		if strings.EqualFold(filepath.Base(f.Name), "plugin.json") {
+			return parseIdentity([]byte(f.Content))
+		}
+	}
+	return "", "", fmt.Errorf("粘贴的文件里没有 plugin.json")
+}
+
+// identityFromDir 从源码目录的 plugin.json 里取 name 与 publisher（取不到就留空）。
+func identityFromDir(dir string) (string, string) {
+	raw, err := os.ReadFile(filepath.Join(dir, "plugin.json"))
+	if err != nil {
+		return "", ""
+	}
+	name, publisher, parseErr := parseIdentity(raw)
+	if parseErr != nil {
+		return "", ""
+	}
+	return name, publisher
+}
+
+func parseIdentity(raw []byte) (string, string, error) {
+	var meta struct {
+		Name      string `json:"name"`
+		Publisher string `json:"publisher"`
+	}
+	if err := json.Unmarshal(raw, &meta); err != nil {
+		return "", "", fmt.Errorf("plugin.json 不是合法 JSON: %v", err)
+	}
+	if meta.Name == "" {
+		return "", "", fmt.Errorf("plugin.json 缺少 name")
+	}
+	if strings.ContainsAny(meta.Name, `/\`) || strings.Contains(meta.Name, "..") {
+		return "", "", fmt.Errorf("插件名不能含路径字符: %q", meta.Name)
+	}
+	return meta.Name, strings.ToLower(strings.TrimSpace(meta.Publisher)), nil
 }
 
 // writeSourceFiles 把粘贴内容写到 dir，只允许相对路径且禁止 .. 逃逸。
@@ -183,6 +213,3 @@ func writeSourceFiles(dir string, files []SourceFile) error {
 	}
 	return nil
 }
-
-// buildStamp 只在日志里用：给一次构建一个可读的时间戳。
-func buildStamp() string { return time.Now().Format("20060102-150405") }

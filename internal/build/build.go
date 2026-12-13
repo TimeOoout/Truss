@@ -26,6 +26,10 @@ type Options struct {
 	// Target 是 wasm 或 exec。
 	Target string
 
+	// WorkRoot 是编译临时目录的父目录；为空时用系统临时目录。
+	// 在受限环境（%TEMP% 不可写）里必须显式指定。
+	WorkRoot string
+
 	// OutDir 是插件包输出目录，默认与 Dir 同级。
 	OutDir string
 
@@ -62,7 +66,12 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 	}
 
 	// 产物先落到临时目录：编译失败时不会在用户目录里留下半个文件。
-	tmp, err := os.MkdirTemp("", "truss-build-*")
+	if opts.WorkRoot != "" {
+		if err := os.MkdirAll(opts.WorkRoot, 0o755); err != nil {
+			return Result{}, fmt.Errorf("build: 创建临时目录失败: %w", err)
+		}
+	}
+	tmp, err := os.MkdirTemp(opts.WorkRoot, "truss-build-*")
 	if err != nil {
 		return Result{}, fmt.Errorf("build: 创建临时目录失败: %w", err)
 	}

@@ -18,7 +18,9 @@ package manifest
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -364,18 +366,22 @@ func Parse(data []byte) (*Manifest, []Violation, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 
-	var m Manifest
+	var m *Manifest
 	if err := dec.Decode(&m); err != nil {
 		return nil, nil, fmt.Errorf("解析 manifest: %w", err)
+	}
+	if m == nil {
+		return nil, nil, fmt.Errorf("解析 manifest: 顶层必须是对象，不能是 null")
 	}
 
 	// 拒绝尾随内容：一个文件里塞了两份 JSON 是明显的生成错误，
 	// 而 json.Decoder 默认会静默忽略后面的部分。
-	if dec.More() {
+	// dec.More() 在顶层并不可靠（`{...}]` 能过）；用 Token 读到 EOF 才算干净（CR-084）。
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return nil, nil, fmt.Errorf("解析 manifest: 文件包含多余内容（JSON 之后还有数据）")
 	}
 
-	return &m, m.Validate(), nil
+	return m, m.Validate(), nil
 }
 
 var (

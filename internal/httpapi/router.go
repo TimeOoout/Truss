@@ -39,6 +39,14 @@ type routerDeps struct {
 
 	// status 返回插件运行状态；为 nil 时 /v1/plugins/status 返回 503。
 	status func() []PluginStatus
+
+	// logs 返回最近事件；为 nil 时 /v1/logs 返回 503。
+	logs func(int) []LogEntry
+}
+
+// WithLogs 注入日志来源。
+func WithLogs(fn func(int) []LogEntry) Option {
+	return func(d *routerDeps) { d.logs = fn }
 }
 
 // WithPluginStatus 注入运行状态来源。
@@ -136,6 +144,9 @@ func NewRouter(version string, opts ...Option) http.Handler {
 
 	// 运行状态：安装成功不代表插件起来了（CR-071）。
 	mux.HandleFunc("GET /v1/plugins/status", handlePluginStatus(deps.status))
+
+	// 最近事件：演示页用它展示能力调用审计。
+	mux.HandleFunc("GET /v1/logs", handleLogs(deps.logs))
 
 	// 安装一个插件包（zip）。body 直接是 zip 字节，不再套一层 JSON/base64：
 	// 少一层编码就少一次内存拷贝和一次出错机会。

@@ -161,6 +161,21 @@
       </div>
     </div>
   </section>
+  <section>
+    <div class="card">
+      <h2>④ 最近事件（含能力调用）</h2>
+      <div class="controls">
+        <label for="logLines">条数</label>
+        <input id="logLines" type="number" min="10" max="500" value="50">
+        <div class="spacer"></div>
+        <button class="btn ghost" id="refreshLogs">刷新日志</button>
+      </div>
+      <div id="logs" style="margin-top:10px"><div class="empty">点「刷新日志」查看</div></div>
+      <div class="hint" style="margin-top:8px">
+        高亮行是 <code>capability.*</code>：宿主对插件越界操作的鉴权与审计记录。
+      </div>
+    </div>
+  </section>
 </main>
 
 <script>
@@ -457,6 +472,36 @@ $("installPkg").onclick = async () => {
   }
   refreshPlugins();
 };
+
+async function refreshLogs() {
+  const n = parseInt($("logLines").value || "50", 10);
+  const r = await api("/v1/logs?lines=" + n);
+  if (r.status !== 200) {
+    $("logs").innerHTML = `<div class="empty">读取失败：${escapeHtml((r.data && r.data.error) || r.status)}</div>`;
+    return;
+  }
+  const evs = (r.data && r.data.events) || [];
+  if (evs.length === 0) {
+    $("logs").innerHTML = '<div class="empty">还没有事件</div>';
+    return;
+  }
+  const rows = evs.slice().reverse().map(ev => {
+    const fields = ev.fields
+      ? Object.entries(ev.fields).map(([k, v]) => k + "=" + String(v)).join("  ")
+      : "";
+    const hot = (ev.name || "").startsWith("capability.");
+    return `<tr>
+      <td style="white-space:nowrap;color:var(--muted)">${escapeHtml(ev.ts)}</td>
+      <td style="color:${hot ? "var(--accent)" : "inherit"};white-space:nowrap">${escapeHtml(ev.name)}</td>
+      <td style="font-size:12.5px">${escapeHtml(fields)}</td>
+    </tr>`;
+  }).join("");
+  $("logs").innerHTML = `<table style="width:100%;border-collapse:collapse">
+    <thead><tr><th align="left">时间</th><th align="left">事件</th><th align="left">字段</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+$("refreshLogs").onclick = refreshLogs;
 
 if (token()) $("token").value = token();
 

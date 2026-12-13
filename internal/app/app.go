@@ -138,6 +138,18 @@ func Run(ctx context.Context, cfg Config) error {
 		Log:       lg.Info,
 	}
 
+	// 最近事件：演示页读 capability.call 用（只读内存环形缓冲）。
+	logsFn := func(n int) []httpapi.LogEntry {
+		events := lg.Recent(n)
+		out := make([]httpapi.LogEntry, 0, len(events))
+		for _, ev := range events {
+			out = append(out, httpapi.LogEntry{
+				TS: ev.TS.Format("15:04:05.000"), Level: ev.Level, Name: ev.Name, Fields: ev.Fields,
+			})
+		}
+		return out
+	}
+
 	// 把调度器状态翻译成 HTTP 的稳定形状（CR-071）。
 	statusFn := func() []httpapi.PluginStatus {
 		var out []httpapi.PluginStatus
@@ -151,7 +163,8 @@ func Run(ctx context.Context, cfg Config) error {
 
 	srv := &http.Server{
 		Handler: withLogging(lg, newHandler(cfg.Version, store, capDeps,
-			httpapi.WithPluginStatus(statusFn))),
+			httpapi.WithPluginStatus(statusFn),
+			httpapi.WithLogs(logsFn))),
 
 		// 防慢速攻击（Slowloris）：客户端只发一半请求头就挂着不动，
 		// 不设超时会让连接永久占用 goroutine。

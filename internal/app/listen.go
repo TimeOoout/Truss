@@ -23,6 +23,15 @@ func lockDataDir(dir string) (func(), error) {
 	}
 
 	path := filepath.Join(dir, ".lock")
+
+	// 进程被强杀时锁会残留：先看持有者是否还活着，死了就清掉重来。
+	if b, err := os.ReadFile(path); err == nil {
+		pid, _ := strconv.Atoi(strings.TrimSpace(string(b)))
+		if pid > 0 && !processAlive(pid) {
+			_ = os.Remove(path)
+		}
+	}
+
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		if os.IsExist(err) {

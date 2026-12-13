@@ -304,6 +304,21 @@ func (s *loggedStore) setActivation(err error) {
 
 func (s *loggedStore) List() []registry.Record { return s.reg.List() }
 
+// UninstallPurge 供页面上的"同时删除数据"走这条。
+func (s *loggedStore) UninstallPurge(id string) error {
+	s.stopPlugin(id)
+	if err := s.reg.UninstallPurge(id); err != nil {
+		s.lg.Error("plugin.purge.failed", map[string]any{"id": id, "error": err.Error()})
+		return err
+	}
+	s.lg.Info("plugin.purged", map[string]any{"id": id})
+	if err := s.st.reload(context.WithoutCancel(context.Background())); err != nil {
+		s.lg.Error("plugin.deactivate.failed", map[string]any{"error": err.Error()})
+		s.setActivation(err)
+	}
+	return nil
+}
+
 // ManifestJSON 供演示页查看插件清单原文。
 func (s *loggedStore) ManifestJSON(id string) ([]byte, error) { return s.reg.ManifestJSON(id) }
 
@@ -328,17 +343,24 @@ func (s *loggedStore) InstallZip(raw []byte) ([]registry.Record, error) {
 	return recs, nil
 }
 
-func (s *loggedStore) Uninstall(id string) error {
-	// 先停插件：产物 exe 被运行中的进程占用时，删除会失败。
-	if s.st != nil {
-		for _, rec := range s.reg.List() {
-			if rec.ID == id {
-				if sched := s.st.schedNow(); sched != nil {
-					_ = sched.StopOne(context.WithoutCancel(context.Background()), manifest.NodeID(rec.Name, rec.Version))
-				}
-			}
+// stopPlugin 按安装 ID 停掉实例：产物 exe 被占用时删除会失败。
+func (s *loggedStore) stopPlugin(id string) {
+	if s.st == nil {
+		return
+	}
+	sched := s.st.schedNow()
+	if sched == nil {
+		return
+	}
+	for _, rec := range s.reg.List() {
+		if rec.ID == id {
+			_ = sched.StopOne(context.WithoutCancel(context.Background()), manifest.NodeID(rec.Name, rec.Version))
 		}
 	}
+}
+
+func (s *loggedStore) Uninstall(id string) error {
+	s.stopPlugin(id)
 
 	if err := s.reg.Uninstall(id); err != nil {
 		s.lg.Error("plugin.uninstall.failed", map[string]any{"id": id, "error": err.Error()})

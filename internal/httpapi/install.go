@@ -130,7 +130,19 @@ func handleUninstall(store PluginStore, token string, insecure bool) http.Handle
 			return
 		}
 
-		if err := store.Uninstall(id); err != nil {
+		// 显式 purge：连数据目录一起删。必须在卸载之前决定——
+		// 先 Uninstall 会让记录消失，purge 就找不到数据目录了。
+		var err error
+		if r.URL.Query().Get("purge") == "1" {
+			if ps, ok := store.(interface{ UninstallPurge(string) error }); ok {
+				err = ps.UninstallPurge(id)
+			} else {
+				err = store.Uninstall(id)
+			}
+		} else {
+			err = store.Uninstall(id)
+		}
+		if err != nil {
 			code := http.StatusInternalServerError
 			if errors.Is(err, registry.ErrNotFound) {
 				code = http.StatusNotFound

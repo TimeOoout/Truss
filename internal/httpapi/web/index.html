@@ -105,11 +105,25 @@
 
 <main>
   <nav id="tabs" style="display:flex;gap:8px;margin-bottom:12px">
+    <button class="btn ghost" data-tab="overview">概览</button>
     <button class="btn ghost" data-tab="check">校验与修复</button>
     <button class="btn ghost" data-tab="plugins">插件</button>
     <button class="btn ghost" data-tab="build">构建</button>
     <button class="btn ghost" data-tab="logs">事件</button>
   </nav>
+
+  <section data-view="overview">
+    <div class="card">
+      <h2>概览</h2>
+      <div class="kpis" id="ovKpis"><div class="empty">加载中…</div></div>
+      <div class="controls" style="margin-top:12px">
+        <button class="btn ghost" id="refreshOverview">刷新</button>
+      </div>
+      <div class="hint" style="margin-top:8px">
+        数据来自 <code>GET /v1/plugins</code>、<code>/v1/plugins/status</code>、<code>/v1/logs</code>。
+      </div>
+    </div>
+  </section>
 
   <section data-view="check">
     <div class="card">
@@ -162,6 +176,9 @@
       <div class="controls" style="margin-top:10px">
         <input id="pkg" type="file" accept=".zip">
         <button class="btn" id="installPkg">安装</button>
+        <label style="display:flex;align-items:center;gap:6px;margin-left:10px">
+          <input type="checkbox" id="purge"> 卸载时同时删除数据
+        </label>
         <span class="hint">令牌只存在当前标签页（sessionStorage），刷新即失效。</span>
       </div>
       <div id="plugins" style="margin-top:12px">
@@ -505,7 +522,8 @@ async function refreshPlugins() {
 
 async function uninstallPlugin(id) {
   if (!token()) { status("先填管理员令牌（.truss/admin.token）"); return; }
-  const r = await api("/v1/plugins/" + encodeURIComponent(id), { method: "DELETE" });
+  const r = await api("/v1/plugins/" + encodeURIComponent(id) + ($("purge").checked ? "?purge=1" : ""),
+    { method: "DELETE" });
   status(r.status === 200 ? "已卸载" : "卸载失败：" + ((r.data && r.data.error) || r.status));
   refreshPlugins();
 }
@@ -599,8 +617,37 @@ $("doBuild").onclick = async () => {
   if (r.data.install === "ok") refreshPlugins();
 };
 
+// ── 概览：把三个只读接口拼成一块"系统现在怎么样" ────────────────────────────
+async function refreshOverview() {
+  const [list, st, lg] = await Promise.all([
+    api("/v1/plugins"), api("/v1/plugins/status"), api("/v1/logs?lines=200")
+  ]);
+  const plugins = (list.data && list.data.plugins) || [];
+  const states = (st.data && st.data.plugins) || [];
+  const events = (lg.data && lg.data.events) || [];
+
+  const running = states.filter(s => s.state === "running").length;
+  const failed = states.filter(s => s.state === "failed").length;
+  const caps = events.filter(e => (e.name || "").startsWith("capability.")).length;
+
+  const card = (v, k, color) =>
+    `<div class="kpi"><div class="v" style="color:${color || "inherit"}">${escapeHtml(String(v))}</div>
+     <div class="k">${escapeHtml(k)}</div></div>`;
+
+  $("ovKpis").innerHTML =
+    card(plugins.length, "已安装插件") +
+    card(running, "运行中", "var(--accent)") +
+    card(failed, "失败", failed ? "#f87171" : "inherit") +
+    card(caps, "能力调用（近 200 条）") +
+    card($("ver").textContent, "版本") +
+    card($("dataDir").textContent, "数据目录");
+}
+
+$("refreshOverview").onclick = refreshOverview;
+
 selectCase(0);
-showView((location.hash || "#check").slice(1));
+showView((location.hash || "#overview").slice(1));
+refreshOverview();
 </script>
 </body>
 </html>

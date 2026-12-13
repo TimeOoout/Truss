@@ -129,6 +129,30 @@ type Registry struct {
 	records []Record
 }
 
+// UninstallPurge 卸载插件并删除它的数据目录（显式 purge）。
+//
+// 默认 Uninstall 保留数据：升级要复用、卸载不该顺手删用户数据。
+// 需要"清干净"时必须显式调用这条，页面上的 checkbox 对应它。
+func (r *Registry) UninstallPurge(id string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for i, rec := range r.records {
+		if rec.ID != id {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(r.root, pluginsDir, rec.Dir)); err != nil {
+			return fmt.Errorf("registry: 删除插件目录失败: %w", err)
+		}
+		if err := os.RemoveAll(r.DataDir(rec)); err != nil {
+			return fmt.Errorf("registry: 删除数据目录失败: %w", err)
+		}
+		r.records = append(r.records[:i], r.records[i+1:]...)
+		return r.saveLocked()
+	}
+	return fmt.Errorf("%w: %s", ErrNotFound, id)
+}
+
 // ManifestJSON 返回某个已安装插件的 manifest.json 原文。
 func (r *Registry) ManifestJSON(id string) ([]byte, error) {
 	r.mu.Lock()

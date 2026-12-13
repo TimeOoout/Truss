@@ -71,7 +71,7 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 	artifact := filepath.Join(tmp, artifactName(opts.Target))
 
 	// wasm 目标在上面的入口检查里已经被拒绝，这里只剩 exec 路径（CR-089）。
-	args := []string{"build", "-trimpath", "-o", artifact, "."}
+	args := []string{"build", "-trimpath", "-buildvcs=false", "-o", artifact, "."}
 
 	cmd := exec.CommandContext(ctx, goBin, args...)
 	cmd.Dir = opts.Dir

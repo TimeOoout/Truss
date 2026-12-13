@@ -22,6 +22,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"os"
+	"strconv"
 	"time"
 
 	"github.com/TimeOoout/truss/internal/manifest"
@@ -91,7 +93,7 @@ func Assemble(metaRaw, artifact []byte, target, toolchain string) (manifestJSON,
 		Observed: &manifest.Observed{
 			Source:    manifest.ObservedBuild,
 			Toolchain: toolchain,
-			BuiltAt:   time.Now().UTC().Format(time.RFC3339),
+			BuiltAt:   buildTime(),
 			Artifact:  manifest.Artifact{SHA256: hash, Size: int64(len(artifact))},
 		},
 	}
@@ -128,10 +130,15 @@ func Assemble(metaRaw, artifact []byte, target, toolchain string) (manifestJSON,
 
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
-	if err := addFile(zw, "manifest.json", manifestJSON); err != nil {
+	if err := addFile(zw, "manifest.json", manifestJSON, 0o644); err != nil {
 		return nil, nil, err
 	}
-	if err := addFile(zw, entry, artifact); err != nil {
+	// exec 产物在包里要带可执行位：解压后能否直接运行（CR-083）。
+	artifactMode := os.FileMode(0o644)
+	if target == TargetExec {
+		artifactMode = 0o755
+	}
+	if err := addFile(zw, entry, artifact, artifactMode); err != nil {
 		return nil, nil, err
 	}
 	if err := zw.Close(); err != nil {
@@ -141,8 +148,22 @@ func Assemble(metaRaw, artifact []byte, target, toolchain string) (manifestJSON,
 	return manifestJSON, buf.Bytes(), nil
 }
 
-func addFile(zw *zip.Writer, name string, data []byte) error {
-	w, err := zw.Create(name)
+// buildTime 返回写进 observed.builtAt 的时间。
+//
+// 设了 SOURCE_DATE_EPOCH 就用它：同一份源码可以产出字节相同的清单（CR-083）。
+func buildTime() string {
+	if v := os.Getenv("SOURCE_DATE_EPOCH"); v != "" {
+		if sec, err := strconv.ParseInt(v, 10, 64); err == nil {
+			return time.Unix(sec, 0).UTC().Format(time.RFC3339)
+		}
+	}
+	return time.Now().UTC().Format(time.RFC3339)
+}
+
+func addFile(zw *zip.Writer, name string, data []byte, mode os.FileMode) error {
+	h := &zip.FileHeader{Name: name, Method: zip.Deflate}
+	h.SetMode(mode)
+	w, err := zw.CreateHeader(h)
 	if err != nil {
 		return fmt.Errorf("build: 创建 %s 失败: %w", name, err)
 	}

@@ -129,6 +129,25 @@ type Registry struct {
 	records []Record
 }
 
+// ManifestJSON 返回某个已安装插件的 manifest.json 原文。
+func (r *Registry) ManifestJSON(id string) ([]byte, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for _, rec := range r.records {
+		if rec.ID != id {
+			continue
+		}
+		path := filepath.Join(r.root, pluginsDir, rec.Dir, "manifest.json")
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return nil, fmt.Errorf("registry: 读取清单失败: %w", err)
+		}
+		return raw, nil
+	}
+	return nil, fmt.Errorf("%w: %s", ErrNotFound, id)
+}
+
 // SetBeforeRemove 注册"删除旧版本目录前"的钩子（升级时停进程用，CR-090）。
 func (r *Registry) SetBeforeRemove(fn func()) { r.beforeRemove = fn }
 

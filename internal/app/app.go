@@ -164,7 +164,8 @@ func Run(ctx context.Context, cfg Config) error {
 	srv := &http.Server{
 		Handler: withLogging(lg, newHandler(cfg.Version, store, capDeps,
 			httpapi.WithPluginStatus(statusFn),
-			httpapi.WithLogs(logsFn))),
+			httpapi.WithLogs(logsFn),
+			httpapi.WithDataDir(dataDir))),
 
 		// 防慢速攻击（Slowloris）：客户端只发一半请求头就挂着不动，
 		// 不设超时会让连接永久占用 goroutine。
@@ -293,6 +294,9 @@ func (s *loggedStore) setActivation(err error) {
 }
 
 func (s *loggedStore) List() []registry.Record { return s.reg.List() }
+
+// ManifestJSON 供演示页查看插件清单原文。
+func (s *loggedStore) ManifestJSON(id string) ([]byte, error) { return s.reg.ManifestJSON(id) }
 
 func (s *loggedStore) InstallZip(raw []byte) ([]registry.Record, error) {
 	recs, err := s.reg.InstallZip(raw)

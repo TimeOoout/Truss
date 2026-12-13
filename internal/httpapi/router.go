@@ -28,6 +28,8 @@ import (
 type Option func(*routerDeps)
 
 type routerDeps struct {
+	version string
+	dataDir string
 	// plugins 返回已安装插件；为 nil 时 /v1/plugins 返回空列表。
 	plugins func() []registry.Record
 
@@ -70,6 +72,11 @@ func WithCapability(deps CapabilityDeps) Option {
 	return func(d *routerDeps) { d.capability = deps }
 }
 
+// WithDataDir 注入数据目录，用于演示页显示"东西存哪"。
+func WithDataDir(dir string) Option {
+	return func(d *routerDeps) { d.dataDir = dir }
+}
+
 // WithStore 注入完整的安装存储（列表 + 安装 + 卸载）。
 func WithStore(store PluginStore) Option {
 	return func(d *routerDeps) {
@@ -99,7 +106,7 @@ type pluginEntry struct {
 // 返回 http.Handler 而不是具体类型，是为了让调用方（app）不依赖实现细节，
 // 将来换实现也不用改上层。
 func NewRouter(version string, opts ...Option) http.Handler {
-	deps := routerDeps{}
+	deps := routerDeps{version: version}
 	for _, opt := range opts {
 		opt(&deps)
 	}
@@ -107,7 +114,11 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	mux := http.NewServeMux()
 
 	// 演示页：浏览器打开根路径即可操作，无需任何前端构建。
-	mux.HandleFunc("GET /{$}", handleIndex(deps.capability.Token))
+	mux.HandleFunc("GET /{$}", handleIndex(pageInfo{
+		Token:   deps.capability.Token,
+		Version: deps.version,
+		DataDir: deps.dataDir,
+	}))
 
 	// 健康检查：给托盘、外部探活和运维用。
 	// 不挂 /v1 前缀，因为它描述的是进程本身，不是业务资源。
@@ -144,6 +155,9 @@ func NewRouter(version string, opts ...Option) http.Handler {
 
 	// 运行状态：安装成功不代表插件起来了（CR-071）。
 	mux.HandleFunc("GET /v1/plugins/status", handlePluginStatus(deps.status))
+
+	// 插件清单原文：演示页点开详情用。
+	mux.HandleFunc("GET /v1/plugins/{id}/manifest", handlePluginManifest(deps.store))
 
 	// 最近事件：演示页用它展示能力调用审计。
 	mux.HandleFunc("GET /v1/logs", handleLogs(deps.logs))

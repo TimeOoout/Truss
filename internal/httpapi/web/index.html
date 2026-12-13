@@ -96,6 +96,10 @@
   <h1>Truss</h1>
   <span class="sub">TrussGate 校验与修复演示</span>
   <span id="status"></span>
+  <span class="sub" style="margin-left:16px;color:var(--muted);font-size:12.5px">
+    <span id="ver">__TRUSS_VERSION__</span>
+    · 数据目录 <code id="dataDir">__TRUSS_DATA_DIR__</code>
+  </span>
 </header>
 
 <main>
@@ -155,6 +159,7 @@
       <div id="plugins" style="margin-top:12px">
         <div class="empty">点「刷新列表」加载已安装插件</div>
       </div>
+      <div id="detail" style="margin-top:12px"></div>
       <div class="hint" style="margin-top:10px">
         安装走 <code>POST /v1/plugins/install</code>，卸载走 <code>DELETE /v1/plugins/{id}</code>；
         两处都需要 <code>X-Truss-Token</code>。
@@ -430,7 +435,10 @@ function renderPlugins(records, states) {
       <td>${escapeHtml(rec.version)}</td>
       <td>${escapeHtml(rec.publisher || "—")}</td>
       <td style="color:${color}">${escapeHtml(state)}</td>
-      <td><button class="btn ghost" data-uninstall="${escapeHtml(rec.id)}">卸载</button></td>
+      <td style="white-space:nowrap">
+        <button class="btn ghost" data-detail="${escapeHtml(rec.id)}">详情</button>
+        <button class="btn ghost" data-uninstall="${escapeHtml(rec.id)}">卸载</button>
+      </td>
     </tr>`;
   }).join("");
   $("plugins").innerHTML = `<table style="width:100%;border-collapse:collapse">
@@ -439,6 +447,24 @@ function renderPlugins(records, states) {
   for (const b of document.querySelectorAll("[data-uninstall]")) {
     b.onclick = () => uninstallPlugin(b.dataset.uninstall);
   }
+  for (const b of document.querySelectorAll("[data-detail]")) {
+    b.onclick = () => showManifest(b.dataset.detail);
+  }
+}
+
+// showManifest 展示"装进来的到底是什么"：清单原文 + observed 证据。
+async function showManifest(id) {
+  const r = await api("/v1/plugins/" + encodeURIComponent(id) + "/manifest");
+  if (r.status !== 200) {
+    $("detail").innerHTML = `<div class="empty">读取清单失败：${escapeHtml((r.data && r.data.error) || r.status)}</div>`;
+    return;
+  }
+  const text = typeof r.data === "string" ? r.data : JSON.stringify(r.data, null, 2);
+  $("detail").innerHTML = `<div class="card">
+    <h2>清单原文（${escapeHtml(id)}）</h2>
+    <pre style="max-height:360px;overflow:auto">${escapeHtml(text)}</pre>
+  </div>`;
+  status("已加载清单");
 }
 
 async function refreshPlugins() {

@@ -81,7 +81,13 @@ func parsePackage(raw []byte) (Package, error) {
 
 	m, _, err := manifest.Parse(manifestRaw)
 	if err != nil {
-		return Package{}, fmt.Errorf("%w: 清单解析失败: %v", ErrBadPackage, err)
+		// 解析失败也是一类"可自修"的问题：带上规则 ID 与结构化诊断（CR-064）。
+		return Package{}, &RejectedError{Violations: []manifest.Violation{{
+			RuleID:   manifest.RuleParse,
+			Severity: manifest.SeverityError,
+			Path:     "manifest.json",
+			Message:  err.Error(),
+		}}}
 	}
 
 	entryName, err := entryPath(m)

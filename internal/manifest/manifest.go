@@ -384,6 +384,12 @@ func Parse(data []byte) (*Manifest, []Violation, error) {
 	return m, m.Validate(), nil
 }
 
+// RuleParse 表示清单无法解析（JSON 语法错误、未知字段、顶层不是对象）。
+//
+// 它不属于 M-001~M-022 的字段校验：那些规则的前提是"已经解析出一个对象"。
+// 单独编号是为了让调用方拿到可行动的规则 ID，而不是一句自由文本（CR-064）。
+const RuleParse = "M-000"
+
 var (
 	// namePattern 限制插件名：小写字母、数字、连字符。
 	namePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)

@@ -32,8 +32,7 @@ import (
 )
 
 const (
-	indexFile    = "index.json"
-	indexVersion = 1
+	indexFile = "index.json"
 
 	// pluginsDir 存放插件产物；dataDir 存放每个插件的数据。
 	// 两者分开：升级换版本会换产物目录，但数据必须跟着插件走。
@@ -113,8 +112,12 @@ type Package struct {
 }
 
 // index 是落盘的索引文件。
+//
+// Version 写的是**写入它的 truss 版本**（如 v1.0.9-rc），不是索引格式号。
+// 之前这里是个整数（schema 版本）；v2 之前不做数据迁移，所以直接改成当前版本，
+// 这样打开文件就知道"这个数据目录是哪个 truss 建的"。
 type index struct {
-	Version int      `json:"version"`
+	Version string   `json:"version"`
 	Records []Record `json:"records"`
 }
 
@@ -122,12 +125,18 @@ type index struct {
 type Registry struct {
 	root string
 
+	// version 是当前 truss 版本，写索引时落盘（由 app 从 main.version 传下来）。
+	version string
+
 	// beforeRemove 在删除旧版本目录前调用（升级时用来停掉占用文件的进程）。
 	beforeRemove func()
 
 	mu      sync.Mutex
 	records []Record
 }
+
+// SetVersion 设置写入索引的 truss 版本（由 app 在启动时传入）。
+func (r *Registry) SetVersion(v string) { r.version = v }
 
 // UninstallPurge 卸载插件并删除它的数据目录（显式 purge）。
 //
@@ -197,14 +206,22 @@ func Open(root string) (*Registry, error) {
 		return nil, fmt.Errorf("registry: 读取索引失败: %w", err)
 	}
 
-	var idx index
-	if err := json.Unmarshal(raw, &idx); err != nil {
+	// 用 RawMessage 读 version：旧文件里它是数字（schema 版本），新文件里是字符串。
+	// 不迁移、也不报错——读到什么就是什么，下次写入时自然变成当前版本。
+	var rawIdx struct {
+		Version json.RawMessage `json:"version"`
+		Records []Record        `json:"records"`
+	}
+	if err := json.Unmarshal(raw, &rawIdx); err != nil {
 		return nil, fmt.Errorf("registry: 索引损坏: %w", err)
 	}
-	if idx.Version != indexVersion {
-		return nil, fmt.Errorf("registry: 索引版本 %d 不受支持（期望 %d）", idx.Version, indexVersion)
+	if len(rawIdx.Version) > 0 && rawIdx.Version[0] == '"' {
+		var v string
+		if json.Unmarshal(rawIdx.Version, &v) == nil {
+			r.version = v
+		}
 	}
-	r.records = idx.Records
+	r.records = rawIdx.Records
 	return r, nil
 }
 
@@ -442,7 +459,11 @@ func (r *Registry) Uninstall(id string) error {
 // 直接覆盖写有风险：写到一半崩溃会留下半个 JSON，下次启动就读不出注册表了。
 // 调用方必须持有锁。
 func (r *Registry) saveLocked() error {
-	idx := index{Version: indexVersion, Records: r.records}
+	ver := r.version
+	if ver == "" {
+		ver = "dev"
+	}
+	idx := index{Version: ver, Records: r.records}
 	raw, err := json.MarshalIndent(idx, "", "  ")
 	if err != nil {
 		return fmt.Errorf("registry: 序列化索引失败: %w", err)

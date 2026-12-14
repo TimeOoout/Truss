@@ -90,6 +90,8 @@ func Run(ctx context.Context, cfg Config) error {
 	if err != nil {
 		return fmt.Errorf("打开注册表失败: %w", err)
 	}
+	// 写索引时用的版本：从 main.version（-ldflags）经 Config 传到这。
+	reg.SetVersion(cfg.Version)
 	slog.Info("registry opened", "root", dataDir, "installed", len(reg.List()))
 
 	// 日志按启动时间分组；每条事件即写即刷（见 internal/logging 的说明）。

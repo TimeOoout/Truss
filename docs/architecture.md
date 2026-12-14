@@ -73,7 +73,7 @@
 
 ```text
 <data>/                         # 数据目录：默认 ./.truss，可用 -data 改
-├── index.json                     # 安装记录（原子写）
+├── index.json                     # 安装记录（原子写；version 字段写当前 truss 版本）
 ├── admin.token                    # 安装/卸载令牌（0600，每次启动重新生成）
 ├── .plugin/<name>-<version>/      # 产物 + manifest.json
 ├── .data/<publisher>/<name>/      # 插件数据目录（跨版本保留）

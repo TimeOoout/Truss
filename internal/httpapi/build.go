@@ -20,7 +20,7 @@ type SourceFile struct {
 //
 // 两种模式：
 //   - Dir：编译本机已存在的源码目录；
-//   - Files：把粘贴的文件落到 <data>/.temp/src/<插件名>/ 再编译。
+//   - Files：把粘贴的文件落到 <data>/src/<插件名>/ 再编译。
 type BuildRequest struct {
 	Dir     string       `json:"dir,omitempty"`
 	Files   []SourceFile `json:"files,omitempty"`
@@ -33,8 +33,10 @@ type BuildResult struct {
 	OutDir  string `json:"outDir,omitempty"`
 	SrcDir  string `json:"srcDir,omitempty"`
 	Install string `json:"install,omitempty"`
-	Error   string `json:"error,omitempty"`
-	Detail  string `json:"detail,omitempty"`
+	// TempCleaned 表示安装成功后已删除 .temp 下的产物（源码保留在 <data>/src/）。
+	TempCleaned bool   `json:"tempCleaned,omitempty"`
+	Error       string `json:"error,omitempty"`
+	Detail      string `json:"detail,omitempty"`
 }
 
 // handleBuild 调用自身的 `truss build` 子命令完成编译，可选地直接安装。
@@ -64,7 +66,8 @@ func handleBuild(store PluginStore, token string, insecure bool, dataDir string)
 				return
 			}
 			name, publisher = n, p
-			srcDir = filepath.Join(dataDir, ".temp", "src", name)
+			// 源码留在 <data>/src/<插件名>/：体积小、可复查，不随构建清理。
+			srcDir = filepath.Join(dataDir, "src", name)
 			if err := os.RemoveAll(srcDir); err != nil {
 				writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "清理旧源码失败: " + err.Error()})
 				return
@@ -129,6 +132,11 @@ func handleBuild(store PluginStore, token string, insecure bool, dataDir string)
 					res.Install = "failed: " + instErr.Error()
 				} else {
 					res.Install = "ok"
+					// 装完就清：.temp 里全是中间产物，安装后唯一需要的是 .plugin/ 里的东西。
+					// 整个 .temp 一起删——只删 outDir 会留下空的 publisher 目录。
+					if rmErr := os.RemoveAll(filepath.Join(dataDir, ".temp")); rmErr == nil {
+						res.TempCleaned = true
+					}
 				}
 			}
 		} else {

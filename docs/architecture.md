@@ -77,7 +77,7 @@
 ├── admin.token                    # 安装/卸载令牌（0600，每次启动重新生成）
 ├── .plugin/<name>-<version>/      # 产物 + manifest.json
 ├── .data/<publisher>/<name>/      # 插件数据目录（跨版本保留）
-├── .log/<会话>/                    # events-*.jsonl + crash-*.json
+├── .log/<会话>/                    # events.jsonl + framework.log + meta.json + crash-*.json
 ├── .toolchain/<version>/           # 按需下载的 Go 工具链
 └── .temp/                          # 构建工作区（临时，可整目录删除）
     ├── src/<插件名>/               页面「粘贴构建」写入的源码

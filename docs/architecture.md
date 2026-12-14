@@ -80,7 +80,7 @@
 ├── .log/<会话>/                    # events.jsonl + framework.log + meta.json + crash-*.json
 ├── .toolchain/<version>/           # 按需下载的 Go 工具链
 ├── src/<插件名>/                  页面「粘贴构建」写入的源码（长期保留）
-└── .temp/                         构建临时区（安装成功后整体删除）
+└── .temp/                         构建临时区（装完只删本次的产物目录，回收空父目录）
     ├── .work/                      编译临时目录（go build 的工作目录）
     └── <publisher>/<插件名>/       产物 zip + manifest
 ```
@@ -91,7 +91,7 @@
 |---|---|---|---|
 | `.temp/plugins/<名>/` | **仓库**（gitignore） | 演示插件源码 | 长期 |
 | `<data>/src/` | **数据目录** | 页面粘贴构建的源码 | 长期保留 |
-| `<data>/.temp/` | **数据目录** | 编译临时目录、构建产物 | 安装成功后整个删除 |
+| `<data>/.temp/` | **数据目录** | 编译临时目录、构建产物 | 装完删本次目录（并发安全） |
 
 构建产物按 **publisher/插件名** 分组，和 `.data/`、`.plugin/` 的命名习惯一致。
 
@@ -120,7 +120,7 @@ truss build --target=exec ./my-plugin
 ```
 
 输出：`<data>/.temp/<publisher>/<name>/<name>-exec.zip`（`manifest.json` + `plugin.exe`）。
-构建产物是**临时的**：装进 `.plugin/` 之后整个 `<data>/.temp/` 会被删掉；源码留在 `<data>/src/`。
+构建产物是**临时的**：装进 `.plugin/` 之后本次构建的产物目录会被删除并回收空父目录（不删整个 `.temp`，并发构建互不影响）；源码留在 `<data>/src/`。
 
 ### 6.2 安装：zip → 注册表 → 激活
 

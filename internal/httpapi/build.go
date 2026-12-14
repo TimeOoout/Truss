@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 // SourceFile 是页面粘贴进来的一个源文件。
@@ -39,6 +40,10 @@ type BuildResult struct {
 	Detail      string `json:"detail,omitempty"`
 }
 
+// buildMu 串行化页面构建：同一插件的 src/out 目录是固定的，
+// 两个并发构建会互相删对方的源码目录。
+var buildMu sync.Mutex
+
 // handleBuild 调用自身的 `truss build` 子命令完成编译，可选地直接安装。
 //
 // 产物落在 <data>/.temp/<publisher>/<插件名>/：构建是临时的，
@@ -49,6 +54,9 @@ func handleBuild(store PluginStore, token string, insecure bool, dataDir string)
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
 			return
 		}
+
+		buildMu.Lock()
+		defer buildMu.Unlock()
 
 		var req BuildRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -132,9 +140,10 @@ func handleBuild(store PluginStore, token string, insecure bool, dataDir string)
 					res.Install = "failed: " + instErr.Error()
 				} else {
 					res.Install = "ok"
-					// 装完就清：.temp 里全是中间产物，安装后唯一需要的是 .plugin/ 里的东西。
-					// 整个 .temp 一起删——只删 outDir 会留下空的 publisher 目录。
-					if rmErr := os.RemoveAll(filepath.Join(dataDir, ".temp")); rmErr == nil {
+					// 只删这次构建的产物目录，再回收空的父目录；
+					// 不能删整个 .temp——别的构建可能正在用。
+					if rmErr := os.RemoveAll(outDir); rmErr == nil {
+						pruneEmptyParents(outDir, filepath.Join(dataDir, ".temp"))
 						res.TempCleaned = true
 					}
 				}
@@ -158,6 +167,21 @@ func checkPublisherPath(p string) error {
 		}
 	}
 	return nil
+}
+
+// pruneEmptyParents 从 dir 向上删除空目录，直到 stop（不含）为止。
+func pruneEmptyParents(dir, stop string) {
+	stop = filepath.Clean(stop)
+	cur := filepath.Clean(filepath.Dir(dir))
+	for {
+		if cur == stop || !strings.HasPrefix(cur, stop+string(os.PathSeparator)) {
+			return
+		}
+		if err := os.Remove(cur); err != nil {
+			return // 非空，停止
+		}
+		cur = filepath.Dir(cur)
+	}
 }
 
 // identityFromFiles 从粘贴的 plugin.json 里取 name 与 publisher。

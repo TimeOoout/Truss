@@ -2,7 +2,7 @@
 //
 // 严格解码（DisallowUnknownFields）+ 数量上限：LLM 最容易拼错字段名，宽松解析会让错误以“什么都没发生”的形式呈现。
 //
-// truss: v1.0.9-rc
+// truss: v1.0.9-rc.2
 
 package httpapi
 

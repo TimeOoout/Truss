@@ -10,7 +10,7 @@
 //
 // 本文件（registry.go）：安装记录、UUID 分配、产物哈希核对与数据目录分配。
 //
-// truss: v1.0.9-rc
+// truss: v1.0.9-rc.2
 package registry
 
 import (

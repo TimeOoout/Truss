@@ -8,7 +8,7 @@
 //
 // 本文件（plan.go）：定义操作原语、代价模型与修复计划结构。
 //
-// truss: v1.0.9-rc
+// truss: v1.0.9-rc.2
 package repair
 
 import (

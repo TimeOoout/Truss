@@ -1,5 +1,12 @@
 //go:build !windows
 
+// 本文件（alive_other.go）：非 Windows 上的 PID 存活判断。
+//
+// 技术路线：signal 0 探测；只有 ESRCH 才算已死。
+// 用于锁文件残留清理（拿不到锁时先看占用者是否还活着）。
+//
+// truss: v1.0.9-rc.3
+
 package app
 
 import (

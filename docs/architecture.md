@@ -1,6 +1,6 @@
 # Truss 架构总览
 
-> 对应版本：v1.0.9-rc.2（第五轮 CR 已验收）
+> 对应版本：v1.0.9-rc.3（审计 2026-12-17 处理）
 > 本文回答四个问题：**系统由什么组成、每个包负责什么、状态存在哪、一次操作怎么流动。**
 
 ---
@@ -50,18 +50,18 @@
 | 包 | 职责 | 依赖 |
 |---|---|---|
 | `internal/manifest` | 清单结构、严格解析（`M-000`）、结构规则 `M-001~M-022`、版本解析 | 标准库 |
-| `internal/graph` | 把清单建成有向图：拓扑分层、环检测、幻影节点 | 标准库 |
+| `internal/graph` | 把清单建成有向图：拓扑分层、环检测、幻影节点 | manifest |
 | `internal/gate` | 在图上执行 `G-001~G-006` 与批次规则 `M-016`，产出结构化诊断 | graph, manifest |
 | `internal/repair` | 图编辑修复：操作原语、代价模型、贪心 + 前瞻、`Optimal` 穷举对照 | gate, graph, manifest |
 | `internal/registry` | 安装记录、UUIDv7、产物哈希、数据目录分配、zip 解析 | gate, manifest |
 | `internal/runtime` | exec 运行时：子进程启停、健康检查、`/call` 调用 | manifest |
-| `internal/scheduler` | Kahn 分层启动、同层并发、失败回滚、`StopOne` | graph, manifest, runtime |
+| `internal/scheduler` | Kahn 分层启动、同层并发、失败回滚、`StopOne` | gate, graph, manifest, runtime |
 | `internal/capability` | 能力网关：策略校验、路径约束（含 junction 拦截） | manifest |
-| `internal/logging` | 会话日志（`events-*.jsonl`）、轮转、崩溃现场 | 标准库 |
-| `internal/httpapi` | 路由与请求解码；不含业务逻辑 | gate, repair, registry, capability |
+| `internal/logging` | 会话日志（`events.jsonl`）、轮转、崩溃现场 | 标准库 |
+| `internal/httpapi` | 路由与请求解码；不含业务逻辑 | capability, gate, manifest, registry, repair |
 | `internal/build` | `truss build`：编译、AST 能力扫描、打包（可复现） | manifest |
 | `internal/toolchain` | 按需下载 Go 工具链：分块并发、内置哈希、解压 | 标准库 |
-| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建 | 以上全部 |
+| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建 | capability, httpapi, logging, manifest, registry, runtime, scheduler |
 | `sdk`（公开） | 插件作者 API：`Plugin` / `Tool` / `ReadFile` / `WriteFile` / `Startup` | 标准库 |
 
 **三条硬纪律**（违反即驳回，见 `CONVENTIONS.md`）：
@@ -74,7 +74,7 @@
 ```text
 <data>/                         # 数据目录：默认 ./.truss，可用 -data 改
 ├── index.json                     # 安装记录（原子写；version 字段写当前 truss 版本）
-├── admin.token                    # 安装/卸载令牌（0600，每次启动重新生成）
+├── admin.token                    # 管理员令牌（0600；Windows 上非 ACL 隔离，审计 B3）
 ├── .plugin/<name>-<version>/      # 产物 + manifest.json
 ├── .data/<publisher>/<name>/      # 插件数据目录（跨版本保留）
 ├── .log/<会话>/                    # events.jsonl + framework.log + meta.json + crash-*.json
@@ -197,7 +197,7 @@ repair.Repair(manifests, cfg)
 
 | 面 | 措施 | 强度 |
 |---|---|---|
-| 安装/卸载 | 管理员令牌（`admin.token`，0600）；演示页由同一进程注入，跨站页面受同源策略保护 | 强（默认拒绝） |
+| 安装/卸载 | 管理员令牌（`admin.token`，0600；Windows 上非 ACL 隔离）；演示页由同一进程注入，跨站页面受同源策略保护（B2） | 强（默认拒绝，但不构成多用户隔离） |
 | 插件 → 宿主 | 每插件独立令牌，身份由令牌解析 | 强 |
 | 宿主 → 插件 | `/call` 校验令牌 | 强 |
 | 文件访问 | 数据目录约束 + 符号链接/junction 拦截 + 16 MiB 上限 | 强（wasm 前唯一强制项） |

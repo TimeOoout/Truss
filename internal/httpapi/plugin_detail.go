@@ -1,3 +1,9 @@
+// 本文件（plugin_detail.go）：GET /v1/plugins/{id}/manifest 清单原文查询。
+//
+// 技术路线：走注册表的 ManifestJSON（落盘的规范清单），不重新解析。
+//
+// truss: v1.0.9-rc.3
+
 package httpapi
 
 import (

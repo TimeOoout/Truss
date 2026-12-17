@@ -1,3 +1,11 @@
+// 本文件（build.go）：POST /v1/build 页面构建入口。
+//
+// 技术路线：粘贴文件落到 <data>/src/<name>/ 后调用自身 truss build；
+// 产物在 <data>/.temp/<publisher>/<name>/，安装成功后只清本次构建目录。
+// 页面构建串行执行（buildMu），避免同一插件的 src/out 互相删除。
+//
+// truss: v1.0.9-rc.3
+
 package httpapi
 
 import (

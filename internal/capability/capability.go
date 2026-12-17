@@ -5,7 +5,7 @@
 //
 // 本文件（capability.go）：宿主能力网关：策略校验与数据目录内的文件操作。
 //
-// truss: v1.0.9-rc.2
+// truss: v1.0.9-rc.3
 package capability
 
 import (
@@ -168,6 +168,9 @@ func (h *Host) Write(plugin, path string, data []byte) error {
 	if err := h.checkReal(plugin, full); err != nil {
 		return err
 	}
+	// 检查与写入之间存在 TOCTOU 窗口（审计 B4）：exec 插件与宿主同用户，
+	// 无法靠标准库消除；这里只保证"检查时刻合法"，不是内核级强制。
+	// 真正的强制隔离由 wasm 运行时承担（M10）。
 	return os.WriteFile(full, data, 0o644)
 }
 

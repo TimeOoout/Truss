@@ -1,6 +1,6 @@
 # Truss 开发约定
 
-> 对应版本：v1.0.9-rc.2（最后核对 2026-12-13）
+> 对应版本：v1.0.9-rc.3（最后核对 2026-12-17）
 
 本文件是给人**和 AI** 共同遵守的工程约束。改动架构约定时先改这里，再改代码。
 进度与版本规则见 [ROADMAP.md](ROADMAP.md)；决策理由见 `.devnote/`。
@@ -17,7 +17,7 @@
 
 ```
 cmd/truss        → internal/app
-internal/app     → {httpapi, registry, scheduler, capability, logging, runtime}
+internal/app     → {httpapi, registry, scheduler, capability, logging, runtime, manifest}
 internal/httpapi → {gate, repair, manifest, registry, capability}
 internal/repair  → {gate, graph, manifest}
 internal/gate    → {graph, manifest}
@@ -26,6 +26,8 @@ internal/registry  → {gate, manifest}
 internal/runtime   → manifest
 internal/build     → manifest
 internal/capability→ manifest
+internal/logging   → 标准库
+internal/toolchain → 标准库
 sdk（公开）        → 仅标准库
 ```
 
@@ -70,6 +72,7 @@ Gate 的规则都落在对象引用图上：无环、无幻影、版本可满足
 - 对外入口（HTTP handler、插件调用）必须有超时与 panic 恢复。
 - 日志用 `log/slog`；事件一律走 `internal/logging`（每条即写即刷）。
 - **每个文件开头三段式**：本文件在包内/全局的作用 → 技术路线与原因 → `// truss: vX.Y.Z-<stage>`。
+  含 `//go:build` 的文件：build tag 放第一行，空行后接三段式头。
 
 ## 5. 测试要求
 
@@ -77,7 +80,9 @@ Gate 的规则都落在对象引用图上：无环、无幻影、版本可满足
 - 近似质量：与 `repair.Optimal`（状态空间穷举）比对，不引入外部求解器。
 - 涉及进程的测试**直接跑**（`internal/runtime` 会真的起子进程），不靠 `-short` 跳过。
 - 新增或收紧校验规则时，必须同步更新全部样本清单——否则测试会成片失败。
-- 提交前必须 `go vet ./...` 与 `go test ./...` 通过。
+- 提交前必须 `go vet ./...` 与 `go test ./...` 通过；其中 `internal/repocheck` 检查文件头 / build tag 顺序 /
+  文档版本 / README 包列表 / architecture 依赖表。
+- **测试按平台显式声明**：`runtime.GOOS` guard 或 build tag，不得依赖 Windows 语义（审计 A1）。
 
 ## 6. 提交规范
 
@@ -87,9 +92,11 @@ Gate 的规则都落在对象引用图上：无环、无幻影、版本可满足
 
 ## 7. 版本与文档
 
-- 版本规则见 ROADMAP §0.2：`alpha` / `beta.N` / `beta` / `rc` / `release`，**禁止裸版本号**。
+- 版本规则见 ROADMAP §0.2：`alpha` / `beta.N` / `beta` / `rc.N` / `release`，**禁止裸版本号**。
 - 文档头写 `> 对应版本：vX.Y.Z-<stage>`；代码头写 `// truss: vX.Y.Z-<stage>`。
 - CR 产物必须带版本：评审结果开头写评审版本，`RESULT.md` 写 `更新前 → 更新后`。
 - **CR 编号全局递增**：`CR-001` 起连续编号，跨轮次不重置、不复用；撤销的条目留空号并注明。
 - **每个 CR 条目在 `.codereview/bugs/<日期>.md` 补四段**：现象 / 触发机制 / 修复 / 状态。
 - **鉴权默认关闭即拒绝**：任何端点未配置令牌时返回 403；测试/调试必须显式开启 `Insecure`。
+- **Windows 上的 `0600` 不是 ACL 隔离**：文档不得声称"仅同一用户可读"（审计 B3）。
+- **CR 模板压缩**：每 1–2 个 minor 一轮 CR；评审 / 验收只保留结论、可执行项与台账（C1–C3）。

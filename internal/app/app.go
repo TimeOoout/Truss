@@ -12,7 +12,7 @@
 //
 // 本文件（app.go）：组装点：注册表、日志、调度器、能力网关与 HTTP 生命周期。
 //
-// truss: v1.0.9-rc.2
+// truss: v1.0.9-rc.3
 package app
 
 import (
@@ -117,7 +117,10 @@ func Run(ctx context.Context, cfg Config) error {
 	//
 	// 管理员令牌另外生成并落盘：安装/卸载端点需要它，而它没有别的下发渠道
 	// （插件拿到的是各自的能力令牌）。文件权限 0600，只在同一用户下可读。
-	token := newToken()
+	token, err := newToken()
+	if err != nil {
+		return fmt.Errorf("生成管理员令牌失败: %w", err)
+	}
 	adminTokenPath := filepath.Join(dataDir, "admin.token")
 	if err := os.WriteFile(adminTokenPath, []byte(token), 0o600); err != nil {
 		return fmt.Errorf("写管理员令牌失败: %w", err)
@@ -247,13 +250,14 @@ func newHandler(version string, store httpapi.PluginStore, caps httpapi.Capabili
 }
 
 // newToken 生成宿主令牌。
-func newToken() string {
+func newToken() (string, error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
-		// 极端情况下退回时间戳：宁可令牌可预测，也不让框架起不来。
-		return fmt.Sprintf("%d", time.Now().UnixNano())
+		// fail-closed（审计 B1）：令牌可预测等于没有鉴权，
+		// 宁可启动失败，也不发一个弱令牌出去。
+		return "", fmt.Errorf("读取系统随机源失败: %w", err)
 	}
-	return hex.EncodeToString(b)
+	return hex.EncodeToString(b), nil
 }
 
 // loadInstalled 读出全部已安装插件，并建立 名称 → 数据/产物目录 的映射。

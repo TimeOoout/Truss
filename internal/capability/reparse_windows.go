@@ -1,5 +1,12 @@
 //go:build windows
 
+// 本文件（reparse_windows.go）：Windows 重解析点（junction / symlink）属性探测。
+//
+// 技术路线：直接问 Win32 的 GetFileAttributesW，因为 junction 不是 ModeSymlink；
+// 只有宿主调用，不跨进程。
+//
+// truss: v1.0.9-rc.3
+
 package capability
 
 import (

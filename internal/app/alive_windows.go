@@ -1,5 +1,11 @@
 //go:build windows
 
+// 本文件（alive_windows.go）：Windows 上的 PID 存活判断。
+//
+// 技术路线：OpenProcess 拿得到句柄即活着；os.FindProcess 在 Windows 上总是成功，不能用。
+//
+// truss: v1.0.9-rc.3
+
 package app
 
 import "syscall"

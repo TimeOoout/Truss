@@ -1,7 +1,7 @@
-# Truss v1.0.9-rc.2 · Where_the_expedition_starts
+# Truss v1.0.9-rc.3 · Where_the_expedition_starts
 
-> 发布阶段：**rc.2（候选版）**，用于跨机验证与演示。
-> 相对 rc.1 的小改动见文末「rc.2 变更」。
+> 发布阶段：**rc.3（候选版）**，用于跨机验证与演示。
+> 相对 rc.2 的改动见文末「rc.3 变更」。
 > 不是正式版：`v1.0.9-release` 要等验证通过后再打。
 
 ## 这是什么
@@ -95,3 +95,16 @@ rc/
 - 页面构建加互斥，避免并发构建互删源码目录
 - 演示页案例更新到当前清单结构（11 个），新增结构/命令/wasm/能力越权等
 - 文档：新增文档地图，重写技术债清单
+
+## rc.3 变更（相对 rc.2）
+
+审计（`.codereview/audit-2026-12-17.md`）后的修复：
+
+- **P0**：Linux 测试的平台假设修正（A1）；11 个文件补齐三段式头、build tag 顺序规则（A2）；
+  `architecture.md` 依赖表与 README 包清单校正（A3/A4）；devnote 状态字段语义（A5）；
+  新增 `internal/repocheck` 机器门禁（A6）
+- **P1**：`newToken` 改 fail-closed（B1）；令牌/演示页边界写入 positioning（B2/B3）；TOCTOU 注释（B4）；
+  进程树终止优先级上调为高（B6，尚未修复）
+- 规划：ROADMAP 按 TWC 重排（v2 加 TWC L1 / dev-workflow 模板；v3 = TWC L2/L2.5；v4 = 原 v3）；
+  devnote 0017/0018 入库
+- 版本：`v1.0.9-rc.3`

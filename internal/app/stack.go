@@ -1,3 +1,10 @@
+// 本文件（stack.go）：运行时栈的装配与重建。
+//
+// 技术路线：安装/卸载/重载后整体重建（清单、策略、令牌、调度器），
+// 避免各组件各持一份过期状态。
+//
+// truss: v1.0.9-rc.3
+
 package app
 
 import (
@@ -90,7 +97,10 @@ func (s *stack) load(ctx context.Context) error {
 
 	factory := func(m *manifest.Manifest) (runtime.Runtime, error) {
 		name := m.Declared.Name
-		pt := newToken()
+		pt, err := newToken()
+		if err != nil {
+			return nil, fmt.Errorf("生成插件令牌失败: %w", err)
+		}
 		tokens[name] = pt
 		ctl[pt] = name
 

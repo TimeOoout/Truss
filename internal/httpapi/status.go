@@ -1,3 +1,9 @@
+// 本文件（status.go）：GET /v1/plugins/status 运行状态查询。
+//
+// 技术路线：调度器状态快照（running/failed/stopped + 层号）。
+//
+// truss: v1.0.9-rc.3
+
 package httpapi
 
 import "net/http"

@@ -1,11 +1,12 @@
 # Truss
 
-> 对应版本：v1.0.9-rc.2（最后核对 2026-12-13）
+> 对应版本：v1.0.9-rc.3（最后核对 2026-12-17）
 
 项目期望：让 LLM 生成的插件能**安全、可组合地协作**，完成单个插件做不到的事。
 
 **当前版本（v1）**是面向 LLM 生成插件的架构维护层：安装期用图算法把不可信声明修成可调度对象，
-运行期用能力网关约束插件行为。**v2 主线**是多插件异构协作运行时（工作区、项目与工作流、跨插件调用）。
+运行期用能力网关约束插件行为。**v2 主线**是多插件异构协作运行时（工作区、项目与工作流、跨插件调用），规划前端是 TWC L1（项目规格与 `project check`）；
+概率规划（TWC L2/L2.5）属于 v3。
 定位与边界见 [docs/positioning.md](docs/positioning.md)。
 
 > 开发中。**进度与里程碑见 [ROADMAP.md](ROADMAP.md)**——它是唯一事实来源，本文件不重复写状态。
@@ -93,9 +94,14 @@ internal/gate/      图规则与批次规则
 internal/repair/    代价模型、贪心 / 前瞻 / 局部搜索
 internal/runtime/   插件运行时接口与 exec 实现
 internal/scheduler/ 按拓扑分层启停插件（同层并发、失败回滚）
+internal/registry/  安装记录、哈希、zip 解析
+internal/capability/ 能力网关（策略、路径约束）
+internal/logging/   会话日志与崩溃现场
+internal/build/     编译、AST 能力扫描、打包
+internal/toolchain/ 工具链下载与解压
 ```
 
-依赖方向单向：`cmd → app → {httpapi, gate, repair, scheduler}`，`scheduler → {gate, graph, runtime}`，`gate → {graph, manifest}`，`runtime → manifest`。算法层不 import 任何网络/进程/WASM 包，所以能在毫秒级跑完测试。
+依赖方向单向（逐包依赖表见 [docs/architecture.md](docs/architecture.md) §3）：上层依赖下层，算法层不 import 任何网络/进程/WASM 包，所以能在毫秒级跑完测试。
 
 ## 开发
 
@@ -120,7 +126,8 @@ go test -tags eval -run TestAblation -v ./internal/repair
 
 ## 管理员令牌
 
-安装/卸载端点需要 `X-Truss-Token`。令牌写在 `<data>/admin.token`（默认 `./.truss/admin.token`，权限 0600），每次启动重新生成：
+安装/卸载端点需要 `X-Truss-Token`。令牌写在 `<data>/admin.token`（默认 `./.truss/admin.token`，权限 0600；
+**Windows 上 0600 不是 ACL 隔离**，见审计 B3），每次启动重新生成：
 
 ```bash
 TOKEN=$(cat .truss/admin.token)

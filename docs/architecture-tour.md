@@ -55,7 +55,7 @@ Core（工作区 / 调度 / 能力网关 / 运行时）   安装、启停、调�
 
 - 仓库自身就是自举样例：根上有 `truss.project/`（`project check` 通过）与 `truss.workspace/`（含项目 `truss → .`）；
 - `.truss/` 只装运行时状态，不再承载项目/工作区配置；
-- 能力路径支持逻辑根：`plugin:`（缺省）→ 插件私有数据，能力 `fs.*`；`workspace:` → `shared/`，能力 `workspace.read/write`；`project:` / `run:` 尚未提供。
+- 能力路径支持逻辑根：`plugin:`（缺省）→ 插件私有数据，能力 `fs.*`；`workspace:` → `shared/`，`workspace.read/write`；`project:` → 项目根，`project.read/write`；`run:` → 当前运行目录 `runs/<id>/`，`run.read/write`。
 
 ## 4. 包地图（依赖只向下）
 
@@ -133,7 +133,7 @@ truss                                      # 启动本地宿主（默认 127.0.0
 ## 8. 已知断点（最容易被问到）
 
 1. `internal/workflow` 还没被 HTTP/CLI 调用，也没有 scheduler 插件调用桥；
-2. `project:` / `run:` 逻辑根未提供；工作流运行时的 `run:` 能力边界尚未接；
+2. `project:` / `run:` 逻辑根已提供；并发多 run 的能力隔离尚未实现（当前进程级单活动运行）；
 3. 按需打开插件 = 启动依赖闭包未实现（启动时仍启动全部已安装插件，缺依赖的标 failed）；
 4. 项目 `activate` 闭包检查、TWC L2/L2.5、MCP 治理面、`round` 协议未做；
 5. exec 隔离是「约定 + 审计」，wasm 强制隔离在 M10。

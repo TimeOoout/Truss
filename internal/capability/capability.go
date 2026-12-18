@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/TimeOoout/truss/internal/manifest"
 )
@@ -31,6 +32,12 @@ const (
 	// 与 fs.* 分开授权：插件可声明只读共享区，而没有私有数据写权限。
 	WorkspaceRead  Name = "workspace.read"
 	WorkspaceWrite Name = "workspace.write"
+
+	// 项目根（project:）与单次运行根（run:）的能力。
+	ProjectRead  Name = "project.read"
+	ProjectWrite Name = "project.write"
+	RunRead      Name = "run.read"
+	RunWrite     Name = "run.write"
 )
 
 // ErrDenied 表示插件没有声明该能力。调用方据此返回结构化拒绝，而不是 500。
@@ -77,6 +84,13 @@ type Host struct {
 
 	// workspaceRoot 是 workspace: 逻辑根的物理根（工作区共享区）。空表示未配置。
 	workspaceRoot string
+
+	// projectRoot 是 project: 逻辑根的物理根（项目根，即 truss.project/ 的父目录）。
+	projectRoot string
+
+	// runRoot 是当前 run: 逻辑根的物理根（runs/<run-id>/）；由工作流运行期设置。
+	runMu   sync.RWMutex
+	runRoot string
 }
 
 // HostOption 是能力网关的可选配置。
@@ -85,6 +99,23 @@ type HostOption func(*Host)
 // WithWorkspaceRoot 设置 workspace: 逻辑根的物理根（工作区共享区目录）。
 func WithWorkspaceRoot(dir string) HostOption {
 	return func(h *Host) { h.workspaceRoot = dir }
+}
+
+// WithProjectRoot 设置 project: 逻辑根的物理根（项目根）。
+func WithProjectRoot(dir string) HostOption {
+	return func(h *Host) { h.projectRoot = dir }
+}
+
+// WithRunRoot 设置 run: 逻辑根的物理根（本次运行目录）。
+func WithRunRoot(dir string) HostOption {
+	return func(h *Host) { h.runRoot = dir }
+}
+
+// SetRunRoot 在运行期切换当前 run: 逻辑根；传空字符串表示没有活动运行。
+func (h *Host) SetRunRoot(dir string) {
+	h.runMu.Lock()
+	h.runRoot = dir
+	h.runMu.Unlock()
 }
 
 // NewHost 构造能力网关。
@@ -118,8 +149,22 @@ func capForRoot(root string, op Name) (Name, error) {
 		case Write:
 			return WorkspaceWrite, nil
 		}
+	case "project":
+		switch op {
+		case Read, Stat, List:
+			return ProjectRead, nil
+		case Write:
+			return ProjectWrite, nil
+		}
+	case "run":
+		switch op {
+		case Read, Stat, List:
+			return RunRead, nil
+		case Write:
+			return RunWrite, nil
+		}
 	}
-	return "", fmt.Errorf("capability: 逻辑根 %q 不支持操作 %q（或尚未提供）", root, op)
+	return "", fmt.Errorf("capability: 逻辑根 %q 不支持操作 %q", root, op)
 }
 
 // rootFor 返回逻辑根的物理路径。
@@ -136,8 +181,19 @@ func (h *Host) rootFor(plugin, root string) (string, error) {
 			return "", errors.New("capability: 工作区未配置，无法使用 workspace: 逻辑根")
 		}
 		return filepath.Clean(h.workspaceRoot), nil
-	case "project", "run":
-		return "", fmt.Errorf("capability: 逻辑根 %q 尚未提供（后续里程碑）", root)
+	case "project":
+		if strings.TrimSpace(h.projectRoot) == "" {
+			return "", errors.New("capability: 项目根未配置，无法使用 project: 逻辑根")
+		}
+		return filepath.Clean(h.projectRoot), nil
+	case "run":
+		h.runMu.RLock()
+		r := h.runRoot
+		h.runMu.RUnlock()
+		if strings.TrimSpace(r) == "" {
+			return "", errors.New("capability: 当前没有活动运行，无法使用 run: 逻辑根")
+		}
+		return filepath.Clean(r), nil
 	}
 	return "", fmt.Errorf("capability: 未知逻辑根 %q", root)
 }

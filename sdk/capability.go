@@ -116,17 +116,22 @@ func callHost(ctx context.Context, capability string, args map[string]any) ([]by
 	return out.Data, nil
 }
 
-// capabilityForPath 根据逻辑根前缀选择能力名：workspace:/run: 走 workspace.*，其余走 fs.*。
-func capabilityForPath(path, fsCap, workspaceCap string) string {
-	if strings.HasPrefix(path, "workspace:") || strings.HasPrefix(path, "run:") {
+// capabilityForPath 根据逻辑根前缀选择能力名：workspace:/project:/run: 各自独立，其余走 fs.*。
+func capabilityForPath(path, fsCap, workspaceCap, projectCap, runCap string) string {
+	switch {
+	case strings.HasPrefix(path, "workspace:"):
 		return workspaceCap
+	case strings.HasPrefix(path, "project:"):
+		return projectCap
+	case strings.HasPrefix(path, "run:"):
+		return runCap
 	}
 	return fsCap
 }
 
 // ReadFile 读逻辑根下的文件（缺省 plugin: 插件数据目录；workspace: 需 workspace.read）。
 func ReadFile(ctx context.Context, path string) ([]byte, error) {
-	raw, err := callHost(ctx, capabilityForPath(path, "fs.read", "workspace.read"), map[string]any{"path": path})
+	raw, err := callHost(ctx, capabilityForPath(path, "fs.read", "workspace.read", "project.read", "run.read"), map[string]any{"path": path})
 	if err != nil {
 		return nil, err
 	}
@@ -139,7 +144,7 @@ func ReadFile(ctx context.Context, path string) ([]byte, error) {
 
 // WriteFile 写逻辑根下的文件（缺省 plugin: 插件数据目录；workspace: 需 workspace.write）。
 func WriteFile(ctx context.Context, path string, data []byte) error {
-	_, err := callHost(ctx, capabilityForPath(path, "fs.write", "workspace.write"), map[string]any{
+	_, err := callHost(ctx, capabilityForPath(path, "fs.write", "workspace.write", "project.write", "run.write"), map[string]any{
 		"path": path,
 		"data": string(data),
 	})

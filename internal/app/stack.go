@@ -38,6 +38,12 @@ type stack struct {
 	// workspaceShared 是 workspace: 逻辑根的物理根（工作区共享区）；空表示未配置。
 	workspaceShared string
 
+	// projectRoot 是 project: 逻辑根的物理根（当前活跃项目根）；空表示未配置。
+	projectRoot string
+
+	// runMu 串行化项目工作流运行（当前 run: 逻辑根是进程级的一个活动运行）。
+	runMu sync.Mutex
+
 	// idleTimeout 传给 scheduler 的空闲回收阈值（0 关闭）。
 	idleTimeout time.Duration
 
@@ -154,7 +160,8 @@ func (s *stack) load(ctx context.Context) error {
 		return d, nil
 	}
 	host := capability.NewHost(capability.NewPolicy(manifests), dataRoot,
-		capability.WithWorkspaceRoot(s.workspaceShared))
+		capability.WithWorkspaceRoot(s.workspaceShared),
+		capability.WithProjectRoot(s.projectRoot))
 
 	// 新栈构建成功，才停旧栈并替换。
 	s.mu.Lock()

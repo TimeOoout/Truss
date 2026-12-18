@@ -129,7 +129,7 @@ func Run(ctx context.Context, cfg Config) error {
 	if err != nil {
 		return fmt.Errorf("读取工作区配置失败: %w", err)
 	}
-	projSpec, _ := loadActiveProject()
+	projSpec, projRoot := loadActiveProject()
 
 	// 宿主令牌：插件用 X-Truss-Token 证明自己是框架启动的那个进程。
 	//
@@ -157,6 +157,7 @@ func Run(ctx context.Context, cfg Config) error {
 	st.workspaceShared = wsShared
 	st.ws = wsSpec
 	st.proj = projSpec
+	st.projectRoot = projRoot
 	st.idleTimeout = cfg.IdleTimeout
 	if err := st.load(ctx); err != nil {
 		return err

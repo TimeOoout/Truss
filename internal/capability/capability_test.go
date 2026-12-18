@@ -142,3 +142,48 @@ func TestTraversalRejected(t *testing.T) {
 		}
 	}
 }
+
+// TestProjectAndRunLogicalRoots 验证 project:/run: 逻辑根各自的能力、物理映射与未配置/无活动运行时报错。
+func TestProjectAndRunLogicalRoots(t *testing.T) {
+	pluginRoot, projectRoot, runRoot := t.TempDir(), t.TempDir(), t.TempDir()
+	p := NewPolicy([]*manifest.Manifest{
+		testManifest("full", string(Read), string(Write), string(ProjectRead), string(ProjectWrite), string(RunRead), string(RunWrite)),
+		testManifest("plain", string(Read), string(Write)),
+	})
+	h := NewHost(p, func(string) (string, error) { return pluginRoot, nil },
+		WithProjectRoot(projectRoot), WithRunRoot(runRoot))
+
+	if err := h.Write("full", "project:a.txt", []byte("p")); err != nil {
+		t.Fatalf("project: 写失败: %v", err)
+	}
+	if _, err := h.Read("full", "project:a.txt"); err != nil {
+		t.Fatalf("project: 读失败: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(projectRoot, "a.txt")); err != nil {
+		t.Fatalf("project: 应落到项目根: %v", err)
+	}
+	h.SetRunRoot(runRoot)
+	if err := h.Write("full", "run:out.txt", []byte("r")); err != nil {
+		t.Fatalf("run: 写失败: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(runRoot, "out.txt")); err != nil {
+		t.Fatalf("run: 应落到运行目录: %v", err)
+	}
+	if _, err := h.Read("plain", "project:a.txt"); !errors.Is(err, ErrDenied) {
+		t.Fatalf("无 project.read 应 ErrDenied，实际 %v", err)
+	}
+	if _, err := h.Read("plain", "run:out.txt"); !errors.Is(err, ErrDenied) {
+		t.Fatalf("无 run.read 应 ErrDenied，实际 %v", err)
+	}
+	if _, err := h.Read("full", "project:../x"); err == nil {
+		t.Fatal("project: 逃逸应拒绝")
+	}
+	h.SetRunRoot("")
+	if _, err := h.Read("full", "run:out.txt"); err == nil {
+		t.Fatal("没有活动运行时 run: 应报错")
+	}
+	empty := NewHost(p, func(string) (string, error) { return pluginRoot, nil })
+	if err := empty.Write("full", "project:x", []byte("x")); err == nil {
+		t.Fatal("未配置项目根时 project: 应报错")
+	}
+}

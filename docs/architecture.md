@@ -108,7 +108,7 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 
 配置 schema 与离线校验已实现：`internal/project`（`project check`）、`internal/workspace`（`workspace check`）。
 运行时已实现（M20 切片）：启动时发现工作区（cwd 向上找 `truss.workspace/`）或创建与 `.truss` 同级的默认 `workspace/`、确保 `shared/` 共享区存在、`workspace:` 逻辑根（`workspace.read` / `workspace.write`）。
-`project:` / `run:` 逻辑根、`runs/<run-id>/` 运行目录、工作区 `permissions` 的运行时生效尚未实现（M20 剩余 / M21 / M30）。
+`project:` / `run:` 逻辑根已提供（`project.read/write`、`run.read/write`）；`runs/<run-id>/` 由工作流引擎创建并作为 `run:` 根；工作区 `permissions` 的运行时生效、并发多 run 隔离仍待做。
 
 自描述目录：目录里有 `truss.workspace/workspace.json` 就是工作区根，有 `truss.project/project.json` 就是项目根
 （类似 git 找 `.git`）。`.truss/` 只做运行时目录（插件、`admin.token`、插件数据、`index.json`、工具链、临时文件、日志），

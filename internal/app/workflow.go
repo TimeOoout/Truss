@@ -19,6 +19,7 @@ import (
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/project"
 	"github.com/TimeOoout/truss/internal/workflow"
+	"github.com/TimeOoout/truss/internal/workspace"
 )
 
 // stackCaller 把 workflow 的插件调用映射到已安装的调度器实例。
@@ -41,6 +42,8 @@ func (c *stackCaller) Call(ctx context.Context, plugin, tool string, input json.
 
 // runProject 执行一个项目的工作流（dir 为空时用当前目录向上找 truss.project/）。
 func (s *stack) runProject(ctx context.Context, dir string) (any, error) {
+	s.runMu.Lock()
+	defer s.runMu.Unlock()
 	start := dir
 	if start == "" {
 		cwd, err := os.Getwd()
@@ -97,9 +100,22 @@ func (s *stack) runProject(ctx context.Context, dir string) (any, error) {
 	if s.workspaceShared != "" {
 		wsRoot = filepath.Dir(s.workspaceShared)
 	}
+	runID := workspace.NewRunID()
+	runDir := ""
+	if wsRoot != "" {
+		runDir, err = workspace.NewRunDir(wsRoot, runID)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if h := s.hostNow(); h != nil {
+		h.SetRunRoot(runDir)
+		defer h.SetRunRoot("")
+	}
 	res, err := workflow.Run(ctx, dag, workflow.Options{
 		ProjectRoot:   filepath.Dir(pjDir),
 		WorkspaceRoot: wsRoot,
+		RunID:         runID,
 		Caller:        &stackCaller{st: s, ids: ids},
 		Builtins:      builtinTasks(),
 	})

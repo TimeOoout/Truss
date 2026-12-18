@@ -226,7 +226,7 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 
 设计上有意做成**最小信息量**：只看「有没有声明」，不做细粒度参数校验（那是 v2 的事）。
 
-v2.0.0-alpha 的能力名与逻辑根：`fs.read` / `fs.write` / `fs.stat` / `fs.list` 用于 `plugin:`（缺省，插件数据目录）；`workspace.read` / `workspace.write` 用于 `workspace:`（工作区共享区）。路径可带逻辑根前缀，`project:` / `run:` 尚未提供。
+v2.0.0-alpha 的能力名与逻辑根：`fs.read` / `fs.write` / `fs.stat` / `fs.list` 用于 `plugin:`（缺省，插件数据目录）；`workspace.read` / `workspace.write` 用于 `workspace:`（工作区共享区）；`project.read` / `project.write` 用于 `project:`（项目根）；`run.read` / `run.write` 用于 `run:`（当前运行目录）。路径可带逻辑根前缀。
 
 ## 6. 修复代价模型
 

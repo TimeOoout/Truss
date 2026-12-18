@@ -2,7 +2,7 @@
 //
 // 插件 bind 到 :0 再上报端口，避免宿主先占端口的竞态；调用走 localhost HTTP，便于任意语言实现与手工 curl 调试。
 //
-// truss: v1.0.9-rc.4
+// truss: v2.0.0-alpha
 
 package runtime
 
@@ -124,9 +124,10 @@ func filteredEnv(inherited []string, extra ...string) []string {
 	// 键名大小写不敏感：Windows 上 truss_insecure 与 TRUSS_INSECURE 是同一个变量，
 	// 精确匹配会漏掉小写形态（CR-076）。
 	blocked := map[string]bool{
-		"TRUSS_INSECURE":   true,
-		"TRUSS_HOST_TOKEN": true,
-		"TRUSS_HOST_ADDR":  true,
+		"TRUSS_INSECURE":      true,
+		"TRUSS_HOST_TOKEN":    true,
+		"TRUSS_HOST_ADDR":     true,
+		"TRUSS_PLUGIN_CONFIG": true,
 	}
 	out := make([]string, 0, len(inherited)+len(extra))
 	for _, kv := range inherited {

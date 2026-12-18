@@ -1,6 +1,6 @@
 # Manifest 规格（Truss Spec v1）
 
-> 对应版本：v1.0.9-beta.5（最后核对 2026-12-17）
+> 对应版本：v2.0.0-alpha（最后核对 2026-12-18）
 
 > 本文是 Manifest 的唯一权威定义。`internal/manifest` 的结构体、Gate 的校验规则、
 > SDK 的代码生成，三者都必须与本文一致；改动先从本文改起。
@@ -147,11 +147,14 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 | `M-020` | `mode=wasm` 时 `sdk` 必须为 true | 否 |
 | `M-021` | `stage` ∈ {`alpha`, `beta`, `rc`, `release`}（省略按 alpha）；`codename` ≤ 32 字符 | 否 |
 | `M-022` | `environments` 每项形如 `os` 或 `os/arch`（如 `windows`、`linux/amd64`） | 否 |
+| `M-023` | `config` 配置项名非空、`type` ∈ string/number/boolean/object/array、`default` 与 `type` 一致（M23） | 否 |
 | `M-019` | `runtime.health.type` ∈ {`http`, `call`, `tcp`, `none`}；`call` 必须指定存在的 `tool` | 否（v1 未实现自动补全） |
 
 > **「可修复」只列实现过的。** 早期版本把 M-008/M-009/M-011/M-012/M-015 标成可修复，
 > 但 `repair` 根本没有对应的操作原语——文档承诺了代码没做的事，比不承诺更糟。
 > 这些规则在 v1 一律走「诊断 + 提示重新生成」，等原语补齐后再改回「是」。
+
+**插件配置声明（M23）**：`declared.config.<name>` = `{type, description, default, required}`；`type` ∈ string/number/boolean/object/array，`default` 必须与 type 一致。宿主合并顺序为 插件默认 < 工作区 `pluginDefaults` < 项目 `plugins.<id>.config`，通过 `TRUSS_PLUGIN_CONFIG` 交付给插件（`sdk.Config()` 读取）；密钥 / 令牌不能写进项目或工作区配置。
 
 ### 4.1.1 身份字段与可信度
 
@@ -222,6 +225,8 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 把 `{调用方, 目标, 能力}` 交给鉴权表，调用方没有声明该能力就拒绝。
 
 设计上有意做成**最小信息量**：只看「有没有声明」，不做细粒度参数校验（那是 v2 的事）。
+
+v2.0.0-alpha 的能力名与逻辑根：`fs.read` / `fs.write` / `fs.stat` / `fs.list` 用于 `plugin:`（缺省，插件数据目录）；`workspace.read` / `workspace.write` 用于 `workspace:`（工作区共享区）。路径可带逻辑根前缀，`project:` / `run:` 尚未提供。
 
 ## 6. 修复代价模型
 

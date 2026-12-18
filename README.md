@@ -68,7 +68,7 @@ Core（工作区 / 调度 / 能力网关 / 运行时）
 | 工作区配置离线校验（TWC L1） | `truss workspace check [-json] [目录]`（`twc/v1`；级联检查引用项目） |
 | 浏览器演示页（内嵌，无需前端构建） | `GET /` |
 
-v1 的校验规则分三层：24 条结构与缓存规则（看单个清单，`M-*` / `C-*`）+ 1 条批次规则（`M-016`：重复清单、`null`）+ 6 条图规则（看整个依赖图：环、幻影节点、版本不满足、隐藏依赖、过度声明、能力越权）。规格见 [docs/manifest.md](docs/manifest.md)。
+v1 的校验规则分三层：25 条结构与缓存规则（看单个清单，`M-*` / `C-*`）+ 1 条批次规则（`M-016`：重复清单、`null`）+ 6 条图规则（看整个依赖图：环、幻影节点、版本不满足、隐藏依赖、过度声明、能力越权）。规格见 [docs/manifest.md](docs/manifest.md)。
 
 **严重级别按依赖强度决定**：硬依赖缺失是 `error`，软依赖缺失 + `degrade` 是 `warning`，软依赖 + `ignore` 不报错；依赖成环无论软硬都是 `error`。
 
@@ -139,6 +139,7 @@ internal/build/     编译、AST 能力扫描、打包
 internal/toolchain/ 工具链下载与解压
 internal/project/   项目规格与 workflow 契约（TWC L1 schema + project check）
 internal/workspace/ 工作区配置（TWC L1 WorkspaceSpec + workspace check）
+internal/pluginconfig/ 插件有效配置合并（默认 < 工作区 < 项目）
 ```
 
 依赖方向单向（逐包依赖表见 [docs/architecture.md](docs/architecture.md) §3）：上层依赖下层，算法层不 import 任何网络/进程/WASM 包，所以能在毫秒级跑完测试。

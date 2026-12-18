@@ -5,7 +5,7 @@
 //
 // 本文件（capability.go）：宿主能力网关：策略校验与数据目录内的文件操作。
 //
-// truss: v1.0.9-rc.3
+// truss: v2.0.0-alpha
 package capability
 
 import (
@@ -26,6 +26,11 @@ const (
 	Write Name = "fs.write"
 	Stat  Name = "fs.stat"
 	List  Name = "fs.list"
+
+	// 工作区 / 运行共享区（workspace: / run: 逻辑根）的能力。
+	// 与 fs.* 分开授权：插件可声明只读共享区，而没有私有数据写权限。
+	WorkspaceRead  Name = "workspace.read"
+	WorkspaceWrite Name = "workspace.write"
 )
 
 // ErrDenied 表示插件没有声明该能力。调用方据此返回结构化拒绝，而不是 500。
@@ -69,46 +74,118 @@ func (p *Policy) Allow(plugin string, c Name) error {
 type Host struct {
 	policy   *Policy
 	dataRoot func(plugin string) (string, error)
+
+	// workspaceRoot 是 workspace: 逻辑根的物理根（工作区共享区）。空表示未配置。
+	workspaceRoot string
+}
+
+// HostOption 是能力网关的可选配置。
+type HostOption func(*Host)
+
+// WithWorkspaceRoot 设置 workspace: 逻辑根的物理根（工作区共享区目录）。
+func WithWorkspaceRoot(dir string) HostOption {
+	return func(h *Host) { h.workspaceRoot = dir }
 }
 
 // NewHost 构造能力网关。
-func NewHost(p *Policy, dataRoot func(string) (string, error)) *Host {
-	return &Host{policy: p, dataRoot: dataRoot}
+func NewHost(p *Policy, dataRoot func(string) (string, error), opts ...HostOption) *Host {
+	h := &Host{policy: p, dataRoot: dataRoot}
+	for _, opt := range opts {
+		opt(h)
+	}
+	return h
 }
 
-// resolve 把插件给的相对路径解析到它自己的数据目录内。
-//
-// 拒绝绝对路径、`..` 与符号链接逃逸：清单里的一个字符串就能把文件写到
-// 插件目录之外，这里必须挡住。
-func (h *Host) resolve(plugin, path string) (string, error) {
-	if strings.TrimSpace(path) == "" {
+// splitRoot 拆出逻辑根前缀（plugin:/workspace:/project:/run:），缺省为 plugin:。
+func splitRoot(path string) (root, rel string) {
+	for _, name := range []string{"plugin", "workspace", "project", "run"} {
+		if strings.HasPrefix(path, name+":") {
+			return name, strings.TrimPrefix(path, name+":")
+		}
+	}
+	return "plugin", path
+}
+
+// capForRoot 返回某个逻辑根上某操作需要的能力名。
+func capForRoot(root string, op Name) (Name, error) {
+	switch root {
+	case "plugin":
+		return op, nil
+	case "workspace":
+		switch op {
+		case Read, Stat, List:
+			return WorkspaceRead, nil
+		case Write:
+			return WorkspaceWrite, nil
+		}
+	}
+	return "", fmt.Errorf("capability: 逻辑根 %q 不支持操作 %q（或尚未提供）", root, op)
+}
+
+// rootFor 返回逻辑根的物理路径。
+func (h *Host) rootFor(plugin, root string) (string, error) {
+	switch root {
+	case "plugin":
+		r, err := h.dataRoot(plugin)
+		if err != nil {
+			return "", err
+		}
+		return filepath.Clean(r), nil
+	case "workspace":
+		if strings.TrimSpace(h.workspaceRoot) == "" {
+			return "", errors.New("capability: 工作区未配置，无法使用 workspace: 逻辑根")
+		}
+		return filepath.Clean(h.workspaceRoot), nil
+	case "project", "run":
+		return "", fmt.Errorf("capability: 逻辑根 %q 尚未提供（后续里程碑）", root)
+	}
+	return "", fmt.Errorf("capability: 未知逻辑根 %q", root)
+}
+
+// resolveIn 把相对路径解析到指定根内，拒绝绝对路径与 .. 逃逸。
+func resolveIn(root, rel string) (string, error) {
+	if strings.TrimSpace(rel) == "" {
 		return "", errors.New("capability: 路径不能为空")
 	}
-	if filepath.IsAbs(path) || strings.HasPrefix(path, "/") || strings.HasPrefix(path, `\`) {
-		return "", fmt.Errorf("capability: 不接受绝对路径 %q", path)
+	if filepath.IsAbs(rel) || strings.HasPrefix(rel, "/") || strings.HasPrefix(rel, `\\`) {
+		return "", fmt.Errorf("capability: 不接受绝对路径 %q", rel)
 	}
-
-	root, err := h.dataRoot(plugin)
-	if err != nil {
-		return "", err
-	}
-
-	full := filepath.Join(root, filepath.Clean(path))
-	root = filepath.Clean(root)
+	full := filepath.Join(root, filepath.Clean(rel))
 	if full != root && !strings.HasPrefix(full, root+string(os.PathSeparator)) {
-		return "", fmt.Errorf("capability: 路径越界 %q", path)
+		return "", fmt.Errorf("capability: 路径越界 %q", rel)
 	}
 	return full, nil
 }
 
-// checkAncestor 检查最近的已存在祖先目录是否仍在数据目录内。
+// prepare 按逻辑根解析路径并检查对应能力（返回物理根与完整路径）。
+func (h *Host) prepare(plugin, path string, op Name) (root, full string, err error) {
+	rootName, rel := splitRoot(path)
+	req, err := capForRoot(rootName, op)
+	if err != nil {
+		return "", "", err
+	}
+	if err := h.policy.Allow(plugin, req); err != nil {
+		return "", "", err
+	}
+	root, err = h.rootFor(plugin, rootName)
+	if err != nil {
+		return "", "", err
+	}
+	full, err = resolveIn(root, rel)
+	if err != nil {
+		return "", "", err
+	}
+	return root, full, nil
+}
+
+// checkAncestor 检查最近的已存在祖先目录是否仍在根内。
 //
 // 写入新文件时目标还不存在，EvalSymlinks 无从解析；但父目录可能是
 // junction / 符号链接，必须先解析它。
-func (h *Host) checkAncestor(plugin, dir string) error {
+func (h *Host) checkAncestor(root, dir string) error {
 	for {
 		if _, err := os.Lstat(dir); err == nil {
-			return h.checkReal(plugin, dir)
+			return h.checkReal(root, dir)
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
@@ -118,16 +195,13 @@ func (h *Host) checkAncestor(plugin, dir string) error {
 	}
 }
 
-// Read 读插件数据目录下的文件。
+// Read 读逻辑根下的文件（缺省为 plugin: 插件数据目录；workspace: 需 workspace.read）。
 func (h *Host) Read(plugin, path string) ([]byte, error) {
-	if err := h.policy.Allow(plugin, Read); err != nil {
-		return nil, err
-	}
-	full, err := h.resolve(plugin, path)
+	root, full, err := h.prepare(plugin, path, Read)
 	if err != nil {
 		return nil, err
 	}
-	if err := h.checkReal(plugin, full); err != nil {
+	if err := h.checkReal(root, full); err != nil {
 		return nil, err
 	}
 
@@ -141,20 +215,17 @@ func (h *Host) Read(plugin, path string) ([]byte, error) {
 	return os.ReadFile(full)
 }
 
-// Write 写插件数据目录下的文件。
+// Write 写逻辑根下的文件（缺省为 plugin: 插件数据目录；workspace: 需 workspace.write）。
 func (h *Host) Write(plugin, path string, data []byte) error {
-	if err := h.policy.Allow(plugin, Write); err != nil {
+	root, full, err := h.prepare(plugin, path, Write)
+	if err != nil {
 		return err
 	}
 	if len(data) > maxIOSize {
 		return fmt.Errorf("capability: 写入超过 %d 字节上限", maxIOSize)
 	}
-	full, err := h.resolve(plugin, path)
-	if err != nil {
-		return err
-	}
 	// 建目录之前先检查已存在的最近祖先：否则 MkdirAll 会顺着 junction 在外部建目录。
-	if err := h.checkAncestor(plugin, filepath.Dir(full)); err != nil {
+	if err := h.checkAncestor(root, filepath.Dir(full)); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
@@ -162,10 +233,10 @@ func (h *Host) Write(plugin, path string, data []byte) error {
 	}
 	// 目录建好之后再查一次：父目录本身可能就是链接；
 	// 目标文件若是符号链接，也要在这里被拦住（CR-055）。
-	if err := h.checkReal(plugin, filepath.Dir(full)); err != nil {
+	if err := h.checkReal(root, filepath.Dir(full)); err != nil {
 		return err
 	}
-	if err := h.checkReal(plugin, full); err != nil {
+	if err := h.checkReal(root, full); err != nil {
 		return err
 	}
 	// 检查与写入之间存在 TOCTOU 窗口（审计 B4）：exec 插件与宿主同用户，
@@ -174,14 +245,13 @@ func (h *Host) Write(plugin, path string, data []byte) error {
 	return os.WriteFile(full, data, 0o644)
 }
 
-// checkReal 解析符号链接后重新确认仍在插件数据目录内。
+// checkReal 逐段确认 full 仍在 root 内（拒绝符号链接 / junction 逃逸）。
 //
 // 只做字符串前缀检查挡不住 `data/link -> /etc`：路径本身合法，
 // 解析之后才跑出根目录。
-func (h *Host) checkReal(plugin, full string) error {
-	root, err := h.dataRoot(plugin)
-	if err != nil {
-		return err
+func (h *Host) checkReal(root, full string) error {
+	if root == "" {
+		return errors.New("capability: 根目录为空")
 	}
 	// 逐段检查：任何一级是符号链接 / junction 都拒绝。
 	//
@@ -190,7 +260,7 @@ func (h *Host) checkReal(plugin, full string) error {
 	rel, err := filepath.Rel(root, full)
 	// 只有"真的往上走"才算越界；`..hidden.txt` 这种文件名是合法的（CR-055）。
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
-		return fmt.Errorf("capability: 路径不在数据目录内: %q", full)
+		return fmt.Errorf("capability: 路径不在允许的根目录内: %q", full)
 	}
 
 	cur := root
@@ -219,31 +289,25 @@ func (h *Host) checkReal(plugin, full string) error {
 	return nil
 }
 
-// Stat 返回文件信息。
+// Stat 返回文件信息（workspace: 需 workspace.read）。
 func (h *Host) Stat(plugin, path string) (os.FileInfo, error) {
-	if err := h.policy.Allow(plugin, Stat); err != nil {
-		return nil, err
-	}
-	full, err := h.resolve(plugin, path)
+	root, full, err := h.prepare(plugin, path, Stat)
 	if err != nil {
 		return nil, err
 	}
-	if err := h.checkReal(plugin, full); err != nil {
+	if err := h.checkReal(root, full); err != nil {
 		return nil, err
 	}
 	return os.Stat(full)
 }
 
-// List 列出目录。
+// List 列出目录（workspace: 需 workspace.read）。
 func (h *Host) List(plugin, path string) ([]os.DirEntry, error) {
-	if err := h.policy.Allow(plugin, List); err != nil {
-		return nil, err
-	}
-	full, err := h.resolve(plugin, path)
+	root, full, err := h.prepare(plugin, path, List)
 	if err != nil {
 		return nil, err
 	}
-	if err := h.checkReal(plugin, full); err != nil {
+	if err := h.checkReal(root, full); err != nil {
 		return nil, err
 	}
 	return os.ReadDir(full)

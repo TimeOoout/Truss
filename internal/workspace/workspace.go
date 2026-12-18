@@ -131,9 +131,8 @@ func validate(ws *Workspace) []Violation {
 			vs = append(vs, errV("W-007", base, fmt.Sprintf("插件 id 非法: %q", id)))
 		}
 		if len(def.Config) > 0 {
-			var obj map[string]any
-			if err := json.Unmarshal(def.Config, &obj); err != nil {
-				vs = append(vs, errV("W-007", base+".config", "config 必须是 JSON 对象"))
+			if err := project.ValidatePluginConfig(def.Config); err != nil {
+				vs = append(vs, errV("W-007", base+".config", err.Error()))
 			}
 		}
 	}

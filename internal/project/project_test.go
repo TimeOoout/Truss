@@ -92,6 +92,35 @@ func TestProjectSpecRules(t *testing.T) {
 	}
 }
 
+func TestPluginConfigValidation(t *testing.T) {
+	base := `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"plugins":{"a/b":{"version":"1.0.0"%s}}}`
+	cases := []struct {
+		name string
+		cfg  string
+		rule string
+	}{
+		{"合法对象", `,"config":{"maxBytes":1024,"nested":{"mode":"fast"}}`, ""},
+		{"非对象", `,"config":[1,2]`, "P-005"},
+		{"疑似密钥", `,"config":{"apiKey":"x"}`, "P-005"},
+		{"嵌套疑似密钥", `,"config":{"nested":{"authToken":"x"}}`, "P-005"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			raw := strings.Replace(base, "%s", tc.cfg, 1)
+			_, vs := ParseProjectSpec([]byte(raw))
+			if tc.rule == "" {
+				if len(vs) != 0 {
+					t.Fatalf("合法配置不应有诊断: %v", vs)
+				}
+				return
+			}
+			if !hasRule(vs, tc.rule) {
+				t.Fatalf("应报 %s，实际: %v", tc.rule, vs)
+			}
+		})
+	}
+}
+
 func TestWorkflowDAGValidAndRules(t *testing.T) {
 	if _, vs := ParseWorkflowDAG([]byte(validDAG)); len(vs) != 0 {
 		t.Fatalf("有效 workflow 不应有诊断: %v", vs)

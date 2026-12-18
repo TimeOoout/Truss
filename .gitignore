@@ -17,6 +17,8 @@
 /.temp/
 /.truss/
 /.toolchain/
+/workspace/
+/shared/
 
 # 本地文档（含个人信息，不进仓库）
 /.doc/

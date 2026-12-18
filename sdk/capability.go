@@ -4,7 +4,7 @@
 //
 // 对外是普通函数，内部从 ctx 取宿主句柄：调用处干净，测试时可以往 ctx 里塞假宿主，不依赖全局状态。
 //
-// truss: v1.0.9-beta.3
+// truss: v2.0.0-alpha
 
 package sdk
 
@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -115,9 +116,17 @@ func callHost(ctx context.Context, capability string, args map[string]any) ([]by
 	return out.Data, nil
 }
 
-// ReadFile 读插件数据目录下的文件。
+// capabilityForPath 根据逻辑根前缀选择能力名：workspace:/run: 走 workspace.*，其余走 fs.*。
+func capabilityForPath(path, fsCap, workspaceCap string) string {
+	if strings.HasPrefix(path, "workspace:") || strings.HasPrefix(path, "run:") {
+		return workspaceCap
+	}
+	return fsCap
+}
+
+// ReadFile 读逻辑根下的文件（缺省 plugin: 插件数据目录；workspace: 需 workspace.read）。
 func ReadFile(ctx context.Context, path string) ([]byte, error) {
-	raw, err := callHost(ctx, "fs.read", map[string]any{"path": path})
+	raw, err := callHost(ctx, capabilityForPath(path, "fs.read", "workspace.read"), map[string]any{"path": path})
 	if err != nil {
 		return nil, err
 	}
@@ -128,9 +137,9 @@ func ReadFile(ctx context.Context, path string) ([]byte, error) {
 	return []byte(s), nil
 }
 
-// WriteFile 写插件数据目录下的文件。
+// WriteFile 写逻辑根下的文件（缺省 plugin: 插件数据目录；workspace: 需 workspace.write）。
 func WriteFile(ctx context.Context, path string, data []byte) error {
-	_, err := callHost(ctx, "fs.write", map[string]any{
+	_, err := callHost(ctx, capabilityForPath(path, "fs.write", "workspace.write"), map[string]any{
 		"path": path,
 		"data": string(data),
 	})

@@ -68,7 +68,8 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 | `internal/toolchain` | 按需下载 Go 工具链：分块并发、内置哈希、解压 | 标准库 |
 | `internal/project` | TWC L1：项目规格 / workflow 契约（`twc/v1`）与离线 `project check` | 标准库 |
 | `internal/workspace` | TWC L1：工作区配置（`truss.workspace/workspace.json`）与离线 `workspace check`（引用项目时复用 project 检查） | project |
-| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建 | capability, httpapi, logging, manifest, registry, runtime, scheduler |
+| `internal/pluginconfig` | 合并插件有效配置：插件默认 < 工作区 pluginDefaults < 项目 `plugins.<id>.config` | manifest, project, workspace |
+| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、工作区发现与共享区、插件配置 | capability, httpapi, logging, manifest, pluginconfig, project, registry, runtime, scheduler, workspace |
 | `sdk`（公开） | 插件作者 API：`Plugin` / `Tool` / `ReadFile` / `WriteFile` / `Startup` | 标准库 |
 
 **三条硬纪律**（违反即驳回，见 `CONVENTIONS.md`）：
@@ -102,10 +103,11 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 
 构建产物按 **publisher/插件名** 分组，和 `.data/`、`.plugin/` 的命名习惯一致。
 
-### 4.2 项目与工作区（v2：TWC L1 配置已落地，运行时未实现）
+### 4.2 项目与工作区（v2：TWC L1 配置 + M20 运行时切片已落地）
 
 配置 schema 与离线校验已实现：`internal/project`（`project check`）、`internal/workspace`（`workspace check`）。
-以下目录布局中的运行时机制（默认工作区创建、共享区、逻辑根权限）尚未实现。
+运行时已实现（M20 切片）：启动时发现工作区（cwd 向上找 `truss.workspace/`）或创建与 `.truss` 同级的默认 `workspace/`、确保 `shared/` 共享区存在、`workspace:` 逻辑根（`workspace.read` / `workspace.write`）。
+`project:` / `run:` 逻辑根、`runs/<run-id>/` 运行目录、工作区 `permissions` 的运行时生效尚未实现（M20 剩余 / M21 / M30）。
 
 自描述目录：目录里有 `truss.workspace/workspace.json` 就是工作区根，有 `truss.project/project.json` 就是项目根
 （类似 git 找 `.git`）。`.truss/` 只做运行时目录（插件、`admin.token`、插件数据、`index.json`、工具链、临时文件、日志），
@@ -206,7 +208,7 @@ DELETE /v1/plugins/{id}
 | 组 | 范围 | 例子 |
 |---|---|---|
 | `M-000` | 解析失败（不可自动修复） | 未知字段、顶层 null、尾随内容 |
-| `M-001~M-022` | 单个清单的结构 | 名字/版本/依赖范围/能力声明/健康检查/发布阶段/环境标签 |
+| `M-001~M-023` | 单个清单的结构 | 名字/版本/依赖范围/能力声明/健康检查/发布阶段/环境标签/配置声明 |
 | `C-001~C-003` | 缓存参数 | 上限、模式、键 |
 | `G-001~G-006` | 整张依赖图 | 环、幻影节点、版本不满足、隐藏依赖、过度声明、能力越权 |
 | `M-016` | 批次 | 重复清单、`null` 清单 |
@@ -234,7 +236,7 @@ repair.Repair(manifests, cfg)
 | 安装/卸载 | 管理员令牌（`admin.token`，0600；Windows 上非 ACL 隔离）；演示页由同一进程注入，跨站页面受同源策略保护（B2） | 强（默认拒绝，但不构成多用户隔离） |
 | 插件 → 宿主 | 每插件独立令牌，身份由令牌解析 | 强 |
 | 宿主 → 插件 | `/call` 校验令牌 | 强 |
-| 文件访问 | 数据目录约束 + 符号链接/junction 拦截 + 16 MiB 上限 | 强（wasm 前唯一强制项） |
+| 文件访问 | 逻辑根约束（`plugin:` → 插件数据目录，`fs.*`；`workspace:` → 工作区共享区，`workspace.*`）+ 符号链接/junction 拦截 + 16 MiB 上限 | 强（wasm 前唯一强制项） |
 | 插件行为 | 事后审计（`capability.call`） | 弱（exec 无法阻断，见 `.devnote/0009`） |
 
 ## 10. 版本与文档约定

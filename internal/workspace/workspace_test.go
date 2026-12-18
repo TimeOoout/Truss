@@ -81,6 +81,7 @@ func TestParseValidAndRules(t *testing.T) {
 		{"相对路径逃逸", `{"schemaVersion":"twc/v1","name":"w","description":"d","projects":[{"id":"a","path":"../escape"}]}`, "W-004"},
 		{"空路径", `{"schemaVersion":"twc/v1","name":"w","description":"d","projects":[{"id":"a","path":""}]}`, "W-004"},
 		{"pluginDefaults config 非对象", `{"schemaVersion":"twc/v1","name":"w","description":"d","pluginDefaults":{"a/b":{"config":"x"}}}`, "W-007"},
+		{"pluginDefaults 含疑似密钥", `{"schemaVersion":"twc/v1","name":"w","description":"d","pluginDefaults":{"a/b":{"config":{"apiKey":"x"}}}}`, "W-007"},
 		{"permissions 含空串", `{"schemaVersion":"twc/v1","name":"w","description":"d","permissions":[""]}`, "W-008"},
 		{"未知字段", `{"schemaVersion":"twc/v1","name":"w","description":"d","extra":1}`, "W-000"},
 		{"顶层 null", `null`, "W-000"},
@@ -180,5 +181,44 @@ func TestCheckDirAndFindRoot(t *testing.T) {
 				t.Fatal("没有 truss.workspace 时应报错")
 			}
 		}
+	}
+}
+
+func TestEnsureDefault(t *testing.T) {
+	dataDir := filepath.Join(t.TempDir(), "data", ".truss")
+	wsCfgDir, created, err := EnsureDefault(dataDir)
+	if err != nil {
+		t.Fatalf("EnsureDefault: %v", err)
+	}
+	if !created {
+		t.Fatal("首次应创建默认工作区")
+	}
+	wantCfg := filepath.Join(filepath.Dir(dataDir), "workspace", DirName)
+	if wsCfgDir != wantCfg {
+		t.Fatalf("默认工作区位置不对: %s != %s", wsCfgDir, wantCfg)
+	}
+	if rep := CheckDir(wsCfgDir); !rep.OK {
+		t.Fatalf("新建的默认工作区应通过检查: %v", rep.Violations)
+	}
+	fi, err := os.Stat(SharedDir(wsCfgDir))
+	if err != nil || !fi.IsDir() {
+		t.Fatalf("共享区目录应存在: %v", err)
+	}
+
+	// 幂等：第二次 created=false
+	_, created2, err := EnsureDefault(dataDir)
+	if err != nil || created2 {
+		t.Fatalf("第二次 EnsureDefault 应幂等: created=%v err=%v", created2, err)
+	}
+
+	// 非法配置：返回错误且不覆盖
+	cfg := filepath.Join(wsCfgDir, "workspace.json")
+	writeFile(t, cfg, `{"schemaVersion":"twc/v1","name":"Bad","description":"d"}`)
+	if _, _, err := EnsureDefault(dataDir); err == nil {
+		t.Fatal("非法默认工作区配置应报错")
+	}
+	raw, _ := os.ReadFile(cfg)
+	if string(raw) == defaultWorkspaceJSON {
+		t.Fatal("不应覆盖用户已有配置")
 	}
 }

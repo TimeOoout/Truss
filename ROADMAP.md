@@ -7,7 +7,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**alpha**（v2.0.0 开发周期开始；v1 以 `v1.0.9-rc.4` 收尾，不再单独发 release）
 - 最后核对：2026-12-18
-- 验收基线：`go test ./...` 275 个用例全过（206 顶层 + 69 子测试，1 个环境 skip）/ release 构建 9,169,408 B（约 8.74 MiB）/ 零第三方依赖
+- 验收基线：`go test ./...` 289 个用例全过（215 顶层 + 74 子测试，1 个环境 skip）/ release 构建 9,197,056 B（约 8.77 MiB）/ 零第三方依赖
 
 ---
 
@@ -210,10 +210,10 @@ ACL 区分不了「框架」和「插件」——两者的权限完全一样。
 
 | 编号 | 里程碑 | 状态 | 说明 |
 |---|---|---|---|
-| M20 | **工作区（Workspace）** | 进行中 | 自描述目录 `truss.workspace/workspace.json`（默认 `workspace/`，与 `.truss` 同级；向上查找识别）；`.truss/` 只做运行时目录；逻辑根权限 `plugin:` / `project:` / `workspace:` / `run:`；共享区 / 缓存 / 日志边界；`workspace.read` / `workspace.write` 能力。**已落地**：WorkspaceSpec（twc/v1）+ `truss workspace check` + 仓库 `truss.workspace/` 自举；**待做**：默认工作区自动创建、共享区 / 运行目录、逻辑根权限 |
+| M20 | **工作区（Workspace）** | 进行中 | 自描述目录 `truss.workspace/workspace.json`（默认 `workspace/`，与 `.truss` 同级；向上查找识别）；`.truss/` 只做运行时目录；逻辑根权限 `plugin:` / `project:` / `workspace:` / `run:`；共享区 / 缓存 / 日志边界；`workspace.read` / `workspace.write` 能力。**已落地**：WorkspaceSpec + `truss workspace check` + 仓库 `truss.workspace/` 自举 + 启动时发现/创建默认工作区 + `shared/` 共享区 + `workspace:` 逻辑根（`workspace.read`/`workspace.write`）；**待做**：`project:` / `run:` 逻辑根、`runs/<run-id>/` 运行目录、`permissions` 运行时生效 |
 | M21 | **项目与工作流** | 未开始 | 自描述项目根 `truss.project/`（`project.json` + `spec.json` / `decisions.json` / `workflow.dag.json` / `gate-report.json` / `plugins.lock.json` / `expansions/` / `gap-plugins/`）；引用的插件、依赖、workflow（step DAG）、给 agent 的简介；"编写插件"与"新建项目"是两个动作；**安装不做依赖闭包检查、激活时才检查**；"打开插件"= 启动其依赖闭包 |
 | M22 | **跨插件调用** | 未开始 | 宿主代理 `sdk.Call`；**`plugin.call` 能力可选**（不声明就只能靠编排注入数据）；SDK 同时提供 Call / 工作区 / 事件总线 / 插件配置；插件直连不支持 |
-| M23 | **插件配置** | 未开始 | 迁到项目配置 `project.json` 的 `plugins.<id>.config`（取代 0015 的 `.data/.../config.json`）；优先级：项目 > 工作区 `pluginDefaults` > 插件默认；密钥 / 令牌不进项目配置；插件可声明配置项（随框架启动 / 默认只读等） |
+| M23 | **插件配置** | **已完成** | 迁到项目配置 `project.json` 的 `plugins.<id>.config`（取代 0015 的 `.data/.../config.json`）；优先级：项目 > 工作区 `pluginDefaults` > 插件默认；密钥 / 令牌不进项目配置；插件可声明配置项。**已落地**：`manifest.declared.config`（M-023）、`internal/pluginconfig` 浅合并、疑似密钥字段拒绝（P-005/W-007）、`TRUSS_PLUGIN_CONFIG` + `sdk.Config()`；宿主解释配置语义（如自动启动）留给插件/后续 |
 | M24 | **TWC L1** | 进行中 | 已落地：`twc/v1` 四份 schema + 离线 `project check`（`internal/project`、`truss project check`、`docs/twc-schemas.md`）+ **自举**（仓库自带 `truss.project/`，`project check` 与 `repocheck` 双重自检）；待做：MCP 只读治理面；Core 无 LLM |
 | M25 | **dev-workflow 模板** | 未开始 | 用 TWC 治理自身开发：check → fix → test → doc-sync（先三节点，再 CR/consolidate）；多会话单一职责、单写入者；内置任务优先 |
 | M30 | **多会话检查点协议** | 未开始 | 自描述目录识别（向上找 `truss.project/` / `truss.workspace/`）+ context pack + `twc round start/finish` + stateVersion（乐观并发）；单宿主进程（`.truss/truss.lock`）；`runs/<run-id>/{input,shared,output,tmp}` 隔离；lease/fencing、git worktree 后置；防跳步靠 finish 验收（0019） |
@@ -324,6 +324,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-18 | M20 运行时切片：启动时发现/创建默认工作区 + `shared/` 共享区 + `workspace:` 逻辑根（`workspace.read`/`workspace.write`）；M23 插件配置：`manifest.declared.config`（M-023）+ `internal/pluginconfig` 合并 + `TRUSS_PLUGIN_CONFIG`/`sdk.Config()`；devnote 0025/0026 |
 | 2026-12-18 | 工作区配置切片：WorkspaceSpec（twc/v1）+ `truss workspace check` + 仓库 `truss.workspace/` 自举；devnote 0024；M20 进行中（运行时部分待做） |
 | 2026-12-18 | TWC 自举：仓库根新增 `truss.project/`（验收条目 + 开发 workflow）；WorkflowDAG 增加 `builtin` 节点（与 plugin+tool 二选一）；`repocheck` 增加自检；devnote 0023 |
 | 2026-12-18 | 更正文件头规则：文件头版本 = 最后实质编辑该文件的版本（不再随版本发布批量更新）；路线/架构变更时才做文件头审计，逐条改说法再更新头。README/positioning 按新定位重写（AI 能力边界 / 声明不可信 / 缺受控运行时 / Truss 的回答 / 版本与边界） |

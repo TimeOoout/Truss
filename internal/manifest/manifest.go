@@ -10,9 +10,9 @@
 // 图规则需要构造多份清单，单独一层更好写、也更好替换算法。
 //
 // 规格定义见 docs/manifest.md，改动先从那里改起。
-// 本文件（manifest.go）：定义 Manifest/Declared/Observed 等类型，实现 M-001~M-022 结构规则。
+// 本文件（manifest.go）：定义 Manifest/Declared/Observed 等类型，实现 M-001~M-023 结构规则。
 //
-// truss: v1.0.9-beta.5
+// truss: v2.0.0-alpha
 package manifest
 
 import (
@@ -23,6 +23,7 @@ import (
 	"io"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -98,10 +99,12 @@ type Declared struct {
 	Environments []string     `json:"environments,omitempty"`
 	Dependencies Dependencies `json:"dependencies"`
 	Capabilities Capabilities `json:"capabilities"`
-	Cache        *Cache       `json:"cache,omitempty"`
-	Tools        []Tool       `json:"tools"`
-	Runtime      Runtime      `json:"runtime"`
-	Metadata     Metadata     `json:"metadata"`
+	// Config 是插件声明的配置项（M23）：键是配置名，值声明类型/默认值/说明。
+	Config   ConfigSpec `json:"config,omitempty"`
+	Cache    *Cache     `json:"cache,omitempty"`
+	Tools    []Tool     `json:"tools"`
+	Runtime  Runtime    `json:"runtime"`
+	Metadata Metadata   `json:"metadata"`
 }
 
 // 发布阶段。空值按 alpha 处理（最不稳定）。
@@ -230,6 +233,49 @@ type Dependency struct {
 type Capabilities struct {
 	Provides []string `json:"provides"`
 	Requires []string `json:"requires"`
+}
+
+// ConfigSpec 是插件配置声明（M23）：配置名 → 类型 / 默认值 / 说明。
+// 运行时合并后的配置通过 TRUSS_PLUGIN_CONFIG 传给插件（sdk.Config() 读取）。
+type ConfigSpec map[string]ConfigParam
+
+// ConfigParam 描述一个配置项。
+type ConfigParam struct {
+	Type        string          `json:"type"`
+	Description string          `json:"description,omitempty"`
+	Default     json.RawMessage `json:"default,omitempty"`
+	Required    bool            `json:"required,omitempty"`
+}
+
+// configTypes 是配置项允许的类型。
+var configTypes = map[string]bool{
+	"string": true, "number": true, "boolean": true, "object": true, "array": true,
+}
+
+// configTypeMatches 判断默认值 JSON 是否与声明类型一致。
+func configTypeMatches(raw json.RawMessage, typ string) bool {
+	var v any
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return false
+	}
+	switch typ {
+	case "string":
+		_, ok := v.(string)
+		return ok
+	case "number":
+		_, ok := v.(float64)
+		return ok
+	case "boolean":
+		_, ok := v.(bool)
+		return ok
+	case "object":
+		_, ok := v.(map[string]any)
+		return ok
+	case "array":
+		_, ok := v.([]any)
+		return ok
+	}
+	return false
 }
 
 // Tool 是插件对外暴露的一个方法，也是「插件即对象」里那个对象的唯一可见接口。
@@ -648,6 +694,26 @@ func (m *Manifest) Validate() []Violation {
 		if !envPattern.MatchString(env) {
 			add("M-022", fmt.Sprintf("declared.environments[%d]", i),
 				fmt.Sprintf("环境标签 %q 不合法（应形如 windows 或 linux/amd64）", env))
+		}
+	}
+
+	// M-023 插件配置声明（M23）。
+	cfgNames := make([]string, 0, len(d.Config))
+	for name := range d.Config {
+		cfgNames = append(cfgNames, name)
+	}
+	sort.Strings(cfgNames)
+	for _, name := range cfgNames {
+		p := d.Config[name]
+		base := "declared.config." + name
+		if strings.TrimSpace(name) == "" {
+			add("M-023", base, "配置项名称不能为空")
+		}
+		if !configTypes[p.Type] {
+			add("M-023", base+".type", fmt.Sprintf("配置项类型只能是 string/number/boolean/object/array，实际 %q", p.Type))
+		}
+		if len(p.Default) > 0 && !configTypeMatches(p.Default, p.Type) {
+			add("M-023", base+".default", "默认值类型与 type 不一致")
 		}
 	}
 

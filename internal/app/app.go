@@ -12,7 +12,7 @@
 //
 // 本文件（app.go）：组装点：注册表、日志、调度器、能力网关与 HTTP 生命周期。
 //
-// truss: v1.0.9-rc.3
+// truss: v2.0.0-alpha
 package app
 
 import (
@@ -34,6 +34,7 @@ import (
 	"github.com/TimeOoout/truss/internal/logging"
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/internal/workspace"
 )
 
 // Config 是进程级配置。
@@ -113,6 +114,20 @@ func Run(ctx context.Context, cfg Config) error {
 	defer func() { _ = lg.Close() }()
 	lg.Info("app.started", map[string]any{"addr": cfg.Addr, "version": cfg.Version})
 
+	// 工作区（M20）：优先使用从当前目录向上找到的 truss.workspace/；
+	// 找不到则使用与数据目录同级的默认 workspace/（首次启动创建）。
+	wsCfgDir, wsCreated, err := prepareWorkspace(dataDir)
+	if err != nil {
+		return fmt.Errorf("准备工作区失败: %w", err)
+	}
+	lg.Info("workspace.ready", map[string]any{"config": wsCfgDir, "created": wsCreated})
+	wsShared := workspace.SharedDir(wsCfgDir)
+	wsSpec, err := loadWorkspaceSpec(wsCfgDir)
+	if err != nil {
+		return fmt.Errorf("读取工作区配置失败: %w", err)
+	}
+	projSpec, _ := loadActiveProject()
+
 	// 宿主令牌：插件用 X-Truss-Token 证明自己是框架启动的那个进程。
 	//
 	// 管理员令牌另外生成并落盘：安装/卸载端点需要它，而它没有别的下发渠道
@@ -136,6 +151,9 @@ func Run(ctx context.Context, cfg Config) error {
 	// 清单、能力策略、令牌映射、调度器都随安装/卸载变化（CR-051），
 	// 统一交给 stack 管理；这里先加载一次。
 	st := newStack(reg, hostAddr, lg.Info)
+	st.workspaceShared = wsShared
+	st.ws = wsSpec
+	st.proj = projSpec
 	if err := st.load(ctx); err != nil {
 		return err
 	}

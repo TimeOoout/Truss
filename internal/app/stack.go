@@ -3,7 +3,7 @@
 // 技术路线：安装/卸载/重载后整体重建（清单、策略、令牌、调度器），
 // 避免各组件各持一份过期状态。
 //
-// truss: v1.0.9-rc.3
+// truss: v2.0.0-alpha
 
 package app
 
@@ -15,9 +15,12 @@ import (
 
 	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/pluginconfig"
+	"github.com/TimeOoout/truss/internal/project"
 	"github.com/TimeOoout/truss/internal/registry"
 	"github.com/TimeOoout/truss/internal/runtime"
 	"github.com/TimeOoout/truss/internal/scheduler"
+	"github.com/TimeOoout/truss/internal/workspace"
 )
 
 // stack 持有所有"随安装/卸载变化"的状态。
@@ -30,6 +33,13 @@ type stack struct {
 	reg      *registry.Registry
 	hostAddr string
 	logf     func(event string, fields map[string]any)
+
+	// workspaceShared 是 workspace: 逻辑根的物理根（工作区共享区）；空表示未配置。
+	workspaceShared string
+
+	// ws/proj 是 M23 插件配置的来源（工作区默认与当前项目配置）；nil 表示没有。
+	ws   *workspace.Workspace
+	proj *project.ProjectSpec
 
 	// newRuntime 可注入的运行时工厂：测试用它替换真实子进程（集成测试需要）。
 	newRuntime func(*manifest.Manifest) (runtime.Runtime, error)
@@ -104,6 +114,13 @@ func (s *stack) load(ctx context.Context) error {
 		tokens[name] = pt
 		ctl[pt] = name
 
+		// M23：合并插件默认 → 工作区 pluginDefaults → 项目 plugins.<id>.config，
+		// 通过 TRUSS_PLUGIN_CONFIG 交给插件（sdk.Config() 读取）。
+		cfg, cfgErr := pluginconfig.Resolve(m, s.ws, s.proj)
+		if cfgErr != nil {
+			return nil, cfgErr
+		}
+
 		if s.newRuntime != nil {
 			return s.newRuntime(m)
 		}
@@ -114,6 +131,7 @@ func (s *stack) load(ctx context.Context) error {
 			runtime.WithEnv(
 				"TRUSS_HOST_ADDR="+s.hostAddr,
 				"TRUSS_HOST_TOKEN="+pt,
+				"TRUSS_PLUGIN_CONFIG="+string(cfg),
 			),
 		)
 	}
@@ -130,7 +148,8 @@ func (s *stack) load(ctx context.Context) error {
 		}
 		return d, nil
 	}
-	host := capability.NewHost(capability.NewPolicy(manifests), dataRoot)
+	host := capability.NewHost(capability.NewPolicy(manifests), dataRoot,
+		capability.WithWorkspaceRoot(s.workspaceShared))
 
 	// 新栈构建成功，才停旧栈并替换。
 	s.mu.Lock()

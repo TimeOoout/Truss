@@ -223,8 +223,58 @@ func validateProjectSpec(s *ProjectSpec) []Violation {
 		if strings.TrimSpace(ref.Version) == "" {
 			vs = append(vs, errV("P-005", base+".version", "引用的插件必须写明 version"))
 		}
+		if len(ref.Config) > 0 {
+			if err := ValidatePluginConfig(ref.Config); err != nil {
+				vs = append(vs, errV("P-005", base+".config", err.Error()))
+			}
+		}
 	}
 	return vs
+}
+
+// ValidatePluginConfig 校验插件配置对象（M23）：必须是 JSON 对象，且不能包含疑似密钥字段。
+// 密钥 / 令牌应走宿主 secret 或环境变量（.devnote/0019 §1）。
+func ValidatePluginConfig(raw json.RawMessage) error {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return errors.New("config 必须是 JSON 对象")
+	}
+	var obj map[string]any
+	if err := json.Unmarshal(trimmed, &obj); err != nil {
+		return errors.New("config 必须是 JSON 对象")
+	}
+	if key, ok := findSecretKey(obj); ok {
+		return fmt.Errorf("config 不能包含疑似密钥字段 %q（密钥 / 令牌走宿主 secret 或环境变量）", key)
+	}
+	return nil
+}
+
+// findSecretKey 递归查找疑似密钥字段（大小写与 _ - 不敏感）。
+func findSecretKey(v any) (string, bool) {
+	switch t := v.(type) {
+	case map[string]any:
+		for k, val := range t {
+			if isSecretKey(k) {
+				return k, true
+			}
+			if kk, ok := findSecretKey(val); ok {
+				return kk, true
+			}
+		}
+	case []any:
+		for _, e := range t {
+			if kk, ok := findSecretKey(e); ok {
+				return kk, true
+			}
+		}
+	}
+	return "", false
+}
+
+func isSecretKey(k string) bool {
+	norm := strings.ToLower(strings.NewReplacer("_", "", "-", "").Replace(k))
+	return strings.Contains(norm, "secret") || strings.Contains(norm, "password") ||
+		strings.HasSuffix(norm, "token") || strings.Contains(norm, "apikey") || strings.HasSuffix(norm, "privatekey")
 }
 
 // validateSlots 校验输入/输出槽位：名字非空且不重复、类型在枚举内。

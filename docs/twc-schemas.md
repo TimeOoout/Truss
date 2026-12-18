@@ -102,7 +102,7 @@ truss.workspace/
 | `W-003` | error | `description` 缺失 |
 | `W-004` | error | 项目 id 缺失/非法/重复，或 path 非法（空 / 相对路径逃逸） |
 | `W-005` | warning | 引用的项目目录不存在或缺 `truss.project/`（允许先声明后创建，不使工作区失败） |
-| `W-007` | error | `pluginDefaults` 的插件 id 非法，或 `config` 不是 JSON 对象 |
+| `W-007` | error | `pluginDefaults` 的插件 id 非法，或 `config` 不是 JSON 对象 / 含疑似密钥字段 |
 | `W-008` | error | `permissions` 含空字符串 |
 
 ## 4. 诊断规则
@@ -117,7 +117,7 @@ truss.workspace/
 | `P-002` | error | ProjectSpec `name` 缺失或非法 |
 | `P-003` | error | ProjectSpec `description` 缺失 |
 | `P-004` | error | 槽位 name 缺失/重复、type 非法 |
-| `P-005` | error | 插件 id 非法或缺少 `version` |
+| `P-005` | error | 插件 id 非法、缺少 `version`，或 `config` 不是 JSON 对象 / 含疑似密钥字段 |
 | `P-006` | error | `acceptance` 为空或含空字符串 |
 | `P-007` | error | `failurePolicy` 非法 |
 | `P-008` | error | 工作区槽位不是 input/shared/output/tmp |
@@ -152,6 +152,7 @@ truss workspace check -json [目录]  # 工作区 Report JSON
 - **不检查插件是否已安装、tool 是否存在**：那需要安装清单 / Gate，属于激活期检查（M21/M24）。
 - **不检查 `inputs` 绑定表达式**：`"${read.output}"` 目前只作为字符串保存。
 - **builtin 任务的执行**（`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`）尚未实现：schema 只接受它们的声明，执行器归 M25 dev-workflow 模板。
-- **默认工作区的自动创建、共享区/运行目录、逻辑根权限解析**：尚未实现（M20 运行时部分）。
+- **默认工作区自动创建（与 `.truss` 同级）、`shared/` 共享区、`workspace:` 逻辑根**：已实现（M20 运行时切片，见 `.devnote/0025`）。
+- **`project:` / `run:` 逻辑根、`runs/<run-id>/` 运行目录、`permissions` 运行时生效**：尚未实现（M20/M21/M30）。
 - MCP `project check` 工具：交给后续 M24。
 - TWC L2 / L2.5（澄清、候选 DAG 生成、缺口展开）与 `spec.json`：属于 v3。

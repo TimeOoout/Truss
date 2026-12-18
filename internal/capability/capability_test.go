@@ -22,6 +22,66 @@ func testManifest(name string, caps ...string) *manifest.Manifest {
 	}
 }
 
+// TestWorkspaceLogicalRoot 验证 workspace: 逻辑根的授权、隔离与不可用逻辑根。
+func TestWorkspaceLogicalRoot(t *testing.T) {
+	pluginRoot := t.TempDir()
+	wsRoot := t.TempDir()
+	p := NewPolicy([]*manifest.Manifest{
+		testManifest("ws", string(Read), string(Write), string(WorkspaceRead), string(WorkspaceWrite)),
+		testManifest("no-ws", string(Read), string(Write)),
+	})
+	h := NewHost(p, func(plugin string) (string, error) { return pluginRoot, nil }, WithWorkspaceRoot(wsRoot))
+
+	// 有 workspace.write：写到共享区，而不是插件数据目录。
+	if err := h.Write("ws", "workspace:note.txt", []byte("hello")); err != nil {
+		t.Fatalf("写 workspace: 失败: %v", err)
+	}
+	got, err := h.Read("ws", "workspace:note.txt")
+	if err != nil || string(got) != "hello" {
+		t.Fatalf("读 workspace: 失败: %q %v", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(wsRoot, "note.txt")); err != nil {
+		t.Fatalf("文件应落在工作区共享区: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(pluginRoot, "note.txt")); err == nil {
+		t.Fatal("workspace: 文件不应落到插件数据目录")
+	}
+
+	// 前缀缺省仍是 plugin:（已有的 fs.* 能力）。
+	if err := h.Write("ws", "local.txt", []byte("x")); err != nil {
+		t.Fatalf("缺省 plugin: 写入失败: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(pluginRoot, "local.txt")); err != nil {
+		t.Fatalf("缺省 plugin: 应写到插件数据目录: %v", err)
+	}
+
+	// 只有 fs.* 的插件不能访问 workspace:。
+	if _, err := h.Read("no-ws", "workspace:note.txt"); !errors.Is(err, ErrDenied) {
+		t.Fatalf("未声明 workspace.read 应 ErrDenied，实际: %v", err)
+	}
+	if err := h.Write("no-ws", "workspace:x.txt", []byte("x")); !errors.Is(err, ErrDenied) {
+		t.Fatalf("未声明 workspace.write 应 ErrDenied，实际: %v", err)
+	}
+
+	// 路径逃逸仍然被拒绝。
+	if _, err := h.Read("ws", "workspace:../escape.txt"); err == nil {
+		t.Fatal("workspace: 路径逃逸应被拒绝")
+	}
+	// 尚未提供的逻辑根返回错误（不是放行）。
+	if _, err := h.Read("ws", "run:x"); err == nil {
+		t.Fatal("run: 逻辑根尚未提供，应报错")
+	}
+}
+
+// TestWorkspaceRootUnconfigured 验证未配置工作区时 workspace: 明确报错。
+func TestWorkspaceRootUnconfigured(t *testing.T) {
+	p := NewPolicy([]*manifest.Manifest{testManifest("ws", string(WorkspaceRead))})
+	h := NewHost(p, func(string) (string, error) { return t.TempDir(), nil })
+	if _, err := h.Read("ws", "workspace:x"); err == nil {
+		t.Fatal("未配置工作区时 workspace: 应报错")
+	}
+}
+
 func newTestHost(t *testing.T, caps ...string) (*Host, string) {
 	t.Helper()
 	root := t.TempDir()

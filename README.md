@@ -66,6 +66,7 @@ Core（工作区 / 调度 / 能力网关 / 运行时）
 | 项目规格离线校验（TWC L1） | `truss project check [-json] [目录]`（`twc/v1`；见 [docs/twc-schemas.md](docs/twc-schemas.md)） |
 | 项目激活闭包检查 | `truss project activate [-data 目录] [目录]`（引用插件已装、硬依赖闭包满足） |
 | 按需打开 / 关闭插件（启动硬依赖闭包；关闭含依赖它的插件） | `POST /v1/plugins/{id}/open`、`POST /v1/plugins/{id}/close`（页面按钮） |
+| 只读 MCP 治理面 | `truss mcp`（stdio JSON-RPC：`project_check` / `check` / `repair` dry-run / `status` / `logs`） |
 | 工作区配置离线校验（TWC L1） | `truss workspace check [-json] [目录]`（`twc/v1`；级联检查引用项目） |
 | 浏览器演示页（内嵌，无需前端构建） | `GET /` |
 
@@ -141,6 +142,7 @@ internal/project/   项目规格与 workflow 契约（TWC L1 schema + project ch
 internal/workspace/ 工作区配置（TWC L1 WorkspaceSpec + workspace check）
 internal/pluginconfig/ 插件有效配置合并（默认 < 工作区 < 项目）
 internal/workflow/   WorkflowDAG 执行引擎（拓扑顺序、输出绑定、运行目录）
+internal/mcp/        只读 MCP 治理面（stdio JSON-RPC；project_check/check/repair/status/logs）
 ```
 
 依赖方向单向（逐包依赖表见 [docs/architecture.md](docs/architecture.md) §3）：上层依赖下层，算法层不 import 任何网络/进程/WASM 包，所以能在毫秒级跑完测试。

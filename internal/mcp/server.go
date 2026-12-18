@@ -1,0 +1,169 @@
+// Package mcp 提供 Truss 的只读 MCP（Model Context Protocol）治理面。
+//
+// 传输：MCP stdio —— 换行分隔（或直接拼接）的 JSON-RPC 2.0 消息，stdin 进、stdout 出；
+// stdout 只写协议消息，诊断信息写 stderr（由调用方负责）。
+// 能力：initialize / ping / tools/list / tools/call；工具全部只读（不修改项目、清单、安装状态）。
+// 边界：MCP 只做工具层，不做编排者；不暴露写操作 / 插件工具 / 多会话协议（M30 后再接）。
+//
+// 本文件（server.go）：JSON-RPC 2.0 传输与 MCP 方法分发。
+//
+// truss: v2.0.0-alpha
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+)
+
+// Config 是 MCP server 的只读配置。
+type Config struct {
+	Version string
+	DataDir string // 默认 .truss，用于 status / logs 读取
+}
+
+type server struct {
+	cfg Config
+}
+
+type rpcRequest struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id"`
+	Method  string          `json:"method"`
+	Params  json.RawMessage `json:"params"`
+}
+
+type rpcResponse struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id"`
+	Result  any             `json:"result,omitempty"`
+	Error   *rpcError       `json:"error,omitempty"`
+}
+
+type rpcError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+// 支持的 MCP 协议版本（服务器声明自己支持的；客户端请求在其中则原样回显）。
+var supportedProtocols = []string{"2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"}
+
+// Serve 从 in 读取 JSON-RPC 消息并把响应写到 out，直到 EOF 或 ctx 取消。
+func Serve(ctx context.Context, in io.Reader, out io.Writer, cfg Config) error {
+	if cfg.Version == "" {
+		cfg.Version = "dev"
+	}
+	if cfg.DataDir == "" {
+		cfg.DataDir = ".truss"
+	}
+	s := &server{cfg: cfg}
+	dec := json.NewDecoder(in)
+	enc := json.NewEncoder(out)
+	enc.SetEscapeHTML(false)
+
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		default:
+		}
+		var raw json.RawMessage
+		if err := dec.Decode(&raw); err != nil {
+			if errors.Is(err, io.EOF) {
+				return nil
+			}
+			return fmt.Errorf("mcp: 读取 JSON-RPC 消息失败: %w", err)
+		}
+		var req rpcRequest
+		if err := json.Unmarshal(raw, &req); err != nil {
+			// 无法解析的请求：按 JSON-RPC 回 parse error（id 为 null）。
+			_ = enc.Encode(rpcResponse{JSONRPC: "2.0", ID: json.RawMessage("null"),
+				Error: &rpcError{Code: -32700, Message: "Parse error"}})
+			continue
+		}
+		if len(req.ID) == 0 {
+			// notification（如 notifications/initialized、notifications/cancelled）：不回复。
+			continue
+		}
+		resp := rpcResponse{JSONRPC: "2.0", ID: req.ID}
+		res, rerr := s.handle(ctx, req.Method, req.Params)
+		if rerr != nil {
+			resp.Error = rerr
+		} else {
+			resp.Result = res
+		}
+		if err := enc.Encode(resp); err != nil {
+			return fmt.Errorf("mcp: 写响应失败: %w", err)
+		}
+	}
+}
+
+func (s *server) handle(ctx context.Context, method string, params json.RawMessage) (any, *rpcError) {
+	switch method {
+	case "initialize":
+		var p struct {
+			ProtocolVersion string `json:"protocolVersion"`
+		}
+		_ = json.Unmarshal(params, &p)
+		ver := "2024-11-05"
+		for _, v := range supportedProtocols {
+			if p.ProtocolVersion == v {
+				ver = v
+				break
+			}
+		}
+		return map[string]any{
+			"protocolVersion": ver,
+			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
+			"serverInfo":      map[string]any{"name": "truss", "version": s.cfg.Version},
+		}, nil
+	case "ping":
+		return map[string]any{}, nil
+	case "tools/list":
+		return map[string]any{"tools": toolDefinitions()}, nil
+	case "tools/call":
+		var p struct {
+			Name      string          `json:"name"`
+			Arguments json.RawMessage `json:"arguments"`
+		}
+		if err := json.Unmarshal(params, &p); err != nil || p.Name == "" {
+			return nil, &rpcError{Code: -32602, Message: "Invalid params: 需要 name 与 arguments"}
+		}
+		args := p.Arguments
+		if len(args) == 0 || string(args) == "null" {
+			args = json.RawMessage("{}")
+		}
+		out, err := s.callTool(ctx, p.Name, args)
+		if err != nil {
+			if errors.Is(err, errUnknownTool) {
+				return nil, &rpcError{Code: -32602, Message: err.Error()}
+			}
+			return toolTextResult(err.Error(), true), nil
+		}
+		raw, merr := json.MarshalIndent(out, "", "  ")
+		if merr != nil {
+			return nil, &rpcError{Code: -32603, Message: "结果序列化失败: " + merr.Error()}
+		}
+		return toolTextResult(string(raw), false), nil
+	default:
+		return nil, &rpcError{Code: -32601, Message: "Method not found: " + method}
+	}
+}
+
+// toolContent 是 MCP tool result 的 content item（text 类型）。
+type toolContent struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
+// toolResult 是 tools/call 的结果形状。
+type toolResult struct {
+	Content []toolContent `json:"content"`
+	IsError bool          `json:"isError,omitempty"`
+}
+
+func toolTextResult(text string, isErr bool) toolResult {
+	return toolResult{Content: []toolContent{{Type: "text", Text: text}}, IsError: isErr}
+}

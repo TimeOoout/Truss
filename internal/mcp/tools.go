@@ -1,0 +1,274 @@
+// 本文件（tools.go）：MCP 只读治理工具的定义与实现。
+//
+// 工具：project_check / check / repair（dry-run，不写回） / status / logs。
+// 这些工具复用的都是既有内核：project.CheckProjectDir、gate.Check、repair.Repair；
+// MCP 只做参数编解码，不新增规则，也不写任何项目/安装状态。
+//
+// truss: v2.0.0-alpha
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/TimeOoout/truss/internal/gate"
+	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/project"
+	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/internal/repair"
+)
+
+var errUnknownTool = errors.New("mcp: unknown tool")
+
+const (
+	mcpMaxManifests = 512
+	mcpMaxLogLines  = 500
+)
+
+type toolDef struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	InputSchema map[string]any `json:"inputSchema"`
+}
+
+func toolDefinitions() []toolDef {
+	manifestArray := map[string]any{"type": "array", "items": map[string]any{"type": "object"}}
+	return []toolDef{
+		{Name: "project_check", Description: "只读：对 TWC 项目做确定性检查（project check）。参数 dir 为空时从当前目录向上找 truss.project/。",
+			InputSchema: map[string]any{"type": "object", "properties": map[string]any{
+				"dir": map[string]any{"type": "string", "description": "项目目录或 truss.project 目录（可选）"},
+			}}},
+		{Name: "check", Description: "只读：把一批插件清单交给 TrussGate 校验（与 POST /v1/check 同一套规则）。",
+			InputSchema: map[string]any{"type": "object", "properties": map[string]any{
+				"manifests": manifestArray,
+			}, "required": []string{"manifests"}}},
+		{Name: "repair", Description: "只读：计算带预算的修复计划（dry-run），返回修复后的清单以供审阅；不写回任何项目文件。",
+			InputSchema: map[string]any{"type": "object", "properties": map[string]any{
+				"manifests": manifestArray,
+				"budget":    map[string]any{"type": "integer", "minimum": 0, "description": "总代价上限，0 表示不限制"},
+			}, "required": []string{"manifests"}}},
+		{Name: "status", Description: "只读：返回数据目录的离线状态快照（已安装插件记录）；不查询运行中的宿主进程。",
+			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}}},
+		{Name: "logs", Description: "只读：返回最近一个日志会话的事件（events.jsonl 的末尾 N 条）。",
+			InputSchema: map[string]any{"type": "object", "properties": map[string]any{
+				"lines": map[string]any{"type": "integer", "minimum": 1, "maximum": mcpMaxLogLines},
+			}}},
+	}
+}
+
+func (s *server) callTool(ctx context.Context, name string, raw json.RawMessage) (any, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	switch name {
+	case "project_check":
+		return projectCheckTool(raw)
+	case "check":
+		return checkTool(raw)
+	case "repair":
+		return repairTool(raw)
+	case "status":
+		return s.statusTool(raw)
+	case "logs":
+		return s.logsTool(raw)
+	default:
+		return nil, fmt.Errorf("%w: %s", errUnknownTool, name)
+	}
+}
+
+func decodeStrict(raw json.RawMessage, v any) error {
+	dec := json.NewDecoder(strings.NewReader(string(raw)))
+	dec.DisallowUnknownFields()
+	return dec.Decode(v)
+}
+
+func projectCheckTool(raw json.RawMessage) (any, error) {
+	var args struct {
+		Dir string `json:"dir"`
+	}
+	if err := decodeStrict(raw, &args); err != nil {
+		return nil, fmt.Errorf("参数不合法: %w", err)
+	}
+	dir := args.Dir
+	if dir == "" {
+		dir = "."
+	}
+	pjDir, err := project.FindProjectRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	return project.CheckProjectDir(pjDir), nil
+}
+
+func manifestArrayArg(raw json.RawMessage, dst *[]*manifest.Manifest) error {
+	if len(raw) == 0 || string(raw) == "null" {
+		return errors.New("缺少 manifests 字段")
+	}
+	var ms []*manifest.Manifest
+	if err := json.Unmarshal(raw, &ms); err != nil {
+		return fmt.Errorf("manifests 不合法: %w", err)
+	}
+	if len(ms) > mcpMaxManifests {
+		return fmt.Errorf("一次最多处理 %d 份清单，实际 %d 份", mcpMaxManifests, len(ms))
+	}
+	*dst = ms
+	return nil
+}
+
+func checkTool(raw json.RawMessage) (any, error) {
+	var args struct {
+		Manifests json.RawMessage `json:"manifests"`
+	}
+	if err := decodeStrict(raw, &args); err != nil {
+		return nil, fmt.Errorf("参数不合法: %w", err)
+	}
+	var ms []*manifest.Manifest
+	if err := manifestArrayArg(args.Manifests, &ms); err != nil {
+		return nil, err
+	}
+	res, err := gate.Check(ms)
+	if err != nil {
+		return nil, fmt.Errorf("gate 校验失败: %w", err)
+	}
+	return map[string]any{"ok": !res.Blocking(), "unverified": res.Unverified, "violations": nonNilViolations(res.Violations)}, nil
+}
+
+func repairTool(raw json.RawMessage) (any, error) {
+	var args struct {
+		Manifests json.RawMessage `json:"manifests"`
+		Budget    int             `json:"budget"`
+	}
+	if err := decodeStrict(raw, &args); err != nil {
+		return nil, fmt.Errorf("参数不合法: %w", err)
+	}
+	if args.Budget < 0 {
+		return nil, errors.New("budget 不能为负数")
+	}
+	var ms []*manifest.Manifest
+	if err := manifestArrayArg(args.Manifests, &ms); err != nil {
+		return nil, err
+	}
+	res, err := repair.Repair(ms, repair.Config{Budget: args.Budget})
+	if err != nil {
+		return nil, fmt.Errorf("无法修复: %w", err)
+	}
+	fixed := res.Manifests
+	if fixed == nil {
+		fixed = []*manifest.Manifest{}
+	}
+	feasible := res.Plan.Feasible()
+	status := "verified"
+	switch {
+	case !feasible:
+		status = "unverified"
+	case res.Unverified:
+		status = "structural_only"
+	}
+	return map[string]any{
+		"feasible": feasible, "status": status, "unverified": res.Unverified,
+		"plan": res.Plan, "beforeViolations": nonNilViolations(res.Before),
+		"afterViolations": nonNilViolations(res.After), "repaired": fixed,
+	}, nil
+}
+
+type installedEntry struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Version     string `json:"version"`
+	Publisher   string `json:"publisher,omitempty"`
+	Hash        string `json:"hash"`
+	InstalledAt string `json:"installedAt,omitempty"`
+}
+
+func (s *server) statusTool(raw json.RawMessage) (any, error) {
+	var args struct{}
+	if err := decodeStrict(raw, &args); err != nil {
+		return nil, fmt.Errorf("参数不合法: %w", err)
+	}
+	base := s.cfg.DataDir
+	entries := []installedEntry{}
+	if _, err := os.Stat(filepath.Join(base, "index.json")); err == nil {
+		reg, rerr := registry.Open(base)
+		if rerr != nil {
+			return nil, rerr
+		}
+		for _, rec := range reg.List() {
+			entries = append(entries, installedEntry{
+				ID: rec.ID, Name: rec.Name, Version: rec.Version, Publisher: rec.Publisher,
+				Hash: rec.Hash, InstalledAt: rec.InstalledAt.Format("2006-01-02T15:04:05Z07:00"),
+			})
+		}
+	}
+	abs, _ := filepath.Abs(base)
+	return map[string]any{
+		"dataDir": abs, "installed": entries, "source": "registry",
+		"note": "offline snapshot; live runtime state (running/failed) is not queried",
+	}, nil
+}
+
+func (s *server) logsTool(raw json.RawMessage) (any, error) {
+	var args struct {
+		Lines int `json:"lines"`
+	}
+	if err := decodeStrict(raw, &args); err != nil {
+		return nil, fmt.Errorf("参数不合法: %w", err)
+	}
+	lines := args.Lines
+	if lines <= 0 {
+		lines = 50
+	}
+	if lines > mcpMaxLogLines {
+		lines = mcpMaxLogLines
+	}
+	logRoot := filepath.Join(s.cfg.DataDir, ".log")
+	ents, err := os.ReadDir(logRoot)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return map[string]any{"session": "", "events": []json.RawMessage{}}, nil
+		}
+		return nil, err
+	}
+	var sessions []string
+	for _, e := range ents {
+		if e.IsDir() {
+			sessions = append(sessions, e.Name())
+		}
+	}
+	if len(sessions) == 0 {
+		return map[string]any{"session": "", "events": []json.RawMessage{}}, nil
+	}
+	sort.Strings(sessions)
+	session := sessions[len(sessions)-1]
+	data, err := os.ReadFile(filepath.Join(logRoot, session, "events.jsonl"))
+	if err != nil {
+		return nil, err
+	}
+	var events []json.RawMessage
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || !json.Valid([]byte(line)) {
+			continue
+		}
+		events = append(events, json.RawMessage(line))
+	}
+	if len(events) > lines {
+		events = events[len(events)-lines:]
+	}
+	if events == nil {
+		events = []json.RawMessage{}
+	}
+	return map[string]any{"session": session, "events": events}, nil
+}
+
+func nonNilViolations(vs []manifest.Violation) []manifest.Violation {
+	if vs == nil {
+		return []manifest.Violation{}
+	}
+	return vs
+}

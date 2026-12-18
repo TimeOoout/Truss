@@ -7,7 +7,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**alpha**（v2.0.0 开发周期开始；v1 以 `v1.0.9-rc.4` 收尾，不再单独发 release）
 - 最后核对：2026-12-18
-- 验收基线：`go test ./...` 300 个用例全过（226 顶层 + 74 子测试，1 个环境 skip）/ release 构建 9,288,704 B（约 8.86 MiB）/ 零第三方依赖
+- 验收基线：`go test ./...` 302 个用例全过（228 顶层 + 74 子测试，1 个环境 skip）/ release 构建 9,320,960 B（约 8.89 MiB）/ 零第三方依赖
 
 ---
 
@@ -214,14 +214,14 @@ ACL 区分不了「框架」和「插件」——两者的权限完全一样。
 | M21 | **项目与工作流** | 进行中 | 自描述项目根 `truss.project/`（`project.json` + `spec.json` / `decisions.json` / `workflow.dag.json` / `gate-report.json` / `plugins.lock.json` / `expansions/` / `gap-plugins/`）；引用的插件、依赖、workflow（step DAG）、给 agent 的简介；"编写插件"与"新建项目"是两个动作；**安装不做依赖闭包检查、激活时才检查**；"打开插件"= 启动其依赖闭包。**已落地**：WorkflowDAG 执行引擎（拓扑顺序 / `${node.output}` / builtin 钩子 / onFailure / 超时）+ `runs/<run-id>/{input,shared,output,tmp}` 运行目录（`internal/workflow`）；**已落地（续）**：安装期不再拒绝缺硬依赖（`gate.CheckInstall`），启动时激活检查（`scheduler.WithDeferredDependencyCheck`）；**按需打开/关闭**：启动不自动运行；`open`/`close` API + 页面按钮；关闭会连带停止依赖它的 running 插件；`reapIdle` 空闲回收（`-idle-timeout`，默认 30m，0 关闭）；**项目 activate**：`truss project activate` 检查引用插件与硬依赖闭包（P-018）；**已落地（再续）**：工作流宿主入口 `POST /v1/project/run` + `scheduler.Call` 桥 + builtin（project-check/go-test/go-vet/cross-build）+ `runProject` 前接 P-018 激活检查；**已落地（根）**：`project:`/`run:` 逻辑根（`project.read/write`、`run.read/write`；`run:` 随活动 workflow 设置）；**待做**：doc-sync 等 builtin（M25）、`permissions` 运行时生效、并发多 run 隔离、专项测试 |
 | M22 | **跨插件调用** | 未开始 | 宿主代理 `sdk.Call`；**`plugin.call` 能力可选**（不声明就只能靠编排注入数据）；SDK 同时提供 Call / 工作区 / 事件总线 / 插件配置；插件直连不支持 |
 | M23 | **插件配置** | **已完成** | 迁到项目配置 `project.json` 的 `plugins.<id>.config`（取代 0015 的 `.data/.../config.json`）；优先级：项目 > 工作区 `pluginDefaults` > 插件默认；密钥 / 令牌不进项目配置；插件可声明配置项。**已落地**：`manifest.declared.config`（M-023）、`internal/pluginconfig` 浅合并、疑似密钥字段拒绝（P-005/W-007）、`TRUSS_PLUGIN_CONFIG` + `sdk.Config()`；宿主解释配置语义（如自动启动）留给插件/后续 |
-| M24 | **TWC L1** | 进行中 | 已落地：`twc/v1` 四份 schema + 离线 `project check`（`internal/project`、`truss project check`、`docs/twc-schemas.md`）+ **自举**（仓库自带 `truss.project/`，`project check` 与 `repocheck` 双重自检）；待做：MCP 只读治理面；Core 无 LLM |
+| M24 | **TWC L1** | **已完成** | 已落地：`twc/v1` 四份 schema + 离线 `project check`（`internal/project`、`truss project check`、`docs/twc-schemas.md`）+ **自举**（仓库自带 `truss.project/`，`project check` 与 `repocheck` 双重自检）+ MCP 只读治理面（`truss mcp`：initialize/ping/tools list/call；project_check/check/repair dry-run/status/logs）；Core 无 LLM（设计约束） |
 | M25 | **dev-workflow 模板** | 未开始 | 用 TWC 治理自身开发：check → fix → test → doc-sync（先三节点，再 CR/consolidate）；多会话单一职责、单写入者；内置任务优先 |
 | M30 | **多会话检查点协议** | 未开始 | 自描述目录识别（向上找 `truss.project/` / `truss.workspace/`）+ context pack + `twc round start/finish` + stateVersion（乐观并发）；单宿主进程（`.truss/truss.lock`）；`runs/<run-id>/{input,shared,output,tmp}` 隔离；lease/fencing、git worktree 后置；防跳步靠 finish 验收（0019） |
 | M10 | wasm 运行时（wazero） | 未开始 | WASI 沙箱；`fs.open/read/close` 句柄式接口；分块读避免跨内存拷贝 |
 | M11 | Python SDK | 未开始 | 不打包、不编译：用用户解释器 + 每插件 venv；启动前自检版本与依赖 |
 | M12 | 共享缓存 | 未开始 | 内容寻址、只读共享、全局配额；manifest `cache` 段已就绪 |
 | M13 | 组件包 | 未开始 | 包级 `pack.json`（含 summary/explanation）；统一生命周期；包内总线 |
-| M14 | MCP 接入（治理面先行） | 未开始 | 只读 stdio 工具先暴露：`project check` / `check` / `repair`(dry-run) / `status` / `logs`，以及多会话的 `context` / `state` / `handoff` / `lease`；写操作与插件工具暴露后续单独授权；MCP 只做工具层，不做编排者（0019） |
+| M14 | MCP 接入（治理面先行） | 进行中 | 只读 stdio 工具先暴露：`project check` / `check` / `repair`(dry-run) / `status` / `logs`，以及多会话的 `context` / `state` / `handoff` / `lease`；写操作与插件工具暴露后续单独授权；MCP 只做工具层，不做编排者（0019）。**已落地**：5 个只读治理工具（`truss mcp`）；多会话工具待 M30 |
 | M15 | 文件访问审计 | 未开始 | 只做留痕（ETW），不做实时阻断；需要管理员权限，默认关闭 |
 
 ### v3 —— TWC L2 / L2.5（概率规划）
@@ -324,6 +324,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-18 | M24 完成：`truss mcp` 只读 MCP 治理面（stdio JSON-RPC 2.0；project_check/check/repair dry-run/status/logs）；M14 进行中（多会话工具待 M30）；devnote 0032 |
 | 2026-12-18 | M21 续：`project:` / `run:` 逻辑根接入能力网关（project.* / run.* 能力、SDK 自动映射、workflow 运行期 run 根）；devnote 0031 |
 | 2026-12-18 | M21 续：工作流宿主入口 POST /v1/project/run + scheduler.Call 桥 + builtin 任务；runProject 接入 P-018 激活检查 |
 | 2026-12-18 | 按需打开的关闭/空闲回收（`scheduler.Close`/`ReapIdle`、`/v1/plugins/{id}/close`、`-idle-timeout`）；`truss project activate` 依赖闭包检查（P-018） |

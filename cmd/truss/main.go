@@ -47,6 +47,11 @@ func main() {
 		os.Exit(runWorkspace(os.Args[2:]))
 	}
 
+	// `truss mcp`：只读 MCP 治理面（stdio，JSON-RPC 2.0）。
+	if len(os.Args) > 1 && os.Args[1] == "mcp" {
+		os.Exit(runMCP(os.Args[2:]))
+	}
+
 	// 监听地址做成参数而不是写死，理由是：
 	//   - 端口冲突时不用改代码重编译（这对答辩演示很重要）；
 	//   - 以后可以支持多实例同时运行、各自监听不同端口。

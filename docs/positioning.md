@@ -1,6 +1,6 @@
 # Truss 的项目定位
 
-> 对应版本：v1.0.9-rc.3
+> 对应版本：v1.0.9-rc.3（最后核对 2026-12-18）
 >
 > **项目描述是期望，不是承诺。** 本文件按版本给出定位与"能声称/不能声称"的边界；
 > 只有发现某条主线**做不成**时，才修改项目整体表述（见 `.devnote/0015`）。
@@ -59,10 +59,11 @@ LLM 生成插件与协作意图；Truss 把协作图修成可调度、可隔离�
 
 | 需要 | 说明 |
 |---|---|
-| **工作区** | 运行期概念；`workspace.json` 在数据目录下；共享区与数据边界 |
-| **项目与工作流** | `project.json` 声明引用的插件、依赖与 workflow 步骤；"新建项目"与"编写插件"是两个动作 |
+| **工作区** | 自描述目录 `truss.workspace/workspace.json`（默认 `workspace/`）；`.truss/` 只做运行时目录；逻辑根 `plugin:/project:/workspace:/run:` |
+| **项目与工作流** | 自描述项目根 `truss.project/project.json`：引用插件、依赖、workflow 步骤；"新建项目"与"编写插件"是两个动作 |
+| **多会话状态** | context pack + `round start/finish` + stateVersion；Truss 只做状态/契约/校验，不做编排者；lease 后置 |
 | **跨插件调用** | 宿主代理的 `Call`（须声明 `plugin.call` 能力 + 依赖边）；不用 call 的插件则靠项目编排注入数据来源 |
-| **插件配置** | 从 `index.json` 移到插件私有目录 `config.json` |
+| **插件配置** | 项目配置 `plugins.<id>.config`（优先级：项目 > 工作区 > 插件默认；密钥不进项目配置） |
 | **身份键** | `publisher/name`，支持同名不同发布者共存 |
 
 这些完成之前，"多插件协作"只算方向，**不能说已经做到**。

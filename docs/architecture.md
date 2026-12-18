@@ -1,6 +1,6 @@
 # Truss 架构总览
 
-> 对应版本：v1.0.9-rc.3（审计 2026-12-17 处理）
+> 对应版本：v1.0.9-rc.3（最后核对 2026-12-18）
 > 本文回答四个问题：**系统由什么组成、每个包负责什么、状态存在哪、一次操作怎么流动。**
 
 ---
@@ -94,6 +94,30 @@
 | `<data>/.temp/` | **数据目录** | 编译临时目录、构建产物 | 装完删本次目录（并发安全） |
 
 构建产物按 **publisher/插件名** 分组，和 `.data/`、`.plugin/` 的命名习惯一致。
+
+### 4.2 项目与工作区（v2 规划，尚未实现）
+
+自描述目录：目录里有 `truss.workspace/workspace.json` 就是工作区根，有 `truss.project/project.json` 就是项目根
+（类似 git 找 `.git`）。`.truss/` 只做运行时目录（插件、`admin.token`、插件数据、`index.json`、工具链、临时文件、日志），
+不再承载项目 / 工作区配置。
+
+```text
+workspace/                          # 默认工作区，与 .truss 同级；首次启动自动创建
+├── truss.workspace/workspace.json
+└── projects/<project-id>/
+    └── truss.project/
+        ├── project.json             引用的插件、依赖、workflow、plugins.<id>.config
+        ├── spec.json / decisions.json / workflow.dag.json
+        ├── gate-report.json / plugins.lock.json
+        └── expansions/ gap-plugins/
+```
+
+- `workspace.json` 可以外链任意路径的项目；
+- 插件配置优先级：项目 `plugins.<id>.config` > 工作区 `pluginDefaults` > 插件默认；密钥 / 令牌不进项目配置；
+- 能力路径改为逻辑根 `plugin:` / `project:` / `workspace:` / `run:`，由宿主解析到物理路径；
+- TWC 是宿主侧可信组件，通过 API 读写项目 / 工作区，不走插件能力网关；
+  普通插件不能读写 `truss.project/`、`workspace.json`、`.truss/`；
+- 多会话：`twc round start/finish` + context pack + stateVersion；lease / fencing 后置（devnote 0019）。
 
 ## 5. 核心数据结构
 

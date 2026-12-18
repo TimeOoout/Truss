@@ -1,6 +1,6 @@
 # Truss 开发约定
 
-> 对应版本：v1.0.9-rc.3（最后核对 2026-12-17）
+> 对应版本：v1.0.9-rc.3（最后核对 2026-12-18）
 
 本文件是给人**和 AI** 共同遵守的工程约束。改动架构约定时先改这里，再改代码。
 进度与版本规则见 [ROADMAP.md](ROADMAP.md)；决策理由见 `.devnote/`。
@@ -100,3 +100,11 @@ Gate 的规则都落在对象引用图上：无环、无幻影、版本可满足
 - **鉴权默认关闭即拒绝**：任何端点未配置令牌时返回 403；测试/调试必须显式开启 `Insecure`。
 - **Windows 上的 `0600` 不是 ACL 隔离**：文档不得声称"仅同一用户可读"（审计 B3）。
 - **CR 模板压缩**：每 1–2 个 minor 一轮 CR；评审 / 验收只保留结论、可执行项与台账（C1–C3）。
+
+## 8. 项目 / 工作区（v2 规划，未实现）
+
+- 自描述目录：`truss.workspace/workspace.json`、`truss.project/project.json`；`.truss/` 只是运行时目录。
+- 插件配置放项目配置 `plugins.<id>.config`（优先级：项目 > 工作区 > 插件默认）；密钥 / 令牌不进项目配置。
+- 能力路径使用逻辑根 `plugin:` / `project:` / `workspace:` / `run:`；普通插件不能读 `truss.project/`、`workspace.json`、`.truss/`。
+- 多会话状态确认走 `twc round start/finish` + stateVersion（乐观并发）；lease 后置。
+  详见 `.devnote/0019-multi-session-state.md`。

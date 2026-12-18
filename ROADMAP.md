@@ -201,20 +201,23 @@ ACL 区分不了「框架」和「插件」——两者的权限完全一样。
 **工作区是核心基础设施**（与 TrussGate / 调度器 / 能力网关同级）——没有它，协作只剩进程间的临时通信。
 协作有两种写法：**插件内 Call**（需 `plugin.call` 能力 + 声明过的依赖边）或**工作流编排**（数据来源在项目配置里替换）。
 **v2 的规划前端是 TWC L1**（确定性契约 + `project check` + 自举），不含 LLM；概率规划（TWC L2/L2.5）属于 v3。
+**多会话状态协议**（0019）：宿主与会话主导，Truss 只做状态 / 契约 / 校验（检查点模式），不做 Agent 编排者；
+落地顺序：自描述目录 + `project check` + `twc context` + `round start/finish`（先只做 stateVersion）→ alpha 两会话试跑 → lease / fencing。
 
 | 编号 | 里程碑 | 状态 | 说明 |
 |---|---|---|---|
-| M20 | **工作区（Workspace）** | 未开始 | 运行期概念与核心基础设施；`workspace.json` 在数据目录下；共享区 / 缓存 / 日志边界；`workspace.read` / `workspace.write` 能力 |
-| M21 | **项目与工作流** | 未开始 | `project.json`：引用的插件、依赖、workflow（step DAG）、给 agent 的简介；"编写插件"与"新建项目"是两个动作；**安装不做依赖闭包检查、激活时才检查**；"打开插件"= 启动其依赖闭包 |
+| M20 | **工作区（Workspace）** | 未开始 | 自描述目录 `truss.workspace/workspace.json`（默认 `workspace/`，与 `.truss` 同级；向上查找识别）；`.truss/` 只做运行时目录；逻辑根权限 `plugin:` / `project:` / `workspace:` / `run:`；共享区 / 缓存 / 日志边界；`workspace.read` / `workspace.write` 能力 |
+| M21 | **项目与工作流** | 未开始 | 自描述项目根 `truss.project/`（`project.json` + `spec.json` / `decisions.json` / `workflow.dag.json` / `gate-report.json` / `plugins.lock.json` / `expansions/` / `gap-plugins/`）；引用的插件、依赖、workflow（step DAG）、给 agent 的简介；"编写插件"与"新建项目"是两个动作；**安装不做依赖闭包检查、激活时才检查**；"打开插件"= 启动其依赖闭包 |
 | M22 | **跨插件调用** | 未开始 | 宿主代理 `sdk.Call`；**`plugin.call` 能力可选**（不声明就只能靠编排注入数据）；SDK 同时提供 Call / 工作区 / 事件总线 / 插件配置；插件直连不支持 |
-| M23 | **插件配置** | 未开始 | 从 `index.json` 移到插件私有目录 `config.json`；插件可声明配置项（随框架启动 / 默认只读等） |
+| M23 | **插件配置** | 未开始 | 迁到项目配置 `project.json` 的 `plugins.<id>.config`（取代 0015 的 `.data/.../config.json`）；优先级：项目 > 工作区 `pluginDefaults` > 插件默认；密钥 / 令牌不进项目配置；插件可声明配置项（随框架启动 / 默认只读等） |
 | M24 | **TWC L1** | 未开始 | `ProjectSpec` / `WorkflowDAG` / `GapPluginSpec` / 模板契约 schema（`twc/v1`）+ 离线 `project check`（诊断与 `Violation` 同形）+ 自举检查；Core 无 LLM |
 | M25 | **dev-workflow 模板** | 未开始 | 用 TWC 治理自身开发：check → fix → test → doc-sync（先三节点，再 CR/consolidate）；多会话单一职责、单写入者；内置任务优先 |
+| M30 | **多会话检查点协议** | 未开始 | 自描述目录识别（向上找 `truss.project/` / `truss.workspace/`）+ context pack + `twc round start/finish` + stateVersion（乐观并发）；单宿主进程（`.truss/truss.lock`）；`runs/<run-id>/{input,shared,output,tmp}` 隔离；lease/fencing、git worktree 后置；防跳步靠 finish 验收（0019） |
 | M10 | wasm 运行时（wazero） | 未开始 | WASI 沙箱；`fs.open/read/close` 句柄式接口；分块读避免跨内存拷贝 |
 | M11 | Python SDK | 未开始 | 不打包、不编译：用用户解释器 + 每插件 venv；启动前自检版本与依赖 |
 | M12 | 共享缓存 | 未开始 | 内容寻址、只读共享、全局配额；manifest `cache` 段已就绪 |
 | M13 | 组件包 | 未开始 | 包级 `pack.json`（含 summary/explanation）；统一生命周期；包内总线 |
-| M14 | MCP 接入（治理面先行） | 未开始 | 只读 stdio 工具先暴露：`project check` / `check` / `repair`(dry-run) / `status` / `logs`；写操作与插件工具暴露后续单独授权 |
+| M14 | MCP 接入（治理面先行） | 未开始 | 只读 stdio 工具先暴露：`project check` / `check` / `repair`(dry-run) / `status` / `logs`，以及多会话的 `context` / `state` / `handoff` / `lease`；写操作与插件工具暴露后续单独授权；MCP 只做工具层，不做编排者（0019） |
 | M15 | 文件访问审计 | 未开始 | 只做留痕（ETW），不做实时阻断；需要管理员权限，默认关闭 |
 
 ### v3 —— TWC L2 / L2.5（概率规划）
@@ -315,6 +318,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-18 | 入库 devnote 0019（多会话检查点协议）；M20/M21/M23 改为自描述目录与项目配置模型；新增 M30（round/context/stateVersion，lease 后置）；M14 工具面补充；本仓库审计 devnote 编号让到 0020 |
 | 2026-12-17 | 审计（`.codereview/audit-2026-12-17.md`）处理：P0 全修（A1 平台测试、A2 文件头/build tag 规则、A3/A4 文档事实、A5 状态字段、A6 `internal/repocheck` 机器门禁）；B1 fail-closed 令牌、B2/B3 边界表述、B4 注释；B6 优先级上调为高；C1–C3 模板压缩、D5/D6/D7 纳入 §0.3 |
 | 2026-12-17 | TWC 规划落地：v2 增加 TWC L1（M24）与 dev-workflow 模板（M25）；v3 改为 TWC L2/L2.5（M26–M29）；原 v3（M16–M19）移到 v4；devnote 0017/0018 入库；定位同步 |
 | 2026-12-17 | 版本升到 `v1.0.9-rc.3` |

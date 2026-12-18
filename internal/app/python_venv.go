@@ -163,7 +163,7 @@ func pythonEnvWithTemp(tmpDir string) []string {
 	out := make([]string, 0, len(os.Environ())+3)
 	for _, kv := range os.Environ() {
 		k := strings.ToUpper(strings.SplitN(kv, "=", 2)[0])
-		if k == "TEMP" || k == "TMP" || k == "TMPDIR" {
+		if k == "TEMP" || k == "TMP" || k == "TMPDIR" || k == "TRUSS_INSECURE" || k == "TRUSS_HOST_TOKEN" || k == "TRUSS_HOST_ADDR" || k == "TRUSS_PLUGIN_CONFIG" {
 			continue
 		}
 		out = append(out, kv)
@@ -244,6 +244,12 @@ func (s *stack) preparePythonRuntime(ctx context.Context, name string, m *manife
 	}
 	if spec == nil || len(spec.Dependencies) == 0 {
 		return base, nil
+	}
+	for _, dep := range spec.Dependencies {
+		d := strings.TrimSpace(dep)
+		if d == "" || strings.HasPrefix(d, "-") || strings.ContainsAny(d, "\r\n") {
+			return "", fmt.Errorf("python.dependencies 含非法项 %q（不允许空项、换行或 pip 选项）", dep)
+		}
 	}
 	dataRoot := "."
 	if s.reg != nil {

@@ -80,7 +80,7 @@ func loadProjectTemplate(spec, templatesDir string) (projectTemplate, error) {
 		return tpl, nil
 	}
 	// 3) 外部模板根（-templates-dir 或 TRUSS_TEMPLATES_DIR）下按名字
-	if root := externalTemplatesDir(templatesDir); root != "" {
+	if root := externalTemplatesDir(templatesDir); root != "" && !strings.ContainsAny(spec, `/\`) && spec != "." && spec != ".." {
 		cand := filepath.Join(root, spec)
 		if st, err := os.Stat(cand); err == nil && st.IsDir() {
 			return loadDirProjectTemplate(cand)
@@ -88,6 +88,8 @@ func loadProjectTemplate(spec, templatesDir string) (projectTemplate, error) {
 	}
 	return projectTemplate{}, fmt.Errorf("未知模板 %q（可选内置: %s；也可给目录或用 -templates-dir）", spec, strings.Join(templateNames(templatesDir), ", "))
 }
+
+func exists(p string) bool { _, err := os.Stat(p); return err == nil }
 
 func templateNames(templatesDir string) []string {
 	names := make([]string, 0, len(builtinTemplates()))
@@ -98,7 +100,11 @@ func templateNames(templatesDir string) []string {
 	if root := externalTemplatesDir(templatesDir); root != "" {
 		if entries, err := os.ReadDir(root); err == nil {
 			for _, e := range entries {
-				if e.IsDir() {
+				if !e.IsDir() {
+					continue
+				}
+				cand := filepath.Join(root, e.Name())
+				if exists(filepath.Join(cand, "truss.project", "project.json")) || exists(filepath.Join(cand, "project.json")) {
 					names = append(names, e.Name())
 				}
 			}

@@ -74,6 +74,7 @@ func Serve(p Plugin) {
 			}
 			resp := wasmResponse{ID: req.ID}
 			if req.Method == "__truss_event" {
+				wasmCurrentDepth = req.Depth
 				n, evErr := deliverWasmEvent(context.Background(), req.Data)
 				if evErr != nil {
 					resp.Error = evErr.Error()

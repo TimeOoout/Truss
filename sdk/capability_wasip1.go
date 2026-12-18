@@ -7,7 +7,7 @@
 //	{"host_id":1,"capability":"fs.read","args":{"path":"plugin:data/x"}}
 //
 // 宿主 runtime.Wasm 在等工具应答的循环里处理该请求，把 {host_id,data|error} 写回 stdin。
-// wasm 第一版只桥接 fs.read/fs.write；Call / 事件总线 / DataDir 仍是显式不支持（返回错误）。
+// 桥接 fs.read/write/stat/list、plugin.call、bus.publish/subscribe；DataDir 读 TRUSS_PLUGIN_DATA。
 //
 // truss: v2.1.0-alpha
 package sdk

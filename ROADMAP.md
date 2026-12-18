@@ -3,11 +3,11 @@
 > **本文件是进度的唯一事实来源。** 任何"做到哪了"的问题，答案只在这里。
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
-- 当前版本：**v2.1.1-beta.1**
+- 当前版本：**v2.1.1-beta.2**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**beta.1**（v2.1.1 进入 v2 第二轮 CR（`.codereview/2026-12-18-02/`）；M10/M11/M25 仍在进行；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾）
+- 发布阶段：**beta.2**（v2 第二轮 CR 修复轮；部分未修项见 `.codereview/2026-12-18-02/RESULT.md`）（v2.1.1 进入 v2 第二轮 CR（`.codereview/2026-12-18-02/`）；M10/M11/M25 仍在进行；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾）
 - 最后核对：2026-12-18
-- 验收基线：`go test ./...` 349 个 pass（274 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,212,224 B（约 11.64 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 349 个 pass（274 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,219,392 B（约 11.65 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 
 ---
 

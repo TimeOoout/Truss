@@ -518,6 +518,16 @@ func (s *Scheduler) CallDependency(ctx context.Context, callerName, targetName, 
 	if target == nil {
 		return nil, fmt.Errorf("scheduler: 未找到满足依赖 %s 的已安装目标插件", targetName)
 	}
+	declaredTool := false
+	for _, t := range target.Manifest.Declared.Tools {
+		if t.Name == tool {
+			declaredTool = true
+			break
+		}
+	}
+	if tool == "__truss_event" || !declaredTool {
+		return nil, fmt.Errorf("scheduler: 目标插件 %s 未声明可调用工具 %q", targetName, tool)
+	}
 	if err := s.Open(ctx, target.ID); err != nil {
 		return nil, err
 	}

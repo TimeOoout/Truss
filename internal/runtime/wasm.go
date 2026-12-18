@@ -66,6 +66,7 @@ type Wasm struct {
 	exitErr    error
 	stderr     *lockedBuffer
 	startupErr error
+	runCancel  context.CancelFunc
 }
 
 type lockedBuffer struct {
@@ -76,6 +77,12 @@ type lockedBuffer struct {
 func (b *lockedBuffer) Write(p []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if b.b.Len() >= 64<<10 {
+		return len(p), nil // 最多保留 64 KiB 诊断尾部，避免恶意 stderr 撑爆宿主内存
+	}
+	if b.b.Len()+len(p) > 64<<10 {
+		p = p[:64<<10-b.b.Len()]
+	}
 	return b.b.Write(p)
 }
 
@@ -145,7 +152,9 @@ func (w *Wasm) Start(ctx context.Context) error {
 		return fmt.Errorf("runtime: 读取 wasm 失败: %w", err)
 	}
 
-	rt := wazero.NewRuntime(ctx)
+	rt := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().
+		WithCloseOnContextDone(true).
+		WithMemoryLimitPages(1024)) // 64 MiB 上限，避免 wasm 撑爆宿主内存
 	w.mu.Lock()
 	w.rt = rt
 	w.mu.Unlock()
@@ -192,8 +201,12 @@ func (w *Wasm) Start(ctx context.Context) error {
 		_ = rt.Close(ctx)
 		return errors.New("runtime: wasm 模块没有导出 _start（需要 GOOS=wasip1 的 Go 可执行模块）")
 	}
+	runCtx, runCancel := context.WithCancel(context.Background())
+	w.mu.Lock()
+	w.runCancel = runCancel
+	w.mu.Unlock()
 	go func() {
-		_, runErr := start.Call(context.Background())
+		_, runErr := start.Call(runCtx)
 		w.mu.Lock()
 		w.exitErr = runErr
 		w.mu.Unlock()
@@ -203,6 +216,8 @@ func (w *Wasm) Start(ctx context.Context) error {
 	// 等 ready 行（超时 / 提前退出 / 非法 ready 都失败）。
 	timer := time.NewTimer(cfg.StartupTimeout)
 	defer timer.Stop()
+	startCtx, cancelStart := context.WithTimeout(ctx, cfg.StartupTimeout)
+	defer cancelStart()
 	for {
 		lineCh := make(chan readLineResult, 1)
 		go func() {
@@ -245,7 +260,7 @@ func (w *Wasm) Start(ctx context.Context) error {
 			}
 			if ready.HostID != 0 {
 				// Startup 钩子里可以调用能力（之前没有 ready 行不代表不能工作）。
-				if err := w.replyCapability(ctx, ready.HostID, ready.Capability, ready.Args, stdinW); err != nil {
+				if err := w.replyCapability(startCtx, ready.HostID, ready.Capability, ready.Args, stdinW); err != nil {
 					w.setFailed()
 					_ = w.shutdown(context.Background())
 					return err
@@ -267,6 +282,21 @@ type readLineResult struct {
 	err  error
 }
 
+// writePipe 是带 context 上界的 io.Pipe 写入：io.PipeWriter.Write 在无读方时会永久阻塞。
+func writePipe(ctx context.Context, w *io.PipeWriter, data []byte) error {
+	ch := make(chan error, 1)
+	go func() {
+		_, err := w.Write(data)
+		ch <- err
+	}()
+	select {
+	case err := <-ch:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
 func (w *Wasm) replyCapability(ctx context.Context, hostID uint64, capName string, args map[string]string, stdinW *io.PipeWriter) error {
 	reply := map[string]any{"host_id": hostID}
 	if w.cfg.Capability == nil {
@@ -278,7 +308,7 @@ func (w *Wasm) replyCapability(ctx context.Context, hostID uint64, capName strin
 	}
 	encoded, _ := json.Marshal(reply)
 	encoded = append(encoded, '\n')
-	if _, err := stdinW.Write(encoded); err != nil {
+	if err := writePipe(ctx, stdinW, encoded); err != nil {
 		return fmt.Errorf("runtime: 写 wasm 能力应答失败: %w", err)
 	}
 	return nil
@@ -320,7 +350,10 @@ func (w *Wasm) Health(ctx context.Context) error {
 
 // Call 发一行 NDJSON 请求并读回对应 id 的应答。
 func (w *Wasm) Call(ctx context.Context, method string, in json.RawMessage) (json.RawMessage, error) {
-	w.callMu.Lock()
+	if !w.callMu.TryLock() {
+		// 同一实例重入（如 wasm 工具内 Publish 给自订阅 topic → bus 同步投递回本实例）不能阻塞等锁。
+		return nil, fmt.Errorf("runtime: wasm 实例正被占用（重入调用被拒）")
+	}
 	defer w.callMu.Unlock()
 	w.mu.Lock()
 	started, stopped, failed := w.started, w.stopped, w.failed
@@ -343,6 +376,8 @@ func (w *Wasm) Call(ctx context.Context, method string, in json.RawMessage) (jso
 		return nil, fmt.Errorf("%w: wasm 已退出", ErrUnhealthy)
 	default:
 	}
+	callCtx, cancelCall := context.WithTimeout(ctx, timeout)
+	defer cancelCall()
 	data := in
 	if len(data) == 0 {
 		data = json.RawMessage("null")
@@ -361,11 +396,16 @@ func (w *Wasm) Call(ctx context.Context, method string, in json.RawMessage) (jso
 		return nil, err
 	}
 	req = append(req, '\n')
-	if _, err := stdinW.Write(req); err != nil {
+	if err := writePipe(callCtx, stdinW, req); err != nil {
+		w.setFailed()
+		failCtx, cancelFail := context.WithTimeout(context.Background(), 500*time.Millisecond)
+		_ = w.shutdown(failCtx)
+		cancelFail()
+		if ctx.Err() == nil && callCtx.Err() == context.DeadlineExceeded {
+			return nil, fmt.Errorf("%w: wasm 写请求超时（%s）", ErrTimeout, timeout)
+		}
 		return nil, fmt.Errorf("runtime: 写 wasm 请求失败: %w", err)
 	}
-	timer := time.NewTimer(timeout)
-	defer timer.Stop()
 	for {
 		lineCh := make(chan readLineResult, 1)
 		go func() {
@@ -373,15 +413,15 @@ func (w *Wasm) Call(ctx context.Context, method string, in json.RawMessage) (jso
 			lineCh <- readLineResult{line: line, err: rerr}
 		}()
 		select {
-		case <-ctx.Done():
+		case <-callCtx.Done():
 			w.setFailed()
-			_ = w.shutdown(context.Background())
-			return nil, ctx.Err()
-		case <-timer.C:
-			// 超时不能只 return：读 goroutine 还阻塞在同一个 bufio.Reader 上，下一次 Call 会并发读。
-			// 标记实例失效并关闭管道，让旧读回合并把后续调用显式拒掉。
-			w.setFailed()
-			_ = w.shutdown(context.Background())
+			failCtx, cancelFail := context.WithTimeout(context.Background(), 500*time.Millisecond)
+			_ = w.shutdown(failCtx)
+			cancelFail()
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			// 超时不能只 return：终止模块/关闭管道，让旧读回合并使后续调用显式失败。
 			return nil, fmt.Errorf("%w: wasm 调用 %s 超时（%s）", ErrTimeout, method, timeout)
 		case <-done:
 			w.mu.Lock()
@@ -404,7 +444,7 @@ func (w *Wasm) Call(ctx context.Context, method string, in json.RawMessage) (jso
 				return nil, fmt.Errorf("runtime: wasm 应答不是合法 JSON: %v", err)
 			}
 			if env.HostID != 0 {
-				if err := w.replyCapability(ctx, env.HostID, env.Capability, env.Args, stdinW); err != nil {
+				if err := w.replyCapability(callCtx, env.HostID, env.Capability, env.Args, stdinW); err != nil {
 					return nil, err
 				}
 				continue // 继续等工具应答；期间可以有多轮宿主能力调用
@@ -440,8 +480,11 @@ func (w *Wasm) Stop(ctx context.Context) error {
 
 func (w *Wasm) shutdown(ctx context.Context) error {
 	w.mu.Lock()
-	stdinW, stdoutR, mod, rt, done := w.stdinW, w.stdoutR, w.mod, w.rt, w.done
+	stdinW, stdoutR, mod, rt, done, runCancel := w.stdinW, w.stdoutR, w.mod, w.rt, w.done, w.runCancel
 	w.mu.Unlock()
+	if runCancel != nil {
+		runCancel() // WithCloseOnContextDone 会中断 _start（含死循环）
+	}
 	if stdinW != nil {
 		_ = stdinW.Close()
 	}
@@ -449,7 +492,7 @@ func (w *Wasm) shutdown(ctx context.Context) error {
 		select {
 		case <-done:
 		case <-ctx.Done():
-		case <-time.After(5 * time.Second):
+		case <-time.After(2 * time.Second):
 		}
 	}
 	if stdoutR != nil {

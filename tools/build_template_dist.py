@@ -17,6 +17,8 @@ shutil.rmtree(out, ignore_errors=True)  # permission leftovers are overwritten b
 shutil.copy2(ROOT / "bin" / "truss.exe", out / "truss.exe")
 for name in ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]:
     shutil.copy2(ROOT / name, out / name)
+if (ROOT / "LICENSES").is_dir():
+    shutil.copytree(ROOT / "LICENSES", out / "LICENSES", dirs_exist_ok=True)
 shutil.copy2(ROOT / "docs" / "project-templates.md", out / "PROJECT-TEMPLATES.md")
 for tpl in ["dev-workflow", "minimal"]:
     src = ROOT / "cmd" / "truss" / "templates" / tpl

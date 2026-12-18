@@ -196,6 +196,9 @@ func runGoFmtFix(ctx context.Context, projectRoot string) (json.RawMessage, erro
 			}
 			return nil
 		}
+		if !d.Type().IsRegular() {
+			return nil // 不把 symlink/设备文件交给 gofmt -w
+		}
 		if strings.HasSuffix(d.Name(), ".go") {
 			files = append(files, path)
 		}
@@ -218,9 +221,9 @@ func runGoFmtFix(ctx context.Context, projectRoot string) (json.RawMessage, erro
 	changed := []string{}
 	if len(files) > 0 {
 		args := append([]string{"-l"}, files...)
-		out, lerr := exec.CommandContext(ctx, gofmt, args...).Output()
+		out, lerr := exec.CommandContext(ctx, gofmt, args...).CombinedOutput()
 		if lerr != nil {
-			return nil, fmt.Errorf("fix: gofmt -l 失败: %w", lerr)
+			return nil, fmt.Errorf("fix: gofmt -l 失败: %v: %s", lerr, strings.TrimSpace(string(out)))
 		}
 		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 			line = strings.TrimSpace(line)

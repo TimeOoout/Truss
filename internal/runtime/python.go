@@ -83,8 +83,13 @@ func NewPythonFromManifestWithInterpreter(m *manifest.Manifest, interpreter stri
 	var py string
 	var preArgs []string
 	if strings.TrimSpace(interpreter) != "" {
-		py = interpreter
-		preArgs = pythonPreArgs(interpreter)
+		py = strings.TrimSpace(interpreter)
+		if !filepath.IsAbs(py) {
+			if lp, lerr := exec.LookPath(py); lerr == nil {
+				py = lp
+			}
+		}
+		preArgs = pythonPreArgs(py)
 	} else {
 		var err error
 		py, preArgs, err = PythonCommand()

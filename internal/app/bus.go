@@ -64,6 +64,10 @@ func (s *stack) busPublish(ctx context.Context, caller, topic string, data json.
 	}
 	var errs []error
 	for _, sub := range subs {
+		// 订阅必须仍然拥有 bus.subscribe（升级后去掉能力/白名单撤销后不再投递）；不通过时跳过。
+		if err := h.Allow(sub, capability.BusSubscribe); err != nil {
+			continue
+		}
 		if _, err := sched.CallByName(ctx, sub, bus.EventToolName, payload); err != nil {
 			errs = append(errs, fmt.Errorf("投递给 %s 失败: %w", sub, err))
 		}

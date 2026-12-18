@@ -13,7 +13,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"unicode"
 
 	"github.com/TimeOoout/truss/twc/project"
 )
@@ -105,7 +104,7 @@ func sortStrings(a []string) {
 func templateProjectName(base string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(strings.TrimSpace(base)) {
-		if unicode.IsLower(r) || unicode.IsDigit(r) || r == '-' || r == '_' || r == '.' {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' || r == '_' || r == '.' {
 			b.WriteRune(r)
 		} else {
 			b.WriteByte('-')

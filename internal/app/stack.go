@@ -12,7 +12,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -213,8 +212,8 @@ func (s *stack) load(ctx context.Context) error {
 						if len(input) == 0 {
 							input = json.RawMessage("null")
 						}
-						depth, derr := strconv.Atoi(args["depth"])
-						if derr != nil || depth < 1 {
+						depth := runtime.CallDepth(ctx) + 1
+						if depth < 1 {
 							depth = 1
 						}
 						data, err := s.callPlugin(ctx, name, args["target"], args["tool"], depth, input)

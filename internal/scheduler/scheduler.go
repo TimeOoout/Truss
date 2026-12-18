@@ -7,7 +7,7 @@
 // 那些属于 Bus/能力网关，混进来会让调度器变成第二个"什么都管"的地方。
 // 本文件（scheduler.go）：按拓扑层启动/停止插件，同层并发、失败回滚。
 //
-// truss: v1.0.9-rc.4
+// truss: v2.0.0-alpha
 package scheduler
 
 import (

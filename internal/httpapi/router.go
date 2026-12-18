@@ -9,7 +9,7 @@
 //
 // 本文件（router.go）：HTTP 路由注册与依赖注入，不含业务逻辑。
 //
-// truss: v1.0.9-rc.4
+// truss: v2.0.0-alpha
 package httpapi
 
 import (

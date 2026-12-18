@@ -2,7 +2,7 @@
 //
 // 身份从 X-Truss-Token 解析而不是相信请求体：否则插件可以冒充别人，按别人的能力策略调用。
 //
-// truss: v1.0.9-rc.4
+// truss: v2.0.0-alpha
 
 package httpapi
 

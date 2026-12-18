@@ -7,7 +7,7 @@
 //
 // 本文件（toolchain.go）：工具链下载器：分块并发、校验、原子落盘。
 //
-// truss: v1.0.9-rc.4
+// truss: v2.0.0-alpha
 package toolchain
 
 import (

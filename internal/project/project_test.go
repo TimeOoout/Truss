@@ -1,0 +1,233 @@
+// 本文件（project_test.go）：TWC L1 schema 与 project check 的测试。
+//
+// truss: v2.0.0-alpha
+
+package project
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const validSpec = `{
+  "schemaVersion": "twc/v1",
+  "name": "exam-analysis",
+  "description": "读取试卷 → 汇总 → 报告",
+  "plugins": {
+    "github.com/timeooout/reader": {"version": "1.0.0", "config": {"maxBytes": 1048576}},
+    "github.com/timeooout/writer": {"version": "1.0.0"}
+  },
+  "inputs": [{"name": "submission", "type": "file"}],
+  "outputs": [{"name": "report", "type": "file"}],
+  "acceptance": ["报告覆盖全部题目"],
+  "permissions": ["fs.read"],
+  "failurePolicy": "abort",
+  "workspace": {"read": ["input", "shared"], "write": ["output", "tmp"]}
+}`
+
+const validDAG = `{
+  "schemaVersion": "twc/v1",
+  "nodes": [
+    {"id": "read", "plugin": "github.com/timeooout/reader", "tool": "ReadNote",
+     "inputs": {"file": "${inputs.submission}"}, "outputs": ["data"],
+     "slots": {"read": ["input"], "write": ["shared"]}, "timeoutSeconds": 60, "onFailure": "abort"},
+    {"id": "write", "plugin": "github.com/timeooout/writer", "tool": "Append", "after": ["read"],
+     "inputs": {"text": "${read.output}"}, "slots": {"read": ["shared"], "write": ["output"]}}
+  ]
+}`
+
+func hasRule(vs []Violation, rule string) bool {
+	for _, v := range vs {
+		if v.RuleID == rule {
+			return true
+		}
+	}
+	return false
+}
+
+func TestProjectSpecValid(t *testing.T) {
+	spec, vs := ParseProjectSpec([]byte(validSpec))
+	if len(vs) != 0 {
+		t.Fatalf("有效清单不应有诊断: %v", vs)
+	}
+	if spec.Name != "exam-analysis" {
+		t.Fatalf("name 解析错误: %q", spec.Name)
+	}
+	if len(spec.Plugins) != 2 || !strings.Contains(string(spec.Plugins["github.com/timeooout/reader"].Config), "maxBytes") {
+		t.Fatalf("plugins/config 解析错误: %+v", spec.Plugins)
+	}
+}
+
+func TestProjectSpecRules(t *testing.T) {
+	valid := `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`
+	if _, vs := ParseProjectSpec([]byte(valid)); len(vs) != 0 {
+		t.Fatalf("最小有效清单不应有诊断: %v", vs)
+	}
+	cases := []struct {
+		name string
+		raw  string
+		rule string
+	}{
+		{"schemaVersion 错误", `{"schemaVersion":"twc/v2","name":"p","description":"d","acceptance":["ok"]}`, "P-001"},
+		{"name 大写", `{"schemaVersion":"twc/v1","name":"BadName","description":"d","acceptance":["ok"]}`, "P-002"},
+		{"缺 description", `{"schemaVersion":"twc/v1","name":"p","acceptance":["ok"]}`, "P-003"},
+		{"缺 acceptance", `{"schemaVersion":"twc/v1","name":"p","description":"d"}`, "P-006"},
+		{"failurePolicy 非法", `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"failurePolicy":"explode"}`, "P-007"},
+		{"workspace 槽位非法", `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"workspace":{"read":["root"]}}`, "P-008"},
+		{"槽位重名", `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"inputs":[{"name":"x","type":"file"}],"outputs":[{"name":"x","type":"file"}]}`, "P-004"},
+		{"槽位类型非法", `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"inputs":[{"name":"x","type":"blob"}]}`, "P-004"},
+		{"插件缺 version", `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"plugins":{"a/b":{}}}`, "P-005"},
+		{"未知字段", `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"extra":1}`, "P-000"},
+		{"顶层 null", `null`, "P-000"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, vs := ParseProjectSpec([]byte(tc.raw))
+			if !hasRule(vs, tc.rule) {
+				t.Fatalf("应报 %s，实际: %v", tc.rule, vs)
+			}
+		})
+	}
+}
+
+func TestWorkflowDAGValidAndRules(t *testing.T) {
+	if _, vs := ParseWorkflowDAG([]byte(validDAG)); len(vs) != 0 {
+		t.Fatalf("有效 workflow 不应有诊断: %v", vs)
+	}
+	cases := []struct {
+		name string
+		raw  string
+		rule string
+	}{
+		{"schema 错误", `{"schemaVersion":"truss/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T"}]}`, "P-001"},
+		{"没有节点", `{"schemaVersion":"twc/v1","nodes":[]}`, "P-010"},
+		{"id 重复", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T"},{"id":"a","plugin":"p/q","tool":"T"}]}`, "P-011"},
+		{"id 大写", `{"schemaVersion":"twc/v1","nodes":[{"id":"A","plugin":"p/q","tool":"T"}]}`, "P-011"},
+		{"缺 plugin", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","tool":"T"}]}`, "P-012"},
+		{"缺 tool", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q"}]}`, "P-012"},
+		{"after 不存在", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","after":["z"]}]}`, "P-013"},
+		{"after 指向自己", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","after":["a"]}]}`, "P-013"},
+		{"环", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","after":["b"]},{"id":"b","plugin":"p/q","tool":"T","after":["a"]}]}`, "P-014"},
+		{"onFailure 非法", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","onFailure":"retry"}]}`, "P-015"},
+		{"超时为负", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","timeoutSeconds":-1}]}`, "P-016"},
+		{"槽位非法", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","slots":{"read":["root"]}}]}`, "P-008"},
+		{"未知字段", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","foo":1}]}`, "P-000"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, vs := ParseWorkflowDAG([]byte(tc.raw))
+			if !hasRule(vs, tc.rule) {
+				t.Fatalf("应报 %s，实际: %v", tc.rule, vs)
+			}
+		})
+	}
+}
+
+func TestGapAndTemplateSchemas(t *testing.T) {
+	validGap := `{"schemaVersion":"twc/v1","id":"gap-x","description":"缺一个清洗能力","inputs":[{"name":"raw","type":"file"}],"capabilityWhitelist":["fs.read"]}`
+	if _, vs := ParseGapPluginSpec([]byte(validGap)); len(vs) != 0 {
+		t.Fatalf("有效 gap 不应有诊断: %v", vs)
+	}
+	if _, vs := ParseGapPluginSpec([]byte(`{"schemaVersion":"twc/v1","id":"Bad","description":"d"}`)); !hasRule(vs, "P-020") {
+		t.Fatalf("大写 gap id 应报 P-020: %v", vs)
+	}
+	if _, vs := ParseGapPluginSpec([]byte(`{"schemaVersion":"twc/v1","id":"g","description":"d","extra":1}`)); !hasRule(vs, "P-000") {
+		t.Fatalf("未知字段应报 P-000: %v", vs)
+	}
+
+	validTemplate := `{"schemaVersion":"twc/v1","id":"tpl","version":"1.0.0","compatible":"twc/v1","params":{"limit":{"type":"number","required":true}}}`
+	if _, vs := ParseTemplateContract([]byte(validTemplate)); len(vs) != 0 {
+		t.Fatalf("有效模板不应有诊断: %v", vs)
+	}
+	if _, vs := ParseTemplateContract([]byte(`{"schemaVersion":"twc/v1","id":"tpl","version":"1.0.0","params":{"x":{"type":"blob"}}}`)); !hasRule(vs, "P-021") || !hasRule(vs, "P-022") {
+		t.Fatalf("缺 compatible 应报 P-021、坏参数应报 P-022: %v", vs)
+	}
+}
+
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCheckProjectDirAndFindRoot(t *testing.T) {
+	root := t.TempDir()
+	pj := filepath.Join(root, DirName)
+	writeFile(t, filepath.Join(pj, "project.json"), validSpec)
+	writeFile(t, filepath.Join(pj, "workflow.dag.json"), validDAG)
+
+	nested := filepath.Join(root, "a", "b")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	found, err := FindProjectRoot(nested)
+	if err != nil {
+		t.Fatalf("FindProjectRoot: %v", err)
+	}
+	if found != pj {
+		t.Fatalf("应找到 %s，实际 %s", pj, found)
+	}
+
+	rep := CheckProjectDir(pj)
+	if !rep.OK {
+		t.Fatalf("有效项目应通过: %v", rep.Violations)
+	}
+	if len(rep.Files) != 2 {
+		t.Fatalf("应检查 2 个文件，实际 %v", rep.Files)
+	}
+
+	// 可选目录
+	writeFile(t, filepath.Join(pj, "gap-plugins", "g1.json"),
+		`{"schemaVersion":"twc/v1","id":"g1","description":"缺口"}`)
+	writeFile(t, filepath.Join(pj, "templates", "t1.json"),
+		`{"schemaVersion":"twc/v1","id":"t1","version":"1.0.0","compatible":"twc/v1"}`)
+	rep = CheckProjectDir(pj)
+	if !rep.OK || len(rep.Files) != 4 {
+		t.Fatalf("可选文件解析失败: %v %v", rep.OK, rep.Violations)
+	}
+
+	// 跨文件：workflow 引用了未声明的插件
+	writeFile(t, filepath.Join(pj, "workflow.dag.json"),
+		`{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/undeclared","tool":"T"}]}`)
+	rep = CheckProjectDir(pj)
+	if rep.OK || !hasRule(rep.Violations, "P-017") {
+		t.Fatalf("应报 P-017: %v", rep.Violations)
+	}
+
+	// 可选文件里的坏 JSON
+	writeFile(t, filepath.Join(pj, "workflow.dag.json"), validDAG)
+	writeFile(t, filepath.Join(pj, "gap-plugins", "bad.json"), `{`)
+	rep = CheckProjectDir(pj)
+	if rep.OK || !hasRule(rep.Violations, "P-000") {
+		t.Fatalf("坏 JSON 应报 P-000: %v", rep.Violations)
+	}
+	foundBad := false
+	for _, v := range rep.Violations {
+		if v.RuleID == "P-000" && v.Path == "gap-plugins/bad.json" {
+			foundBad = true
+		}
+	}
+	if !foundBad {
+		t.Fatalf("诊断路径应指向 gap-plugins/bad.json: %v", rep.Violations)
+	}
+
+	// 缺必需文件
+	if err := os.Remove(filepath.Join(pj, "workflow.dag.json")); err != nil {
+		t.Fatal(err)
+	}
+	rep = CheckProjectDir(pj)
+	if rep.OK || !hasRule(rep.Violations, "P-000") {
+		t.Fatalf("缺 workflow 应报 P-000: %v", rep.Violations)
+	}
+
+	// 找不到项目目录
+	if _, err := FindProjectRoot(t.TempDir()); err == nil {
+		t.Fatal("没有 truss.project 时应报错")
+	}
+}

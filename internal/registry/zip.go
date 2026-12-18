@@ -2,7 +2,7 @@
 //
 // 只按已知文件名读取、不解压到磁盘，同时拒绝 ../ 与绝对路径——将来若改成解压，这些名字就是 zip-slip 漏洞。
 //
-// truss: v1.0.9-rc.4
+// truss: v2.0.0-alpha
 
 package registry
 

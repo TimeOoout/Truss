@@ -5,7 +5,7 @@
 // 技术路线：直接问 Win32 的 GetFileAttributesW，因为 junction 不是 ModeSymlink；
 // 只有宿主调用，不跨进程。
 //
-// truss: v1.0.9-rc.4
+// truss: v2.0.0-alpha
 
 package capability
 

@@ -3,7 +3,7 @@
 // 技术路线：递归遍历 .go 文件（跳过隐藏目录与 _test.go），按文件的 sdk 导入别名匹配调用；
 // 空切片=扫过没有能力调用，nil=没扫（unverified）。
 //
-// truss: v1.0.9-rc.4
+// truss: v2.0.0-alpha
 
 package build
 

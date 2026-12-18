@@ -1,6 +1,6 @@
 # Truss 架构总览
 
-> 对应版本：v1.0.9-rc.4（最后核对 2026-12-18）
+> 对应版本：v2.0.0-alpha（最后核对 2026-12-18）
 > 本文回答四个问题：**系统由什么组成、每个包负责什么、状态存在哪、一次操作怎么流动。**
 
 ---
@@ -61,6 +61,7 @@
 | `internal/httpapi` | 路由与请求解码；不含业务逻辑 | capability, gate, manifest, registry, repair |
 | `internal/build` | `truss build`：编译、AST 能力扫描、打包（可复现） | manifest |
 | `internal/toolchain` | 按需下载 Go 工具链：分块并发、内置哈希、解压 | 标准库 |
+| `internal/project` | TWC L1：项目规格 / workflow 契约（`twc/v1`）与离线 `project check` | 标准库 |
 | `internal/app` | 组装：启动顺序、生命周期、`stack` 重建 | capability, httpapi, logging, manifest, registry, runtime, scheduler |
 | `sdk`（公开） | 插件作者 API：`Plugin` / `Tool` / `ReadFile` / `WriteFile` / `Startup` | 标准库 |
 

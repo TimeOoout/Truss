@@ -7,7 +7,7 @@
 // 后面加一个子系统就要改一次 main。保持它是"壳"，加多少功能都不用动它。
 // 本文件（main.go）：进程入口：子命令分发、监听参数、信号处理。
 //
-// truss: v1.0.9-rc.4
+// truss: v2.0.0-alpha
 package main
 
 import (
@@ -36,6 +36,10 @@ func main() {
 	// 混在一起会让 -addr 之类的参数出现在不该出现的地方。
 	if len(os.Args) > 1 && os.Args[1] == "build" {
 		os.Exit(runBuild(os.Args[2:]))
+	}
+	// `truss project ...`：TWC L1 的项目校验入口（离线，不启动 HTTP）。
+	if len(os.Args) > 1 && os.Args[1] == "project" {
+		os.Exit(runProject(os.Args[2:]))
 	}
 
 	// 监听地址做成参数而不是写死，理由是：

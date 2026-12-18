@@ -3,11 +3,11 @@
 > **本文件是进度的唯一事实来源。** 任何"做到哪了"的问题，答案只在这里。
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
-- 当前版本：**v1.0.9-rc.4**
+- 当前版本：**v2.0.0-alpha**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**rc**（第五轮 CR 已验收；M9 验收通过后转 release）
-- 最后核对：2026-12-17
-- 验收基线：`go test ./...` 228 个用例全过（196 顶层 + 32 子测试，1 个环境 skip）/ release 构建 9,082,880 B（约 8.66 MiB）/ 零第三方依赖
+- 发布阶段：**alpha**（v2.0.0 开发周期开始；v1 以 `v1.0.9-rc.4` 收尾，不再单独发 release）
+- 最后核对：2026-12-18
+- 验收基线：`go test ./...` 257 个用例全过（201 顶层 + 56 子测试，1 个环境 skip）/ release 构建 9,145,344 B（约 8.72 MiB）/ 零第三方依赖
 
 ---
 
@@ -46,11 +46,11 @@
 // 技术路线：encoding/json + DisallowUnknownFields 严格解析，而不是校验库——
 // 零第三方依赖是硬约束，且错误信息要带 JSON 路径供 LLM 定位。
 //
-// truss: v1.0.9-rc.4
+// truss: v2.0.0-alpha
 ```
 
    依次是：**本文件在包内与全局的作用 → 技术路线与选择原因 → 最后更新版本**。
-   文档头同理写 `> 对应版本：v1.0.9-rc.4`。里程碑只在本文件出现。
+   文档头同理写 `> 对应版本：v2.0.0-alpha`。里程碑只在本文件出现。
 2. 推进一个里程碑时同时做三件事：改本文件状态 → 改代码标记 → 更新 §3 文档地图里受影响的文件。
 3. 状态取值：`未开始` / `进行中` / `已完成` / `已放弃`（放弃要写原因，不许静默删除）。
 4. 带日期的快照（如 `docs/review-status.md`、`.codereview/audit-2026-12-17.md`）要写明"这是快照"，并指向本文件。
@@ -118,7 +118,7 @@ ROADMAP 的 **v1 / v2 / v3 是产品代际**（做什么）；`MAJOR.MINOR.PATCH
 - 只是我们自己搬目录、改索引格式，启动时自动迁移 → MINOR
 - 要求作者改清单、或调用方改请求、或旧数据无法自动迁移 → MAJOR
 
-当前对应关系：**ROADMAP 阶段一 ↔ `1.x`**。
+当前对应关系：**ROADMAP 阶段一 ↔ `1.x`（已收尾于 v1.0.9-rc.4）；阶段二 ↔ `2.x`（当前 `v2.0.0-alpha`）**。
 
 阶段二（wasm / Python SDK / 共享缓存）如果保持兼容，仍然是 `1.x`。
 下一个周期（v2 主线）定为 **`2.0.0`**：插件配置位置、身份键（`publisher/name`）、协作模型都会变，
@@ -156,7 +156,7 @@ v3 / v4 主线同理按 `3.0.0` / `4.0.0` 规划；版本号与阶段名不建�
 | M6 | exec 目录隔离 | **已完成（约定版）** | 安装时创建 `data/` 与 `tmp/`；不强制，强制隔离见 M10 |
 | M7 | Go SDK 与 `truss build` | **已完成** | SDK API；exec 产物已验证；工具链按需下载+校验；wasm 明确留 M10 |
 | M8 | 能力网关与授权（最小版） | **已完成** | 网关内核、`/v1/capability`、SDK `ReadFile/WriteFile`、启动钩子、卸载前停插件；端到端已验证 |
-| M9 | v1 验收 | 进行中 | 演示动线见 `docs/demo.md`；文档同步与论文实验数据待完成 |
+| M9 | v1 验收 | **已完成** | v1 以 rc 系列收尾（未发 release）：演示动线、文档一致性、论文数据与审计处理见 `.devnote/0020`、`docs/demo.md`、`.codereview/audit-2026-12-17.md` |
 
 **M9 是当前唯一断点**：v1 的功能面（M0–M8）已经闭合，剩下的是验收——
 演示脚本、文档同步、论文实验数据。M9 完成前不要开 v2 的功能。
@@ -210,7 +210,7 @@ ACL 区分不了「框架」和「插件」——两者的权限完全一样。
 | M21 | **项目与工作流** | 未开始 | 自描述项目根 `truss.project/`（`project.json` + `spec.json` / `decisions.json` / `workflow.dag.json` / `gate-report.json` / `plugins.lock.json` / `expansions/` / `gap-plugins/`）；引用的插件、依赖、workflow（step DAG）、给 agent 的简介；"编写插件"与"新建项目"是两个动作；**安装不做依赖闭包检查、激活时才检查**；"打开插件"= 启动其依赖闭包 |
 | M22 | **跨插件调用** | 未开始 | 宿主代理 `sdk.Call`；**`plugin.call` 能力可选**（不声明就只能靠编排注入数据）；SDK 同时提供 Call / 工作区 / 事件总线 / 插件配置；插件直连不支持 |
 | M23 | **插件配置** | 未开始 | 迁到项目配置 `project.json` 的 `plugins.<id>.config`（取代 0015 的 `.data/.../config.json`）；优先级：项目 > 工作区 `pluginDefaults` > 插件默认；密钥 / 令牌不进项目配置；插件可声明配置项（随框架启动 / 默认只读等） |
-| M24 | **TWC L1** | 未开始 | `ProjectSpec` / `WorkflowDAG` / `GapPluginSpec` / 模板契约 schema（`twc/v1`）+ 离线 `project check`（诊断与 `Violation` 同形）+ 自举检查；Core 无 LLM |
+| M24 | **TWC L1** | 进行中 | 已落地：`twc/v1` 四份 schema + 离线 `project check`（`internal/project`、`truss project check`、`docs/twc-schemas.md`）；待做：自举检查、MCP 治理面；Core 无 LLM |
 | M25 | **dev-workflow 模板** | 未开始 | 用 TWC 治理自身开发：check → fix → test → doc-sync（先三节点，再 CR/consolidate）；多会话单一职责、单写入者；内置任务优先 |
 | M30 | **多会话检查点协议** | 未开始 | 自描述目录识别（向上找 `truss.project/` / `truss.workspace/`）+ context pack + `twc round start/finish` + stateVersion（乐观并发）；单宿主进程（`.truss/truss.lock`）；`runs/<run-id>/{input,shared,output,tmp}` 隔离；lease/fencing、git worktree 后置；防跳步靠 finish 验收（0019） |
 | M10 | wasm 运行时（wazero） | 未开始 | WASI 沙箱；`fs.open/read/close` 句柄式接口；分块读避免跨内存拷贝 |
@@ -291,6 +291,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 | `docs/positioning.md` | 能声称 / 不能声称的边界 | 出现新证据或新边界时 |
 | `docs/refs.md` | 外部数据出处 | 引入外部数字时 |
 | `docs/repair-eval.md` | 修复质量实验与复现命令 | 算法或实验口径变化时 |
+| `docs/twc-schemas.md` | TWC L1 schema（`twc/v1`）与 P-* 规则 | schema / 规则变化时 |
 | `docs/demo.md` | 演示动线（可当讲稿） | 演示流程变化时 |
 | `docs/rc-checklist.md` | 跨机验证清单 | 打包方式变化时 |
 | `docs/release-notes-v1.0.9-rc.4.md` | 本次发布说明 | 发布时按版本另建 |
@@ -317,6 +318,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-18 | 进入 v2：版本 `v2.0.0-alpha`；M9 标记完成（v1 以 rc.4 收尾）；TWC L1 首批落地：`twc/v1` 四份 schema、`internal/project`、`truss project check`、`docs/twc-schemas.md`；M24 进行中 |
 | 2026-12-18 | B6 修复：进程树终止（Windows Job Object + `taskkill /T` 兜底；Unix 进程组）；新增回归测试；技术债删除该项；版本升到 `v1.0.9-rc.4` |
 | 2026-12-18 | 入库 devnote 0019（多会话检查点协议）；M20/M21/M23 改为自描述目录与项目配置模型；新增 M30（round/context/stateVersion，lease 后置）；M14 工具面补充；本仓库审计 devnote 编号让到 0020 |
 | 2026-12-17 | 审计（`.codereview/audit-2026-12-17.md`）处理：P0 全修（A1 平台测试、A2 文件头/build tag 规则、A3/A4 文档事实、A5 状态字段、A6 `internal/repocheck` 机器门禁）；B1 fail-closed 令牌、B2/B3 边界表述、B4 注释；B6 优先级上调为高；C1–C3 模板压缩、D5/D6/D7 纳入 §0.3 |

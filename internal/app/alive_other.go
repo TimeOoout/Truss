@@ -5,7 +5,7 @@
 // 技术路线：signal 0 探测；只有 ESRCH 才算已死。
 // 用于锁文件残留清理（拿不到锁时先看占用者是否还活着）。
 //
-// truss: v1.0.9-rc.4
+// truss: v2.0.0-alpha
 
 package app
 

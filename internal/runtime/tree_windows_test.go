@@ -5,7 +5,7 @@
 // 测试构造：宿主启动父假插件 → 父假插件派生一个永久阻塞的孙进程。
 // 旧实现只 Process.Kill 父进程，孙进程会留下来；修复后 Stop 应把孙进程也结束。
 //
-// truss: v1.0.9-rc.4
+// truss: v2.0.0-alpha
 
 package runtime
 

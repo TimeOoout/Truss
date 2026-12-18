@@ -1,6 +1,6 @@
 # Truss
 
-> 对应版本：v1.0.9-rc.4（最后核对 2026-12-17）
+> 对应版本：v2.0.0-alpha（最后核对 2026-12-17）
 
 项目期望：让 LLM 生成的插件能**安全、可组合地协作**，完成单个插件做不到的事。
 
@@ -99,6 +99,7 @@ internal/capability/ 能力网关（策略、路径约束）
 internal/logging/   会话日志与崩溃现场
 internal/build/     编译、AST 能力扫描、打包
 internal/toolchain/ 工具链下载与解压
+internal/project/   项目规格与 workflow 契约（TWC L1 schema + project check）
 ```
 
 依赖方向单向（逐包依赖表见 [docs/architecture.md](docs/architecture.md) §3）：上层依赖下层，算法层不 import 任何网络/进程/WASM 包，所以能在毫秒级跑完测试。
@@ -108,6 +109,9 @@ internal/toolchain/ 工具链下载与解压
 ```bash
 go test ./...    # 用例数与耗时见 ROADMAP.md
 go vet ./...
+
+# 项目规格离线校验（TWC L1；读取 truss.project/)
+bin/truss.exe project check [目录]
 
 # 修复质量的消融实验（较慢，单独跑）
 go test -tags eval -run TestAblation -v ./internal/repair

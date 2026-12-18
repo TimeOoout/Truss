@@ -2,7 +2,7 @@
 //
 // 技术路线：从 logging.Logger 的环形缓存取最近 N 行，不读历史文件。
 //
-// truss: v1.0.9-rc.4
+// truss: v2.0.0-alpha
 
 package httpapi
 

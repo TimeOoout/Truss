@@ -1,13 +1,13 @@
 # Truss 演示动线（M9）
 
 > 一份可以照着做、也能当答辩讲稿的演示脚本。
-> 对应版本：v1.0.9-rc.4
+> 对应版本：v2.0.0-alpha
 
 ## 0. 准备
 
 ```bash
 # 构建（只需一次；本机已有可执行文件时跳过）
-go build -trimpath -ldflags "-s -w -X main.version=v1.0.9-rc.4" -o bin/truss.exe ./cmd/truss
+go build -trimpath -ldflags "-s -w -X main.version=v2.0.0-alpha" -o bin/truss.exe ./cmd/truss
 
 # 启动：默认数据目录 ./.truss，默认端口 7777
 bin/truss.exe

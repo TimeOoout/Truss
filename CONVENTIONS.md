@@ -1,6 +1,6 @@
 # Truss 开发约定
 
-> 对应版本：v1.0.9-rc.4（最后核对 2026-12-18）
+> 对应版本：v2.0.0-alpha（最后核对 2026-12-18）
 
 本文件是给人**和 AI** 共同遵守的工程约束。改动架构约定时先改这里，再改代码。
 进度与版本规则见 [ROADMAP.md](ROADMAP.md)；决策理由见 `.devnote/`。
@@ -28,6 +28,7 @@ internal/build     → manifest
 internal/capability→ manifest
 internal/logging   → 标准库
 internal/toolchain → 标准库
+internal/project   → 标准库
 sdk（公开）        → 仅标准库
 ```
 

@@ -203,7 +203,8 @@ func Run(ctx context.Context, cfg Config) error {
 			httpapi.WithLogs(logsFn),
 			httpapi.WithDataDir(dataDir),
 			httpapi.WithPluginOpener(st.open),
-			httpapi.WithPluginCloser(st.close))),
+			httpapi.WithPluginCloser(st.close),
+			httpapi.WithProjectRunner(st.runProject))),
 
 		// 防慢速攻击（Slowloris）：客户端只发一半请求头就挂着不动，
 		// 不设超时会让连接永久占用 goroutine。

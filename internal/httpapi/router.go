@@ -51,6 +51,14 @@ type routerDeps struct {
 
 	// close 关闭插件（连同依赖它的 running 插件）；为 nil 时 close 端点返回 503。
 	close func(context.Context, string) error
+
+	// runProject 执行项目 workflow；为 nil 时端点返回 503。
+	runProject func(context.Context, string) (any, error)
+}
+
+// WithProjectRunner 注入项目工作流执行动作。
+func WithProjectRunner(fn func(context.Context, string) (any, error)) Option {
+	return func(d *routerDeps) { d.runProject = fn }
 }
 
 // WithPluginCloser 注入关闭插件（连同依赖它的 running 插件）的动作。
@@ -194,6 +202,9 @@ func NewRouter(version string, opts ...Option) http.Handler {
 
 	// 关闭插件（含依赖它的 running 插件）。
 	mux.HandleFunc("POST /v1/plugins/{id}/close", handleClosePlugin(deps.close, deps.capability.Token, deps.capability.Insecure))
+
+	// 执行项目工作流（M21 宿主入口）。
+	mux.HandleFunc("POST /v1/project/run", handleProjectRun(deps.runProject, deps.capability.Token, deps.capability.Insecure))
 
 	// 能力调用：SDK 开发的插件的文件操作都从这里过，宿主负责鉴权与记录。
 	mux.HandleFunc("POST /v1/capability", handleCapability(deps.capability))

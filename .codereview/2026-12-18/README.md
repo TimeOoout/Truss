@@ -136,3 +136,5 @@ P3 集中在：运行中 `reload` 丢 `run:`/`project:` 根；`failurePolicy: re
 
 **通过**。P1 ×1（CR-097）、P2 ×3（CR-098/099/100）实测通过；P3 7 条已修、3 条（CR-102/108/110）部分按
 RESULT 声明接受。完整结论、独立探针与基线复核见 [06-acceptance.md](06-acceptance.md)。
+
+验收后版本：`v2.0.3-beta`（跨轮计数的最终值；详见 ROADMAP 顶部与 06-acceptance.md）。

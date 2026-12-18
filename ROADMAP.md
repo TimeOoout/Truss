@@ -7,7 +7,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**alpha**（v2.1.0 新开发周期开始，CR 已验收后继续改代码；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾）
 - 最后核对：2026-12-18
-- 验收基线：`go test ./...` 345 个 pass（270 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 9,453,056 B（约 9.02 MiB）/ 零第三方依赖
+- 验收基线：`go test ./...` 345 个 pass（270 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 9,453,056 B（约 9.02 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 
 ---
 
@@ -44,7 +44,7 @@
 // 在全局：它是 Gate 与 Repair 的输入契约，字段改动会传导到 gate/repair/sdk。
 //
 // 技术路线：encoding/json + DisallowUnknownFields 严格解析，而不是校验库——
-// 零第三方依赖是硬约束，且错误信息要带 JSON 路径供 LLM 定位。
+// 第三方 Go 依赖须经论证（当前仅 wazero + x/sys）；错误信息要带 JSON 路径供 LLM 定位。
 //
 // truss: v2.0.0-alpha
 ```
@@ -217,7 +217,7 @@ ACL 区分不了「框架」和「插件」——两者的权限完全一样。
 | M24 | **TWC L1** | **已完成** | 已落地：`twc/v1` 四份 schema + 离线 `project check`（`twc/project`、`truss project check`、`docs/twc-schemas.md`）+ **自举**（仓库自带 `truss.project/`，`project check` 与 `repocheck` 双重自检）+ MCP 只读治理面（`truss mcp`：initialize/ping/tools list/call；project_check/check/repair dry-run/status/logs）；Core 无 LLM（设计约束） |
 | M25 | **dev-workflow 模板** | 进行中 | 用 TWC 治理自身开发：check → fix → test → doc-sync（先三节点，再 CR/consolidate）；多会话单一职责、单写入者；内置任务优先。**已落地**：仓库 workflow 单会话自举试跑通过（project-check → go-test → go-vet → cross-build → doc-sync，runId 20261218-123814-3a63）；**待做**：fix builtin、模板化分发、CR/consolidate |
 | M30 | **多会话检查点协议** | 未开始 | 自描述目录识别（向上找 `truss.project/` / `truss.workspace/`）+ context pack + `twc round start/finish` + stateVersion（乐观并发）；单宿主进程（`.truss/truss.lock`）；`runs/<run-id>/{input,shared,output,tmp}` 隔离；lease/fencing、git worktree 后置；防跳步靠 finish 验收（0019） |
-| M10 | wasm 运行时（wazero） | 未开始 | WASI 沙箱；`fs.open/read/close` 句柄式接口；分块读避免跨内存拷贝 |
+| M10 | wasm 运行时（wazero） | 进行中 | WASI 沙箱；`fs.open/read/close` 句柄式接口；分块读避免跨内存拷贝。**已落地**：wazero v1.12.0 + x/sys 依赖、许可证登记（THIRD_PARTY_NOTICES / LICENSES）；**待做**：wasm 运行时、SDK wasip1/构建接入 |
 | M11 | Python SDK | 进行中 | 不打包、不编译：用用户解释器 + 每插件 venv；启动前自检版本与依赖。**已落地（第一版）**：manifest `mode=python`、`runtime.NewPythonFromManifest`（TRUSS_PYTHON/PATH 解释器、TRUSS_ADDR 协议）、`sdk/python/truss_sdk.py`（Tool/serve/config/read_file/write_file，仅标准库）；**已落地（toolchain 下载）**：`internal/toolchain` PythonPinned/EnsurePython（Windows/amd64 官方 embeddable zip 3.12.10，内置 SHA-256；app 解析 TRUSS_PYTHON > managed > PATH > 自动下载）；**待做**：venv/依赖自检、Python SDK 的 Call/事件总线、build 打包、其他平台归档 |
 | M12 | 共享缓存 | 未开始 | 内容寻址、只读共享、全局配额；manifest `cache` 段已就绪 |
 | M13 | 组件包 | 未开始 | 包级 `pack.json`（含 summary/explanation）；统一生命周期；包内总线 |
@@ -324,6 +324,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-18 | Apache-2.0 LICENSE / NOTICE、DCO 1.1 CONTRIBUTING、THIRD_PARTY_NOTICES、LICENSES；wazero v1.12.0 + x/sys v0.44.0 依赖已入 go.mod/go.sum（运行时实现待做）；devnote 0048；基线 345 pass / 9,453,056 B |
 | 2026-12-18 | v2.1.0-alpha 续：Python 解释器自动下载第一版（toolchain PythonPinned/EnsurePython，Windows/amd64 3.12.10，内置哈希；app 解析优先级）；许可证工作记录 docs/licenses.md；wazero 因当前无网络未能 go get，未改 go.mod；devnote 0047；基线 345 pass / 9,453,056 B |
 | 2026-12-18 | v2.1.0-alpha 续：Python SDK 执行模式第一版（mode=python、NewPythonFromManifest、sdk/python/truss_sdk.py、解释器 TRUSS_PYTHON/PATH）；devnote 0046；wasm 因 wazero 第三方依赖待决策未做；基线 342 pass / 9,444,352 B |
 | 2026-12-18 | M22 收尾完成：CR-099 附带（pluginconfig 键大小写不敏感）、CR-104 附带（ListReadOnly 排序）、CR-108 plugin.call handler 测试；事件总线/planner/CLI/apply/provider/激活检查就位，M22 标为已完成；devnote 0045；基线 340 pass / 9,439,744 B |

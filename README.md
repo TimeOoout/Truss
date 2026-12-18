@@ -14,7 +14,7 @@ v2 做治理脚手架（TWC L1）+ 多插件协作运行时（自描述目录/�
 定位与边界见 [docs/positioning.md](docs/positioning.md)。
 
 > 开发中。**进度与里程碑见 [ROADMAP.md](ROADMAP.md)**——它是唯一事实来源，本文件不重复写状态。
-> 当前构建约 8.7 MB，零第三方依赖。
+> 当前构建约 9 MB；Go 依赖：wazero v1.12.0（Apache-2.0，M10 wasm 运行时，引入中）+ golang.org/x/sys v0.44.0（BSD-3-Clause）。
 
 ## 为什么需要 Truss
 
@@ -177,7 +177,7 @@ go test -tags eval -run TestAblation -v ./internal/repair
 
 ## License
 
-待定（计划 MIT）。
+[Apache License 2.0](LICENSE)。贡献需带 DCO 1.1 `Signed-off-by`（见 [CONTRIBUTING.md](CONTRIBUTING.md)）；第三方许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 [docs/licenses.md](docs/licenses.md)。
 
 ## 管理员令牌
 

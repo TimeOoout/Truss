@@ -7,10 +7,10 @@
 
 ## 1. 技术栈
 
-- Go 1.27，**CGO_ENABLED=0**，单文件交付，**零第三方依赖**（新增依赖必须在 `.devnote` 里论证）
+- Go 1.27，**CGO_ENABLED=0**，单文件交付，**零第三方依赖原则**（仅允许已论证的 wazero/x/sys；新增依赖必须在 `.devnote` 里论证并更新许可证记录）
 - 内嵌 HTTP：标准库 `net/http`（ServeMux 方法路由），只做入口与路由
 - exec 运行时：`os/exec` + localhost HTTP（**已实现**）
-- wasm 运行时：wazero（**计划中，M10**）
+- wasm 运行时：wazero v1.12.0（Apache-2.0，已引入依赖；运行时实现进行中，M10）
 - 托盘 / 官方 UI：未实现。引入任何 GUI 依赖都要先评估体积与平台风险
 
 ## 2. 分层与依赖方向

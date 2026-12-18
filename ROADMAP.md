@@ -291,6 +291,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 | `CONVENTIONS.md` | 工程约束（评审时的检查表） | 约束变化时 |
 | `README.md` | 对外介绍 + 快速开始 + 端点表 | 对外行为变化时 |
 | `docs/architecture.md` | 包结构、数据布局、五条工作流 | 结构变化时 |
+| `docs/architecture-tour.md` | 一页纸架构速览（当前状态 / 包地图 / 五条流 / 已知断点） | 里程碑或架构变化时 |
 | `docs/manifest.md` | 清单字段与规则规格 | 规则增删时 |
 | `docs/positioning.md` | 项目定位（AI 能力边界、问题与 Truss 的回答、版本与边界） | 路线 / 定位变化时 |
 | `docs/refs.md` | 外部数据出处 | 引入外部数字时 |

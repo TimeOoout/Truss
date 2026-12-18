@@ -12,6 +12,7 @@ package scheduler
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -393,6 +394,21 @@ func (s *Scheduler) Open(ctx context.Context, id string) error {
 	}
 	target.touch(time.Now())
 	return nil
+}
+
+// Call 调用一个运行中插件的工具，并刷新它的 lastUsed（工作流插件节点将通过这里调用）。
+func (s *Scheduler) Call(ctx context.Context, id, method string, in json.RawMessage) (json.RawMessage, error) {
+	s.mu.Lock()
+	inst, ok := s.instances[id]
+	s.mu.Unlock()
+	if !ok {
+		return nil, fmt.Errorf("scheduler: 未找到插件 %s", id)
+	}
+	if st := inst.Status(); st.State != StateRunning {
+		return nil, fmt.Errorf("scheduler: 插件 %s 未运行（%s）", id, st.State)
+	}
+	inst.touch(time.Now())
+	return inst.Runtime.Call(ctx, method, in)
 }
 
 // Close 关闭一个插件，并连同所有（传递）依赖它的 running 插件一起停止（先停依赖方）。

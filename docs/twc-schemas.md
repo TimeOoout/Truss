@@ -129,6 +129,7 @@ truss.workspace/
 | `P-015` | error | 节点 `onFailure` 非法 |
 | `P-016` | error | `timeoutSeconds` 为负 |
 | `P-017` | error | 节点（非 builtin）引用的插件未在 `project.json` 的 `plugins` 中声明 |
+| `P-018` | error | 激活检查（`project activate`）：引用插件未安装/版本不匹配，或硬依赖闭包不满足 |
 | `P-020` | error | GapPluginSpec id/description/能力白名单非法 |
 | `P-021` | error | TemplateContract id/version/compatible 缺失或非法 |
 | `P-022` | error | 模板参数类型非法 |
@@ -139,6 +140,7 @@ truss.workspace/
 truss project check [目录]          # 向上找 truss.project；有 error 时退出码 1
 truss project check -json [目录]    # 输出 Report JSON（ok / files / violations）
 truss workspace check [目录]        # 向上找 truss.workspace；级联检查引用项目
+truss project activate [-data 数据目录] [目录]   # 激活期依赖闭包检查（P-018）
 truss workspace check -json [目录]  # 工作区 Report JSON
 ```
 
@@ -149,7 +151,7 @@ truss workspace check -json [目录]  # 工作区 Report JSON
 
 ## 6. 尚未覆盖
 
-- **不检查插件是否已安装、tool 是否存在**：那需要安装清单 / Gate，属于激活期检查（M21/M24）。
+- **`project check` 不检查插件是否已安装、tool 是否存在**；激活期用 `project activate` 做安装/版本/硬依赖闭包检查（P-018，tool 存在性仍未查）。
 - **不检查 `inputs` 绑定表达式**：`"${read.output}"` 目前只作为字符串保存。
 - **builtin 任务的执行**（`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`）尚未实现：schema 只接受它们的声明，执行器归 M25 dev-workflow 模板。
 - **默认工作区自动创建（与 `.truss` 同级）、`shared/` 共享区、`workspace:` 逻辑根**：已实现（M20 运行时切片，见 `.devnote/0025`）。

@@ -41,6 +41,10 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "project" {
 		os.Exit(runProject(os.Args[2:]))
 	}
+	// `truss workspace ...`：TWC L1 的工作区配置校验入口（离线）。
+	if len(os.Args) > 1 && os.Args[1] == "workspace" {
+		os.Exit(runWorkspace(os.Args[2:]))
+	}
 
 	// 监听地址做成参数而不是写死，理由是：
 	//   - 端口冲突时不用改代码重编译（这对答辩演示很重要）；

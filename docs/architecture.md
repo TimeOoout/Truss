@@ -67,6 +67,7 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 | `internal/build` | `truss build`：编译、AST 能力扫描、打包（可复现） | manifest |
 | `internal/toolchain` | 按需下载 Go 工具链：分块并发、内置哈希、解压 | 标准库 |
 | `internal/project` | TWC L1：项目规格 / workflow 契约（`twc/v1`）与离线 `project check` | 标准库 |
+| `internal/workspace` | TWC L1：工作区配置（`truss.workspace/workspace.json`）与离线 `workspace check`（引用项目时复用 project 检查） | project |
 | `internal/app` | 组装：启动顺序、生命周期、`stack` 重建 | capability, httpapi, logging, manifest, registry, runtime, scheduler |
 | `sdk`（公开） | 插件作者 API：`Plugin` / `Tool` / `ReadFile` / `WriteFile` / `Startup` | 标准库 |
 
@@ -101,7 +102,10 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 
 构建产物按 **publisher/插件名** 分组，和 `.data/`、`.plugin/` 的命名习惯一致。
 
-### 4.2 项目与工作区（v2 规划，尚未实现）
+### 4.2 项目与工作区（v2：TWC L1 配置已落地，运行时未实现）
+
+配置 schema 与离线校验已实现：`internal/project`（`project check`）、`internal/workspace`（`workspace check`）。
+以下目录布局中的运行时机制（默认工作区创建、共享区、逻辑根权限）尚未实现。
 
 自描述目录：目录里有 `truss.workspace/workspace.json` 就是工作区根，有 `truss.project/project.json` 就是项目根
 （类似 git 找 `.git`）。`.truss/` 只做运行时目录（插件、`admin.token`、插件数据、`index.json`、工具链、临时文件、日志），

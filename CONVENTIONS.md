@@ -29,6 +29,7 @@ internal/capability→ manifest
 internal/logging   → 标准库
 internal/toolchain → 标准库
 internal/project   → 标准库
+internal/workspace → project
 sdk（公开）        → 仅标准库
 ```
 
@@ -106,10 +107,10 @@ Gate 的规则都落在对象引用图上：无环、无幻影、版本可满足
 - **Windows 上的 `0600` 不是 ACL 隔离**：文档不得声称"仅同一用户可读"（审计 B3）。
 - **CR 模板压缩**：每 1–2 个 minor 一轮 CR；评审 / 验收只保留结论、可执行项与台账（C1–C3）。
 
-## 8. 项目 / 工作区（v2 规划，未实现）
+## 8. 项目 / 工作区（v2：配置 schema 已落地，运行时未实现）
 
 - 自描述目录：`truss.workspace/workspace.json`、`truss.project/project.json`；`.truss/` 只是运行时目录。
 - 插件配置放项目配置 `plugins.<id>.config`（优先级：项目 > 工作区 > 插件默认）；密钥 / 令牌不进项目配置。
 - 能力路径使用逻辑根 `plugin:` / `project:` / `workspace:` / `run:`；普通插件不能读 `truss.project/`、`workspace.json`、`.truss/`。
 - 多会话状态确认走 `twc round start/finish` + stateVersion（乐观并发）；lease 后置。
-  详见 `.devnote/0019-multi-session-state.md`。
+  详见 `.devnote/0019-multi-session-state.md`；配置 schema 与离线检查见 `.devnote/0024`。

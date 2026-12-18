@@ -10,7 +10,8 @@
 //     它记录的是最后实质编辑 / 核对这个文件的版本，见 ROADMAP §0.1）；
 //  4. README 的包结构列全 internal 下所有包（审计 A4）；
 //  5. docs/architecture.md 的依赖表与代码实际 import 一致（审计 A3）；
-//  6. 仓库自己的 truss.project/ 通过 project check（TWC L1 自举）。
+//  6. 仓库自己的 truss.project/ 通过 project check（TWC L1 自举）；
+//  7. 仓库自己的 truss.workspace/ 通过 workspace check（含引用项目级联检查）。
 //
 // 运行：`go test ./internal/repocheck`（也包含在 `go test ./...` 中）。
 //
@@ -31,6 +32,7 @@ import (
 	"testing"
 
 	"github.com/TimeOoout/truss/internal/project"
+	"github.com/TimeOoout/truss/internal/workspace"
 )
 
 const modulePath = "github.com/TimeOoout/truss"
@@ -298,5 +300,17 @@ func TestRepoProjectSpec(t *testing.T) {
 	}
 	if rep := project.CheckProjectDir(dir); !rep.OK {
 		t.Fatalf("仓库自身的 truss.project 检查失败: %v", rep.Violations)
+	}
+}
+
+// TestRepoWorkspaceSpec 用仓库自己的 truss.workspace/ 做工作区自举检查。
+func TestRepoWorkspaceSpec(t *testing.T) {
+	root := repoRoot(t)
+	dir, err := workspace.FindWorkspaceRoot(root)
+	if err != nil {
+		t.Fatalf("找不到仓库的 truss.workspace: %v", err)
+	}
+	if rep := workspace.CheckDir(dir); !rep.OK {
+		t.Fatalf("仓库自身的 truss.workspace 检查失败: %v", rep.Violations)
 	}
 }

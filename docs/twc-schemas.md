@@ -1,8 +1,8 @@
-# Truss 项目规格（TWC L1 schema `twc/v1`）
+# Truss 项目与工作区规格（TWC L1 schema `twc/v1`）
 
 > 对应版本：v2.0.0-alpha
 >
-> 状态：v2 的首个切片已实现（`internal/project` + `truss project check`）。
+> 状态：v2 的首个切片已实现（`internal/project` + `truss project check`，`internal/workspace` + `truss workspace check`）。
 > 这是**离线契约检查**，不依赖已安装插件，也不调用 LLM。
 
 ## 1. 目录与文件
@@ -17,10 +17,17 @@ truss.project/
 └── templates/<id>.json   TemplateContract（可选，0..N）
 ```
 
+自描述工作区目录：
+
+```text
+truss.workspace/
+└── workspace.json        WorkspaceSpec（必需；名称、描述、项目引用、插件默认配置、默认权限）
+```
+
 `spec.json` / `decisions.json` / `gate-report.json` / `plugins.lock.json` / `expansions/`
 属于后续（L2 / 运行产物），本切片尚未定义。
 
-发现方式：`truss project check [目录]` 从该目录向上找最近的 `truss.project/`（类似 git 找 `.git`）。
+发现方式：`truss project check [目录]` 从该目录向上找最近的 `truss.project/`；`truss workspace check [目录]` 向上找最近的 `truss.workspace/`（都类似 git 找 `.git`）。
 
 ## 2. schema
 
@@ -74,7 +81,31 @@ truss.project/
 - `id`、`version`、`compatible`（兼容的 schema 版本，如 `twc/v1`）必填；
 - `params`：参数名 → `{type, description, required, default}`，type 同上枚举。
 
-## 3. 诊断规则
+## 3. 工作区 Workspace（`truss.workspace/workspace.json`）
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `schemaVersion` | string | 是 | `twc/v1` |
+| `name` | string | 是 | 小写 slug |
+| `description` | string | 是 | 给 agent 理解工作区的简介 |
+| `projects[]` | `{id, path}` | 否 | `id` 小写 slug 且唯一；`path` 相对工作区根目录（`truss.workspace/` 的父目录），不能向上逃出工作区；外链用绝对路径 |
+| `pluginDefaults` | map | 否 | 插件 id → `{config: JSON object}`；优先级：项目 `plugins.<id>.config` > 工作区 `pluginDefaults` > 插件默认 |
+| `permissions` | string[] | 否 | 工作区默认能力白名单（元素非空） |
+
+规则（`workspace check` 除 W-* 外还会把引用项目的 `project check` 诊断级联进来，路径前缀 `projects/<id>/`）：
+
+| 规则 | 级别 | 含义 |
+|---|---|---|
+| `W-000` | error | `workspace.json` 缺失 / 读取失败 / JSON 解析失败（未知字段、顶层 null、多余内容） |
+| `W-001` | error | `schemaVersion` 不是 `twc/v1` |
+| `W-002` | error | `name` 缺失或非法 |
+| `W-003` | error | `description` 缺失 |
+| `W-004` | error | 项目 id 缺失/非法/重复，或 path 非法（空 / 相对路径逃逸） |
+| `W-005` | warning | 引用的项目目录不存在或缺 `truss.project/`（允许先声明后创建，不使工作区失败） |
+| `W-007` | error | `pluginDefaults` 的插件 id 非法，或 `config` 不是 JSON 对象 |
+| `W-008` | error | `permissions` 含空字符串 |
+
+## 4. 诊断规则
 
 诊断与 `manifest.Violation` 同形：`{ruleId, severity, path, message}`；path 形如 `project.json#name`、
 `workflow.dag.json#nodes[0].after[1]`。
@@ -102,20 +133,25 @@ truss.project/
 | `P-021` | error | TemplateContract id/version/compatible 缺失或非法 |
 | `P-022` | error | 模板参数类型非法 |
 
-## 4. 用法
+## 5. 用法
 
 ```bash
 truss project check [目录]          # 向上找 truss.project；有 error 时退出码 1
 truss project check -json [目录]    # 输出 Report JSON（ok / files / violations）
+truss workspace check [目录]        # 向上找 truss.workspace；级联检查引用项目
+truss workspace check -json [目录]  # 工作区 Report JSON
 ```
 
 示例目录可放在任意位置；把整个 `truss.project/` 纳入版本控制即可共享项目规格。
-本仓库根目录就有一份自己的 `truss.project/`（TWC 自举）：`truss project check .`，它的通过也由 `go test ./internal/repocheck` 守着。
+本仓库根目录有自己的一份 `truss.project/`（TWC 自举）：`truss project check .`；
+也有一份 `truss.workspace/`（项目 `truss` 指向仓库根目录）：`truss workspace check .`。
+两者都由 `go test ./internal/repocheck` 守着。
 
-## 5. 尚未覆盖
+## 6. 尚未覆盖
 
 - **不检查插件是否已安装、tool 是否存在**：那需要安装清单 / Gate，属于激活期检查（M21/M24）。
 - **不检查 `inputs` 绑定表达式**：`"${read.output}"` 目前只作为字符串保存。
 - **builtin 任务的执行**（`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`）尚未实现：schema 只接受它们的声明，执行器归 M25 dev-workflow 模板。
+- **默认工作区的自动创建、共享区/运行目录、逻辑根权限解析**：尚未实现（M20 运行时部分）。
 - MCP `project check` 工具：交给后续 M24。
 - TWC L2 / L2.5（澄清、候选 DAG 生成、缺口展开）与 `spec.json`：属于 v3。

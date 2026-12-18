@@ -1,0 +1,9 @@
+{
+  "schemaVersion": "twc/v1",
+  "name": "truss",
+  "description": "Truss 仓库的默认工作区（自举）：项目 truss 指向仓库根目录。",
+  "projects": [
+    {"id": "truss", "path": "."}
+  ],
+  "permissions": ["fs.read", "fs.write"]
+}

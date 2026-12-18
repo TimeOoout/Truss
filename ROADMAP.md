@@ -7,7 +7,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**alpha**（v2.0.0 开发周期开始；v1 以 `v1.0.9-rc.4` 收尾，不再单独发 release）
 - 最后核对：2026-12-18
-- 验收基线：`go test ./...` 262 个用例全过（203 顶层 + 59 子测试，1 个环境 skip）/ release 构建 9,146,880 B（约 8.72 MiB）/ 零第三方依赖
+- 验收基线：`go test ./...` 275 个用例全过（206 顶层 + 69 子测试，1 个环境 skip）/ release 构建 9,169,408 B（约 8.74 MiB）/ 零第三方依赖
 
 ---
 
@@ -210,7 +210,7 @@ ACL 区分不了「框架」和「插件」——两者的权限完全一样。
 
 | 编号 | 里程碑 | 状态 | 说明 |
 |---|---|---|---|
-| M20 | **工作区（Workspace）** | 未开始 | 自描述目录 `truss.workspace/workspace.json`（默认 `workspace/`，与 `.truss` 同级；向上查找识别）；`.truss/` 只做运行时目录；逻辑根权限 `plugin:` / `project:` / `workspace:` / `run:`；共享区 / 缓存 / 日志边界；`workspace.read` / `workspace.write` 能力 |
+| M20 | **工作区（Workspace）** | 进行中 | 自描述目录 `truss.workspace/workspace.json`（默认 `workspace/`，与 `.truss` 同级；向上查找识别）；`.truss/` 只做运行时目录；逻辑根权限 `plugin:` / `project:` / `workspace:` / `run:`；共享区 / 缓存 / 日志边界；`workspace.read` / `workspace.write` 能力。**已落地**：WorkspaceSpec（twc/v1）+ `truss workspace check` + 仓库 `truss.workspace/` 自举；**待做**：默认工作区自动创建、共享区 / 运行目录、逻辑根权限 |
 | M21 | **项目与工作流** | 未开始 | 自描述项目根 `truss.project/`（`project.json` + `spec.json` / `decisions.json` / `workflow.dag.json` / `gate-report.json` / `plugins.lock.json` / `expansions/` / `gap-plugins/`）；引用的插件、依赖、workflow（step DAG）、给 agent 的简介；"编写插件"与"新建项目"是两个动作；**安装不做依赖闭包检查、激活时才检查**；"打开插件"= 启动其依赖闭包 |
 | M22 | **跨插件调用** | 未开始 | 宿主代理 `sdk.Call`；**`plugin.call` 能力可选**（不声明就只能靠编排注入数据）；SDK 同时提供 Call / 工作区 / 事件总线 / 插件配置；插件直连不支持 |
 | M23 | **插件配置** | 未开始 | 迁到项目配置 `project.json` 的 `plugins.<id>.config`（取代 0015 的 `.data/.../config.json`）；优先级：项目 > 工作区 `pluginDefaults` > 插件默认；密钥 / 令牌不进项目配置；插件可声明配置项（随框架启动 / 默认只读等） |
@@ -295,8 +295,9 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 | `docs/positioning.md` | 项目定位（AI 能力边界、问题与 Truss 的回答、版本与边界） | 路线 / 定位变化时 |
 | `docs/refs.md` | 外部数据出处 | 引入外部数字时 |
 | `docs/repair-eval.md` | 修复质量实验与复现命令 | 算法或实验口径变化时 |
-| `docs/twc-schemas.md` | TWC L1 schema（`twc/v1`）与 P-* 规则 | schema / 规则变化时 |
+| `docs/twc-schemas.md` | TWC L1 schema（`twc/v1`）：项目 + 工作区与 P-*/W-* 规则 | schema / 规则变化时 |
 | `truss.project/` | Truss 自己的 TWC 项目规格（自举）：验收条目 + 开发 workflow | 工程约束 / 开发流程变化时 |
+| `truss.workspace/` | Truss 自己的默认工作区（自举）：项目引用与默认配置 | 工作区项目 / 默认配置变化时 |
 | `docs/demo.md` | 演示动线（可当讲稿） | 演示流程变化时 |
 | `docs/rc-checklist.md` | 跨机验证清单 | 打包方式变化时 |
 | `docs/release-notes-v1.0.9-rc.4.md` | 本次发布说明 | 发布时按版本另建 |
@@ -323,6 +324,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-18 | 工作区配置切片：WorkspaceSpec（twc/v1）+ `truss workspace check` + 仓库 `truss.workspace/` 自举；devnote 0024；M20 进行中（运行时部分待做） |
 | 2026-12-18 | TWC 自举：仓库根新增 `truss.project/`（验收条目 + 开发 workflow）；WorkflowDAG 增加 `builtin` 节点（与 plugin+tool 二选一）；`repocheck` 增加自检；devnote 0023 |
 | 2026-12-18 | 更正文件头规则：文件头版本 = 最后实质编辑该文件的版本（不再随版本发布批量更新）；路线/架构变更时才做文件头审计，逐条改说法再更新头。README/positioning 按新定位重写（AI 能力边界 / 声明不可信 / 缺受控运行时 / Truss 的回答 / 版本与边界） |
 | 2026-12-18 | 进入 v2：版本 `v2.0.0-alpha`；M9 标记完成（v1 以 rc.4 收尾）；TWC L1 首批落地：`twc/v1` 四份 schema、`internal/project`、`truss project check`、`docs/twc-schemas.md`；M24 进行中 |

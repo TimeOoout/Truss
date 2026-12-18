@@ -16,6 +16,7 @@ import (
 
 	"github.com/TimeOoout/truss/internal/bus"
 	"github.com/TimeOoout/truss/internal/capability"
+	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/pluginconfig"
 	"github.com/TimeOoout/truss/internal/registry"
@@ -67,6 +68,9 @@ type stack struct {
 
 	// toolchainRoot 是托管工具链根（<data>/.toolchain 或 TRUSS_TOOLCHAIN_DIR）；python 自动下载用。
 	toolchainRoot string
+
+	// capDeps 是能力网关的依赖集合；wasm stdio 桥复用 ExecForPlugin。
+	capDeps httpapi.CapabilityDeps
 }
 
 // runScope 是一个活动工作流运行的目录作用域。
@@ -194,6 +198,9 @@ func (s *stack) load(ctx context.Context) error {
 					"TRUSS_PLUGIN_CONFIG=" + string(cfg),
 					"TRUSS_PLUGIN_NAME=" + m.Declared.Name,
 					"TRUSS_PLUGIN_VERSION=" + m.Declared.Version,
+				},
+				Capability: func(_ context.Context, capName string, args map[string]string) (any, error) {
+					return s.capDeps.ExecForPlugin(name, capName, args)
 				},
 			})
 		}

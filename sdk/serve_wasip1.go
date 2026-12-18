@@ -10,14 +10,13 @@
 //
 //	{"id":1,"data":{...}} 或 {"id":1,"error":"..."}
 //
-// 启动时先写一行 {"truss":"ready","tools":[...]}。wasip1 第一版只支持工具调用；
-// 能力（ReadFile/Call/事件总线）与 HTTP 栈在 wasm 里不可用，保持显式不支持（编译时缺这些符号）。
+// 启动时先写一行 {"truss":"ready","tools":[...]}。工具调用与 ReadFile/WriteFile 经宿主 stdio 能力桥可用；
+// Call/事件总线/DataDir 暂不支持（SDK 返回明确错误），HTTP 栈不在 wasm 里。
 //
 // truss: v2.1.0-alpha
 package sdk
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -49,22 +48,24 @@ func Serve(p Plugin) {
 			fmt.Fprintf(os.Stderr, "sdk: 启动钩子失败: %v\n", err)
 		}
 	}
+	initWasmIO()
 	ready, _ := json.Marshal(map[string]any{"truss": "ready", "tools": names})
 	ready = append(ready, '\n')
-	if _, err := os.Stdout.Write(ready); err != nil {
+	if _, err := wasmIO.out.Write(ready); err != nil {
 		return
 	}
-	in := bufio.NewReader(os.Stdin)
-	out := bufio.NewWriter(os.Stdout)
-	defer out.Flush()
+	if err := wasmIO.out.Flush(); err != nil {
+		return
+	}
+	defer wasmIO.out.Flush()
 	for {
-		line, err := in.ReadBytes('\n')
+		line, err := wasmIO.in.ReadBytes('\n')
 		if len(line) > 0 {
 			var req wasmRequest
 			if jerr := json.Unmarshal(line, &req); jerr != nil {
 				// 无效行不终止进程：写回一个 id=0 的错误，调用方会看到协议错误。
-				_ = json.NewEncoder(out).Encode(wasmResponse{Error: "请求不是合法 JSON: " + jerr.Error()})
-				_ = out.Flush()
+				_ = json.NewEncoder(wasmIO.out).Encode(wasmResponse{Error: "请求不是合法 JSON: " + jerr.Error()})
+				_ = wasmIO.out.Flush()
 				continue
 			}
 			resp := wasmResponse{ID: req.ID}
@@ -87,8 +88,8 @@ func Serve(p Plugin) {
 			} else {
 				resp.Error = fmt.Sprintf("未知工具 %q", req.Method)
 			}
-			_ = json.NewEncoder(out).Encode(resp)
-			_ = out.Flush()
+			_ = json.NewEncoder(wasmIO.out).Encode(resp)
+			_ = wasmIO.out.Flush()
 		}
 		if err != nil {
 			return

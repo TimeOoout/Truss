@@ -34,6 +34,11 @@ type WasmConfig struct {
 	StartupTimeout time.Duration
 	HealthTimeout  time.Duration
 	CallTimeout    time.Duration
+
+	// Capability 是 wasm SDK 的宿主能力桥：插件在工具里发 {"host_id","capability","args"}，
+	// 宿主在这里经 app 的能力网关执行后把 {"host_id","data"|"error"} 写回 stdin。
+	// 为 nil 时 wasm 能力请求返回错误（wasm 第一版无能力）。
+	Capability func(ctx context.Context, capability string, args map[string]string) (any, error)
 }
 
 // Wasm 是一个 wasip1 插件实例（一次性，Start→Call→Stop）。
@@ -322,46 +327,66 @@ func (w *Wasm) Call(ctx context.Context, method string, in json.RawMessage) (jso
 	if _, err := stdinW.Write(req); err != nil {
 		return nil, fmt.Errorf("runtime: 写 wasm 请求失败: %w", err)
 	}
-	lineCh := make(chan readLineResult, 1)
-	go func() {
-		line, rerr := reader.ReadBytes('\n')
-		lineCh <- readLineResult{line: line, err: rerr}
-	}()
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case <-timer.C:
-		return nil, fmt.Errorf("%w: wasm 调用 %s 超时（%s）", ErrTimeout, method, timeout)
-	case arrow := <-done:
-		_ = arrow
-		w.mu.Lock()
-		e := w.exitErr
-		w.mu.Unlock()
-		return nil, fmt.Errorf("%w: wasm 已退出: %v\n%s", ErrUnhealthy, e, w.stderr.String())
-	case res := <-lineCh:
-		if res.err != nil {
-			return nil, fmt.Errorf("runtime: 读 wasm 应答失败: %v\n%s", res.err, w.stderr.String())
+	for {
+		lineCh := make(chan readLineResult, 1)
+		go func() {
+			line, rerr := reader.ReadBytes('\n')
+			lineCh <- readLineResult{line: line, err: rerr}
+		}()
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-timer.C:
+			return nil, fmt.Errorf("%w: wasm 调用 %s 超时（%s）", ErrTimeout, method, timeout)
+		case <-done:
+			w.mu.Lock()
+			e := w.exitErr
+			w.mu.Unlock()
+			return nil, fmt.Errorf("%w: wasm 已退出: %v\n%s", ErrUnhealthy, e, w.stderr.String())
+		case res := <-lineCh:
+			if res.err != nil {
+				return nil, fmt.Errorf("runtime: 读 wasm 应答失败: %v\n%s", res.err, w.stderr.String())
+			}
+			var env struct {
+				ID         uint64            `json:"id"`
+				HostID     uint64            `json:"host_id"`
+				Capability string            `json:"capability"`
+				Args       map[string]string `json:"args"`
+				Data       json.RawMessage   `json:"data"`
+				Error      string            `json:"error"`
+			}
+			if err := json.Unmarshal(res.line, &env); err != nil {
+				return nil, fmt.Errorf("runtime: wasm 应答不是合法 JSON: %v", err)
+			}
+			if env.HostID != 0 {
+				reply := map[string]any{"host_id": env.HostID}
+				if w.cfg.Capability == nil {
+					reply["error"] = "wasm 能力网关未接入"
+				} else if result, cerr := w.cfg.Capability(ctx, env.Capability, env.Args); cerr != nil {
+					reply["error"] = cerr.Error()
+				} else {
+					reply["data"] = result
+				}
+				encoded, _ := json.Marshal(reply)
+				encoded = append(encoded, '\n')
+				if _, err := stdinW.Write(encoded); err != nil {
+					return nil, fmt.Errorf("runtime: 写 wasm 能力应答失败: %w", err)
+				}
+				continue // 继续等工具应答；期间可以有多轮宿主能力调用
+			}
+			if env.ID != id {
+				return nil, fmt.Errorf("runtime: wasm 应答 id 不匹配: got %d want %d", env.ID, id)
+			}
+			if env.Error != "" {
+				return nil, fmt.Errorf("runtime: 插件执行 %s 失败: %s", method, env.Error)
+			}
+			if len(env.Data) == 0 {
+				env.Data = json.RawMessage("null")
+			}
+			return env.Data, nil
 		}
-		var resp struct {
-			ID    uint64          `json:"id"`
-			Data  json.RawMessage `json:"data"`
-			Error string          `json:"error"`
-		}
-		if err := json.Unmarshal(res.line, &resp); err != nil {
-			return nil, fmt.Errorf("runtime: wasm 应答不是合法 JSON: %v", err)
-		}
-		if resp.ID != id {
-			return nil, fmt.Errorf("runtime: wasm 应答 id 不匹配: got %d want %d", resp.ID, id)
-		}
-		if resp.Error != "" {
-			return nil, fmt.Errorf("runtime: 插件执行 %s 失败: %s", method, resp.Error)
-		}
-		if len(resp.Data) == 0 {
-			resp.Data = json.RawMessage("null")
-		}
-		return resp.Data, nil
 	}
 }
 

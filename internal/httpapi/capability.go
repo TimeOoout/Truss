@@ -9,6 +9,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 
@@ -109,6 +110,22 @@ func handleCapability(deps CapabilityDeps) http.HandlerFunc {
 		})
 		writeJSON(w, http.StatusOK, map[string]any{"data": data})
 	}
+}
+
+// ExecForPlugin 是宿主内部（wasm stdio 桥）调用能力的入口：调用方身份由宿主运行时从插件清单解析后传入，
+// 不需要 X-Truss-Token；策略、白名单、审计与 HTTP 能力端点走同一个 exec。
+func (d CapabilityDeps) ExecForPlugin(caller, capability string, args map[string]string) (any, error) {
+	if d.Host == nil {
+		return nil, errors.New("能力网关未接入")
+	}
+	req := capabilityRequest{Plugin: caller, Capability: capability, Args: args}
+	data, err := d.exec(req)
+	if err != nil {
+		d.log("capability.denied", map[string]any{"plugin": caller, "cap": capability, "error": err.Error()})
+		return nil, err
+	}
+	d.log("capability.call", map[string]any{"plugin": caller, "cap": capability, "path": args["path"]})
+	return data, nil
 }
 
 // exec 分发能力名到具体操作。

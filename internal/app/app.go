@@ -182,6 +182,7 @@ func Run(ctx context.Context, cfg Config) error {
 		BusPublish:   st.busPublish,
 		BusSubscribe: st.busSubscribe,
 	}
+	st.capDeps = capDeps
 
 	// 最近事件：演示页读 capability.call 用（只读内存环形缓冲）。
 	logsFn := func(n int) []httpapi.LogEntry {

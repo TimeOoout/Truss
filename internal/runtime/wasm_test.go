@@ -43,11 +43,26 @@ import (
 )
 
 func main() {
-	sdk.Serve(sdk.Plugin{Tools: []sdk.Tool{{Name: "Echo", Run: func(_ context.Context, in []byte) ([]byte, error) {
-		var v any
-		_ = json.Unmarshal(in, &v)
-		return json.Marshal(map[string]any{"echo": v})
-	}}}})
+	sdk.Serve(sdk.Plugin{Tools: []sdk.Tool{
+		{Name: "Echo", Run: func(_ context.Context, in []byte) ([]byte, error) {
+			var v any
+			_ = json.Unmarshal(in, &v)
+			return json.Marshal(map[string]any{"echo": v})
+		}},
+		{Name: "Read", Run: func(ctx context.Context, _ []byte) ([]byte, error) {
+			b, err := sdk.ReadFile(ctx, "plugin:data/x")
+			if err != nil {
+				return nil, err
+			}
+			return json.Marshal(map[string]string{"text": string(b)})
+		}},
+		{Name: "Save", Run: func(ctx context.Context, in []byte) ([]byte, error) {
+			if err := sdk.WriteFile(ctx, "plugin:data/out", in); err != nil {
+				return nil, err
+			}
+			return []byte("{\"ok\":true}"), nil
+		}},
+	}})
 }
 `
 	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(src), 0o644); err != nil {
@@ -64,7 +79,14 @@ func main() {
 		Name: "wasm-echo", Version: "1.0.0", Mode: manifest.ModeWasm,
 		Runtime: manifest.Runtime{Entry: "plugin.wasm"},
 	}}
-	w, err := NewWasmFromManifest(m, WasmConfig{WorkDir: dir})
+	var capCalls []string
+	w, err := NewWasmFromManifest(m, WasmConfig{WorkDir: dir, Capability: func(_ context.Context, capName string, args map[string]string) (any, error) {
+		capCalls = append(capCalls, capName+" "+args["path"])
+		if capName == "fs.read" {
+			return "hello", nil
+		}
+		return nil, nil
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,5 +101,16 @@ func main() {
 	}
 	if !strings.Contains(string(out), `"echo"`) || !strings.Contains(string(out), `"x"`) {
 		t.Fatalf("wasm 返回不对: %s", out)
+	}
+	out, err = w.Call(ctx, "Read", json.RawMessage(`{}`))
+	if err != nil || !strings.Contains(string(out), "hello") {
+		t.Fatalf("wasm ReadFile 能力桥失败: %s %v", out, err)
+	}
+	if _, err := w.Call(ctx, "Save", json.RawMessage(`{"v":1}`)); err != nil {
+		t.Fatalf("wasm WriteFile 能力桥失败: %v", err)
+	}
+	joined := strings.Join(capCalls, "|")
+	if !strings.Contains(joined, "fs.read plugin:data/x") || !strings.Contains(joined, "fs.write plugin:data/out") {
+		t.Fatalf("能力桥调用记录不对: %s", joined)
 	}
 }

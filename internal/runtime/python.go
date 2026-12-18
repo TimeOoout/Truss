@@ -1,0 +1,77 @@
+// 本文件（python.go）：Python 脚本插件运行时（M11 第一版，基于 Exec 子进程 + stdlib HTTP SDK）。
+//
+// 机制：manifest mode=python、runtime.command=<脚本文件名>；宿主找用户 Python 解释器（TRUSS_PYTHON 或 PATH 的
+// python3/python），以 `python <脚本> <runtime.args...>` 启动子进程。脚本必须向 stdout 打印 TRUSS_ADDR=<host:port>
+// 并实现 /health 与 /call（Python SDK 的 serve() 做了这件事）；其余（令牌/能力/插件调用）与 exec 相同。
+// 不做：venv 创建/依赖安装（留给 M11 后续）、按插件隔离解释器、依赖自检。
+//
+// truss: v2.1.0-alpha
+package runtime
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/TimeOoout/truss/internal/manifest"
+)
+
+// PythonCommand 返回用于启动 Python 插件的解释器路径。
+// 优先级：TRUSS_PYTHON 环境变量 > PATH 中的 python3 / python / py（Windows 的 py 加 -3）。
+func PythonCommand() (string, []string, error) {
+	if v := strings.TrimSpace(os.Getenv("TRUSS_PYTHON")); v != "" {
+		return v, nil, nil
+	}
+	for _, cand := range []string{"python3", "python"} {
+		if p, err := exec.LookPath(cand); err == nil {
+			return p, nil, nil
+		}
+	}
+	if p, err := exec.LookPath("py"); err == nil {
+		return p, []string{"-3"}, nil
+	}
+	return "", nil, errors.New("runtime: 找不到 Python 解释器（设置 TRUSS_PYTHON 或 PATH 中的 python）")
+}
+
+// NewPythonFromManifest 构造 Python 脚本插件运行时。返回的 Exec 子进程工作目录为插件目录，
+// 因此 runtime.command 只需是插件目录内的脚本文件名（manifest M-005 的 bare-command 限制）。
+func NewPythonFromManifest(m *manifest.Manifest, opts ...ExecOption) (*Exec, error) {
+	if m.Declared.Mode != manifest.ModePython {
+		return nil, fmt.Errorf("runtime: 清单模式是 %q，不是 python", m.Declared.Mode)
+	}
+	script := strings.TrimSpace(m.Declared.Runtime.Command)
+	if script == "" {
+		return nil, errors.New("runtime: python 插件缺少 runtime.command（脚本文件名）")
+	}
+	if script != filepath.Base(script) || strings.Contains(script, "..") || strings.ContainsAny(script, "/\\") {
+		return nil, errors.New("runtime: python 脚本名必须是插件目录内的纯文件名")
+	}
+	py, preArgs, err := PythonCommand()
+	if err != nil {
+		return nil, err
+	}
+	args := append([]string{}, preArgs...)
+	args = append(args, script)
+	args = append(args, m.Declared.Runtime.Args...)
+	opts = append(opts, WithExternalCommand()) // 解释器在 PATH/TRUSS_PYTHON，允许位于插件目录外
+	e, err := NewExec(py, args, opts...)
+	if err != nil {
+		return nil, err
+	}
+	if ms := m.Declared.Runtime.Health.TimeoutMs; ms > 0 {
+		e.healthTimeout = time.Duration(ms) * time.Millisecond
+	}
+	e.healthType = m.Declared.Runtime.Health.Type
+	e.healthTool = m.Declared.Runtime.Health.Tool
+	e.env = append(e.env,
+		"TRUSS_PLUGIN_NAME="+m.Declared.Name,
+		"TRUSS_PLUGIN_VERSION="+m.Declared.Version,
+	)
+	return e, nil
+}
+
+var _ = filepath.Separator

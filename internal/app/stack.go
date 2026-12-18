@@ -168,7 +168,7 @@ func (s *stack) load(ctx context.Context) error {
 			return s.newRuntime(m)
 		}
 
-		return runtime.NewExecFromManifest(m,
+		opts := []runtime.ExecOption{
 			runtime.WithWorkDir(pluginDirs[name], dirs[name]),
 			runtime.WithToken(pt),
 			runtime.WithEnv(
@@ -176,7 +176,11 @@ func (s *stack) load(ctx context.Context) error {
 				"TRUSS_HOST_TOKEN="+pt,
 				"TRUSS_PLUGIN_CONFIG="+string(cfg),
 			),
-		)
+		}
+		if m.Declared.Mode == manifest.ModePython {
+			return runtime.NewPythonFromManifest(m, opts...)
+		}
+		return runtime.NewExecFromManifest(m, opts...)
 	}
 
 	sched, err := scheduler.New(manifests, factory, scheduler.WithContinueOnError(), scheduler.WithDeferredDependencyCheck(),

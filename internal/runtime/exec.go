@@ -66,6 +66,10 @@ type Exec struct {
 	workDir string
 	dataDir string
 
+	// allowExternalCommand 供 python 运行时等宿主自选解释器使用：解释器位于 PATH 不属于插件目录；
+	// 清单侧 runtime.command（脚本文件名）仍受 M-005 bare-command 与下面的脚本名校验约束。
+	allowExternalCommand bool
+
 	// token 是调用插件时要带的令牌，插件用它确认"调用方是宿主"。
 	token string
 
@@ -93,6 +97,11 @@ type Exec struct {
 
 // ExecOption 是可选配置。
 type ExecOption func(*Exec)
+
+// WithExternalCommand 允许 Exec 的命令来自插件目录之外（仅供宿主自选的 Python 解释器等；勿用于清单 command）。
+func WithExternalCommand() ExecOption {
+	return func(e *Exec) { e.allowExternalCommand = true }
+}
 
 // WithEnv 追加子进程的环境变量（形如 KEY=VALUE）。
 func WithEnv(env ...string) ExecOption {
@@ -233,8 +242,8 @@ func (e *Exec) Start(ctx context.Context) error {
 		cmdPath = filepath.Join(e.workDir, cmdPath)
 	}
 
-	// 纵深防御：即使校验被绕过，也不允许执行插件目录之外的东西。
-	if e.workDir != "" {
+	// 纵深防御：即使校验被绕过，也不允许执行插件目录之外的东西（宿主自选解释器除外）。
+	if e.workDir != "" && !e.allowExternalCommand {
 		base := filepath.Clean(e.workDir) + string(os.PathSeparator)
 		if !strings.HasPrefix(filepath.Clean(cmdPath)+string(os.PathSeparator), base) {
 			return fmt.Errorf("runtime: 命令逃出插件目录: %q", cmdPath)

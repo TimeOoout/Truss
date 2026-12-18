@@ -43,6 +43,9 @@ const (
 
 	// ModeExec 表示插件是独立子进程，通过 localhost HTTP 与框架通信。
 	ModeExec Mode = "exec"
+
+	// ModePython 表示插件是 Python 脚本：宿主用用户解释器启动，stdout 上报 TRUSS_ADDR，协议同 exec（M11）。
+	ModePython Mode = "python"
 )
 
 // Manifest 是一份完整的插件清单。
@@ -487,8 +490,8 @@ func (m *Manifest) Validate() []Violation {
 	}
 
 	// M-004 模式
-	if d.Mode != ModeWasm && d.Mode != ModeExec {
-		add("M-004", "declared.mode", fmt.Sprintf("必须是 %q 或 %q", ModeWasm, ModeExec))
+	if d.Mode != ModeWasm && d.Mode != ModeExec && d.Mode != ModePython {
+		add("M-004", "declared.mode", fmt.Sprintf("必须是 %q、%q 或 %q", ModeWasm, ModeExec, ModePython))
 	}
 
 	// M-005 模式与运行时匹配
@@ -497,10 +500,10 @@ func (m *Manifest) Validate() []Violation {
 		if strings.TrimSpace(d.Runtime.Entry) == "" {
 			add("M-005", "declared.runtime.entry", "wasm 插件必须指定 wasm 入口文件")
 		}
-	case ModeExec:
+	case ModeExec, ModePython:
 		cmd := strings.TrimSpace(d.Runtime.Command)
 		if cmd == "" {
-			add("M-005", "declared.runtime.command", "exec 插件必须指定启动命令")
+			add("M-005", "declared.runtime.command", "exec/python 插件必须指定启动命令（python 为脚本文件名）")
 		} else if !isBareCommand(cmd) {
 			// 安装期按 Base(command) 校验产物哈希，运行期按 command 原文执行。
 			// 允许路径形态等于允许两者指向不同文件（可执行目录外程序，CR-063）。

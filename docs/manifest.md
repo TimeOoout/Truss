@@ -130,8 +130,8 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 | `M-001` | `apiVersion` 必须是 `truss/v1` | 否 |
 | `M-002` | `name` 非空，只含 `[a-z0-9-]` | 否 |
 | `M-003` | `version` 是合法三段版本号 | 否 |
-| `M-004` | `mode` ∈ {`wasm`, `exec`} | 否 |
-| `M-005` | wasm 必须有 `runtime.entry`；exec 必须有 `runtime.command`，且**只能是插件目录内的纯文件名**（不能含 `/`、`\`、盘符、`.`、`..`） | 否 |
+| `M-004` | `mode` ∈ {`wasm`, `exec`, `python`}（python 为 M11 第一版） | 否 |
+| `M-005` | wasm 必须有 `runtime.entry`；exec / python 必须有 `runtime.command`，且**只能是插件目录内的纯文件名**（python 为脚本文件名；不能含 `/`、`\`、盘符、`.`、`..`） | 否 |
 | `M-006` | 工具名在插件内唯一 | 否 |
 | `M-007` | 每个工具的 `inputSchema` / `outputSchema` 必须是合法 JSON Schema | 否 |
 | `M-008` | `tools[].capabilities` ⊆ `declared.capabilities.provides` | 否（v1 未实现自动补 provides） |

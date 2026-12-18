@@ -8,7 +8,7 @@
 
 ### 1. 先做四份 L1 schema + 离线校验器
 
-`internal/project` 定义 `twc/v1` 的四份契约，并给出 `truss project check`：
+`twc/project` 定义 `twc/v1` 的四份契约，并给出 `truss project check`：
 
 | 文件 | schema | 是否必需 |
 |---|---|---|
@@ -47,7 +47,7 @@
 
 ### 5. 测试
 
-`internal/project/project_test.go`：四份 schema 的有效样例 + 逐条规则反例（期望规则号）、
+`twc/project/project_test.go`：四份 schema 的有效样例 + 逐条规则反例（期望规则号）、
 严格解析（未知字段 / 顶层 null）、可选目录、跨文件引用（P-017）、缺文件的 P-000、向上查找。
 
 ## 刻意不做（本切片）
@@ -58,7 +58,7 @@
 
 ## 影响
 
-- 新增包 `internal/project`（依赖：标准库）。
-- `README.md` / `docs/architecture.md` 包清单加入 `internal/project`；`docs/twc-schemas.md` 为 schema 文档。
+- 新增包 `twc/project`（依赖：标准库）。
+- `README.md` / `docs/architecture.md` 包清单加入 `twc/project`；`docs/twc-schemas.md` 为 schema 文档。
 - ROADMAP：M24 状态改为「进行中」（schema + project check 已落地；自举检查与 MCP 治理面待做）。
 - 版本：进入 v2 周期，`v2.0.0-alpha`。

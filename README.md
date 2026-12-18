@@ -139,17 +139,17 @@ internal/capability/ 能力网关（策略、路径约束）
 internal/logging/   会话日志与崩溃现场
 internal/build/     编译、AST 能力扫描、打包
 internal/toolchain/ 工具链下载与解压
-internal/project/   项目规格与 workflow 契约（TWC L1 schema + project check）
-internal/workspace/ 工作区配置（TWC L1 WorkspaceSpec + workspace check）
+twc/project/   TWC 内核：项目规格 / WorkflowDAG 契约 + project check + 激活检查 P-018
+twc/workspace/ TWC 内核：WorkspaceSpec + workspace check + 默认工作区 / runs
 internal/pluginconfig/ 插件有效配置合并（默认 < 工作区 < 项目）
-internal/workflow/   WorkflowDAG 执行引擎（拓扑顺序、输出绑定、运行目录）
+twc/workflow/  TWC 内核：WorkflowDAG 执行引擎（拓扑顺序、输出绑定、运行目录）
 internal/mcp/        只读 MCP 治理面（stdio JSON-RPC；project_check/check/repair/status/logs）
 ```
 
 依赖方向单向（逐包依赖表见 [docs/architecture.md](docs/architecture.md) §3）：上层依赖下层，算法层不 import 任何网络/进程/WASM 包，所以能在毫秒级跑完测试。
 
-v2 规划中的目录与配置模型（自描述 `truss.project/`、逻辑根权限、项目配置 `plugins.<id>.config`）见
-[docs/architecture.md](docs/architecture.md) §4.2 与 `.devnote/0019` —— **尚未实现**，不要按它使用。
+TWC 内核（`twc/`）是 Truss 的核心层：项目 / 工作区 / workflow 的契约与检查都在这里，宿主、CLI、MCP 复用同一套规则。
+目录与配置模型（自描述 `truss.project/`、逻辑根权限、项目配置 `plugins.<id>.config`）见 [docs/architecture.md](docs/architecture.md) §4.2 与 `.devnote/0019`。
 
 ## 开发
 

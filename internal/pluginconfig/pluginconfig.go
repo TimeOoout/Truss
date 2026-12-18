@@ -19,8 +19,8 @@ import (
 	"strings"
 
 	"github.com/TimeOoout/truss/internal/manifest"
-	"github.com/TimeOoout/truss/internal/project"
-	"github.com/TimeOoout/truss/internal/workspace"
+	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/workspace"
 )
 
 // PluginID 返回插件在项目 / 工作区配置里使用的 id（publisher/name；publisher 为空时用 name）。

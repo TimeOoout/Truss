@@ -19,9 +19,9 @@ import (
 	"time"
 
 	"github.com/TimeOoout/truss/internal/manifest"
-	"github.com/TimeOoout/truss/internal/project"
-	"github.com/TimeOoout/truss/internal/workflow"
-	"github.com/TimeOoout/truss/internal/workspace"
+	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/workflow"
+	"github.com/TimeOoout/truss/twc/workspace"
 )
 
 // stackCaller 把 workflow 的插件调用映射到已安装的调度器实例。

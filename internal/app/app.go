@@ -34,7 +34,7 @@ import (
 	"github.com/TimeOoout/truss/internal/logging"
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/registry"
-	"github.com/TimeOoout/truss/internal/workspace"
+	"github.com/TimeOoout/truss/twc/workspace"
 )
 
 // Config 是进程级配置。

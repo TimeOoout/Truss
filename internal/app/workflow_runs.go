@@ -16,7 +16,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/workflow"
+	"github.com/TimeOoout/truss/twc/workflow"
 )
 
 var runIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)

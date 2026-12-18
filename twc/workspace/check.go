@@ -17,7 +17,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/TimeOoout/truss/internal/project"
+	"github.com/TimeOoout/truss/twc/project"
 )
 
 // Report 是一次 workspace check 的结果。

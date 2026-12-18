@@ -1,7 +1,7 @@
 // 本文件（project.go）：`truss project check` 子命令。
 //
-// 职责：调用 internal/project 做离线项目校验，把诊断打印为文本或 JSON。
-// 在全局：这是 TWC L1 的第一个用户入口；后续 MCP 治理面复用同一个 internal/project 检查。
+// 职责：调用 twc/project 做离线项目校验，把诊断打印为文本或 JSON。
+// 在全局：这是 TWC L1 的第一个用户入口；后续 MCP 治理面复用同一个 twc/project 检查。
 //
 // 技术路线：诊断以文本逐行输出（ruleId / path / message），-json 输出报告对象供工具读取；
 // 有 error 级别诊断时退出码 1，只有 warning 时退出码 0。
@@ -18,8 +18,8 @@ import (
 	"path/filepath"
 
 	"github.com/TimeOoout/truss/internal/manifest"
-	"github.com/TimeOoout/truss/internal/project"
 	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/twc/project"
 )
 
 // runProject 处理 `truss project ...` 子命令。

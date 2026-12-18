@@ -31,8 +31,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/project"
-	"github.com/TimeOoout/truss/internal/workspace"
+	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/workspace"
 )
 
 const modulePath = "github.com/TimeOoout/truss"
@@ -177,28 +177,28 @@ func TestReadmePackages(t *testing.T) {
 	}
 	section := rest[:len("## 结构")+end]
 
-	entries, err := os.ReadDir(filepath.Join(root, "internal"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range entries {
-		if !e.IsDir() || e.Name() == "repocheck" {
-			continue // repocheck 是仓库门禁自身，不必写进面向用户的包列表
+	for _, top := range []string{"internal", "twc"} {
+		entries, err := os.ReadDir(filepath.Join(root, top))
+		if err != nil {
+			t.Fatal(err)
 		}
-		if !strings.Contains(section, "internal/"+e.Name()+"/") {
-			t.Errorf("README 包结构缺少 internal/%s", e.Name())
+		for _, e := range entries {
+			if !e.IsDir() || (top == "internal" && e.Name() == "repocheck") {
+				continue // repocheck 是仓库门禁自身，不必写进面向用户的包列表
+			}
+			if !strings.Contains(section, top+"/"+e.Name()+"/") {
+				t.Errorf("README 包结构缺少 %s/%s", top, e.Name())
+			}
 		}
 	}
 }
 
-// actualDeps 返回 internal/<pkg> 实际 import 的其他 internal 包（短名集合）。
-func actualDeps(t *testing.T, root, pkg string) map[string]bool {
+// actualDeps 返回包路径（internal/x、twc/x 或 sdk）实际 import 的内包短名集合。
+// internal 下的包用短名；twc 下的包用 "twc/<name>"（避免与 internal 短名混淆）；sdk 视作顶层包。
+func actualDeps(t *testing.T, root, pkgPath string) map[string]bool {
 	t.Helper()
 	out := map[string]bool{}
-	dir := filepath.Join(root, "internal", pkg)
-	if pkg == "sdk" {
-		dir = filepath.Join(root, "sdk")
-	}
+	dir := filepath.Join(root, filepath.FromSlash(pkgPath))
 	fset := token.NewFileSet()
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -216,13 +216,15 @@ func actualDeps(t *testing.T, root, pkg string) map[string]bool {
 			path, _ := strconv.Unquote(imp.Path.Value)
 			if strings.HasPrefix(path, modulePath+"/internal/") {
 				out[strings.TrimPrefix(path, modulePath+"/internal/")] = true
+			} else if strings.HasPrefix(path, modulePath+"/twc/") {
+				out[strings.TrimPrefix(path, modulePath+"/")] = true
 			}
 		}
 	}
 	return out
 }
 
-// TestArchitectureDeps 检查 docs/architecture.md 的依赖表与代码一致。
+// TestArchitectureDeps 检查 docs/architecture.md 的依赖表与代码一致（含 core 的 twc 包）。
 func TestArchitectureDeps(t *testing.T) {
 	root := repoRoot(t)
 	raw, err := os.ReadFile(filepath.Join(root, "docs/architecture.md"))
@@ -241,7 +243,7 @@ func TestArchitectureDeps(t *testing.T) {
 	}
 	section := rest[:len("## 3. 包结构")+next]
 
-	rowRE := regexp.MustCompile("(?m)^\\| `(internal/[a-z0-9]+|sdk)`(?:（公开）)? \\|[^|]*\\| ([^|]+) \\|\\s*$")
+	rowRE := regexp.MustCompile("(?m)^\\| `(internal/[a-z0-9]+|twc/[a-z0-9]+|sdk)`(?:（公开）)? \\|[^|]*\\| ([^|]+) \\|\\s*$")
 	rows := rowRE.FindAllStringSubmatch(section, -1)
 	if len(rows) < 10 {
 		t.Fatalf("architecture.md 依赖表解析到的行太少：%d", len(rows))
@@ -249,8 +251,7 @@ func TestArchitectureDeps(t *testing.T) {
 	seen := map[string]bool{}
 	for _, m := range rows {
 		pkgPath, depsCell := m[1], strings.TrimSpace(m[2])
-		pkg := strings.TrimPrefix(pkgPath, "internal/")
-		seen[pkg] = true
+		seen[pkgPath] = true
 
 		want := map[string]bool{}
 		for _, tok := range strings.Split(depsCell, ",") {
@@ -260,7 +261,7 @@ func TestArchitectureDeps(t *testing.T) {
 			}
 			want[tok] = true
 		}
-		got := actualDeps(t, root, pkg)
+		got := actualDeps(t, root, pkgPath)
 
 		for dep := range want {
 			if !got[dep] {
@@ -274,16 +275,19 @@ func TestArchitectureDeps(t *testing.T) {
 		}
 	}
 
-	entries, err := os.ReadDir(filepath.Join(root, "internal"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range entries {
-		if !e.IsDir() || e.Name() == "repocheck" {
-			continue
+	for _, top := range []string{"internal", "twc"} {
+		entries, err := os.ReadDir(filepath.Join(root, top))
+		if err != nil {
+			t.Fatal(err)
 		}
-		if !seen[e.Name()] {
-			t.Errorf("architecture.md 依赖表缺少 internal/%s", e.Name())
+		for _, e := range entries {
+			if !e.IsDir() || (top == "internal" && e.Name() == "repocheck") {
+				continue
+			}
+			pkgPath := top + "/" + e.Name()
+			if !seen[pkgPath] {
+				t.Errorf("architecture.md 依赖表缺少 %s", pkgPath)
+			}
 		}
 	}
 	if !seen["sdk"] {

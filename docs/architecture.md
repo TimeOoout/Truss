@@ -66,12 +66,12 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 | `internal/httpapi` | 路由与请求解码；不含业务逻辑 | capability, gate, manifest, registry, repair |
 | `internal/build` | `truss build`：编译、AST 能力扫描、打包（可复现） | manifest |
 | `internal/toolchain` | 按需下载 Go 工具链：分块并发、内置哈希、解压 | 标准库 |
-| `internal/project` | TWC L1：项目规格 / workflow 契约（`twc/v1`）、离线 `project check` 与激活闭包检查（P-018） | manifest |
-| `internal/workspace` | TWC L1：工作区配置（`truss.workspace/workspace.json`）与离线 `workspace check`（引用项目时复用 project 检查） | project |
-| `internal/pluginconfig` | 合并插件有效配置：插件默认 < 工作区 pluginDefaults < 项目 `plugins.<id>.config` | manifest, project, workspace |
-| `internal/workflow` | WorkflowDAG 执行引擎：拓扑顺序、`${node.output}` 绑定、builtin 钩子、运行目录（M21 第一片） | project, workspace |
-| `internal/mcp` | 只读 MCP 治理面（stdio JSON-RPC 2.0）：project_check / check / repair dry-run / status / logs | gate, manifest, project, registry, repair |
-| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、工作区、插件配置、项目工作流入口 | capability, httpapi, logging, manifest, pluginconfig, project, registry, runtime, scheduler, workflow, workspace |
+| `twc/project` | TWC 内核：项目规格 / workflow 契约（`twc/v1`）、离线 `project check` 与激活闭包检查（P-018） | manifest |
+| `twc/workspace` | TWC 内核：工作区配置（`truss.workspace/workspace.json`）与离线 `workspace check`（引用项目时复用 project 检查） | twc/project |
+| `internal/pluginconfig` | 合并插件有效配置：插件默认 < 工作区 pluginDefaults < 项目 `plugins.<id>.config` | manifest, twc/project, twc/workspace |
+| `twc/workflow` | WorkflowDAG 执行引擎：拓扑顺序、`${node.output}` 绑定、builtin 钩子、运行目录 | twc/project, twc/workspace |
+| `internal/mcp` | 只读 MCP 治理面（stdio JSON-RPC 2.0）：project_check / check / repair dry-run / status / logs | gate, manifest, registry, repair, twc/project |
+| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、工作区、插件配置、项目工作流入口 | capability, httpapi, logging, manifest, pluginconfig, registry, runtime, scheduler, twc/project, twc/workflow, twc/workspace |
 | `sdk`（公开） | 插件作者 API：`Plugin` / `Tool` / `ReadFile` / `WriteFile` / `Startup` | 标准库 |
 
 **三条硬纪律**（违反即驳回，见 `CONVENTIONS.md`）：
@@ -107,7 +107,7 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 
 ### 4.2 项目与工作区（v2：TWC L1 配置 + M20 运行时切片已落地）
 
-配置 schema 与离线校验已实现：`internal/project`（`project check`）、`internal/workspace`（`workspace check`）。
+配置 schema 与离线校验已实现：`twc/project`（`project check`）、`twc/workspace`（`workspace check`）。
 运行时已实现（M20 切片）：启动时发现工作区（cwd 向上找 `truss.workspace/`）或创建与 `.truss` 同级的默认 `workspace/`、确保 `shared/` 共享区存在、`workspace:` 逻辑根（`workspace.read` / `workspace.write`）。
 `project:` / `run:` 逻辑根已提供（`project.read/write`、`run.read/write`）；`runs/<run-id>/` 由工作流引擎创建并作为 `run:` 根；工作区 `permissions` 白名单已在能力网关运行时生效（项目 permissions 优先）；并发多 run 各有独立 runId/目录/记录，但并发期间 `project:`/`run:` 根 fail closed（仅单活动 run 时可用；逐 run 权限路由未做）。
 

@@ -18,8 +18,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/project"
-	"github.com/TimeOoout/truss/internal/workspace"
+	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/workspace"
 )
 
 // Caller 调用一个已运行插件的工具。plugin 是 project.json 里的插件 id（publisher/name）。

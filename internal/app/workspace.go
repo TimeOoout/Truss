@@ -16,8 +16,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/TimeOoout/truss/internal/project"
-	"github.com/TimeOoout/truss/internal/workspace"
+	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/workspace"
 )
 
 // prepareWorkspace 返回 truss.workspace 配置目录；created 表示本次是否新建了默认工作区。

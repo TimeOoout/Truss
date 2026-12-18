@@ -13,11 +13,11 @@ import (
 	"testing"
 
 	"github.com/TimeOoout/truss/internal/manifest"
-	"github.com/TimeOoout/truss/internal/project"
 	"github.com/TimeOoout/truss/internal/registry"
 	"github.com/TimeOoout/truss/internal/runtime"
-	"github.com/TimeOoout/truss/internal/workflow"
-	"github.com/TimeOoout/truss/internal/workspace"
+	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/workflow"
+	"github.com/TimeOoout/truss/twc/workspace"
 )
 
 func writeTestFile(t *testing.T, path, content string) {

@@ -21,7 +21,7 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/project"
+	"github.com/TimeOoout/truss/twc/project"
 )
 
 // sharedDirName 是工作区共享区目录名（workspace: 逻辑根映射到这里）。

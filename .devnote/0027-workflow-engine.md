@@ -6,7 +6,7 @@
 
 ## 决定
 
-### 1. 引擎（`internal/workflow`）
+### 1. 引擎（`twc/workflow`）
 
 - 按 `after` 依赖的**确定性拓扑顺序**执行（同一层按原清单顺序，暂不并行）；
 - 节点类型：
@@ -35,6 +35,6 @@
 
 ## 影响
 
-- 新增 `internal/workflow`（依赖 project, workspace）；`workspace` 增加运行目录助手；
-- 包依赖表 / README 包清单 / CONVENTIONS 已加 `internal/workflow`；
+- 新增 `twc/workflow`（依赖 project, workspace）；`workspace` 增加运行目录助手；
+- 包依赖表 / README 包清单 / CONVENTIONS 已加 `twc/workflow`；
 - ROADMAP M21 进入「进行中」。

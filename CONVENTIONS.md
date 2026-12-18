@@ -28,10 +28,10 @@ internal/build     → manifest
 internal/capability→ manifest
 internal/logging   → 标准库
 internal/toolchain → 标准库
-internal/project   → 标准库
-internal/workspace → project
-internal/pluginconfig → {manifest, project, workspace}
-internal/workflow → {project, workspace}
+twc/project   → {manifest}
+twc/workspace → {twc/project}
+internal/pluginconfig → {manifest, twc/project, twc/workspace}
+twc/workflow → {twc/project, twc/workspace}
 internal/mcp → {gate, manifest, project, registry, repair}
 sdk（公开）        → 仅标准库
 ```

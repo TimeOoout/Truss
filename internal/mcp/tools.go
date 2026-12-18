@@ -19,9 +19,9 @@ import (
 
 	"github.com/TimeOoout/truss/internal/gate"
 	"github.com/TimeOoout/truss/internal/manifest"
-	"github.com/TimeOoout/truss/internal/project"
 	"github.com/TimeOoout/truss/internal/registry"
 	"github.com/TimeOoout/truss/internal/repair"
+	"github.com/TimeOoout/truss/twc/project"
 )
 
 var errUnknownTool = errors.New("mcp: unknown tool")

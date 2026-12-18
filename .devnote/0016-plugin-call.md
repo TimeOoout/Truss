@@ -96,4 +96,4 @@ C  统计插件：需要 B 的记忆数据
 
 - **ROADMAP**：M21（安装/激活语义、打开即启动闭包）、M22（`plugin.call` 可选、SDK 全形式）已同步；
 - **docs/positioning.md**：v2 必要条件里已写"跨插件调用：宿主代理的 Call（须声明 plugin.call + 依赖边）"；
-- **代码**：本决定不动代码；实现从 `internal/workspace` 与激活期检查开始。
+- **代码**：本决定不动代码；实现从 `twc/workspace` 与激活期检查开始。

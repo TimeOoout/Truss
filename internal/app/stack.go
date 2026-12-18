@@ -17,11 +17,11 @@ import (
 	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/pluginconfig"
-	"github.com/TimeOoout/truss/internal/project"
 	"github.com/TimeOoout/truss/internal/registry"
 	"github.com/TimeOoout/truss/internal/runtime"
 	"github.com/TimeOoout/truss/internal/scheduler"
-	"github.com/TimeOoout/truss/internal/workspace"
+	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/workspace"
 )
 
 // stack 持有所有"随安装/卸载变化"的状态。

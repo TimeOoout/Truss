@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/project"
+	"github.com/TimeOoout/truss/twc/project"
 )
 
 type fakeCaller struct {

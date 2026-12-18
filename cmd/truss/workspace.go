@@ -1,6 +1,6 @@
 // 本文件（workspace.go）：`truss workspace check` 子命令。
 //
-// 职责：调用 internal/workspace 做离线工作区校验并输出（文本或 JSON）。
+// 职责：调用 twc/workspace 做离线工作区校验并输出（文本或 JSON）。
 // 在全局：TWC L1 工作区配置的第一个用户入口；后续 MCP 治理面复用同一个检查。
 //
 // 技术路线：与 `truss project check` 一致的输出与退出码约定；有 error 诊断时退出码 1。
@@ -15,7 +15,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/TimeOoout/truss/internal/workspace"
+	"github.com/TimeOoout/truss/twc/workspace"
 )
 
 func runWorkspace(args []string) int {

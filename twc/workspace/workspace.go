@@ -4,7 +4,7 @@
 // 在全局：工作区是 v2 核心基础设施的配置入口（.devnote/0019 §1）；`truss workspace check`
 // 与后续运行时共用本包。当前只做离线校验，不做默认工作区创建与逻辑根解析。
 //
-// 技术路线：与 internal/project 相同的严格 JSON 解析与诊断形状（复用 project.Violation），
+// 技术路线：与 twc/project 相同的严格 JSON 解析与诊断形状（复用 project.Violation），
 // 规则号用 W- 前缀；引用的项目若存在，由 check.go 复用 project.CheckProjectDir 做级联检查。
 //
 // truss: v2.0.0-alpha
@@ -22,7 +22,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/TimeOoout/truss/internal/project"
+	"github.com/TimeOoout/truss/twc/project"
 )
 
 // SchemaVersion 是工作区 schema 的版本，与项目契约共用 twc/v1。

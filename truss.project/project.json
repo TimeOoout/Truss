@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "twc/v1",
+  "name": "truss",
+  "description": "Truss 自身的开发项目规格（TWC 自举）：用确定性检查守住工程约束，用 workflow 描述开发流程。",
+  "inputs": [
+    {"name": "requirements", "type": "string"},
+    {"name": "repository", "type": "object"}
+  ],
+  "outputs": [
+    {"name": "check-report", "type": "object"},
+    {"name": "changes", "type": "object"}
+  ],
+  "acceptance": [
+    "go test ./... 全部通过",
+    "go vet ./... 干净",
+    "go test ./internal/repocheck 通过：文件头格式、build tag 顺序、文档头格式、README 包列表、architecture 依赖表、自身 truss.project 自检",
+    "GOOS=linux go build ./... 通过（交叉编译 build）",
+    "文件头版本只在实质编辑文件时更新（ROADMAP §0.1）；路线/架构变更时才做文件头审计"
+  ],
+  "permissions": ["fs.read", "fs.write"],
+  "failurePolicy": "abort",
+  "workspace": {"read": ["input", "shared"], "write": ["output", "tmp"]}
+}

@@ -47,8 +47,9 @@ truss.project/
 |---|---|---|---|
 | `schemaVersion` | string | 是 | `twc/v1` |
 | `nodes[].id` | string | 是 | 小写 slug，唯一 |
-| `nodes[].plugin` | string | 是 | 必须在本项目 `ProjectSpec.plugins` 中声明 |
-| `nodes[].tool` | string | 是 | 工具名 |
+| `nodes[].builtin` | string | 否 | 宿主内置任务名（dev-workflow 用，如 `project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`）；与 `plugin`+`tool` 互斥，且不参与插件声明检查 |
+| `nodes[].plugin` | string | 与 `builtin` 二选一 | 必须在本项目 `ProjectSpec.plugins` 中声明；与 `tool` 成对使用 |
+| `nodes[].tool` | string | 与 `builtin` 二选一 | 工具名（配合 `plugin`） |
 | `nodes[].after` | string[] | 否 | 依赖节点 id；不能自指、必须存在、整体无环 |
 | `nodes[].inputs` | map[string]string | 否 | 输入绑定（如 `"${read.output}"`） |
 | `nodes[].outputs` | string[] | 否 | 输出槽位名 |
@@ -91,12 +92,12 @@ truss.project/
 | `P-008` | error | 工作区槽位不是 input/shared/output/tmp |
 | `P-010` | error | workflow 没有节点 |
 | `P-011` | error | 节点 id 缺失/非法/重复 |
-| `P-012` | error | 节点缺 `plugin` 或 `tool` |
+| `P-012` | error | 节点既没有 `builtin` 也没有 `plugin`+`tool`；或 `builtin` 与 `plugin`/`tool` 混用；或 builtin 名非法 |
 | `P-013` | error | `after` 引用不存在或指向自身 |
 | `P-014` | error | workflow 的 `after` 存在环 |
 | `P-015` | error | 节点 `onFailure` 非法 |
 | `P-016` | error | `timeoutSeconds` 为负 |
-| `P-017` | error | 节点引用的插件未在 `project.json` 的 `plugins` 中声明 |
+| `P-017` | error | 节点（非 builtin）引用的插件未在 `project.json` 的 `plugins` 中声明 |
 | `P-020` | error | GapPluginSpec id/description/能力白名单非法 |
 | `P-021` | error | TemplateContract id/version/compatible 缺失或非法 |
 | `P-022` | error | 模板参数类型非法 |
@@ -109,10 +110,12 @@ truss project check -json [目录]    # 输出 Report JSON（ok / files / violat
 ```
 
 示例目录可放在任意位置；把整个 `truss.project/` 纳入版本控制即可共享项目规格。
+本仓库根目录就有一份自己的 `truss.project/`（TWC 自举）：`truss project check .`，它的通过也由 `go test ./internal/repocheck` 守着。
 
 ## 5. 尚未覆盖
 
 - **不检查插件是否已安装、tool 是否存在**：那需要安装清单 / Gate，属于激活期检查（M21/M24）。
 - **不检查 `inputs` 绑定表达式**：`"${read.output}"` 目前只作为字符串保存。
-- 自举检查（对 Truss 仓库本身跑项目规格）与 MCP `project check` 工具：交给后续 M24。
+- **builtin 任务的执行**（`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`）尚未实现：schema 只接受它们的声明，执行器归 M25 dev-workflow 模板。
+- MCP `project check` 工具：交给后续 M24。
 - TWC L2 / L2.5（澄清、候选 DAG 生成、缺口展开）与 `spec.json`：属于 v3。

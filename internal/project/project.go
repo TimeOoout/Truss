@@ -85,8 +85,9 @@ type ProjectSpec struct {
 // WorkflowNode 是 WorkflowDAG 的一个节点。
 type WorkflowNode struct {
 	ID             string            `json:"id"`
-	Plugin         string            `json:"plugin"`
-	Tool           string            `json:"tool"`
+	Plugin         string            `json:"plugin,omitempty"`
+	Tool           string            `json:"tool,omitempty"`
+	Builtin        string            `json:"builtin,omitempty"` // 宿主内置任务名（dev-workflow）；与 plugin+tool 二选一
 	After          []string          `json:"after,omitempty"`
 	Inputs         map[string]string `json:"inputs,omitempty"`
 	Outputs        []string          `json:"outputs,omitempty"`
@@ -296,11 +297,22 @@ func validateWorkflowDAG(d *WorkflowDAG) []Violation {
 		} else {
 			ids[n.ID] = true
 		}
-		if strings.TrimSpace(n.Plugin) == "" {
-			vs = append(vs, errV("P-012", base+".plugin", "节点必须声明 plugin"))
-		}
-		if strings.TrimSpace(n.Tool) == "" {
-			vs = append(vs, errV("P-012", base+".tool", "节点必须声明 tool"))
+		// 节点是二选一：宿主内置任务（builtin）或插件工具（plugin + tool）。
+		hasBuiltin := strings.TrimSpace(n.Builtin) != ""
+		if hasBuiltin {
+			if n.Plugin != "" || n.Tool != "" {
+				vs = append(vs, errV("P-012", base+".builtin", "builtin 节点不能再写 plugin / tool"))
+			}
+			if !nameRE.MatchString(n.Builtin) {
+				vs = append(vs, errV("P-012", base+".builtin", "builtin 名只能是小写字母、数字、. _ -"))
+			}
+		} else {
+			if strings.TrimSpace(n.Plugin) == "" {
+				vs = append(vs, errV("P-012", base+".plugin", "节点必须声明 plugin+tool，或 builtin"))
+			}
+			if strings.TrimSpace(n.Tool) == "" {
+				vs = append(vs, errV("P-012", base+".tool", "节点必须声明 tool（或改用 builtin）"))
+			}
 		}
 		switch n.OnFailure {
 		case "", "abort", "skip":

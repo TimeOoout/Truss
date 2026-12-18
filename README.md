@@ -148,6 +148,7 @@ v2 规划中的目录与配置模型（自描述 `truss.project/`、逻辑根权
 ```bash
 go test ./...    # 用例数与耗时见 ROADMAP.md
 go vet ./...
+bin/truss.exe project check .   # 仓库自举规格（truss.project/）
 
 # 修复质量的消融实验（较慢，单独跑）
 go test -tags eval -run TestAblation -v ./internal/repair

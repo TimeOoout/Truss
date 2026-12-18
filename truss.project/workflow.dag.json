@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "twc/v1",
+  "nodes": [
+    {
+      "id": "check",
+      "builtin": "project-check",
+      "outputs": ["check-report"],
+      "slots": {"read": ["input"], "write": ["output"]},
+      "onFailure": "abort"
+    },
+    {
+      "id": "test",
+      "builtin": "go-test",
+      "after": ["check"],
+      "outputs": ["test-report"],
+      "slots": {"read": ["shared"], "write": ["output"]},
+      "timeoutSeconds": 600
+    },
+    {
+      "id": "vet",
+      "builtin": "go-vet",
+      "after": ["test"],
+      "outputs": ["vet-report"],
+      "slots": {"read": ["shared"], "write": ["output"]}
+    },
+    {
+      "id": "cross-build",
+      "builtin": "cross-build",
+      "after": ["vet"],
+      "outputs": ["build-report"],
+      "timeoutSeconds": 900
+    },
+    {
+      "id": "doc-sync",
+      "builtin": "doc-sync",
+      "after": ["cross-build"],
+      "outputs": ["doc-diff"]
+    }
+  ]
+}

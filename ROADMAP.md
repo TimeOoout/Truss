@@ -7,7 +7,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**alpha**（v2.0.0 开发周期开始；v1 以 `v1.0.9-rc.4` 收尾，不再单独发 release）
 - 最后核对：2026-12-18
-- 验收基线：`go test ./...` 257 个用例全过（201 顶层 + 56 子测试，1 个环境 skip）/ release 构建 9,145,344 B（约 8.72 MiB）/ 零第三方依赖
+- 验收基线：`go test ./...` 262 个用例全过（203 顶层 + 59 子测试，1 个环境 skip）/ release 构建 9,146,880 B（约 8.72 MiB）/ 零第三方依赖
 
 ---
 
@@ -214,7 +214,7 @@ ACL 区分不了「框架」和「插件」——两者的权限完全一样。
 | M21 | **项目与工作流** | 未开始 | 自描述项目根 `truss.project/`（`project.json` + `spec.json` / `decisions.json` / `workflow.dag.json` / `gate-report.json` / `plugins.lock.json` / `expansions/` / `gap-plugins/`）；引用的插件、依赖、workflow（step DAG）、给 agent 的简介；"编写插件"与"新建项目"是两个动作；**安装不做依赖闭包检查、激活时才检查**；"打开插件"= 启动其依赖闭包 |
 | M22 | **跨插件调用** | 未开始 | 宿主代理 `sdk.Call`；**`plugin.call` 能力可选**（不声明就只能靠编排注入数据）；SDK 同时提供 Call / 工作区 / 事件总线 / 插件配置；插件直连不支持 |
 | M23 | **插件配置** | 未开始 | 迁到项目配置 `project.json` 的 `plugins.<id>.config`（取代 0015 的 `.data/.../config.json`）；优先级：项目 > 工作区 `pluginDefaults` > 插件默认；密钥 / 令牌不进项目配置；插件可声明配置项（随框架启动 / 默认只读等） |
-| M24 | **TWC L1** | 进行中 | 已落地：`twc/v1` 四份 schema + 离线 `project check`（`internal/project`、`truss project check`、`docs/twc-schemas.md`）；待做：自举检查、MCP 治理面；Core 无 LLM |
+| M24 | **TWC L1** | 进行中 | 已落地：`twc/v1` 四份 schema + 离线 `project check`（`internal/project`、`truss project check`、`docs/twc-schemas.md`）+ **自举**（仓库自带 `truss.project/`，`project check` 与 `repocheck` 双重自检）；待做：MCP 只读治理面；Core 无 LLM |
 | M25 | **dev-workflow 模板** | 未开始 | 用 TWC 治理自身开发：check → fix → test → doc-sync（先三节点，再 CR/consolidate）；多会话单一职责、单写入者；内置任务优先 |
 | M30 | **多会话检查点协议** | 未开始 | 自描述目录识别（向上找 `truss.project/` / `truss.workspace/`）+ context pack + `twc round start/finish` + stateVersion（乐观并发）；单宿主进程（`.truss/truss.lock`）；`runs/<run-id>/{input,shared,output,tmp}` 隔离；lease/fencing、git worktree 后置；防跳步靠 finish 验收（0019） |
 | M10 | wasm 运行时（wazero） | 未开始 | WASI 沙箱；`fs.open/read/close` 句柄式接口；分块读避免跨内存拷贝 |
@@ -296,6 +296,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 | `docs/refs.md` | 外部数据出处 | 引入外部数字时 |
 | `docs/repair-eval.md` | 修复质量实验与复现命令 | 算法或实验口径变化时 |
 | `docs/twc-schemas.md` | TWC L1 schema（`twc/v1`）与 P-* 规则 | schema / 规则变化时 |
+| `truss.project/` | Truss 自己的 TWC 项目规格（自举）：验收条目 + 开发 workflow | 工程约束 / 开发流程变化时 |
 | `docs/demo.md` | 演示动线（可当讲稿） | 演示流程变化时 |
 | `docs/rc-checklist.md` | 跨机验证清单 | 打包方式变化时 |
 | `docs/release-notes-v1.0.9-rc.4.md` | 本次发布说明 | 发布时按版本另建 |
@@ -322,6 +323,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-18 | TWC 自举：仓库根新增 `truss.project/`（验收条目 + 开发 workflow）；WorkflowDAG 增加 `builtin` 节点（与 plugin+tool 二选一）；`repocheck` 增加自检；devnote 0023 |
 | 2026-12-18 | 更正文件头规则：文件头版本 = 最后实质编辑该文件的版本（不再随版本发布批量更新）；路线/架构变更时才做文件头审计，逐条改说法再更新头。README/positioning 按新定位重写（AI 能力边界 / 声明不可信 / 缺受控运行时 / Truss 的回答 / 版本与边界） |
 | 2026-12-18 | 进入 v2：版本 `v2.0.0-alpha`；M9 标记完成（v1 以 rc.4 收尾）；TWC L1 首批落地：`twc/v1` 四份 schema、`internal/project`、`truss project check`、`docs/twc-schemas.md`；M24 进行中 |
 | 2026-12-18 | B6 修复：进程树终止（Windows Job Object + `taskkill /T` 兜底；Unix 进程组）；新增回归测试；技术债删除该项；版本升到 `v1.0.9-rc.4` |

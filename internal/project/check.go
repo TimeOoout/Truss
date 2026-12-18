@@ -77,7 +77,7 @@ func CheckProjectDir(projectDir string) Report {
 		if dag != nil && spec != nil {
 			for i, n := range dag.Nodes {
 				if strings.TrimSpace(n.Plugin) == "" {
-					continue
+					continue // builtin 节点不引用插件
 				}
 				if _, ok := spec.Plugins[n.Plugin]; !ok {
 					rep.Violations = append(rep.Violations, errV("P-017",

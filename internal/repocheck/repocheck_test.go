@@ -9,7 +9,8 @@
 //  3. 文档头的「对应版本」存在且是合法版本号（*不*要求等于 ROADMAP 当前版本——
 //     它记录的是最后实质编辑 / 核对这个文件的版本，见 ROADMAP §0.1）；
 //  4. README 的包结构列全 internal 下所有包（审计 A4）；
-//  5. docs/architecture.md 的依赖表与代码实际 import 一致（审计 A3）。
+//  5. docs/architecture.md 的依赖表与代码实际 import 一致（审计 A3）；
+//  6. 仓库自己的 truss.project/ 通过 project check（TWC L1 自举）。
 //
 // 运行：`go test ./internal/repocheck`（也包含在 `go test ./...` 中）。
 //
@@ -28,6 +29,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/TimeOoout/truss/internal/project"
 )
 
 const modulePath = "github.com/TimeOoout/truss"
@@ -283,5 +286,17 @@ func TestArchitectureDeps(t *testing.T) {
 	}
 	if !seen["sdk"] {
 		t.Error("architecture.md 依赖表缺少 sdk")
+	}
+}
+
+// TestRepoProjectSpec 用仓库自己的 truss.project/ 做 TWC L1 自举检查。
+func TestRepoProjectSpec(t *testing.T) {
+	root := repoRoot(t)
+	dir, err := project.FindProjectRoot(root)
+	if err != nil {
+		t.Fatalf("找不到仓库的 truss.project: %v", err)
+	}
+	if rep := project.CheckProjectDir(dir); !rep.OK {
+		t.Fatalf("仓库自身的 truss.project 检查失败: %v", rep.Violations)
 	}
 }

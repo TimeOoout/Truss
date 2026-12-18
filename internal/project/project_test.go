@@ -114,6 +114,9 @@ func TestWorkflowDAGValidAndRules(t *testing.T) {
 		{"超时为负", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","timeoutSeconds":-1}]}`, "P-016"},
 		{"槽位非法", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","slots":{"read":["root"]}}]}`, "P-008"},
 		{"未知字段", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","foo":1}]}`, "P-000"},
+		{"builtin 与 plugin 混用", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","builtin":"go-test","plugin":"p/q","tool":"T"}]}`, "P-012"},
+		{"builtin 名非法", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","builtin":"Go Test"}]}`, "P-012"},
+		{"builtin 也缺 plugin/tool", `{"schemaVersion":"twc/v1","nodes":[{"id":"a"}]}`, "P-012"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -122,6 +125,25 @@ func TestWorkflowDAGValidAndRules(t *testing.T) {
 				t.Fatalf("应报 %s，实际: %v", tc.rule, vs)
 			}
 		})
+	}
+}
+
+func TestWorkflowBuiltinNodeValid(t *testing.T) {
+	raw := `{"schemaVersion":"twc/v1","nodes":[
+		{"id":"check","builtin":"project-check"},
+		{"id":"test","builtin":"go-test","after":["check"],"timeoutSeconds":600}
+	]}`
+	if _, vs := ParseWorkflowDAG([]byte(raw)); len(vs) != 0 {
+		t.Fatalf("builtin 节点应有效: %v", vs)
+	}
+	// 纯 builtin 的 workflow 不需要 project.plugins 声明（跨文件 P-017 不触发）。
+	pj := t.TempDir()
+	writeFile(t, filepath.Join(pj, "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
+	writeFile(t, filepath.Join(pj, "workflow.dag.json"), raw)
+	rep := CheckProjectDir(pj)
+	if !rep.OK {
+		t.Fatalf("builtin workflow 应通过 project check: %v", rep.Violations)
 	}
 }
 
@@ -226,8 +248,15 @@ func TestCheckProjectDirAndFindRoot(t *testing.T) {
 		t.Fatalf("缺 workflow 应报 P-000: %v", rep.Violations)
 	}
 
-	// 找不到项目目录
-	if _, err := FindProjectRoot(t.TempDir()); err == nil {
-		t.Fatal("没有 truss.project 时应报错")
+	// 找不到项目目录：用用户缓存目录下的孤立临时目录（避免临时目录恰好落在仓库内，
+	// 那样向上查找会找到本仓库自己的 truss.project/）。
+	if base, err := os.UserCacheDir(); err == nil && base != "" {
+		outside, mkErr := os.MkdirTemp(base, "truss-no-project-")
+		if mkErr == nil {
+			defer os.RemoveAll(outside)
+			if _, err := FindProjectRoot(outside); err == nil {
+				t.Fatal("没有 truss.project 时应报错")
+			}
+		}
 	}
 }

@@ -69,6 +69,7 @@ Core（工作区 / 调度 / 能力网关 / 运行时）
 | 只读 MCP 治理面 | `truss mcp`（stdio JSON-RPC：`project_check` / `check` / `repair` dry-run / `status` / `logs`） |
 | 跨插件调用（宿主代理） | `sdk.Call` → `POST /v1/plugin/call`；需声明 `plugin.call` 能力且目标在已声明依赖边内 |
 | TWC planner 规划入口 | `truss twc plan -provider ... -intent ... [-apply]` / `POST /v1/twc/plan`（候选经 `twc/project` L1 校验；`-apply` 写回先备份） |
+| SDK 事件总线 | `sdk.Publish` / `sdk.Subscribe`（需 `bus.publish` / `bus.subscribe` 能力；topic 精确匹配，同步投递） |
 | 运行项目工作流 / 运行历史 | `truss run [目录]`（宿主需运行中）；页面「项目工作流」；`GET /v1/runs`、`GET /v1/runs/{id}` |
 | 工作区配置离线校验（TWC L1） | `truss workspace check [-json] [目录]`（`twc/v1`；级联检查引用项目） |
 | 浏览器演示页（内嵌，无需前端构建） | `GET /` |
@@ -138,6 +139,7 @@ internal/runtime/   插件运行时接口与 exec 实现
 internal/scheduler/ 按拓扑分层启停插件（同层并发、失败回滚）
 internal/registry/  安装记录、哈希、zip 解析
 internal/capability/ 能力网关（策略、路径约束）
+internal/bus/        事件总线注册表（topic → 订阅插件，M22）
 internal/logging/   会话日志与崩溃现场
 internal/build/     编译、AST 能力扫描、打包
 internal/toolchain/ 工具链下载与解压

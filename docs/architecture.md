@@ -62,6 +62,7 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 | `internal/runtime` | exec 运行时：子进程启停、健康检查、`/call` 调用 | manifest |
 | `internal/scheduler` | Kahn 分层启动、同层并发、失败回滚、`StopOne` | gate, graph, manifest, runtime |
 | `internal/capability` | 能力网关：策略校验、路径约束（含 junction 拦截） | manifest |
+| `internal/bus` | 事件总线注册表：topic → 订阅插件短名；校验/Retain | 标准库 |
 | `internal/logging` | 会话日志（`events.jsonl`）、轮转、崩溃现场 | 标准库 |
 | `internal/httpapi` | 路由与请求解码；不含业务逻辑 | capability, gate, manifest, registry, repair, twc/planner |
 | `internal/build` | `truss build`：编译、AST 能力扫描、打包（可复现） | manifest |
@@ -72,7 +73,7 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 | `twc/workflow` | WorkflowDAG 执行引擎：拓扑顺序、`${node.output}` 绑定、builtin 钩子、运行目录 | twc/project, twc/workspace |
 | `twc/planner` | TWC 规划层契约：TwcPlan 请求/响应类型与 Planner 接口（实现是 SDK 插件） | 标准库 |
 | `internal/mcp` | 只读 MCP 治理面（stdio JSON-RPC 2.0）：project_check / check / repair dry-run / status / logs | gate, manifest, registry, repair, twc/project |
-| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、工作区、插件配置、项目工作流入口、TWC planner 适配 | capability, httpapi, logging, manifest, pluginconfig, registry, runtime, scheduler, twc/planner, twc/project, twc/workflow, twc/workspace |
+| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、工作区、插件配置、项目工作流入口、TWC planner 适配、事件总线 | bus, capability, httpapi, logging, manifest, pluginconfig, registry, runtime, scheduler, twc/planner, twc/project, twc/workflow, twc/workspace |
 | `sdk`（公开） | 插件作者 API：`Plugin` / `Tool` / `ReadFile` / `WriteFile` / `Call` / `Config` / `Startup` | 标准库 |
 
 **三条硬纪律**（违反即驳回，见 `CONVENTIONS.md`）：

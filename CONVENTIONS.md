@@ -29,6 +29,7 @@ internal/capability→ manifest
 internal/logging   → 标准库
 internal/toolchain → 标准库
 twc/project   → {manifest}
+internal/bus → 标准库
 twc/workspace → {twc/project}
 internal/pluginconfig → {manifest, twc/project, twc/workspace}
 twc/workflow → {twc/project, twc/workspace}

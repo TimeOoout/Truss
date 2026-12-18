@@ -113,6 +113,25 @@ func newHandler(p Plugin) http.Handler {
 			return
 		}
 
+		// 把宿主句柄与嵌套调用深度注入 ctx：业务函数用 sdk.ReadFile / sdk.Call / 事件 handler 时从这里取。
+		depth := 0
+		if v := r.Header.Get("X-Truss-Call-Depth"); v != "" {
+			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+				depth = n
+			}
+		}
+		ctx := withCallDepth(withHost(r.Context(), newHost()), depth)
+		// 保留工具：宿主事件总线投递事件，不走用户 tools 表。
+		if req.Method == eventToolName {
+			n, err := deliverEvent(ctx, req.Data)
+			if err != nil {
+				writeCall(w, nil, err)
+				return
+			}
+			writeCall(w, []byte(fmt.Sprintf(`{"delivered":%d}`, n)), nil)
+			return
+		}
+
 		tool, ok := tools[req.Method]
 		if !ok {
 			writeCall(w, nil, fmt.Errorf("未知工具 %q", req.Method))
@@ -122,15 +141,6 @@ func newHandler(p Plugin) http.Handler {
 			writeCall(w, nil, fmt.Errorf("工具 %q 没有实现", req.Method))
 			return
 		}
-
-		// 把宿主句柄与嵌套调用深度注入 ctx：业务函数用 sdk.ReadFile / sdk.Call 时从这里取。
-		depth := 0
-		if v := r.Header.Get("X-Truss-Call-Depth"); v != "" {
-			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
-				depth = n
-			}
-		}
-		ctx := withCallDepth(withHost(r.Context(), newHost()), depth)
 		out, err := tool.Run(ctx, req.Data)
 		writeCall(w, out, err)
 	})

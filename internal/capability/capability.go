@@ -39,6 +39,10 @@ const (
 	// MaxPluginCallDepth 限制插件→插件→…的嵌套调用深度，防声明环逃逸后的无限递归。
 	MaxPluginCallDepth = 3
 
+	// 事件总线能力（可选，M22）：发布 / 订阅需要分别声明。
+	BusPublish   Name = "bus.publish"
+	BusSubscribe Name = "bus.subscribe"
+
 	// 项目根（project:）与单次运行根（run:）的能力。
 	ProjectRead  Name = "project.read"
 	ProjectWrite Name = "project.write"

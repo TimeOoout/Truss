@@ -47,6 +47,10 @@ type CapabilityDeps struct {
 
 	// CallPlugin 是 plugin.call（插件→插件，经宿主代理）的执行钩子；为 nil 时端点返回 503。
 	CallPlugin func(ctx context.Context, caller, target, tool string, depth int, input json.RawMessage) (json.RawMessage, error)
+
+	// BusPublish / BusSubscribe 是 SDK 事件总线的执行钩子；为 nil 时对应端点返回 503。
+	BusPublish   func(ctx context.Context, caller, topic string, data json.RawMessage) error
+	BusSubscribe func(ctx context.Context, caller, topic string) error
 }
 
 // capabilityRequest 是插件发来的能力请求。

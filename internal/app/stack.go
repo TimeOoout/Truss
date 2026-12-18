@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/TimeOoout/truss/internal/bus"
 	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/pluginconfig"
@@ -60,6 +61,9 @@ type stack struct {
 	host   *capability.Host
 	ctl    map[string]string
 	tokens map[string]string
+
+	// events 是插件事件总线（topic → 订阅插件名）；subscription 生命周期跟进程一致，load 时 prune 已卸载插件。
+	events *bus.Broker
 }
 
 // runScope 是一个活动工作流运行的目录作用域。
@@ -88,6 +92,7 @@ func newStack(reg *registry.Registry, hostAddr string,
 		logf:     logf,
 		ctl:      map[string]string{},
 		tokens:   map[string]string{},
+		events:   bus.New(),
 	}
 }
 
@@ -131,6 +136,14 @@ func (s *stack) load(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("读取已安装插件失败: %w", err)
 	}
+	if s.events == nil {
+		s.events = bus.New()
+	}
+	present := make(map[string]bool, len(manifests))
+	for _, m := range manifests {
+		present[m.Declared.Name] = true
+	}
+	s.events.Retain(present) // CR-safe: 卸载插件后清掉它的订阅
 
 	tokens := make(map[string]string, len(manifests))
 	ctl := make(map[string]string, len(manifests))

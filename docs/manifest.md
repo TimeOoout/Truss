@@ -230,6 +230,8 @@ v2 的能力名与逻辑根：SDK 的 `ReadFile`/`WriteFile` 统一以 `capabili
 
 可选能力 `plugin.call`：声明后插件可用 SDK `Call` 经宿主代理调用其**已声明依赖边**上的插件工具；不声明就只能靠编排注入数据。
 
+可选能力 `bus.publish` / `bus.subscribe`：声明后插件可用 `sdk.Publish` / `sdk.Subscribe` 走 SDK 事件总线（宿主 `internal/bus` 维护 topic → 订阅插件并在投递时调用订阅进程的保留工具 `__truss_event`）。
+
 ## 6. 修复代价模型
 
 Gate 的图编辑修复需要给每种操作定价。v1 的次序（从贵到便宜）：

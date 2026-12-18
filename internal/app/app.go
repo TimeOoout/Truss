@@ -169,11 +169,13 @@ func Run(ctx context.Context, cfg Config) error {
 	store := &loggedStore{reg: reg, lg: lg, st: st}
 
 	capDeps := httpapi.CapabilityDeps{
-		Host:       hostProxy{st},
-		Token:      token,
-		PluginsFn:  st.pluginsNow,
-		Log:        lg.Info,
-		CallPlugin: st.callPlugin,
+		Host:         hostProxy{st},
+		Token:        token,
+		PluginsFn:    st.pluginsNow,
+		Log:          lg.Info,
+		CallPlugin:   st.callPlugin,
+		BusPublish:   st.busPublish,
+		BusSubscribe: st.busSubscribe,
 	}
 
 	// 最近事件：演示页读 capability.call 用（只读内存环形缓冲）。

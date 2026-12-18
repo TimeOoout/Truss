@@ -18,6 +18,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -225,4 +226,122 @@ func Call(ctx context.Context, plugin, tool string, input []byte) ([]byte, error
 		return nil, fmt.Errorf("sdk: 插件调用返回状态码 %d", resp.StatusCode)
 	}
 	return []byte(out.Data), nil
+}
+
+// eventToolName 是 SDK 自动处理的保留工具名，和 internal/bus.EventToolName 一致；用户工具不应使用该名字。
+const eventToolName = "__truss_event"
+
+var eventHandlers = struct {
+	sync.Mutex
+	byTopic map[string][]func(context.Context, []byte) error
+}{byTopic: map[string][]func(context.Context, []byte) error{}}
+
+// postHost 向宿主事件总线端点发请求并解 {data,error}；超时沿用 TRUSS_CALL_TIMEOUT（默认 30s）。
+func postHost(ctx context.Context, h *host, path string, payload any) (json.RawMessage, error) {
+	if h.addr == "" {
+		return nil, errors.New("sdk: 未设置 TRUSS_HOST_ADDR")
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+	timeout := 30 * time.Second
+	if v := os.Getenv("TRUSS_CALL_TIMEOUT"); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d > 0 {
+			timeout = d
+		}
+	}
+	reqCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, "http://"+h.addr+path, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Truss-Token", h.token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("sdk: 请求 %s 失败: %w", path, err)
+	}
+	defer resp.Body.Close()
+	var out struct {
+		Data  json.RawMessage `json:"data"`
+		Error string          `json:"error"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	if out.Error != "" {
+		return nil, fmt.Errorf("sdk: %s", out.Error)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("sdk: %s 返回状态码 %d", path, resp.StatusCode)
+	}
+	return out.Data, nil
+}
+
+// Publish 向 topic 发布一条 JSON 事件（要求宿主允许 bus.publish；data 必须是合法 JSON）。
+// 投递是同步的：所有订阅者的 __truss_event 处理完成后才返回；任一订阅者失败则返回错误（其它订阅者仍会收到）。
+func Publish(ctx context.Context, topic string, data []byte) error {
+	h, err := hostFrom(ctx)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(topic) == "" {
+		return errors.New("sdk: Publish 需要 topic")
+	}
+	if len(data) == 0 {
+		data = []byte("null")
+	}
+	if !json.Valid(data) {
+		return errors.New("sdk: Publish data 必须是合法 JSON")
+	}
+	_, err = postHost(ctx, h, "/v1/bus/publish", map[string]any{"topic": topic, "data": json.RawMessage(data)})
+	return err
+}
+
+// Subscribe 向宿主登记 topic 订阅，并在本进程注册事件处理函数（要求宿主允许 bus.subscribe）。
+// handler 收到事件 data 的原始 JSON；可在 Startup 钩子里调用（只做注册，不触发宿主 Open）。
+func Subscribe(ctx context.Context, topic string, handler func(ctx context.Context, data []byte) error) error {
+	h, err := hostFrom(ctx)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(topic) == "" {
+		return errors.New("sdk: Subscribe 需要 topic")
+	}
+	if handler == nil {
+		return errors.New("sdk: Subscribe 需要 handler")
+	}
+	if _, err := postHost(ctx, h, "/v1/bus/subscribe", map[string]any{"topic": topic}); err != nil {
+		return err
+	}
+	eventHandlers.Lock()
+	eventHandlers.byTopic[topic] = append(eventHandlers.byTopic[topic], handler)
+	eventHandlers.Unlock()
+	return nil
+}
+
+// deliverEvent 是宿主 __truss_event 工具的本地处理：按 topic 调本进程注册的所有 handler。
+func deliverEvent(ctx context.Context, payload json.RawMessage) (int, error) {
+	var ev struct {
+		Topic string          `json:"topic"`
+		Data  json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(payload, &ev); err != nil {
+		return 0, fmt.Errorf("sdk: 事件载荷不是合法 JSON: %w", err)
+	}
+	eventHandlers.Lock()
+	hs := append([]func(context.Context, []byte) error(nil), eventHandlers.byTopic[ev.Topic]...)
+	eventHandlers.Unlock()
+	data := []byte(ev.Data)
+	if len(data) == 0 {
+		data = []byte("null")
+	}
+	for _, h := range hs {
+		if err := h(ctx, data); err != nil {
+			return 0, err
+		}
+	}
+	return len(hs), nil
 }

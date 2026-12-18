@@ -3,9 +3,9 @@
 > **本文件是进度的唯一事实来源。** 任何"做到哪了"的问题，答案只在这里。
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
-- 当前版本：**v2.1.1-alpha**
+- 当前版本：**v2.1.1-beta.1**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**alpha**（v2.1.1：完成 M22 后 PATCH+1；M10/M11/M25 仍在进行；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾）
+- 发布阶段：**beta.1**（v2.1.1 进入 v2 第二轮 CR（`.codereview/2026-12-18-02/`）；M10/M11/M25 仍在进行；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾）
 - 最后核对：2026-12-18
 - 验收基线：`go test ./...` 349 个 pass（274 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,212,224 B（约 11.64 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 
@@ -325,6 +325,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-18 | 开第七轮 CR（v2 第二轮，版本 `v2.1.1-alpha → v2.1.1-beta.1`）：归档 `.codereview/2026-12-18-02/`，基线 `4201645`；P1 ×3（wasm 重入死锁 / 超时不终止 / stdin 写阻塞）、P2 ×12、P3 ×9，CR-119～142（CR-111～118 为已撤销预审轮次空号）；实测 348 pass（273 顶层 + 75 子）+ 2 skip（本机无可用 Python；349/1 为含 Python 口径）/ 12,212,224 B |
 | 2026-12-18 | 预审 findings 修复：Wasm 超时关实例、PATH python 验证、E2E 移入 tests/e2e、默认模板去掉 doc-sync、注释/版本、tools/dist 脚本、venv 原子替换；误开的 CR 轮次已 revert（版本回 v2.1.1-alpha，CR 留给另一会话）；devnote 0065；基线 349 pass / 12,212,224 B |
 | 2026-12-18 | 可选模板接口：内置 minimal + 外部目录模板（-template/-templates-dir/-list、{{name}}、写后校验）；devnote 0064；基线 349 pass / 12,209,664 B |
 | 2026-12-18 | dev-workflow 模板 go:embed 内嵌 + 模板级 E2E 通过（check→fix→test→doc-sync）；dist/v2.1.1-alpha.zip 分发包（含模板）；consolidate 设计草案 devnote 0063；基线 349 pass / 12,192,256 B |

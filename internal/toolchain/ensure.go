@@ -24,12 +24,16 @@ import (
 //
 // 本地已有就直接用（离线场景很重要）；没有才下载、校验、解压。
 func Ensure(ctx context.Context, root string, a Archive, client *http.Client) (string, error) {
-	bin := filepath.Join(root, a.Version, "go", "bin", goBinaryName())
+	// 与 Python 托管布局对齐：<toolchainRoot>/go/<version>/go/bin/go（以前是 <root>/<version>/go/bin/go）。
+	bin := GoBinary(root, a.Version)
 	if _, err := os.Stat(bin); err == nil {
 		return bin, nil
 	}
-
-	archivePath := filepath.Join(root, archiveName(a))
+	goRoot := filepath.Join(root, "go")
+	if err := os.MkdirAll(goRoot, 0o755); err != nil {
+		return "", err
+	}
+	archivePath := filepath.Join(goRoot, archiveName(a))
 	_, statErr := os.Stat(archivePath)
 	if statErr != nil {
 		if err := Download(ctx, a, archivePath, client); err != nil {
@@ -43,7 +47,7 @@ func Ensure(ctx context.Context, root string, a Archive, client *http.Client) (s
 		}
 	}
 
-	if err := extract(archivePath, filepath.Join(root, a.Version)); err != nil {
+	if err := extract(archivePath, filepath.Join(goRoot, a.Version)); err != nil {
 		return "", err
 	}
 	if _, err := os.Stat(bin); err != nil {
@@ -172,4 +176,9 @@ func writeTo(target string, r io.Reader, mode os.FileMode) error {
 	defer out.Close()
 	_, err = io.Copy(out, r)
 	return err
+}
+
+// GoBinary 返回托管 Go 工具链的 go 可执行文件路径（<root>/go/<version>/go/bin/go）。
+func GoBinary(root, version string) string {
+	return filepath.Join(root, "go", version, "go", "bin", goBinaryName())
 }

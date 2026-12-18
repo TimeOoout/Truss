@@ -37,7 +37,9 @@
 
 - 入口：`Plugin(name, tools=[Tool(name, run)], startup=None)`、`serve(plugin)`
 - 能力：`config()`、`read_file`、`write_file`、`data_dir`、`stat`、`list_dir`、`call`、`publish`、`subscribe`
-- 打包：`truss build --target=python`（包含同目录 `truss_sdk.py`）；E2E 已验证 fs/stat/list/data_dir/config；`call`/事件总线 E2E 未测；venv/pip 尚未做；
+- 打包：`truss build --target=python`（包含同目录 `truss_sdk.py`）；E2E 已验证 fs/stat/list/data_dir/config；
+- 依赖：manifest/plugin.json `python: {requiresPython, dependencies}` → 每插件 `<data>/.venv/<name>-<version>`（需完整 Python，embeddable 不含 venv）；启动前版本约束 + `pip check` 自检；`TRUSS_UV` 显式启用 uv；
+- `call`/事件总线 E2E 未测；
 - 运行时：manifest `mode=python` + 用户解释器（`TRUSS_PYTHON` > 托管 toolchain > PATH > 自动下载 Windows/amd64 3.12.10 embeddable zip）。
 
 ## 宿主能力网关（SDK 以外的底层能力）

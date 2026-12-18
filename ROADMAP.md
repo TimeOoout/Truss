@@ -7,7 +7,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**alpha**（v2.1.0 新开发周期开始，CR 已验收后继续改代码；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾）
 - 最后核对：2026-12-18
-- 验收基线：`go test ./...` 347 个 pass（272 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,160,000 B（约 11.60 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 348 个 pass（273 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,182,016 B（约 11.62 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 
 ---
 
@@ -218,7 +218,7 @@ ACL 区分不了「框架」和「插件」——两者的权限完全一样。
 | M25 | **dev-workflow 模板** | 进行中 | 用 TWC 治理自身开发：check → fix → test → doc-sync（先三节点，再 CR/consolidate）；多会话单一职责、单写入者；内置任务优先。**已落地**：仓库 workflow 单会话自举试跑通过（project-check → go-test → go-vet → cross-build → doc-sync，runId 20261218-123814-3a63）；**待做**：fix builtin、模板化分发、CR/consolidate |
 | M30 | **多会话检查点协议** | 未开始 | 自描述目录识别（向上找 `truss.project/` / `truss.workspace/`）+ context pack + `twc round start/finish` + stateVersion（乐观并发）；单宿主进程（`.truss/truss.lock`）；`runs/<run-id>/{input,shared,output,tmp}` 隔离；lease/fencing、git worktree 后置；防跳步靠 finish 验收（0019） |
 | M10 | wasm 运行时（wazero） | 进行中 | WASI 沙箱；`fs.open/read/close` 句柄式接口；分块读避免跨内存拷贝。**已落地（第一版）**：wazero v1.12.0 runtime、wasip1 SDK stdio NDJSON、`build --target=wasm` 编译/魔数校验；**已落地（能力桥）**：`ReadFile`/`WriteFile` 经 stdio host_id 桥走 `CapabilityDeps.ExecForPlugin`（fs.read/write 审计）；**已落地（Call/总线桥）**：wasm `sdk.Call` 经 stdio `plugin.call` → `stack.callPlugin`（depth 传递）；`sdk.Publish/Subscribe` 经 `bus.*` 桥 + `__truss_event` 分发；**已落地（SDK 完整化）**：wasm DataDir/Startup 能力/Stat/List、Python Call/总线/FS、Go/Python API 对齐；**已验**：CLI build --target=wasm → install → project/run E2E（devnote 0054）；Python SDK zip（含 truss_sdk.py 附加脚本）→ install → project/run → fs 能力 E2E（devnote 0055，修了附加脚本安装）；**待做**：句柄式 FS/资源配额、Python Call/总线 E2E、Python build/venv |
-| M11 | Python SDK | 进行中 | 不打包、不编译：用用户解释器 + 每插件 venv；启动前自检版本与依赖。**已落地（第一版）**：manifest `mode=python`、`runtime.NewPythonFromManifest`（TRUSS_PYTHON/PATH 解释器、TRUSS_ADDR 协议）、`sdk/python/truss_sdk.py`（Tool/serve/config/read_file/write_file，仅标准库）；**已落地（toolchain 下载，实测通过）**：`internal/toolchain` PythonPinned/EnsurePython（Windows/amd64 官方 embeddable zip 3.12.10，内置 SHA-256 真实下载校验一致；app 解析 TRUSS_PYTHON > managed > PATH > 自动下载）；runpy launcher 解决 embeddable 的 sys.path；**已落地（build 目标）**：`truss build --target=python` 打包 plugin.py + 同目录 flat `.py`（truss_sdk.py），E2E 通过；**待做**：venv/pip 依赖自检、Python Call/总线真 E2E、其他平台归档 |
+| M11 | Python SDK | 进行中 | 不打包、不编译：用用户解释器 + 每插件 venv；启动前自检版本与依赖。**已落地（第一版）**：manifest `mode=python`、`runtime.NewPythonFromManifest`（TRUSS_PYTHON/PATH 解释器、TRUSS_ADDR 协议）、`sdk/python/truss_sdk.py`（Tool/serve/config/read_file/write_file，仅标准库）；**已落地（toolchain 下载，实测通过）**：`internal/toolchain` PythonPinned/EnsurePython（Windows/amd64 官方 embeddable zip 3.12.10，内置 SHA-256 真实下载校验一致；app 解析 TRUSS_PYTHON > managed > PATH > 自动下载）；runpy launcher 解决 embeddable 的 sys.path；**已落地（build 目标）**：`truss build --target=python` 打包 plugin.py + 同目录 flat `.py`（truss_sdk.py），E2E 通过；**已落地（venv）**：manifest/python `requiresPython` + `dependencies`，每插件 `<data>/.venv/<name>-<version>`，pip --python 安装 + pip check 自检 + stamp 复用；Go toolchain 路径对齐 `<root>/go/<version>`；**待做**：Python Call/总线真 E2E、uv 路径实测、其他平台 Python 归档 |
 | M12 | 共享缓存 | 未开始 | 内容寻址、只读共享、全局配额；manifest `cache` 段已就绪 |
 | M13 | 组件包 | 未开始 | 包级 `pack.json`（含 summary/explanation）；统一生命周期；包内总线 |
 | M14 | MCP 接入（治理面先行） | 进行中 | 只读 stdio 工具先暴露：`project check` / `check` / `repair`(dry-run) / `status` / `logs`，以及多会话的 `context` / `state` / `handoff` / `lease`；写操作与插件工具暴露后续单独授权；MCP 只做工具层，不做编排者（0019）。**已落地**：5 个只读治理工具（`truss mcp`）；多会话工具待 M30 |
@@ -324,6 +324,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-18 | Go toolchain 路径改为 `<toolchainRoot>/go/<version>/go/bin/go`；M11 Python `python.requiresPython/dependencies` + 每插件 venv（--without-pip + base pip --python，pip check + stamp，TRUSS_UV 可选）；venv E2E 通过；devnote 0059；基线 348 pass / 12,182,016 B |
 | 2026-12-18 | 项目路径默认数据目录实测：不设 TRUSS_PYTHON 时自动下载到 `.truss/.toolchain/python/3.12.10/python.exe`；安装 Python 插件→project/run 通过；devnote 0058 |
 | 2026-12-18 | Python 自动下载真实联网实测通过（3.12.10 embeddable，内置 SHA256 匹配）；修复 embeddable Python 忽略脚本目录/PYTHONPATH 的 truss_sdk import（runpy launcher 注入 sys.path）；下载的 Python 跑通 build→install→run E2E；devnote 0057 |
 | 2026-12-18 | Python SDK 真宿主 E2E 通过（zip + truss_sdk.py 附加脚本安装修复；write/read/stat/list/data_dir/config）；新增 registry 单测；devnote 0055；基线 347 pass / 12,152,320 B |

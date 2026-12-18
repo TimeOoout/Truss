@@ -108,6 +108,17 @@ type Declared struct {
 	Tools    []Tool     `json:"tools"`
 	Runtime  Runtime    `json:"runtime"`
 	Metadata Metadata   `json:"metadata"`
+	// Python 是 mode=python 插件的依赖声明（M11）：版本约束 + 每条 PEP 508 requirements 字符串。
+	// 含 Dependencies 时宿主在启动前为该插件创建独立 venv 并安装；venv 路径按插件名+版本隔离。
+	Python *PythonSpec `json:"python,omitempty"`
+}
+
+// PythonSpec 是 Python 插件的运行时依赖声明（M11）。
+type PythonSpec struct {
+	// RequiresPython 是逗号分隔的简单版本约束（如 ">=3.11,<4"）；空表示不限制。
+	RequiresPython string `json:"requiresPython,omitempty"`
+	// Dependencies 是传给 pip/uv 的 requirements 项（PEP 508 / 本地 wheel 路径）。
+	Dependencies []string `json:"dependencies,omitempty"`
 }
 
 // 发布阶段。空值按 alpha 处理（最不稳定）。

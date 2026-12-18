@@ -90,7 +90,8 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 ├── .plugin/<name>-<version>/      # 产物 + manifest.json
 ├── .data/<publisher>/<name>/      # 插件数据目录（跨版本保留）
 ├── .log/<会话>/                    # events.jsonl + framework.log + meta.json + crash-*.json
-├── .toolchain/<version>/           # 按需下载的 Go 工具链
+├── .toolchain/go/<version>/        # 按需下载的 Go 工具链
+├── .toolchain/python/<version>/    # 按需下载的 Python 解释器
 ├── src/<插件名>/                  页面「粘贴构建」写入的源码（长期保留）
 └── .temp/                         构建临时区（装完只删本次的产物目录，回收空父目录）
     ├── .work/                      编译临时目录（go build 的工作目录）

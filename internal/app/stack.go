@@ -189,6 +189,9 @@ func (s *stack) load(ctx context.Context) error {
 		}
 		if m.Declared.Mode == manifest.ModePython {
 			py, perr := s.pythonInterpreter(context.Background())
+			if perr == nil {
+				py, perr = s.preparePythonRuntime(context.Background(), name, m, py)
+			}
 			if perr != nil {
 				return nil, perr
 			}

@@ -58,6 +58,7 @@ type pluginMeta struct {
 	Stage         manifest.Stage        `json:"stage,omitempty"`
 	Codename      string                `json:"codename,omitempty"`
 	Environments  []string              `json:"environments,omitempty"`
+	Python        *manifest.PythonSpec  `json:"python,omitempty"`
 }
 
 // Assemble 用作者元数据与产物字节合成清单和插件包。
@@ -105,6 +106,7 @@ func AssembleWithFiles(metaRaw, artifact []byte, target, toolchain string, caps 
 			Codename:      meta.Codename,
 			Environments:  meta.Environments,
 			RequiresTruss: meta.RequiresTruss,
+			Python:        meta.Python,
 		},
 		Observed: &manifest.Observed{
 			Source:    manifest.ObservedBuild,

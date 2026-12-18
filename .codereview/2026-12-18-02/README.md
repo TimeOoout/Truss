@@ -124,6 +124,7 @@ wasm 运行时的**超时、阻塞写、重入**三条路径都还没有真正�
 | [02-python-runtime.md](02-python-runtime.md) | CR-127～130、134、142：venv eager、环境继承、解释器解析、切换窗口、requirements 注入、buildPython |
 | [03-templates-and-repo.md](03-templates-and-repo.md) | CR-131～133、135～141：fix/init 链接、非 ASCII 名、dist 许可、模板根、gofmt 报错、过期文档/版本头、pyc、bus 错误码、twc_apply、测试缺口 |
 | [04-evidence.md](04-evidence.md) | 基线、命令、探针输出、清理与未做 |
+| [RESULT.md](RESULT.md) · [05-acceptance.md](05-acceptance.md) | 修复记录（v2.1.1-beta.2）与第一次验收（通过，有条件）：P1 实测通过；新增 CR-143～146 |
 
 ---
 
@@ -132,3 +133,4 @@ wasm 运行时的**超时、阻塞写、重入**三条路径都还没有真正�
 | 日期 | 变更 |
 |---|---|
 | 2026-12-18 | 开第七轮 CR（v2 第二轮）：归档本目录；版本 `v2.1.1-alpha → v2.1.1-beta.1`；新增 README + 01–04；台账追加 CR-119～142 占号说明。 |
+| 2026-12-18 | 修复轮 `fadd885`（`v2.1.1-beta.2`）：RESULT.md；追加 [05-acceptance.md](05-acceptance.md)：P1 ×3 实测通过，**通过（有条件）**；新增 CR-143（TryLock 并发回归）/CR-144（无回归测试）/CR-145（台账未同步）/CR-146（replyCapability 失败路径）。 |

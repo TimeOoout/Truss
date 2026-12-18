@@ -66,6 +66,7 @@ Core（工作区 / 调度 / 能力网关 / 运行时）
 
 ---
 
-**状态说明**（避免把规划当已实现）：目前落地的只有 v1 能力（Gate/Repair、调度、能力网关）与 v2 的第一批 TWC L1
-（`twc/v1` schema + `truss project check`，见 `docs/twc-schemas.md`）；工作区/项目运行/跨插件调用/
-多会话协议（M20–M30）与 TWC L2/L2.5 尚未实现。证据见 `docs/refs.md`、`docs/repair-eval.md`。
+**状态说明**（避免把规划当已实现）：v1 能力（Gate/Repair、调度、能力网关）+ v2 已落地：TWC L1 的 project / workspace
+schema 与 check（`docs/twc-schemas.md`）、默认工作区与 `shared/` 及 `workspace:` 逻辑根、M23 插件配置、
+WorkflowDAG 执行引擎与 `runs/` 运行目录。尚未实现：项目运行宿主入口、跨插件调用、多会话协议
+（M20 剩余 / M21 剩余 / M22 / M30）与 TWC L2/L2.5。证据见 `docs/refs.md`、`docs/repair-eval.md`。

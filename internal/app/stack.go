@@ -136,7 +136,7 @@ func (s *stack) load(ctx context.Context) error {
 		)
 	}
 
-	sched, err := scheduler.New(manifests, factory, scheduler.WithContinueOnError())
+	sched, err := scheduler.New(manifests, factory, scheduler.WithContinueOnError(), scheduler.WithDeferredDependencyCheck())
 	if err != nil {
 		return fmt.Errorf("构造调度器失败: %w", err)
 	}

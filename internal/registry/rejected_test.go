@@ -9,13 +9,17 @@ import (
 
 // TestRejectedCarriesViolations 验证 Gate 拒绝时携带结构化诊断（CR-028）。
 func TestRejectedCarriesViolations(t *testing.T) {
-	m := mk("a", "1.0.0")
-	m.Declared.Dependencies.Hard = []manifest.Dependency{
-		{Name: "ghost", VersionRange: "1.0.0", OnFailure: "abort"},
+	a := mk("a", "1.0.0")
+	a.Declared.Dependencies.Hard = []manifest.Dependency{
+		{Name: "b", VersionRange: "1.0.0", OnFailure: "abort"},
+	}
+	b := mk("b", "1.0.0")
+	b.Declared.Dependencies.Hard = []manifest.Dependency{
+		{Name: "a", VersionRange: "1.0.0", OnFailure: "abort"},
 	}
 
 	r := openTemp(t)
-	_, err := r.Install([]Package{{Manifest: m, Entry: []byte("x")}})
+	_, err := r.Install([]Package{{Manifest: a, Entry: []byte("x")}, {Manifest: b, Entry: []byte("y")}})
 	if err == nil {
 		t.Fatal("应拒绝安装")
 	}

@@ -131,20 +131,41 @@ func TestHashMismatchRejected(t *testing.T) {
 	}
 }
 
-// TestBlockingViolationRejected 验证有阻塞违规时整体拒绝。
+// TestBlockingViolationRejected 验证非依赖闭包的阻塞违规仍整体拒绝（依赖环）。
 func TestBlockingViolationRejected(t *testing.T) {
+	r := openTemp(t)
+
+	a := mk("a", "1.0.0")
+	a.Declared.Dependencies.Hard = []manifest.Dependency{
+		{Name: "b", VersionRange: "1.0.0", OnFailure: "abort"},
+	}
+	b := mk("b", "1.0.0")
+	b.Declared.Dependencies.Hard = []manifest.Dependency{
+		{Name: "a", VersionRange: "1.0.0", OnFailure: "abort"},
+	}
+
+	if _, err := r.Install([]Package{{Manifest: a, Entry: []byte("x")}, {Manifest: b, Entry: []byte("y")}}); err == nil {
+		t.Fatal("依赖环应拒绝安装")
+	}
+	if len(r.List()) != 0 {
+		t.Fatal("拒绝安装后不应留下记录")
+	}
+}
+
+// TestInstallToleratesMissingDependency 验证缺硬依赖允许安装（激活期再检查，M21）。
+func TestInstallToleratesMissingDependency(t *testing.T) {
 	r := openTemp(t)
 
 	m := mk("a", "1.0.0")
 	m.Declared.Dependencies.Hard = []manifest.Dependency{
 		{Name: "ghost", VersionRange: "1.0.0", OnFailure: "abort"},
 	}
-
-	if _, err := r.Install([]Package{{Manifest: m, Entry: []byte("x")}}); err == nil {
-		t.Fatal("幻影依赖应拒绝安装")
+	recs, err := r.Install([]Package{{Manifest: m, Entry: []byte("x")}})
+	if err != nil {
+		t.Fatalf("缺依赖应允许安装（激活期再检查），实际: %v", err)
 	}
-	if len(r.List()) != 0 {
-		t.Fatal("拒绝安装后不应留下记录")
+	if len(recs) != 1 || len(r.List()) != 1 {
+		t.Fatalf("应留下 1 条安装记录: %d", len(r.List()))
 	}
 }
 

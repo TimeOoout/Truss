@@ -7,7 +7,7 @@
 // 那些属于 Bus/能力网关，混进来会让调度器变成第二个"什么都管"的地方。
 // 本文件（scheduler.go）：按拓扑层启动/停止插件，同层并发、失败回滚。
 //
-// truss: v1.0.9-beta.4
+// truss: v2.0.0-alpha
 package scheduler
 
 import (
@@ -87,6 +87,13 @@ type Status struct {
 // Option 是可调参数。
 type Option func(*Scheduler)
 
+// WithDeferredDependencyCheck：缺硬依赖（G-002/G-003）不在构造期拒绝整个调度器，
+// 而是把受影响的插件标记为 failed（Runtime=nil，不会启动），其它插件照常启动。
+// 对应 M21：安装期不检查依赖闭包、激活期检查。
+func WithDeferredDependencyCheck() Option {
+	return func(s *Scheduler) { s.deferDepCheck = true }
+}
+
 // WithContinueOnError 让单个插件启动失败时不再中止整次启动。
 //
 // 本地软件里，一个插件坏了不应该让整个框架起不来——标记失败、记录日志、
@@ -117,6 +124,9 @@ type Scheduler struct {
 
 	// continueOnErr 为 true 时，单个插件失败不中止整次启动。
 	continueOnErr bool
+
+	// deferDepCheck 为 true 时，缺硬依赖的插件不使 New 失败，而是标记为 failed。
+	deferDepCheck bool
 	failures      []error
 }
 
@@ -147,10 +157,18 @@ func New(ms []*manifest.Manifest, f Factory, opts ...Option) (*Scheduler, error)
 	if res.Blocking() {
 		// 只报第一条，避免把几十条诊断塞进一个 error；完整诊断在 res.Violations。
 		for _, v := range res.Violations {
-			if v.Severity == manifest.SeverityError {
-				return nil, fmt.Errorf("scheduler: 存在阻塞级违规，拒绝调度: [%s] %s", v.RuleID, v.Message)
+			if v.Severity != manifest.SeverityError {
+				continue
 			}
+			if s.deferDepCheck && (v.RuleID == gate.RulePhantom || v.RuleID == gate.RuleVersionMiss) {
+				continue // 激活期：由下面 blockedByDeps 标为 failed
+			}
+			return nil, fmt.Errorf("scheduler: 存在阻塞级违规，拒绝调度: [%s] %s", v.RuleID, v.Message)
 		}
+	}
+	blocked := map[string]string{}
+	if s.deferDepCheck {
+		blocked = blockedByDeps(ms)
 	}
 
 	g, err := graph.Build(ms)
@@ -168,6 +186,10 @@ func New(ms []*manifest.Manifest, f Factory, opts ...Option) (*Scheduler, error)
 			m := findByNodeID(ms, id)
 			if m == nil {
 				return nil, fmt.Errorf("scheduler: 图层里的节点 %q 找不到对应清单", id)
+			}
+			if reason, bad := blocked[id]; bad {
+				s.instances[id] = &Instance{ID: id, Manifest: m, state: StateFailed, err: errors.New(reason), layer: layerIdx}
+				continue
 			}
 			rt, err := f(m)
 			if err != nil {
@@ -412,6 +434,60 @@ func (s *Scheduler) Layers() [][]string {
 		out[i] = append([]string(nil), l...)
 	}
 	return out
+}
+
+// blockedByDeps 找出硬依赖闭包不满足的插件（M21 激活期依赖检查）。
+// 返回 nodeID → 原因；依赖未安装/版本不满足，或其候选全部被阻塞，都算不可用。
+func blockedByDeps(ms []*manifest.Manifest) map[string]string {
+	blocked := map[string]string{}
+	type cand struct {
+		id  string
+		ver manifest.Version
+	}
+	byName := map[string][]cand{}
+	for _, m := range ms {
+		v, err := manifest.ParseVersion(m.Declared.Version)
+		if err != nil {
+			continue
+		}
+		id := manifest.NodeID(m.Declared.Name, m.Declared.Version)
+		byName[m.Declared.Name] = append(byName[m.Declared.Name], cand{id: id, ver: v})
+	}
+	for {
+		changed := false
+		for _, m := range ms {
+			id := manifest.NodeID(m.Declared.Name, m.Declared.Version)
+			if _, ok := blocked[id]; ok {
+				continue
+			}
+			for _, dep := range m.Declared.Dependencies.Hard {
+				r, err := manifest.ParseRange(dep.VersionRange)
+				if err != nil {
+					continue
+				}
+				ok := false
+				for _, c := range byName[dep.Name] {
+					if !r.Contains(c.ver) {
+						continue
+					}
+					if _, b := blocked[c.id]; b {
+						continue
+					}
+					ok = true
+					break
+				}
+				if !ok {
+					blocked[id] = fmt.Sprintf("激活检查失败：硬依赖 %q（%s）未安装或版本不满足", dep.Name, dep.VersionRange)
+					changed = true
+					break
+				}
+			}
+		}
+		if !changed {
+			break
+		}
+	}
+	return blocked
 }
 
 // findByNodeID 在清单集合里找 id 对应的那一份。

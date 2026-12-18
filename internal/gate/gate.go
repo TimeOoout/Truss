@@ -21,7 +21,7 @@
 // 这也是「结构化反馈驱动收敛」这个辅助创新点的技术基础。
 // 本文件（gate.go）：在图上执行 G-001~G-006 与批次规则 M-016，产出结构化诊断。
 //
-// truss: v1.0.9-beta.3
+// truss: v2.0.0-alpha
 package gate
 
 import (
@@ -206,6 +206,24 @@ func Check(ms []*manifest.Manifest) (Result, error) {
 	}
 
 	sortViolations(res.Violations)
+	return res, nil
+}
+
+// CheckInstall 是安装期校验：允许缺硬依赖（G-002/G-003 的阻塞级诊断不参与安装拒绝），
+// 依赖闭包改为激活（启动）时检查（v2 M21）。软依赖的 warning 仍保留。
+func CheckInstall(ms []*manifest.Manifest) (Result, error) {
+	res, err := Check(ms)
+	if err != nil {
+		return res, err
+	}
+	kept := res.Violations[:0]
+	for _, v := range res.Violations {
+		if v.Severity == manifest.SeverityError && (v.RuleID == RulePhantom || v.RuleID == RuleVersionMiss) {
+			continue
+		}
+		kept = append(kept, v)
+	}
+	res.Violations = kept
 	return res, nil
 }
 

@@ -10,7 +10,7 @@
 //
 // 本文件（registry.go）：安装记录、UUID 分配、产物哈希核对与数据目录分配。
 //
-// truss: v1.0.9-rc
+// truss: v2.0.0-alpha
 package registry
 
 import (
@@ -290,7 +290,7 @@ func (r *Registry) Install(pkgs []Package) ([]Record, error) {
 		all = append(all, p.Manifest)
 	}
 
-	res, err := gate.Check(all)
+	res, err := gate.CheckInstall(all)
 	if err != nil {
 		// 解析类错误也要走"被拒绝"这条路：否则 HTTP 只能回 500。
 		// 若 Gate 已产出诊断，必须带上——只给一句文本等于丢失可自修的信息（CR-064 残余）。

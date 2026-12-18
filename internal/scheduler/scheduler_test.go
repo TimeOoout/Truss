@@ -258,6 +258,30 @@ func TestBlockingViolationRejected(t *testing.T) {
 	}
 }
 
+// TestDeferredDependencyCheck 验证激活期依赖检查：缺依赖插件标记 failed，其余照常启动（M21）。
+func TestDeferredDependencyCheck(t *testing.T) {
+	r := &recorder{}
+	s, err := New([]*manifest.Manifest{mk("a", "ghost"), mk("b")},
+		factoryOf(r), WithDeferredDependencyCheck())
+	if err != nil {
+		t.Fatalf("启用延迟依赖检查时 New 不应失败: %v", err)
+	}
+	if err := s.Start(context.Background()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	defer func() { _ = s.Stop(context.Background()) }()
+	states := map[string]State{}
+	for _, st := range s.Status() {
+		states[st.ID] = st.State
+	}
+	if states["a@1.0.0"] != StateFailed {
+		t.Fatalf("缺依赖的 a 应为 failed，实际 %v", states["a@1.0.0"])
+	}
+	if states["b@1.0.0"] != StateRunning {
+		t.Fatalf("无关的 b 应正常运行，实际 %v", states["b@1.0.0"])
+	}
+}
+
 // TestStopReverseOrder 验证停止顺序与启动相反，且状态落到 stopped。
 func TestStopReverseOrder(t *testing.T) {
 	r := &recorder{}

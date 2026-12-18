@@ -23,7 +23,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/TimeOoout/truss/internal/manifest"
@@ -31,8 +33,9 @@ import (
 
 // 构建目标。
 const (
-	TargetWASM = "wasm"
-	TargetExec = "exec"
+	TargetWASM   = "wasm"
+	TargetExec   = "exec"
+	TargetPython = "python"
 )
 
 // pluginMeta 是作者写在源码目录里的 plugin.json。
@@ -70,6 +73,11 @@ func Assemble(metaRaw, artifact []byte, target, toolchain string) (manifestJSON,
 // caps 为 nil 表示"没扫描"（observed 留 nil，Gate 会标 unverified）；
 // 空切片表示"扫描了、没有能力调用"。
 func AssembleWith(metaRaw, artifact []byte, target, toolchain string, caps []string) (manifestJSON, archive []byte, err error) {
+	return AssembleWithFiles(metaRaw, artifact, target, toolchain, caps, nil)
+}
+
+// AssembleWithFiles 与 AssembleWith 相同，并允许 Python 目标带入同目录的附加 .py 脚本（如 truss_sdk.py）。
+func AssembleWithFiles(metaRaw, artifact []byte, target, toolchain string, caps []string, extraFiles map[string][]byte) (manifestJSON, archive []byte, err error) {
 	var meta pluginMeta
 	dec := json.NewDecoder(bytes.NewReader(metaRaw))
 	// 拼错的键必须报错：静默忽略会让作者以为配置生效了（CR-068）。
@@ -122,8 +130,12 @@ func AssembleWith(metaRaw, artifact []byte, target, toolchain string, caps []str
 		m.Declared.Mode = manifest.ModeExec
 		entry = "plugin.exe"
 		m.Declared.Runtime.Command = entry
+	case TargetPython:
+		m.Declared.Mode = manifest.ModePython
+		entry = "plugin.py"
+		m.Declared.Runtime.Command = entry
 	default:
-		return nil, nil, fmt.Errorf("build: 未知构建目标 %q（应为 wasm 或 exec）", target)
+		return nil, nil, fmt.Errorf("build: 未知构建目标 %q（应为 wasm、exec 或 python）", target)
 	}
 
 	manifestJSON, err = json.MarshalIndent(m, "", "  ")
@@ -150,6 +162,21 @@ func AssembleWith(metaRaw, artifact []byte, target, toolchain string, caps []str
 	}
 	if err := addFile(zw, entry, artifact, artifactMode); err != nil {
 		return nil, nil, err
+	}
+	if target == TargetPython {
+		names := make([]string, 0, len(extraFiles))
+		for name := range extraFiles {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			if name == "manifest.json" || name == entry || !strings.HasSuffix(name, ".py") || strings.ContainsAny(name, `/\`) {
+				return nil, nil, fmt.Errorf("build: Python 附加脚本名非法 %q", name)
+			}
+			if err := addFile(zw, name, extraFiles[name], 0o644); err != nil {
+				return nil, nil, err
+			}
+		}
 	}
 	if err := zw.Close(); err != nil {
 		return nil, nil, fmt.Errorf("build: 打包失败: %w", err)

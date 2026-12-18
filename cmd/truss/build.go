@@ -24,7 +24,7 @@ func runBuild(args []string) int {
 	fs := flag.NewFlagSet("build", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 
-	target := fs.String("target", build.TargetExec, "构建目标：exec 或 wasm（wasm 暂不可用）")
+	target := fs.String("target", build.TargetExec, "构建目标：exec、wasm 或 python")
 	out := fs.String("out", "", "输出目录（默认 .truss/.temp）")
 	work := fs.String("work", "", "编译临时目录（默认 .truss/.temp/.work）")
 	goBin := fs.String("go", "", "go 命令路径（默认用托管工具链，取不到则退回 PATH）")

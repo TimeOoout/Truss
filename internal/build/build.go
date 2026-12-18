@@ -59,6 +59,9 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("build: 读取 plugin.json 失败: %w", err)
 	}
+	if opts.Target == TargetPython {
+		return buildPython(opts, metaRaw)
+	}
 
 	// 产物先落到临时目录：编译失败时不会在用户目录里留下半个文件。
 	workRoot := opts.WorkRoot
@@ -159,6 +162,62 @@ func artifactName(target string) string {
 		return "plugin.wasm"
 	}
 	return "plugin.exe"
+}
+
+// buildPython 打包 mode=python 插件：plugin.py 为入口，同目录所有其它 .py（含作者带来的 truss_sdk.py）作为附加脚本。
+func buildPython(opts Options, metaRaw []byte) (Result, error) {
+	data, err := os.ReadFile(filepath.Join(opts.Dir, "plugin.py"))
+	if err != nil {
+		return Result{}, fmt.Errorf("build: python 目标需要 plugin.py 入口: %w", err)
+	}
+	files := map[string][]byte{}
+	entries, err := os.ReadDir(opts.Dir)
+	if err != nil {
+		return Result{}, fmt.Errorf("build: 读取源码目录失败: %w", err)
+	}
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || name == "plugin.py" || !strings.HasSuffix(name, ".py") {
+			continue
+		}
+		raw, rerr := os.ReadFile(filepath.Join(opts.Dir, name))
+		if rerr != nil {
+			return Result{}, fmt.Errorf("build: 读取 %s 失败: %w", name, rerr)
+		}
+		files[name] = raw
+	}
+	manifestJSON, archive, err := AssembleWithFiles(metaRaw, data, TargetPython, "python", nil, files)
+	if err != nil {
+		return Result{}, err
+	}
+	outDir := opts.OutDir
+	if outDir == "" {
+		outDir = opts.Dir
+	}
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return Result{}, fmt.Errorf("build: 创建输出目录失败: %w", err)
+	}
+	dirForName := opts.Dir
+	if abs, aerr := filepath.Abs(dirForName); aerr == nil {
+		dirForName = abs
+	}
+	base := strings.TrimSuffix(filepath.Base(dirForName), filepath.Ext(dirForName))
+	if base == "" || base == "." || base == string(os.PathSeparator) {
+		base = "plugin"
+	}
+	archivePath := filepath.Join(outDir, base+"-python.zip")
+	if err := os.WriteFile(archivePath, archive, 0o644); err != nil {
+		return Result{}, fmt.Errorf("build: 写插件包失败: %w", err)
+	}
+	manifestPath := filepath.Join(outDir, base+"-manifest.json")
+	if err := os.WriteFile(manifestPath, manifestJSON, 0o644); err != nil {
+		return Result{}, fmt.Errorf("build: 写清单失败: %w", err)
+	}
+	sum, err := sha256Hex(data)
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{ArchivePath: archivePath, ManifestPath: manifestPath, Hash: sum}, nil
 }
 
 func sha256Hex(b []byte) (string, error) {

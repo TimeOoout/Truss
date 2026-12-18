@@ -19,7 +19,7 @@
 | `Subscribe(ctx, topic, handler)` | ✅ `bus.subscribe` + `__truss_event` | ✅ stdio 桥 → `bus.subscribe` + `__truss_event` 分发 | ✅ `subscribe(topic, handler)` |
 | 事件内建保留工具 `__truss_event` | ✅ | ✅ | ✅ |
 | `Stat(ctx, path)` / `List(ctx, path)` | ✅ `sdk.Stat` / `sdk.List` | ✅ stdio 桥 fs.stat/fs.list | ✅ `stat(path)` / `list_dir(path)` |
-| Go `truss build` 打包 | ✅ `--target=exec` | ✅ `--target=wasm`（wasip1，魔数校验） | ❌ 尚需手工 zip（manifest + 脚本 + `truss_sdk.py`） |
+| Go `truss build` 打包 | ✅ `--target=exec` | ✅ `--target=wasm`（wasip1，魔数校验） | ✅ `--target=python`（plugin.py 入口 + 同目录其它 flat `.py` 附加脚本） |
 
 符号：✅ 可用；⚠️ 有重要限制；❌ 不可用/未提供。
 
@@ -37,7 +37,7 @@
 
 - 入口：`Plugin(name, tools=[Tool(name, run)], startup=None)`、`serve(plugin)`
 - 能力：`config()`、`read_file`、`write_file`、`data_dir`、`stat`、`list_dir`、`call`、`publish`、`subscribe`
-- 未提供：`truss build --target=python` 打包 / venv；Python SDK 的真宿主 E2E 尚未测；
+- 打包：`truss build --target=python`（包含同目录 `truss_sdk.py`）；E2E 已验证 fs/stat/list/data_dir/config；`call`/事件总线 E2E 未测；venv/pip 尚未做；
 - 运行时：manifest `mode=python` + 用户解释器（`TRUSS_PYTHON` > 托管 toolchain > PATH > 自动下载 Windows/amd64 3.12.10 embeddable zip）。
 
 ## 宿主能力网关（SDK 以外的底层能力）

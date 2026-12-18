@@ -4,7 +4,7 @@
 //
 // 对外是普通函数，内部从 ctx 取宿主句柄：调用处干净，测试时可以往 ctx 里塞假宿主，不依赖全局状态。
 //
-// truss: v2.0.0-alpha
+// truss: v1.0.9-beta.3
 
 package sdk
 

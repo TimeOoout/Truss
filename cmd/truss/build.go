@@ -2,7 +2,7 @@
 //
 // 做成子命令而不是第二个 exe：产物只有一个二进制；托管工具链取不到时退回 PATH，保证“能用”优先于“必须走托管”。
 //
-// truss: v2.0.0-alpha
+// truss: v1.0.9-beta
 
 package main
 

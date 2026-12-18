@@ -2,7 +2,7 @@
 //
 // 自己实现而不引第三方库：零依赖是硬约束；v7 的高 48 位是时间戳，按字符串排序即按安装顺序。
 //
-// truss: v2.0.0-alpha
+// truss: v1.0.9-beta.2
 
 package registry
 

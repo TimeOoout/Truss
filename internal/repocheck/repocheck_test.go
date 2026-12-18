@@ -6,7 +6,8 @@
 // 检查项：
 //  1. 所有非测试 Go 文件都有 `// truss: vX` 文件头，且在 package 子句之前；
 //  2. 含 //go:build 的文件必须把 build tag 放最前，空行后接头（审计 A2a 的规则缺口）；
-//  3. README / CONVENTIONS / docs 的「对应版本」与 ROADMAP 当前版本一致（审计 A5/C7）；
+//  3. 文档头的「对应版本」存在且是合法版本号（*不*要求等于 ROADMAP 当前版本——
+//     它记录的是最后实质编辑 / 核对这个文件的版本，见 ROADMAP §0.1）；
 //  4. README 的包结构列全 internal 下所有包（审计 A4）；
 //  5. docs/architecture.md 的依赖表与代码实际 import 一致（审计 A3）。
 //
@@ -128,33 +129,17 @@ func TestFileHeaders(t *testing.T) {
 	}
 }
 
-// currentVersion 从 ROADMAP 顶部读当前版本。
-func currentVersion(t *testing.T, root string) string {
-	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(root, "ROADMAP.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	re := regexp.MustCompile(`(?m)^- 当前版本：\*\*(v[^*]+)\*\*\s*$`)
-	m := re.FindStringSubmatch(string(raw))
-	if m == nil {
-		t.Fatal("ROADMAP 顶部找不到当前版本")
-	}
-	return strings.TrimSpace(m[1])
-}
-
-// versionedDocs 是「对应版本」必须追平当前版本的文档。
-// 快照类文档（review-status、audit、release-notes）不在此列。
+// versionedDocs 是带「对应版本」头的文档。快照类文档（review-status、audit、release-notes）不在此列。
+// 版本号记录最后实质编辑 / 核对版本，不要求等于当前版本（ROADMAP §0.1）。
 var versionedDocs = []string{
 	"README.md", "CONVENTIONS.md",
 	"docs/architecture.md", "docs/demo.md", "docs/manifest.md",
 	"docs/positioning.md", "docs/repair-eval.md",
 }
 
-// TestDocsVersion 检查带「对应版本」的文档与 ROADMAP 当前版本一致。
+// TestDocsVersion 检查带「对应版本」的文档头格式合法（不追平当前版本）。
 func TestDocsVersion(t *testing.T) {
 	root := repoRoot(t)
-	want := currentVersion(t, root)
 	re := regexp.MustCompile(`对应版本：(v[0-9]+\.[0-9]+\.[0-9]+[-a-zA-Z0-9.]*)`)
 	for _, rel := range versionedDocs {
 		raw, err := os.ReadFile(filepath.Join(root, rel))
@@ -162,13 +147,8 @@ func TestDocsVersion(t *testing.T) {
 			t.Errorf("%s: %v", rel, err)
 			continue
 		}
-		m := re.FindStringSubmatch(string(raw))
-		if m == nil {
-			t.Errorf("%s: 缺少「对应版本：v...」", rel)
-			continue
-		}
-		if m[1] != want {
-			t.Errorf("%s: 对应版本 %s，ROADMAP 当前版本 %s", rel, m[1], want)
+		if re.FindStringSubmatch(string(raw)) == nil {
+			t.Errorf("%s: 缺少「对应版本：v...」或版本号非法", rel)
 		}
 	}
 }

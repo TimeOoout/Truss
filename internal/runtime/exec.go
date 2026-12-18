@@ -2,7 +2,7 @@
 //
 // 插件 bind 到 :0 再上报端口，避免宿主先占端口的竞态；调用走 localhost HTTP，便于任意语言实现与手工 curl 调试。
 //
-// truss: v2.0.0-alpha
+// truss: v1.0.9-rc.4
 
 package runtime
 

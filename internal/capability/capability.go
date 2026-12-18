@@ -5,7 +5,7 @@
 //
 // 本文件（capability.go）：宿主能力网关：策略校验与数据目录内的文件操作。
 //
-// truss: v2.0.0-alpha
+// truss: v1.0.9-rc.3
 package capability
 
 import (

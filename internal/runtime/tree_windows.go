@@ -9,7 +9,7 @@
 // 为什么不用 Process.Kill：它只结束直接子进程。插件派生的子进程会成为孤儿，
 // 在 Windows 上继续占着产物 exe 的句柄，导致卸载 / 升级删不掉目录。
 //
-// truss: v2.0.0-alpha
+// truss: v1.0.9-rc.4
 
 package runtime
 

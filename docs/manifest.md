@@ -1,6 +1,6 @@
 # Manifest 规格（Truss Spec v1）
 
-> 对应版本：v2.0.0-alpha（最后核对 2026-12-17）
+> 对应版本：v1.0.9-beta.5（最后核对 2026-12-17）
 
 > 本文是 Manifest 的唯一权威定义。`internal/manifest` 的结构体、Gate 的校验规则、
 > SDK 的代码生成，三者都必须与本文一致；改动先从本文改起。

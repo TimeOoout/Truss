@@ -7,7 +7,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**alpha**（v2.1.0 新开发周期开始，CR 已验收后继续改代码；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾）
 - 最后核对：2026-12-18
-- 验收基线：`go test ./...` 346 个 pass（271 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,148,224 B（约 11.58 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 347 个 pass（272 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,152,320 B（约 11.59 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 
 ---
 
@@ -217,7 +217,7 @@ ACL 区分不了「框架」和「插件」——两者的权限完全一样。
 | M24 | **TWC L1** | **已完成** | 已落地：`twc/v1` 四份 schema + 离线 `project check`（`twc/project`、`truss project check`、`docs/twc-schemas.md`）+ **自举**（仓库自带 `truss.project/`，`project check` 与 `repocheck` 双重自检）+ MCP 只读治理面（`truss mcp`：initialize/ping/tools list/call；project_check/check/repair dry-run/status/logs）；Core 无 LLM（设计约束） |
 | M25 | **dev-workflow 模板** | 进行中 | 用 TWC 治理自身开发：check → fix → test → doc-sync（先三节点，再 CR/consolidate）；多会话单一职责、单写入者；内置任务优先。**已落地**：仓库 workflow 单会话自举试跑通过（project-check → go-test → go-vet → cross-build → doc-sync，runId 20261218-123814-3a63）；**待做**：fix builtin、模板化分发、CR/consolidate |
 | M30 | **多会话检查点协议** | 未开始 | 自描述目录识别（向上找 `truss.project/` / `truss.workspace/`）+ context pack + `twc round start/finish` + stateVersion（乐观并发）；单宿主进程（`.truss/truss.lock`）；`runs/<run-id>/{input,shared,output,tmp}` 隔离；lease/fencing、git worktree 后置；防跳步靠 finish 验收（0019） |
-| M10 | wasm 运行时（wazero） | 进行中 | WASI 沙箱；`fs.open/read/close` 句柄式接口；分块读避免跨内存拷贝。**已落地（第一版）**：wazero v1.12.0 runtime、wasip1 SDK stdio NDJSON、`build --target=wasm` 编译/魔数校验；**已落地（能力桥）**：`ReadFile`/`WriteFile` 经 stdio host_id 桥走 `CapabilityDeps.ExecForPlugin`（fs.read/write 审计）；**已落地（Call/总线桥）**：wasm `sdk.Call` 经 stdio `plugin.call` → `stack.callPlugin`（depth 传递）；`sdk.Publish/Subscribe` 经 `bus.*` 桥 + `__truss_event` 分发；**已落地（SDK 完整化）**：wasm DataDir/Startup 能力/Stat/List、Python Call/总线/FS、Go/Python API 对齐；**已验**：CLI build --target=wasm → install → project/run E2E（devnote 0054）；**待做**：句柄式 FS/资源配额、Python SDK 真宿主 E2E、Python build/venv |
+| M10 | wasm 运行时（wazero） | 进行中 | WASI 沙箱；`fs.open/read/close` 句柄式接口；分块读避免跨内存拷贝。**已落地（第一版）**：wazero v1.12.0 runtime、wasip1 SDK stdio NDJSON、`build --target=wasm` 编译/魔数校验；**已落地（能力桥）**：`ReadFile`/`WriteFile` 经 stdio host_id 桥走 `CapabilityDeps.ExecForPlugin`（fs.read/write 审计）；**已落地（Call/总线桥）**：wasm `sdk.Call` 经 stdio `plugin.call` → `stack.callPlugin`（depth 传递）；`sdk.Publish/Subscribe` 经 `bus.*` 桥 + `__truss_event` 分发；**已落地（SDK 完整化）**：wasm DataDir/Startup 能力/Stat/List、Python Call/总线/FS、Go/Python API 对齐；**已验**：CLI build --target=wasm → install → project/run E2E（devnote 0054）；Python SDK zip（含 truss_sdk.py 附加脚本）→ install → project/run → fs 能力 E2E（devnote 0055，修了附加脚本安装）；**待做**：句柄式 FS/资源配额、Python Call/总线 E2E、Python build/venv |
 | M11 | Python SDK | 进行中 | 不打包、不编译：用用户解释器 + 每插件 venv；启动前自检版本与依赖。**已落地（第一版）**：manifest `mode=python`、`runtime.NewPythonFromManifest`（TRUSS_PYTHON/PATH 解释器、TRUSS_ADDR 协议）、`sdk/python/truss_sdk.py`（Tool/serve/config/read_file/write_file，仅标准库）；**已落地（toolchain 下载）**：`internal/toolchain` PythonPinned/EnsurePython（Windows/amd64 官方 embeddable zip 3.12.10，内置 SHA-256；app 解析 TRUSS_PYTHON > managed > PATH > 自动下载）；**待做**：venv/依赖自检、Python SDK 的 Call/事件总线、build 打包、其他平台归档 |
 | M12 | 共享缓存 | 未开始 | 内容寻址、只读共享、全局配额；manifest `cache` 段已就绪 |
 | M13 | 组件包 | 未开始 | 包级 `pack.json`（含 summary/explanation）；统一生命周期；包内总线 |
@@ -324,6 +324,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-18 | Python SDK 真宿主 E2E 通过（zip + truss_sdk.py 附加脚本安装修复；write/read/stat/list/data_dir/config）；新增 registry 单测；devnote 0055；基线 347 pass / 12,152,320 B |
 | 2026-12-18 | wasm CLI E2E 冒烟通过：truss build --target=wasm → install → project/run → wasm 插件 Echo 输出；devnote 0054 |
 | 2026-12-18 | SDK 完整化：Go Stat/List；wasm DataDir/Startup 能力桥/depth 递推；Python call/publish/subscribe/__truss_event/data_dir/stat/list；docs/sdk-capabilities.md 更新；devnote 0053；基线 346 pass / 12,148,224 B |
 | 2026-12-18 | wasm 事件总线桥（Publish/Subscribe + __truss_event）；新增 docs/sdk-capabilities.md 能力清单；devnote 0052；基线 346 pass / 12,146,176 B |

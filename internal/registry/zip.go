@@ -110,7 +110,27 @@ func parsePackage(raw []byte) (Package, error) {
 		return Package{}, fmt.Errorf("%w: 缺少产物文件 %q", ErrBadPackage, entryName)
 	}
 
-	return Package{Manifest: m, Entry: entry}, nil
+	pkg := Package{Manifest: m, Entry: entry}
+	if m.Declared.Mode == manifest.ModePython {
+		// Python 插件可带同目录的附加脚本（如 sdk 文件 truss_sdk.py）：只接受 flat 单层 .py，总量限 32 MiB。
+		pkg.Files = map[string][]byte{}
+		total := 0
+		for _, f := range zr.File {
+			if f.Name == "manifest.json" || f.Name == entryName || !strings.HasSuffix(f.Name, ".py") || strings.Contains(f.Name, "/") {
+				continue
+			}
+			data, err := readZipFile(f, maxEntryBytes)
+			if err != nil {
+				return Package{}, err
+			}
+			total += len(data)
+			if total > maxEntryBytes {
+				return Package{}, fmt.Errorf("%w: python 附加脚本总量超过 %d 字节", ErrBadPackage, maxEntryBytes)
+			}
+			pkg.Files[f.Name] = data
+		}
+	}
+	return pkg, nil
 }
 
 // checkZipName 拦截路径穿越与绝对路径。

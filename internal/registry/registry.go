@@ -109,6 +109,8 @@ type Record struct {
 type Package struct {
 	Manifest *manifest.Manifest
 	Entry    []byte
+	// Files 是 mode=python 的附加脚本文件（flat 文件名，如 truss_sdk.py）；在插件目录中与入口同放。
+	Files map[string][]byte
 }
 
 // index 是落盘的索引文件。
@@ -395,6 +397,14 @@ func (r *Registry) installOne(p Package) (Record, error) {
 	}
 	if err := os.WriteFile(filepath.Join(pluginDir, "manifest.json"), raw, 0o644); err != nil {
 		return Record{}, fmt.Errorf("registry: 写入清单失败: %w", err)
+	}
+	for name, data := range p.Files {
+		if name == "" || name == "manifest.json" || name == entry || strings.ContainsAny(name, `/\`) {
+			return Record{}, fmt.Errorf("%w: 非法附加文件 %q", ErrBadPackage, name)
+		}
+		if err := os.WriteFile(filepath.Join(pluginDir, name), data, 0o644); err != nil {
+			return Record{}, fmt.Errorf("registry: 写入附加文件 %s 失败: %w", name, err)
+		}
 	}
 
 	id := existingID

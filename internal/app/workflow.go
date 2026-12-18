@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -171,7 +172,74 @@ func builtinTasks() map[string]workflow.Builtin {
 			// 不自动改写文档——改写需要人工确认；这里只产出可审阅的校验结果。
 			return runGoTask(ctx, env.ProjectRoot, nil, "test", "./internal/repocheck")
 		},
+		"fix": func(ctx context.Context, env workflow.Env) (json.RawMessage, error) {
+			return runGoFmtFix(ctx, env.ProjectRoot)
+		},
 	}
+}
+
+// runGoFmtFix 是 M25 的确定性 fix builtin：只做 gofmt（不自动改文档、不执行 LLM 修改）。
+// 跳过隐藏目录（.truss/.cache/.goSDK 等）、vendor、node_modules；返回实际被格式化的相对路径。
+func runGoFmtFix(ctx context.Context, projectRoot string) (json.RawMessage, error) {
+	root, err := filepath.Abs(projectRoot)
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, werr error) error {
+		if werr != nil {
+			return werr
+		}
+		if d.IsDir() {
+			if path != root && (strings.HasPrefix(d.Name(), ".") || d.Name() == "vendor" || d.Name() == "node_modules") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if strings.HasSuffix(d.Name(), ".go") {
+			files = append(files, path)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("fix: 扫描 Go 文件失败: %w", err)
+	}
+	gofmt := "gofmt"
+	if p := filepath.Join(filepath.Dir(goBin()), "gofmt"); runtime.GOOS == "windows" {
+		gofmt = p + ".exe"
+	} else {
+		gofmt = p
+	}
+	if _, err := os.Stat(gofmt); err != nil {
+		if p, lerr := exec.LookPath("gofmt"); lerr == nil {
+			gofmt = p
+		}
+	}
+	changed := []string{}
+	if len(files) > 0 {
+		args := append([]string{"-l"}, files...)
+		out, lerr := exec.CommandContext(ctx, gofmt, args...).Output()
+		if lerr != nil {
+			return nil, fmt.Errorf("fix: gofmt -l 失败: %w", lerr)
+		}
+		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" {
+				continue
+			}
+			if rel, rerr := filepath.Rel(root, line); rerr == nil {
+				line = filepath.ToSlash(rel)
+			}
+			changed = append(changed, line)
+		}
+		if len(changed) > 0 {
+			args = append([]string{"-w"}, files...)
+			if out, werr := exec.CommandContext(ctx, gofmt, args...).CombinedOutput(); werr != nil {
+				return nil, fmt.Errorf("fix: gofmt -w 失败: %v: %s", werr, strings.TrimSpace(string(out)))
+			}
+		}
+	}
+	return json.Marshal(map[string]any{"changed": changed, "checked": len(files)})
 }
 
 func goBin() string {

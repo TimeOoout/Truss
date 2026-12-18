@@ -33,6 +33,8 @@ func runProject(args []string) int {
 		return runProjectCheck(args[1:])
 	case "activate":
 		return runProjectActivate(args[1:])
+	case "init":
+		return runProjectInit(args[1:])
 	default:
 		usageProject()
 		return 2
@@ -40,7 +42,7 @@ func runProject(args []string) int {
 }
 
 func usageProject() {
-	fmt.Fprintln(os.Stderr, "用法: truss project check [-json] [目录]")
+	fmt.Fprintln(os.Stderr, "用法: truss project check [-json] [目录]\n      truss project init [-force] [项目目录]\n      truss project activate [-data 目录] [项目目录]")
 }
 
 // runProjectActivate 检查项目引用的插件是否已安装、硬依赖闭包是否可满足（M21）。

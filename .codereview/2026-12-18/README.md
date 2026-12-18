@@ -126,3 +126,7 @@ P3 集中在：运行中 `reload` 丢 `run:`/`project:` 根；`failurePolicy: re
 ## 修订记录
 
 - 2026-12-18：补齐 findings（P0 无 / P1×1 / P2×3 / P3×10），更新评审状态；CR 起始号更正为 CR-097。
+
+## 修复记录（CR 结束后，追加）
+
+修复轮版本：`v2.0.3-beta.2`。逐条状态与关键修复见 [RESULT.md](RESULT.md)；CR 台账见 [../bugs/2026-12-18.md](../bugs/2026-12-18.md)。

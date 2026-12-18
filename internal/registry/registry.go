@@ -536,3 +536,27 @@ func decodeManifest(rec Record) (*manifest.Manifest, error) {
 	}
 	return &m, nil
 }
+
+// ListReadOnly 只读读取 <root>/index.json 的安装记录；不创建目录、不写任何文件（MCP status 用，CR-104）。
+func ListReadOnly(root string) ([]Record, error) {
+	if strings.TrimSpace(root) == "" {
+		return nil, errors.New("registry: root 不能为空")
+	}
+	raw, err := os.ReadFile(filepath.Join(root, indexFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return []Record{}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("registry: 读取索引失败: %w", err)
+	}
+	var idx struct {
+		Records []Record `json:"records"`
+	}
+	if err := json.Unmarshal(raw, &idx); err != nil {
+		return nil, fmt.Errorf("registry: 索引损坏: %w", err)
+	}
+	if idx.Records == nil {
+		return []Record{}, nil
+	}
+	return idx.Records, nil
+}

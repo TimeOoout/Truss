@@ -193,17 +193,16 @@ func (s *server) statusTool(raw json.RawMessage) (any, error) {
 	}
 	base := s.cfg.DataDir
 	entries := []installedEntry{}
-	if _, err := os.Stat(filepath.Join(base, "index.json")); err == nil {
-		reg, rerr := registry.Open(base)
-		if rerr != nil {
-			return nil, rerr
-		}
-		for _, rec := range reg.List() {
-			entries = append(entries, installedEntry{
-				ID: rec.ID, Name: rec.Name, Version: rec.Version, Publisher: rec.Publisher,
-				Hash: rec.Hash, InstalledAt: rec.InstalledAt.Format("2006-01-02T15:04:05Z07:00"),
-			})
-		}
+	// CR-104：只读读取 index.json，不调用 registry.Open（后者会 MkdirAll(.plugin)）。
+	records, rerr := registry.ListReadOnly(base)
+	if rerr != nil {
+		return nil, rerr
+	}
+	for _, rec := range records {
+		entries = append(entries, installedEntry{
+			ID: rec.ID, Name: rec.Name, Version: rec.Version, Publisher: rec.Publisher,
+			Hash: rec.Hash, InstalledAt: rec.InstalledAt.Format("2006-01-02T15:04:05Z07:00"),
+		})
 	}
 	abs, _ := filepath.Abs(base)
 	return map[string]any{

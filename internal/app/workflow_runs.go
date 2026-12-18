@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/TimeOoout/truss/twc/workflow"
+
+	"github.com/TimeOoout/truss/internal/capability"
 )
 
 var runIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
@@ -123,7 +125,13 @@ func (s *stack) unregisterRun(id string) {
 }
 
 func (s *stack) syncRunRootsLocked() {
-	h := s.hostNow()
+	if h := s.hostNow(); h != nil {
+		s.applyRunRootsLocked(h)
+	}
+}
+
+// applyRunRootsLocked 把 activeRuns 的根状态应用到指定 Host（调用方持 runStateMu）。
+func (s *stack) applyRunRootsLocked(h *capability.Host) {
 	if h == nil {
 		return
 	}

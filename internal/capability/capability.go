@@ -68,8 +68,8 @@ type PolicyOption func(*Policy)
 // WithAllowlist 设置能力白名单（project.permissions 优先，其次 workspace.permissions，均未配置时传空）。
 func WithAllowlist(caps []string) PolicyOption {
 	return func(p *Policy) {
-		if len(caps) == 0 {
-			p.allowlist = nil
+		if caps == nil {
+			p.allowlist = nil // 未配置：不额外限制
 			return
 		}
 		m := make(map[Name]bool, len(caps))
@@ -78,7 +78,7 @@ func WithAllowlist(caps []string) PolicyOption {
 				m[Name(s)] = true
 			}
 		}
-		p.allowlist = m
+		p.allowlist = m // 非 nil 空切片 = 全拒绝
 	}
 }
 

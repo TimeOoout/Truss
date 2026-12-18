@@ -128,3 +128,21 @@ func TestToolsCheckProjectAndErrors(t *testing.T) {
 		t.Fatalf("未知工具应返回 -32602: %+v", resps[4].Error)
 	}
 }
+
+func TestStatusDoesNotCreatePluginDir(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "index.json"), []byte(`{"version":"v2","records":[]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	resps := runTestServer(t, Config{Version: "test", DataDir: dir},
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"status","arguments":{}}}`)
+	if len(resps) != 1 {
+		t.Fatalf("期望 1 条响应: %d", len(resps))
+	}
+	if text, isErr := toolCallText(t, resps[0]); isErr || !strings.Contains(text, `"installed": []`) {
+		t.Fatalf("status 应返回空列表: %s isErr=%v", text, isErr)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".plugin")); err == nil {
+		t.Fatal("status 不应创建 .plugin 目录（CR-104 只读）")
+	}
+}

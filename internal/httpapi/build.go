@@ -66,6 +66,8 @@ func handleBuild(store PluginStore, token string, insecure bool, dataDir string)
 		buildMu.Lock()
 		defer buildMu.Unlock()
 
+		// 粘贴源码的请求体也要有上限（CR-109）：16 MiB 对源码足够，避免无界的 Files[].content。
+		r.Body = http.MaxBytesReader(w, r.Body, 16<<20)
 		var req BuildRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "请求不是合法 JSON"})

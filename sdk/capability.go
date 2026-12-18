@@ -117,22 +117,10 @@ func callHost(ctx context.Context, capability string, args map[string]any) ([]by
 	return out.Data, nil
 }
 
-// capabilityForPath 根据逻辑根前缀选择能力名：workspace:/project:/run: 各自独立，其余走 fs.*。
-func capabilityForPath(path, fsCap, workspaceCap, projectCap, runCap string) string {
-	switch {
-	case strings.HasPrefix(path, "workspace:"):
-		return workspaceCap
-	case strings.HasPrefix(path, "project:"):
-		return projectCap
-	case strings.HasPrefix(path, "run:"):
-		return runCap
-	}
-	return fsCap
-}
-
-// ReadFile 读逻辑根下的文件（缺省 plugin: 插件数据目录；workspace: 需 workspace.read）。
+// ReadFile 读逻辑根下的文件（缺省 plugin: 插件数据目录；workspace:/project:/run: 需要对应根能力）。
+// 能力名统一发 fs.read；具体逻辑根需要的能力由宿主的 capForRoot 按 path 前缀决定（CR-097）。
 func ReadFile(ctx context.Context, path string) ([]byte, error) {
-	raw, err := callHost(ctx, capabilityForPath(path, "fs.read", "workspace.read", "project.read", "run.read"), map[string]any{"path": path})
+	raw, err := callHost(ctx, "fs.read", map[string]any{"path": path})
 	if err != nil {
 		return nil, err
 	}
@@ -143,9 +131,10 @@ func ReadFile(ctx context.Context, path string) ([]byte, error) {
 	return []byte(s), nil
 }
 
-// WriteFile 写逻辑根下的文件（缺省 plugin: 插件数据目录；workspace: 需 workspace.write）。
+// WriteFile 写逻辑根下的文件（缺省 plugin: 插件数据目录；workspace:/project:/run: 需要对应根能力）。
+// 能力名统一发 fs.write；具体逻辑根需要的能力由宿主的 capForRoot 按 path 前缀决定（CR-097）。
 func WriteFile(ctx context.Context, path string, data []byte) error {
-	_, err := callHost(ctx, capabilityForPath(path, "fs.write", "workspace.write", "project.write", "run.write"), map[string]any{
+	_, err := callHost(ctx, "fs.write", map[string]any{
 		"path": path,
 		"data": string(data),
 	})
@@ -177,6 +166,7 @@ func callDepth(ctx context.Context) int {
 
 // Call 通过宿主代理调用一个已声明依赖边上的插件工具（M22，需要 manifest 声明 plugin.call 能力）。
 // plugin 是插件短名（依赖声明里的 name）；input 与返回值都是原始 JSON。
+// 注意（CR-110）：不要在 Startup 钩子里调用 Call——宿主 Open 仍持有 openMu 等待本插件健康检查，会自阻塞超时。
 func Call(ctx context.Context, plugin, tool string, input []byte) ([]byte, error) {
 	h, err := hostFrom(ctx)
 	if err != nil {

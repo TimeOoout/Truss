@@ -70,10 +70,11 @@ type runScope struct {
 
 // effectiveAllowlist：项目 permissions 优先，否则工作区 permissions；都为空则无白名单限制。
 func effectiveAllowlist(ws *workspace.Workspace, proj *project.ProjectSpec) []string {
-	if proj != nil && len(proj.Permissions) > 0 {
+	// 用 nil vs 非 nil 空切片区分“未写 permissions”与“显式写 [] = 全拒绝”。
+	if proj != nil && proj.Permissions != nil {
 		return proj.Permissions
 	}
-	if ws != nil && len(ws.Permissions) > 0 {
+	if ws != nil && ws.Permissions != nil {
 		return ws.Permissions
 	}
 	return nil
@@ -196,6 +197,12 @@ func (s *stack) load(ctx context.Context) error {
 	s.tokens = tokens
 	s.ctl = ctl
 	s.mu.Unlock()
+	// CR-101：新 Host 没有运行期根状态，重放 activeRuns，避免安装/卸载丢掉活动 run 的 project:/run:。
+	s.runStateMu.Lock()
+	if h := s.hostNow(); h != nil {
+		s.applyRunRootsLocked(h)
+	}
+	s.runStateMu.Unlock()
 	return nil
 }
 

@@ -7,7 +7,10 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
+	"time"
 )
 
 func handleProjectRun(run func(context.Context, string) (any, error), token string, insecure bool) http.HandlerFunc {
@@ -20,10 +23,18 @@ func handleProjectRun(run func(context.Context, string) (any, error), token stri
 			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "工作流运行器未接入"})
 			return
 		}
+		// 节点预算（600/900s）可能超过 Server.WriteTimeout(60s)：本请求单独清掉写 deadline（CR-100）。
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
 		var req struct {
 			Dir string `json:"dir"`
 		}
-		_ = json.NewDecoder(r.Body).Decode(&req)
+		body := http.MaxBytesReader(w, r.Body, maxBody)
+		dec := json.NewDecoder(body)
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "请求不是合法 JSON: " + err.Error()})
+			return
+		}
 		res, err := run(r.Context(), req.Dir)
 		if err != nil {
 			writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "result": res})

@@ -44,7 +44,7 @@ truss.workspace/
 | `plugins` | map | 否 | 键是插件 id（`publisher/name`），值是 `{version, config}`；`config` 是插件配置 |
 | `inputs` / `outputs` | Slot[] | 否 | 槽位：`{name, type}`，type ∈ string/number/boolean/object/array/file；名字不重复 |
 | `acceptance` | string[] | 是 | 至少一条验收标准 |
-| `permissions` | string[] | 否 | 项目级能力白名单 |
+| `permissions` | string[] | 否 | 项目级能力白名单；元素非空（P-019）；**显式 `[]` = 全拒绝**（与未写不同；未写才回退工作区 `permissions`） |
 | `failurePolicy` | string | 否 | `abort`（默认）/ `skip` / `retry` |
 | `workspace` | object | 否 | `{read: [...], write: [...]}`，槽位只能是 input/shared/output/tmp |
 
@@ -130,6 +130,7 @@ truss.workspace/
 | `P-016` | error | `timeoutSeconds` 为负 |
 | `P-017` | error | 节点（非 builtin）引用的插件未在 `project.json` 的 `plugins` 中声明 |
 | `P-018` | error | 激活检查（`project activate`）：引用插件未安装/版本不匹配，或硬依赖闭包不满足 |
+| `P-019` | error | ProjectSpec `permissions` 含空字符串 |
 | `P-020` | error | GapPluginSpec id/description/能力白名单非法 |
 | `P-021` | error | TemplateContract id/version/compatible 缺失或非法 |
 | `P-022` | error | 模板参数类型非法 |
@@ -149,12 +150,13 @@ truss workspace check -json [目录]  # 工作区 Report JSON
 也有一份 `truss.workspace/`（项目 `truss` 指向仓库根目录）：`truss workspace check .`。
 两者都由 `go test ./internal/repocheck` 守着。
 
-## 6. 尚未覆盖
+## 6. 尚未覆盖 / 运行时未消费
 
 - **`project check` 不检查插件是否已安装、tool 是否存在**；激活期用 `project activate` 做安装/版本/硬依赖闭包检查（P-018，tool 存在性仍未查）。
-- **不检查 `inputs` 绑定表达式**：`"${read.output}"` 目前只作为字符串保存。
-- **builtin 任务的执行**（`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`）尚未实现：schema 只接受它们的声明，执行器归 M25 dev-workflow 模板。
-- **默认工作区自动创建（与 `.truss` 同级）、`shared/` 共享区、`workspace:` 逻辑根**：已实现（M20 运行时切片，见 `.devnote/0025`）。
-- **运行目录**：`twc/workflow` 引擎可创建 `runs/<run-id>/{input,shared,output,tmp}`；`project:` / `run:` 逻辑根已接能力网关（`project.*` / `run.*`），`run:` 随活动 workflow 设置；`permissions` 白名单已在能力网关运行时生效（项目 permissions 优先，否则工作区 permissions；未配置则不额外限制，且仍须插件已声明）；并发多 run 各有独立 runId/目录/记录，但并发期间 `project:`/`run:` 根 fail closed（仅单活动 run 时可用）。
-- MCP `project check` 工具：交给后续 M24。
-- TWC L2 / L2.5（澄清、候选 DAG 生成、缺口展开）与 `spec.json`：属于 v3。
+- **`inputs` 绑定表达式 `project check` 不校验**：`"${read.output}"` 只作为字符串保存，运行时由 `twc/workflow` 的 buildInput 解析（格式错误会在运行该节点时报错）。
+- **builtin 任务已实现**（`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`，见 `internal/app/workflow.go`）；其中 `doc-sync` 只跑 `go test ./internal/repocheck`，不改写文档。
+- **`failurePolicy: retry`、节点 `slots`、项目 `workspace` 槽位：仅 schema/校验，运行时不消费**（工作流只看节点 `onFailure` 的 abort/skip，不按 slots 限制 `run:` 子目录）；归 M25。
+- **运行目录与逻辑根**：`twc/workflow` 引擎创建 `runs/<run-id>/{input,shared,output,tmp}`；`workspace:` / `project:` / `run:` 已接能力网关（SDK 统一发 `fs.read/write`，宿主按 path 前缀判 `workspace.read/write`、`project.read/write`、`run.read/write`）；`permissions` 白名单已生效（项目优先于工作区；显式 `[]` = 全拒绝）；并发多 run 各用独立 runId/目录/记录，并发期间 `project:`/`run:` 根 fail closed。
+- **MCP `project_check` 工具已实现**（`truss mcp`；只读 `project_check` / `check` / `repair` dry-run / `status` / `logs`）。
+- **TWC L2 / L2.5**（澄清、候选 DAG 生成、缺口展开）与 `spec.json`：属于 v3。
+- **`failurePolicy: retry` 的 TODO**、planner 宿主入口与写回、SDK 事件总线 / wasm / Python 模式仍在后续里程碑（见 ROADMAP 的 M22/M25/M10/M11）。

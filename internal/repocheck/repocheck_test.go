@@ -91,7 +91,7 @@ func goFiles(t *testing.T, root string) []string {
 	return out
 }
 
-var headerRE = regexp.MustCompile(`(?m)^// truss: v[0-9]+\.[0-9]+\.[0-9]+[-a-zA-Z0-9.]*$`)
+var headerRE = regexp.MustCompile(`(?m)^// truss: v[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta(\.\d+)?|rc(\.\d+)?|release)$`)
 
 // TestFileHeaders 检查文件头与 build tag 顺序。
 func TestFileHeaders(t *testing.T) {

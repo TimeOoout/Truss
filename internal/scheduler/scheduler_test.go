@@ -508,3 +508,54 @@ func TestSchedulerCallDependency(t *testing.T) {
 		t.Fatal("自调用应被拒绝")
 	}
 }
+
+type gatedRuntime struct {
+	entered chan struct{}
+	release chan struct{}
+}
+
+func (g *gatedRuntime) Start(context.Context) error  { return nil }
+func (g *gatedRuntime) Health(context.Context) error { return nil }
+func (g *gatedRuntime) Stop(context.Context) error   { return nil }
+func (g *gatedRuntime) Call(context.Context, string, json.RawMessage) (json.RawMessage, error) {
+	close(g.entered)
+	<-g.release
+	return json.RawMessage(`{}`), nil
+}
+
+func TestReapIdleSkipsInFlightCall(t *testing.T) {
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	rt := &gatedRuntime{entered: entered, release: release}
+	s, err := New([]*manifest.Manifest{mk("a")},
+		func(*manifest.Manifest) (runtime.Runtime, error) { return rt, nil },
+		WithDeferredDependencyCheck(), WithIdleTimeout(20*time.Millisecond))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := s.Open(ctx, "a@1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := s.Call(ctx, "a@1.0.0", "Ping", json.RawMessage(`{}`))
+		done <- err
+	}()
+	<-entered
+	time.Sleep(50 * time.Millisecond)
+	if got := s.ReapIdle(ctx); len(got) != 0 {
+		t.Fatalf("进行中的 Call 不应被回收: %v", got)
+	}
+	if schedulerStates(s)["a@1.0.0"] != StateRunning {
+		t.Fatal("调用中的实例应仍为 running")
+	}
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	s.instances["a@1.0.0"].touch(time.Now().Add(-time.Minute))
+	if got := s.ReapIdle(ctx); len(got) != 1 {
+		t.Fatalf("调用结束后空闲应被回收: %v", got)
+	}
+}

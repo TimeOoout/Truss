@@ -58,6 +58,7 @@ type Instance struct {
 	err      error
 	layer    int
 	lastUsed time.Time
+	inFlight int
 }
 
 // touch 记录最近一次使用（供空闲回收）。
@@ -65,6 +66,26 @@ func (i *Instance) touch(t time.Time) {
 	i.mu.Lock()
 	i.lastUsed = t
 	i.mu.Unlock()
+}
+
+func (i *Instance) beginCall() {
+	i.mu.Lock()
+	i.inFlight++
+	i.mu.Unlock()
+}
+
+func (i *Instance) endCall() {
+	i.mu.Lock()
+	if i.inFlight > 0 {
+		i.inFlight--
+	}
+	i.mu.Unlock()
+}
+
+func (i *Instance) busy() bool {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return i.inFlight > 0
 }
 
 func (i *Instance) usedAt() time.Time {
@@ -299,6 +320,7 @@ func (s *Scheduler) Start(ctx context.Context) error {
 }
 
 // Open 按需打开一个插件：启动它和它的全部硬依赖闭包，已经运行的复用（M21）。
+// 注意（CR-110）：调用期间持 openMu；被打开插件的 Startup 钩子若经 sdk.Call 触发 Open，会等待本锁直到健康检查超时。
 // 返回 error 表示找不到插件、依赖闭包不满足或启动失败；失败时回滚本次新启动的实例。
 func (s *Scheduler) Open(ctx context.Context, id string) error {
 	s.openMu.Lock()
@@ -514,6 +536,11 @@ func (s *Scheduler) Call(ctx context.Context, id, method string, in json.RawMess
 		return nil, fmt.Errorf("scheduler: 插件 %s 未运行（%s）", id, st.State)
 	}
 	inst.touch(time.Now())
+	inst.beginCall()
+	defer func() {
+		inst.endCall()
+		inst.touch(time.Now())
+	}()
 	return inst.Runtime.Call(ctx, method, in)
 }
 
@@ -576,7 +603,7 @@ func (s *Scheduler) ReapIdle(ctx context.Context) []string {
 	now := time.Now()
 	cand := map[string]bool{}
 	for _, inst := range instances {
-		if inst.Status().State == StateRunning && now.Sub(inst.usedAt()) > s.idleTimeout {
+		if inst.Status().State == StateRunning && !inst.busy() && now.Sub(inst.usedAt()) > s.idleTimeout {
 			cand[inst.ID] = true
 		}
 	}

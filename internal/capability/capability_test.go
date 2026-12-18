@@ -203,3 +203,10 @@ func TestPolicyAllowlist(t *testing.T) {
 		t.Fatalf("无白名单时声明即可用: %v", err)
 	}
 }
+
+func TestEmptyAllowlistDeniesAll(t *testing.T) {
+	p := NewPolicy([]*manifest.Manifest{testManifest("a", string(Read))}, WithAllowlist([]string{}))
+	if err := p.Allow("a", Read); !errors.Is(err, ErrDenied) {
+		t.Fatalf("显式空 permissions 应全拒绝: %v", err)
+	}
+}

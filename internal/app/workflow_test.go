@@ -223,3 +223,86 @@ func TestEffectiveAllowlist(t *testing.T) {
 		t.Fatalf("都未配置应为 nil: %v", got)
 	}
 }
+
+// TestRunProjectPublisherlessPlugin 验证无 publisher 的插件（裸名 id）经 runProject 节点能解析并调用（CR-099）。
+func TestRunProjectPublisherlessPlugin(t *testing.T) {
+	root := t.TempDir()
+	reg, err := registry.Open(filepath.Join(root, ".truss"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &manifest.Manifest{APIVersion: manifest.APIVersionV1, Declared: manifest.Declared{
+		Name: "bare", Version: "1.0.0", Mode: manifest.ModeExec,
+		Runtime: manifest.Runtime{Command: "plugin.exe"},
+	}}
+	if _, err := reg.Install([]registry.Package{{Manifest: m, Entry: []byte("bin")}}); err != nil {
+		t.Fatal(err)
+	}
+	rt := &callRuntime{}
+	st := newStack(reg, "127.0.0.1:9999", nil)
+	st.newRuntime = func(*manifest.Manifest) (runtime.Runtime, error) { return rt, nil }
+	st.workspaceShared = filepath.Join(root, "shared")
+	if err := st.load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	proj := filepath.Join(root, "proj")
+	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"plugins":{"bare":{"version":"1.0.0"}}}`)
+	writeTestFile(t, filepath.Join(proj, "truss.project", "workflow.dag.json"),
+		`{"schemaVersion":"twc/v1","nodes":[{"id":"work","plugin":"bare","tool":"Echo"}]}`)
+	if _, err := st.runProject(context.Background(), proj); err != nil {
+		t.Fatalf("无 publisher 插件应能被 runProject 解析: %v", err)
+	}
+	if len(rt.calls) != 1 || rt.calls[0] != "Echo" {
+		t.Fatalf("插件工具应被调用: %v", rt.calls)
+	}
+}
+
+// TestLoadReappliesActiveRunRoots 验证活动 run 期间 stack.load 重建 Host 后 project:/run: 根仍可用（CR-101）。
+func TestLoadReappliesActiveRunRoots(t *testing.T) {
+	root := t.TempDir()
+	reg, err := registry.Open(filepath.Join(root, ".truss"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &manifest.Manifest{APIVersion: manifest.APIVersionV1, Declared: manifest.Declared{
+		Name: "reader", Version: "1.0.0", Mode: manifest.ModeExec,
+		Runtime:      manifest.Runtime{Command: "plugin.exe"},
+		Capabilities: manifest.Capabilities{Requires: []string{"run.read"}},
+	}}
+	if _, err := reg.Install([]registry.Package{{Manifest: m, Entry: []byte("bin")}}); err != nil {
+		t.Fatal(err)
+	}
+	st := newStack(reg, "127.0.0.1:9999", nil)
+	st.workspaceShared = filepath.Join(root, "shared")
+	ctx := context.Background()
+	if err := st.load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	runDir := filepath.Join(root, "runs", "r1")
+	if err := os.MkdirAll(runDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(runDir, "r.txt"), []byte("run-root-ok"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st.registerRun("r1", root, runDir)
+	defer st.unregisterRun("r1")
+	if err := st.load(ctx); err != nil { // 模拟安装/卸载后的重建
+		t.Fatal(err)
+	}
+	got, err := st.hostNow().Read("reader", "run:r.txt")
+	if err != nil || string(got) != "run-root-ok" {
+		t.Fatalf("reload 后 run: 根应仍指向活动 run: %q %v", got, err)
+	}
+}
+
+// TestEmptyProjectPermissionsDenyAll 验证显式 [] 与未写的区别（CR-103）。
+func TestEmptyProjectPermissionsDenyAll(t *testing.T) {
+	ws := &workspace.Workspace{Permissions: []string{"fs.read"}}
+	proj := &project.ProjectSpec{Permissions: []string{}}
+	got := effectiveAllowlist(ws, proj)
+	if got == nil || len(got) != 0 {
+		t.Fatalf("显式 [] 应为非 nil 空列表（全拒绝），实际 %#v", got)
+	}
+}

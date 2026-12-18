@@ -226,7 +226,7 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 
 设计上有意做成**最小信息量**：只看「有没有声明」，不做细粒度参数校验（那是 v2 的事）。
 
-v2.0.0-alpha 的能力名与逻辑根：`fs.read` / `fs.write` / `fs.stat` / `fs.list` 用于 `plugin:`（缺省，插件数据目录）；`workspace.read` / `workspace.write` 用于 `workspace:`（工作区共享区）；`project.read` / `project.write` 用于 `project:`（项目根）；`run.read` / `run.write` 用于 `run:`（当前运行目录）。路径可带逻辑根前缀。
+v2 的能力名与逻辑根：SDK 的 `ReadFile`/`WriteFile` 统一以 `capability=fs.read/fs.write` 调宿主；宿主按 path 的逻辑根前缀要求对应声明与白名单：`plugin:`（缺省，插件数据目录）用 `fs.*`，`workspace:` 用 `workspace.read/write`，`project:` 用 `project.read/write`，`run:` 用 `run.read/write`。路径可带逻辑根前缀。
 
 可选能力 `plugin.call`：声明后插件可用 SDK `Call` 经宿主代理调用其**已声明依赖边**上的插件工具；不声明就只能靠编排注入数据。
 

@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/pluginconfig"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/workflow"
 	"github.com/TimeOoout/truss/twc/workspace"
@@ -87,8 +88,7 @@ func (s *stack) runProject(ctx context.Context, dir string) (any, error) {
 	for id, ref := range spec.Plugins {
 		found := ""
 		for _, m := range installed {
-			pub := strings.ToLower(m.Declared.Publisher)
-			if strings.ToLower(id) == pub+"/"+m.Declared.Name && m.Declared.Version == ref.Version {
+			if strings.EqualFold(pluginconfig.PluginID(m), id) && m.Declared.Version == ref.Version {
 				found = manifest.NodeID(m.Declared.Name, m.Declared.Version)
 				break
 			}

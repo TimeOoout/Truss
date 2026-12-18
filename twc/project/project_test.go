@@ -323,3 +323,11 @@ func TestActivationCheck(t *testing.T) {
 	}
 	_ = json.RawMessage{}
 }
+
+func TestProjectPermissionsElementValidation(t *testing.T) {
+	raw := []byte(`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"permissions":[""]}`)
+	_, vs := ParseProjectSpec(raw)
+	if !hasRule(vs, "P-019") {
+		t.Fatalf("permissions 含空字符串应报 P-019: %v", vs)
+	}
+}

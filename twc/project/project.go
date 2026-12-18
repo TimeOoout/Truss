@@ -206,6 +206,11 @@ func validateProjectSpec(s *ProjectSpec) []Violation {
 		vs = append(vs, errV("P-007", "project.json#failurePolicy",
 			fmt.Sprintf("failurePolicy 只能是 abort / skip / retry，实际 %q", s.FailurePolicy)))
 	}
+	for i, perm := range s.Permissions {
+		if strings.TrimSpace(perm) == "" {
+			vs = append(vs, errV("P-019", fmt.Sprintf("project.json#permissions[%d]", i), "能力名不能为空"))
+		}
+	}
 	vs = append(vs, validateWorkspaceSlots(s.Workspace, "project.json#workspace")...)
 
 	// map 遍历顺序不稳定：排序后再校验，保证诊断顺序确定。

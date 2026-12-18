@@ -11,6 +11,8 @@
 package mcp
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -50,7 +52,10 @@ type rpcError struct {
 // 支持的 MCP 协议版本（服务器声明自己支持的；客户端请求在其中则原样回显）。
 var supportedProtocols = []string{"2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"}
 
-// Serve 从 in 读取 JSON-RPC 消息并把响应写到 out，直到 EOF 或 ctx 取消。
+// maxRPCMessageBytes 是单条 JSON-RPC 消息（一行）的字节上限（CR-104）。
+const maxRPCMessageBytes = 2 << 20
+
+// Serve 从 in 读取换行分隔的 JSON-RPC 消息并把响应写到 out，直到 EOF 或 ctx 取消。
 func Serve(ctx context.Context, in io.Reader, out io.Writer, cfg Config) error {
 	if cfg.Version == "" {
 		cfg.Version = "dev"
@@ -59,25 +64,23 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, cfg Config) error {
 		cfg.DataDir = ".truss"
 	}
 	s := &server{cfg: cfg}
-	dec := json.NewDecoder(in)
+	sc := bufio.NewScanner(in)
+	sc.Buffer(make([]byte, 64*1024), maxRPCMessageBytes)
 	enc := json.NewEncoder(out)
 	enc.SetEscapeHTML(false)
 
-	for {
+	for sc.Scan() {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		default:
 		}
-		var raw json.RawMessage
-		if err := dec.Decode(&raw); err != nil {
-			if errors.Is(err, io.EOF) {
-				return nil
-			}
-			return fmt.Errorf("mcp: 读取 JSON-RPC 消息失败: %w", err)
+		line := bytes.TrimSpace(sc.Bytes())
+		if len(line) == 0 {
+			continue
 		}
 		var req rpcRequest
-		if err := json.Unmarshal(raw, &req); err != nil {
+		if err := json.Unmarshal(line, &req); err != nil {
 			// 无法解析的请求：按 JSON-RPC 回 parse error（id 为 null）。
 			_ = enc.Encode(rpcResponse{JSONRPC: "2.0", ID: json.RawMessage("null"),
 				Error: &rpcError{Code: -32700, Message: "Parse error"}})
@@ -98,6 +101,13 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, cfg Config) error {
 			return fmt.Errorf("mcp: 写响应失败: %w", err)
 		}
 	}
+	if err := sc.Err(); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return fmt.Errorf("mcp: 单条消息超过 %d 字节或读取失败: %w", maxRPCMessageBytes, err)
+	}
+	return nil
 }
 
 func (s *server) handle(ctx context.Context, method string, params json.RawMessage) (any, *rpcError) {

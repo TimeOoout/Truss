@@ -26,7 +26,9 @@ type CapabilityHost interface {
 }
 
 type CapabilityDeps struct {
-	Host  CapabilityHost
+	Host CapabilityHost
+	// Token 是管理员令牌（<data>/admin.token），供 install/uninstall/open/close/project-run/build 等管理端点使用；
+	// 能力端点的身份来自插件令牌（Plugins/PluginsFn），不是这个字段。
 	Token string
 
 	// Plugins 是「插件令牌 → 插件名」的映射。
@@ -49,8 +51,8 @@ type CapabilityDeps struct {
 
 // capabilityRequest 是插件发来的能力请求。
 type capabilityRequest struct {
-	// Plugin 是插件名。令牌是全局的，所以这个名字目前只是"自述"，
-	// 真正的身份绑定要等每个插件独立的令牌（M8 后续）。
+	// Plugin 为兼容旧 SDK 保留；真正的身份以 X-Truss-Token 在 PluginsFn 中解析出的插件名为准，
+	// 请求体里的这个值只会在未解析出身份时原样使用（Insecure 测试路径）。
 	Plugin     string            `json:"plugin"`
 	Capability string            `json:"capability"`
 	Args       map[string]string `json:"args"`

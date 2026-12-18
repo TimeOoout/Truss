@@ -33,6 +33,7 @@ func Ensure(ctx context.Context, root string, a Archive, client *http.Client) (s
 	if err := os.MkdirAll(goRoot, 0o755); err != nil {
 		return "", err
 	}
+	goVer := strings.TrimPrefix(a.Version, "go") // Go 版本号带 "go" 前缀；目录名与 Python 对齐用纯版本号（1.27.5）
 	archivePath := filepath.Join(goRoot, archiveName(a))
 	_, statErr := os.Stat(archivePath)
 	if statErr != nil {
@@ -47,7 +48,7 @@ func Ensure(ctx context.Context, root string, a Archive, client *http.Client) (s
 		}
 	}
 
-	if err := extract(archivePath, filepath.Join(goRoot, a.Version)); err != nil {
+	if err := extract(archivePath, filepath.Join(goRoot, goVer)); err != nil {
 		return "", err
 	}
 	if _, err := os.Stat(bin); err != nil {
@@ -180,5 +181,5 @@ func writeTo(target string, r io.Reader, mode os.FileMode) error {
 
 // GoBinary 返回托管 Go 工具链的 go 可执行文件路径（<root>/go/<version>/go/bin/go）。
 func GoBinary(root, version string) string {
-	return filepath.Join(root, "go", version, "go", "bin", goBinaryName())
+	return filepath.Join(root, "go", strings.TrimPrefix(version, "go"), "go", "bin", goBinaryName())
 }

@@ -3,9 +3,9 @@
 > **本文件是进度的唯一事实来源。** 任何"做到哪了"的问题，答案只在这里。
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
-- 当前版本：**v2.1.0-alpha**
+- 当前版本：**v2.1.1-alpha**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**alpha**（v2.1.0 新开发周期开始，CR 已验收后继续改代码；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾）
+- 发布阶段：**alpha**（v2.1.1：完成 M22 后 PATCH+1；M10/M11/M25 仍在进行；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾）
 - 最后核对：2026-12-18
 - 验收基线：`go test ./...` 348 个 pass（273 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,182,016 B（约 11.62 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 
@@ -324,6 +324,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-18 | Go toolchain 新路径实测通过（真实下载→`.truss/.toolchain/go/1.27.5/go/bin/go.exe`→`truss build --target=wasm`）；版本按 milestone 规则升为 v2.1.1-alpha；devnote 0060 |
 | 2026-12-18 | Go toolchain 路径改为 `<toolchainRoot>/go/<version>/go/bin/go`；M11 Python `python.requiresPython/dependencies` + 每插件 venv（--without-pip + base pip --python，pip check + stamp，TRUSS_UV 可选）；venv E2E 通过；devnote 0059；基线 348 pass / 12,182,016 B |
 | 2026-12-18 | 项目路径默认数据目录实测：不设 TRUSS_PYTHON 时自动下载到 `.truss/.toolchain/python/3.12.10/python.exe`；安装 Python 插件→project/run 通过；devnote 0058 |
 | 2026-12-18 | Python 自动下载真实联网实测通过（3.12.10 embeddable，内置 SHA256 匹配）；修复 embeddable Python 忽略脚本目录/PYTHONPATH 的 truss_sdk import（runpy launcher 注入 sys.path）；下载的 Python 跑通 build→install→run E2E；devnote 0057 |

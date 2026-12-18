@@ -5,6 +5,7 @@
 - **评审日期**：2026-12-18
 - **评审版本**：`v2.0.3-beta.1`（进入 v2 第一轮 CR，按 ROADMAP §0.2）
 - **基线**：代码基线 `main` @ `fc78c04`（评审开始时工作区干净）；归档时 HEAD `899f547`（仅评审目录与 ROADMAP 版本变更）
+- **验收状态**：**通过**（`v2.0.3-beta.2`，基线 `2e91fe9`）——见 [06-acceptance.md](06-acceptance.md)
 - **测试基线**：实测 315 个 pass（240 顶层 + 75 子测试）+ 1 skip / `go vet` / `gofmt` 全绿
 - **范围**：v2 第一轮 CR。覆盖自 v1.0.9-rc.4 收尾、进入 `v2.0.0-alpha` 以来的全部 v2 改动（`b5e96ea^..fc78c04`，123 文件 / +7393 −350）：
   - TWC 内核迁到顶层 `twc/{project,workspace,workflow,planner}` 与 repocheck 扩展；
@@ -130,3 +131,8 @@ P3 集中在：运行中 `reload` 丢 `run:`/`project:` 根；`failurePolicy: re
 ## 修复记录（CR 结束后，追加）
 
 修复轮版本：`v2.0.3-beta.2`。逐条状态与关键修复见 [RESULT.md](RESULT.md)；CR 台账见 [../bugs/2026-12-18.md](../bugs/2026-12-18.md)。
+
+## 验收（v2 第一轮 CR 闭合）
+
+**通过**。P1 ×1（CR-097）、P2 ×3（CR-098/099/100）实测通过；P3 7 条已修、3 条（CR-102/108/110）部分按
+RESULT 声明接受。完整结论、独立探针与基线复核见 [06-acceptance.md](06-acceptance.md)。

@@ -7,6 +7,7 @@
 package main
 
 import (
+	"embed"
 	"flag"
 	"fmt"
 	"os"
@@ -15,28 +16,13 @@ import (
 	"unicode"
 )
 
-const devWorkflowProject = `{
-  "schemaVersion": "twc/v1",
-  "name": "%s",
-  "description": "dev-workflow template: check → fix → test → doc-sync",
-  "acceptance": [
-    "truss project check 通过",
-    "go test ./... 通过"
-  ],
-  "failurePolicy": "abort"
-}
-`
+//go:embed templates/dev-workflow/truss.project/project.json.tmpl
+var devWorkflowProject string
 
-const devWorkflowDAG = `{
-  "schemaVersion": "twc/v1",
-  "nodes": [
-    {"id": "check", "builtin": "project-check"},
-    {"id": "fix", "builtin": "fix", "after": ["check"]},
-    {"id": "test", "builtin": "go-test", "after": ["fix"]},
-    {"id": "doc-sync", "builtin": "doc-sync", "after": ["test"]}
-  ]
-}
-`
+//go:embed templates/dev-workflow/truss.project/workflow.dag.json
+var devWorkflowDAG []byte
+
+var _ embed.FS
 
 func runProjectInit(args []string) int {
 	fs := flag.NewFlagSet("truss project init", flag.ContinueOnError)
@@ -68,7 +54,7 @@ func runProjectInit(args []string) int {
 		return 1
 	}
 	name := templateProjectName(filepath.Base(abs))
-	if err := os.WriteFile(filepath.Join(pj, "project.json"), []byte(fmt.Sprintf(devWorkflowProject, name)), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(pj, "project.json"), []byte(strings.ReplaceAll(devWorkflowProject, "{{name}}", name)), 0o644); err != nil {
 		fmt.Fprintln(os.Stderr, "truss project init:", err)
 		return 1
 	}

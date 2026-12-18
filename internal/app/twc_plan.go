@@ -1,0 +1,101 @@
+// 本文件（twc_plan.go）：TWC planner 的宿主适配与 L1 校验反馈循环（M22 后续）。
+//
+// 职责：用 scheduler.CallByName 调 SDK 插件工具 TwcPlan；把候选写入临时项目目录跑 twc/project 的 CheckProjectDir；
+// 有问题时把 Violation 反馈给 planner 有限次重试。候选不落地到真实项目——写文件由宿主在外部另行确认（当前未接）。
+//
+// truss: v2.0.0-alpha
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/TimeOoout/truss/twc/planner"
+	"github.com/TimeOoout/truss/twc/project"
+)
+
+const maxPlannerAttempts = 3
+
+// planTWC 调 provider（已安装插件短名）执行 TwcPlan；校验失败时最多尝试 MaxAttempts 次（默认 2，上限 3）。
+func (s *stack) planTWC(ctx context.Context, provider string, req planner.Request) (planner.Response, []project.Violation, error) {
+	var last planner.Response
+	var lastVs []project.Violation
+	if provider == "" {
+		return last, nil, fmt.Errorf("TWC planner provider 不能为空")
+	}
+	attempts := req.Limits.MaxAttempts
+	if attempts <= 0 {
+		attempts = 2
+	}
+	if attempts > maxPlannerAttempts {
+		attempts = maxPlannerAttempts
+	}
+	sched := s.schedNow()
+	if sched == nil {
+		return last, nil, fmt.Errorf("调度器未就绪")
+	}
+	for i := 0; i < attempts; i++ {
+		rawReq, err := json.Marshal(req)
+		if err != nil {
+			return last, nil, err
+		}
+		raw, err := sched.CallByName(ctx, provider, planner.ToolName, rawReq)
+		if err != nil {
+			return last, lastVs, fmt.Errorf("调用 TWC planner %s.%s 失败: %w", provider, planner.ToolName, err)
+		}
+		var resp planner.Response
+		if err := json.Unmarshal(raw, &resp); err != nil {
+			return last, lastVs, fmt.Errorf("planner 响应不是合法 JSON: %w", err)
+		}
+		last = resp
+		lastVs = validateTWCCandidate(resp.Candidate)
+		errors := 0
+		for _, v := range lastVs {
+			if v.Severity == project.SeverityError {
+				errors++
+			}
+		}
+		if errors == 0 {
+			return resp, lastVs, nil
+		}
+		for _, v := range lastVs {
+			b, _ := json.Marshal(v)
+			req.Violations = append(req.Violations, json.RawMessage(b))
+		}
+	}
+	return last, lastVs, fmt.Errorf("TWC planner 候选未通过 L1 检查（尝试 %d 次）", attempts)
+}
+
+// validateTWCCandidate 把候选写到临时 truss.project/ 下并跑同一个 CheckProjectDir（不在真实项目写任何东西）。
+func validateTWCCandidate(c planner.Candidate) []project.Violation {
+	dir, err := os.MkdirTemp("", "truss-twc-plan-*")
+	if err != nil {
+		return []project.Violation{{RuleID: "P-000", Severity: project.SeverityError, Path: "planner", Message: "临时目录创建失败: " + err.Error()}}
+	}
+	defer os.RemoveAll(dir)
+	pj := filepath.Join(dir, project.DirName)
+	if err := os.MkdirAll(pj, 0o755); err != nil {
+		return []project.Violation{{RuleID: "P-000", Severity: project.SeverityError, Path: "planner", Message: err.Error()}}
+	}
+	if err := os.WriteFile(filepath.Join(pj, "project.json"), c.Project, 0o644); err != nil {
+		return []project.Violation{{RuleID: "P-000", Severity: project.SeverityError, Path: "planner", Message: err.Error()}}
+	}
+	if err := os.WriteFile(filepath.Join(pj, "workflow.dag.json"), c.Workflow, 0o644); err != nil {
+		return []project.Violation{{RuleID: "P-000", Severity: project.SeverityError, Path: "planner", Message: err.Error()}}
+	}
+	if len(c.GapPlugins) > 0 {
+		gapDir := filepath.Join(pj, "gap-plugins")
+		if err := os.MkdirAll(gapDir, 0o755); err != nil {
+			return []project.Violation{{RuleID: "P-000", Severity: project.SeverityError, Path: "planner", Message: err.Error()}}
+		}
+		for i, g := range c.GapPlugins {
+			if err := os.WriteFile(filepath.Join(gapDir, fmt.Sprintf("gap-%d.json", i)), g, 0o644); err != nil {
+				return []project.Violation{{RuleID: "P-000", Severity: project.SeverityError, Path: "planner", Message: err.Error()}}
+			}
+		}
+	}
+	return project.CheckProjectDir(pj).Violations
+}

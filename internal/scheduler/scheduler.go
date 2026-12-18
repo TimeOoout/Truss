@@ -396,6 +396,38 @@ func (s *Scheduler) Open(ctx context.Context, id string) error {
 	return nil
 }
 
+// CallByName 是宿主侧的直接工具调用（如 TWC planner）：按插件短名选最高版本，按需打开后调用。
+// 与 CallDependency 不同，它不是插件发起的，没有依赖边限制；调用方（宿主）负责权限与审计。
+func (s *Scheduler) CallByName(ctx context.Context, name, tool string, in json.RawMessage) (json.RawMessage, error) {
+	s.mu.Lock()
+	all := make([]*Instance, 0, len(s.instances))
+	for _, inst := range s.instances {
+		all = append(all, inst)
+	}
+	s.mu.Unlock()
+	var target *Instance
+	var best manifest.Version
+	for _, inst := range all {
+		if inst.Manifest.Declared.Name != name {
+			continue
+		}
+		v, err := manifest.ParseVersion(inst.Manifest.Declared.Version)
+		if err != nil {
+			continue
+		}
+		if target == nil || v.Compare(best) > 0 {
+			target, best = inst, v
+		}
+	}
+	if target == nil {
+		return nil, fmt.Errorf("scheduler: 未找到插件 %s", name)
+	}
+	if err := s.Open(ctx, target.ID); err != nil {
+		return nil, err
+	}
+	return s.Call(ctx, target.ID, tool, in)
+}
+
 // CallDependency 按依赖边调用另一个插件（M22）：要求目标在调用方声明的依赖边内，
 // 目标按需打开（含硬依赖闭包），再进行工具调用。capability 的 plugin.call 权限由上层先查。
 func (s *Scheduler) CallDependency(ctx context.Context, callerName, targetName, tool string, in json.RawMessage) (json.RawMessage, error) {

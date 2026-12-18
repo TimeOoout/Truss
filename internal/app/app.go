@@ -197,7 +197,8 @@ func Run(ctx context.Context, cfg Config) error {
 		Handler: withLogging(lg, newHandler(cfg.Version, store, capDeps,
 			httpapi.WithPluginStatus(statusFn),
 			httpapi.WithLogs(logsFn),
-			httpapi.WithDataDir(dataDir))),
+			httpapi.WithDataDir(dataDir),
+			httpapi.WithPluginOpener(st.open))),
 
 		// 防慢速攻击（Slowloris）：客户端只发一半请求头就挂着不动，
 		// 不设超时会让连接永久占用 goroutine。
@@ -232,8 +233,8 @@ func Run(ctx context.Context, cfg Config) error {
 		}
 	}()
 
-	// 服务已经在监听，现在启动插件：它们的启动钩子会回调能力接口。
-	st.start(ctx)
+	// v2 按需启动（M21）：启动时不自动启动已安装插件；通过 /v1/plugins/{id}/open
+	// 打开一个插件（含其硬依赖闭包）或由后续项目 workflow 调用。
 	defer func() { st.stop(context.WithoutCancel(ctx)) }()
 
 	// 两条退出路径：服务自己挂了，或者外部要求停止。

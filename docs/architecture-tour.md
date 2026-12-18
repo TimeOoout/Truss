@@ -30,7 +30,7 @@ Core（工作区 / 调度 / 能力网关 / 运行时）   安装、启停、调�
 | 工作区：WorkspaceSpec + `truss workspace check`、仓库自举 `truss.workspace/` | 已完成 |
 | M20 运行时：启动时发现/创建默认工作区、`shared/` 共享区、`workspace:` 逻辑根（`workspace.read/write`） | 部分（`project:`/`run:` 根、`runs/` 接网关、`permissions` 生效未做） |
 | M23 插件配置：`manifest.declared.config`（M-023）→ 合并（默认 < 工作区 < 项目）→ `TRUSS_PLUGIN_CONFIG` → `sdk.Config()` | 已完成 |
-| M21 依赖语义：安装允许缺硬依赖（`gate.CheckInstall`）；启动时激活检查（缺依赖插件标 failed） | 已完成 |
+| M21 依赖语义：安装允许缺硬依赖（`gate.CheckInstall`）；启动时激活检查（缺依赖插件标 failed）；按需打开（`POST /v1/plugins/{id}/open`，启动硬依赖闭包） | 已完成 |
 | M21 工作流引擎：`internal/workflow` 拓扑执行、`${node.output}`、builtin 钩子、skip/abort、超时、`runs/<id>/` | 引擎完成；**宿主入口/scheduler 调用桥未接** |
 | TWC 自举：仓库根 `truss.project/`；`project check` + `repocheck` 双重自检 | 已完成 |
 | MCP 只读治理面、M30 多会话协议、跨插件调用（M22）、wasm（M10）、共享缓存（M12）等 | 未开始 |
@@ -85,7 +85,8 @@ TWC L1：project（schema + project check）
 ## 5. 五条流
 
 **启动**
-`dataDir → .lock → 监听（端口顺延）→ registry → logging → 工作区（cwd 向上找 truss.workspace/；没有则创建同级 workspace/）→ admin.token → stack.load：读已安装清单 → 每插件令牌/配置/runtime → Host（含 workspace: 根）→ scheduler.New（激活依赖检查）→ HTTP serve → scheduler.Start`
+`dataDir → .lock → 监听（端口顺延）→ registry → logging → 工作区（cwd 向上找 truss.workspace/；没有则创建同级 workspace/）→ admin.token → stack.load：读已安装清单 → 每插件令牌/配置/runtime → Host（含 workspace: 根）→ scheduler.New（激活依赖检查）→ HTTP serve`
+**按需打开**：`POST /v1/plugins/{id}/open` → `scheduler.Open`：计算硬依赖闭包，按层启动未运行的插件、复用已运行实例；页面有「打开」按钮。启动时不再自动启动已安装插件（M21）。
 
 **安装**
 `zip → registry.InstallZip → gate.CheckInstall（M/G 规则；缺硬依赖/G-002/G-003 不再阻塞）→ 落盘 .plugin/.data + index.json → stack.load 重建`

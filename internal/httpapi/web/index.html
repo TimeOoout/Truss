@@ -543,6 +543,7 @@ function renderPlugins(records, states) {
       <td>${escapeHtml(rec.publisher || "—")}</td>
       <td style="color:${color}">${escapeHtml(state)}</td>
       <td style="white-space:nowrap">
+        <button class="btn ghost" data-open="${escapeHtml(rec.id)}">打开</button>
         <button class="btn ghost" data-detail="${escapeHtml(rec.id)}">详情</button>
         <button class="btn ghost" data-uninstall="${escapeHtml(rec.id)}">卸载</button>
       </td>
@@ -553,6 +554,9 @@ function renderPlugins(records, states) {
     <th align="left">状态</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
   for (const b of document.querySelectorAll("[data-uninstall]")) {
     b.onclick = () => uninstallPlugin(b.dataset.uninstall);
+  }
+  for (const b of document.querySelectorAll("[data-open]")) {
+    b.onclick = () => openPlugin(b.dataset.open);
   }
   for (const b of document.querySelectorAll("[data-detail]")) {
     b.onclick = () => showManifest(b.dataset.detail);
@@ -582,6 +586,13 @@ async function refreshPlugins() {
   }
   const states = (st.status === 200 && st.data && st.data.plugins) || [];
   renderPlugins(list.data && list.data.plugins, states);
+}
+
+async function openPlugin(id) {
+  if (!token()) { status("先填管理员令牌（.truss/admin.token）"); return; }
+  const r = await api("/v1/plugins/" + encodeURIComponent(id) + "/open", { method: "POST" });
+  status(r.status === 200 ? "已打开（含依赖闭包）" : "打开失败：" + ((r.data && r.data.error) || r.status));
+  refreshPlugins();
 }
 
 async function uninstallPlugin(id) {

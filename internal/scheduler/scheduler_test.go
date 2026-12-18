@@ -335,3 +335,65 @@ func TestStartTwiceAndStopIdempotent(t *testing.T) {
 		t.Fatalf("重复 Stop 应幂等，实际: %v", err)
 	}
 }
+
+// TestOpenStartsDependencyClosure 验证按需打开会启动硬依赖闭包，并复用已运行实例（M21）。
+func TestOpenStartsDependencyClosure(t *testing.T) {
+	r := &recorder{}
+	s, err := New([]*manifest.Manifest{mk("b", "a"), mk("a")},
+		factoryOf(r), WithDeferredDependencyCheck())
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	ctx := context.Background()
+	if err := s.Open(ctx, "b@1.0.0"); err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() { _ = s.Stop(ctx) }()
+	states := map[string]State{}
+	for _, st := range s.Status() {
+		states[st.ID] = st.State
+	}
+	if states["a@1.0.0"] != StateRunning || states["b@1.0.0"] != StateRunning {
+		t.Fatalf("b 的依赖闭包应都被启动: %v", states)
+	}
+	starts := map[string]int{}
+	for _, o := range r.order {
+		if len(o) > 6 && o[len(o)-6:] == ":start" {
+			starts[o[:len(o)-6]]++
+		}
+	}
+	if starts["a"] != 1 || starts["b"] != 1 {
+		t.Fatalf("a、b 应各启动一次: %v %v", starts, r.order)
+	}
+	// 再次打开：已运行实例复用，不重复启动
+	if err := s.Open(ctx, "b@1.0.0"); err != nil {
+		t.Fatalf("重复 Open: %v", err)
+	}
+	starts2 := map[string]int{}
+	for _, o := range r.order {
+		if len(o) > 6 && o[len(o)-6:] == ":start" {
+			starts2[o[:len(o)-6]]++
+		}
+	}
+	if starts2["a"] != 1 || starts2["b"] != 1 {
+		t.Fatalf("重复 Open 不应重复启动: %v", r.order)
+	}
+}
+
+// TestOpenFailsWhenDependencyMissing 验证缺硬依赖时 Open 失败且不启动目标。
+func TestOpenFailsWhenDependencyMissing(t *testing.T) {
+	r := &recorder{}
+	s, err := New([]*manifest.Manifest{mk("c", "ghost")},
+		factoryOf(r), WithDeferredDependencyCheck())
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	if err := s.Open(context.Background(), "c@1.0.0"); err == nil {
+		t.Fatal("缺依赖时 Open 应报错")
+	}
+	for _, o := range r.order {
+		if o == "c:start" {
+			t.Fatal("缺依赖时不应启动 c")
+		}
+	}
+}

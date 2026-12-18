@@ -61,7 +61,7 @@ func newTestStack(t *testing.T, rt runtime.Runtime) (*stack, *registry.Registry)
 	return st, reg
 }
 
-// TestStackLoadsAndActivates 覆盖"安装 → 重建 → 插件进入运行态"这条主路径。
+// TestStackLoadsAndActivates 覆盖"安装 → 重建（待打开）→ Open 进入运行态"（M21 按需启动）。
 func TestStackLoadsAndActivates(t *testing.T) {
 	rt := &fakeRuntime{}
 	st, _ := newTestStack(t, rt)
@@ -72,9 +72,20 @@ func TestStackLoadsAndActivates(t *testing.T) {
 	}
 	defer st.stop(ctx)
 
+	// v2 按需启动：reload 不自动启动新装插件
 	statuses := st.statuses()
+	if len(statuses) != 1 || string(statuses[0].State) != "pending" {
+		t.Fatalf("reload 后应为 pending，实际 %+v", statuses)
+	}
+	if rt.starts != 0 {
+		t.Fatalf("未打开前不应启动，实际 %d", rt.starts)
+	}
+	if err := st.schedNow().Open(ctx, "itest@1.0.0"); err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	statuses = st.statuses()
 	if len(statuses) != 1 || string(statuses[0].State) != "running" {
-		t.Fatalf("应有一个 running 实例，实际 %+v", statuses)
+		t.Fatalf("Open 后应有一个 running 实例，实际 %+v", statuses)
 	}
 	if rt.starts != 1 {
 		t.Fatalf("运行时应被启动一次，实际 %d", rt.starts)
@@ -95,6 +106,9 @@ func TestStackUninstallRevokes(t *testing.T) {
 	}
 	if len(st.pluginsNow()) != 1 {
 		t.Fatal("安装后应有一个令牌")
+	}
+	if err := st.schedNow().Open(ctx, "itest@1.0.0"); err != nil {
+		t.Fatalf("Open: %v", err)
 	}
 
 	recs := reg.List()

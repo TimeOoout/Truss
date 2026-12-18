@@ -9,7 +9,7 @@
 
 当前处于 **v2 开发周期**（`2.0.0-alpha`）：v1（`1.0.9-rc.4` 收尾）已把"插件装得上、起得来、越界留痕"做稳；
 v2 做治理脚手架（TWC L1）+ 多插件协作运行时（自描述目录/工作区/项目/workflow/调用/配置）。
-**v2 还在开发中**，当前已落地：TWC L1 的项目 / 工作区 schema 与 check、默认工作区与 `workspace:` 逻辑根、插件配置合并（M23）、WorkflowDAG 执行引擎与运行目录（M21 第一片）；项目运行入口与多会话协议尚未接入。
+**v2 还在开发中**，当前已落地：TWC L1 的项目 / 工作区 schema 与 check、默认工作区与 `workspace:` 逻辑根、插件配置合并（M23）、WorkflowDAG 执行引擎与运行目录、**按需打开插件（启动依赖闭包）**；插件不再随启动自动运行，安装后在页面点「打开」或调用 `POST /v1/plugins/{id}/open`。
 
 定位与边界见 [docs/positioning.md](docs/positioning.md)。
 
@@ -64,6 +64,7 @@ Core（工作区 / 调度 / 能力网关 / 运行时）
 | 插件调用宿主能力 | `POST /v1/capability`（需插件令牌） |
 | 从源码构建（页面用） | `POST /v1/build`（需管理员令牌） |
 | 项目规格离线校验（TWC L1） | `truss project check [-json] [目录]`（`twc/v1`；见 [docs/twc-schemas.md](docs/twc-schemas.md)） |
+| 按需打开插件（启动硬依赖闭包） | `POST /v1/plugins/{id}/open`（页面「打开」按钮） |
 | 工作区配置离线校验（TWC L1） | `truss workspace check [-json] [目录]`（`twc/v1`；级联检查引用项目） |
 | 浏览器演示页（内嵌，无需前端构建） | `GET /` |
 

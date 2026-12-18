@@ -9,10 +9,11 @@
 //
 // 本文件（router.go）：HTTP 路由注册与依赖注入，不含业务逻辑。
 //
-// truss: v1.0.9-beta
+// truss: v2.0.0-alpha
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -44,6 +45,14 @@ type routerDeps struct {
 
 	// logs 返回最近事件；为 nil 时 /v1/logs 返回 503。
 	logs func(int) []LogEntry
+
+	// open 按需打开插件（启动依赖闭包）；为 nil 时 open 端点返回 503。
+	open func(context.Context, string) error
+}
+
+// WithPluginOpener 注入按需打开插件（含依赖闭包）的动作。
+func WithPluginOpener(fn func(context.Context, string) error) Option {
+	return func(d *routerDeps) { d.open = fn }
 }
 
 // WithLogs 注入日志来源。
@@ -171,6 +180,9 @@ func NewRouter(version string, opts ...Option) http.Handler {
 
 	// 卸载。用路径参数而不是 query，语义更直观。
 	mux.HandleFunc("DELETE /v1/plugins/{id}", handleUninstall(deps.store, deps.capability.Token, deps.capability.Insecure))
+
+	// 按需打开一个插件（启动它的硬依赖闭包）。
+	mux.HandleFunc("POST /v1/plugins/{id}/open", handleOpenPlugin(deps.open, deps.capability.Token, deps.capability.Insecure))
 
 	// 能力调用：SDK 开发的插件的文件操作都从这里过，宿主负责鉴权与记录。
 	mux.HandleFunc("POST /v1/capability", handleCapability(deps.capability))

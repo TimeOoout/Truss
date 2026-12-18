@@ -127,7 +127,10 @@ type Scheduler struct {
 
 	// deferDepCheck 为 true 时，缺硬依赖的插件不使 New 失败，而是标记为 failed。
 	deferDepCheck bool
-	failures      []error
+
+	// openMu 串行化按需打开（Open），避免两个打开操作并发启动同一插件。
+	openMu   sync.Mutex
+	failures []error
 }
 
 // New 校验输入并构造调度器。
@@ -272,6 +275,102 @@ func (s *Scheduler) Start(ctx context.Context) error {
 	errs := append([]error(nil), s.failures...)
 	s.mu.Unlock()
 	return errors.Join(errs...)
+}
+
+// Open 按需打开一个插件：启动它和它的全部硬依赖闭包，已经运行的复用（M21）。
+// 返回 error 表示找不到插件、依赖闭包不满足或启动失败；失败时回滚本次新启动的实例。
+func (s *Scheduler) Open(ctx context.Context, id string) error {
+	s.openMu.Lock()
+	defer s.openMu.Unlock()
+
+	s.mu.Lock()
+	if s.stopped {
+		s.mu.Unlock()
+		return ErrStopped
+	}
+	target, ok := s.instances[id]
+	if !ok {
+		s.mu.Unlock()
+		return fmt.Errorf("scheduler: 未找到插件 %s", id)
+	}
+	instances := make([]*Instance, 0, len(s.instances))
+	for _, inst := range s.instances {
+		instances = append(instances, inst)
+	}
+	layers := s.layers
+	s.mu.Unlock()
+
+	byName := map[string][]*Instance{}
+	for _, inst := range instances {
+		byName[inst.Manifest.Declared.Name] = append(byName[inst.Manifest.Declared.Name], inst)
+	}
+	needed := map[string]bool{}
+	var visit func(inst *Instance) error
+	visit = func(inst *Instance) error {
+		if needed[inst.ID] {
+			return nil
+		}
+		for _, dep := range inst.Manifest.Declared.Dependencies.Hard {
+			r, err := manifest.ParseRange(dep.VersionRange)
+			if err != nil {
+				return fmt.Errorf("插件 %s 的依赖版本范围非法: %w", inst.ID, err)
+			}
+			var chosen *Instance
+			var best manifest.Version
+			for _, cand := range byName[dep.Name] {
+				v, err := manifest.ParseVersion(cand.Manifest.Declared.Version)
+				if err != nil || !r.Contains(v) {
+					continue
+				}
+				if st := cand.Status(); st.State == StateFailed && cand.Runtime == nil {
+					continue // 被激活检查阻塞的候选不可用
+				}
+				if chosen == nil || v.Compare(best) > 0 {
+					chosen, best = cand, v
+				}
+			}
+			if chosen == nil {
+				return fmt.Errorf("插件 %s 的硬依赖 %q（%s）未安装或不可用", inst.ID, dep.Name, dep.VersionRange)
+			}
+			if err := visit(chosen); err != nil {
+				return err
+			}
+		}
+		needed[inst.ID] = true
+		return nil
+	}
+	if err := visit(target); err != nil {
+		return err
+	}
+
+	started := make([]*Instance, 0)
+	rollback := func() {
+		for i := len(started) - 1; i >= 0; i-- {
+			_ = started[i].Runtime.Stop(context.WithoutCancel(ctx))
+			started[i].set(StateStopped, nil)
+		}
+	}
+	for _, layer := range layers {
+		for _, lid := range layer {
+			if !needed[lid] {
+				continue
+			}
+			inst := s.instances[lid]
+			if inst == nil || inst.Runtime == nil {
+				rollback()
+				return fmt.Errorf("插件 %s 不可启动（没有运行时）", lid)
+			}
+			if st := inst.Status(); st.State == StateRunning {
+				continue
+			}
+			if err := s.startOne(ctx, inst); err != nil {
+				rollback()
+				return err
+			}
+			started = append(started, inst)
+		}
+	}
+	return nil
 }
 
 // startLayer 并发启动一层，等全部完成后再交给上一层。

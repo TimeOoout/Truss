@@ -186,12 +186,51 @@ func (s *stack) start(ctx context.Context) {
 	}
 }
 
-// reload 是安装/卸载之后的完整重建：load + start，错误向上传。
+// reload 是安装/卸载之后的完整重建：load + 重新打开此前处于 running 的插件。
+// v2 按需启动：新安装的插件不会自动启动，等用户 Open 或项目 workflow 调用（M21）。
 func (s *stack) reload(ctx context.Context) error {
+	wasRunning := []string{}
+	if old := s.schedNow(); old != nil {
+		for _, st := range old.Status() {
+			if st.State == scheduler.StateRunning {
+				wasRunning = append(wasRunning, st.ID)
+			}
+		}
+	}
 	if err := s.load(ctx); err != nil {
 		return err
 	}
-	return s.startErr(ctx)
+	sched := s.schedNow()
+	if sched == nil {
+		return nil
+	}
+	for _, id := range wasRunning {
+		if err := sched.Open(ctx, id); err != nil && s.logf != nil {
+			s.logf("plugin.reopen.failed", map[string]any{"plugin": id, "error": err.Error()})
+		}
+	}
+	return nil
+}
+
+// open 按需打开一个已安装插件（recordID 是安装记录 id），启动其硬依赖闭包。
+func (s *stack) open(ctx context.Context, recordID string) error {
+	var name, version string
+	found := false
+	for _, rec := range s.reg.List() {
+		if rec.ID == recordID {
+			name, version = rec.Name, rec.Version
+			found = true
+			break
+		}
+	}
+	if !found {
+		return fmt.Errorf("未找到插件记录 %s", recordID)
+	}
+	sched := s.schedNow()
+	if sched == nil {
+		return fmt.Errorf("调度器未就绪")
+	}
+	return sched.Open(ctx, manifest.NodeID(name, version))
 }
 
 // stopAll 停掉当前所有实例：升级会删旧产物目录，进程占着文件就删不掉。

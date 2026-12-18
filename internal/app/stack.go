@@ -41,8 +41,10 @@ type stack struct {
 	// projectRoot 是 project: 逻辑根的物理根（当前活跃项目根）；空表示未配置。
 	projectRoot string
 
-	// runMu 串行化项目工作流运行（当前 run: 逻辑根是进程级的一个活动运行）。
-	runMu sync.Mutex
+	// runStateMu 保护 activeRuns。单个活动 run 时 project:/run: 指向它；
+	// 并发多个 run 时两者 fail closed（空），避免跨 run 串写。
+	runStateMu sync.Mutex
+	activeRuns map[string]runScope
 
 	// idleTimeout 传给 scheduler 的空闲回收阈值（0 关闭）。
 	idleTimeout time.Duration
@@ -58,6 +60,23 @@ type stack struct {
 	host   *capability.Host
 	ctl    map[string]string
 	tokens map[string]string
+}
+
+// runScope 是一个活动工作流运行的目录作用域。
+type runScope struct {
+	projectRoot string
+	runDir      string
+}
+
+// effectiveAllowlist：项目 permissions 优先，否则工作区 permissions；都为空则无白名单限制。
+func effectiveAllowlist(ws *workspace.Workspace, proj *project.ProjectSpec) []string {
+	if proj != nil && len(proj.Permissions) > 0 {
+		return proj.Permissions
+	}
+	if ws != nil && len(ws.Permissions) > 0 {
+		return ws.Permissions
+	}
+	return nil
 }
 
 func newStack(reg *registry.Registry, hostAddr string,
@@ -159,7 +178,7 @@ func (s *stack) load(ctx context.Context) error {
 		}
 		return d, nil
 	}
-	host := capability.NewHost(capability.NewPolicy(manifests), dataRoot,
+	host := capability.NewHost(capability.NewPolicy(manifests, capability.WithAllowlist(effectiveAllowlist(s.ws, s.proj))), dataRoot,
 		capability.WithWorkspaceRoot(s.workspaceShared),
 		capability.WithProjectRoot(s.projectRoot))
 

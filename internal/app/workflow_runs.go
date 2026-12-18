@@ -103,3 +103,42 @@ func (s *stack) getRun(id string) (RunRecord, error) {
 	}
 	return rec, nil
 }
+
+// registerRun 登记一个活动运行；单 run 时 project:/run: 指向它，多 run 并发时 fail closed。
+func (s *stack) registerRun(id, projectRoot, runDir string) {
+	s.runStateMu.Lock()
+	defer s.runStateMu.Unlock()
+	if s.activeRuns == nil {
+		s.activeRuns = map[string]runScope{}
+	}
+	s.activeRuns[id] = runScope{projectRoot: projectRoot, runDir: runDir}
+	s.syncRunRootsLocked()
+}
+
+func (s *stack) unregisterRun(id string) {
+	s.runStateMu.Lock()
+	defer s.runStateMu.Unlock()
+	delete(s.activeRuns, id)
+	s.syncRunRootsLocked()
+}
+
+func (s *stack) syncRunRootsLocked() {
+	h := s.hostNow()
+	if h == nil {
+		return
+	}
+	switch len(s.activeRuns) {
+	case 0:
+		h.SetProjectRoot(s.projectRoot)
+		h.SetRunRoot("")
+	case 1:
+		for _, r := range s.activeRuns {
+			h.SetProjectRoot(r.projectRoot)
+			h.SetRunRoot(r.runDir)
+		}
+	default:
+		// 并发多个 run：run:/project: 无法无歧义归属，明确关闭，等降到 1 个再恢复。
+		h.SetProjectRoot("")
+		h.SetRunRoot("")
+	}
+}

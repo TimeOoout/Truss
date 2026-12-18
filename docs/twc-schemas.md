@@ -155,6 +155,6 @@ truss workspace check -json [目录]  # 工作区 Report JSON
 - **不检查 `inputs` 绑定表达式**：`"${read.output}"` 目前只作为字符串保存。
 - **builtin 任务的执行**（`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`）尚未实现：schema 只接受它们的声明，执行器归 M25 dev-workflow 模板。
 - **默认工作区自动创建（与 `.truss` 同级）、`shared/` 共享区、`workspace:` 逻辑根**：已实现（M20 运行时切片，见 `.devnote/0025`）。
-- **运行目录**：`internal/workflow` 引擎可创建 `runs/<run-id>/{input,shared,output,tmp}`；`project:` / `run:` 逻辑根已接能力网关（`project.*` / `run.*`），`run:` 随活动 workflow 设置；`permissions` 运行时生效与并发多 run 隔离仍待做。
+- **运行目录**：`internal/workflow` 引擎可创建 `runs/<run-id>/{input,shared,output,tmp}`；`project:` / `run:` 逻辑根已接能力网关（`project.*` / `run.*`），`run:` 随活动 workflow 设置；`permissions` 白名单已在能力网关运行时生效（项目 permissions 优先，否则工作区 permissions；未配置则不额外限制，且仍须插件已声明）；并发多 run 各有独立 runId/目录/记录，但并发期间 `project:`/`run:` 根 fail closed（仅单活动 run 时可用）。
 - MCP `project check` 工具：交给后续 M24。
 - TWC L2 / L2.5（澄清、候选 DAG 生成、缺口展开）与 `spec.json`：属于 v3。

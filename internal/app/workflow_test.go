@@ -13,9 +13,11 @@ import (
 	"testing"
 
 	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/project"
 	"github.com/TimeOoout/truss/internal/registry"
 	"github.com/TimeOoout/truss/internal/runtime"
 	"github.com/TimeOoout/truss/internal/workflow"
+	"github.com/TimeOoout/truss/internal/workspace"
 )
 
 func writeTestFile(t *testing.T, path, content string) {
@@ -160,5 +162,64 @@ func TestRunProjectPluginNode(t *testing.T) {
 	}
 	if runs[0].Result == nil || len(runs[0].Result.Steps) != 1 {
 		t.Fatalf("运行记录应含步骤结果: %+v", runs[0])
+	}
+}
+
+// TestRunProjectConcurrentRuns 验证两个 run 可以并行（不再被 runMu 串行化）且各自有独立 runId/目录/记录。
+func TestRunProjectConcurrentRuns(t *testing.T) {
+	root := t.TempDir()
+	reg, err := registry.Open(filepath.Join(root, ".truss"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := newStack(reg, "127.0.0.1:9999", nil)
+	st.workspaceShared = filepath.Join(root, "shared")
+	proj := filepath.Join(root, "proj")
+	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
+	writeTestFile(t, filepath.Join(proj, "truss.project", "workflow.dag.json"),
+		`{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`)
+
+	start := make(chan struct{})
+	errs := make(chan error, 2)
+	for i := 0; i < 2; i++ {
+		go func() {
+			<-start
+			_, err := st.runProject(context.Background(), proj)
+			errs <- err
+		}()
+	}
+	close(start)
+	for i := 0; i < 2; i++ {
+		if err := <-errs; err != nil {
+			t.Fatalf("并发 runProject 失败: %v", err)
+		}
+	}
+	runs := st.listRuns()
+	if len(runs) != 2 || runs[0].RunID == runs[1].RunID {
+		t.Fatalf("应有两条不同的运行记录: %+v", runs)
+	}
+	for _, r := range runs {
+		if r.Status != "succeeded" {
+			t.Fatalf("运行状态应为 succeeded: %+v", r)
+		}
+		if _, err := os.Stat(filepath.Join(root, "runs", r.RunID, "run.json")); err != nil {
+			t.Fatalf("缺少运行记录文件: %v", err)
+		}
+	}
+}
+
+// TestEffectiveAllowlist 验证权限白名单优先级：项目 permissions > 工作区 permissions。
+func TestEffectiveAllowlist(t *testing.T) {
+	ws := &workspace.Workspace{Permissions: []string{"workspace.read"}}
+	proj := &project.ProjectSpec{Permissions: []string{"fs.read"}}
+	if got := effectiveAllowlist(ws, proj); len(got) != 1 || got[0] != "fs.read" {
+		t.Fatalf("项目 permissions 应优先: %v", got)
+	}
+	if got := effectiveAllowlist(ws, &project.ProjectSpec{}); len(got) != 1 || got[0] != "workspace.read" {
+		t.Fatalf("项目未配置时应用工作区 permissions: %v", got)
+	}
+	if got := effectiveAllowlist(nil, nil); got != nil {
+		t.Fatalf("都未配置应为 nil: %v", got)
 	}
 }

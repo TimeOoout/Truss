@@ -187,3 +187,19 @@ func TestProjectAndRunLogicalRoots(t *testing.T) {
 		t.Fatal("未配置项目根时 project: 应报错")
 	}
 }
+
+// TestPolicyAllowlist 验证 permissions 白名单在声明能力之上再做一次拒绝；nil 白名单不限制。
+func TestPolicyAllowlist(t *testing.T) {
+	p := NewPolicy([]*manifest.Manifest{testManifest("a", string(Read), string(Write))},
+		WithAllowlist([]string{string(Read)}))
+	if err := p.Allow("a", Read); err != nil {
+		t.Fatalf("白名单内的 Read 应允许: %v", err)
+	}
+	if err := p.Allow("a", Write); !errors.Is(err, ErrDenied) {
+		t.Fatalf("白名单外的 Write 应 ErrDenied: %v", err)
+	}
+	open := NewPolicy([]*manifest.Manifest{testManifest("a", string(Read), string(Write))})
+	if err := open.Allow("a", Write); err != nil {
+		t.Fatalf("无白名单时声明即可用: %v", err)
+	}
+}

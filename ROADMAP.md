@@ -7,7 +7,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**alpha**（v2.0.0 开发周期开始；v1 以 `v1.0.9-rc.4` 收尾，不再单独发 release）
 - 最后核对：2026-12-18
-- 验收基线：`go test ./...` 307 个用例全过（233 顶层 + 74 子测试，1 个环境 skip）/ release 构建 9,344,512 B（约 8.91 MiB）/ 零第三方依赖
+- 验收基线：`go test ./...` 310 个用例全过（236 顶层 + 74 子测试，1 个环境 skip）/ release 构建 9,349,632 B（约 8.92 MiB）/ 零第三方依赖
 
 ---
 
@@ -210,8 +210,8 @@ ACL 区分不了「框架」和「插件」——两者的权限完全一样。
 
 | 编号 | 里程碑 | 状态 | 说明 |
 |---|---|---|---|
-| M20 | **工作区（Workspace）** | 进行中 | 自描述目录 `truss.workspace/workspace.json`（默认 `workspace/`，与 `.truss` 同级；向上查找识别）；`.truss/` 只做运行时目录；逻辑根权限 `plugin:` / `project:` / `workspace:` / `run:`；共享区 / 缓存 / 日志边界；`workspace.read` / `workspace.write` 能力。**已落地**：WorkspaceSpec + `truss workspace check` + 仓库 `truss.workspace/` 自举 + 启动时发现/创建默认工作区 + `shared/` 共享区 + `workspace:` 逻辑根（`workspace.read`/`workspace.write`）；**待做**：`project:` / `run:` 逻辑根、`runs/<run-id>/` 运行目录、`permissions` 运行时生效 |
-| M21 | **项目与工作流** | 进行中 | 自描述项目根 `truss.project/`（`project.json` + `spec.json` / `decisions.json` / `workflow.dag.json` / `gate-report.json` / `plugins.lock.json` / `expansions/` / `gap-plugins/`）；引用的插件、依赖、workflow（step DAG）、给 agent 的简介；"编写插件"与"新建项目"是两个动作；**安装不做依赖闭包检查、激活时才检查**；"打开插件"= 启动其依赖闭包。**已落地**：WorkflowDAG 执行引擎（拓扑顺序 / `${node.output}` / builtin 钩子 / onFailure / 超时）+ `runs/<run-id>/{input,shared,output,tmp}` 运行目录（`internal/workflow`）；**已落地（续）**：安装期不再拒绝缺硬依赖（`gate.CheckInstall`），启动时激活检查（`scheduler.WithDeferredDependencyCheck`）；**按需打开/关闭**：启动不自动运行；`open`/`close` API + 页面按钮；关闭会连带停止依赖它的 running 插件；`reapIdle` 空闲回收（`-idle-timeout`，默认 30m，0 关闭）；**项目 activate**：`truss project activate` 检查引用插件与硬依赖闭包（P-018）；**已落地（再续）**：工作流宿主入口 `POST /v1/project/run` + `scheduler.Call` 桥 + builtin（project-check/go-test/go-vet/cross-build）+ `runProject` 前接 P-018 激活检查；**已落地（根）**：`project:`/`run:` 逻辑根（`project.read/write`、`run.read/write`；`run:` 随活动 workflow 设置）；**已落地（收敛）**：`doc-sync` builtin（跑 repocheck，不自动改写文档）、builtin 的 go 可执行文件 PATH→托管 SDK 回退、`runProject` 运行前按需打开项目插件；**已落地（收尾）**：workflow CLI `truss run`、页面运行/历史入口、`GET /v1/runs` / `GET /v1/runs/{id}`、`runs/<id>/run.json` 运行记录；专项测试（插件节点 workflow、Close/ReapIdle/Call、运行历史）；**待做**：`permissions` 运行时生效、并发多 run 隔离 |
+| M20 | **工作区（Workspace）** | **已完成** | 自描述目录 `truss.workspace/workspace.json`（默认 `workspace/`，与 `.truss` 同级；向上查找识别）；`.truss/` 只做运行时目录；逻辑根权限 `plugin:` / `project:` / `workspace:` / `run:`；共享区 / 缓存 / 日志边界；`workspace.read` / `workspace.write` 能力。**已落地**：WorkspaceSpec + `truss workspace check` + 仓库 `truss.workspace/` 自举 + 启动时发现/创建默认工作区 + `shared/` 共享区 + `workspace:` 逻辑根（`workspace.read`/`workspace.write`）；**已落地（续）**：`project:`/`run:` 逻辑根、`runs/<run-id>/` 运行目录、`permissions` 白名单运行时生效（项目优先于工作区） |
+| M21 | **项目与工作流** | 进行中 | 自描述项目根 `truss.project/`（`project.json` + `spec.json` / `decisions.json` / `workflow.dag.json` / `gate-report.json` / `plugins.lock.json` / `expansions/` / `gap-plugins/`）；引用的插件、依赖、workflow（step DAG）、给 agent 的简介；"编写插件"与"新建项目"是两个动作；**安装不做依赖闭包检查、激活时才检查**；"打开插件"= 启动其依赖闭包。**已落地**：WorkflowDAG 执行引擎（拓扑顺序 / `${node.output}` / builtin 钩子 / onFailure / 超时）+ `runs/<run-id>/{input,shared,output,tmp}` 运行目录（`internal/workflow`）；**已落地（续）**：安装期不再拒绝缺硬依赖（`gate.CheckInstall`），启动时激活检查（`scheduler.WithDeferredDependencyCheck`）；**按需打开/关闭**：启动不自动运行；`open`/`close` API + 页面按钮；关闭会连带停止依赖它的 running 插件；`reapIdle` 空闲回收（`-idle-timeout`，默认 30m，0 关闭）；**项目 activate**：`truss project activate` 检查引用插件与硬依赖闭包（P-018）；**已落地（再续）**：工作流宿主入口 `POST /v1/project/run` + `scheduler.Call` 桥 + builtin（project-check/go-test/go-vet/cross-build）+ `runProject` 前接 P-018 激活检查；**已落地（根）**：`project:`/`run:` 逻辑根（`project.read/write`、`run.read/write`；`run:` 随活动 workflow 设置）；**已落地（收敛）**：`doc-sync` builtin（跑 repocheck，不自动改写文档）、builtin 的 go 可执行文件 PATH→托管 SDK 回退、`runProject` 运行前按需打开项目插件；**已落地（收尾）**：workflow CLI `truss run`、页面运行/历史入口、`GET /v1/runs` / `GET /v1/runs/{id}`、`runs/<id>/run.json` 运行记录；专项测试（插件节点 workflow、Close/ReapIdle/Call、运行历史）；**已落地（最终）**：permissions 白名单运行时生效（项目 > 工作区，声明+白名单双重判定）；并发多 run 不再串行（独立 runId/目录/记录），并发期间 `project:`/`run:` 根 fail closed；**剩余（非主线产物）**：新建项目脚手架、decisions/gate-report/plugins.lock 等、逐 run 权限与项目根精确路由 |
 | M22 | **跨插件调用** | 未开始 | 宿主代理 `sdk.Call`；**`plugin.call` 能力可选**（不声明就只能靠编排注入数据）；SDK 同时提供 Call / 工作区 / 事件总线 / 插件配置；插件直连不支持 |
 | M23 | **插件配置** | **已完成** | 迁到项目配置 `project.json` 的 `plugins.<id>.config`（取代 0015 的 `.data/.../config.json`）；优先级：项目 > 工作区 `pluginDefaults` > 插件默认；密钥 / 令牌不进项目配置；插件可声明配置项。**已落地**：`manifest.declared.config`（M-023）、`internal/pluginconfig` 浅合并、疑似密钥字段拒绝（P-005/W-007）、`TRUSS_PLUGIN_CONFIG` + `sdk.Config()`；宿主解释配置语义（如自动启动）留给插件/后续 |
 | M24 | **TWC L1** | **已完成** | 已落地：`twc/v1` 四份 schema + 离线 `project check`（`internal/project`、`truss project check`、`docs/twc-schemas.md`）+ **自举**（仓库自带 `truss.project/`，`project check` 与 `repocheck` 双重自检）+ MCP 只读治理面（`truss mcp`：initialize/ping/tools list/call；project_check/check/repair dry-run/status/logs）；Core 无 LLM（设计约束） |
@@ -324,6 +324,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-18 | M20 完成：permissions 白名单运行时生效（项目 > 工作区）；M21 去 runMu 串行化：并发 run 独立目录/记录，并发期 project:/run: fail closed（逐 run 路由未做）；devnote 0035 |
 | 2026-12-18 | M21 收尾：工作流运行历史 `runs/<id>/run.json`、`GET /v1/runs`、页面运行/历史、`truss run` CLI；插件节点 workflow 与 Close/ReapIdle/Call 专项测试；修复 ReapIdle 活跃依赖方保护反向；devnote 0034 |
 | 2026-12-18 | M21 收敛：`doc-sync` builtin（repocheck 文档一致性检查）+ go PATH/GOROOT 回退；runProject 前打开项目插件；devnote 0033 |
 | 2026-12-18 | M24 完成：`truss mcp` 只读 MCP 治理面（stdio JSON-RPC 2.0；project_check/check/repair dry-run/status/logs）；M14 进行中（多会话工具待 M30）；devnote 0032 |

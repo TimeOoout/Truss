@@ -47,14 +47,37 @@ var ErrDenied = errors.New("capability: 能力未声明")
 // 不能让它一次读走/写入一个 GB 级文件。
 const maxIOSize = 16 << 20
 
-// Policy 记录每个插件声明了哪些能力。
+// Policy 记录每个插件声明了哪些能力，以及当前项目/工作区的权限白名单。
 type Policy struct {
 	// declared[插件名] = 能力集合
 	declared map[string]map[Name]bool
+
+	// allowlist 是项目/工作区的 permissions 白名单；nil 表示没有配置（不额外限制）。
+	allowlist map[Name]bool
+}
+
+// PolicyOption 是可选的策略配置。
+type PolicyOption func(*Policy)
+
+// WithAllowlist 设置能力白名单（project.permissions 优先，其次 workspace.permissions，均未配置时传空）。
+func WithAllowlist(caps []string) PolicyOption {
+	return func(p *Policy) {
+		if len(caps) == 0 {
+			p.allowlist = nil
+			return
+		}
+		m := make(map[Name]bool, len(caps))
+		for _, c := range caps {
+			if s := strings.TrimSpace(c); s != "" {
+				m[Name(s)] = true
+			}
+		}
+		p.allowlist = m
+	}
 }
 
 // NewPolicy 从一批清单构建策略。
-func NewPolicy(ms []*manifest.Manifest) *Policy {
+func NewPolicy(ms []*manifest.Manifest, opts ...PolicyOption) *Policy {
 	p := &Policy{declared: make(map[string]map[Name]bool, len(ms))}
 	for _, m := range ms {
 		set := make(map[Name]bool, len(m.Declared.Capabilities.Requires))
@@ -63,15 +86,21 @@ func NewPolicy(ms []*manifest.Manifest) *Policy {
 		}
 		p.declared[m.Declared.Name] = set
 	}
+	for _, o := range opts {
+		o(p)
+	}
 	return p
 }
 
-// Allow 检查插件是否声明了某个能力。
+// Allow 检查插件是否声明了某个能力，并且该能力在当前权限白名单内（如配置了白名单）。
 func (p *Policy) Allow(plugin string, c Name) error {
-	if p.declared[plugin][c] {
-		return nil
+	if !p.declared[plugin][c] {
+		return fmt.Errorf("%w: 插件 %q 未声明 %q", ErrDenied, plugin, c)
 	}
-	return fmt.Errorf("%w: 插件 %q 未声明 %q", ErrDenied, plugin, c)
+	if p.allowlist != nil && !p.allowlist[c] {
+		return fmt.Errorf("%w: 能力 %q 不在当前项目/工作区 permissions 白名单内", ErrDenied, c)
+	}
+	return nil
 }
 
 // Host 执行能力调用。
@@ -85,11 +114,11 @@ type Host struct {
 	// workspaceRoot 是 workspace: 逻辑根的物理根（工作区共享区）。空表示未配置。
 	workspaceRoot string
 
-	// projectRoot 是 project: 逻辑根的物理根（项目根，即 truss.project/ 的父目录）。
+	// projectRoot / runRoot 可在运行期切换（并发 workflow 运行期间 fail closed）；rootsMu 保护。
+	rootsMu     sync.RWMutex
 	projectRoot string
 
 	// runRoot 是当前 run: 逻辑根的物理根（runs/<run-id>/）；由工作流运行期设置。
-	runMu   sync.RWMutex
 	runRoot string
 }
 
@@ -103,19 +132,26 @@ func WithWorkspaceRoot(dir string) HostOption {
 
 // WithProjectRoot 设置 project: 逻辑根的物理根（项目根）。
 func WithProjectRoot(dir string) HostOption {
-	return func(h *Host) { h.projectRoot = dir }
+	return func(h *Host) { h.rootsMu.Lock(); h.projectRoot = dir; h.rootsMu.Unlock() }
 }
 
 // WithRunRoot 设置 run: 逻辑根的物理根（本次运行目录）。
 func WithRunRoot(dir string) HostOption {
-	return func(h *Host) { h.runRoot = dir }
+	return func(h *Host) { h.rootsMu.Lock(); h.runRoot = dir; h.rootsMu.Unlock() }
 }
 
-// SetRunRoot 在运行期切换当前 run: 逻辑根；传空字符串表示没有活动运行。
+// SetRunRoot 在运行期切换当前 run: 逻辑根；传空字符串表示没有活动运行/并发运行不可用。
 func (h *Host) SetRunRoot(dir string) {
-	h.runMu.Lock()
+	h.rootsMu.Lock()
 	h.runRoot = dir
-	h.runMu.Unlock()
+	h.rootsMu.Unlock()
+}
+
+// SetProjectRoot 在运行期切换 project: 逻辑根；传空字符串表示并发运行期间不可用。
+func (h *Host) SetProjectRoot(dir string) {
+	h.rootsMu.Lock()
+	h.projectRoot = dir
+	h.rootsMu.Unlock()
 }
 
 // NewHost 构造能力网关。
@@ -182,16 +218,19 @@ func (h *Host) rootFor(plugin, root string) (string, error) {
 		}
 		return filepath.Clean(h.workspaceRoot), nil
 	case "project":
-		if strings.TrimSpace(h.projectRoot) == "" {
-			return "", errors.New("capability: 项目根未配置，无法使用 project: 逻辑根")
+		h.rootsMu.RLock()
+		pr := h.projectRoot
+		h.rootsMu.RUnlock()
+		if strings.TrimSpace(pr) == "" {
+			return "", errors.New("capability: 项目根未配置或并发运行期间不可用，无法使用 project: 逻辑根")
 		}
-		return filepath.Clean(h.projectRoot), nil
+		return filepath.Clean(pr), nil
 	case "run":
-		h.runMu.RLock()
+		h.rootsMu.RLock()
 		r := h.runRoot
-		h.runMu.RUnlock()
+		h.rootsMu.RUnlock()
 		if strings.TrimSpace(r) == "" {
-			return "", errors.New("capability: 当前没有活动运行，无法使用 run: 逻辑根")
+			return "", errors.New("capability: 当前没有活动运行或并发运行期间不可用，无法使用 run: 逻辑根")
 		}
 		return filepath.Clean(r), nil
 	}

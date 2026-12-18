@@ -44,8 +44,6 @@ func (c *stackCaller) Call(ctx context.Context, plugin, tool string, input json.
 
 // runProject 执行一个项目的工作流（dir 为空时用当前目录向上找 truss.project/）。
 func (s *stack) runProject(ctx context.Context, dir string) (any, error) {
-	s.runMu.Lock()
-	defer s.runMu.Unlock()
 	start := dir
 	if start == "" {
 		cwd, err := os.Getwd()
@@ -121,10 +119,8 @@ func (s *stack) runProject(ctx context.Context, dir string) (any, error) {
 			return nil, err
 		}
 	}
-	if h := s.hostNow(); h != nil {
-		h.SetRunRoot(runDir)
-		defer h.SetRunRoot("")
-	}
+	s.registerRun(runID, filepath.Dir(pjDir), runDir)
+	defer s.unregisterRun(runID)
 	rec := RunRecord{RunID: runID, ProjectRoot: filepath.Dir(pjDir), Status: "running", StartedAt: time.Now().UTC()}
 	_ = s.saveRun(rec)
 	res, err := workflow.Run(ctx, dag, workflow.Options{

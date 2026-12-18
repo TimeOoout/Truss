@@ -227,6 +227,9 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	// 能力调用：SDK 开发的插件的文件操作都从这里过，宿主负责鉴权与记录。
 	mux.HandleFunc("POST /v1/capability", handleCapability(deps.capability))
 
+	// 插件→插件的工具调用（宿主代理，M22；plugin.call 能力 + 依赖边 + 深度上限）。
+	mux.HandleFunc("POST /v1/plugin/call", handlePluginCall(deps.capability))
+
 	// 带预算的修复：在校验的基础上生成修复计划并返回修好的清单。
 	mux.HandleFunc("POST /v1/repair", handleRepair)
 

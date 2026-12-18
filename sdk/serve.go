@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 )
@@ -122,8 +123,15 @@ func newHandler(p Plugin) http.Handler {
 			return
 		}
 
-		// 把宿主句柄注入 ctx：业务函数用 sdk.ReadFile 等能力时从这里取。
-		out, err := tool.Run(withHost(r.Context(), newHost()), req.Data)
+		// 把宿主句柄与嵌套调用深度注入 ctx：业务函数用 sdk.ReadFile / sdk.Call 时从这里取。
+		depth := 0
+		if v := r.Header.Get("X-Truss-Call-Depth"); v != "" {
+			if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+				depth = n
+			}
+		}
+		ctx := withCallDepth(withHost(r.Context(), newHost()), depth)
+		out, err := tool.Run(ctx, req.Data)
 		writeCall(w, out, err)
 	})
 

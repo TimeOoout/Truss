@@ -33,6 +33,12 @@ const (
 	WorkspaceRead  Name = "workspace.read"
 	WorkspaceWrite Name = "workspace.write"
 
+	// PluginCall 允许插件通过宿主代理调用其声明依赖边上的另一个插件工具（可选能力，M22）。
+	PluginCall Name = "plugin.call"
+
+	// MaxPluginCallDepth 限制插件→插件→…的嵌套调用深度，防声明环逃逸后的无限递归。
+	MaxPluginCallDepth = 3
+
 	// 项目根（project:）与单次运行根（run:）的能力。
 	ProjectRead  Name = "project.read"
 	ProjectWrite Name = "project.write"
@@ -162,6 +168,9 @@ func NewHost(p *Policy, dataRoot func(string) (string, error), opts ...HostOptio
 	}
 	return h
 }
+
+// Allow 暴露策略检查（供 plugin.call 等非文件能力使用）。
+func (h *Host) Allow(plugin string, c Name) error { return h.policy.Allow(plugin, c) }
 
 // splitRoot 拆出逻辑根前缀（plugin:/workspace:/project:/run:），缺省为 plugin:。
 func splitRoot(path string) (root, rel string) {

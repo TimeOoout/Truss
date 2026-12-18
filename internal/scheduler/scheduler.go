@@ -396,6 +396,80 @@ func (s *Scheduler) Open(ctx context.Context, id string) error {
 	return nil
 }
 
+// CallDependency 按依赖边调用另一个插件（M22）：要求目标在调用方声明的依赖边内，
+// 目标按需打开（含硬依赖闭包），再进行工具调用。capability 的 plugin.call 权限由上层先查。
+func (s *Scheduler) CallDependency(ctx context.Context, callerName, targetName, tool string, in json.RawMessage) (json.RawMessage, error) {
+	s.mu.Lock()
+	if s.stopped {
+		s.mu.Unlock()
+		return nil, ErrStopped
+	}
+	all := make([]*Instance, 0, len(s.instances))
+	for _, inst := range s.instances {
+		all = append(all, inst)
+	}
+	s.mu.Unlock()
+	var caller *Instance
+	for _, inst := range all {
+		if inst.Manifest.Declared.Name == callerName {
+			caller = inst
+			break
+		}
+	}
+	if caller == nil {
+		return nil, fmt.Errorf("scheduler: 未找到调用方插件 %s", callerName)
+	}
+	if st := caller.Status(); st.State != StateRunning {
+		return nil, fmt.Errorf("scheduler: 调用方插件 %s 未运行", callerName)
+	}
+	if targetName == callerName {
+		return nil, fmt.Errorf("scheduler: 插件不能调用自己 %s", callerName)
+	}
+	var dep *manifest.Dependency
+	for i := range caller.Manifest.Declared.Dependencies.Hard {
+		if caller.Manifest.Declared.Dependencies.Hard[i].Name == targetName {
+			dep = &caller.Manifest.Declared.Dependencies.Hard[i]
+			break
+		}
+	}
+	if dep == nil {
+		for i := range caller.Manifest.Declared.Dependencies.Soft {
+			if caller.Manifest.Declared.Dependencies.Soft[i].Name == targetName {
+				dep = &caller.Manifest.Declared.Dependencies.Soft[i]
+				break
+			}
+		}
+	}
+	if dep == nil {
+		return nil, fmt.Errorf("scheduler: 插件 %s 调用 %s 不在已声明的依赖边内", callerName, targetName)
+	}
+	r, err := manifest.ParseRange(dep.VersionRange)
+	if err != nil {
+		return nil, fmt.Errorf("scheduler: 依赖范围非法: %w", err)
+	}
+	var target *Instance
+	var best manifest.Version
+	for _, inst := range all {
+		if inst.Manifest.Declared.Name != targetName {
+			continue
+		}
+		v, err := manifest.ParseVersion(inst.Manifest.Declared.Version)
+		if err != nil || !r.Contains(v) {
+			continue
+		}
+		if target == nil || v.Compare(best) > 0 {
+			target, best = inst, v
+		}
+	}
+	if target == nil {
+		return nil, fmt.Errorf("scheduler: 未找到满足依赖 %s 的已安装目标插件", targetName)
+	}
+	if err := s.Open(ctx, target.ID); err != nil {
+		return nil, err
+	}
+	return s.Call(ctx, target.ID, tool, in)
+}
+
 // Call 调用一个运行中插件的工具，并刷新它的 lastUsed（工作流插件节点将通过这里调用）。
 func (s *Scheduler) Call(ctx context.Context, id, method string, in json.RawMessage) (json.RawMessage, error) {
 	s.mu.Lock()

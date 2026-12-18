@@ -7,6 +7,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -41,6 +42,9 @@ type CapabilityDeps struct {
 
 	// Log 记录每一次能力调用。宿主必须能回答"谁在什么时候读了什么"。
 	Log func(event string, fields map[string]any)
+
+	// CallPlugin 是 plugin.call（插件→插件，经宿主代理）的执行钩子；为 nil 时端点返回 503。
+	CallPlugin func(ctx context.Context, caller, target, tool string, depth int, input json.RawMessage) (json.RawMessage, error)
 }
 
 // capabilityRequest 是插件发来的能力请求。

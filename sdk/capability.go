@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -158,4 +159,80 @@ func DataDir(ctx context.Context) (string, error) {
 		return "", err
 	}
 	return h.dir, nil
+}
+
+// callDepthKey 是 SDK 侧的工具调用嵌套深度（来自宿主 /call 的 X-Truss-Call-Depth）。
+type callDepthKey struct{}
+
+func withCallDepth(ctx context.Context, depth int) context.Context {
+	return context.WithValue(ctx, callDepthKey{}, depth)
+}
+
+func callDepth(ctx context.Context) int {
+	if v, ok := ctx.Value(callDepthKey{}).(int); ok {
+		return v
+	}
+	return 0
+}
+
+// Call 通过宿主代理调用一个已声明依赖边上的插件工具（M22，需要 manifest 声明 plugin.call 能力）。
+// plugin 是插件短名（依赖声明里的 name）；input 与返回值都是原始 JSON。
+func Call(ctx context.Context, plugin, tool string, input []byte) ([]byte, error) {
+	h, err := hostFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if h.addr == "" {
+		return nil, errors.New("sdk: 未设置 TRUSS_HOST_ADDR")
+	}
+	if strings.TrimSpace(plugin) == "" || strings.TrimSpace(tool) == "" {
+		return nil, errors.New("sdk: Call 需要目标插件名和工具名")
+	}
+	if len(input) == 0 {
+		input = []byte("{}")
+	}
+	body, err := json.Marshal(map[string]any{
+		"target": plugin,
+		"tool":   tool,
+		"input":  json.RawMessage(input),
+	})
+	if err != nil {
+		return nil, err
+	}
+	timeout := 30 * time.Second
+	if v := os.Getenv("TRUSS_CALL_TIMEOUT"); v != "" {
+		if d, err := time.ParseDuration(v); err == nil && d > 0 {
+			timeout = d
+		}
+	}
+	reqCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost,
+		"http://"+h.addr+"/v1/plugin/call", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Truss-Token", h.token)
+	req.Header.Set("X-Truss-Call-Depth", strconv.Itoa(callDepth(ctx)+1))
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("sdk: 调用插件 %s.%s 失败: %w", plugin, tool, err)
+	}
+	defer resp.Body.Close()
+	var out struct {
+		Data  json.RawMessage `json:"data"`
+		Error string          `json:"error"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	if out.Error != "" {
+		return nil, fmt.Errorf("sdk: %s", out.Error)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("sdk: 插件调用返回状态码 %d", resp.StatusCode)
+	}
+	return []byte(out.Data), nil
 }

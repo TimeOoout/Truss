@@ -487,3 +487,24 @@ func TestSchedulerCallOnlyWhenRunning(t *testing.T) {
 		t.Fatal("关闭后 Call 应报错")
 	}
 }
+
+func TestSchedulerCallDependency(t *testing.T) {
+	s, err := New([]*manifest.Manifest{mk("b", "a"), mk("a"), mk("c")}, factoryOf(&recorder{}), WithDeferredDependencyCheck())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := s.Open(ctx, "b@1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	out, err := s.CallDependency(ctx, "b", "a", "Ping", json.RawMessage(`{"x":1}`))
+	if err != nil || string(out) != `{"x":1}` {
+		t.Fatalf("声明过的依赖边调用应成功: %s %v", out, err)
+	}
+	if _, err := s.CallDependency(ctx, "b", "c", "Ping", json.RawMessage(`{}`)); err == nil {
+		t.Fatal("不在声明依赖边上的目标应被拒绝")
+	}
+	if _, err := s.CallDependency(ctx, "b", "b", "Ping", json.RawMessage(`{}`)); err == nil {
+		t.Fatal("自调用应被拒绝")
+	}
+}

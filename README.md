@@ -67,6 +67,7 @@ Core（工作区 / 调度 / 能力网关 / 运行时）
 | 项目激活闭包检查 | `truss project activate [-data 目录] [目录]`（引用插件已装、硬依赖闭包满足） |
 | 按需打开 / 关闭插件（启动硬依赖闭包；关闭含依赖它的插件） | `POST /v1/plugins/{id}/open`、`POST /v1/plugins/{id}/close`（页面按钮） |
 | 只读 MCP 治理面 | `truss mcp`（stdio JSON-RPC：`project_check` / `check` / `repair` dry-run / `status` / `logs`） |
+| 跨插件调用（宿主代理） | `sdk.Call` → `POST /v1/plugin/call`；需声明 `plugin.call` 能力且目标在已声明依赖边内 |
 | 运行项目工作流 / 运行历史 | `truss run [目录]`（宿主需运行中）；页面「项目工作流」；`GET /v1/runs`、`GET /v1/runs/{id}` |
 | 工作区配置离线校验（TWC L1） | `truss workspace check [-json] [目录]`（`twc/v1`；级联检查引用项目） |
 | 浏览器演示页（内嵌，无需前端构建） | `GET /` |
@@ -143,6 +144,7 @@ twc/project/   TWC 内核：项目规格 / WorkflowDAG 契约 + project check + 
 twc/workspace/ TWC 内核：WorkspaceSpec + workspace check + 默认工作区 / runs
 internal/pluginconfig/ 插件有效配置合并（默认 < 工作区 < 项目）
 twc/workflow/  TWC 内核：WorkflowDAG 执行引擎（拓扑顺序、输出绑定、运行目录）
+twc/planner/   TWC 规划层契约：TwcPlan 请求/响应类型与 Planner 接口（可替换 SDK 插件）
 internal/mcp/        只读 MCP 治理面（stdio JSON-RPC；project_check/check/repair/status/logs）
 ```
 

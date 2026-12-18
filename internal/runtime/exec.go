@@ -467,6 +467,9 @@ func (e *Exec) Call(ctx context.Context, method string, in json.RawMessage) (jso
 	if e.token != "" {
 		req.Header.Set("X-Truss-Token", e.token)
 	}
+	if d := CallDepth(ctx); d > 0 {
+		req.Header.Set(CallDepthHeader, fmt.Sprintf("%d", d))
+	}
 
 	resp, err := e.client.Do(req)
 	if err != nil {

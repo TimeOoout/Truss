@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/TimeOoout/truss/internal/manifest"
@@ -155,11 +156,31 @@ func builtinTasks() map[string]workflow.Builtin {
 		"cross-build": func(ctx context.Context, env workflow.Env) (json.RawMessage, error) {
 			return runGoTask(ctx, env.ProjectRoot, []string{"GOOS=linux", "GOARCH=amd64"}, "build", "./...")
 		},
+		"doc-sync": func(ctx context.Context, env workflow.Env) (json.RawMessage, error) {
+			// 确定性文档同步检查：跑 repocheck（文件头/文档头/包清单/依赖表/自举 spec）。
+			// 不自动改写文档——改写需要人工确认；这里只产出可审阅的校验结果。
+			return runGoTask(ctx, env.ProjectRoot, nil, "test", "./internal/repocheck")
+		},
 	}
 }
 
+func goBin() string {
+	if p, err := exec.LookPath("go"); err == nil {
+		return p
+	}
+	name := "go"
+	if strings.EqualFold(filepath.Ext(os.Args[0]), ".exe") {
+		name = "go.exe"
+	}
+	cand := filepath.Join(runtime.GOROOT(), "bin", name)
+	if _, err := os.Stat(cand); err == nil {
+		return cand
+	}
+	return "go"
+}
+
 func runGoTask(ctx context.Context, dir string, extraEnv []string, args ...string) (json.RawMessage, error) {
-	cmd := exec.CommandContext(ctx, "go", args...)
+	cmd := exec.CommandContext(ctx, goBin(), args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), extraEnv...)
 	out, err := cmd.CombinedOutput()

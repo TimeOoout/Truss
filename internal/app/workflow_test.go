@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/internal/workflow"
 )
 
 func writeTestFile(t *testing.T, path, content string) {
@@ -64,5 +65,24 @@ func TestRunProjectActivationFails(t *testing.T) {
 
 	if _, err := st.runProject(context.Background(), proj); err == nil || !strings.Contains(err.Error(), "P-018") {
 		t.Fatalf("缺插件应被 P-018 拦截，实际: %v", err)
+	}
+}
+
+// TestDocSyncBuiltin 验证 doc-sync builtin 会在仓库根跑 repocheck 并成功返回。
+func TestDocSyncBuiltin(t *testing.T) {
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fn := builtinTasks()["doc-sync"]
+	if fn == nil {
+		t.Fatal("doc-sync builtin 未注册")
+	}
+	out, err := fn(context.Background(), workflow.Env{ProjectRoot: root})
+	if err != nil {
+		t.Fatalf("doc-sync builtin 失败: %v", err)
+	}
+	if !strings.Contains(string(out), "\"ok\":true") {
+		t.Fatalf("doc-sync 应返回 ok:true: %s", out)
 	}
 }

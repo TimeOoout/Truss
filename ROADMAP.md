@@ -296,6 +296,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 | `docs/refs.md` | 外部数据出处 | 引入外部数字时 |
 | `docs/repair-eval.md` | 修复质量实验与复现命令 | 算法或实验口径变化时 |
 | `docs/twc-schemas.md` | TWC L1 schema（`twc/v1`）：项目 + 工作区与 P-*/W-* 规则 | schema / 规则变化时 |
+| `docs/project-templates.md` | `truss project init` 模板接口：内置/外部目录模板、`{{name}}`、选择优先级 | 模板接口或内置模板变化时 |
 | `truss.project/` | Truss 自己的 TWC 项目规格（自举）：验收条目 + 开发 workflow | 工程约束 / 开发流程变化时 |
 | `truss.workspace/` | Truss 自己的默认工作区（自举）：项目引用与默认配置 | 工作区项目 / 默认配置变化时 |
 | `docs/demo.md` | 演示动线（可当讲稿） | 演示流程变化时 |

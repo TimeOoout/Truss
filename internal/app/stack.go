@@ -187,6 +187,16 @@ func (s *stack) load(ctx context.Context) error {
 			}
 			return runtime.NewPythonFromManifestWithInterpreter(m, py, opts...)
 		}
+		if m.Declared.Mode == manifest.ModeWasm {
+			return runtime.NewWasmFromManifest(m, runtime.WasmConfig{
+				WorkDir: pluginDirs[name],
+				Env: []string{
+					"TRUSS_PLUGIN_CONFIG=" + string(cfg),
+					"TRUSS_PLUGIN_NAME=" + m.Declared.Name,
+					"TRUSS_PLUGIN_VERSION=" + m.Declared.Version,
+				},
+			})
+		}
 		return runtime.NewExecFromManifest(m, opts...)
 	}
 

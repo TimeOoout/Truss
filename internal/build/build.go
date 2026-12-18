@@ -50,11 +50,6 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 	if opts.Dir == "" {
 		return Result{}, fmt.Errorf("build: 缺少源码目录")
 	}
-	// wasm 目标暂时不可用：sdk.Serve 的 wasip1 实现属于 M10。
-	// 明确拒绝，而不是让用户编译出一个"能装但跑不起来"的插件。
-	if opts.Target == TargetWASM {
-		return Result{}, fmt.Errorf("build: wasm 目标暂不可用（sdk 的 wasip1 支持在 M10 提供），请使用 --target=exec")
-	}
 	goBin := opts.GoBinary
 	if goBin == "" {
 		goBin = "go"
@@ -90,7 +85,11 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 
 	cmd := exec.CommandContext(ctx, goBin, args...)
 	cmd.Dir = opts.Dir
-	cmd.Env = append(envFor(goBin), "GOOS="+runtime.GOOS, "GOARCH="+runtime.GOARCH)
+	goos, goarch := runtime.GOOS, runtime.GOARCH
+	if opts.Target == TargetWASM {
+		goos, goarch = "wasip1", "wasm"
+	}
+	cmd.Env = append(envFor(goBin), "GOOS="+goos, "GOARCH="+goarch)
 
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return Result{}, fmt.Errorf("build: 编译失败: %v\n%s", err, strings.TrimSpace(string(out)))
@@ -99,6 +98,9 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 	data, err := os.ReadFile(artifact)
 	if err != nil {
 		return Result{}, fmt.Errorf("build: 读取产物失败: %w", err)
+	}
+	if opts.Target == TargetWASM && (len(data) < 4 || string(data[:4]) != "\x00asm") {
+		return Result{}, fmt.Errorf("build: 产物不是合法 wasm（缺 \x00asm 魔数）")
 	}
 
 	toolchain := "go"

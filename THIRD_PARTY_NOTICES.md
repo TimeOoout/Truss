@@ -11,7 +11,7 @@ This file records third-party components and license texts. See `docs/licenses.m
 | `golang.org/x/sys` | v0.44.0 | BSD-3-Clause | `LICENSES/golang-x-sys-LICENSE.txt` |
 
 - wazero: <https://github.com/tetratelabs/wazero> — WebAssembly runtime (M10); added to `go.mod`/`go.sum`.
-  The host runtime integration is in progress.
+  Used by the wasm runtime (`internal/runtime/wasm.go`).
 - `golang.org/x/sys` is an indirect dependency of wazero.
 
 ## Downloaded toolchains / runtimes (not bundled in the Truss binary)

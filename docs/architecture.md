@@ -254,7 +254,7 @@ repair.Repair(manifests, cfg)
 
 | 项 | 状态 |
 |---|---|
-| wasm 运行时 | M10，未实现；`truss build --target=wasm` 明确拒绝 |
+| wasm 运行时 | wazero v1.12.0；wasip1 模块 stdio NDJSON 工具调用（M10 第一版）；`truss build --target=wasm` 可用；能力/FS 未支持 |
 | 强制文件隔离 | 只有 wasm 能强制；exec 是约定 + 审计 |
 | 多发布者同名 | v1 安装期拒绝；身份键重构在 v1.1（ROADMAP §4） |
 | repair 口径加固 | 押后 v2（CR-069/070/079/082） |

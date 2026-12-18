@@ -1,0 +1,412 @@
+// 本文件（wasm.go）：wasip1 WASM 插件运行时（M10 第一版，wazero）。
+//
+// 协议：宿主启动 wazero 实例（WASI + stdin/stdout 管道），sdk wasip1 的 Serve 从 stdin 读 NDJSON 请求、
+// 向 stdout 写应答；Start 等首行 {"truss":"ready"}，Call 发一行请求并等一行应答。
+// 第一版只支持工具调用与 sdk.Config（环境）；wasm 内没有网络/文件能力（不 preopen 插件目录），
+// SDK 的 ReadFile/Call/事件总线在 wasm 构建里不可用。
+//
+// truss: v2.1.0-alpha
+package runtime
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/tetratelabs/wazero"
+	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
+)
+
+// WasmConfig 是 wasm 运行时的配置。
+type WasmConfig struct {
+	WorkDir        string
+	Env            []string
+	StartupTimeout time.Duration
+	HealthTimeout  time.Duration
+	CallTimeout    time.Duration
+}
+
+// Wasm 是一个 wasip1 插件实例（一次性，Start→Call→Stop）。
+type Wasm struct {
+	mu sync.Mutex
+
+	manifest *manifest.Manifest
+	cfg      WasmConfig
+	wasmPath string
+
+	started bool
+	stopped bool
+	failed  bool
+
+	stdinW  *io.PipeWriter
+	stdoutR *io.PipeReader
+	reader  *bufio.Reader
+	mod     interface {
+		Close(context.Context) error
+	}
+	rt         interface{ Close(context.Context) error }
+	callMu     sync.Mutex
+	nextID     uint64
+	done       chan struct{}
+	exitErr    error
+	stderr     *lockedBuffer
+	startupErr error
+}
+
+type lockedBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.b.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.b.String()
+}
+
+// NewWasmFromManifest 构造 wasm 运行时；module 路径 = WorkDir + declared.runtime.entry。
+func NewWasmFromManifest(m *manifest.Manifest, cfg WasmConfig) (*Wasm, error) {
+	if m.Declared.Mode != manifest.ModeWasm {
+		return nil, fmt.Errorf("runtime: 清单模式是 %q，不是 wasm", m.Declared.Mode)
+	}
+	entry := strings.TrimSpace(m.Declared.Runtime.Entry)
+	if entry == "" {
+		return nil, errors.New("runtime: wasm 插件缺少 runtime.entry")
+	}
+	if cfg.WorkDir == "" {
+		return nil, errors.New("runtime: wasm 缺少插件工作目录")
+	}
+	if cfg.StartupTimeout <= 0 {
+		cfg.StartupTimeout = DefaultStartupTimeout
+	}
+	if cfg.HealthTimeout <= 0 {
+		cfg.HealthTimeout = DefaultHealthTimeout
+	}
+	if cfg.CallTimeout <= 0 {
+		cfg.CallTimeout = DefaultCallTimeout
+	}
+	w := &Wasm{manifest: m, cfg: cfg, stderr: &lockedBuffer{}}
+	path := filepath.Join(cfg.WorkDir, entry)
+	absDir, err1 := filepath.Abs(cfg.WorkDir)
+	absPath, err2 := filepath.Abs(path)
+	if err1 != nil || err2 != nil {
+		return nil, fmt.Errorf("runtime: wasm 路径无效: %v %v", err1, err2)
+	}
+	if rel, err := filepath.Rel(absDir, absPath); err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
+		return nil, fmt.Errorf("runtime: wasm 入口逃出插件目录: %q", entry)
+	}
+	w.wasmPath = absPath
+	return w, nil
+}
+
+// Start 实例化 wasm 模块并等待 SDK 的 ready 行。
+func (w *Wasm) Start(ctx context.Context) error {
+	w.mu.Lock()
+	if w.started {
+		w.mu.Unlock()
+		return ErrAlreadyStarted
+	}
+	if w.stopped {
+		w.mu.Unlock()
+		return ErrStopped
+	}
+	if w.failed {
+		w.mu.Unlock()
+		return ErrNotRestartable
+	}
+	w.started = true
+	cfg := w.cfg
+	path := w.wasmPath
+	wasmBytes, err := os.ReadFile(path)
+	w.mu.Unlock()
+	if err != nil {
+		w.setFailed()
+		return fmt.Errorf("runtime: 读取 wasm 失败: %w", err)
+	}
+
+	rt := wazero.NewRuntime(ctx)
+	w.mu.Lock()
+	w.rt = rt
+	w.mu.Unlock()
+	if _, err := wasi_snapshot_preview1.Instantiate(ctx, rt); err != nil {
+		w.setFailed()
+		_ = rt.Close(ctx)
+		return fmt.Errorf("runtime: 初始化 WASI 失败: %w", err)
+	}
+
+	stdinR, stdinW := io.Pipe()
+	stdoutR, stdoutW := io.Pipe()
+	w.mu.Lock()
+	w.stdinW, w.stdoutR = stdinW, stdoutR
+	w.reader = bufio.NewReader(stdoutR)
+	w.done = make(chan struct{})
+	w.mu.Unlock()
+
+	modCfg := wazero.NewModuleConfig().
+		WithStdin(stdinR).WithStdout(stdoutW).WithStderr(w.stderr).
+		WithStartFunctions(). // 不自动调 _start：它要常驻读 stdin，必须在 goroutine 里启动
+		WithArgs(w.manifest.Declared.Runtime.Args...).
+		WithName("")
+	for _, kv := range cfg.Env {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			modCfg = modCfg.WithEnv(k, v)
+		}
+	}
+	mod, err := rt.InstantiateWithConfig(ctx, wasmBytes, modCfg)
+	if err != nil {
+		w.setFailed()
+		_ = stdinW.Close()
+		_ = stdoutR.Close()
+		_ = rt.Close(ctx)
+		return fmt.Errorf("runtime: 实例化 wasm 失败: %w", err)
+	}
+	w.mu.Lock()
+	w.mod = mod
+	w.mu.Unlock()
+
+	start := mod.ExportedFunction("_start")
+	if start == nil {
+		w.setFailed()
+		_ = mod.Close(ctx)
+		_ = rt.Close(ctx)
+		return errors.New("runtime: wasm 模块没有导出 _start（需要 GOOS=wasip1 的 Go 可执行模块）")
+	}
+	go func() {
+		_, runErr := start.Call(context.Background())
+		w.mu.Lock()
+		w.exitErr = runErr
+		w.mu.Unlock()
+		close(w.done)
+	}()
+
+	// 等 ready 行（超时 / 提前退出 / 非法 ready 都失败）。
+	lineCh := make(chan readLineResult, 1)
+	go func() {
+		line, rerr := w.reader.ReadBytes('\n')
+		lineCh <- readLineResult{line: line, err: rerr}
+	}()
+	timer := time.NewTimer(cfg.StartupTimeout)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		w.setFailed()
+		_ = w.shutdown(context.Background())
+		return fmt.Errorf("runtime: 等待 wasm ready 取消: %w", ctx.Err())
+	case <-timer.C:
+		w.setFailed()
+		_ = w.shutdown(context.Background())
+		return fmt.Errorf("%w: wasm 启动超时（%s）", ErrTimeout, cfg.StartupTimeout)
+	case <-w.done:
+		w.setFailed()
+		_ = w.shutdown(context.Background())
+		w.mu.Lock()
+		runErr := w.exitErr
+		w.mu.Unlock()
+		return fmt.Errorf("runtime: wasm 在 ready 前退出: %v\n%s", runErr, w.stderr.String())
+	case res := <-lineCh:
+		if res.err != nil {
+			w.setFailed()
+			_ = w.shutdown(context.Background())
+			return fmt.Errorf("runtime: wasm ready 读取失败: %v\n%s", res.err, w.stderr.String())
+		}
+		var ready struct {
+			Truss string   `json:"truss"`
+			Tools []string `json:"tools"`
+		}
+		if err := json.Unmarshal(res.line, &ready); err != nil || ready.Truss != "ready" {
+			w.setFailed()
+			_ = w.shutdown(context.Background())
+			return fmt.Errorf("runtime: wasm ready 行非法: %q\n%s", strings.TrimSpace(string(res.line)), w.stderr.String())
+		}
+		return nil
+	}
+}
+
+type readLineResult struct {
+	line []byte
+	err  error
+}
+
+func (w *Wasm) setFailed() {
+	w.mu.Lock()
+	w.failed = true
+	w.mu.Unlock()
+}
+
+// Health 检查模块仍在运行（第一版不额外 ping）。
+func (w *Wasm) Health(ctx context.Context) error {
+	w.mu.Lock()
+	started, stopped, failed := w.started, w.stopped, w.failed
+	done := w.done
+	w.mu.Unlock()
+	if stopped {
+		return ErrStopped
+	}
+	if failed {
+		return ErrUnhealthy
+	}
+	if !started {
+		return ErrNotStarted
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-done:
+		w.mu.Lock()
+		err := w.exitErr
+		w.mu.Unlock()
+		return fmt.Errorf("%w: wasm 已退出: %v", ErrUnhealthy, err)
+	default:
+		return nil
+	}
+}
+
+// Call 发一行 NDJSON 请求并读回对应 id 的应答。
+func (w *Wasm) Call(ctx context.Context, method string, in json.RawMessage) (json.RawMessage, error) {
+	w.callMu.Lock()
+	defer w.callMu.Unlock()
+	w.mu.Lock()
+	started, stopped, failed := w.started, w.stopped, w.failed
+	done := w.done
+	stdinW := w.stdinW
+	reader := w.reader
+	timeout := w.cfg.CallTimeout
+	w.mu.Unlock()
+	if stopped {
+		return nil, ErrStopped
+	}
+	if !started {
+		return nil, ErrNotStarted
+	}
+	if failed {
+		return nil, ErrNotRestartable
+	}
+	select {
+	case <-done:
+		return nil, fmt.Errorf("%w: wasm 已退出", ErrUnhealthy)
+	default:
+	}
+	data := in
+	if len(data) == 0 {
+		data = json.RawMessage("null")
+	}
+	w.mu.Lock()
+	w.nextID++
+	id := w.nextID
+	w.mu.Unlock()
+	req, err := json.Marshal(struct {
+		ID     uint64          `json:"id"`
+		Method string          `json:"method"`
+		Data   json.RawMessage `json:"data"`
+	}{id, method, data})
+	if err != nil {
+		return nil, err
+	}
+	req = append(req, '\n')
+	if _, err := stdinW.Write(req); err != nil {
+		return nil, fmt.Errorf("runtime: 写 wasm 请求失败: %w", err)
+	}
+	lineCh := make(chan readLineResult, 1)
+	go func() {
+		line, rerr := reader.ReadBytes('\n')
+		lineCh <- readLineResult{line: line, err: rerr}
+	}()
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-timer.C:
+		return nil, fmt.Errorf("%w: wasm 调用 %s 超时（%s）", ErrTimeout, method, timeout)
+	case arrow := <-done:
+		_ = arrow
+		w.mu.Lock()
+		e := w.exitErr
+		w.mu.Unlock()
+		return nil, fmt.Errorf("%w: wasm 已退出: %v\n%s", ErrUnhealthy, e, w.stderr.String())
+	case res := <-lineCh:
+		if res.err != nil {
+			return nil, fmt.Errorf("runtime: 读 wasm 应答失败: %v\n%s", res.err, w.stderr.String())
+		}
+		var resp struct {
+			ID    uint64          `json:"id"`
+			Data  json.RawMessage `json:"data"`
+			Error string          `json:"error"`
+		}
+		if err := json.Unmarshal(res.line, &resp); err != nil {
+			return nil, fmt.Errorf("runtime: wasm 应答不是合法 JSON: %v", err)
+		}
+		if resp.ID != id {
+			return nil, fmt.Errorf("runtime: wasm 应答 id 不匹配: got %d want %d", resp.ID, id)
+		}
+		if resp.Error != "" {
+			return nil, fmt.Errorf("runtime: 插件执行 %s 失败: %s", method, resp.Error)
+		}
+		if len(resp.Data) == 0 {
+			resp.Data = json.RawMessage("null")
+		}
+		return resp.Data, nil
+	}
+}
+
+// Stop 关闭 stdin 让 SDK 循环退出，再关模块与 wazero 运行时（幂等）。
+func (w *Wasm) Stop(ctx context.Context) error {
+	w.mu.Lock()
+	if w.stopped {
+		w.mu.Unlock()
+		return nil
+	}
+	w.stopped = true
+	w.mu.Unlock()
+	if err := w.shutdown(ctx); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (w *Wasm) shutdown(ctx context.Context) error {
+	w.mu.Lock()
+	stdinW, stdoutR, mod, rt, done := w.stdinW, w.stdoutR, w.mod, w.rt, w.done
+	w.mu.Unlock()
+	if stdinW != nil {
+		_ = stdinW.Close()
+	}
+	if done != nil {
+		select {
+		case <-done:
+		case <-ctx.Done():
+		case <-time.After(5 * time.Second):
+		}
+	}
+	if stdoutR != nil {
+		_ = stdoutR.Close()
+	}
+	var firstErr error
+	if mod != nil {
+		if err := mod.Close(ctx); err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	if rt != nil {
+		if err := rt.Close(ctx); err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	return firstErr
+}

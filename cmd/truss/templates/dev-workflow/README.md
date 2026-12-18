@@ -8,3 +8,4 @@
 - `doc-sync`：`doc-sync`（当前为 Truss 的 repocheck；在独立项目可按需替换/删除该节点）
 
 这是随 `truss.exe` 内嵌分发的模板；`dist/<version>/templates/dev-workflow/` 提供独立副本。
+可选模板：`truss project init -list`；`-template minimal` 仅 project-check；`-template <目录>` 或 `-templates-dir <根> -template <名>` 使用外部模板。

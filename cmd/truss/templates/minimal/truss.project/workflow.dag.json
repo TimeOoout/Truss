@@ -1,0 +1,6 @@
+{
+  "schemaVersion": "twc/v1",
+  "nodes": [
+    {"id": "check", "builtin": "project-check"}
+  ]
+}

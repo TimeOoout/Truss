@@ -3,11 +3,11 @@
 > **本文件是进度的唯一事实来源。** 任何"做到哪了"的问题，答案只在这里。
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
-- 当前版本：**v2.0.3-beta**
+- 当前版本：**v2.0.4-alpha**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**beta**（第一轮 v2 CR 已验收通过并闭合；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾，不再单独发 release）
+- 发布阶段：**alpha**（v2.0.4 新开发周期开始，CR 已验收后继续改代码；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾）
 - 最后核对：2026-12-18
-- 验收基线：`go test ./...` 325 个 pass（250 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip）/ release 构建 9,376,768 B（约 8.94 MiB）/ 零第三方依赖
+- 验收基线：`go test ./...` 326 个 pass（251 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip）/ release 构建 9,395,200 B（约 8.96 MiB）/ 零第三方依赖
 
 ---
 
@@ -122,7 +122,7 @@ ROADMAP 的 **v1 / v2 / v3 是产品代际**（做什么）；`MAJOR.MINOR.PATCH
 - 只是我们自己搬目录、改索引格式，启动时自动迁移 → MINOR
 - 要求作者改清单、或调用方改请求、或旧数据无法自动迁移 → MAJOR
 
-当前对应关系：**ROADMAP 阶段一 ↔ `1.x`（已收尾于 v1.0.9-rc.4）；阶段二 ↔ `2.x`（当前 `v2.0.3-beta`）**。
+当前对应关系：**ROADMAP 阶段一 ↔ `1.x`（已收尾于 v1.0.9-rc.4）；阶段二 ↔ `2.x`（当前 `v2.0.4-alpha`）**。
 
 阶段二（wasm / Python SDK / 共享缓存）如果保持兼容，仍然是 `1.x`。
 下一个周期（v2 主线）定为 **`2.0.0`**：插件配置位置、身份键（`publisher/name`）、协作模型都会变，
@@ -212,7 +212,7 @@ ACL 区分不了「框架」和「插件」——两者的权限完全一样。
 |---|---|---|---|
 | M20 | **工作区（Workspace）** | **已完成** | 自描述目录 `truss.workspace/workspace.json`（默认 `workspace/`，与 `.truss` 同级；向上查找识别）；`.truss/` 只做运行时目录；逻辑根权限 `plugin:` / `project:` / `workspace:` / `run:`；共享区 / 缓存 / 日志边界；`workspace.read` / `workspace.write` 能力。**已落地**：WorkspaceSpec + `truss workspace check` + 仓库 `truss.workspace/` 自举 + 启动时发现/创建默认工作区 + `shared/` 共享区 + `workspace:` 逻辑根（`workspace.read`/`workspace.write`）；**已落地（续）**：`project:`/`run:` 逻辑根、`runs/<run-id>/` 运行目录、`permissions` 白名单运行时生效（项目优先于工作区） |
 | M21 | **项目与工作流** | 进行中 | 自描述项目根 `truss.project/`（`project.json` + `spec.json` / `decisions.json` / `workflow.dag.json` / `gate-report.json` / `plugins.lock.json` / `expansions/` / `gap-plugins/`）；引用的插件、依赖、workflow（step DAG）、给 agent 的简介；"编写插件"与"新建项目"是两个动作；**安装不做依赖闭包检查、激活时才检查**；"打开插件"= 启动其依赖闭包。**已落地**：WorkflowDAG 执行引擎（拓扑顺序 / `${node.output}` / builtin 钩子 / onFailure / 超时）+ `runs/<run-id>/{input,shared,output,tmp}` 运行目录（`twc/workflow`）；**已落地（续）**：安装期不再拒绝缺硬依赖（`gate.CheckInstall`），启动时激活检查（`scheduler.WithDeferredDependencyCheck`）；**按需打开/关闭**：启动不自动运行；`open`/`close` API + 页面按钮；关闭会连带停止依赖它的 running 插件；`reapIdle` 空闲回收（`-idle-timeout`，默认 30m，0 关闭）；**项目 activate**：`truss project activate` 检查引用插件与硬依赖闭包（P-018）；**已落地（再续）**：工作流宿主入口 `POST /v1/project/run` + `scheduler.Call` 桥 + builtin（project-check/go-test/go-vet/cross-build）+ `runProject` 前接 P-018 激活检查；**已落地（根）**：`project:`/`run:` 逻辑根（`project.read/write`、`run.read/write`；`run:` 随活动 workflow 设置）；**已落地（收敛）**：`doc-sync` builtin（跑 repocheck，不自动改写文档）、builtin 的 go 可执行文件 PATH→托管 SDK 回退、`runProject` 运行前按需打开项目插件；**已落地（收尾）**：workflow CLI `truss run`、页面运行/历史入口、`GET /v1/runs` / `GET /v1/runs/{id}`、`runs/<id>/run.json` 运行记录；专项测试（插件节点 workflow、Close/ReapIdle/Call、运行历史）；**已落地（最终）**：permissions 白名单运行时生效（项目 > 工作区，声明+白名单双重判定）；并发多 run 不再串行（独立 runId/目录/记录），并发期间 `project:`/`run:` 根 fail closed；**剩余（非主线产物）**：新建项目脚手架、decisions/gate-report/plugins.lock 等、逐 run 权限与项目根精确路由 |
-| M22 | **跨插件调用** | 进行中 | 宿主代理 `sdk.Call`；**`plugin.call` 能力可选**（不声明就只能靠编排注入数据）；SDK 同时提供 Call / 工作区 / 事件总线 / 插件配置；插件直连不支持。**已落地**：`sdk.Call` → `/v1/plugin/call` → `scheduler.CallDependency`（依赖边 + 版本范围 + 按需 Open + 嵌套深度上限 3 + 审计）；`twc/planner` 契约骨架（TwcPlan）；`stack.planTWC` 宿主适配（`scheduler.CallByName` → 临时目录 `CheckProjectDir` → violations 回填重试，默认 2 上限 3）；**待做**：planner HTTP/CLI 入口与 provider 配置、通过后写回项目、SDK 事件总线 |
+| M22 | **跨插件调用** | 进行中 | 宿主代理 `sdk.Call`；**`plugin.call` 能力可选**（不声明就只能靠编排注入数据）；SDK 同时提供 Call / 工作区 / 事件总线 / 插件配置；插件直连不支持。**已落地**：`sdk.Call` → `/v1/plugin/call` → `scheduler.CallDependency`（依赖边 + 版本范围 + 按需 Open + 嵌套深度上限 3 + 审计）；`twc/planner` 契约骨架（TwcPlan）；`stack.planTWC` 宿主适配（`scheduler.CallByName` → 临时目录 `CheckProjectDir` → violations 回填重试，默认 2 上限 3）；**已落地（续）**：planner HTTP 入口 `POST /v1/twc/plan`（provider 显式传入、严格解码/1 MiB、清写 deadline、handler 测试）；**待做**：CLI 入口与 provider 默认配置、通过后写回真实项目、SDK 事件总线 |
 | M23 | **插件配置** | **已完成** | 迁到项目配置 `project.json` 的 `plugins.<id>.config`（取代 0015 的 `.data/.../config.json`）；优先级：项目 > 工作区 `pluginDefaults` > 插件默认；密钥 / 令牌不进项目配置；插件可声明配置项。**已落地**：`manifest.declared.config`（M-023）、`internal/pluginconfig` 浅合并、疑似密钥字段拒绝（P-005/W-007）、`TRUSS_PLUGIN_CONFIG` + `sdk.Config()`；宿主解释配置语义（如自动启动）留给插件/后续 |
 | M24 | **TWC L1** | **已完成** | 已落地：`twc/v1` 四份 schema + 离线 `project check`（`twc/project`、`truss project check`、`docs/twc-schemas.md`）+ **自举**（仓库自带 `truss.project/`，`project check` 与 `repocheck` 双重自检）+ MCP 只读治理面（`truss mcp`：initialize/ping/tools list/call；project_check/check/repair dry-run/status/logs）；Core 无 LLM（设计约束） |
 | M25 | **dev-workflow 模板** | 进行中 | 用 TWC 治理自身开发：check → fix → test → doc-sync（先三节点，再 CR/consolidate）；多会话单一职责、单写入者；内置任务优先。**已落地**：仓库 workflow 单会话自举试跑通过（project-check → go-test → go-vet → cross-build → doc-sync，runId 20261218-123814-3a63）；**待做**：fix builtin、模板化分发、CR/consolidate |
@@ -324,6 +324,8 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-18 | v2.0.4-alpha 下一轮：TWC planner 宿主 HTTP 入口 `POST /v1/twc/plan`（provider 显式、1 MiB 严格解码、清写 deadline、handler 测试）；新增 devnote 0040；基线 326 pass / 9,395,200 B |
+| 2026-12-18 | 验收后新开发周期：`v2.0.3-beta → v2.0.4-alpha`；下一轮先接 TWC planner 宿主 HTTP 入口（provider 显式传入；provider 默认配置/CLI/写回后置） |
 | 2026-12-18 | 第一轮 v2 CR 验收通过并闭合（见 `.codereview/2026-12-18/06-acceptance.md`）：去 `.N`，版本 `v2.0.3-beta.2 → v2.0.3-beta`；P1 1 / P2 3 实测通过，P3 7 修 / 3 部分接受（CR-102/108/110）；验收记录的用例计数 323/248/75 与本次重跑不一致，ROADMAP 按重跑值 325 pass（250 顶层 + 75 子测试，另 1 顶层 skip）记录（CR-099/104 附带小项留后续） |
 | 2026-12-18 | 开第一轮 v2 CR：版本 `v2.0.3-alpha → v2.0.3-beta.1`；评审目录 `.codereview/2026-12-18/`（基线 `fc78c04`，315 用例 / 9,363,968 B；范围 v2 全部改动；CR 编号从 CR-095 起，待确认）；CR 期间暂停新功能 |
 | 2026-12-18 | 版本更正：`v2.0.0-alpha → v2.0.3-alpha`（自 v2 开始已完成 M20、M23、M24 各 +1 PATCH；MINOR 仍 0，因 v2.0.0 尚未发布；开 CR 时 → `v2.0.3-beta.1`） |

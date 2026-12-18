@@ -99,3 +99,13 @@ func validateTWCCandidate(c planner.Candidate) []project.Violation {
 	}
 	return project.CheckProjectDir(pj).Violations
 }
+
+// planTWCHTTP 是 httpapi 调用的形状：返回 response + violations；失败也带 result 供诊断。
+func (s *stack) planTWCHTTP(ctx context.Context, provider string, req planner.Request) (any, error) {
+	resp, vs, err := s.planTWC(ctx, provider, req)
+	out := map[string]any{"response": resp, "violations": vs}
+	if err != nil {
+		return out, err
+	}
+	return out, nil
+}

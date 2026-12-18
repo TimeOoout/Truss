@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/twc/planner"
 )
 
 // Option 是路由的可选依赖。
@@ -58,6 +59,9 @@ type routerDeps struct {
 	// listRuns / getRun 返回工作流运行历史（可为 nil → 503）。
 	listRuns func() (any, error)
 	getRun   func(string) (any, error)
+
+	// planTWC 是 TWC planner 的 HTTP 入口动作（provider 显式传入）；nil → 503。
+	planTWC func(context.Context, string, planner.Request) (any, error)
 }
 
 // WithRunLister 注入运行历史列表来源。
@@ -68,6 +72,11 @@ func WithRunLister(fn func() (any, error)) Option {
 // WithRunGetter 注入单个运行记录来源。
 func WithRunGetter(fn func(string) (any, error)) Option {
 	return func(d *routerDeps) { d.getRun = fn }
+}
+
+// WithTWCPlanner 注入 TWC planner HTTP 入口的动作。
+func WithTWCPlanner(fn func(context.Context, string, planner.Request) (any, error)) Option {
+	return func(d *routerDeps) { d.planTWC = fn }
 }
 
 // WithProjectRunner 注入项目工作流执行动作。
@@ -219,6 +228,9 @@ func NewRouter(version string, opts ...Option) http.Handler {
 
 	// 执行项目工作流（M21 宿主入口）。
 	mux.HandleFunc("POST /v1/project/run", handleProjectRun(deps.runProject, deps.capability.Token, deps.capability.Insecure))
+
+	// TWC planner 入口（M22 后续，provider 显式传入；不写项目）。
+	mux.HandleFunc("POST /v1/twc/plan", handleTWCPlan(deps.planTWC, deps.capability.Token, deps.capability.Insecure))
 
 	// 运行历史 / 状态。
 	mux.HandleFunc("GET /v1/runs", handleRunList(deps.listRuns))

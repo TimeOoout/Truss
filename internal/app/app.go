@@ -208,7 +208,8 @@ func Run(ctx context.Context, cfg Config) error {
 			httpapi.WithPluginCloser(st.close),
 			httpapi.WithProjectRunner(st.runProject),
 			httpapi.WithRunLister(func() (any, error) { return st.listRuns(), nil }),
-			httpapi.WithRunGetter(func(id string) (any, error) { return st.getRun(id) }))),
+			httpapi.WithRunGetter(func(id string) (any, error) { return st.getRun(id) }),
+			httpapi.WithTWCPlanner(st.planTWCHTTP))),
 
 		// 防慢速攻击（Slowloris）：客户端只发一半请求头就挂着不动，
 		// 不设超时会让连接永久占用 goroutine。

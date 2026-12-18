@@ -63,7 +63,7 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 | `internal/scheduler` | Kahn 分层启动、同层并发、失败回滚、`StopOne` | gate, graph, manifest, runtime |
 | `internal/capability` | 能力网关：策略校验、路径约束（含 junction 拦截） | manifest |
 | `internal/logging` | 会话日志（`events.jsonl`）、轮转、崩溃现场 | 标准库 |
-| `internal/httpapi` | 路由与请求解码；不含业务逻辑 | capability, gate, manifest, registry, repair |
+| `internal/httpapi` | 路由与请求解码；不含业务逻辑 | capability, gate, manifest, registry, repair, twc/planner |
 | `internal/build` | `truss build`：编译、AST 能力扫描、打包（可复现） | manifest |
 | `internal/toolchain` | 按需下载 Go 工具链：分块并发、内置哈希、解压 | 标准库 |
 | `twc/project` | TWC 内核：项目规格 / workflow 契约（`twc/v1`）、离线 `project check` 与激活闭包检查（P-018） | manifest |

@@ -9,9 +9,8 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
-	"os"
-	"strings"
 	"time"
 
 	"github.com/TimeOoout/truss/twc/planner"
@@ -41,18 +40,19 @@ func handleTWCPlan(run func(context.Context, string, planner.Request, bool, stri
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "请求不是合法 JSON: " + err.Error()})
 			return
 		}
-		if strings.TrimSpace(req.Provider) == "" {
-			req.Provider = strings.TrimSpace(os.Getenv("TRUSS_TWC_PLANNER"))
-		}
-		if strings.TrimSpace(req.Provider) == "" {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "缺少 provider（请求里显式给，或宿主设置 TRUSS_TWC_PLANNER）"})
-			return
-		}
+		// provider 为空时由 app 按 project.twc.planner > workspace.twc.planner > TRUSS_TWC_PLANNER 解析。
 		res, err := run(r.Context(), req.Provider, req.Request, req.Apply, req.Dir)
 		if err != nil {
-			writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "result": res})
+			code := http.StatusConflict
+			if errors.Is(err, ErrProviderRequired) {
+				code = http.StatusBadRequest
+			}
+			writeJSON(w, code, map[string]any{"error": err.Error(), "result": res})
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "result": res})
 	}
 }
+
+// ErrProviderRequired 表示没有可用 TWC planner provider（请求/项目/工作区/env 都未配置）。
+var ErrProviderRequired = errors.New("缺少 TWC planner provider")

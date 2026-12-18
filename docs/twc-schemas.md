@@ -45,6 +45,7 @@ truss.workspace/
 | `inputs` / `outputs` | Slot[] | 否 | 槽位：`{name, type}`，type ∈ string/number/boolean/object/array/file；名字不重复 |
 | `acceptance` | string[] | 是 | 至少一条验收标准 |
 | `permissions` | string[] | 否 | 项目级能力白名单；元素非空（P-019）；**显式 `[]` = 全拒绝**（与未写不同；未写才回退工作区 `permissions`） |
+| `twc` | object | 否 | `{planner}`：TWC planner provider（插件短名或 `publisher/name`），覆盖工作区 `twc.planner`（P-020） |
 | `failurePolicy` | string | 否 | `abort`（默认）/ `skip` / `retry` |
 | `workspace` | object | 否 | `{read: [...], write: [...]}`，槽位只能是 input/shared/output/tmp |
 
@@ -91,6 +92,7 @@ truss.workspace/
 | `projects[]` | `{id, path}` | 否 | `id` 小写 slug 且唯一；`path` 相对工作区根目录（`truss.workspace/` 的父目录），不能向上逃出工作区；外链用绝对路径 |
 | `pluginDefaults` | map | 否 | 插件 id → `{config: JSON object}`；优先级：项目 `plugins.<id>.config` > 工作区 `pluginDefaults` > 插件默认 |
 | `permissions` | string[] | 否 | 工作区默认能力白名单（元素非空） |
+| `twc` | object | 否 | `{planner}`：工作区默认 TWC planner provider（W-009）；项目 `twc.planner` 覆盖 |
 
 规则（`workspace check` 除 W-* 外还会把引用项目的 `project check` 诊断级联进来，路径前缀 `projects/<id>/`）：
 
@@ -104,6 +106,7 @@ truss.workspace/
 | `W-005` | warning | 引用的项目目录不存在或缺 `truss.project/`（允许先声明后创建，不使工作区失败） |
 | `W-007` | error | `pluginDefaults` 的插件 id 非法，或 `config` 不是 JSON 对象 / 含疑似密钥字段 |
 | `W-008` | error | `permissions` 含空字符串 |
+| `W-009` | error | 工作区 `twc.planner` 为空/含空白/超过 256 字节 |
 
 ## 4. 诊断规则
 
@@ -131,6 +134,7 @@ truss.workspace/
 | `P-017` | error | 节点（非 builtin）引用的插件未在 `project.json` 的 `plugins` 中声明 |
 | `P-018` | error | 激活检查（`project activate`）：引用插件未安装/版本不匹配，或硬依赖闭包不满足 |
 | `P-019` | error | ProjectSpec `permissions` 含空字符串 |
+| `P-020` | error | ProjectSpec `twc.planner` 为空/含空白/超过 256 字节 |
 | `P-020` | error | GapPluginSpec id/description/能力白名单非法 |
 | `P-021` | error | TemplateContract id/version/compatible 缺失或非法 |
 | `P-022` | error | 模板参数类型非法 |

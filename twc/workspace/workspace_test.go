@@ -222,3 +222,11 @@ func TestEnsureDefault(t *testing.T) {
 		t.Fatal("不应覆盖用户已有配置")
 	}
 }
+
+func TestWorkspaceTWCProviderValidation(t *testing.T) {
+	raw := []byte(`{"schemaVersion":"twc/v1","name":"ws","description":"d","twc":{"planner":" "}}`)
+	_, vs := Parse(raw)
+	if !hasRule(vs, "W-009") {
+		t.Fatalf("空 twc.planner 应报 W-009: %v", vs)
+	}
+}

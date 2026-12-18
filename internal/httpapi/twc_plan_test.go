@@ -19,6 +19,9 @@ func TestTWCPlanHandler(t *testing.T) {
 	var gotApply bool
 	var gotDir string
 	h := handleTWCPlan(func(_ context.Context, provider string, req planner.Request, apply bool, dir string) (any, error) {
+		if provider == "" {
+			return nil, ErrProviderRequired
+		}
 		called = true
 		gotProvider, gotIntent, gotApply, gotDir = provider, req.Intent, apply, dir
 		return map[string]any{"response": map[string]any{"notes": "ok"}}, nil

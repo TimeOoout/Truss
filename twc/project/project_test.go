@@ -331,3 +331,11 @@ func TestProjectPermissionsElementValidation(t *testing.T) {
 		t.Fatalf("permissions 含空字符串应报 P-019: %v", vs)
 	}
 }
+
+func TestTWCProviderValidation(t *testing.T) {
+	raw := []byte(`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"twc":{"planner":""}}`)
+	_, vs := ParseProjectSpec(raw)
+	if !hasRule(vs, "P-020") {
+		t.Fatalf("空 twc.planner 应报 P-020: %v", vs)
+	}
+}

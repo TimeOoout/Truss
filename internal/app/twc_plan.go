@@ -12,7 +12,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
+	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/twc/planner"
 	"github.com/TimeOoout/truss/twc/project"
 )
@@ -100,9 +102,35 @@ func validateTWCCandidate(c planner.Candidate) []project.Violation {
 	return project.CheckProjectDir(pj).Violations
 }
 
+// resolveTWCProvider 解析 planner provider（归一化成插件短名）。
+// 优先级：显式参数 > project.twc.planner > workspace.twc.planner > TRUSS_TWC_PLANNER。
+func (s *stack) resolveTWCProvider(explicit string) string {
+	raw := strings.TrimSpace(explicit)
+	if raw == "" && s.proj != nil && s.proj.TWC != nil {
+		raw = strings.TrimSpace(s.proj.TWC.Planner)
+	}
+	if raw == "" && s.ws != nil && s.ws.TWC != nil {
+		raw = strings.TrimSpace(s.ws.TWC.Planner)
+	}
+	if raw == "" {
+		raw = strings.TrimSpace(os.Getenv("TRUSS_TWC_PLANNER"))
+	}
+	if raw == "" {
+		return ""
+	}
+	if i := strings.LastIndex(raw, "/"); i >= 0 {
+		raw = raw[i+1:]
+	}
+	return raw
+}
+
 // planTWCHTTP 是 httpapi 调用的形状：返回 response + violations；失败也带 result 供诊断。
-// apply=true 且候选通过 L1 后调用 applyTWCCandidate 写回真实项目（先备份；写后校验失败回滚）。
+// provider 为空时按 project > workspace > TRUSS_TWC_PLANNER 解析；apply=true 且候选通过 L1 后写回真实项目。
 func (s *stack) planTWCHTTP(ctx context.Context, provider string, req planner.Request, apply bool, dir string) (any, error) {
+	provider = s.resolveTWCProvider(provider)
+	if provider == "" {
+		return nil, fmt.Errorf("%w（请求 provider / project.twc.planner / workspace.twc.planner / TRUSS_TWC_PLANNER 都为空）", httpapi.ErrProviderRequired)
+	}
 	resp, vs, err := s.planTWC(ctx, provider, req)
 	out := map[string]any{"response": resp, "violations": vs}
 	if err != nil {

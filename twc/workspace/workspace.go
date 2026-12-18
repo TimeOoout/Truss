@@ -54,6 +54,7 @@ type Workspace struct {
 	Projects       []ProjectRef             `json:"projects,omitempty"`
 	PluginDefaults map[string]PluginDefault `json:"pluginDefaults,omitempty"`
 	Permissions    []string                 `json:"permissions,omitempty"`
+	TWC            *project.TWCConfig       `json:"twc,omitempty"`
 }
 
 var slugRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
@@ -139,6 +140,11 @@ func validate(ws *Workspace) []Violation {
 	for i, p := range ws.Permissions {
 		if strings.TrimSpace(p) == "" {
 			vs = append(vs, errV("W-008", fmt.Sprintf("workspace.json#permissions[%d]", i), "能力名不能为空"))
+		}
+	}
+	if ws.TWC != nil {
+		if strings.TrimSpace(ws.TWC.Planner) == "" || len(ws.TWC.Planner) > 256 || strings.ContainsAny(ws.TWC.Planner, " \t\r\n") {
+			vs = append(vs, errV("W-009", "workspace.json#twc.planner", "twc.planner 必须是单个插件标识（非空、不含空白、≤256 字节）"))
 		}
 	}
 	return vs

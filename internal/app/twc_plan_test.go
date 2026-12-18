@@ -13,6 +13,8 @@ import (
 	"github.com/TimeOoout/truss/internal/registry"
 	"github.com/TimeOoout/truss/internal/runtime"
 	"github.com/TimeOoout/truss/twc/planner"
+	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/workspace"
 )
 
 type plannerRuntime struct {
@@ -99,5 +101,31 @@ func TestPlanTWCExhaustsAttempts(t *testing.T) {
 	}
 	if len(vs) == 0 || len(rt.requests) != 2 {
 		t.Fatalf("应尝试 2 次并返回 violations: requests=%d vs=%d", len(rt.requests), len(vs))
+	}
+}
+
+func TestResolveTWCProvider(t *testing.T) {
+	st := &stack{
+		proj: &project.ProjectSpec{TWC: &project.TWCConfig{Planner: "github.com/acme/proj-planner"}},
+		ws:   &workspace.Workspace{TWC: &project.TWCConfig{Planner: "github.com/acme/ws-planner"}},
+	}
+	t.Setenv("TRUSS_TWC_PLANNER", "env-planner")
+	if got := st.resolveTWCProvider("explicit/id"); got != "id" {
+		t.Fatalf("显式 provider 优先并归一化成短名: %q", got)
+	}
+	if got := st.resolveTWCProvider(""); got != "proj-planner" {
+		t.Fatalf("project 应覆盖 workspace: %q", got)
+	}
+	st.proj.TWC = nil
+	if got := st.resolveTWCProvider(""); got != "ws-planner" {
+		t.Fatalf("workspace 应作为默认: %q", got)
+	}
+	st.ws.TWC = nil
+	if got := st.resolveTWCProvider(""); got != "env-planner" {
+		t.Fatalf("env 应兜底: %q", got)
+	}
+	t.Setenv("TRUSS_TWC_PLANNER", "")
+	if got := st.resolveTWCProvider(""); got != "" {
+		t.Fatalf("全空应返回空: %q", got)
 	}
 }

@@ -68,6 +68,11 @@ type WorkspaceSlots struct {
 	Write []string `json:"write,omitempty"`
 }
 
+// TWCConfig 是 TWC 的宿主配置（目前仅 planner provider；workspace 是默认，project 覆盖）。
+type TWCConfig struct {
+	Planner string `json:"planner,omitempty"`
+}
+
 // ProjectSpec 对应 truss.project/project.json。
 type ProjectSpec struct {
 	SchemaVersion string               `json:"schemaVersion"`
@@ -80,6 +85,7 @@ type ProjectSpec struct {
 	Permissions   []string             `json:"permissions,omitempty"`
 	FailurePolicy string               `json:"failurePolicy,omitempty"` // abort / skip / retry
 	Workspace     WorkspaceSlots       `json:"workspace,omitempty"`
+	TWC           *TWCConfig           `json:"twc,omitempty"`
 }
 
 // WorkflowNode 是 WorkflowDAG 的一个节点。
@@ -211,6 +217,11 @@ func validateProjectSpec(s *ProjectSpec) []Violation {
 			vs = append(vs, errV("P-019", fmt.Sprintf("project.json#permissions[%d]", i), "能力名不能为空"))
 		}
 	}
+	if s.TWC != nil {
+		if err := validateTWCConfig(s.TWC); err != nil {
+			vs = append(vs, errV("P-020", "project.json#twc.planner", err.Error()))
+		}
+	}
 	vs = append(vs, validateWorkspaceSlots(s.Workspace, "project.json#workspace")...)
 
 	// map 遍历顺序不稳定：排序后再校验，保证诊断顺序确定。
@@ -235,6 +246,18 @@ func validateProjectSpec(s *ProjectSpec) []Violation {
 		}
 	}
 	return vs
+}
+
+// validateTWCConfig 校验 twc.planner（M22 后续）：非空短名或 publisher/name 标识，不含空白，≤256 字节。
+func validateTWCConfig(c *TWCConfig) error {
+	p := strings.TrimSpace(c.Planner)
+	if p == "" {
+		return fmt.Errorf("twc.planner 不能为空")
+	}
+	if len(p) > 256 || strings.ContainsAny(p, " \t\r\n") {
+		return fmt.Errorf("twc.planner 必须是单个插件标识（不含空白，≤256 字节）")
+	}
+	return nil
 }
 
 // ValidatePluginConfig 校验插件配置对象（M23）：必须是 JSON 对象，且不能包含疑似密钥字段。

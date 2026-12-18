@@ -31,6 +31,7 @@ internal/toolchain → 标准库
 internal/project   → 标准库
 internal/workspace → project
 internal/pluginconfig → {manifest, project, workspace}
+internal/workflow → {project, workspace}
 sdk（公开）        → 仅标准库
 ```
 

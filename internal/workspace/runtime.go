@@ -12,10 +12,14 @@
 package workspace
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"time"
 
 	"github.com/TimeOoout/truss/internal/project"
 )
@@ -98,4 +102,28 @@ func EnsureDefault(dataDir string) (wsCfgDir string, created bool, err error) {
 		return "", created, err
 	}
 	return wsCfgDir, created, nil
+}
+
+var runIDRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
+
+// NewRunID 生成一个按时间有序的运行 ID（文件名安全）。
+func NewRunID() string {
+	b := make([]byte, 2)
+	_, _ = rand.Read(b)
+	return time.Now().UTC().Format("20060102-150405") + "-" + hex.EncodeToString(b)
+}
+
+// NewRunDir 创建一次运行的隔离目录 runs/<run-id>/{input,shared,output,tmp} 并返回运行目录。
+// wsRoot 是工作区根目录（truss.workspace/ 的父目录）。
+func NewRunDir(wsRoot, runID string) (string, error) {
+	if !runIDRE.MatchString(runID) {
+		return "", fmt.Errorf("workspace: 非法 run-id %q", runID)
+	}
+	runDir := filepath.Join(wsRoot, "runs", runID)
+	for _, sub := range []string{"input", "shared", "output", "tmp"} {
+		if err := os.MkdirAll(filepath.Join(runDir, sub), 0o755); err != nil {
+			return "", fmt.Errorf("workspace: 创建运行目录失败: %w", err)
+		}
+	}
+	return runDir, nil
 }

@@ -140,6 +140,7 @@ internal/toolchain/ 工具链下载与解压
 internal/project/   项目规格与 workflow 契约（TWC L1 schema + project check）
 internal/workspace/ 工作区配置（TWC L1 WorkspaceSpec + workspace check）
 internal/pluginconfig/ 插件有效配置合并（默认 < 工作区 < 项目）
+internal/workflow/   WorkflowDAG 执行引擎（拓扑顺序、输出绑定、运行目录）
 ```
 
 依赖方向单向（逐包依赖表见 [docs/architecture.md](docs/architecture.md) §3）：上层依赖下层，算法层不 import 任何网络/进程/WASM 包，所以能在毫秒级跑完测试。

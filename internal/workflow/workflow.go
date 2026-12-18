@@ -1,0 +1,226 @@
+// 本文件（workflow.go）：项目 WorkflowDAG 的确定性执行引擎（M21 第一片）。
+//
+// 职责：按 after 依赖的拓扑顺序执行节点；插件节点通过 Caller 调工具（由上层接入运行时），
+// 内置节点通过 Builtins 钩子执行；输入可用 ${<node>.output} 引用上游输出。
+// 在全局：M21 的“项目与工作流”执行核心；当前提供引擎与运行目录，宿主 HTTP/CLI 接入在后续切片。
+//
+// 技术路线：单机确定性顺序执行（同层节点暂串行）；onFailure=skip 时中断该节点并连带跳过依赖它的节点；
+// 每节点可设 timeoutSeconds；结果含每步状态与输出，供事件 / round handoff 使用。
+//
+// truss: v2.0.0-alpha
+
+package workflow
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/TimeOoout/truss/internal/project"
+	"github.com/TimeOoout/truss/internal/workspace"
+)
+
+// Caller 调用一个已运行插件的工具。plugin 是 project.json 里的插件 id（publisher/name）。
+type Caller interface {
+	Call(ctx context.Context, plugin, tool string, input json.RawMessage) (json.RawMessage, error)
+}
+
+// Builtin 是宿主内置任务；Env 提供项目根、工作区根与本次运行目录。
+type Builtin func(ctx context.Context, env Env) (json.RawMessage, error)
+
+// Env 是内置任务可用的路径上下文。
+type Env struct {
+	ProjectRoot   string
+	WorkspaceRoot string
+	RunDir        string
+}
+
+// Options 是一次运行的参数。
+type Options struct {
+	ProjectRoot   string
+	WorkspaceRoot string // 工作区根目录；非空时创建 runs/<run-id>/...
+	RunID         string // 空则自动生成
+	Caller        Caller
+	Builtins      map[string]Builtin
+}
+
+// StepResult 是单个节点的执行结果。
+type StepResult struct {
+	ID         string          `json:"id"`
+	Status     string          `json:"status"` // ok / skipped / failed
+	Output     json.RawMessage `json:"output,omitempty"`
+	Error      string          `json:"error,omitempty"`
+	DurationMS int64           `json:"durationMs,omitempty"`
+}
+
+// Result 是一次工作流运行的结果。
+type Result struct {
+	RunID  string       `json:"runId"`
+	RunDir string       `json:"runDir,omitempty"`
+	Steps  []StepResult `json:"steps"`
+}
+
+// Run 执行工作流 DAG。返回 error 表示中断（abort）；onFailure=skip 的失败记录在 Steps 中。
+func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, error) {
+	res := Result{}
+	if dag == nil {
+		return res, fmt.Errorf("workflow: DAG 为空")
+	}
+	res.RunID = opts.RunID
+	if res.RunID == "" {
+		res.RunID = workspace.NewRunID()
+	}
+	if opts.WorkspaceRoot != "" {
+		runDir, err := workspace.NewRunDir(opts.WorkspaceRoot, res.RunID)
+		if err != nil {
+			return res, err
+		}
+		res.RunDir = runDir
+	}
+
+	order, err := topoOrder(dag)
+	if err != nil {
+		return res, err
+	}
+
+	status := map[string]string{}
+	outputs := map[string]json.RawMessage{}
+	env := Env{ProjectRoot: opts.ProjectRoot, WorkspaceRoot: opts.WorkspaceRoot, RunDir: res.RunDir}
+
+	for _, n := range order {
+		// 依赖被跳过 → 本节点也跳过（避免用缺失的输出调用下游）。
+		skip := false
+		for _, dep := range n.After {
+			if status[dep] == "skipped" || status[dep] == "failed" {
+				skip = true
+			}
+		}
+		if skip {
+			status[n.ID] = "skipped"
+			res.Steps = append(res.Steps, StepResult{ID: n.ID, Status: "skipped", Error: "依赖节点被跳过/失败"})
+			continue
+		}
+
+		start := time.Now()
+		stepCtx := ctx
+		cancel := func() {}
+		if n.TimeoutSeconds > 0 {
+			stepCtx, cancel = context.WithTimeout(ctx, time.Duration(n.TimeoutSeconds)*time.Second)
+		}
+
+		var out json.RawMessage
+		var stepErr error
+		if n.Builtin != "" {
+			fn, ok := opts.Builtins[n.Builtin]
+			if !ok {
+				stepErr = fmt.Errorf("builtin 任务未注册: %q", n.Builtin)
+			} else {
+				out, stepErr = fn(stepCtx, env)
+			}
+		} else if opts.Caller == nil {
+			stepErr = fmt.Errorf("插件调用未接入（Caller 为空）")
+		} else {
+			in, inputErr := buildInput(n, outputs)
+			if inputErr != nil {
+				stepErr = inputErr
+			} else {
+				out, stepErr = opts.Caller.Call(stepCtx, n.Plugin, n.Tool, in)
+			}
+		}
+		cancel()
+		step := StepResult{ID: n.ID, DurationMS: time.Since(start).Milliseconds()}
+		if stepErr != nil {
+			step.Status = "failed"
+			step.Error = stepErr.Error()
+			if n.OnFailure == "skip" {
+				status[n.ID] = "skipped"
+				step.Status = "skipped"
+				res.Steps = append(res.Steps, step)
+				continue
+			}
+			status[n.ID] = "failed"
+			res.Steps = append(res.Steps, step)
+			return res, fmt.Errorf("workflow: 节点 %s 失败: %w", n.ID, stepErr)
+		}
+		if len(out) == 0 {
+			out = json.RawMessage("null")
+		}
+		status[n.ID] = "ok"
+		outputs[n.ID] = out
+		step.Status = "ok"
+		step.Output = out
+		res.Steps = append(res.Steps, step)
+	}
+	return res, nil
+}
+
+// buildInput 把节点的 inputs 映射组装成 JSON 对象；值形如 ${id.output} 的整段替换为上游输出。
+func buildInput(n project.WorkflowNode, outputs map[string]json.RawMessage) (json.RawMessage, error) {
+	if len(n.Inputs) == 0 {
+		return json.RawMessage("{}"), nil
+	}
+	m := make(map[string]json.RawMessage, len(n.Inputs))
+	for k, v := range n.Inputs {
+		if strings.HasPrefix(v, "${") && strings.HasSuffix(v, "}") {
+			inner := strings.TrimSuffix(strings.TrimPrefix(v, "${"), "}")
+			if !strings.HasSuffix(inner, ".output") {
+				return nil, fmt.Errorf("输入 %q 的绑定 %q 暂不支持（只支持 ${<node>.output}）", k, v)
+			}
+			id := strings.TrimSuffix(inner, ".output")
+			out, ok := outputs[id]
+			if !ok {
+				return nil, fmt.Errorf("输入 %q 引用了不存在的输出: %q", k, v)
+			}
+			m[k] = out
+			continue
+		}
+		b, err := json.Marshal(v)
+		if err != nil {
+			return nil, err
+		}
+		m[k] = b
+	}
+	return json.Marshal(m)
+}
+
+// topoOrder 返回确定性的拓扑顺序（同一层按原清单顺序）；检测到环时报错。
+func topoOrder(dag *project.WorkflowDAG) ([]project.WorkflowNode, error) {
+	idx := make(map[string]int, len(dag.Nodes))
+	for i, n := range dag.Nodes {
+		idx[n.ID] = i
+	}
+	indeg := make([]int, len(dag.Nodes))
+	adj := make([][]int, len(dag.Nodes))
+	for i, n := range dag.Nodes {
+		for _, dep := range n.After {
+			j, ok := idx[dep]
+			if !ok {
+				return nil, fmt.Errorf("workflow: after 引用了未知节点 %q", dep)
+			}
+			adj[j] = append(adj[j], i)
+			indeg[i]++
+		}
+	}
+	out := make([]project.WorkflowNode, 0, len(dag.Nodes))
+	done := make([]bool, len(dag.Nodes))
+	for len(out) < len(dag.Nodes) {
+		picked := -1
+		for i := range dag.Nodes {
+			if !done[i] && indeg[i] == 0 {
+				picked = i
+				break
+			}
+		}
+		if picked < 0 {
+			return nil, fmt.Errorf("workflow: DAG 存在环")
+		}
+		done[picked] = true
+		out = append(out, dag.Nodes[picked])
+		for _, j := range adj[picked] {
+			indeg[j]--
+		}
+	}
+	return out, nil
+}

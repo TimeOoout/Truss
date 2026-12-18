@@ -69,6 +69,7 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 | `internal/project` | TWC L1：项目规格 / workflow 契约（`twc/v1`）与离线 `project check` | 标准库 |
 | `internal/workspace` | TWC L1：工作区配置（`truss.workspace/workspace.json`）与离线 `workspace check`（引用项目时复用 project 检查） | project |
 | `internal/pluginconfig` | 合并插件有效配置：插件默认 < 工作区 pluginDefaults < 项目 `plugins.<id>.config` | manifest, project, workspace |
+| `internal/workflow` | WorkflowDAG 执行引擎：拓扑顺序、`${node.output}` 绑定、builtin 钩子、运行目录（M21 第一片） | project, workspace |
 | `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、工作区发现与共享区、插件配置 | capability, httpapi, logging, manifest, pluginconfig, project, registry, runtime, scheduler, workspace |
 | `sdk`（公开） | 插件作者 API：`Plugin` / `Tool` / `ReadFile` / `WriteFile` / `Startup` | 标准库 |
 

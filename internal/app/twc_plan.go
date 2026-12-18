@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/TimeOoout/truss/internal/httpapi"
+	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/twc/planner"
 	"github.com/TimeOoout/truss/twc/project"
 )
@@ -53,7 +54,7 @@ func (s *stack) planTWC(ctx context.Context, provider string, req planner.Reques
 			return last, lastVs, fmt.Errorf("planner 响应不是合法 JSON: %w", err)
 		}
 		last = resp
-		lastVs = validateTWCCandidate(resp.Candidate)
+		lastVs = s.validateTWCCandidateFull(resp.Candidate)
 		errors := 0
 		for _, v := range lastVs {
 			if v.Severity == project.SeverityError {
@@ -145,4 +146,36 @@ func (s *stack) planTWCHTTP(ctx context.Context, provider string, req planner.Re
 		}
 	}
 	return out, nil
+}
+
+// installedManifests 读取已安装清单（与 runProject 同一来源）供候选的激活检查使用。
+func (s *stack) installedManifests() []*manifest.Manifest {
+	var out []*manifest.Manifest
+	if s.reg == nil {
+		return out
+	}
+	for _, rec := range s.reg.List() {
+		m, _, err := manifest.Parse(rec.Manifest)
+		if err == nil && m != nil {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// validateTWCCandidateFull = L1 project check（临时目录）+ 激活检查 P-018（引用插件已安装/版本/硬依赖闭包）。
+// 候选不携带插件清单：gate.Check（清单间 G-*）不在候选校验层重复；安装期 CheckInstall 已覆盖结构/依赖/能力规则。
+func (s *stack) validateTWCCandidateFull(c planner.Candidate) []project.Violation {
+	vs := validateTWCCandidate(c)
+	for _, v := range vs {
+		if v.Severity == project.SeverityError {
+			return vs
+		}
+	}
+	spec, _ := project.ParseProjectSpec(c.Project)
+	dag, _ := project.ParseWorkflowDAG(c.Workflow)
+	if spec == nil || dag == nil {
+		return vs
+	}
+	return append(vs, project.CheckActivation(spec, dag, s.installedManifests())...)
 }

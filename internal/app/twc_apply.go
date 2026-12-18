@@ -36,7 +36,7 @@ func (s *stack) applyTWCCandidate(dir string, c planner.Candidate) (map[string]a
 	if err != nil {
 		return nil, err
 	}
-	for _, v := range validateTWCCandidate(c) {
+	for _, v := range s.validateTWCCandidateFull(c) {
 		if v.Severity == project.SeverityError {
 			return nil, fmt.Errorf("候选未通过 L1 检查，拒绝写回: %v", v)
 		}

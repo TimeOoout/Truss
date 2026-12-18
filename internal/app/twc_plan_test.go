@@ -129,3 +129,25 @@ func TestResolveTWCProvider(t *testing.T) {
 		t.Fatalf("全空应返回空: %q", got)
 	}
 }
+
+func TestPlanTWCRejectsMissingPlugin(t *testing.T) {
+	rt := &plannerRuntime{responses: []json.RawMessage{
+		plannerResponse(t,
+			`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"plugins":{"github.com/timeooout/ghost":{"version":"1.0.0"}}}`,
+			`{"schemaVersion":"twc/v1","nodes":[{"id":"x","plugin":"github.com/timeooout/ghost","tool":"T"}]}`),
+	}}
+	st := plannerStack(t, rt)
+	_, vs, err := st.planTWC(context.Background(), "planner", planner.Request{Intent: "x", Limits: planner.Limits{MaxAttempts: 1}})
+	if err == nil {
+		t.Fatal("引用未安装插件应激活检查失败")
+	}
+	found := false
+	for _, v := range vs {
+		if v.RuleID == "P-018" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("应返回 P-018 诊断: %v", vs)
+	}
+}

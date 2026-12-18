@@ -1,0 +1,105 @@
+// 本文件（workflow_runs.go）：工作流运行历史（M21 运行状态查询）。
+//
+// 存储：<工作区根>/runs/<run-id>/run.json（与 workflow 引擎的运行目录同址）；
+// 状态：running → succeeded / failed；GET /v1/runs 列表、GET /v1/runs/{id} 详情、页面与 CLI 共用。
+//
+// truss: v2.0.0-alpha
+package app
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"time"
+
+	"github.com/TimeOoout/truss/internal/workflow"
+)
+
+var runIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
+
+// RunRecord 是一次 workflow 运行的持久化记录。
+type RunRecord struct {
+	RunID       string           `json:"runId"`
+	ProjectRoot string           `json:"projectRoot,omitempty"`
+	Status      string           `json:"status"` // running / succeeded / failed
+	StartedAt   time.Time        `json:"startedAt"`
+	FinishedAt  *time.Time       `json:"finishedAt,omitempty"`
+	Result      *workflow.Result `json:"result,omitempty"`
+	Error       string           `json:"error,omitempty"`
+}
+
+func (s *stack) runsRoot() string {
+	if s.workspaceShared == "" {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(s.workspaceShared), "runs")
+}
+
+func (s *stack) saveRun(rec RunRecord) error {
+	root := s.runsRoot()
+	if root == "" {
+		return nil
+	}
+	dir := filepath.Join(root, rec.RunID)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	raw, err := json.MarshalIndent(rec, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "run.json"), raw, 0o644)
+}
+
+// listRuns 返回所有运行记录（按开始时间倒序）；没有运行目录时返回空切片。
+func (s *stack) listRuns() []RunRecord {
+	out := []RunRecord{}
+	root := s.runsRoot()
+	if root == "" {
+		return out
+	}
+	ents, err := os.ReadDir(root)
+	if err != nil {
+		return out
+	}
+	for _, e := range ents {
+		if !e.IsDir() || !runIDPattern.MatchString(e.Name()) {
+			continue
+		}
+		rec, rerr := s.getRun(e.Name())
+		if rerr == nil {
+			out = append(out, rec)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].StartedAt.Equal(out[j].StartedAt) {
+			return out[i].RunID > out[j].RunID
+		}
+		return out[i].StartedAt.After(out[j].StartedAt)
+	})
+	return out
+}
+
+// getRun 读取一个运行记录；id 必须是安全 slug（防路径穿越）。
+func (s *stack) getRun(id string) (RunRecord, error) {
+	var rec RunRecord
+	if !runIDPattern.MatchString(id) {
+		return rec, fmt.Errorf("非法 run id %q", id)
+	}
+	root := s.runsRoot()
+	if root == "" {
+		return rec, errors.New("没有工作区，运行历史不可用")
+	}
+	raw, err := os.ReadFile(filepath.Join(root, id, "run.json"))
+	if err != nil {
+		return rec, err
+	}
+	if err := json.Unmarshal(raw, &rec); err != nil {
+		return rec, fmt.Errorf("运行记录损坏: %w", err)
+	}
+	return rec, nil
+}

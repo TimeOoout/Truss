@@ -51,6 +51,10 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "mcp" {
 		os.Exit(runMCP(os.Args[2:]))
 	}
+	// `truss run [目录]`：通过运行中的宿主执行项目工作流（M21 CLI）。
+	if len(os.Args) > 1 && os.Args[1] == "run" {
+		os.Exit(runWorkflowCLI(os.Args[2:]))
+	}
 
 	// 监听地址做成参数而不是写死，理由是：
 	//   - 端口冲突时不用改代码重编译（这对答辩演示很重要）；

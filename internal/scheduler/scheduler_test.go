@@ -397,3 +397,93 @@ func TestOpenFailsWhenDependencyMissing(t *testing.T) {
 		}
 	}
 }
+
+func schedulerStates(s *Scheduler) map[string]State {
+	out := map[string]State{}
+	for _, st := range s.Status() {
+		out[st.ID] = st.State
+	}
+	return out
+}
+
+func TestSchedulerCloseStopsDependents(t *testing.T) {
+	s, err := New([]*manifest.Manifest{mk("b", "a"), mk("a")}, factoryOf(&recorder{}), WithDeferredDependencyCheck())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := s.Open(ctx, "b@1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(ctx, "a@1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	states := schedulerStates(s)
+	if states["a@1.0.0"] != StateStopped || states["b@1.0.0"] != StateStopped {
+		t.Fatalf("关闭 a 应连带停止 b: %v", states)
+	}
+	// 重新只打开 a：b 不应被自动重启
+	if err := s.Open(ctx, "a@1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	states = schedulerStates(s)
+	if states["a@1.0.0"] != StateRunning || states["b@1.0.0"] != StateStopped {
+		t.Fatalf("重新 Open(a) 只应启动 a: %v", states)
+	}
+}
+
+func TestSchedulerReapIdleSkipsActiveDependent(t *testing.T) {
+	s, err := New([]*manifest.Manifest{mk("b", "a"), mk("a")}, factoryOf(&recorder{}),
+		WithDeferredDependencyCheck(), WithIdleTimeout(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := s.Open(ctx, "b@1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-2 * time.Minute)
+	s.instances["a@1.0.0"].touch(old)
+	if got := s.ReapIdle(ctx); len(got) != 0 {
+		t.Fatalf("a 仍有活跃依赖方 b，不应回收: %v", got)
+	}
+	if schedulerStates(s)["a@1.0.0"] != StateRunning {
+		t.Fatal("a 应仍为 running")
+	}
+	s.instances["b@1.0.0"].touch(old)
+	got := s.ReapIdle(ctx)
+	if len(got) != 2 {
+		t.Fatalf("a、b 都空闲时应都回收: %v", got)
+	}
+	states := schedulerStates(s)
+	if states["a@1.0.0"] != StateStopped || states["b@1.0.0"] != StateStopped {
+		t.Fatalf("回收后都应为 stopped: %v", states)
+	}
+}
+
+func TestSchedulerCallOnlyWhenRunning(t *testing.T) {
+	s, err := New([]*manifest.Manifest{mk("a")}, factoryOf(&recorder{}), WithDeferredDependencyCheck())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if _, err := s.Call(ctx, "a@1.0.0", "Ping", json.RawMessage(`{}`)); err == nil {
+		t.Fatal("未运行时 Call 应报错")
+	}
+	if err := s.Open(ctx, "a@1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	out, err := s.Call(ctx, "a@1.0.0", "Ping", json.RawMessage(`{"x":1}`))
+	if err != nil || string(out) != `{"x":1}` {
+		t.Fatalf("Call 结果不对: %s %v", out, err)
+	}
+	if s.instances["a@1.0.0"].usedAt().IsZero() {
+		t.Fatal("Call 应刷新 lastUsed")
+	}
+	if err := s.Close(ctx, "a@1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Call(ctx, "a@1.0.0", "Ping", json.RawMessage(`{}`)); err == nil {
+		t.Fatal("关闭后 Call 应报错")
+	}
+}

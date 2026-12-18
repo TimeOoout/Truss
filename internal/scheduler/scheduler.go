@@ -477,14 +477,12 @@ func (s *Scheduler) ReapIdle(ctx context.Context) []string {
 	if len(cand) == 0 {
 		return nil
 	}
-	for _, inst := range instances {
-		if inst.Status().State != StateRunning {
-			continue
-		}
-		deps := dependentClosure(instances, inst.ID)
-		for dep := range deps {
-			if cand[dep] && !cand[inst.ID] {
-				delete(cand, dep)
+	for cid := range cand {
+		deps := dependentClosure(instances, cid)
+		for _, inst := range instances {
+			if inst.Status().State == StateRunning && !cand[inst.ID] && deps[inst.ID] {
+				delete(cand, cid)
+				break
 			}
 		}
 	}

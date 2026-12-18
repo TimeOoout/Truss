@@ -190,6 +190,16 @@
         两处都需要 <code>X-Truss-Token</code>。
       </div>
     </div>
+    <div class="card" style="margin-top:12px">
+      <h2>项目工作流（运行 / 历史）</h2>
+      <div class="controls">
+        <input id="runDir" type="text" placeholder="项目目录（留空 = 从当前目录向上找 truss.project/）" style="flex:1;min-width:260px">
+        <button class="btn" id="runProject">运行工作流</button>
+        <div class="spacer"></div>
+        <button class="btn ghost" id="refreshRuns">刷新历史</button>
+      </div>
+      <div id="runs" style="margin-top:12px"><div class="empty">点「刷新历史」加载运行记录</div></div>
+    </div>
   </section>
   <section data-view="logs">
     <div class="card">
@@ -582,6 +592,43 @@ async function showManifest(id) {
   status("已加载清单");
 }
 
+function renderRuns(runs) {
+  if (!runs || runs.length === 0) {
+    $("runs").innerHTML = '<div class="empty">还没有运行记录</div>';
+    return;
+  }
+  const rows = runs.map(r => {
+    const steps = (r.result && r.result.steps || []).map(s => s.id + ":" + s.status).join(" → ");
+    const color = r.status === "succeeded" ? "var(--accent)" : "var(--muted)";
+    return `<tr>
+      <td style="font-family:monospace;font-size:12px">${escapeHtml(r.runId)}</td>
+      <td style="color:${color}">${escapeHtml(r.status)}</td>
+      <td style="font-size:12.5px">${escapeHtml(r.projectRoot || "")}</td>
+      <td style="font-size:12.5px">${escapeHtml(steps || r.error || "")}</td>
+    </tr>`;
+  }).join("");
+  $("runs").innerHTML = `<table style="width:100%;border-collapse:collapse">
+    <thead><tr><th align="left">runId</th><th align="left">状态</th><th align="left">项目</th><th align="left">步骤 / 错误</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+async function refreshRuns() {
+  const r = await api("/v1/runs");
+  if (r.status !== 200) {
+    $("runs").innerHTML = `<div class="empty">读取失败：${escapeHtml((r.data && r.data.error) || r.status)}</div>`;
+    return;
+  }
+  renderRuns(r.data && r.data.runs);
+}
+
+async function runProjectFlow() {
+  if (!token()) { status("先填管理员令牌（.truss/admin.token）"); return; }
+  const dir = $("runDir").value.trim();
+  status("工作流运行中…（可能耗时，页面稍后刷新）");
+  const r = await api("/v1/project/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dir: dir }) });
+  status(r.status === 200 ? "工作流完成" : "工作流失败：" + ((r.data && r.data.error) || r.status));
+  refreshRuns();
+}
+
 async function refreshPlugins() {
   const [list, st] = await Promise.all([api("/v1/plugins"), api("/v1/plugins/status")]);
   if (list.status !== 200) {
@@ -616,6 +663,9 @@ async function uninstallPlugin(id) {
 
 $("saveToken").onclick = () => setToken($("token").value);
 $("refreshPlugins").onclick = refreshPlugins;
+$("runProject").onclick = runProjectFlow;
+$("refreshRuns").onclick = refreshRuns;
+refreshRuns();
 $("installPkg").onclick = async () => {
   if (!token()) { status("先填管理员令牌（.truss/admin.token）"); return; }
   const f = $("pkg").files[0];

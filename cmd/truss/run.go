@@ -1,0 +1,81 @@
+// 本文件（run.go）：`truss run [目录]` —— 通过运行中的 Truss 宿主执行项目工作流（M21 CLI 入口）。
+//
+// 用法：先启动 truss（默认 127.0.0.1:7777），再在另一终端运行 `truss run [项目目录]`。
+// 从 -data 目录的 admin.token 读取管理员令牌，POST /v1/project/run，并把结果 JSON 打到 stdout。
+//
+// truss: v2.0.0-alpha
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+)
+
+func runWorkflowCLI(args []string) int {
+	fs := flag.NewFlagSet("truss run", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	dataDir := fs.String("data", ".truss", "数据目录（读取 admin.token）")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	dir := "."
+	if fs.NArg() > 1 {
+		fmt.Fprintln(os.Stderr, "用法: truss run [-addr 地址] [-data 目录] [项目目录]")
+		return 2
+	}
+	if fs.NArg() == 1 {
+		dir = fs.Arg(0)
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "truss run:", err)
+		return 1
+	}
+	rawTok, err := os.ReadFile(filepath.Join(*dataDir, "admin.token"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "读取管理员令牌失败（先启动 truss？）:", err)
+		return 1
+	}
+	token := strings.TrimSpace(string(rawTok))
+	body, _ := json.Marshal(map[string]string{"dir": abs})
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+*addr+"/v1/project/run", bytes.NewReader(body))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "truss run:", err)
+		return 1
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Truss-Token", token)
+	client := &http.Client{Timeout: 0}
+	resp, err := client.Do(req)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "truss run:", err)
+		return 1
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		fmt.Fprintln(os.Stderr, "truss run 失败:", strings.TrimSpace(string(raw)))
+		return 1
+	}
+	var pretty bytes.Buffer
+	if json.Indent(&pretty, raw, "", "  ") == nil {
+		fmt.Println(pretty.String())
+	} else {
+		fmt.Println(string(raw))
+	}
+	return 0
+}

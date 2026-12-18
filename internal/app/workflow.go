@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/project"
@@ -124,6 +125,8 @@ func (s *stack) runProject(ctx context.Context, dir string) (any, error) {
 		h.SetRunRoot(runDir)
 		defer h.SetRunRoot("")
 	}
+	rec := RunRecord{RunID: runID, ProjectRoot: filepath.Dir(pjDir), Status: "running", StartedAt: time.Now().UTC()}
+	_ = s.saveRun(rec)
 	res, err := workflow.Run(ctx, dag, workflow.Options{
 		ProjectRoot:   filepath.Dir(pjDir),
 		WorkspaceRoot: wsRoot,
@@ -131,6 +134,17 @@ func (s *stack) runProject(ctx context.Context, dir string) (any, error) {
 		Caller:        &stackCaller{st: s, ids: ids},
 		Builtins:      builtinTasks(),
 	})
+	fin := time.Now().UTC()
+	rec.FinishedAt = &fin
+	if err != nil {
+		rec.Status = "failed"
+		rec.Error = err.Error()
+	} else {
+		rec.Status = "succeeded"
+	}
+	rr := res
+	rec.Result = &rr
+	_ = s.saveRun(rec)
 	if err != nil {
 		return res, err
 	}

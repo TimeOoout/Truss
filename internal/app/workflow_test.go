@@ -6,12 +6,15 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/internal/runtime"
 	"github.com/TimeOoout/truss/internal/workflow"
 )
 
@@ -33,6 +36,7 @@ func TestRunProjectBuiltinOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := newStack(reg, "127.0.0.1:9999", nil)
+	st.workspaceShared = filepath.Join(root, "shared")
 
 	proj := filepath.Join(root, "proj")
 	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
@@ -46,6 +50,13 @@ func TestRunProjectBuiltinOnly(t *testing.T) {
 	}
 	if res == nil {
 		t.Fatal("应返回运行结果")
+	}
+	runs := st.listRuns()
+	if len(runs) != 1 || runs[0].Status != "succeeded" {
+		t.Fatalf("应有一条 succeeded 运行记录，实际 %+v", runs)
+	}
+	if _, err := st.getRun(runs[0].RunID); err != nil {
+		t.Fatalf("getRun: %v", err)
 	}
 }
 
@@ -84,5 +95,70 @@ func TestDocSyncBuiltin(t *testing.T) {
 	}
 	if !strings.Contains(string(out), "\"ok\":true") {
 		t.Fatalf("doc-sync 应返回 ok:true: %s", out)
+	}
+}
+
+// callRuntime 是插件节点测试用的运行时：记录调用方法并返回固定 JSON。
+type callRuntime struct {
+	calls  []string
+	starts int
+	stops  int
+}
+
+func (c *callRuntime) Start(context.Context) error  { c.starts++; return nil }
+func (c *callRuntime) Health(context.Context) error { return nil }
+func (c *callRuntime) Stop(context.Context) error   { c.stops++; return nil }
+func (c *callRuntime) Call(_ context.Context, method string, _ json.RawMessage) (json.RawMessage, error) {
+	c.calls = append(c.calls, method)
+	return json.RawMessage(`{"ok":true}`), nil
+}
+
+// TestRunProjectPluginNode 验证带插件节点的工作流：P-018 通过 → 按需打开插件 → scheduler.Call → 运行历史落盘。
+func TestRunProjectPluginNode(t *testing.T) {
+	root := t.TempDir()
+	reg, err := registry.Open(filepath.Join(root, ".truss"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &manifest.Manifest{APIVersion: manifest.APIVersionV1, Declared: manifest.Declared{
+		Name: "itest", Version: "1.0.0", Publisher: "github.com/timeooout", Mode: manifest.ModeExec,
+		Runtime: manifest.Runtime{Command: "plugin.exe"},
+	}}
+	if _, err := reg.Install([]registry.Package{{Manifest: m, Entry: []byte("bin")}}); err != nil {
+		t.Fatal(err)
+	}
+	rt := &callRuntime{}
+	st := newStack(reg, "127.0.0.1:9999", nil)
+	st.newRuntime = func(*manifest.Manifest) (runtime.Runtime, error) { return rt, nil }
+	st.workspaceShared = filepath.Join(root, "shared")
+	if err := st.load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	proj := filepath.Join(root, "proj")
+	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"plugins":{"github.com/timeooout/itest":{"version":"1.0.0"}}}`)
+	writeTestFile(t, filepath.Join(proj, "truss.project", "workflow.dag.json"),
+		`{"schemaVersion":"twc/v1","nodes":[{"id":"work","plugin":"github.com/timeooout/itest","tool":"Echo"}]}`)
+	res, err := st.runProject(context.Background(), proj)
+	if err != nil {
+		t.Fatalf("runProject: %v", err)
+	}
+	result, ok := res.(workflow.Result)
+	if !ok || len(result.Steps) != 1 || result.Steps[0].Status != "ok" {
+		t.Fatalf("工作流结果不对: %#v", res)
+	}
+	if len(rt.calls) != 1 || rt.calls[0] != "Echo" {
+		t.Fatalf("插件工具应被调用一次 Echo: %v", rt.calls)
+	}
+	states := st.statuses()
+	if len(states) != 1 || string(states[0].State) != "running" {
+		t.Fatalf("工作流运行后插件应为 running: %+v", states)
+	}
+	runs := st.listRuns()
+	if len(runs) != 1 || runs[0].Status != "succeeded" {
+		t.Fatalf("应有一条 succeeded 运行记录: %+v", runs)
+	}
+	if runs[0].Result == nil || len(runs[0].Result.Steps) != 1 {
+		t.Fatalf("运行记录应含步骤结果: %+v", runs[0])
 	}
 }

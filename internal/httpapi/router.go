@@ -54,6 +54,20 @@ type routerDeps struct {
 
 	// runProject 执行项目 workflow；为 nil 时端点返回 503。
 	runProject func(context.Context, string) (any, error)
+
+	// listRuns / getRun 返回工作流运行历史（可为 nil → 503）。
+	listRuns func() (any, error)
+	getRun   func(string) (any, error)
+}
+
+// WithRunLister 注入运行历史列表来源。
+func WithRunLister(fn func() (any, error)) Option {
+	return func(d *routerDeps) { d.listRuns = fn }
+}
+
+// WithRunGetter 注入单个运行记录来源。
+func WithRunGetter(fn func(string) (any, error)) Option {
+	return func(d *routerDeps) { d.getRun = fn }
 }
 
 // WithProjectRunner 注入项目工作流执行动作。
@@ -205,6 +219,10 @@ func NewRouter(version string, opts ...Option) http.Handler {
 
 	// 执行项目工作流（M21 宿主入口）。
 	mux.HandleFunc("POST /v1/project/run", handleProjectRun(deps.runProject, deps.capability.Token, deps.capability.Insecure))
+
+	// 运行历史 / 状态。
+	mux.HandleFunc("GET /v1/runs", handleRunList(deps.listRuns))
+	mux.HandleFunc("GET /v1/runs/{id}", handleRunGet(deps.getRun))
 
 	// 能力调用：SDK 开发的插件的文件操作都从这里过，宿主负责鉴权与记录。
 	mux.HandleFunc("POST /v1/capability", handleCapability(deps.capability))

@@ -70,14 +70,20 @@ func (s *stack) runProject(ctx context.Context, dir string) (any, error) {
 	if spec == nil || dag == nil {
 		return nil, fmt.Errorf("项目规格/工作流解析失败")
 	}
+	installed := []*manifest.Manifest{}
+	for _, rec := range s.reg.List() {
+		m, _, perr := manifest.Parse(rec.Manifest)
+		if perr == nil && m != nil {
+			installed = append(installed, m)
+		}
+	}
+	if vs := project.CheckActivation(spec, dag, installed); len(vs) > 0 {
+		return nil, fmt.Errorf("项目激活检查失败: %v", vs)
+	}
 	ids := map[string]string{}
 	for id, ref := range spec.Plugins {
 		found := ""
-		for _, rec := range s.reg.List() {
-			m, _, perr := manifest.Parse(rec.Manifest)
-			if perr != nil || m == nil {
-				continue
-			}
+		for _, m := range installed {
 			pub := strings.ToLower(m.Declared.Publisher)
 			if strings.ToLower(id) == pub+"/"+m.Declared.Name && m.Declared.Version == ref.Version {
 				found = manifest.NodeID(m.Declared.Name, m.Declared.Version)

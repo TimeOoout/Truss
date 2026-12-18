@@ -3,12 +3,13 @@
 // 机制：manifest mode=python、runtime.command=<脚本文件名>；宿主找用户 Python 解释器（TRUSS_PYTHON 或 PATH 的
 // python3/python），以 `python <脚本> <runtime.args...>` 启动子进程。脚本必须向 stdout 打印 TRUSS_ADDR=<host:port>
 // 并实现 /health 与 /call（Python SDK 的 serve() 做了这件事）；其余（令牌/能力/插件调用）与 exec 相同。
-// 不做：venv 创建/依赖安装（留给 M11 后续）、按插件隔离解释器、依赖自检。
+// venv/依赖安装与自检在 app.python_venv（M11）；解释器查找会实际试跑候选以跳过 Windows Store alias。
 //
-// truss: v2.1.0-alpha
+// truss: v2.1.1-alpha
 package runtime
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -36,10 +37,17 @@ func PythonCommand() (string, []string, error) {
 }
 
 // PythonOnPath 只在 PATH 查找 python3/python（不含 TRUSS_PYTHON、不含 py 启动器）。
+// 找到后实际试跑 `-c import sys`：Windows 的 Microsoft Store alias 会让 LookPath 成功但执行失败，
+// 直接返回它会让宿主误以为已有 Python 而跳过自动下载。
 func PythonOnPath() (string, error) {
 	for _, cand := range []string{"python3", "python"} {
 		if p, err := exec.LookPath(cand); err == nil {
-			return p, nil
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			err := exec.CommandContext(ctx, p, "-c", "import sys; sys.exit(0)").Run()
+			cancel()
+			if err == nil {
+				return p, nil
+			}
 		}
 	}
 	return "", errors.New("runtime: PATH 中没有 python3/python")

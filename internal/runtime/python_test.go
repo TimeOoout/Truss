@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -30,9 +29,7 @@ func TestNewPythonFromManifestValidation(t *testing.T) {
 func TestPythonRuntimeCall(t *testing.T) {
 	py := os.Getenv("TRUSS_PYTHON")
 	if py == "" {
-		if p, err := exec.LookPath("python"); err == nil {
-			py = p
-		} else if p, err := exec.LookPath("python3"); err == nil {
+		if p, err := PythonOnPath(); err == nil {
 			py = p
 		}
 	}

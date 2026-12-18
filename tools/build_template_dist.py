@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Build the local Truss distribution bundle (binary + licenses + embedded templates).
+
+Usage: python tools/build_template_dist.py [version]
+Requires bin/truss.exe already built for the version. Outputs dist/<version>/ and dist/<version>.zip.
+dist/ is gitignored: this script is the reproducible source of the bundle layout.
+"""
+import pathlib
+import shutil
+import zipfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+V = __import__("sys").argv[1] if len(__import__("sys").argv) > 1 else "v2.1.1-alpha"
+out = ROOT / "dist" / V
+shutil.rmtree(out, ignore_errors=True)  # permission leftovers are overwritten below
+(out / "templates").mkdir(parents=True, exist_ok=True)
+shutil.copy2(ROOT / "bin" / "truss.exe", out / "truss.exe")
+for name in ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]:
+    shutil.copy2(ROOT / name, out / name)
+shutil.copy2(ROOT / "docs" / "project-templates.md", out / "PROJECT-TEMPLATES.md")
+for tpl in ["dev-workflow", "minimal"]:
+    src = ROOT / "cmd" / "truss" / "templates" / tpl
+    dst = out / "templates" / tpl
+    (dst / "truss.project").mkdir(parents=True, exist_ok=True)
+    (dst / "truss.project" / "project.json").write_text(
+        (src / "truss.project" / "project.json.tmpl").read_text(encoding="utf-8").replace("{{name}}", "my-project"),
+        encoding="utf-8",
+    )
+    shutil.copy2(src / "truss.project" / "workflow.dag.json", dst / "truss.project" / "workflow.dag.json")
+    if (src / "README.md").exists():
+        shutil.copy2(src / "README.md", dst / "README.md")
+zp = ROOT / "dist" / (V + ".zip")
+with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
+    for p in sorted(out.rglob("*")):
+        if p.is_file():
+            z.write(p, str(p.relative_to(ROOT / "dist")))
+print("dist:", out)
+print("zip:", zp, zp.stat().st_size)

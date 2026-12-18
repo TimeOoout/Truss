@@ -42,7 +42,7 @@ func builtinTemplates() map[string]projectTemplate {
 	return map[string]projectTemplate{
 		"dev-workflow": {
 			ID:          "dev-workflow",
-			Description: "check → fix → test → doc-sync",
+			Description: "check → fix → test",
 			Files: map[string][]byte{
 				"project.json":      devWorkflowProject,
 				"workflow.dag.json": devWorkflowDAG,

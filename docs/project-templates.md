@@ -92,13 +92,13 @@ my-template/
 
 | ID | 节点（按顺序） | 说明 |
 |---|---|---|
-| `dev-workflow`（默认） | `check` → `fix` → `test` → `doc-sync` | builtin：project-check / fix(gofmt) / go-test / doc-sync；适合 Truss 自身或 Go 项目 |
+| `dev-workflow`（默认） | `check` → `fix` → `test` | builtin：project-check / fix(gofmt) / go-test；通用 Go 项目模板 |
 | `minimal` | `check` | 只有 project-check，适合作为自定义模板的起点 |
 
 内置模板源文件在 `cmd/truss/templates/<id>/truss.project/`；`project_templates.go` 用 `go:embed` 内嵌；
 `project.json.tmpl` 中 `{{name}}` 是占位符。`dist/<version>/templates/dev-workflow/` 放独立可读副本（由分发构建脚本从同源复制）。
 
-> `doc-sync` builtin 当前跑的是 Truss 的 `go test ./internal/repocheck`；在独立项目中可以删掉该节点或替换成自己的任务。
+> `doc-sync` 是 Truss 自举项目专用的 builtin（跑 `go test ./internal/repocheck`），**不在默认模板里**；独立项目需要时可手工加节点或替换成自己的任务。
 > 模板的节点/槽位/schema 变更属于 TWC L1 规则，先按 `docs/twc-schemas.md` 校验。
 
 ## 5. 失败与边界

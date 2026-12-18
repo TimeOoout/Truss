@@ -10,10 +10,10 @@
 //
 //	{"id":1,"data":{...}} 或 {"id":1,"error":"..."}
 //
-// 启动时先写一行 {"truss":"ready","tools":[...]}。工具调用与 ReadFile/WriteFile 经宿主 stdio 能力桥可用；
-// Call/事件总线/DataDir 暂不支持（SDK 返回明确错误），HTTP 栈不在 wasm 里。
+// 启动时先写一行 {"truss":"ready","tools":[...]}。工具调用与 ReadFile/WriteFile/Stat/List/Call/事件总线/DataDir
+// 经宿主 stdio 能力桥/WASI 环境可用；HTTP 栈不在 wasm 里。
 //
-// truss: v2.1.0-alpha
+// truss: v2.1.1-alpha
 package sdk
 
 import (

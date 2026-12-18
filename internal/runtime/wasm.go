@@ -2,10 +2,10 @@
 //
 // 协议：宿主启动 wazero 实例（WASI + stdin/stdout 管道），sdk wasip1 的 Serve 从 stdin 读 NDJSON 请求、
 // 向 stdout 写应答；Start 等首行 {"truss":"ready"}，Call 发一行请求并等一行应答。
-// 第一版只支持工具调用与 sdk.Config（环境）；wasm 内没有网络/文件能力（不 preopen 插件目录），
-// SDK 的 ReadFile/Call/事件总线在 wasm 构建里不可用。
+// 工具调用 + sdk.Config；ReadFile/WriteFile/Stat/List/Call/事件总线/DataDir 经 stdio 能力桥（host_id）/
+// WASI 环境可用；不 preopen 插件目录、不接网络。Startup 也可发 host_id 能力请求（Start 的 ready 循环处理）。
 //
-// truss: v2.1.0-alpha
+// truss: v2.1.1-alpha
 package runtime
 
 import (
@@ -374,8 +374,14 @@ func (w *Wasm) Call(ctx context.Context, method string, in json.RawMessage) (jso
 		}()
 		select {
 		case <-ctx.Done():
+			w.setFailed()
+			_ = w.shutdown(context.Background())
 			return nil, ctx.Err()
 		case <-timer.C:
+			// 超时不能只 return：读 goroutine 还阻塞在同一个 bufio.Reader 上，下一次 Call 会并发读。
+			// 标记实例失效并关闭管道，让旧读回合并把后续调用显式拒掉。
+			w.setFailed()
+			_ = w.shutdown(context.Background())
 			return nil, fmt.Errorf("%w: wasm 调用 %s 超时（%s）", ErrTimeout, method, timeout)
 		case <-done:
 			w.mu.Lock()

@@ -266,9 +266,14 @@ func (s *stack) preparePythonRuntime(ctx context.Context, name string, m *manife
 		}
 	}
 
-	if err := os.RemoveAll(venvDir); err != nil {
-		return "", fmt.Errorf("清理旧 venv 失败: %w", err)
+	// 新 venv 先建在 .new 目录，全部成功后再替换旧 venv：pip/网络/自检失败不破坏已有可用环境。
+	newDir := venvDir + ".new"
+	stampPath = filepath.Join(newDir, ".truss-venv.json")
+	venvPy = pythonVenvPython(newDir)
+	if err := os.RemoveAll(newDir); err != nil {
+		return "", fmt.Errorf("清理旧 venv 临时目录失败: %w", err)
 	}
+	defer os.RemoveAll(newDir)
 	if err := os.MkdirAll(filepath.Dir(venvDir), 0o755); err != nil {
 		return "", err
 	}
@@ -276,7 +281,7 @@ func (s *stack) preparePythonRuntime(ctx context.Context, name string, m *manife
 	if err := os.MkdirAll(tmpDir, 0o755); err != nil {
 		return "", err
 	}
-	if out, err := runPythonCommandWithTemp(ctx, 2*time.Minute, tmpDir, base, "-m", "venv", "--without-pip", venvDir); err != nil {
+	if out, err := runPythonCommandWithTemp(ctx, 2*time.Minute, tmpDir, base, "-m", "venv", "--without-pip", newDir); err != nil {
 		return "", fmt.Errorf("创建 Python venv 失败（%v）；需要带 venv/pip 的完整 Python，请设置 TRUSS_PYTHON（embeddable 包不含 venv/pip）: %s", err, out)
 	}
 	if _, err := os.Stat(venvPy); err != nil {
@@ -308,5 +313,20 @@ func (s *stack) preparePythonRuntime(ctx context.Context, name string, m *manife
 	if err := os.WriteFile(stampPath, raw, 0o644); err != nil {
 		return "", fmt.Errorf("写 venv stamp 失败: %w", err)
 	}
-	return venvPy, nil
+	// 原子替换：旧 venv 先 rename 到 .old；若新目录 rename 失败则恢复旧目录。
+	if _, statErr := os.Stat(venvDir); statErr == nil {
+		oldDir := venvDir + ".old"
+		_ = os.RemoveAll(oldDir)
+		if err := os.Rename(venvDir, oldDir); err != nil {
+			return "", fmt.Errorf("切换 venv 失败（保留旧环境）: %w", err)
+		}
+		if err := os.Rename(newDir, venvDir); err != nil {
+			_ = os.Rename(oldDir, venvDir)
+			return "", fmt.Errorf("切换 venv 失败（已恢复旧环境）: %w", err)
+		}
+		_ = os.RemoveAll(oldDir)
+	} else if err := os.Rename(newDir, venvDir); err != nil {
+		return "", fmt.Errorf("落盘 venv 失败: %w", err)
+	}
+	return pythonVenvPython(venvDir), nil
 }

@@ -324,6 +324,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-18 | 项目路径默认数据目录实测：不设 TRUSS_PYTHON 时自动下载到 `.truss/.toolchain/python/3.12.10/python.exe`；安装 Python 插件→project/run 通过；devnote 0058 |
 | 2026-12-18 | Python 自动下载真实联网实测通过（3.12.10 embeddable，内置 SHA256 匹配）；修复 embeddable Python 忽略脚本目录/PYTHONPATH 的 truss_sdk import（runpy launcher 注入 sys.path）；下载的 Python 跑通 build→install→run E2E；devnote 0057 |
 | 2026-12-18 | Python SDK 真宿主 E2E 通过（zip + truss_sdk.py 附加脚本安装修复；write/read/stat/list/data_dir/config）；新增 registry 单测；devnote 0055；基线 347 pass / 12,152,320 B |
 | 2026-12-18 | wasm CLI E2E 冒烟通过：truss build --target=wasm → install → project/run → wasm 插件 Echo 输出；devnote 0054 |

@@ -555,8 +555,15 @@ func ListReadOnly(root string) ([]Record, error) {
 	if err := json.Unmarshal(raw, &idx); err != nil {
 		return nil, fmt.Errorf("registry: 索引损坏: %w", err)
 	}
-	if idx.Records == nil {
+	out := append([]Record(nil), idx.Records...)
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Name != out[j].Name {
+			return out[i].Name < out[j].Name
+		}
+		return out[i].Version < out[j].Version
+	})
+	if out == nil {
 		return []Record{}, nil
 	}
-	return idx.Records, nil
+	return out, nil
 }

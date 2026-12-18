@@ -51,19 +51,25 @@ func Resolve(m *manifest.Manifest, ws *workspace.Workspace, proj *project.Projec
 	}
 
 	id := PluginID(m)
-	// 2) 工作区 pluginDefaults
+	// 2) 工作区 pluginDefaults（键按大小写不敏感匹配，兼容手写 Id）
 	if ws != nil {
-		if def, ok := ws.PluginDefaults[id]; ok {
-			if err := mergeObject(&merged, def.Config, "工作区 pluginDefaults"); err != nil {
-				return nil, err
+		for k, def := range ws.PluginDefaults {
+			if strings.EqualFold(strings.TrimSpace(k), id) {
+				if err := mergeObject(&merged, def.Config, "工作区 pluginDefaults."+k); err != nil {
+					return nil, err
+				}
+				break
 			}
 		}
 	}
-	// 3) 项目 plugins.<id>.config（最高优先级）
+	// 3) 项目 plugins.<id>.config（最高优先级，同样大小写不敏感）
 	if proj != nil {
-		if ref, ok := proj.Plugins[id]; ok {
-			if err := mergeObject(&merged, ref.Config, "项目 plugins."+id+".config"); err != nil {
-				return nil, err
+		for k, ref := range proj.Plugins {
+			if strings.EqualFold(strings.TrimSpace(k), id) {
+				if err := mergeObject(&merged, ref.Config, "项目 plugins."+k+".config"); err != nil {
+					return nil, err
+				}
+				break
 			}
 		}
 	}

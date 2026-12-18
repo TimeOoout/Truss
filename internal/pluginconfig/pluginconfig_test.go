@@ -101,3 +101,24 @@ func TestResolveRejectsNonObjectConfig(t *testing.T) {
 		t.Fatal("非对象配置应报错")
 	}
 }
+
+func TestResolveCaseInsensitivePluginKeys(t *testing.T) {
+	m := &manifest.Manifest{Declared: manifest.Declared{
+		Name: "reader", Publisher: "Example.COM",
+		Config: map[string]manifest.ConfigParam{"lang": {Type: "string", Default: []byte(`"en"`)}},
+	}}
+	ref := project.PluginRef{Config: []byte(`{"lang":"zh"}`)}
+	ws := &workspace.Workspace{PluginDefaults: map[string]workspace.PluginDefault{
+		"example.com/reader": {Config: []byte(`{"extra":1}`)},
+	}}
+	proj := &project.ProjectSpec{Plugins: map[string]project.PluginRef{"Example.COM/Reader": ref}}
+	got, err := Resolve(m, ws, proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out map[string]any
+	_ = json.Unmarshal(got, &out)
+	if out["lang"] != "zh" || out["extra"] != float64(1) {
+		t.Fatalf("大小写混合 key 的配置应生效: %s", got)
+	}
+}

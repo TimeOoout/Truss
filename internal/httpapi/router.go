@@ -48,6 +48,14 @@ type routerDeps struct {
 
 	// open 按需打开插件（启动依赖闭包）；为 nil 时 open 端点返回 503。
 	open func(context.Context, string) error
+
+	// close 关闭插件（连同依赖它的 running 插件）；为 nil 时 close 端点返回 503。
+	close func(context.Context, string) error
+}
+
+// WithPluginCloser 注入关闭插件（连同依赖它的 running 插件）的动作。
+func WithPluginCloser(fn func(context.Context, string) error) Option {
+	return func(d *routerDeps) { d.close = fn }
 }
 
 // WithPluginOpener 注入按需打开插件（含依赖闭包）的动作。
@@ -183,6 +191,9 @@ func NewRouter(version string, opts ...Option) http.Handler {
 
 	// 按需打开一个插件（启动它的硬依赖闭包）。
 	mux.HandleFunc("POST /v1/plugins/{id}/open", handleOpenPlugin(deps.open, deps.capability.Token, deps.capability.Insecure))
+
+	// 关闭插件（含依赖它的 running 插件）。
+	mux.HandleFunc("POST /v1/plugins/{id}/close", handleClosePlugin(deps.close, deps.capability.Token, deps.capability.Insecure))
 
 	// 能力调用：SDK 开发的插件的文件操作都从这里过，宿主负责鉴权与记录。
 	mux.HandleFunc("POST /v1/capability", handleCapability(deps.capability))

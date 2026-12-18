@@ -66,7 +66,7 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 | `internal/httpapi` | 路由与请求解码；不含业务逻辑 | capability, gate, manifest, registry, repair |
 | `internal/build` | `truss build`：编译、AST 能力扫描、打包（可复现） | manifest |
 | `internal/toolchain` | 按需下载 Go 工具链：分块并发、内置哈希、解压 | 标准库 |
-| `internal/project` | TWC L1：项目规格 / workflow 契约（`twc/v1`）与离线 `project check` | 标准库 |
+| `internal/project` | TWC L1：项目规格 / workflow 契约（`twc/v1`）、离线 `project check` 与激活闭包检查（P-018） | manifest |
 | `internal/workspace` | TWC L1：工作区配置（`truss.workspace/workspace.json`）与离线 `workspace check`（引用项目时复用 project 检查） | project |
 | `internal/pluginconfig` | 合并插件有效配置：插件默认 < 工作区 pluginDefaults < 项目 `plugins.<id>.config` | manifest, project, workspace |
 | `internal/workflow` | WorkflowDAG 执行引擎：拓扑顺序、`${node.output}` 绑定、builtin 钩子、运行目录（M21 第一片） | project, workspace |

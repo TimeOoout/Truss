@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/TimeOoout/truss/internal/app"
 )
@@ -56,6 +57,9 @@ func main() {
 	// 显式指定在演示和测试时很有用——可以一套数据一个目录，互不干扰。
 	dataDir := flag.String("data", "", "数据目录（默认是工作目录下的 .truss）")
 
+	// 空闲回收：打开的插件超过该时长未被使用就自动关闭（0 关闭）。
+	idle := flag.Duration("idle-timeout", 30*time.Minute, "打开插件的空闲回收阈值（0 关闭）")
+
 	// 注意默认值绑的是 127.0.0.1 而不是 0.0.0.0：
 	// 这是本地软件，只应被本机访问，不该暴露到局域网。
 	flag.Parse()
@@ -65,7 +69,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	if err := app.Run(ctx, app.Config{Addr: *addr, Version: version, DataDir: *dataDir}); err != nil {
+	if err := app.Run(ctx, app.Config{Addr: *addr, Version: version, DataDir: *dataDir, IdleTimeout: *idle}); err != nil {
 		// 错误统一打到 stderr，并以非 0 退出码结束，
 		// 方便脚本/服务管理器判断进程是否正常退出。
 		fmt.Fprintln(os.Stderr, "truss:", err)

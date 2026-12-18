@@ -5,10 +5,13 @@
 package project
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/TimeOoout/truss/internal/manifest"
 )
 
 const validSpec = `{
@@ -288,4 +291,35 @@ func TestCheckProjectDirAndFindRoot(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestActivationCheck(t *testing.T) {
+	spec := &ProjectSpec{SchemaVersion: SchemaVersion, Name: "p", Description: "d", Acceptance: []string{"ok"},
+		Plugins: map[string]PluginRef{
+			"github.com/timeooout/reader": {Version: "1.0.0"},
+			"github.com/timeooout/writer": {Version: "1.0.0"},
+		}}
+	dag := &WorkflowDAG{SchemaVersion: SchemaVersion, Nodes: []WorkflowNode{
+		{ID: "read", Plugin: "github.com/timeooout/reader", Tool: "R"},
+	}}
+	reader := &manifest.Manifest{Declared: manifest.Declared{Name: "reader", Publisher: "github.com/timeooout", Version: "1.0.0"}}
+	writer := &manifest.Manifest{Declared: manifest.Declared{Name: "writer", Publisher: "github.com/timeooout", Version: "1.0.0",
+		Dependencies: manifest.Dependencies{Hard: []manifest.Dependency{{Name: "ghost", VersionRange: "1.0.0", OnFailure: "abort"}}}}}
+	vs := CheckActivation(spec, dag, []*manifest.Manifest{reader, writer})
+	has := false
+	for _, v := range vs {
+		if v.RuleID == RuleActivation && strings.Contains(v.Message, "ghost") {
+			has = true
+		}
+	}
+	if !has {
+		t.Fatalf("缺 ghost 依赖应报 P-018: %v", vs)
+	}
+	// 缺项目引用的插件也应报
+	spec2 := &ProjectSpec{SchemaVersion: SchemaVersion, Name: "p", Description: "d", Acceptance: []string{"ok"},
+		Plugins: map[string]PluginRef{"github.com/timeooout/missing": {Version: "1.0.0"}}}
+	if vs := CheckActivation(spec2, dag, nil); len(vs) == 0 {
+		t.Fatal("缺插件应报 P-018")
+	}
+	_ = json.RawMessage{}
 }

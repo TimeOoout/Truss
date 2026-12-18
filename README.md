@@ -64,7 +64,8 @@ Core（工作区 / 调度 / 能力网关 / 运行时）
 | 插件调用宿主能力 | `POST /v1/capability`（需插件令牌） |
 | 从源码构建（页面用） | `POST /v1/build`（需管理员令牌） |
 | 项目规格离线校验（TWC L1） | `truss project check [-json] [目录]`（`twc/v1`；见 [docs/twc-schemas.md](docs/twc-schemas.md)） |
-| 按需打开插件（启动硬依赖闭包） | `POST /v1/plugins/{id}/open`（页面「打开」按钮） |
+| 项目激活闭包检查 | `truss project activate [-data 目录] [目录]`（引用插件已装、硬依赖闭包满足） |
+| 按需打开 / 关闭插件（启动硬依赖闭包；关闭含依赖它的插件） | `POST /v1/plugins/{id}/open`、`POST /v1/plugins/{id}/close`（页面按钮） |
 | 工作区配置离线校验（TWC L1） | `truss workspace check [-json] [目录]`（`twc/v1`；级联检查引用项目） |
 | 浏览器演示页（内嵌，无需前端构建） | `GET /` |
 

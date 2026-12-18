@@ -52,10 +52,24 @@ type Instance struct {
 	Manifest *manifest.Manifest
 	Runtime  runtime.Runtime
 
-	mu    sync.Mutex
-	state State
-	err   error
-	layer int
+	mu       sync.Mutex
+	state    State
+	err      error
+	layer    int
+	lastUsed time.Time
+}
+
+// touch 记录最近一次使用（供空闲回收）。
+func (i *Instance) touch(t time.Time) {
+	i.mu.Lock()
+	i.lastUsed = t
+	i.mu.Unlock()
+}
+
+func (i *Instance) usedAt() time.Time {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return i.lastUsed
 }
 
 // Status 是某个插件在调度器里的当前状态。
@@ -86,6 +100,9 @@ type Status struct {
 
 // Option 是可调参数。
 type Option func(*Scheduler)
+
+// WithIdleTimeout 设置空闲回收阈值（0 关闭）。
+func WithIdleTimeout(d time.Duration) Option { return func(s *Scheduler) { s.idleTimeout = d } }
 
 // WithDeferredDependencyCheck：缺硬依赖（G-002/G-003）不在构造期拒绝整个调度器，
 // 而是把受影响的插件标记为 failed（Runtime=nil，不会启动），其它插件照常启动。
@@ -127,6 +144,9 @@ type Scheduler struct {
 
 	// deferDepCheck 为 true 时，缺硬依赖的插件不使 New 失败，而是标记为 failed。
 	deferDepCheck bool
+
+	// idleTimeout > 0 时，ReapIdle 会停止空闲超时的 running 实例。
+	idleTimeout time.Duration
 
 	// openMu 串行化按需打开（Open），避免两个打开操作并发启动同一插件。
 	openMu   sync.Mutex
@@ -361,6 +381,7 @@ func (s *Scheduler) Open(ctx context.Context, id string) error {
 				return fmt.Errorf("插件 %s 不可启动（没有运行时）", lid)
 			}
 			if st := inst.Status(); st.State == StateRunning {
+				inst.touch(time.Now())
 				continue
 			}
 			if err := s.startOne(ctx, inst); err != nil {
@@ -368,6 +389,143 @@ func (s *Scheduler) Open(ctx context.Context, id string) error {
 				return err
 			}
 			started = append(started, inst)
+		}
+	}
+	target.touch(time.Now())
+	return nil
+}
+
+// Close 关闭一个插件，并连同所有（传递）依赖它的 running 插件一起停止（先停依赖方）。
+func (s *Scheduler) Close(ctx context.Context, id string) error {
+	s.openMu.Lock()
+	defer s.openMu.Unlock()
+	s.mu.Lock()
+	if s.stopped {
+		s.mu.Unlock()
+		return ErrStopped
+	}
+	if _, ok := s.instances[id]; !ok {
+		s.mu.Unlock()
+		return fmt.Errorf("scheduler: 未找到插件 %s", id)
+	}
+	instances := make([]*Instance, 0, len(s.instances))
+	for _, inst := range s.instances {
+		instances = append(instances, inst)
+	}
+	layers := s.layers
+	s.mu.Unlock()
+	stopSet := dependentClosure(instances, id)
+	var errs []error
+	for li := len(layers) - 1; li >= 0; li-- {
+		for _, lid := range layers[li] {
+			inst := s.instances[lid]
+			if !stopSet[inst.ID] {
+				continue
+			}
+			if st := inst.Status(); st.State != StateRunning {
+				continue
+			}
+			if err := inst.Runtime.Stop(ctx); err != nil {
+				inst.set(StateFailed, err)
+				errs = append(errs, fmt.Errorf("停止 %s 失败: %w", inst.ID, err))
+				continue
+			}
+			inst.set(StateStopped, nil)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// ReapIdle 停止空闲超过 idleTimeout 的 running 实例；若某个空闲实例仍有非空闲的 running 依赖方，则不回收它。
+func (s *Scheduler) ReapIdle(ctx context.Context) []string {
+	s.openMu.Lock()
+	defer s.openMu.Unlock()
+	s.mu.Lock()
+	if s.stopped || s.idleTimeout <= 0 {
+		s.mu.Unlock()
+		return nil
+	}
+	instances := make([]*Instance, 0, len(s.instances))
+	for _, inst := range s.instances {
+		instances = append(instances, inst)
+	}
+	layers := s.layers
+	s.mu.Unlock()
+	now := time.Now()
+	cand := map[string]bool{}
+	for _, inst := range instances {
+		if inst.Status().State == StateRunning && now.Sub(inst.usedAt()) > s.idleTimeout {
+			cand[inst.ID] = true
+		}
+	}
+	if len(cand) == 0 {
+		return nil
+	}
+	for _, inst := range instances {
+		if inst.Status().State != StateRunning {
+			continue
+		}
+		deps := dependentClosure(instances, inst.ID)
+		for dep := range deps {
+			if cand[dep] && !cand[inst.ID] {
+				delete(cand, dep)
+			}
+		}
+	}
+	var stopped []string
+	for li := len(layers) - 1; li >= 0; li-- {
+		for _, lid := range layers[li] {
+			if !cand[lid] {
+				continue
+			}
+			inst := s.instances[lid]
+			if err := inst.Runtime.Stop(ctx); err != nil {
+				inst.set(StateFailed, err)
+				continue
+			}
+			inst.set(StateStopped, nil)
+			stopped = append(stopped, lid)
+		}
+	}
+	return stopped
+}
+
+// dependentClosure 返回 id 本身以及所有直接/传递硬依赖它的实例 ID。
+func dependentClosure(instances []*Instance, id string) map[string]bool {
+	out := map[string]bool{id: true}
+	changed := true
+	for changed {
+		changed = false
+		for _, inst := range instances {
+			if out[inst.ID] {
+				continue
+			}
+			for _, dep := range inst.Manifest.Declared.Dependencies.Hard {
+				r, err := manifest.ParseRange(dep.VersionRange)
+				if err != nil {
+					continue
+				}
+				for other := range out {
+					o := findInstance(instances, other)
+					if o == nil || o.Manifest.Declared.Name != dep.Name {
+						continue
+					}
+					v, verr := manifest.ParseVersion(o.Manifest.Declared.Version)
+					if verr == nil && r.Contains(v) {
+						out[inst.ID] = true
+						changed = true
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+func findInstance(instances []*Instance, id string) *Instance {
+	for _, i := range instances {
+		if i.ID == id {
+			return i
 		}
 	}
 	return nil
@@ -422,6 +580,7 @@ func (s *Scheduler) startOne(ctx context.Context, inst *Instance) error {
 		return ErrStopped
 	}
 	inst.set(StateRunning, nil)
+	inst.touch(time.Now())
 	s.mu.Unlock()
 
 	return nil

@@ -544,6 +544,7 @@ function renderPlugins(records, states) {
       <td style="color:${color}">${escapeHtml(state)}</td>
       <td style="white-space:nowrap">
         <button class="btn ghost" data-open="${escapeHtml(rec.id)}">打开</button>
+        <button class="btn ghost" data-close="${escapeHtml(rec.id)}">关闭</button>
         <button class="btn ghost" data-detail="${escapeHtml(rec.id)}">详情</button>
         <button class="btn ghost" data-uninstall="${escapeHtml(rec.id)}">卸载</button>
       </td>
@@ -557,6 +558,9 @@ function renderPlugins(records, states) {
   }
   for (const b of document.querySelectorAll("[data-open]")) {
     b.onclick = () => openPlugin(b.dataset.open);
+  }
+  for (const b of document.querySelectorAll("[data-close]")) {
+    b.onclick = () => closePlugin(b.dataset.close);
   }
   for (const b of document.querySelectorAll("[data-detail]")) {
     b.onclick = () => showManifest(b.dataset.detail);
@@ -586,6 +590,13 @@ async function refreshPlugins() {
   }
   const states = (st.status === 200 && st.data && st.data.plugins) || [];
   renderPlugins(list.data && list.data.plugins, states);
+}
+
+async function closePlugin(id) {
+  if (!token()) { status("先填管理员令牌（.truss/admin.token）"); return; }
+  const r = await api("/v1/plugins/" + encodeURIComponent(id) + "/close", { method: "POST" });
+  status(r.status === 200 ? "已关闭（含依赖它的插件）" : "关闭失败：" + ((r.data && r.data.error) || r.status));
+  refreshPlugins();
 }
 
 async function openPlugin(id) {

@@ -51,6 +51,9 @@ type Config struct {
 	// DataDir 是数据根目录（注册表索引 + 插件产物）。
 	// 为空时用工作目录下的 .truss（见下方 ResolveDataDir）。
 	DataDir string
+
+	// IdleTimeout 是打开插件的空闲回收阈值；0 关闭。
+	IdleTimeout time.Duration
 }
 
 // Run 启动框架，阻塞直到 ctx 被取消或发生不可恢复的错误。
@@ -154,6 +157,7 @@ func Run(ctx context.Context, cfg Config) error {
 	st.workspaceShared = wsShared
 	st.ws = wsSpec
 	st.proj = projSpec
+	st.idleTimeout = cfg.IdleTimeout
 	if err := st.load(ctx); err != nil {
 		return err
 	}
@@ -198,7 +202,8 @@ func Run(ctx context.Context, cfg Config) error {
 			httpapi.WithPluginStatus(statusFn),
 			httpapi.WithLogs(logsFn),
 			httpapi.WithDataDir(dataDir),
-			httpapi.WithPluginOpener(st.open))),
+			httpapi.WithPluginOpener(st.open),
+			httpapi.WithPluginCloser(st.close))),
 
 		// 防慢速攻击（Slowloris）：客户端只发一半请求头就挂着不动，
 		// 不设超时会让连接永久占用 goroutine。
@@ -236,6 +241,29 @@ func Run(ctx context.Context, cfg Config) error {
 	// v2 按需启动（M21）：启动时不自动启动已安装插件；通过 /v1/plugins/{id}/open
 	// 打开一个插件（含其硬依赖闭包）或由后续项目 workflow 调用。
 	defer func() { st.stop(context.WithoutCancel(ctx)) }()
+	if cfg.IdleTimeout > 0 {
+		go func() {
+			interval := cfg.IdleTimeout / 2
+			if interval < time.Second {
+				interval = time.Second
+			}
+			if interval > time.Minute {
+				interval = time.Minute
+			}
+			ticker := time.NewTicker(interval)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+					if ids := st.reapIdle(ctx); len(ids) > 0 {
+						lg.Info("plugin.idle.reclaimed", map[string]any{"plugins": ids})
+					}
+				}
+			}
+		}()
+	}
 
 	// 两条退出路径：服务自己挂了，或者外部要求停止。
 	// 用 select 同时等这两件事，谁先来就走谁。

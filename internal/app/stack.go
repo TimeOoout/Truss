@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"sync"
+	"time"
 
 	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/internal/manifest"
@@ -36,6 +37,9 @@ type stack struct {
 
 	// workspaceShared 是 workspace: 逻辑根的物理根（工作区共享区）；空表示未配置。
 	workspaceShared string
+
+	// idleTimeout 传给 scheduler 的空闲回收阈值（0 关闭）。
+	idleTimeout time.Duration
 
 	// ws/proj 是 M23 插件配置的来源（工作区默认与当前项目配置）；nil 表示没有。
 	ws   *workspace.Workspace
@@ -136,7 +140,8 @@ func (s *stack) load(ctx context.Context) error {
 		)
 	}
 
-	sched, err := scheduler.New(manifests, factory, scheduler.WithContinueOnError(), scheduler.WithDeferredDependencyCheck())
+	sched, err := scheduler.New(manifests, factory, scheduler.WithContinueOnError(), scheduler.WithDeferredDependencyCheck(),
+		scheduler.WithIdleTimeout(s.idleTimeout))
 	if err != nil {
 		return fmt.Errorf("构造调度器失败: %w", err)
 	}
@@ -210,6 +215,36 @@ func (s *stack) reload(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// close 关闭一个插件（连同依赖它的 running 插件）。
+func (s *stack) close(ctx context.Context, recordID string) error {
+	var name, version string
+	found := false
+	for _, rec := range s.reg.List() {
+		if rec.ID == recordID {
+			name, version = rec.Name, rec.Version
+			found = true
+			break
+		}
+	}
+	if !found {
+		return fmt.Errorf("未找到插件记录 %s", recordID)
+	}
+	sched := s.schedNow()
+	if sched == nil {
+		return fmt.Errorf("调度器未就绪")
+	}
+	return sched.Close(ctx, manifest.NodeID(name, version))
+}
+
+// reapIdle 回收空闲插件并返回被停止的实例 ID。
+func (s *stack) reapIdle(ctx context.Context) []string {
+	sched := s.schedNow()
+	if sched == nil {
+		return nil
+	}
+	return sched.ReapIdle(ctx)
 }
 
 // open 按需打开一个已安装插件（recordID 是安装记录 id），启动其硬依赖闭包。

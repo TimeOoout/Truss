@@ -3,9 +3,9 @@
 > **本文件是进度的唯一事实来源。** 任何"做到哪了"的问题，答案只在这里。
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
-- 当前版本：**v2.0.0-alpha**
+- 当前版本：**v2.0.3-alpha**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**alpha**（v2.0.0 开发周期开始；v1 以 `v1.0.9-rc.4` 收尾，不再单独发 release）
+- 发布阶段：**alpha**（v2.0.3-alpha；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾，不再单独发 release）
 - 最后核对：2026-12-18
 - 验收基线：`go test ./...` 315 个用例全过（241 顶层 + 74 子测试，1 个环境 skip）/ release 构建 9,363,968 B（约 8.93 MiB）/ 零第三方依赖
 
@@ -122,7 +122,7 @@ ROADMAP 的 **v1 / v2 / v3 是产品代际**（做什么）；`MAJOR.MINOR.PATCH
 - 只是我们自己搬目录、改索引格式，启动时自动迁移 → MINOR
 - 要求作者改清单、或调用方改请求、或旧数据无法自动迁移 → MAJOR
 
-当前对应关系：**ROADMAP 阶段一 ↔ `1.x`（已收尾于 v1.0.9-rc.4）；阶段二 ↔ `2.x`（当前 `v2.0.0-alpha`）**。
+当前对应关系：**ROADMAP 阶段一 ↔ `1.x`（已收尾于 v1.0.9-rc.4）；阶段二 ↔ `2.x`（当前 `v2.0.3-alpha`）**。
 
 阶段二（wasm / Python SDK / 共享缓存）如果保持兼容，仍然是 `1.x`。
 下一个周期（v2 主线）定为 **`2.0.0`**：插件配置位置、身份键（`publisher/name`）、协作模型都会变，
@@ -324,6 +324,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-18 | 版本更正：`v2.0.0-alpha → v2.0.3-alpha`（自 v2 开始已完成 M20、M23、M24 各 +1 PATCH；MINOR 仍 0，因 v2.0.0 尚未发布；开 CR 时 → `v2.0.3-beta.1`） |
 | 2026-12-18 | M22 续：TWC planner 宿主适配 `stack.planTWC` + `scheduler.CallByName`（TwcPlan → 临时 truss.project CheckProjectDir → violations 反馈重试，默认 2/上限 3）；devnote 0039；基线 315 用例 |
 | 2026-12-18 | M22 进行中：`sdk.Call` + `/v1/plugin/call` + `scheduler.CallDependency`（插件调用仅限声明依赖边、plugin.call 可选能力、嵌套深度 3、审计）；TWC Planner 契约骨架 `twc/planner`；devnote 0038 |
 | 2026-12-18 | TWC 内核归位顶层 `twc/{project,workspace,workflow}`（原 internal/*）；repocheck 包表/依赖表扩展检查 twc 子包；记录 native=SDK 插件、SDK exec/wasm/py 模式与 TWC planner 作为 SDK 插件的修订决策（devnote 0037） |

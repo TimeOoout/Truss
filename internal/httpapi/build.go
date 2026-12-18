@@ -4,7 +4,7 @@
 // 产物在 <data>/.temp/<publisher>/<name>/，安装成功后只清本次构建目录。
 // 页面构建串行执行（buildMu），避免同一插件的 src/out 互相删除。
 //
-// truss: v1.0.9-rc.3
+// truss: v1.0.9-rc.4
 
 package httpapi
 

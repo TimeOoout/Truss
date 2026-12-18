@@ -1,7 +1,7 @@
-# Truss v1.0.9-rc.3 · Where_the_expedition_starts
+# Truss v1.0.9-rc.4 · Where_the_expedition_starts
 
-> 发布阶段：**rc.3（候选版）**，用于跨机验证与演示。
-> 相对 rc.2 的改动见文末「rc.3 变更」。
+> 发布阶段：**rc.4（候选版）**，用于跨机验证与演示。
+> 相对 rc.3 的改动见文末「rc.4 变更」。
 > 不是正式版：`v1.0.9-release` 要等验证通过后再打。
 
 ## 这是什么
@@ -108,3 +108,11 @@ rc/
 - 规划：ROADMAP 按 TWC 重排（v2 加 TWC L1 / dev-workflow 模板；v3 = TWC L2/L2.5；v4 = 原 v3）；
   devnote 0017/0018 入库
 - 版本：`v1.0.9-rc.3`
+
+## rc.4 变更（相对 rc.3）
+
+- **B6 修复：进程树终止**——`Stop` 不再只杀直接子进程：
+  - Windows 用 Job Object（`KILL_ON_JOB_CLOSE`）结束整棵树；挂 Job 失败退回 `taskkill /T /F`；
+  - Unix 用独立进程组 + `SIGKILL`；
+  - 新增回归测试 `TestExecStopKillsProcessTree`（父假插件派生孙进程，Stop 后断言孙进程退出）。
+- 版本：`v1.0.9-rc.4`

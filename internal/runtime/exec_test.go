@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 	"testing"
@@ -22,6 +23,12 @@ import (
 // 不跑测试，而是起一个 HTTP 服务充当插件。好处是不必在测试里再编译一个二进制，
 // 也不会引入外部依赖。
 func TestMain(m *testing.M) {
+	// B6 测试用的"孙进程"：只记录自己的 PID 然后永久阻塞。
+	// 必须排在 TRUSS_TEST_PLUGIN 之前判断：父进程派生它时会继承父进程的环境。
+	if os.Getenv("TRUSS_TEST_IDLE_CHILD") == "1" {
+		runIdleChild()
+		return
+	}
 	if os.Getenv("TRUSS_TEST_PLUGIN") == "1" {
 		runFakePlugin()
 		return
@@ -29,7 +36,28 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// runIdleChild 是一个不会自己退出的子进程，供进程树终止测试使用。
+func runIdleChild() {
+	if f := os.Getenv("TRUSS_TEST_CHILD_PID_FILE"); f != "" {
+		_ = os.WriteFile(f, []byte(strconv.Itoa(os.Getpid())), 0o644)
+	}
+	select {}
+}
+
 func runFakePlugin() {
+	// B6：父假插件先派生一个长期存活的子进程，验证 Stop 会连同它一起结束。
+	if os.Getenv("TRUSS_TEST_SPAWN_CHILD") == "1" {
+		child := exec.Command(os.Args[0], "-test.run=^$")
+		child.Env = append(os.Environ(),
+			"TRUSS_TEST_IDLE_CHILD=1",
+			"TRUSS_TEST_CHILD_PID_FILE="+os.Getenv("TRUSS_TEST_CHILD_PID_FILE"),
+		)
+		if err := child.Start(); err != nil {
+			fmt.Fprintln(os.Stderr, "spawn child:", err)
+			os.Exit(1)
+		}
+	}
+
 	// 可选延迟，用来测试启动超时。
 	if v := os.Getenv("TRUSS_TEST_PLUGIN_DELAY_MS"); v != "" {
 		if d, err := strconv.Atoi(v); err == nil {

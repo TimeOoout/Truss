@@ -12,7 +12,7 @@
 // 规格定义见 docs/manifest.md，改动先从那里改起。
 // 本文件（manifest.go）：定义 Manifest/Declared/Observed 等类型，实现 M-001~M-022 结构规则。
 //
-// truss: v1.0.9-rc.3
+// truss: v1.0.9-rc.4
 package manifest
 
 import (

@@ -3,7 +3,7 @@
 // 技术路线：数据目录下 .lock 记 PID（O_EXCL 创建）；启动时若 PID 已死则清锁。
 // 端口被占用时顺延最多 20 个端口，保证本机能起来。
 //
-// truss: v1.0.9-rc.3
+// truss: v1.0.9-rc.4
 
 package app
 

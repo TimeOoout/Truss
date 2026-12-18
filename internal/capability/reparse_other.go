@@ -4,7 +4,7 @@
 //
 // 技术路线：只有符号链接，由 checkReal 的 ModeSymlink 分支覆盖，这里恒为 false。
 //
-// truss: v1.0.9-rc.3
+// truss: v1.0.9-rc.4
 
 package capability
 

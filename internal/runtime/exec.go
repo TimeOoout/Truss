@@ -2,7 +2,7 @@
 //
 // 插件 bind 到 :0 再上报端口，避免宿主先占端口的竞态；调用走 localhost HTTP，便于任意语言实现与手工 curl 调试。
 //
-// truss: v1.0.9-rc.3
+// truss: v1.0.9-rc.4
 
 package runtime
 
@@ -85,6 +85,10 @@ type Exec struct {
 
 	// exited 在子进程退出时关闭，用于让等待中的调用尽快失败。
 	exited chan struct{}
+
+	// tree 负责整棵进程树的终止（B6）：Windows 用 Job Object（失败退回 taskkill /T），
+	// Unix 用独立进程组。Process.Kill 只杀直接子进程，Windows 上孤儿进程会占住产物句柄。
+	tree procTree
 }
 
 // ExecOption 是可选配置。
@@ -260,6 +264,9 @@ func (e *Exec) Start(ctx context.Context) error {
 	addrCh := make(chan string, 1)
 	cmd.Stdout = &addrScanner{addr: addrCh}
 
+	// 进程树准备（B6）：Unix 设为新进程组；Windows 在 Start 成功后挂 Job。
+	e.tree.prepare(cmd)
+
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("runtime: 启动 %q 失败: %w", e.command, err)
 	}
@@ -267,6 +274,7 @@ func (e *Exec) Start(ctx context.Context) error {
 	// 立刻把 cmd 记下来：后面任何一条失败路径都必须能杀掉它，
 	// 否则会留下孤儿进程（早期版本在启动超时路径上漏杀，导致测试二进制删不掉）。
 	e.cmd = cmd
+	e.tree.attach(cmd)
 
 	// 子进程退出时关闭 exited，让等待中的调用立刻失败而不是等到超时。
 	go func() {
@@ -514,16 +522,23 @@ func (e *Exec) Stop(ctx context.Context) error {
 //
 // 等待是必要的：Process.Kill 只是发信号，进程可能还在退出中。
 // 不等的话，调用方紧接着删文件/复用端口会偶发失败（Windows 上尤甚）。
+// 先终止整棵进程树（B6），再兜底结束根进程。
 func (e *Exec) killLocked() error {
 	if e.cmd == nil || e.cmd.Process == nil {
+		e.tree.close()
 		return nil
 	}
 
-	if err := e.cmd.Process.Kill(); err != nil {
-		// 进程可能已经退出，这不是错误。
-		if !errors.Is(err, os.ErrProcessDone) {
-			e.started = false
-			return fmt.Errorf("runtime: 终止子进程失败: %w", err)
+	pid := e.cmd.Process.Pid
+	if !e.tree.kill(pid) {
+		// 树机制没有完成终止（Job 挂载/终止失败、taskkill 不可用）时的兜底。
+		if err := e.cmd.Process.Kill(); err != nil {
+			// 进程可能已经退出（例如 taskkill 已杀掉），这不是错误。
+			if !errors.Is(err, os.ErrProcessDone) {
+				e.tree.close()
+				e.started = false
+				return fmt.Errorf("runtime: 终止子进程失败: %w", err)
+			}
 		}
 	}
 
@@ -533,6 +548,7 @@ func (e *Exec) killLocked() error {
 		// 兜底：进程不响应时不再无限等，让调用方继续。
 	}
 
+	e.tree.close()
 	e.started = false
 	return nil
 }

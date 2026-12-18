@@ -2,7 +2,7 @@
 //
 // 技术路线：走注册表的 ManifestJSON（落盘的规范清单），不重新解析。
 //
-// truss: v1.0.9-rc.3
+// truss: v1.0.9-rc.4
 
 package httpapi
 

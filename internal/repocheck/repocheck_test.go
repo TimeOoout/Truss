@@ -12,7 +12,7 @@
 //
 // 运行：`go test ./internal/repocheck`（也包含在 `go test ./...` 中）。
 //
-// truss: v1.0.9-rc.3
+// truss: v1.0.9-rc.4
 
 package repocheck
 

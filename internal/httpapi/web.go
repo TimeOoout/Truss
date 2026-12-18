@@ -2,7 +2,7 @@
 //
 // go:embed 而不是运行时读文件：交付物保持单个 exe，拷到别的机器也能打开演示页。
 //
-// truss: v1.0.9-rc.3
+// truss: v1.0.9-rc.4
 
 package httpapi
 

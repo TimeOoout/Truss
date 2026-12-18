@@ -2,7 +2,7 @@
 //
 // 用 exec.Command 而不是链接 go/build 包：工具链可能是下载来的，路径由调用方决定；编译前清掉 GOROOT，避免配错标准库。
 //
-// truss: v1.0.9-rc.3
+// truss: v1.0.9-rc.4
 
 package build
 

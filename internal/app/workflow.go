@@ -100,6 +100,17 @@ func (s *stack) runProject(ctx context.Context, dir string) (any, error) {
 	if s.workspaceShared != "" {
 		wsRoot = filepath.Dir(s.workspaceShared)
 	}
+	// 运行前按需打开项目引用的插件（含硬依赖闭包），否则 scheduler.Call 会拒绝未运行实例。
+	if sched := s.schedNow(); sched != nil {
+		for id, instID := range ids {
+			if instID == "" {
+				continue
+			}
+			if err := sched.Open(ctx, instID); err != nil {
+				return nil, fmt.Errorf("打开项目插件 %s 失败: %w", id, err)
+			}
+		}
+	}
 	runID := workspace.NewRunID()
 	runDir := ""
 	if wsRoot != "" {

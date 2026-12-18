@@ -3,7 +3,7 @@
 // 只做鉴权、严格 JSON 解码与调用注入的 plan 动作；候选校验/重试在 app.stack.planTWC。
 // 不写真实项目（写回仍未接），body 上限 1 MiB；planner 可能耗时，清掉本请求写 deadline。
 //
-// truss: v2.0.4-alpha
+// truss: v2.1.0-alpha
 package httpapi
 
 import (

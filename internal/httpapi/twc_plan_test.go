@@ -1,6 +1,6 @@
-// 本文件（twc_plan_test.go）：/v1/twc/plan 入口的鉴权/解码/调用测试（v2.0.4-alpha）。
+// 本文件（twc_plan_test.go）：/v1/twc/plan 入口的鉴权/解码/调用测试（v2.1.0-alpha）。
 //
-// truss: v2.0.4-alpha
+// truss: v2.1.0-alpha
 package httpapi
 
 import (

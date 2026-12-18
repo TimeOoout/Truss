@@ -1,6 +1,6 @@
-# 0040 · TWC planner 宿主 HTTP 入口（v2.0.4-alpha）
+# 0040 · TWC planner 宿主 HTTP 入口（v2.1.0-alpha）
 
-> 日期：2026-12-18 · 状态：已定（已实现于 `v2.0.4-alpha`）
+> 日期：2026-12-18 · 状态：已定（已实现于 `v2.1.0-alpha`）
 
 - 新端点：`POST /v1/twc/plan`（管理员令牌）：
   - body：`{"provider":"<TWC planner 插件短名>","request":{planner.Request}}`，严格 JSON（未知字段拒绝），上限 `maxBody`（1 MiB）；
@@ -13,4 +13,4 @@
 
 ## 版本
 
-验收后继续改代码，按 §0.2 进入 `v2.0.4-alpha`（CR 已验收 `v2.0.3-beta` 不动；文件头不批量追平）。
+验收后继续改代码，按 §0.2 进入 `v2.1.0-alpha`（CR 已验收 `v2.0.3-beta` 不动；文件头不批量追平）。

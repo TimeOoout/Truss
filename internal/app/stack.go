@@ -202,7 +202,8 @@ func (s *stack) load(ctx context.Context) error {
 					"TRUSS_PLUGIN_VERSION=" + m.Declared.Version,
 				},
 				Capability: func(ctx context.Context, capName string, args map[string]string) (any, error) {
-					if capName == "plugin.call" {
+					switch capName {
+					case "plugin.call":
 						input := json.RawMessage(strings.TrimSpace(args["input"]))
 						if len(input) == 0 {
 							input = json.RawMessage("null")
@@ -212,6 +213,14 @@ func (s *stack) load(ctx context.Context) error {
 							return nil, err
 						}
 						return json.RawMessage(data), nil
+					case "bus.subscribe":
+						return nil, s.busSubscribe(ctx, name, args["topic"])
+					case "bus.publish":
+						data := args["data"]
+						if strings.TrimSpace(data) == "" {
+							data = "null"
+						}
+						return nil, s.busPublish(ctx, name, args["topic"], json.RawMessage(data))
 					}
 					return s.capDeps.ExecForPlugin(name, capName, args)
 				},

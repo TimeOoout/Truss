@@ -70,7 +70,7 @@ Core（工作区 / 调度 / 能力网关 / 运行时）
 | 跨插件调用（宿主代理） | `sdk.Call` → `POST /v1/plugin/call`；需声明 `plugin.call` 能力且目标在已声明依赖边内 |
 | TWC planner 规划入口 | `truss twc plan -provider ... -intent ... [-apply]` / `POST /v1/twc/plan`（候选经 `twc/project` L1 校验；`-apply` 写回先备份） |
 | SDK 事件总线 | `sdk.Publish` / `sdk.Subscribe`（需 `bus.publish` / `bus.subscribe` 能力；topic 精确匹配，同步投递） |
-| SDK 执行模式 | Go SDK：exec / `mode=python`（`sdk/python/truss_sdk.py`，用户 Python 解释器）/ `mode=wasm`（wasip1 stdio NDJSON + ReadFile/WriteFile 能力桥 + sdk.Call `plugin.call` 桥，wazero；事件总线暂不支持） |
+| SDK 执行模式 | Go SDK：exec / `mode=python`（`sdk/python/truss_sdk.py`，用户 Python 解释器）/ `mode=wasm`（wasip1 stdio NDJSON + ReadFile/WriteFile、sdk.Call、事件总线桥，wazero；能力清单见 docs/sdk-capabilities.md） |
 | 运行项目工作流 / 运行历史 | `truss run [目录]`（宿主需运行中）；页面「项目工作流」；`GET /v1/runs`、`GET /v1/runs/{id}` |
 | 工作区配置离线校验（TWC L1） | `truss workspace check [-json] [目录]`（`twc/v1`；级联检查引用项目） |
 | 浏览器演示页（内嵌，无需前端构建） | `GET /` |
@@ -174,6 +174,10 @@ go test -tags eval -run TestAblation -v ./internal/repair
 ## 路线图
 
 见 [ROADMAP.md](ROADMAP.md)：里程碑、验收标准、技术债与文档地图都在那里。
+
+## SDK 能力
+
+见 [docs/sdk-capabilities.md](docs/sdk-capabilities.md)：Go exec / wasm / Python 三种运行时的工具、能力、Call、事件总线与构建矩阵。
 
 ## License
 

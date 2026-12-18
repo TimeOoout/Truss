@@ -112,12 +112,60 @@ func Call(ctx context.Context, plugin, tool string, input []byte) ([]byte, error
 	return []byte(raw), nil
 }
 
-// Publish 在 wasm 第一版不可用。
+// wasmEventHandlers 是 wasip1 进程内的 topic → handler 表（订阅宿主事件总线）。
+var wasmEventHandlers = struct {
+	mu      sync.Mutex
+	byTopic map[string][]func(context.Context, []byte) error
+}{byTopic: map[string][]func(context.Context, []byte) error{}}
+
+// Publish 经 stdio 能力桥向宿主事件总线发布一条 JSON 事件（要求宿主允许 bus.publish）。
 func Publish(ctx context.Context, topic string, data []byte) error {
-	return errors.New("sdk: wasm 模式暂不支持事件总线")
+	_ = ctx
+	if len(data) == 0 {
+		data = []byte("null")
+	}
+	if !json.Valid(data) {
+		return errors.New("sdk: Publish data 必须是合法 JSON")
+	}
+	_, err := wasmHostCapability("bus.publish", map[string]string{"topic": topic, "data": string(data)})
+	return err
 }
 
-// Subscribe 在 wasm 第一版不可用。
+// Subscribe 经 stdio 能力桥向宿主登记 topic，并在本进程保存 handler（要求宿主允许 bus.subscribe）。
 func Subscribe(ctx context.Context, topic string, handler func(ctx context.Context, data []byte) error) error {
-	return errors.New("sdk: wasm 模式暂不支持事件总线")
+	_ = ctx
+	if handler == nil {
+		return errors.New("sdk: Subscribe 需要 handler")
+	}
+	if _, err := wasmHostCapability("bus.subscribe", map[string]string{"topic": topic}); err != nil {
+		return err
+	}
+	wasmEventHandlers.mu.Lock()
+	wasmEventHandlers.byTopic[topic] = append(wasmEventHandlers.byTopic[topic], handler)
+	wasmEventHandlers.mu.Unlock()
+	return nil
+}
+
+// deliverWasmEvent 处理宿主 __truss_event 工具调用，按 topic 调本进程注册的 handler。
+func deliverWasmEvent(ctx context.Context, payload json.RawMessage) (int, error) {
+	var ev struct {
+		Topic string          `json:"topic"`
+		Data  json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(payload, &ev); err != nil {
+		return 0, fmt.Errorf("sdk: 事件载荷不是合法 JSON: %w", err)
+	}
+	wasmEventHandlers.mu.Lock()
+	hs := append([]func(context.Context, []byte) error(nil), wasmEventHandlers.byTopic[ev.Topic]...)
+	wasmEventHandlers.mu.Unlock()
+	data := []byte(ev.Data)
+	if len(data) == 0 {
+		data = []byte("null")
+	}
+	for _, h := range hs {
+		if err := h(ctx, data); err != nil {
+			return 0, err
+		}
+	}
+	return len(hs), nil
 }

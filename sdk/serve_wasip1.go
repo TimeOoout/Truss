@@ -69,7 +69,14 @@ func Serve(p Plugin) {
 				continue
 			}
 			resp := wasmResponse{ID: req.ID}
-			if req.Method == "__ping" {
+			if req.Method == "__truss_event" {
+				n, evErr := deliverWasmEvent(context.Background(), req.Data)
+				if evErr != nil {
+					resp.Error = evErr.Error()
+				} else {
+					resp.Data = json.RawMessage(fmt.Sprintf(`{"delivered":%d}`, n))
+				}
+			} else if req.Method == "__ping" {
 				resp.Data = json.RawMessage(`{"ok":true}`)
 			} else if tool, ok := tools[req.Method]; ok && tool.Run != nil {
 				data := []byte(req.Data)

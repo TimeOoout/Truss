@@ -42,6 +42,8 @@ import (
 	"github.com/TimeOoout/truss/sdk"
 )
 
+var lastEvent string
+
 func main() {
 	sdk.Serve(sdk.Plugin{Tools: []sdk.Tool{
 		{Name: "Echo", Run: func(_ context.Context, in []byte) ([]byte, error) {
@@ -65,6 +67,24 @@ func main() {
 		{Name: "Relay", Run: func(ctx context.Context, _ []byte) ([]byte, error) {
 			return sdk.Call(ctx, "other", "T", []byte("{\"a\":1}"))
 		}},
+		{Name: "Sub", Run: func(ctx context.Context, _ []byte) ([]byte, error) {
+			if err := sdk.Subscribe(ctx, "topic", func(_ context.Context, data []byte) error {
+				lastEvent = string(data)
+				return nil
+			}); err != nil {
+				return nil, err
+			}
+			return []byte("{\"ok\":true}"), nil
+		}},
+		{Name: "Pub", Run: func(ctx context.Context, _ []byte) ([]byte, error) {
+			if err := sdk.Publish(ctx, "topic", []byte("{\"x\":1}")); err != nil {
+				return nil, err
+			}
+			return []byte("{\"ok\":true}"), nil
+		}},
+		{Name: "Last", Run: func(_ context.Context, _ []byte) ([]byte, error) {
+			return []byte(lastEvent), nil
+		}},
 	}})
 }
 `
@@ -87,6 +107,9 @@ func main() {
 		rec := capName + " " + args["path"]
 		if capName == "plugin.call" {
 			rec = capName + " " + args["target"] + " " + args["tool"]
+		}
+		if capName == "bus.subscribe" || capName == "bus.publish" {
+			rec = capName + " " + args["topic"]
 		}
 		capCalls = append(capCalls, rec)
 		if capName == "fs.read" {
@@ -123,8 +146,24 @@ func main() {
 	if err != nil || !strings.Contains(string(relay), `"ok"`) {
 		t.Fatalf("wasm plugin.call 能力桥失败: %s %v", relay, err)
 	}
+	if _, err := w.Call(ctx, "Sub", json.RawMessage(`{}`)); err != nil {
+		t.Fatalf("wasm Subscribe 失败: %v", err)
+	}
+	if _, err := w.Call(ctx, "Pub", json.RawMessage(`{}`)); err != nil {
+		t.Fatalf("wasm Publish 失败: %v", err)
+	}
+	delivered, err := w.Call(ctx, "__truss_event", json.RawMessage(`{"topic":"topic","data":{"x":1}}`))
+	if err != nil || !strings.Contains(string(delivered), "delivered") {
+		t.Fatalf("wasm __truss_event 投递失败: %s %v", delivered, err)
+	}
+	last, err := w.Call(ctx, "Last", json.RawMessage(`{}`))
+	if err != nil || !strings.Contains(string(last), `"x":1`) {
+		t.Fatalf("wasm 事件 handler 未收到数据: %s %v", last, err)
+	}
 	joined := strings.Join(capCalls, "|")
-	if !strings.Contains(joined, "fs.read plugin:data/x") || !strings.Contains(joined, "fs.write plugin:data/out") || !strings.Contains(joined, "plugin.call other") {
-		t.Fatalf("能力桥调用记录不对: %s", joined)
+	for _, want := range []string{"fs.read plugin:data/x", "fs.write plugin:data/out", "plugin.call other", "bus.subscribe topic", "bus.publish topic"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("能力桥调用记录缺 %q: %s", want, joined)
+		}
 	}
 }

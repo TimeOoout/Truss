@@ -85,7 +85,10 @@ func NewPythonFromManifestWithInterpreter(m *manifest.Manifest, interpreter stri
 		}
 	}
 	args := append([]string{}, preArgs...)
-	args = append(args, script)
+	// 通过 runpy 启动脚本：把脚本所在目录放进 sys.path（embeddable Python 的 ._pth 会忽略 PYTHONPATH 且不自动加脚本目录，
+	// 否则 zip 里的 truss_sdk.py 无法 import）；sys.argv 恢复为 [脚本, runtime.args...]。
+	const launcher = "import runpy,sys,os; sys.path.insert(0,os.path.dirname(os.path.abspath(sys.argv[1]))); sys.argv=sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')"
+	args = append(args, "-c", launcher, script)
 	args = append(args, m.Declared.Runtime.Args...)
 	opts = append(opts, WithExternalCommand()) // 解释器在 PATH/TRUSS_PYTHON，允许位于插件目录外
 	e, err := NewExec(py, args, opts...)

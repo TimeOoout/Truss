@@ -154,6 +154,11 @@ func Run(ctx context.Context, cfg Config) error {
 	// 清单、能力策略、令牌映射、调度器都随安装/卸载变化（CR-051），
 	// 统一交给 stack 管理；这里先加载一次。
 	st := newStack(reg, hostAddr, lg.Info)
+	tcRoot := os.Getenv("TRUSS_TOOLCHAIN_DIR")
+	if tcRoot == "" {
+		tcRoot = filepath.Join(dataDir, ".toolchain")
+	}
+	st.toolchainRoot = tcRoot
 	st.workspaceShared = wsShared
 	st.ws = wsSpec
 	st.proj = projSpec

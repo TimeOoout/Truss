@@ -64,6 +64,9 @@ type stack struct {
 
 	// events 是插件事件总线（topic → 订阅插件名）；subscription 生命周期跟进程一致，load 时 prune 已卸载插件。
 	events *bus.Broker
+
+	// toolchainRoot 是托管工具链根（<data>/.toolchain 或 TRUSS_TOOLCHAIN_DIR）；python 自动下载用。
+	toolchainRoot string
 }
 
 // runScope 是一个活动工作流运行的目录作用域。
@@ -178,7 +181,11 @@ func (s *stack) load(ctx context.Context) error {
 			),
 		}
 		if m.Declared.Mode == manifest.ModePython {
-			return runtime.NewPythonFromManifest(m, opts...)
+			py, perr := s.pythonInterpreter(context.Background())
+			if perr != nil {
+				return nil, perr
+			}
+			return runtime.NewPythonFromManifestWithInterpreter(m, py, opts...)
 		}
 		return runtime.NewExecFromManifest(m, opts...)
 	}

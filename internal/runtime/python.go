@@ -24,12 +24,10 @@ import (
 // 优先级：TRUSS_PYTHON 环境变量 > PATH 中的 python3 / python / py（Windows 的 py 加 -3）。
 func PythonCommand() (string, []string, error) {
 	if v := strings.TrimSpace(os.Getenv("TRUSS_PYTHON")); v != "" {
-		return v, nil, nil
+		return v, pythonPreArgs(v), nil
 	}
-	for _, cand := range []string{"python3", "python"} {
-		if p, err := exec.LookPath(cand); err == nil {
-			return p, nil, nil
-		}
+	if p, err := PythonOnPath(); err == nil {
+		return p, pythonPreArgs(p), nil
 	}
 	if p, err := exec.LookPath("py"); err == nil {
 		return p, []string{"-3"}, nil
@@ -37,9 +35,33 @@ func PythonCommand() (string, []string, error) {
 	return "", nil, errors.New("runtime: 找不到 Python 解释器（设置 TRUSS_PYTHON 或 PATH 中的 python）")
 }
 
+// PythonOnPath 只在 PATH 查找 python3/python（不含 TRUSS_PYTHON、不含 py 启动器）。
+func PythonOnPath() (string, error) {
+	for _, cand := range []string{"python3", "python"} {
+		if p, err := exec.LookPath(cand); err == nil {
+			return p, nil
+		}
+	}
+	return "", errors.New("runtime: PATH 中没有 python3/python")
+}
+
+func pythonPreArgs(interp string) []string {
+	base := strings.ToLower(filepath.Base(interp))
+	if base == "py" || base == "py.exe" {
+		return []string{"-3"}
+	}
+	return nil
+}
+
 // NewPythonFromManifest 构造 Python 脚本插件运行时。返回的 Exec 子进程工作目录为插件目录，
 // 因此 runtime.command 只需是插件目录内的脚本文件名（manifest M-005 的 bare-command 限制）。
 func NewPythonFromManifest(m *manifest.Manifest, opts ...ExecOption) (*Exec, error) {
+	return NewPythonFromManifestWithInterpreter(m, "", opts...)
+}
+
+// NewPythonFromManifestWithInterpreter 用指定解释器构造 Python 运行时；interpreter 为空时按
+// TRUSS_PYTHON > PATH python3/python > py -3 的顺序查找。
+func NewPythonFromManifestWithInterpreter(m *manifest.Manifest, interpreter string, opts ...ExecOption) (*Exec, error) {
 	if m.Declared.Mode != manifest.ModePython {
 		return nil, fmt.Errorf("runtime: 清单模式是 %q，不是 python", m.Declared.Mode)
 	}
@@ -50,9 +72,17 @@ func NewPythonFromManifest(m *manifest.Manifest, opts ...ExecOption) (*Exec, err
 	if script != filepath.Base(script) || strings.Contains(script, "..") || strings.ContainsAny(script, "/\\") {
 		return nil, errors.New("runtime: python 脚本名必须是插件目录内的纯文件名")
 	}
-	py, preArgs, err := PythonCommand()
-	if err != nil {
-		return nil, err
+	var py string
+	var preArgs []string
+	if strings.TrimSpace(interpreter) != "" {
+		py = interpreter
+		preArgs = pythonPreArgs(interpreter)
+	} else {
+		var err error
+		py, preArgs, err = PythonCommand()
+		if err != nil {
+			return nil, err
+		}
 	}
 	args := append([]string{}, preArgs...)
 	args = append(args, script)

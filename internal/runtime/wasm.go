@@ -60,7 +60,7 @@ type Wasm struct {
 		Close(context.Context) error
 	}
 	rt         interface{ Close(context.Context) error }
-	callMu     sync.Mutex
+	callSem    chan struct{}
 	nextID     uint64
 	done       chan struct{}
 	exitErr    error
@@ -113,7 +113,7 @@ func NewWasmFromManifest(m *manifest.Manifest, cfg WasmConfig) (*Wasm, error) {
 	if cfg.CallTimeout <= 0 {
 		cfg.CallTimeout = DefaultCallTimeout
 	}
-	w := &Wasm{manifest: m, cfg: cfg, stderr: &lockedBuffer{}}
+	w := &Wasm{manifest: m, cfg: cfg, stderr: &lockedBuffer{}, callSem: make(chan struct{}, 1)}
 	path := filepath.Join(cfg.WorkDir, entry)
 	absDir, err1 := filepath.Abs(cfg.WorkDir)
 	absPath, err2 := filepath.Abs(path)
@@ -262,7 +262,9 @@ func (w *Wasm) Start(ctx context.Context) error {
 				// Startup 钩子里可以调用能力（之前没有 ready 行不代表不能工作）。
 				if err := w.replyCapability(startCtx, ready.HostID, ready.Capability, ready.Args, stdinW); err != nil {
 					w.setFailed()
-					_ = w.shutdown(context.Background())
+					failCtx, cancelFail := context.WithTimeout(context.Background(), 500*time.Millisecond)
+					_ = w.shutdown(failCtx)
+					cancelFail()
 					return err
 				}
 				continue
@@ -281,6 +283,8 @@ type readLineResult struct {
 	line []byte
 	err  error
 }
+
+type wasmCallKey struct{}
 
 // writePipe 是带 context 上界的 io.Pipe 写入：io.PipeWriter.Write 在无读方时会永久阻塞。
 func writePipe(ctx context.Context, w *io.PipeWriter, data []byte) error {
@@ -350,11 +354,17 @@ func (w *Wasm) Health(ctx context.Context) error {
 
 // Call 发一行 NDJSON 请求并读回对应 id 的应答。
 func (w *Wasm) Call(ctx context.Context, method string, in json.RawMessage) (json.RawMessage, error) {
-	if !w.callMu.TryLock() {
-		// 同一实例重入（如 wasm 工具内 Publish 给自订阅 topic → bus 同步投递回本实例）不能阻塞等锁。
-		return nil, fmt.Errorf("runtime: wasm 实例正被占用（重入调用被拒）")
+	if ctx.Value(wasmCallKey{}) == w {
+		// 同一调用栈里的重入（如 wasm 工具内 Publish 给自订阅 topic → bus 同步投递回本实例）不能等信号量。
+		return nil, fmt.Errorf("runtime: wasm 重入调用被拒")
 	}
-	defer w.callMu.Unlock()
+	select {
+	case w.callSem <- struct{}{}:
+		defer func() { <-w.callSem }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	ctx = context.WithValue(ctx, wasmCallKey{}, w) // 能力回调的 ctx 带此标记 → 可识别重入
 	w.mu.Lock()
 	started, stopped, failed := w.started, w.stopped, w.failed
 	done := w.done
@@ -445,6 +455,10 @@ func (w *Wasm) Call(ctx context.Context, method string, in json.RawMessage) (jso
 			}
 			if env.HostID != 0 {
 				if err := w.replyCapability(callCtx, env.HostID, env.Capability, env.Args, stdinW); err != nil {
+					w.setFailed()
+					failCtx, cancelFail := context.WithTimeout(context.Background(), 500*time.Millisecond)
+					_ = w.shutdown(failCtx)
+					cancelFail()
 					return nil, err
 				}
 				continue // 继续等工具应答；期间可以有多轮宿主能力调用

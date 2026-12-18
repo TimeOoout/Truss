@@ -6,12 +6,16 @@ package runtime
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/TimeOoout/truss/internal/manifest"
 )
@@ -84,6 +88,18 @@ func main() {
 		}},
 		{Name: "Last", Run: func(_ context.Context, _ []byte) ([]byte, error) {
 			return []byte(lastEvent), nil
+		}},
+		{Name: "Slow", Run: func(_ context.Context, _ []byte) ([]byte, error) {
+			x := 0
+			for i := 0; i < 30_000_000; i++ {
+				x += i % 7
+			}
+			_ = x
+			return []byte("{\"ok\":true}"), nil
+		}},
+		{Name: "Spin", Run: func(_ context.Context, _ []byte) ([]byte, error) {
+			for {
+			}
 		}},
 	}})
 }
@@ -166,4 +182,70 @@ func main() {
 			t.Fatalf("能力桥调用记录缺 %q: %s", want, joined)
 		}
 	}
+
+	// CR-143：正常并发调用要排队（不是 TryLock 直接拒绝）。
+	start := time.Now()
+	errCh := make(chan error, 2)
+	var wg sync.WaitGroup
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, cerr := w.Call(ctx, "Slow", json.RawMessage(`{}`))
+			errCh <- cerr
+		}()
+	}
+	wg.Wait()
+	close(errCh)
+	for cerr := range errCh {
+		if cerr != nil {
+			t.Fatalf("正常并发调用应排队成功: %v", cerr)
+		}
+	}
+	_ = start
+
+	// CR-119：同调用栈里的能力回调重入应被识别并立刻报错，而不是死锁。
+	oldCap := w.cfg.Capability
+	w.cfg.Capability = func(callCtx context.Context, capName string, args map[string]string) (any, error) {
+		if capName == "bus.publish" {
+			if _, rerr := w.Call(callCtx, "Echo", json.RawMessage(`{}`)); rerr != nil {
+				return nil, rerr
+			}
+			return nil, nil
+		}
+		return oldCap(callCtx, capName, args)
+	}
+	if _, rerr := w.Call(ctx, "Pub", json.RawMessage(`{}`)); rerr == nil || !strings.Contains(rerr.Error(), "重入") {
+		t.Fatalf("重入调用应立刻被拒: %v", rerr)
+	}
+	w.cfg.Capability = oldCap
+
+	// CR-120：死循环工具超时后应在超时附近返回、实例失效，而非等 5 秒。
+	w.cfg.CallTimeout = 200 * time.Millisecond
+	start = time.Now()
+	_, serr := w.Call(ctx, "Spin", json.RawMessage(`{}`))
+	if !errors.Is(serr, ErrTimeout) {
+		t.Fatalf("Spin 应返回 ErrTimeout: %v", serr)
+	}
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("Spin 超时返回过慢: %v", elapsed)
+	}
+	if _, cerr := w.Call(ctx, "Echo", json.RawMessage(`{}`)); !errors.Is(cerr, ErrNotRestartable) {
+		t.Fatalf("超时后实例应失效: %v", cerr)
+	}
+}
+
+func TestWritePipeTimeout(t *testing.T) {
+	r, w := io.Pipe()
+	defer r.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	if err := writePipe(ctx, w, []byte("x")); err == nil {
+		t.Fatal("无读方的 writePipe 应超时")
+	}
+	if time.Since(start) > time.Second {
+		t.Fatal("writePipe 超时未生效")
+	}
+	_ = w.Close()
 }

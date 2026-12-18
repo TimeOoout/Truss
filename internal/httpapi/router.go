@@ -61,7 +61,7 @@ type routerDeps struct {
 	getRun   func(string) (any, error)
 
 	// planTWC 是 TWC planner 的 HTTP 入口动作（provider 显式传入）；nil → 503。
-	planTWC func(context.Context, string, planner.Request) (any, error)
+	planTWC func(context.Context, string, planner.Request, bool, string) (any, error)
 }
 
 // WithRunLister 注入运行历史列表来源。
@@ -75,7 +75,7 @@ func WithRunGetter(fn func(string) (any, error)) Option {
 }
 
 // WithTWCPlanner 注入 TWC planner HTTP 入口的动作。
-func WithTWCPlanner(fn func(context.Context, string, planner.Request) (any, error)) Option {
+func WithTWCPlanner(fn func(context.Context, string, planner.Request, bool, string) (any, error)) Option {
 	return func(d *routerDeps) { d.planTWC = fn }
 }
 

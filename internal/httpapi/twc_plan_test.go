@@ -16,9 +16,11 @@ import (
 func TestTWCPlanHandler(t *testing.T) {
 	called := false
 	var gotProvider, gotIntent string
-	h := handleTWCPlan(func(_ context.Context, provider string, req planner.Request) (any, error) {
+	var gotApply bool
+	var gotDir string
+	h := handleTWCPlan(func(_ context.Context, provider string, req planner.Request, apply bool, dir string) (any, error) {
 		called = true
-		gotProvider, gotIntent = provider, req.Intent
+		gotProvider, gotIntent, gotApply, gotDir = provider, req.Intent, apply, dir
 		return map[string]any{"response": map[string]any{"notes": "ok"}}, nil
 	}, "tok", false)
 
@@ -40,10 +42,10 @@ func TestTWCPlanHandler(t *testing.T) {
 	if rec := do(`{"request":{"intent":"x"}}`, "tok"); rec.Code != http.StatusBadRequest {
 		t.Fatalf("缺 provider 应 400，实际 %d", rec.Code)
 	}
-	if rec := do(`{"provider":"planner","request":{"intent":"x"}}`, "tok"); rec.Code != http.StatusOK || !called {
+	if rec := do(`{"provider":"planner","request":{"intent":"x"},"apply":true,"dir":"D"}`, "tok"); rec.Code != http.StatusOK || !called {
 		t.Fatalf("应调用 planner 并 200: %d called=%v body=%s", rec.Code, called, rec.Body.String())
 	}
-	if gotProvider != "planner" || gotIntent != "x" {
+	if gotProvider != "planner" || gotIntent != "x" || !gotApply || gotDir != "D" {
 		t.Fatalf("provider/request 未透传: %q %q", gotProvider, gotIntent)
 	}
 }

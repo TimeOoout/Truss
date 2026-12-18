@@ -68,6 +68,7 @@ Core（工作区 / 调度 / 能力网关 / 运行时）
 | 按需打开 / 关闭插件（启动硬依赖闭包；关闭含依赖它的插件） | `POST /v1/plugins/{id}/open`、`POST /v1/plugins/{id}/close`（页面按钮） |
 | 只读 MCP 治理面 | `truss mcp`（stdio JSON-RPC：`project_check` / `check` / `repair` dry-run / `status` / `logs`） |
 | 跨插件调用（宿主代理） | `sdk.Call` → `POST /v1/plugin/call`；需声明 `plugin.call` 能力且目标在已声明依赖边内 |
+| TWC planner 规划入口 | `truss twc plan -provider ... -intent ... [-apply]` / `POST /v1/twc/plan`（候选经 `twc/project` L1 校验；`-apply` 写回先备份） |
 | 运行项目工作流 / 运行历史 | `truss run [目录]`（宿主需运行中）；页面「项目工作流」；`GET /v1/runs`、`GET /v1/runs/{id}` |
 | 工作区配置离线校验（TWC L1） | `truss workspace check [-json] [目录]`（`twc/v1`；级联检查引用项目） |
 | 浏览器演示页（内嵌，无需前端构建） | `GET /` |

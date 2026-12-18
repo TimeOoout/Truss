@@ -1,0 +1,131 @@
+// 本文件（twc_apply.go）：TWC planner 候选的宿主写回（apply）实现（v2.1.0-alpha）。
+//
+// 只在候选已通过 L1 检查、且调用方显式 apply=true 时执行；写前把要覆盖的文件备份到系统临时目录，
+// 写后重新跑 project.CheckProjectDir；失败用备份回滚。返回备份目录供人工恢复/审阅。
+// 不做 gate.Check / activate 检查；不删除候选之外已存在的旧 gap-plugins。
+//
+// truss: v2.1.0-alpha
+package app
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/TimeOoout/truss/twc/planner"
+	"github.com/TimeOoout/truss/twc/project"
+)
+
+type savedProjectFile struct {
+	path    string
+	backup  string
+	existed bool
+}
+
+// applyTWCCandidate 把已通过 L1 的候选写入 dir 的项目（dir 为空用启动项目根）；返回写回信息。
+func (s *stack) applyTWCCandidate(dir string, c planner.Candidate) (map[string]any, error) {
+	root := strings.TrimSpace(dir)
+	if root == "" {
+		root = s.projectRoot
+	}
+	if strings.TrimSpace(root) == "" {
+		return nil, fmt.Errorf("写回需要 dir（项目目录），且宿主没有启动项目根")
+	}
+	pjDir, err := project.FindProjectRoot(root)
+	if err != nil {
+		return nil, err
+	}
+	for _, v := range validateTWCCandidate(c) {
+		if v.Severity == project.SeverityError {
+			return nil, fmt.Errorf("候选未通过 L1 检查，拒绝写回: %v", v)
+		}
+	}
+	backupDir, err := os.MkdirTemp("", "truss-twc-backup-*")
+	if err != nil {
+		return nil, err
+	}
+	var saved []savedProjectFile
+	save := func(path string) error {
+		sp := savedProjectFile{path: path}
+		if _, err := os.Stat(path); err == nil {
+			sp.existed = true
+			sp.backup = filepath.Join(backupDir, fmt.Sprintf("%d-%s", len(saved), filepath.Base(path)))
+			raw, rerr := os.ReadFile(path)
+			if rerr != nil {
+				return rerr
+			}
+			if werr := os.WriteFile(sp.backup, raw, 0o644); werr != nil {
+				return werr
+			}
+		}
+		saved = append(saved, sp)
+		return nil
+	}
+	restore := func() error {
+		var rerrs []error
+		for i := len(saved) - 1; i >= 0; i-- {
+			sp := saved[i]
+			if sp.existed {
+				raw, rerr := os.ReadFile(sp.backup)
+				if rerr == nil {
+					rerr = os.WriteFile(sp.path, raw, 0o644)
+				}
+				if rerr != nil {
+					rerrs = append(rerrs, rerr)
+				}
+			} else if rm := os.Remove(sp.path); rm != nil && !os.IsNotExist(rm) {
+				rerrs = append(rerrs, rm)
+			}
+		}
+		if len(rerrs) > 0 {
+			return fmt.Errorf("%v（备份在 %s）", rerrs, backupDir)
+		}
+		return nil
+	}
+
+	projPath := filepath.Join(pjDir, "project.json")
+	dagPath := filepath.Join(pjDir, "workflow.dag.json")
+	if err := save(projPath); err != nil {
+		return nil, err
+	}
+	if err := save(dagPath); err != nil {
+		return nil, err
+	}
+	gapDir := filepath.Join(pjDir, "gap-plugins")
+	for i := range c.GapPlugins {
+		if err := save(filepath.Join(gapDir, fmt.Sprintf("gap-%d.json", i))); err != nil {
+			return nil, err
+		}
+	}
+	writeErr := os.WriteFile(projPath, c.Project, 0o644)
+	if writeErr == nil {
+		writeErr = os.WriteFile(dagPath, c.Workflow, 0o644)
+	}
+	if writeErr == nil && len(c.GapPlugins) > 0 {
+		if mkErr := os.MkdirAll(gapDir, 0o755); mkErr != nil {
+			writeErr = mkErr
+		} else {
+			for i, g := range c.GapPlugins {
+				if werr := os.WriteFile(filepath.Join(gapDir, fmt.Sprintf("gap-%d.json", i)), g, 0o644); werr != nil {
+					writeErr = werr
+					break
+				}
+			}
+		}
+	}
+	if writeErr != nil {
+		if rerr := restore(); rerr != nil {
+			return nil, fmt.Errorf("写入失败: %w；回滚也失败: %v", writeErr, rerr)
+		}
+		return nil, fmt.Errorf("写入失败（已回滚）: %w", writeErr)
+	}
+	rep := project.CheckProjectDir(pjDir)
+	if !rep.OK {
+		if rerr := restore(); rerr != nil {
+			return nil, fmt.Errorf("写后校验失败: %v；回滚也失败: %v（备份 %s）", rep.Violations, rerr, backupDir)
+		}
+		return nil, fmt.Errorf("写后校验失败（已回滚）: %v", rep.Violations)
+	}
+	return map[string]any{"projectDir": pjDir, "backupDir": backupDir}, nil
+}

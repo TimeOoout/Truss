@@ -10,13 +10,14 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
 	"github.com/TimeOoout/truss/twc/planner"
 )
 
-func handleTWCPlan(run func(context.Context, string, planner.Request) (any, error), token string, insecure bool) http.HandlerFunc {
+func handleTWCPlan(run func(context.Context, string, planner.Request, bool, string) (any, error), token string, insecure bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !authorized(r, token, insecure) {
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
@@ -33,16 +34,21 @@ func handleTWCPlan(run func(context.Context, string, planner.Request) (any, erro
 		var req struct {
 			Provider string          `json:"provider"`
 			Request  planner.Request `json:"request"`
+			Apply    bool            `json:"apply"`
+			Dir      string          `json:"dir"`
 		}
 		if err := dec.Decode(&req); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "请求不是合法 JSON: " + err.Error()})
 			return
 		}
 		if strings.TrimSpace(req.Provider) == "" {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "缺少 provider（TWC planner 插件短名）"})
+			req.Provider = strings.TrimSpace(os.Getenv("TRUSS_TWC_PLANNER"))
+		}
+		if strings.TrimSpace(req.Provider) == "" {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "缺少 provider（请求里显式给，或宿主设置 TRUSS_TWC_PLANNER）"})
 			return
 		}
-		res, err := run(r.Context(), req.Provider, req.Request)
+		res, err := run(r.Context(), req.Provider, req.Request, req.Apply, req.Dir)
 		if err != nil {
 			writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "result": res})
 			return

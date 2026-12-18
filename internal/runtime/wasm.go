@@ -201,51 +201,87 @@ func (w *Wasm) Start(ctx context.Context) error {
 	}()
 
 	// 等 ready 行（超时 / 提前退出 / 非法 ready 都失败）。
-	lineCh := make(chan readLineResult, 1)
-	go func() {
-		line, rerr := w.reader.ReadBytes('\n')
-		lineCh <- readLineResult{line: line, err: rerr}
-	}()
 	timer := time.NewTimer(cfg.StartupTimeout)
 	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		w.setFailed()
-		_ = w.shutdown(context.Background())
-		return fmt.Errorf("runtime: 等待 wasm ready 取消: %w", ctx.Err())
-	case <-timer.C:
-		w.setFailed()
-		_ = w.shutdown(context.Background())
-		return fmt.Errorf("%w: wasm 启动超时（%s）", ErrTimeout, cfg.StartupTimeout)
-	case <-w.done:
-		w.setFailed()
-		_ = w.shutdown(context.Background())
-		w.mu.Lock()
-		runErr := w.exitErr
-		w.mu.Unlock()
-		return fmt.Errorf("runtime: wasm 在 ready 前退出: %v\n%s", runErr, w.stderr.String())
-	case res := <-lineCh:
-		if res.err != nil {
+	for {
+		lineCh := make(chan readLineResult, 1)
+		go func() {
+			line, rerr := w.reader.ReadBytes('\n')
+			lineCh <- readLineResult{line: line, err: rerr}
+		}()
+		select {
+		case <-ctx.Done():
 			w.setFailed()
 			_ = w.shutdown(context.Background())
-			return fmt.Errorf("runtime: wasm ready 读取失败: %v\n%s", res.err, w.stderr.String())
-		}
-		var ready struct {
-			Truss string   `json:"truss"`
-			Tools []string `json:"tools"`
-		}
-		if err := json.Unmarshal(res.line, &ready); err != nil || ready.Truss != "ready" {
+			return fmt.Errorf("runtime: 等待 wasm ready 取消: %w", ctx.Err())
+		case <-timer.C:
 			w.setFailed()
 			_ = w.shutdown(context.Background())
-			return fmt.Errorf("runtime: wasm ready 行非法: %q\n%s", strings.TrimSpace(string(res.line)), w.stderr.String())
+			return fmt.Errorf("%w: wasm 启动超时（%s）", ErrTimeout, cfg.StartupTimeout)
+		case <-w.done:
+			w.setFailed()
+			_ = w.shutdown(context.Background())
+			w.mu.Lock()
+			runErr := w.exitErr
+			w.mu.Unlock()
+			return fmt.Errorf("runtime: wasm 在 ready 前退出: %v\n%s", runErr, w.stderr.String())
+		case res := <-lineCh:
+			if res.err != nil {
+				w.setFailed()
+				_ = w.shutdown(context.Background())
+				return fmt.Errorf("runtime: wasm ready 读取失败: %v\n%s", res.err, w.stderr.String())
+			}
+			var ready struct {
+				Truss      string            `json:"truss"`
+				Tools      []string          `json:"tools"`
+				HostID     uint64            `json:"host_id"`
+				Capability string            `json:"capability"`
+				Args       map[string]string `json:"args"`
+			}
+			if err := json.Unmarshal(res.line, &ready); err != nil {
+				w.setFailed()
+				_ = w.shutdown(context.Background())
+				return fmt.Errorf("runtime: wasm ready 行非法: %q\n%s", strings.TrimSpace(string(res.line)), w.stderr.String())
+			}
+			if ready.HostID != 0 {
+				// Startup 钩子里可以调用能力（之前没有 ready 行不代表不能工作）。
+				if err := w.replyCapability(ctx, ready.HostID, ready.Capability, ready.Args, stdinW); err != nil {
+					w.setFailed()
+					_ = w.shutdown(context.Background())
+					return err
+				}
+				continue
+			}
+			if ready.Truss != "ready" {
+				w.setFailed()
+				_ = w.shutdown(context.Background())
+				return fmt.Errorf("runtime: wasm ready 行非法: %q\n%s", strings.TrimSpace(string(res.line)), w.stderr.String())
+			}
+			return nil
 		}
-		return nil
 	}
 }
 
 type readLineResult struct {
 	line []byte
 	err  error
+}
+
+func (w *Wasm) replyCapability(ctx context.Context, hostID uint64, capName string, args map[string]string, stdinW *io.PipeWriter) error {
+	reply := map[string]any{"host_id": hostID}
+	if w.cfg.Capability == nil {
+		reply["error"] = "wasm 能力网关未接入"
+	} else if result, err := w.cfg.Capability(ctx, capName, args); err != nil {
+		reply["error"] = err.Error()
+	} else {
+		reply["data"] = result
+	}
+	encoded, _ := json.Marshal(reply)
+	encoded = append(encoded, '\n')
+	if _, err := stdinW.Write(encoded); err != nil {
+		return fmt.Errorf("runtime: 写 wasm 能力应答失败: %w", err)
+	}
+	return nil
 }
 
 func (w *Wasm) setFailed() {
@@ -319,7 +355,8 @@ func (w *Wasm) Call(ctx context.Context, method string, in json.RawMessage) (jso
 		ID     uint64          `json:"id"`
 		Method string          `json:"method"`
 		Data   json.RawMessage `json:"data"`
-	}{id, method, data})
+		Depth  int             `json:"depth,omitempty"`
+	}{id, method, data, CallDepth(ctx)})
 	if err != nil {
 		return nil, err
 	}
@@ -361,18 +398,8 @@ func (w *Wasm) Call(ctx context.Context, method string, in json.RawMessage) (jso
 				return nil, fmt.Errorf("runtime: wasm 应答不是合法 JSON: %v", err)
 			}
 			if env.HostID != 0 {
-				reply := map[string]any{"host_id": env.HostID}
-				if w.cfg.Capability == nil {
-					reply["error"] = "wasm 能力网关未接入"
-				} else if result, cerr := w.cfg.Capability(ctx, env.Capability, env.Args); cerr != nil {
-					reply["error"] = cerr.Error()
-				} else {
-					reply["data"] = result
-				}
-				encoded, _ := json.Marshal(reply)
-				encoded = append(encoded, '\n')
-				if _, err := stdinW.Write(encoded); err != nil {
-					return nil, fmt.Errorf("runtime: 写 wasm 能力应答失败: %w", err)
+				if err := w.replyCapability(ctx, env.HostID, env.Capability, env.Args, stdinW); err != nil {
+					return nil, err
 				}
 				continue // 继续等工具应答；期间可以有多轮宿主能力调用
 			}

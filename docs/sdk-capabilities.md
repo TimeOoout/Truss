@@ -8,17 +8,17 @@
 |---|---|---|---|
 | `Serve(Plugin{Tools})` 工具服务 | ✅ localhost HTTP | ✅ stdin/stdout NDJSON | ✅ stdlib HTTP（`truss_sdk.serve`） |
 | `Plugin.Name/Version` | ✅ | ✅ | ✅ |
-| `Plugin.Startup` | ✅ 可用宿主能力 | ⚠️ 会执行，但能力桥尚未初始化（不能用 ReadFile 等） | ✅ 可选 `startup()`，但无调用宿主能力 API |
+| `Plugin.Startup` | ✅ 可用宿主能力 | ✅ 可用（Startup 前初始化能力桥；宿主 Start 处理 host_id 能力请求） | ✅ 可选 `startup()`（可用 read_file/write_file 等） |
 | `Tool` / `Tools` 调用 | ✅ | ✅ | ✅ `Tool(name, run)`、`Plugin(tools=...)` |
 | `Config()` | ✅ 环境变量 | ✅ WASI 环境变量 | ✅ `config()` |
 | `ReadFile(ctx, path)` | ✅ `fs.read` | ✅ stdio 能力桥 → 宿主网关/审计 | ✅ `read_file(path)`（走 /v1/capability） |
 | `WriteFile(ctx, path, data)` | ✅ `fs.write` | ✅ stdio 能力桥 → 宿主网关/审计 | ✅ `write_file(path, data)` |
-| `DataDir(ctx)` | ✅ 宿主数据目录 | ❌ 返回“暂不支持” | ❌ 未提供 |
-| `Call(ctx, plugin, tool, input)` | ✅ `plugin.call`（依赖边/深度/审计） | ✅ stdio 桥 → `plugin.call`（depth 固定 1） | ❌ 未提供 |
-| `Publish(ctx, topic, data)` | ✅ `bus.publish` | ✅ stdio 桥 → `bus.publish` | ❌ 未提供 |
-| `Subscribe(ctx, topic, handler)` | ✅ `bus.subscribe` + `__truss_event` | ✅ stdio 桥 → `bus.subscribe` + `__truss_event` 分发 | ❌ 未提供 |
-| 事件内建保留工具 `__truss_event` | ✅ | ✅ | ❌ |
-| `fs.stat` / `fs.list` 的 SDK 函数 | ❌（宿主能力网关/HTTP 有，SDK 未导出） | ❌ 同左 | ❌ |
+| `DataDir(ctx)` | ✅ 宿主数据目录 | ✅ `TRUSS_PLUGIN_DATA` 环境变量 | ✅ `data_dir()` |
+| `Call(ctx, plugin, tool, input)` | ✅ `plugin.call`（依赖边/深度/审计） | ✅ stdio 桥 → `plugin.call`（depth 传递 `CallDepth(ctx)` +1） | ✅ `call(plugin, tool, input)`（depth header 传递） |
+| `Publish(ctx, topic, data)` | ✅ `bus.publish` | ✅ stdio 桥 → `bus.publish` | ✅ `publish(topic, data)` |
+| `Subscribe(ctx, topic, handler)` | ✅ `bus.subscribe` + `__truss_event` | ✅ stdio 桥 → `bus.subscribe` + `__truss_event` 分发 | ✅ `subscribe(topic, handler)` |
+| 事件内建保留工具 `__truss_event` | ✅ | ✅ | ✅ |
+| `Stat(ctx, path)` / `List(ctx, path)` | ✅ `sdk.Stat` / `sdk.List` | ✅ stdio 桥 fs.stat/fs.list | ✅ `stat(path)` / `list_dir(path)` |
 | Go `truss build` 打包 | ✅ `--target=exec` | ✅ `--target=wasm`（wasip1，魔数校验） | ❌ 尚需手工 zip（manifest + 脚本 + `truss_sdk.py`） |
 
 符号：✅ 可用；⚠️ 有重要限制；❌ 不可用/未提供。
@@ -26,18 +26,18 @@
 ## Go SDK（exec / wasm 共用源码）
 
 - 入口：`sdk.Serve(sdk.Plugin{Tools: []sdk.Tool{{Name, Description, Run}}, Startup})`
-- 能力：`sdk.ReadFile`、`sdk.WriteFile`、`sdk.DataDir`、`sdk.Call`、`sdk.Publish`、`sdk.Subscribe`、`sdk.Config`
+- 能力：`sdk.ReadFile`、`sdk.WriteFile`、`sdk.Stat`、`sdk.List`、`sdk.DataDir`、`sdk.Call`、`sdk.Publish`、`sdk.Subscribe`、`sdk.Config`（`FileInfo{Size,IsDir}`）
 - 说明：
   - exec 通过 localhost HTTP + `X-Truss-Token`；wasm 通过 wazero + stdin/stdout NDJSON 能力桥，不 preopen 文件系统、不接网络；
-  - wasm 的 `__truss_event` 由 `sdk/serve_wasip1.go` 按 topic 分发；wasm 的 `Call` 目前 depth 固定为 1（无嵌套深度传递）；
-  - wasm 版 `DataDir` 返回“暂不支持”；wasm 的 Startup 在能力桥初始化前执行；
-  - `fs.stat`/`fs.list` 宿主能力存在，但 Go/Python SDK 都没有导出函数。
+  - wasm 的 `__truss_event` 由 `sdk/serve_wasip1.go` 按 topic 分发；wasm 的 `Call` 深度来自 `CallDepth(ctx)` 递推（请求带 depth，SDK 回传 depth+1）；
+  - wasm Startup 已可用宿主能力（initWasmIO 在 Startup 之前，宿主 ready 循环处理 host_id）；
+  - `fs.stat`/`fs.list` 通过新增 `sdk.Stat` / `sdk.List` 可用。
 
 ## Python SDK（`sdk/python/truss_sdk.py`，仅标准库）
 
 - 入口：`Plugin(name, tools=[Tool(name, run)], startup=None)`、`serve(plugin)`
-- 能力：`config()`、`read_file(path)`、`write_file(path, data)`
-- 未提供：`Call`、事件总线、`DataDir`、stat/list、`truss build --target=python` 打包；
+- 能力：`config()`、`read_file`、`write_file`、`data_dir`、`stat`、`list_dir`、`call`、`publish`、`subscribe`
+- 未提供：`truss build --target=python` 打包 / venv；Python SDK 的真宿主 E2E 尚未测；
 - 运行时：manifest `mode=python` + 用户解释器（`TRUSS_PYTHON` > 托管 toolchain > PATH > 自动下载 Windows/amd64 3.12.10 embeddable zip）。
 
 ## 宿主能力网关（SDK 以外的底层能力）

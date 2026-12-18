@@ -46,3 +46,9 @@ type Tool struct {
 	// Run 是业务函数。in 是调用方给的 JSON，返回的 JSON 会原样回传。
 	Run func(ctx context.Context, in []byte) ([]byte, error)
 }
+
+// FileInfo 是 Stat 返回的逻辑根文件信息（与宿主 fs.stat 的响应一致）。
+type FileInfo struct {
+	Size  int64 `json:"size"`
+	IsDir bool  `json:"isDir"`
+}

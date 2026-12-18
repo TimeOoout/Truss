@@ -27,7 +27,11 @@ type wasmRequest struct {
 	ID     uint64          `json:"id"`
 	Method string          `json:"method"`
 	Data   json.RawMessage `json:"data"`
+	Depth  int             `json:"depth,omitempty"`
 }
+
+// wasmCurrentDepth 是当前工具调用的宿主嵌套深度（0=最外层），供 sdk.Call 传 depth+1。
+var wasmCurrentDepth int
 
 type wasmResponse struct {
 	ID    uint64          `json:"id"`
@@ -43,12 +47,12 @@ func Serve(p Plugin) {
 		tools[t.Name] = t
 		names = append(names, t.Name)
 	}
+	initWasmIO()
 	if p.Startup != nil {
 		if err := p.Startup(context.Background()); err != nil {
 			fmt.Fprintf(os.Stderr, "sdk: 启动钩子失败: %v\n", err)
 		}
 	}
-	initWasmIO()
 	ready, _ := json.Marshal(map[string]any{"truss": "ready", "tools": names})
 	ready = append(ready, '\n')
 	if _, err := wasmIO.out.Write(ready); err != nil {
@@ -79,6 +83,7 @@ func Serve(p Plugin) {
 			} else if req.Method == "__ping" {
 				resp.Data = json.RawMessage(`{"ok":true}`)
 			} else if tool, ok := tools[req.Method]; ok && tool.Run != nil {
+				wasmCurrentDepth = req.Depth
 				data := []byte(req.Data)
 				if len(data) == 0 {
 					data = []byte("null")

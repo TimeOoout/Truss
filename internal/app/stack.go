@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -200,6 +201,7 @@ func (s *stack) load(ctx context.Context) error {
 					"TRUSS_PLUGIN_CONFIG=" + string(cfg),
 					"TRUSS_PLUGIN_NAME=" + m.Declared.Name,
 					"TRUSS_PLUGIN_VERSION=" + m.Declared.Version,
+					"TRUSS_PLUGIN_DATA=" + dirs[name],
 				},
 				Capability: func(ctx context.Context, capName string, args map[string]string) (any, error) {
 					switch capName {
@@ -208,7 +210,11 @@ func (s *stack) load(ctx context.Context) error {
 						if len(input) == 0 {
 							input = json.RawMessage("null")
 						}
-						data, err := s.callPlugin(ctx, name, args["target"], args["tool"], 1, input)
+						depth, derr := strconv.Atoi(args["depth"])
+						if derr != nil || depth < 1 {
+							depth = 1
+						}
+						data, err := s.callPlugin(ctx, name, args["target"], args["tool"], depth, input)
 						if err != nil {
 							return nil, err
 						}

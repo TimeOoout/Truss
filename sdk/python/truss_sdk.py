@@ -12,14 +12,20 @@
 脚本作为 mode=python 的插件安装，manifest 的 runtime.command 写 "plugin.py"。
 serve() 会绑定 127.0.0.1 随机端口、向 stdout 打印 TRUSS_ADDR=<host:port>（宿主协议），
 并提供 /health 与 /call（X-Truss-Token 与 TRUSS_HOST_TOKEN 校验）。
-能力辅助：config() / read_file(path) / write_file(path, bytes)；尚未提供 Python 版 Call、事件总线。
+能力辅助：config() / read_file(path) / write_file(path, data) / data_dir() / stat(path) / list_dir(path) /
+call(plugin, tool, input) / publish(topic, data) / subscribe(topic, handler)。
 """
 import json
 import os
 import sys
+import threading
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+_event_handlers = {}
+_event_lock = threading.Lock()
+_call_ctx = threading.local()
 
 
 class Tool:
@@ -50,15 +56,18 @@ def config():
     return value
 
 
-def _host_request(path, payload):
+def _host_request(path, payload, headers=None):
     addr = os.environ.get("TRUSS_HOST_ADDR", "")
     if not addr:
         raise RuntimeError("未设置 TRUSS_HOST_ADDR")
     body = json.dumps(payload).encode("utf-8")
+    hdrs = {"Content-Type": "application/json", "X-Truss-Token": os.environ.get("TRUSS_HOST_TOKEN", "")}
+    if headers:
+        hdrs.update(headers)
     req = urllib.request.Request(
         "http://" + addr + path,
         data=body,
-        headers={"Content-Type": "application/json", "X-Truss-Token": os.environ.get("TRUSS_HOST_TOKEN", "")},
+        headers=hdrs,
         method="POST",
     )
     timeout = 30.0
@@ -98,6 +107,52 @@ def write_file(path, data):
     _capability("fs.write", {"path": path, "data": text})
 
 
+def data_dir():
+    """返回宿主通过 TRUSS_PLUGIN_DATA 注入的插件数据目录。"""
+    return os.environ.get("TRUSS_PLUGIN_DATA", "")
+
+
+def stat(path):
+    """返回逻辑根文件信息 dict：{"size": int, "isDir": bool}。"""
+    return _capability("fs.stat", {"path": path})
+
+
+def list_dir(path):
+    """列出逻辑根目录项名字，返回 list[str]。"""
+    return _capability("fs.list", {"path": path})
+
+
+def call(plugin, tool, input):
+    """经宿主代理调用依赖边上的另一插件工具（plugin.call）；input 可为 dict/list/str/bytes。"""
+    if isinstance(input, (bytes, bytearray)):
+        input = input.decode("utf-8")
+    if isinstance(input, str):
+        try:
+            input = json.loads(input)
+        except json.JSONDecodeError:
+            pass
+    depth = getattr(_call_ctx, "depth", 0) + 1
+    return _host_request(
+        "/v1/plugin/call",
+        {"target": plugin, "tool": tool, "input": input},
+        headers={"X-Truss-Call-Depth": str(depth)},
+    )
+
+
+def publish(topic, data):
+    """向宿主事件总线发布事件（要求 bus.publish）。"""
+    _host_request("/v1/bus/publish", {"topic": topic, "data": data})
+
+
+def subscribe(topic, handler):
+    """订阅 topic；handler(data) 在宿主 __truss_event 投递时被调用。"""
+    if handler is None:
+        raise ValueError("subscribe 需要 handler")
+    _host_request("/v1/bus/subscribe", {"topic": topic})
+    with _event_lock:
+        _event_handlers.setdefault(topic, []).append(handler)
+
+
 def serve(plugin):
     """绑定本地 HTTP、打印 TRUSS_ADDR、执行 startup 并开始服务（阻塞）。"""
     tools = {t.name: t for t in plugin.tools}
@@ -135,11 +190,30 @@ def serve(plugin):
             except Exception as exc:
                 self._reply(200, json.dumps({"error": "请求不是合法 JSON: %s" % exc}).encode("utf-8"))
                 return
-            tool = tools.get(req.get("method"))
+            method = req.get("method")
+            if method == "__truss_event":
+                ev = req.get("data") or {}
+                topic = ev.get("topic", "")
+                data = ev.get("data")
+                with _event_lock:
+                    handlers = list(_event_handlers.get(topic, []))
+                try:
+                    for handler in handlers:
+                        handler(data)
+                    body = json.dumps({"data": {"delivered": len(handlers)}}).encode("utf-8")
+                except Exception as exc:
+                    body = json.dumps({"error": str(exc)}).encode("utf-8")
+                self._reply(200, body)
+                return
+            tool = tools.get(method)
             if tool is None:
-                self._reply(200, json.dumps({"error": "未知工具 %r" % req.get("method")}).encode("utf-8"))
+                self._reply(200, json.dumps({"error": "未知工具 %r" % method}).encode("utf-8"))
                 return
             try:
+                try:
+                    _call_ctx.depth = int(self.headers.get("X-Truss-Call-Depth", "0") or "0")
+                except ValueError:
+                    _call_ctx.depth = 0
                 out = tool.run(req.get("data"))
                 body = json.dumps({"data": out}).encode("utf-8")
             except Exception as exc:  # 业务错误返回 200 + error 字段（宿主协议）

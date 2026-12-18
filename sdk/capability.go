@@ -142,6 +142,32 @@ func WriteFile(ctx context.Context, path string, data []byte) error {
 	return err
 }
 
+// Stat 查询逻辑根文件信息（fs.stat）。
+func Stat(ctx context.Context, path string) (FileInfo, error) {
+	var info FileInfo
+	out, err := callHost(ctx, "fs.stat", map[string]any{"path": path})
+	if err != nil {
+		return info, err
+	}
+	if err := json.Unmarshal(out, &info); err != nil {
+		return info, fmt.Errorf("sdk: fs.stat 响应不是合法 JSON: %w", err)
+	}
+	return info, nil
+}
+
+// List 列出逻辑根目录项名字（fs.list）。
+func List(ctx context.Context, path string) ([]string, error) {
+	out, err := callHost(ctx, "fs.list", map[string]any{"path": path})
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	if err := json.Unmarshal(out, &names); err != nil {
+		return nil, fmt.Errorf("sdk: fs.list 响应不是合法 JSON: %w", err)
+	}
+	return names, nil
+}
+
 // DataDir 返回宿主分配给这个插件的数据目录。
 func DataDir(ctx context.Context) (string, error) {
 	h, err := hostFrom(ctx)

@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"sync"
 )
 
@@ -92,9 +93,42 @@ func WriteFile(ctx context.Context, path string, data []byte) error {
 	return err
 }
 
-// DataDir 在 wasm 第一版不可用（无插件目录 preopen）。
+// Stat 查询逻辑根文件信息（经宿主能力桥 fs.stat）。
+func Stat(ctx context.Context, path string) (FileInfo, error) {
+	_ = ctx
+	var info FileInfo
+	raw, err := wasmHostCapability("fs.stat", map[string]string{"path": path})
+	if err != nil {
+		return info, err
+	}
+	if err := json.Unmarshal(raw, &info); err != nil {
+		return info, fmt.Errorf("sdk: fs.stat 响应不是合法 JSON: %w", err)
+	}
+	return info, nil
+}
+
+// List 列出逻辑根目录项名字（经宿主能力桥 fs.list）。
+func List(ctx context.Context, path string) ([]string, error) {
+	_ = ctx
+	raw, err := wasmHostCapability("fs.list", map[string]string{"path": path})
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	if err := json.Unmarshal(raw, &names); err != nil {
+		return nil, fmt.Errorf("sdk: fs.list 响应不是合法 JSON: %w", err)
+	}
+	return names, nil
+}
+
+// DataDir 返回宿主通过 WASI 环境注入的插件数据目录（不 preopen 目录本身）。
 func DataDir(ctx context.Context) (string, error) {
-	return "", errors.New("sdk: wasm 模式暂不支持 DataDir")
+	_ = ctx
+	dir := os.Getenv("TRUSS_PLUGIN_DATA")
+	if dir == "" {
+		return "", errors.New("sdk: 宿主未注入 TRUSS_PLUGIN_DATA")
+	}
+	return dir, nil
 }
 
 // Call 经 stdio 能力桥调用另一插件工具（宿主注入 plugin.call 处理；深度按外层 1 计，第一版不传嵌套深度）。
@@ -104,7 +138,7 @@ func Call(ctx context.Context, plugin, tool string, input []byte) ([]byte, error
 		input = []byte("null")
 	}
 	raw, err := wasmHostCapability("plugin.call", map[string]string{
-		"target": plugin, "tool": tool, "input": string(input),
+		"target": plugin, "tool": tool, "input": string(input), "depth": strconv.Itoa(wasmCurrentDepth + 1),
 	})
 	if err != nil {
 		return nil, err

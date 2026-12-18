@@ -9,8 +9,10 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -199,7 +201,18 @@ func (s *stack) load(ctx context.Context) error {
 					"TRUSS_PLUGIN_NAME=" + m.Declared.Name,
 					"TRUSS_PLUGIN_VERSION=" + m.Declared.Version,
 				},
-				Capability: func(_ context.Context, capName string, args map[string]string) (any, error) {
+				Capability: func(ctx context.Context, capName string, args map[string]string) (any, error) {
+					if capName == "plugin.call" {
+						input := json.RawMessage(strings.TrimSpace(args["input"]))
+						if len(input) == 0 {
+							input = json.RawMessage("null")
+						}
+						data, err := s.callPlugin(ctx, name, args["target"], args["tool"], 1, input)
+						if err != nil {
+							return nil, err
+						}
+						return json.RawMessage(data), nil
+					}
 					return s.capDeps.ExecForPlugin(name, capName, args)
 				},
 			})

@@ -62,6 +62,9 @@ func main() {
 			}
 			return []byte("{\"ok\":true}"), nil
 		}},
+		{Name: "Relay", Run: func(ctx context.Context, _ []byte) ([]byte, error) {
+			return sdk.Call(ctx, "other", "T", []byte("{\"a\":1}"))
+		}},
 	}})
 }
 `
@@ -81,9 +84,16 @@ func main() {
 	}}
 	var capCalls []string
 	w, err := NewWasmFromManifest(m, WasmConfig{WorkDir: dir, Capability: func(_ context.Context, capName string, args map[string]string) (any, error) {
-		capCalls = append(capCalls, capName+" "+args["path"])
+		rec := capName + " " + args["path"]
+		if capName == "plugin.call" {
+			rec = capName + " " + args["target"] + " " + args["tool"]
+		}
+		capCalls = append(capCalls, rec)
 		if capName == "fs.read" {
 			return "hello", nil
+		}
+		if capName == "plugin.call" {
+			return map[string]any{"ok": true}, nil
 		}
 		return nil, nil
 	}})
@@ -109,8 +119,12 @@ func main() {
 	if _, err := w.Call(ctx, "Save", json.RawMessage(`{"v":1}`)); err != nil {
 		t.Fatalf("wasm WriteFile 能力桥失败: %v", err)
 	}
+	relay, err := w.Call(ctx, "Relay", json.RawMessage(`{}`))
+	if err != nil || !strings.Contains(string(relay), `"ok"`) {
+		t.Fatalf("wasm plugin.call 能力桥失败: %s %v", relay, err)
+	}
 	joined := strings.Join(capCalls, "|")
-	if !strings.Contains(joined, "fs.read plugin:data/x") || !strings.Contains(joined, "fs.write plugin:data/out") {
+	if !strings.Contains(joined, "fs.read plugin:data/x") || !strings.Contains(joined, "fs.write plugin:data/out") || !strings.Contains(joined, "plugin.call other") {
 		t.Fatalf("能力桥调用记录不对: %s", joined)
 	}
 }

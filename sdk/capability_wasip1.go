@@ -97,9 +97,19 @@ func DataDir(ctx context.Context) (string, error) {
 	return "", errors.New("sdk: wasm 模式暂不支持 DataDir")
 }
 
-// Call 在 wasm 第一版不可用（跨插件调用需要额外协议）。
+// Call 经 stdio 能力桥调用另一插件工具（宿主注入 plugin.call 处理；深度按外层 1 计，第一版不传嵌套深度）。
 func Call(ctx context.Context, plugin, tool string, input []byte) ([]byte, error) {
-	return nil, errors.New("sdk: wasm 模式暂不支持 Call")
+	_ = ctx
+	if len(input) == 0 {
+		input = []byte("null")
+	}
+	raw, err := wasmHostCapability("plugin.call", map[string]string{
+		"target": plugin, "tool": tool, "input": string(input),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return []byte(raw), nil
 }
 
 // Publish 在 wasm 第一版不可用。

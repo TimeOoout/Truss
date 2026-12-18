@@ -7,7 +7,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**alpha**（v2.1.0 新开发周期开始，CR 已验收后继续改代码；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾）
 - 最后核对：2026-12-18
-- 验收基线：`go test ./...` 346 个 pass（271 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,144,640 B（约 11.58 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 346 个 pass（271 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,145,664 B（约 11.58 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 
 ---
 
@@ -217,7 +217,7 @@ ACL 区分不了「框架」和「插件」——两者的权限完全一样。
 | M24 | **TWC L1** | **已完成** | 已落地：`twc/v1` 四份 schema + 离线 `project check`（`twc/project`、`truss project check`、`docs/twc-schemas.md`）+ **自举**（仓库自带 `truss.project/`，`project check` 与 `repocheck` 双重自检）+ MCP 只读治理面（`truss mcp`：initialize/ping/tools list/call；project_check/check/repair dry-run/status/logs）；Core 无 LLM（设计约束） |
 | M25 | **dev-workflow 模板** | 进行中 | 用 TWC 治理自身开发：check → fix → test → doc-sync（先三节点，再 CR/consolidate）；多会话单一职责、单写入者；内置任务优先。**已落地**：仓库 workflow 单会话自举试跑通过（project-check → go-test → go-vet → cross-build → doc-sync，runId 20261218-123814-3a63）；**待做**：fix builtin、模板化分发、CR/consolidate |
 | M30 | **多会话检查点协议** | 未开始 | 自描述目录识别（向上找 `truss.project/` / `truss.workspace/`）+ context pack + `twc round start/finish` + stateVersion（乐观并发）；单宿主进程（`.truss/truss.lock`）；`runs/<run-id>/{input,shared,output,tmp}` 隔离；lease/fencing、git worktree 后置；防跳步靠 finish 验收（0019） |
-| M10 | wasm 运行时（wazero） | 进行中 | WASI 沙箱；`fs.open/read/close` 句柄式接口；分块读避免跨内存拷贝。**已落地（第一版）**：wazero v1.12.0 runtime、wasip1 SDK stdio NDJSON、`build --target=wasm` 编译/魔数校验；**已落地（能力桥）**：`ReadFile`/`WriteFile` 经 stdio host_id 桥走 `CapabilityDeps.ExecForPlugin`（fs.read/write 审计）；**待做**：wasm 内 Call/总线/DataDir、句柄式 FS/资源配额、CLI build→install→run E2E |
+| M10 | wasm 运行时（wazero） | 进行中 | WASI 沙箱；`fs.open/read/close` 句柄式接口；分块读避免跨内存拷贝。**已落地（第一版）**：wazero v1.12.0 runtime、wasip1 SDK stdio NDJSON、`build --target=wasm` 编译/魔数校验；**已落地（能力桥）**：`ReadFile`/`WriteFile` 经 stdio host_id 桥走 `CapabilityDeps.ExecForPlugin`（fs.read/write 审计）；**已落地（Call 桥）**：wasm `sdk.Call` 经 stdio `plugin.call` → `stack.callPlugin`（depth 固定 1）；**待做**：wasm 事件总线/DataDir、句柄式 FS/资源配额、CLI build→install→run E2E |
 | M11 | Python SDK | 进行中 | 不打包、不编译：用用户解释器 + 每插件 venv；启动前自检版本与依赖。**已落地（第一版）**：manifest `mode=python`、`runtime.NewPythonFromManifest`（TRUSS_PYTHON/PATH 解释器、TRUSS_ADDR 协议）、`sdk/python/truss_sdk.py`（Tool/serve/config/read_file/write_file，仅标准库）；**已落地（toolchain 下载）**：`internal/toolchain` PythonPinned/EnsurePython（Windows/amd64 官方 embeddable zip 3.12.10，内置 SHA-256；app 解析 TRUSS_PYTHON > managed > PATH > 自动下载）；**待做**：venv/依赖自检、Python SDK 的 Call/事件总线、build 打包、其他平台归档 |
 | M12 | 共享缓存 | 未开始 | 内容寻址、只读共享、全局配额；manifest `cache` 段已就绪 |
 | M13 | 组件包 | 未开始 | 包级 `pack.json`（含 summary/explanation）；统一生命周期；包内总线 |
@@ -324,6 +324,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-18 | wasm sdk.Call 能力桥：stdio plugin.call → app.callPlugin（能力/依赖边/审计；depth 固定 1）；devnote 0051；基线 346 pass / 12,145,664 B |
 | 2026-12-18 | wasm 能力桥第一版：工具内 ReadFile/WriteFile 经 stdout host_id 请求 → WasmConfig.Capability → CapabilityDeps.ExecForPlugin（fs.read/fs.write 审计）；devnote 0050；基线 346 pass / 12,144,640 B |
 | 2026-12-18 | M10 第一版：wazero wasm 运行时（stdin/stdout NDJSON）、sdk wasip1 Serve、app wasm 分派、build --target=wasm（wasip1 + \x00asm 校验）；devnote 0049；基线 346 pass / 12,140,544 B |
 | 2026-12-18 | Apache-2.0 LICENSE / NOTICE、DCO 1.1 CONTRIBUTING、THIRD_PARTY_NOTICES、LICENSES；wazero v1.12.0 + x/sys v0.44.0 依赖已入 go.mod/go.sum（运行时实现待做）；devnote 0048；基线 345 pass / 9,453,056 B |

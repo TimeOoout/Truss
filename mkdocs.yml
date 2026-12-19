@@ -36,6 +36,13 @@ theme:
   icon:
     repo: fontawesome/brands/github
 
+extra:
+  og_image: assets/images/og-image.png
+  og_image_width: 1200
+  og_image_height: 630
+  og_image_alt: Truss — 项目治理与多插件协作运行时
+  og_locale: zh_CN
+
 plugins:
   - material/search
   - awesome-pages

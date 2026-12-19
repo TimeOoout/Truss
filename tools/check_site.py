@@ -7,6 +7,8 @@ Checks performed:
   and its footer links to the repository and the author's email;
 * both archive landing pages list local (not GitHub) pages for every entry;
 * the Docs tab includes every Markdown document and asset from docs/;
+* every page carries Open Graph / Twitter metadata and the local 1200×630
+  sharing image, with no external Google Fonts dependency;
 * local links and images inside the built HTML resolve to files in the site;
 * runtime/local-only trees (.debug, runs, .truss, …) never reach the artifact.
 
@@ -17,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import struct
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -65,6 +68,7 @@ class PageScan(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.links: list[tuple[str, str, str]] = []
         self.ids: set[str] = set()
+        self.meta: dict[str, str] = {}
         self.entries: list[tuple[str, str, str]] = []
         self.doc_cards: list[str] = []
         self._entry_stack: list[tuple[str, list[str]]] = []
@@ -75,6 +79,10 @@ class PageScan(HTMLParser):
             self.ids.add(values["id"])
         if tag == "a" and values.get("name"):
             self.ids.add(values["name"])
+        if tag == "meta":
+            meta_key = values.get("property") or values.get("name")
+            if meta_key and values.get("content"):
+                self.meta[meta_key] = values["content"]
         for key in ("href", "src"):
             if values.get(key):
                 self.links.append((tag, key, values[key]))
@@ -122,6 +130,13 @@ def target_for_path(site: Path, html_file: Path, raw_path: str) -> Path | None:
     if candidate.is_dir():
         candidate = candidate / "index.html"
     return candidate
+
+
+def png_dimensions(path: Path) -> tuple[int, int] | None:
+    data = path.read_bytes()[:24]
+    if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    return struct.unpack(">II", data[16:24])
 
 
 def check_site(site_dir: Path) -> tuple[list[str], dict[str, int]]:
@@ -175,6 +190,47 @@ def check_site(site_dir: Path) -> tuple[list[str], dict[str, int]]:
             errors.append(f"runtime/local path leaked into site: {path.relative_to(site_dir)}")
     for path in site_dir.rglob("*.md"):
         errors.append(f"raw Markdown leaked into site artifact: {path.relative_to(site_dir)}")
+
+    # 2b. Sharing metadata, local-only fonts and the OG image.
+    required_meta = (
+        "description",
+        "og:title",
+        "og:description",
+        "og:url",
+        "og:image",
+        "twitter:card",
+    )
+    site_url = SITE_URL_MATCH.group(1).strip().strip("\"'") if SITE_URL_MATCH else ""
+    expected_og_image = site_url.rstrip("/") + "/assets/images/og-image.png"
+    pages_with_seo = 0
+    for html_file, parser in pages.items():
+        missing = [key for key in required_meta if not parser.meta.get(key)]
+        if missing:
+            errors.append(
+                f"{html_file.relative_to(site_dir)} is missing SEO meta: {', '.join(missing)}"
+            )
+            continue
+        pages_with_seo += 1
+        if parser.meta["og:image"] != expected_og_image:
+            errors.append(
+                f"{html_file.relative_to(site_dir)} has unexpected og:image: {parser.meta['og:image']}"
+            )
+        if parser.meta.get("twitter:card") != "summary_large_image":
+            errors.append(
+                f"{html_file.relative_to(site_dir)} twitter:card should be summary_large_image"
+            )
+    for asset in site_dir.rglob("*"):
+        if asset.suffix in {".html", ".css", ".js"}:
+            content = asset.read_text(encoding="utf-8", errors="ignore")
+            if "fonts.googleapis.com" in content or "fonts.gstatic.com" in content:
+                errors.append(
+                    f"external Google Fonts reference leaked into site: {asset.relative_to(site_dir)}"
+                )
+    og_image = site_dir / "assets" / "images" / "og-image.png"
+    if not og_image.is_file():
+        errors.append("og:image file is missing: assets/images/og-image.png")
+    elif png_dimensions(og_image) != (1200, 630):
+        errors.append(f"og-image.png is not 1200x630: {png_dimensions(og_image)}")
 
     # 3. Home page content and required bottom links.
     home_html = (site_dir / "index.html").read_text(encoding="utf-8")
@@ -372,6 +428,7 @@ def check_site(site_dir: Path) -> tuple[list[str], dict[str, int]]:
     stats = {
         "source_documents": len(sources),
         "rendered_html_pages": len(all_html),
+        "pages_with_seo_meta": pages_with_seo,
         "local_links_checked": checked_links,
         "devnote_entries": devnote_count,
         "review_rounds": len(review_refs),

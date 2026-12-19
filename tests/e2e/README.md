@@ -19,3 +19,5 @@
 - 某些脚本会读取 `TRUSS_TOOLCHAIN_DIR`；默认 toolchain 用项目 `.truss/.toolchain`。
 
 脚本是手工 E2E 冒烟，不随 `go test ./...` 自动运行；执行 `python tests/e2e/e2e_wasm_smoke.py` 等。
+
+- e2e_python_call_bus.py：两个 Python 插件（e2e-py-target 被调 + e2e-py-call 调用）通过真实宿主验证 sdk.call 与 bus.publish/subscribe（需 Python，端口 17923）。

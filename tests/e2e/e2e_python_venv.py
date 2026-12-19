@@ -13,7 +13,7 @@ import zipfile
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TRUSS = os.environ.get("TRUSS_TEST_BIN") or str(ROOT / "bin" / "truss.exe")
 GO = os.environ.get("TRUSS_TEST_GO") or shutil.which("go") or str(ROOT / ".goSDK" / "go1.27.5" / "bin" / "go.exe")
-BASE = ROOT / ".cache" / "e2e-py-venv-run6"
+BASE = ROOT / ".cache" / "e2e-py-venv-run7"
 if BASE.exists():
     shutil.rmtree(BASE)
 BASE.mkdir(parents=True)

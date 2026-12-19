@@ -411,6 +411,34 @@ def devnote_metadata(raw: str, source: str) -> dict:
     }
 
 
+def parse_devnote_index(raw: str) -> dict[str, dict]:
+    """Parse the curated index table in ``.devnote/README.md`` keyed by ref.
+
+    The README is the hand-maintained index for the devnote directory. Its
+    title, date, status and milestone columns are authoritative for the
+    archive listing; individual notes remain the source for page content and
+    the detailed implementation status (``status_detail``).
+    """
+    rows: dict[str, dict] = {}
+    for line in raw.splitlines():
+        if not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) != 5:
+            continue
+        link = re.search(r"\[(\d{4})\]\(([^)]+)\)", cells[1])
+        if not link:
+            continue
+        rows[link.group(1)] = {
+            "file": link.group(2),
+            "date": plain_text(cells[0]),
+            "title": plain_text(cells[2]),
+            "status": plain_text(cells[3]),
+            "milestone": plain_text(cells[4]),
+        }
+    return rows
+
+
 def parse_roadmap() -> dict:
     raw = (ROOT / ROADMAP).read_text(encoding="utf-8")
     version_match = re.search(
@@ -656,6 +684,13 @@ def collect_archive_data(
     tracked: set[str], mapping: dict[str, str]
 ) -> tuple[list[dict], list[dict]]:
     """Return (devnotes_desc, reviews_desc) with URLs local to the site."""
+    devnote_index: dict[str, dict] = {}
+    devnote_readme = ".devnote/README.md"
+    if devnote_readme in tracked:
+        devnote_index = parse_devnote_index(
+            (ROOT / devnote_readme).read_text(encoding="utf-8")
+        )
+
     devnotes: list[dict] = []
     for source in sorted(tracked):
         if not source.startswith(".devnote/"):
@@ -665,9 +700,26 @@ def collect_archive_data(
             continue
         raw = (ROOT / source).read_text(encoding="utf-8")
         item = devnote_metadata(raw, source)
+        item["status_detail"] = item["status"]
+        indexed = devnote_index.get(item["ref"])
+        if indexed is not None:
+            if indexed["title"]:
+                item["title"] = indexed["title"]
+            if indexed["date"]:
+                item["date"] = indexed["date"]
+            if indexed["status"]:
+                item["status"] = indexed["status"]
+            item["milestone"] = (
+                "" if indexed["milestone"] in ("", "—", "-") else indexed["milestone"]
+            )
+        else:
+            item["milestone"] = ""
         item["url"] = public_url(mapping[source])
         devnotes.append(item)
-    devnotes.sort(key=lambda item: item["ref"], reverse=True)
+    # Newest date first; ref breaks ties. This mirrors the README table in
+    # reverse chronological order (the README lists 0020 before 0019 because
+    # their dates differ, so sorting by ref alone would be wrong).
+    devnotes.sort(key=lambda item: (item["date"], item["ref"]), reverse=True)
 
     reviews: list[dict] = []
     review_dirs = sorted(

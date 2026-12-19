@@ -26,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_site import (  # noqa: E402
     ROOT,
     generated_path,
+    parse_devnote_index,
     parse_roadmap,
     public_url,
     published_sources,
@@ -240,6 +241,9 @@ def check_site(site_dir: Path) -> tuple[list[str], dict[str, int]]:
             and f".codereview/{path.split('/')[1]}/README.md" in tracked
         }
     )
+    devnote_index = parse_devnote_index(
+        (ROOT / ".devnote" / "README.md").read_text(encoding="utf-8")
+    )
     for kind, expected in (("devnotes", devnote_count), ("codereview", len(review_refs))):
         landing = site_dir / kind / "index.html"
         parser = pages.get(landing.resolve())
@@ -265,6 +269,35 @@ def check_site(site_dir: Path) -> tuple[list[str], dict[str, int]]:
             for ref in ("0001", "0072"):
                 if ref not in found:
                     errors.append(f"devnote archive is missing {ref}")
+            if devnote_index:
+                by_ref = {text.split(" ", 1)[0]: text for _, text, _ in parser.entries}
+                for ref, row in devnote_index.items():
+                    text = by_ref.get(ref)
+                    if text is None:
+                        errors.append(f"devnote index row is not linked: {ref}")
+                        continue
+                    if row["title"] not in text:
+                        errors.append(f"devnote archive title differs from README: {ref}")
+                    if row["status"] not in text:
+                        errors.append(f"devnote archive status differs from README: {ref}")
+                    milestone = row["milestone"]
+                    if milestone not in ("", "—", "-") and milestone not in text:
+                        errors.append(
+                            f"devnote archive milestone differs from README: {ref}"
+                        )
+                expected_order = [
+                    ref
+                    for ref, _row in sorted(
+                        devnote_index.items(),
+                        key=lambda pair: (pair[1]["date"], pair[0]),
+                        reverse=True,
+                    )
+                ]
+                actual_order = [text.split(" ", 1)[0] for _, text, _ in parser.entries]
+                if actual_order != expected_order:
+                    errors.append(
+                        "devnote archive is not ordered newest-first by README date"
+                    )
 
     # 5. Docs tab: all Markdown documents from docs/ plus graph asset are live.
     docs_pages = sorted(

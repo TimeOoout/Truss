@@ -56,7 +56,9 @@
                 <span class="truss-entry__title">{{ item.title }}</span>
                 <span class="truss-entry__summary">{{ item.summary }}</span>
                 {% if is_notes %}
-                  {% if item.status %}<span class="truss-entry__facts">{{ item.status }}</span>{% endif %}
+                  {% if item.status or item.milestone %}
+                  <span class="truss-entry__facts"{% if item.status_detail and item.status_detail != item.status %} title="{{ item.status_detail }}"{% endif %}>{{ item.status }}{% if item.milestone %} · {{ item.milestone }}{% endif %}</span>
+                  {% endif %}
                 {% else %}
                   <span class="truss-entry__facts">{{ item.files }} 个文件{% if item.results %} · {{ item.results }} 份 RESULT{% endif %}{% if item.acceptances %} · {{ item.acceptances }} 份验收记录{% endif %}</span>
                 {% endif %}

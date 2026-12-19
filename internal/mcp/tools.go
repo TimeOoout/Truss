@@ -298,11 +298,14 @@ func roundStartTool(raw json.RawMessage) (any, error) {
 
 func roundFinishTool(raw json.RawMessage) (any, error) {
 	var args struct {
-		Round   string `json:"round"`
-		Outcome string `json:"outcome"`
-		Summary string `json:"summary"`
-		Fencing uint64 `json:"fencing"`
-		Dir     string `json:"dir"`
+		Round         string   `json:"round"`
+		Outcome       string   `json:"outcome"`
+		Summary       string   `json:"summary"`
+		Fencing       uint64   `json:"fencing"`
+		Artifacts     []string `json:"artifacts"`
+		Next          string   `json:"next"`
+		OpenQuestions []string `json:"openQuestions"`
+		Dir           string   `json:"dir"`
 	}
 	if err := decodeStrict(raw, &args); err != nil {
 		return nil, fmt.Errorf("参数不合法: %w", err)
@@ -310,7 +313,7 @@ func roundFinishTool(raw json.RawMessage) (any, error) {
 	if strings.TrimSpace(args.Dir) == "" {
 		args.Dir = "."
 	}
-	return round.FinishFenced(args.Dir, args.Round, args.Outcome, args.Summary, args.Fencing)
+	return round.FinishWithHandoff(args.Dir, args.Round, args.Outcome, args.Summary, args.Fencing, round.Handoff{Artifacts: args.Artifacts, Next: args.Next, OpenQuestions: args.OpenQuestions})
 }
 
 func twcContextTool(raw json.RawMessage) (any, error) {

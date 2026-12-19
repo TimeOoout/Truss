@@ -30,3 +30,7 @@
 ## twc context / MCP
 - 新增只读 ound.ContextPack：	russ twc context -node <id> [-dir] 和 MCP 	wc_context，返回裁剪后的 brief/acceptance/upstream/nodeSpec，不创建 round；MCP tools/list 现为 8 个。
 
+
+## 结构化 handoff
+- Round.Handoff：artifacts/next/openQuestions；CLI -artifact / -next / -open-question（后两者可重复），MCP ound_finish 支持同名字段；随 round 写入 state.last。
+

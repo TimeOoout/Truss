@@ -58,11 +58,15 @@ func runTWCRound(args []string) int {
 		outcome := fs.String("outcome", "ok", "ok 或 failed")
 		summary := fs.String("summary", "", "本轮交接摘要")
 		fencing := fs.Uint64("fencing", 0, "start 返回的 fencingToken")
+		next := fs.String("next", "", "下一节点/下一步建议")
+		var artifacts, questions []string
+		fs.Func("artifact", "产物路径（可重复）", func(v string) error { artifacts = append(artifacts, v); return nil })
+		fs.Func("open-question", "未决问题（可重复）", func(v string) error { questions = append(questions, v); return nil })
 		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
 		}
-		res, err := round.FinishFenced(dir, *id, *outcome, *summary, *fencing)
+		res, err := round.FinishWithHandoff(dir, *id, *outcome, *summary, *fencing, round.Handoff{Artifacts: artifacts, Next: *next, OpenQuestions: questions})
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "truss twc round finish:", err)
 			return 1

@@ -18,6 +18,12 @@ import (
 	"github.com/TimeOoout/truss/twc/project"
 )
 
+type Handoff struct {
+	Artifacts     []string `json:"artifacts,omitempty"`
+	Next          string   `json:"next,omitempty"`
+	OpenQuestions []string `json:"openQuestions,omitempty"`
+}
+
 type Round struct {
 	ID              string     `json:"id"`
 	Node            string     `json:"node"`
@@ -31,6 +37,7 @@ type Round struct {
 	CheckViolations int        `json:"checkViolations,omitempty"`
 	FencingToken    uint64     `json:"fencingToken"`
 	LeaseExpiresAt  time.Time  `json:"leaseExpiresAt"`
+	Handoff         *Handoff   `json:"handoff,omitempty"`
 }
 
 type State struct {
@@ -223,6 +230,11 @@ func Finish(dir, roundID, outcome, summary string) (FinishResult, error) {
 
 // FinishFenced 结束当前 round：校验 round id、stateVersion 未变、lease 未过期、fencingToken 匹配。
 func FinishFenced(dir, roundID, outcome, summary string, fencing uint64) (FinishResult, error) {
+	return FinishWithHandoff(dir, roundID, outcome, summary, fencing, Handoff{})
+}
+
+// FinishWithHandoff 是带结构化 handoff 的 finish：Artifacts/Next/OpenQuestions 随 round 保存。
+func FinishWithHandoff(dir, roundID, outcome, summary string, fencing uint64, handoff Handoff) (FinishResult, error) {
 	root, err := projectRoot(dir)
 	if err != nil {
 		return FinishResult{}, err
@@ -264,6 +276,10 @@ func FinishFenced(dir, roundID, outcome, summary string, fencing uint64) (Finish
 	done.Status = "finished"
 	done.Outcome = outcome
 	done.Summary = summary
+	if len(handoff.Artifacts) > 0 || handoff.Next != "" || len(handoff.OpenQuestions) > 0 {
+		h := handoff
+		done.Handoff = &h
+	}
 	done.FinishedAt = &now
 	st.Round = nil
 	st.Last = &done

@@ -72,7 +72,7 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 | `internal/pluginconfig` | 合并插件有效配置：插件默认 < 工作区 pluginDefaults < 项目 `plugins.<id>.config` | manifest, twc/project, twc/workspace |
 | `twc/workflow` | WorkflowDAG 执行引擎：拓扑顺序、`${node.output}` 绑定、builtin 钩子、运行目录 | twc/project, twc/workspace |
 | `twc/planner` | TWC 规划层契约：TwcPlan 请求/响应类型与 Planner 接口（实现是 SDK 插件） | 标准库 |
-| `twc/round` | M30 检查点协议第一片：项目级 stateVersion + round start/finish（.truss/rounds.json，原子写/冲突拒绝） | twc/project |
+| `twc/round` | M30 检查点协议：项目级 stateVersion + round start/finish + lease/fencing/context/handoff（.truss/rounds.json，原子写/文件锁/冲突拒绝） | twc/project |
 | `internal/mcp` | MCP 治理面（stdio JSON-RPC 2.0）：project_check / check / repair dry-run / status / logs / round_start / round_finish | gate, manifest, registry, repair, twc/project, twc/round |
 | `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、工作区、插件配置、项目工作流入口、TWC planner 适配、事件总线 | bus, capability, httpapi, logging, manifest, pluginconfig, registry, runtime, scheduler, toolchain, twc/planner, twc/project, twc/workflow, twc/workspace |
 | `sdk`（公开） | 插件作者 API：`Plugin` / `Tool` / `ReadFile` / `WriteFile` / `Call` / `Config` / `Startup` | 标准库 |

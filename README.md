@@ -5,7 +5,7 @@
 [![Version](https://img.shields.io/badge/version-v2.2.1--beta-orange?style=flat)](ROADMAP.md)
 [![Go](https://img.shields.io/badge/go-1.27%2B-00ADD8?style=flat)](go.mod)
 
-> 对应版本：v2.2.1-beta（最后核对 2026-12-19）
+> 对应版本：v2.3.0-alpha（最后核对 2026-12-19）
 >
 > 进度、里程碑、验收基线的唯一事实来源是 [ROADMAP.md](ROADMAP.md)；本 README 只做入口。
 
@@ -122,7 +122,7 @@ twc/project/           TWC 内核：项目规格 / WorkflowDAG 契约 + project 
 twc/workspace/         TWC 内核：WorkspaceSpec + workspace check + 默认工作区 / runs
 twc/workflow/          TWC 内核：WorkflowDAG 执行引擎
 twc/planner/           TWC 规划层契约：TwcPlan 请求/响应与 Planner 接口
-twc/round/             M30 第一片：项目级 stateVersion + round start/finish 检查点（.truss/rounds.json）
+twc/round/             M30：项目级 stateVersion + round start/finish + lease/fencing/context/handoff（.truss/rounds.json）
 sdk/                   Go SDK（exec/wasm）与 sdk/python/truss_sdk.py
 templates/             内嵌演示模板（demo-web）与模板源码
 tests/e2e/             手工端到端冒烟脚本
@@ -198,9 +198,9 @@ Signed-off-by: Your Real Name <you@example.com>
 
 ## 版本与路线图
 
-当前 **v2.2.1-beta**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
+当前 **v2.3.0-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
 验收通过后的新周期按 MINOR+1 开始；详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
-v2 尚未发布 `v2.0.0`；M10/M11 仍有收尾项，M30 多会话检查点协议进行中（round/stateVersion/lease/fencing/context/handoff 已落地）。
+v2 尚未发布 `v2.0.0`；M10/M11 仍有收尾项，M30 多会话检查点协议已完成（round/stateVersion/lease/fencing/context/handoff 已落地）。
 
 ## 许可与社区
 

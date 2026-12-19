@@ -26,6 +26,9 @@ jobs:
         run: test -z "$(gofmt -l cmd internal twc sdk)"
       - run: go vet ./...
       - run: go test ./...
+      - name: go test -race (Linux core)
+        if: runner.os == 'Linux'
+        run: go test -race ./internal/capability ./internal/bus ./internal/scheduler ./internal/app
       - name: project check
         run: go run ./cmd/truss project check .
       - name: workspace check

@@ -173,6 +173,8 @@ Signed-off-by: Your Real Name <you@example.com>
 
 ## 安全与信任模型
 
+> 安全边界提示：exec/Python 插件继承宿主环境变量（仅过滤 4 个 TRUSS_* 敏感键），python.dependencies 的 pip 构建钩子会以宿主当前用户权限执行；不要运行不可信插件/manifest，详见 docs/sdk-capabilities.md。
+
 - HTTP 服务只应绑定 `127.0.0.1`；内置 `LocalHostOnly` 校验 `Host` 仅允许 `127.0.0.1` / `localhost` / `[::1]`
   （DNS rebinding 加固）；不要把端口暴露到局域网或公网。
 - `admin.token` 是**本机全权凭证**：持有它可以调用 install / build / project run / twc plan apply 等管理端点，

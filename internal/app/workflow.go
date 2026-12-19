@@ -349,7 +349,7 @@ func latestCRDir(root string) (string, string, error) {
 	return base, best, nil
 }
 
-// runCRRecord 是 M25 的 CR 节点：不调用 LLM，只要求最新一轮 CR 归档有 README.md（review 已由独立会话完成）。
+// runCRRecord 是 M25 的 CR 记录门禁（不是质量门禁）：不调用 LLM，只要求最新一轮 CR 归档有 README.md（review 已由独立会话完成）。
 func runCRRecord(ctx context.Context, env workflow.Env) (json.RawMessage, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -366,7 +366,7 @@ func runCRRecord(ctx context.Context, env workflow.Env) (json.RawMessage, error)
 	return json.Marshal(map[string]any{"crDir": filepath.Join(".codereview", id), "readme": readme, "bytes": len(raw)})
 }
 
-// runCRFixRecord 是 M25 的 CR-fix 节点：要求最新一轮有 RESULT.md（修复/验收记录），实际修复由单写入者会话完成。
+// runCRFixRecord 是 M25 的 CR-fix 记录门禁（不是质量门禁）：要求最新一轮有 RESULT.md（修复/验收记录），实际修复由单写入者会话完成。
 func runCRFixRecord(ctx context.Context, env workflow.Env) (json.RawMessage, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err

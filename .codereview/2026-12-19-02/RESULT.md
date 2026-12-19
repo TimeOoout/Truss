@@ -85,3 +85,11 @@
 - CR-188：新增 round.Renew +  	russ twc round renew -round <id> -fencing <token>，lease 未过期时续租 1 小时。
 - CR-194：/v1/build 粘贴源码目录改为 <data>/src/<publisher>/<name>/，避免不同 publisher 同名覆盖。
 
+
+## 第八批（CR-169/183/187文档/195/196）
+- CR-169：端口顺延从 20 个降为最多 2 个。
+- CR-183：cr/cr-fix builtin 注释明确为记录门禁而非质量门禁（仍非语义审核）。
+- CR-187：README 安全边界补 exec/Python 继承 env 与 pip 构建钩子风险提示（文档级，未缩窄继承）。
+- CR-195：删除过期 docs/review-status.md 与 docs/release-notes-v1.0.9-rc.4.md；README badge 已在归档时更新。
+- CR-196：CI Linux 核心包增加 go test -race（capability/bus/scheduler/app）。
+

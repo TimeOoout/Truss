@@ -1,7 +1,7 @@
 // 本文件（listen.go）：单实例锁与端口回退监听。
 //
 // 技术路线：数据目录下 .lock 记 PID（O_EXCL 创建）；启动时若 PID 已死则清锁。
-// 端口被占用时顺延最多 20 个端口，保证本机能起来。
+// 端口被占用时顺延最多 2 个端口，保证本机能起来。
 //
 // truss: v1.0.9-rc.3
 
@@ -64,7 +64,7 @@ func lockDataDir(dir string) (func(), error) {
 	return func() { _ = os.Remove(path) }, nil
 }
 
-// listenWithFallback 监听 addr；端口被占用时在同一主机上顺延最多 20 个端口。
+// listenWithFallback 监听 addr；端口被占用时在同一主机上顺延最多 2 个端口。
 //
 // 只顺延端口，不改主机：把 127.0.0.1 换成 0.0.0.0 属于安全降级，绝不能自动做。
 func listenWithFallback(addr string) (net.Listener, string, error) {
@@ -82,11 +82,11 @@ func listenWithFallback(addr string) (net.Listener, string, error) {
 		return nil, "", fmt.Errorf("listen %s: %w", addr, err)
 	}
 
-	for i := 1; i <= 20; i++ {
+	for i := 1; i <= 2; i++ {
 		cand := net.JoinHostPort(host, strconv.Itoa(port+i))
 		if l, e := net.Listen("tcp", cand); e == nil {
 			return l, cand, nil
 		}
 	}
-	return nil, "", fmt.Errorf("listen %s: %w（已尝试顺延 20 个端口）", addr, err)
+	return nil, "", fmt.Errorf("listen %s: %w（已尝试顺延 2 个端口）", addr, err)
 }

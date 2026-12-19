@@ -382,3 +382,44 @@ func ContextPack(dir, node string) (Context, error) {
 	}
 	return Context{Node: node, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec}, nil
 }
+
+// Renew 续租当前 round：round id 与 fencingToken 必须匹配，lease 未过期；成功后延长 1 小时。
+func Renew(dir, roundID string, fencing uint64) (FinishResult, error) {
+	if strings.TrimSpace(roundID) == "" {
+		return FinishResult{}, fmt.Errorf("round renew 需要 --round")
+	}
+	if fencing == 0 {
+		return FinishResult{}, fmt.Errorf("round renew 需要 --fencing")
+	}
+	root, err := projectRoot(dir)
+	if err != nil {
+		return FinishResult{}, err
+	}
+	unlock, lerr := acquireRoundLock(root)
+	if lerr != nil {
+		return FinishResult{}, lerr
+	}
+	defer unlock()
+	st, err := load(root)
+	if err != nil {
+		return FinishResult{}, err
+	}
+	if st.Round == nil || st.Round.Status != "started" {
+		return FinishResult{}, fmt.Errorf("没有进行中的 round")
+	}
+	if st.Round.ID != strings.TrimSpace(roundID) {
+		return FinishResult{}, fmt.Errorf("round id 不匹配: 当前 %s", st.Round.ID)
+	}
+	if st.Round.FencingToken != fencing {
+		return FinishResult{}, fmt.Errorf("fencingToken 不匹配")
+	}
+	now := time.Now().UTC()
+	if now.After(st.Round.LeaseExpiresAt) {
+		return FinishResult{}, fmt.Errorf("round lease 已过期，无法续租")
+	}
+	st.Round.LeaseExpiresAt = now.Add(time.Hour)
+	if err := save(root, st); err != nil {
+		return FinishResult{}, err
+	}
+	return FinishResult{State: st, Round: *st.Round}, nil
+}

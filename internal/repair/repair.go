@@ -133,7 +133,7 @@ func repairWith(ms []*manifest.Manifest, cfg Config, forbidden map[string]bool) 
 
 			for _, p := range pair {
 				if err := applyOp(cur, p); err != nil {
-					break
+					return Result{}, fmt.Errorf("repair: 前瞻成对操作失败: %w", err)
 				}
 				total += p.Cost
 				ops = append(ops, p)

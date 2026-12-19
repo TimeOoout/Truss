@@ -14,7 +14,7 @@ import (
 
 func runTWCRound(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "用法: truss twc round start -node <节点> [-dir 项目目录]\n      truss twc round finish -round <id> [-outcome ok|failed] [-summary 文本] [-dir 项目目录]")
+		fmt.Fprintln(os.Stderr, "用法: truss twc round start -node <节点> [-dir 项目目录]\n      truss twc round renew -round <id> -fencing <token> [-dir 项目目录]\n      truss twc round finish -round <id> [-outcome ok|failed] [-summary 文本] [-dir 项目目录]")
 		return 2
 	}
 	dir := "."
@@ -46,6 +46,23 @@ func runTWCRound(args []string) int {
 		res, err := round.Start(dir, *node)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "truss twc round start:", err)
+			return 1
+		}
+		raw, _ := json.MarshalIndent(res, "", "  ")
+		fmt.Println(string(raw))
+		return 0
+	case "renew":
+		fs := flag.NewFlagSet("truss twc round renew", flag.ContinueOnError)
+		fs.SetOutput(os.Stderr)
+		id := fs.String("round", "", "当前 round id")
+		fencing := fs.Uint64("fencing", 0, "start 返回的 fencingToken")
+		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
+		if err := fs.Parse(args[1:]); err != nil {
+			return 2
+		}
+		res, err := round.Renew(dir, *id, *fencing)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "truss twc round renew:", err)
 			return 1
 		}
 		raw, _ := json.MarshalIndent(res, "", "  ")

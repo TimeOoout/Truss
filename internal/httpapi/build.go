@@ -87,8 +87,8 @@ func handleBuild(store PluginStore, token string, insecure bool, dataDir string)
 				return
 			}
 			name, publisher = n, p
-			// 源码留在 <data>/src/<插件名>/：体积小、可复查，不随构建清理。
-			srcDir = filepath.Join(dataDir, "src", name)
+			// 源码留在 <data>/src/<publisher>/<name>/：按 publisher 隔离，避免同名插件互相覆盖。
+			srcDir = filepath.Join(dataDir, "src", filepath.FromSlash(publisher), name)
 			if err := os.RemoveAll(srcDir); err != nil {
 				writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "清理旧源码失败: " + err.Error()})
 				return

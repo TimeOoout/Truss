@@ -79,3 +79,9 @@
 - CR-164：/v1/repair 的 budget=0 不再无限，封顶 2000（防 CPU 指数级修复）。
 - CR-173：删除无调用方的 stack.start 死代码（常量时间比较已在 CR-189 修）。
 
+
+## 第七批（CR-171/188/194）
+- CR-171：repair 前瞻成对操作 applyOp 失败时直接返回错误并回滚，不再 break 留半套。
+- CR-188：新增 round.Renew +  	russ twc round renew -round <id> -fencing <token>，lease 未过期时续租 1 小时。
+- CR-194：/v1/build 粘贴源码目录改为 <data>/src/<publisher>/<name>/，避免不同 publisher 同名覆盖。
+

@@ -118,7 +118,8 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 	if scanErr != nil {
 		caps = nil // 扫描失败保持"未扫描"，Gate 会标 unverified
 	}
-	manifestJSON, archive, err := AssembleWith(metaRaw, data, opts.Target, toolchain, caps)
+	refs, _ := ScanPluginRefs(opts.Dir)
+	manifestJSON, archive, err := AssembleWithFilesRefs(metaRaw, data, opts.Target, toolchain, caps, refs, nil)
 	if err != nil {
 		return Result{}, err
 	}

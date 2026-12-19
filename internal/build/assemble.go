@@ -80,6 +80,11 @@ func AssembleWith(metaRaw, artifact []byte, target, toolchain string, caps []str
 
 // AssembleWithFiles 与 AssembleWith 相同，并允许 Python 目标带入同目录的附加 .py 脚本（如 truss_sdk.py）。
 func AssembleWithFiles(metaRaw, artifact []byte, target, toolchain string, caps []string, extraFiles map[string][]byte) (manifestJSON, archive []byte, err error) {
+	return AssembleWithFilesRefs(metaRaw, artifact, target, toolchain, caps, nil, extraFiles)
+}
+
+// AssembleWithFilesRefs 增加构建期扫描到的 pluginRefs（observed.pluginRefs）。
+func AssembleWithFilesRefs(metaRaw, artifact []byte, target, toolchain string, caps, refs []string, extraFiles map[string][]byte) (manifestJSON, archive []byte, err error) {
 	var meta pluginMeta
 	dec := json.NewDecoder(bytes.NewReader(metaRaw))
 	// 拼错的键必须报错：静默忽略会让作者以为配置生效了（CR-068）。
@@ -117,6 +122,7 @@ func AssembleWithFiles(metaRaw, artifact []byte, target, toolchain string, caps 
 			Artifact:  manifest.Artifact{SHA256: hash, Size: int64(len(artifact))},
 			// 构建期扫描的结果：安装期补不回来（CR-067）。
 			CapabilitiesUsed: caps,
+			PluginRefs:       refs,
 		},
 	}
 

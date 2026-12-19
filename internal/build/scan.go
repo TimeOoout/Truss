@@ -61,7 +61,7 @@ func ScanCapabilities(dir string) ([]string, error) {
 		if !strings.HasSuffix(d.Name(), ".go") || strings.HasSuffix(d.Name(), "_test.go") {
 			return nil
 		}
-		return scanFile(path, found)
+		return scanFile(path, found, nil)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("build: 扫描源码失败: %w", err)
@@ -76,7 +76,7 @@ func ScanCapabilities(dir string) ([]string, error) {
 }
 
 // scanFile 扫一个 .go 文件里对 SDK 能力的调用。
-func scanFile(path string, found map[string]bool) error {
+func scanFile(path string, found map[string]bool, refs map[string]bool) error {
 	fset := token.NewFileSet()
 	file, err := parser.ParseFile(fset, path, nil, parser.SkipObjectResolution)
 	if err != nil {
@@ -99,6 +99,14 @@ func scanFile(path string, found map[string]bool) error {
 		if cap, ok := capabilityFns[sel.Sel.Name]; ok {
 			found[cap] = true
 		}
+		// sdk.Call("target", ...) 的静态字符串字面量记入 pluginRefs（G-004/G-005 证据）。
+		if sel.Sel.Name == "Call" && refs != nil && len(call.Args) > 0 {
+			if lit, ok := call.Args[0].(*ast.BasicLit); ok && lit.Kind == token.STRING {
+				if v, uerr := strconv.Unquote(lit.Value); uerr == nil && v != "" {
+					refs[v] = true
+				}
+			}
+		}
 		return true
 	})
 	return nil
@@ -117,4 +125,33 @@ func sdkAlias(f *ast.File) string {
 		return "sdk"
 	}
 	return "sdk"
+}
+
+// ScanPluginRefs 扫描 sdk.Call 的静态字符串目标，产出 observed.pluginRefs。
+func ScanPluginRefs(dir string) ([]string, error) {
+	found := map[string]bool{}
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, werr error) error {
+		if werr != nil {
+			return werr
+		}
+		if d.IsDir() {
+			if path != dir && strings.HasPrefix(d.Name(), ".") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(d.Name(), ".go") || strings.HasSuffix(d.Name(), "_test.go") {
+			return nil
+		}
+		return scanFile(path, map[string]bool{}, found)
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(found))
+	for r := range found {
+		out = append(out, r)
+	}
+	sort.Strings(out)
+	return out, nil
 }

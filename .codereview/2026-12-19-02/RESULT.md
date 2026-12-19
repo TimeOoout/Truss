@@ -102,3 +102,7 @@
 ## 第十批（CR-172/193 部分）
 - installOne 写入中途失败时 defer 清理半装 pluginDir；Install 循环/ saveLocked 失败 rollback 本批新增记录（删除目录、移出 records）。升级时旧版本目录已删除的完全事务回滚仍未做（保留标注）。
 
+
+## 第十一批（CR-180 PluginRefs）
+- 新增 ScanPluginRefs 扫描 sdk.Call 的静态字符串目标；build exec/wasm 路径调用 AssembleWithFilesRefs 写入 observed.pluginRefs。非字面量/动态目标仍无法静态提取（保留 unverified 边界）。
+

@@ -18,7 +18,7 @@ func postRepair(t *testing.T, body string) (int, repairResponse) {
 	req.Header.Set("Content-Type", "application/json")
 
 	w := httptest.NewRecorder()
-	NewRouter("test").ServeHTTP(w, req)
+	NewRouter("test", WithInsecureNoAuth()).ServeHTTP(w, req)
 
 	var resp repairResponse
 	if w.Code == http.StatusOK {

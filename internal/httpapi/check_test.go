@@ -16,7 +16,7 @@ func postCheck(t *testing.T, body string) (int, checkResponse) {
 	req.Header.Set("Content-Type", "application/json")
 
 	w := httptest.NewRecorder()
-	NewRouter("test").ServeHTTP(w, req)
+	NewRouter("test", WithInsecureNoAuth()).ServeHTTP(w, req)
 
 	var resp checkResponse
 	if w.Code == http.StatusOK {

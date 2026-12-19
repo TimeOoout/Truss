@@ -65,3 +65,7 @@
 - CR-166：app.go/localhost.go/router.go 过期注释修正（registry/bus 已实现；演示页不注入 token；只有最外层 withLogging recover）。
 - CR-189：httpapi install 与 sdk serve 的令牌比较改 crypto/subtle.ConstantTimeCompare。
 
+
+## 第四批（CR-164 鉴权部分）
+- /v1/check 与 /v1/repair 改为 requireAdmin（Token/Insecure 校验）；测试 helper 显式 WithInsecureNoAuth；repair budget=0 的 CPU 工作量预算封顶仍未做。
+

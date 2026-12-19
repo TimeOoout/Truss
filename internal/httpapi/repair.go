@@ -54,6 +54,7 @@ type repairResponse struct {
 // 与 /v1/check 的分工：check 只判定，repair 判定 + 出修复方案。
 // 两者共用同一套 Gate 规则，所以「修复完能不能过校验」是自洽的。
 func handleRepair(w http.ResponseWriter, r *http.Request) {
+	// 默认预算封顶，避免 budget=0 的指数级修复把宿主 CPU 吃满。
 	body := http.MaxBytesReader(w, r.Body, maxBody)
 
 	dec := json.NewDecoder(body)

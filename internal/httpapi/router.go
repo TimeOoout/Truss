@@ -204,7 +204,7 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	// 安装前校验：把一批清单交给 TrussGate，拿回结构化诊断。
 	// 安装流程（ROADMAP M4）会复用同一套规则，保证「接口里查到的」与
 	// 「安装时真正执行的」是同一份逻辑。
-	mux.HandleFunc("POST /v1/check", handleCheck)
+	mux.HandleFunc("POST /v1/check", requireAdmin(handleCheck, deps.capability))
 
 	// 运行状态：安装成功不代表插件起来了（CR-071）。
 	mux.HandleFunc("GET /v1/plugins/status", handlePluginStatus(deps.status))
@@ -252,7 +252,7 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	mux.HandleFunc("POST /v1/bus/subscribe", handleBusSubscribe(deps.capability))
 
 	// 带预算的修复：在校验的基础上生成修复计划并返回修好的清单。
-	mux.HandleFunc("POST /v1/repair", handleRepair)
+	mux.HandleFunc("POST /v1/repair", requireAdmin(handleRepair, deps.capability))
 
 	// panic 统一只由最外层 withLogging 处理（它既回 500 又写 crash 现场）；这里不再包 recover（CR-073）。
 	return mux
@@ -276,5 +276,16 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	if err := enc.Encode(v); err != nil {
 		// 此时响应头已经发出，无法再改状态码，只能记录日志。
 		slog.Error("httpapi: 编码响应失败", "err", err)
+	}
+}
+
+// requireAdmin 给 CPU 密集的 /v1/check /v1/repair 加管理员鉴权（本机任意进程不能白用修复器）。
+func requireAdmin(next http.HandlerFunc, deps CapabilityDeps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !authorized(r, deps.Token, deps.Insecure) {
+			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
+			return
+		}
+		next(w, r)
 	}
 }

@@ -45,6 +45,8 @@ type Archive struct {
 var ErrNotPinned = errors.New("toolchain: 该平台的工具链哈希未内置，拒绝下载")
 
 // Download 下载并校验一个压缩包到 dst。
+const maxToolchainDownload = 512 << 20 // 512 MiB：工具链下载上限，防恶意 Content-Length 造成稀疏文件/海量 goroutine
+
 func Download(ctx context.Context, a Archive, dst string, client *http.Client) error {
 	if a.SHA256 == "" {
 		return ErrNotPinned
@@ -113,7 +115,13 @@ func probe(ctx context.Context, client *http.Client, url string) (int64, bool, e
 	}
 	defer resp.Body.Close()
 
-	size, _ := strconv.ParseInt(resp.Header.Get("Content-Length"), 10, 64)
+	if resp.StatusCode != http.StatusOK {
+		return 0, false, fmt.Errorf("HEAD 状态码 %d", resp.StatusCode)
+	}
+	size, err := strconv.ParseInt(resp.Header.Get("Content-Length"), 10, 64)
+	if err != nil || size <= 0 || size > maxToolchainDownload {
+		return 0, false, fmt.Errorf("Content-Length 非法或超过上限 %d: %q", maxToolchainDownload, resp.Header.Get("Content-Length"))
+	}
 	return size, resp.Header.Get("Accept-Ranges") == "bytes", nil
 }
 

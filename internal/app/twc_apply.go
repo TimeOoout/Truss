@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/twc/planner"
 	"github.com/TimeOoout/truss/twc/project"
 )
@@ -163,6 +164,11 @@ func ensureNoSymlinkPath(root, target string) error {
 		}
 		if info.Mode()&os.ModeSymlink != 0 {
 			return fmt.Errorf("twc apply: 拒绝通过 symlink 写入: %s", cur)
+		}
+		if rp, rerr := capability.HasReparsePoint(cur); rerr != nil {
+			return fmt.Errorf("twc apply: 无法检查重解析点 %s: %w", cur, rerr)
+		} else if rp {
+			return fmt.Errorf("twc apply: 拒绝通过 junction/重解析点写入: %s", cur)
 		}
 		if i < len(parts)-1 {
 			if !info.IsDir() {

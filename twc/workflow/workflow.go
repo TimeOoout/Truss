@@ -110,9 +110,11 @@ func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, e
 		start := time.Now()
 		stepCtx := ctx
 		cancel := func() {}
-		if n.TimeoutSeconds > 0 {
-			stepCtx, cancel = context.WithTimeout(ctx, time.Duration(n.TimeoutSeconds)*time.Second)
-		}
+		timeout := time.Duration(n.TimeoutSeconds) * time.Second
+		if timeout <= 0 {
+			timeout = 10 * time.Minute
+		} // 默认上限，防节点无 timeout 永久占住请求
+		stepCtx, cancel = context.WithTimeout(ctx, timeout)
 
 		var out json.RawMessage
 		var stepErr error

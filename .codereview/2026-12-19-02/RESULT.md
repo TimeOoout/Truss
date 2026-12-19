@@ -52,3 +52,10 @@
 - `go test -count=1 ./...`（TRUSS_PYTHON 完整 Python）：376 pass（296 顶层 + 80 子测试，1 skip）
 - `go vet ./...` 通过；`gofmt` clean；构建 `12,372,480 B`
 - 修复批次 commit：`c65db46`（DCO 已签）
+
+## 第二批（CR-184/185/186/192）
+- CR-184：twc_apply 的 ensureNoSymlinkPath 补 capability.HasReparsePoint（Windows junction/重解析点）检查。
+- CR-185：toolchain probe 校验 HTTP 200 + Content-Length 1..512MiB，防稀疏文件/海量 chunk goroutine DoS。
+- CR-186：workflow 节点无 timeoutSeconds 时默认 10 分钟超时。
+- CR-192：runProject 项目插件未安装/版本不匹配时立即返回明确错误，不再留下空 ID。
+

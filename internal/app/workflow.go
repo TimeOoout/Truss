@@ -95,9 +95,11 @@ func (s *stack) runProject(ctx context.Context, dir string) (any, error) {
 				break
 			}
 		}
+		if found == "" {
+			return nil, fmt.Errorf("项目插件 %s@%s 未安装或版本不匹配", id, ref.Version)
+		}
 		ids[id] = found
 	}
-	// 未找到的插件保留空值；workflow 调用时会报明确错误。
 	wsRoot := ""
 	if s.workspaceShared != "" {
 		wsRoot = filepath.Dir(s.workspaceShared)

@@ -610,3 +610,6 @@ func (h *Host) List(plugin, path string) ([]os.DirEntry, error) {
 	}
 	return os.ReadDir(full)
 }
+
+// HasReparsePoint 导出给 twc_apply 等同类写入守卫复用（Windows junction 检查）。
+func HasReparsePoint(path string) (bool, error) { return hasReparsePoint(path) }

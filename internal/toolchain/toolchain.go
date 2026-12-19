@@ -79,13 +79,9 @@ func download(ctx context.Context, client *http.Client, url, dst, wantHash strin
 		return err
 	}
 
-	size, ranged, err := probe(ctx, client, url)
-	if err != nil {
-		return err
-	}
-
-	if size <= 0 || !ranged {
-		// 服务器不支持分段：退化为单流，仍然校验哈希。
+	size, ranged, perr := probe(ctx, client, url)
+	if perr != nil || size <= 0 || !ranged {
+		// HEAD 不支持/被拒（如 405）或不支持分段：退化单流，single 内部仍有 512 MiB 上限。
 		if err := single(ctx, client, url, tmp); err != nil {
 			return err
 		}
@@ -145,8 +141,14 @@ func single(ctx context.Context, client *http.Client, url, tmp string) error {
 		return err
 	}
 	defer f.Close()
-	_, err = io.Copy(f, resp.Body)
-	return err
+	n, err := io.Copy(f, io.LimitReader(resp.Body, maxToolchainDownload+1))
+	if err != nil {
+		return err
+	}
+	if n > maxToolchainDownload {
+		return fmt.Errorf("下载超过上限 %d 字节", maxToolchainDownload)
+	}
+	return nil
 }
 
 // chunked 分块并发下载，每块独立重试。

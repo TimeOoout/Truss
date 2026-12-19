@@ -35,3 +35,12 @@ CR-162/163/167/172/174/178/180/183/187/191/193/195/196 的 RESULT 边界见 `../
 - CR-201：capabilityFns 增加 OpenFile → fs.read（句柄读 API 纳入 AST 能力扫描）。
 - CR-202：空 .lock 只有 mtime 超过 5 秒才清理，避免删掉另一进程刚创建的锁文件。
 
+
+## P3 修复（CR-204/205/207/208/209 部分）
+- CR-204：probe 失败/不支持 Range 回退 single；single 用 LimitReader(max+1) 限制 512MiB。
+- CR-205：capability HTTP body 上限 128MiB（16MiB 写入 JSON 转义最坏 6×）。
+- CR-207：MCP logs tail 检查 offset 前一字节，若为换行不丢首行。
+- CR-208：demo 页文案改为所有 /v1/*（含只读 GET）需 token，去掉服务端注入注释。
+- CR-209：CI -race 追加 runtime/httpapi/twc round/twc workflow。
+- 仍留：CR-203 升级回滚未完成、CR-206 仅入口哈希/附加 .py 未校验。
+

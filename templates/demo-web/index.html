@@ -187,7 +187,7 @@
       <div id="detail" style="margin-top:12px"></div>
       <div class="hint" style="margin-top:10px">
         安装走 <code>POST /v1/plugins/install</code>，卸载走 <code>DELETE /v1/plugins/{id}</code>；
-        两处都需要 <code>X-Truss-Token</code>。
+        所有 <code>/v1/*</code>（含只读 GET）都需要 <code>X-Truss-Token</code>。
       </div>
     </div>
     <div class="card" style="margin-top:12px">
@@ -514,7 +514,7 @@ $("repair").onclick = async () => {
   }
 };
 
-// ── 插件管理：令牌优先用服务端注入的，其次用本标签页记住的 ──────────────────
+// ── 插件管理：令牌来自本标签页记住的 sessionStorage（服务端不注入） ──────────────
 const INJECTED_TOKEN = ""; // 服务端不再注入 token；管理员需在页面手动粘贴（仅存 sessionStorage）
 
 function token() {

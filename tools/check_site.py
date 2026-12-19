@@ -210,6 +210,20 @@ def check_site(site_dir: Path) -> tuple[list[str], dict[str, int]]:
     for component in ("Core", "TWC"):
         if component not in home_html:
             errors.append(f"home components section is missing {component}")
+    if ">Contents</h2>" not in home_html:
+        errors.append("home components heading should be 'Contents'")
+    blueprint_match = re.search(
+        r'<figure class="truss-blueprint".*?</figure>', home_html, re.DOTALL
+    )
+    if blueprint_match is None:
+        errors.append("home blueprint figure is missing")
+    else:
+        blueprint = blueprint_match.group(0)
+        if f"TRUSS / {roadmap['version'].upper()}" not in blueprint:
+            errors.append("home blueprint does not show the current ROADMAP version")
+        for corner in ("Schedule.", "Repair.", "Isolate."):
+            if corner not in blueprint:
+                errors.append(f"home blueprint is missing corner label {corner}")
 
     # 4. Archive landing pages: counts, all-local links, expected refs.
     devnote_count = sum(

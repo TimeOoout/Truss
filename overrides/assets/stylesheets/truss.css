@@ -611,6 +611,11 @@ body:has(.truss-archive) .md-main__inner > [data-md-component="content"] {
   vertical-align: 1px;
 }
 
+.truss-hero__eyebrow {
+  text-transform: none;
+  letter-spacing: .055em;
+}
+
 .truss-eyebrow__slash {
   color: var(--truss-line-strong);
   font-weight: 500;
@@ -1020,7 +1025,7 @@ body:has(.truss-archive) .md-main__inner > [data-md-component="content"] {
 }
 
 /* --------------------------------------------------------------------------
-   Home — Truss 包含的内容
+   Home — Contents
    -------------------------------------------------------------------------- */
 
 .truss-components {

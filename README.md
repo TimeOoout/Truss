@@ -1,15 +1,15 @@
 # Truss
 
-> 对应版本：v2.0.0-alpha（最后核对 2026-12-18）
+> 对应版本：v2.2.0-alpha（最后核对 2026-12-19）
 
 
 **Truss 是项目治理与架构维护的脚手架 + 多插件协作运行时。**
 它补四件事：用 TWC 把需求变成可校验规格，用 Gate/Repair 做确定性治理，用 Core 提供受控协作运行时，
 用 MCP/轮次协议让多会话开发可治理、可交接。
 
-当前处于 **v2 开发周期**（`2.0.0-alpha`）：v1（`1.0.9-rc.4` 收尾）已把"插件装得上、起得来、越界留痕"做稳；
+当前处于 **v2 开发周期**（`2.2.0-alpha`）：v1（`1.0.9-rc.4` 收尾）已把"插件装得上、起得来、越界留痕"做稳；
 v2 做治理脚手架（TWC L1）+ 多插件协作运行时（自描述目录/工作区/项目/workflow/调用/配置）。
-**v2 还在开发中**，当前已落地：TWC L1 的项目 / 工作区 schema 与 check、默认工作区与 `workspace:` 逻辑根、插件配置合并（M23）、WorkflowDAG 执行引擎与运行目录、**按需打开插件（启动依赖闭包）**；插件不再随启动自动运行，安装后在页面点「打开」或调用 `POST /v1/plugins/{id}/open`。
+**v2 还在开发中**，当前已落地：TWC L1 项目/工作区 schema 与 check、workspace/项目/run 逻辑根与 permissions、WorkflowDAG 执行引擎与运行目录、按需打开插件（启动依赖闭包）、插件配置合并（M23）、MCP 只读治理面、跨插件调用（plugin.call）、SDK 事件总线、TWC planner（HTTP/CLI/apply/激活检查）、exec / wasm / Python SDK 三种执行模式（含 Python toolchain 自动下载与每插件 venv）、dev-workflow 模板与 `truss project init` 可选模板接口。
 
 定位与边界见 [docs/positioning.md](docs/positioning.md)。
 
@@ -51,7 +51,7 @@ Core（工作区 / 调度 / 能力网关 / 运行时）
 
 它不是：代码生成器、通用 Agent 平台 / 会话编排者、聊天机器人。
 
-## 现在能做什么（v2.0.0-alpha）
+## 现在能做什么（v2.2.0-alpha）
 
 | 能力 | 入口 |
 |---|---|
@@ -79,7 +79,7 @@ v1 的校验规则分三层：25 条结构与缓存规则（看单个清单，`M
 
 **严重级别按依赖强度决定**：硬依赖缺失是 `error`，软依赖缺失 + `degrade` 是 `warning`，软依赖 + `ignore` 不报错；依赖成环无论软硬都是 `error`。
 
-v2 的工作区配置与部分运行时、插件配置、工作流引擎已落地；项目运行入口、跨插件调用、多会话协议（M20 剩余 / M21 剩余 / M22 / M30）仍在开发，**当前还没有完整的协作运行时**。
+v2 的工作区、项目工作流、插件配置、跨插件调用与事件总线、TWC planner、exec/wasm/Python SDK 与 dev-workflow 模板已落地；M10/M11 的收尾项（WASI 句柄式 FS/资源配额、Python Call/总线 E2E、embeddable Python 无 venv 等）与 M30 多会话协议仍在进行，**v2.0.0 尚未发布**。
 
 ## 怎么用
 
@@ -184,6 +184,8 @@ go test -tags eval -run TestAblation -v ./internal/repair
 [Apache License 2.0](LICENSE)。贡献需带 DCO 1.1 `Signed-off-by`（见 [CONTRIBUTING.md](CONTRIBUTING.md)）；第三方许可见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 [docs/licenses.md](docs/licenses.md)。
 
 ## 管理员令牌
+
+> `admin.token` 是本机全权凭证：持有它可调用 install/build/project/run/twc/plan apply 等管理端点，且 `dir` 参数可指向任意项目目录（这是本地工具的信任边界，请勿把端口暴露到局域网/公网）。
 
 安装/卸载端点需要 `X-Truss-Token`。令牌写在 `<data>/admin.token`（默认 `./.truss/admin.token`，权限 0600；
 **Windows 上 0600 不是 ACL 隔离**，见 `.codereview/audit-2026-12-17.md` B3），每次启动重新生成：

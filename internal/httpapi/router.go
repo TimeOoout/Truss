@@ -229,7 +229,7 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	// 执行项目工作流（M21 宿主入口）。
 	mux.HandleFunc("POST /v1/project/run", handleProjectRun(deps.runProject, deps.capability.Token, deps.capability.Insecure))
 
-	// TWC planner 入口（M22 后续，provider 显式传入；不写项目）。
+	// TWC planner 入口（M22 后续；provider 可显式传入或按 project/workspace/env 解析；apply=true 可写回项目）。
 	mux.HandleFunc("POST /v1/twc/plan", handleTWCPlan(deps.planTWC, deps.capability.Token, deps.capability.Insecure))
 
 	// 运行历史 / 状态。

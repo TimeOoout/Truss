@@ -9,7 +9,6 @@ package toolchain
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -41,9 +40,6 @@ func PythonPinned(goos, goarch string) (PythonArchive, error) {
 	if sha == "" {
 		return PythonArchive{}, fmt.Errorf("%w: python %s/%s", ErrNotPinned, goos, goarch)
 	}
-	if goos != "windows" || goarch != "amd64" {
-		return PythonArchive{}, fmt.Errorf("%w: python %s/%s", ErrNotPinned, goos, goarch)
-	}
 	name := fmt.Sprintf("python-%s-embed-amd64.zip", PinnedPythonVersion)
 	return PythonArchive{
 		Version: PinnedPythonVersion,
@@ -54,12 +50,16 @@ func PythonPinned(goos, goarch string) (PythonArchive, error) {
 	}, nil
 }
 
-// PythonBinary 返回托管 Python 解释器路径（不保证存在）。
-func PythonBinary(root, version string) string {
-	if runtime.GOOS == "windows" {
+func pythonBinary(root, version, goos string) string {
+	if goos == "windows" {
 		return filepath.Join(root, "python", version, "python.exe")
 	}
 	return filepath.Join(root, "python", version, "bin", "python3")
+}
+
+// PythonBinary 返回当前宿主平台的托管 Python 解释器路径（不保证存在）。
+func PythonBinary(root, version string) string {
+	return pythonBinary(root, version, runtime.GOOS)
 }
 
 // EnsurePython 保证托管 Python 可用，返回解释器路径。本地已有直接返回；否则下载、校验、解压。
@@ -67,7 +67,7 @@ func EnsurePython(ctx context.Context, root string, a PythonArchive, client *htt
 	if a.SHA256 == "" {
 		return "", ErrNotPinned
 	}
-	bin := filepath.Join(root, "python", a.Version, "python.exe")
+	bin := pythonBinary(root, a.Version, a.GOOS)
 	if _, err := os.Stat(bin); err == nil {
 		return bin, nil
 	}
@@ -94,5 +94,3 @@ func EnsurePython(ctx context.Context, root string, a PythonArchive, client *htt
 	}
 	return bin, nil
 }
-
-var _ = errors.Is

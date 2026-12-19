@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 )
 
 // SourceFile 是页面粘贴进来的一个源文件。
@@ -62,6 +63,8 @@ func handleBuild(store PluginStore, token string, insecure bool, dataDir string)
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
 			return
 		}
+		// 冷启动编译可能超过 Server.WriteTimeout(60s)：与 project_run/twc_plan 一样清掉本请求写 deadline。
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
 
 		buildMu.Lock()
 		defer buildMu.Unlock()

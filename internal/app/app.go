@@ -208,7 +208,7 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 
 	srv := &http.Server{
-		Handler: withLogging(lg, newHandler(cfg.Version, store, capDeps,
+		Handler: withLogging(lg, httpapi.LocalHostOnly(newHandler(cfg.Version, store, capDeps,
 			httpapi.WithPluginStatus(statusFn),
 			httpapi.WithLogs(logsFn),
 			httpapi.WithDataDir(dataDir),
@@ -217,7 +217,7 @@ func Run(ctx context.Context, cfg Config) error {
 			httpapi.WithProjectRunner(st.runProject),
 			httpapi.WithRunLister(func() (any, error) { return st.listRuns(), nil }),
 			httpapi.WithRunGetter(func(id string) (any, error) { return st.getRun(id) }),
-			httpapi.WithTWCPlanner(st.planTWCHTTP))),
+			httpapi.WithTWCPlanner(st.planTWCHTTP)))),
 
 		// 防慢速攻击（Slowloris）：客户端只发一半请求头就挂着不动，
 		// 不设超时会让连接永久占用 goroutine。

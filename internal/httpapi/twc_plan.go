@@ -1,7 +1,7 @@
 // 本文件（twc_plan.go）：POST /v1/twc/plan —— TWC planner 的宿主 HTTP 入口（provider 显式传入）。
 //
 // 只做鉴权、严格 JSON 解码与调用注入的 plan 动作；候选校验/重试在 app.stack.planTWC。
-// 不写真实项目（写回仍未接），body 上限 1 MiB；planner 可能耗时，清掉本请求写 deadline。
+// apply=true 且候选通过 L1/激活校验时写回真实项目（app.applyTWCCandidate，先备份、写后校验失败回滚）；body 上限 1 MiB；planner 可能耗时，清掉本请求写 deadline。
 //
 // truss: v2.1.0-alpha
 package httpapi

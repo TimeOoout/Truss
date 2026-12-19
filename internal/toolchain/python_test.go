@@ -54,7 +54,7 @@ func TestEnsurePythonDownloadsAndVerifies(t *testing.T) {
 		t.Fatalf("空哈希应 ErrNotPinned: %v", err)
 	}
 	// 已有可执行文件时离线直接返回（filepath 对外可见）。
-	if got := PythonBinary(root, a.Version); filepath.Clean(got) != filepath.Clean(bin) {
+	if got := pythonBinary(root, a.Version, a.GOOS); filepath.Clean(got) != filepath.Clean(bin) {
 		t.Fatalf("PythonBinary 不一致: %s vs %s", got, bin)
 	}
 }

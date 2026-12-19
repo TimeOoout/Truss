@@ -8,7 +8,7 @@
 package main
 
 import (
-	"embed"
+	_ "embed"
 	"fmt"
 	"io/fs"
 	"os"
@@ -28,9 +28,6 @@ var minimalProject []byte
 
 //go:embed templates/minimal/truss.project/workflow.dag.json
 var minimalDAG []byte
-
-//go:embed templates/dev-workflow/truss.project/project.json.tmpl templates/dev-workflow/truss.project/workflow.dag.json templates/minimal/truss.project/project.json.tmpl templates/minimal/truss.project/workflow.dag.json
-var _ embed.FS
 
 type projectTemplate struct {
 	ID          string

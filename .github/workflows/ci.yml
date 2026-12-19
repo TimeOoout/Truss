@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: gofmt (Linux)
+        if: runner.os == 'Linux'
+        run: test -z "$(gofmt -l cmd internal twc sdk)"
+      - run: go vet ./...
+      - run: go test ./...
+      - name: project check
+        run: go run ./cmd/truss project check .
+      - name: workspace check
+        run: go run ./cmd/truss workspace check .
+
+  dco:
+    name: DCO sign-off
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check Signed-off-by on PR commits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          bad=0
+          for c in $(git rev-list "$BASE_SHA..$HEAD_SHA"); do
+            if ! git log -1 --format=%B "$c" | grep -Eiq '^Signed-off-by: .+ <[^>]+@[^>]+>'; then
+              echo "CRITICAL: commit $c is missing a DCO Signed-off-by trailer"
+              bad=1
+            fi
+          done
+          exit $bad

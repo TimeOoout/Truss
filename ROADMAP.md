@@ -3,11 +3,11 @@
 > **本文件是进度的唯一事实来源。** 任何"做到哪了"的问题，答案只在这里。
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
-- 当前版本：**v2.1.1-beta**
+- 当前版本：**v2.2.0-alpha**
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**beta**（v2 第二轮 CR 已验收通过并闭合（`.codereview/2026-12-18-02/06-acceptance-2.md`）；未修/部分项见 RESULT.md / RESULT-2.md；M10/M11/M25 仍在进行；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾）
 - 最后核对：2026-12-18
-- 验收基线：`go test ./...` 350 个 pass（275 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,219,904 B（约 11.65 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 351 个 pass（276 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,221,440 B（约 11.65 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 
 ---
 
@@ -325,6 +325,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-19 | 外部审查修复并开 `v2.2.0-alpha`（验收后 MINOR+1）：Python 归档路径按 a.GOOS（Linux 测试修复）；新增 GitHub Actions CI（Linux/Windows test+vet+gofmt+project/workspace check）与 DCO 检查、PR 模板；README 版本/能力/状态漂移修正；Host 仅允许本机回环（DNS rebinding 加固）+ 测试；/v1/build 清写 deadline；twc_plan/router 注释与 project_templates 冗余 embed 清理；基线 351 pass / 12,221,440 B |
 | 2026-12-18 | 第七轮第二次验收**通过**，v2 第二轮 CR 闭合（见 `.codereview/2026-12-18-02/06-acceptance-2.md`）：去 `.N`，版本 `v2.1.1-beta.3 → v2.1.1-beta`；CR-143～146 复核通过（独立 wasm 探针：并发排队 700ms 成功、replyCapability 失败后 failed=true）；未修 P2（CR-122/127）与部分项按 RESULT 登记留后续；§0.2.1 的当前版本更正为 `v2.1.1-beta` |
 | 2026-12-18 | 第七轮修复验收（v2.1.1-beta.2）：**通过（有条件）**——P1 ×3（wasm 死锁/超时/阻塞写）实测通过；P2 6 修/4 部分/2 未修、P3 6 修/2 部分/4 未修；新增回归 CR-143（TryLock 拒绝正常并发）+ CR-144（P1 无回归测试）+ CR-145（台账未同步）+ CR-146（replyCapability 失败路径）；见 .codereview/2026-12-18-02/05-acceptance.md |
 | 2026-12-18 | 开第七轮 CR（v2 第二轮，版本 `v2.1.1-alpha → v2.1.1-beta.1`）：归档 `.codereview/2026-12-18-02/`，基线 `4201645`；P1 ×3（wasm 重入死锁 / 超时不终止 / stdin 写阻塞）、P2 ×12、P3 ×9，CR-119～142（CR-111～118 为已撤销预审轮次空号）；实测 348 pass（273 顶层 + 75 子）+ 2 skip（本机无可用 Python；349/1 为含 Python 口径）/ 12,212,224 B |

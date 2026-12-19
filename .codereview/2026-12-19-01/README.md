@@ -10,6 +10,7 @@
 - **测试基线（本机）**：`go vet ./...` 通过；`gofmt -l cmd internal twc sdk plugins tools` 无输出；`go test ./...` **360 pass（285 顶层 + 75 子测试）+ 2 skip**（`TestSymlinkEscapeRejected` 无 symlink 权限、`TestPythonRuntimeCall` 无 PATH Python）；release 构建 **12,304,384 B**；`project check` / `workspace check` OK。
 - **方法**：主审通读 M30 与 Python workflow 关键路径，`go test -json` / `go vet` / `gofmt` / project & workspace check / release 构建 / `tools/roundselfcheck` / `tools/repo_workflow_selfcheck.py`（用现有 Python venv，fresh data）+ 临时探针（全部删除）。
 - **评审阶段不要改生产代码**；只改 ROADMAP/README 的当前版本引用、新增本目录与 bugs 台账。未做：Linux/macOS 实机、真实浏览器、`-race`（Windows + CGO_ENABLED=0）、修改源码来制造失败测试。
+- **验收状态**：**不通过（新增 P1 CR-157）**；见 [05-acceptance.md](05-acceptance.md)。
 
 > 本机 2 个 skip 与 ROADMAP 的 361 pass / 1 skip 之差是环境：本机不能创建 symlink，且 PATH 的 `python` 是 Microsoft Store alias；`tools/repo_workflow_selfcheck.py` 用现有 venv 可跑通。详见 [04-evidence.md](04-evidence.md)。
 

@@ -162,9 +162,25 @@ func extractTarGz(path, dest string) error {
 			if err := writeTo(target, tr, os.FileMode(h.Mode)); err != nil {
 				return err
 			}
+		case tar.TypeSymlink:
+			// Python standalone 的 bin/python3 -> python3.12 是必要链接；只允许解压目录内相对链接。
+			if filepath.IsAbs(h.Linkname) {
+				return fmt.Errorf("toolchain: 拒绝绝对符号链接 %q", h.Linkname)
+			}
+			resolved := filepath.Clean(filepath.Join(filepath.Dir(target), h.Linkname))
+			root := filepath.Clean(dest)
+			if resolved != root && !strings.HasPrefix(resolved, root+string(os.PathSeparator)) {
+				return fmt.Errorf("toolchain: 符号链接逃逸 %q -> %q", h.Name, h.Linkname)
+			}
+			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+				return err
+			}
+			_ = os.Remove(target)
+			if err := os.Symlink(h.Linkname, target); err != nil {
+				return fmt.Errorf("toolchain: 创建符号链接 %q 失败: %w", h.Name, err)
+			}
 		default:
-			// 符号链接等类型一律跳过：解压工具链不需要它们，
-			// 而链接名可以指向任意位置，是路径穿越的另一个入口。
+			// 其他类型（硬链接/设备文件）跳过：不需要且可能成为路径穿越入口。
 		}
 	}
 }

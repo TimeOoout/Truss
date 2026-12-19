@@ -4,8 +4,10 @@
 package toolchain
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -22,8 +24,57 @@ func TestPythonPinned(t *testing.T) {
 	if err != nil || a.SHA256 == "" || a.Version != PinnedPythonVersion {
 		t.Fatalf("windows/amd64 Python 应已内置: %+v %v", a, err)
 	}
-	if _, err := PythonPinned("linux", "amd64"); !errors.Is(err, ErrNotPinned) {
+	for _, arch := range []string{"amd64", "arm64"} {
+		la, lerr := PythonPinned("linux", arch)
+		if lerr != nil || la.SHA256 == "" || la.Name == "" || la.Name[len(la.Name)-7:] != ".tar.gz" {
+			t.Fatalf("linux/%s Python 应已内置 standalone tar.gz: %+v %v", arch, la, lerr)
+		}
+	}
+	if _, err := PythonPinned("windows", "arm64"); !errors.Is(err, ErrNotPinned) {
 		t.Fatalf("未收录平台应 ErrNotPinned: %v", err)
+	}
+}
+
+func TestEnsurePythonLinuxTarLayout(t *testing.T) {
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	for _, f := range []struct {
+		name string
+		data string
+	}{
+		{"python/bin/python3", "fake-linux-python"},
+		{"python/lib/site.py", "site"},
+	} {
+		if err := tw.WriteHeader(&tar.Header{Name: f.name, Mode: 0o755, Size: int64(len(f.data)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write([]byte(f.data)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	raw := buf.Bytes()
+	sum := sha256.Sum256(raw)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write(raw) }))
+	defer srv.Close()
+	root := t.TempDir()
+	a := PythonArchive{Version: "3.12.10-linux-test", GOOS: "linux", GOARCH: "amd64", Name: "python-test.tar.gz", URLs: []string{srv.URL}, SHA256: hex.EncodeToString(sum[:])}
+	bin, err := EnsurePython(context.Background(), root, a, srv.Client())
+	if err != nil {
+		t.Fatalf("EnsurePython linux tar: %v", err)
+	}
+	rawPy, err := os.ReadFile(bin)
+	if err != nil || string(rawPy) != "fake-linux-python" {
+		t.Fatalf("Linux Python binary 布局不对: %s %v", bin, err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "python", a.Version, "lib", "site.py")); err != nil {
+		t.Fatalf("顶层 python/ 应归一到版本目录: %v", err)
 	}
 }
 

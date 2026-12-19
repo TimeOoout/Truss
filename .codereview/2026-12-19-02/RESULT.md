@@ -1,0 +1,54 @@
+# 第九轮 CR RESULT（2026-12-19-02）
+
+- 基线：云端审查结果 + 本地修复批次 `c65db46`
+- 状态说明：`已修` / `部分` / `未修` / `接受`
+- 未修项保留给后续修复轮，不宣称本轮 CR 通过。
+
+## 已修
+
+| ID | 说明 |
+|---|---|
+| CR-160 | token/ctl 改为 load 时一次生成，factory 只读；重开不再并发写已发布 map。 |
+| CR-161 | Scheduler.Stop 持 openMu，与 Open/StartOne 串行。 |
+| CR-162 | load 先原子替换 scheduler/host/tokens 指针，再停旧栈（消除窗口；全量重开仍保留为后续优化）。 |
+| CR-168 | 空 `.lock` 内容视为残锁并清理；非空非法内容仍保守保留。 |
+| CR-170 | capability HTTP 请求体上限 1MiB → 24MiB。 |
+| CR-175 | normalizeAddr 拒绝 `@ / ? # \\` 等字符、端口 1–65535、用 net.JoinHostPort 重建。 |
+| CR-176 | lazyPythonRuntime 改状态机 + 单飞 Start；prepare 可 cancel；Health/Call 不持锁；Stop 不等待 prepare。 |
+| CR-177 | bus 投递 ctx 带深度上限 MaxPluginCallDepth=3；Python SDK publish 带 X-Truss-Call-Depth。 |
+| CR-179 | build pluginMeta 加 Config，写入 Declared.Config。 |
+| CR-180 | AST scan 补 Stat/List/Call/Publish/Subscribe；PluginRefs 仍待补（部分）。 |
+
+## 已补小项
+
+- 云审查原报告 A/B 已完整编号归档到 README；本轮同时修复 README 徽章版本到 `v2.3.0-beta.1`（CR-195 部分）。
+
+## 未修 / 部分（下一批）
+
+- **CR-163** TOCTOU（checkReal 与 WriteFile 无原子性）— 未修。
+- **CR-164** /v1/check /v1/repair 未鉴权与预算 — 未修。
+- **CR-165** app.go 注释 0600 ACL 声称 — 未修。
+- **CR-166** app.go/localhost.go/router.go 过期注释 — 未修。
+- **CR-167** 文件头三段式校验只查版本行 — 未修。
+- **CR-169** 端口顺延 20 — 未修。
+- **CR-171** repair 成对操作半应用 — 未修。
+- **CR-172** 安装目录原子性 — 未修。
+- **CR-173** stack.start 死代码、非常量时间比较 — 未修。
+- **CR-174** CR 编号自指 — 接受（流程取舍）。
+- **CR-178** python.dependencies 执行不可信安装代码 — 未修（需文档安全边界/白名单）。
+- **CR-180** PluginRefs 未写入 — 部分。
+- **CR-181** 安装 Hash 启动/打开未校验 — 未修。
+- **CR-182** 只读 GET 免鉴权 — 未修。
+- **CR-183** cr/cr-fix builtin 只是记录门禁 — 未修（语义收窄/文档）。
+- **CR-184** twc apply junction 守卫未复用 hasReparsePoint — 未修。
+- **CR-185** 工具链 Content-Length 限额 — 未修。
+- **CR-186** workflow 节点默认超时 — 未修。
+- **CR-187** exec 继承宿主环境变量 — 未修。
+- **CR-188** round lease 固定 1h 无续租 — 未修。
+- **CR-189..CR-197** P3 细节（令牌比较、错误码、depth header、空 ID、批量安装回滚、源码目录覆盖、文档卫生、CI 强化、mcp logs 整读）— 未修；CR-195 已部分处理 README badge。
+
+## 验证
+
+- `go test -count=1 ./...`（TRUSS_PYTHON 完整 Python）：376 pass（296 顶层 + 80 子测试，1 skip）
+- `go vet ./...` 通过；`gofmt` clean；构建 `12,372,480 B`
+- 修复批次 commit：`c65db46`（DCO 已签）

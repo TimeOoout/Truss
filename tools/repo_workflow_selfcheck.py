@@ -51,6 +51,9 @@ def http_json(url, token=None, data=None, content_type="application/json"):
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        try: stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception: pass
     exe = find_or_build_truss()
     td = ROOT / ".cache" / ("pywf-selfcheck-" + str(os.getpid()))
     if td.exists(): shutil.rmtree(td, ignore_errors=True)
@@ -61,7 +64,7 @@ def main():
     if True:
         # 1. build Python plugin
         b = subprocess.run([str(exe), "build", "-target", "python", "-out", str(out), str(ROOT / "plugins" / "dev-workflow")],
-                           cwd=ROOT, capture_output=True, text=True)
+                           cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
         print(b.stdout.strip()); print(b.stderr.strip(), file=sys.stderr)
         if b.returncode != 0:
             raise SystemExit("truss build --target=python failed")
@@ -97,7 +100,7 @@ def main():
                 raise SystemExit("install failed")
             # 4. run repo workflow through host
             r = subprocess.run([str(exe), "run", "-addr", f"127.0.0.1:{port}", "-data", str(data), "."],
-                               cwd=ROOT, capture_output=True, text=True, timeout=300)
+                               cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
             print(r.stdout[-8000:]); print(r.stderr[-2000:], file=sys.stderr)
             if r.returncode != 0:
                 raise SystemExit("truss run . failed")

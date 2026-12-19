@@ -7,6 +7,7 @@
 package httpapi
 
 import (
+	"crypto/subtle"
 	"errors"
 	"io"
 	"net/http"
@@ -37,7 +38,7 @@ func authorized(r *http.Request, token string, insecure bool) bool {
 	if token == "" {
 		return false
 	}
-	return r.Header.Get("X-Truss-Token") == token
+	return subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Truss-Token")), []byte(token)) == 1
 }
 
 // handleInstall 安装一个插件包（zip）。

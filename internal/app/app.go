@@ -4,8 +4,8 @@
 //
 //	cmd/truss → app → {httpapi, gate, repair, scheduler, runtime}
 //
-// 图中没有 registry 与 bus：它们还没实现（见 ROADMAP M4 / M8），
-// 实现之后接入这里，仍然保持"只有 app 认识所有子系统"。
+// 图中包含 registry / bus / scheduler / runtime / httpapi / gate / repair 等子系统；
+// 它们都由 app 组装，仍保持"只有 app 认识所有子系统"。
 //
 // 任何子系统都不应该反过来 import app。这条规则保证了 app 可以随时重写
 // 组装逻辑，而不会牵连底层实现。
@@ -134,7 +134,8 @@ func Run(ctx context.Context, cfg Config) error {
 	// 宿主令牌：插件用 X-Truss-Token 证明自己是框架启动的那个进程。
 	//
 	// 管理员令牌另外生成并落盘：安装/卸载端点需要它，而它没有别的下发渠道
-	// （插件拿到的是各自的能力令牌）。文件权限 0600，只在同一用户下可读。
+	// （插件拿到的是各自的能力令牌）。文件权限 0600；Windows 上 0600 只映射只读位，不是 ACL 隔离，
+	// 不应据此声称同一用户外的进程读不到令牌（见 CONVENTIONS / 安全文档）。
 	token, err := newToken()
 	if err != nil {
 		return fmt.Errorf("生成管理员令牌失败: %w", err)

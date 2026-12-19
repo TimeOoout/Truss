@@ -254,10 +254,7 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	// 带预算的修复：在校验的基础上生成修复计划并返回修好的清单。
 	mux.HandleFunc("POST /v1/repair", handleRepair)
 
-	// 包一层 panic 恢复，保证单个 handler 出错不会打垮整个进程。
-	// 对插件宿主来说这条尤其重要：插件的错误不能传染给框架。
-	// panic 只由最外层的 withLogging 处理：它既要回 500，也要写崩溃现场。
-	// 这里再包一层 recover 会先把 panic 吃掉，导致 crash-*.json 永远不落盘（CR-073）。
+	// panic 统一只由最外层 withLogging 处理（它既回 500 又写 crash 现场）；这里不再包 recover（CR-073）。
 	return mux
 }
 

@@ -10,6 +10,7 @@ package sdk
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -98,7 +99,7 @@ func newHandler(p Plugin) http.Handler {
 		if os.Getenv("TRUSS_INSECURE") != "1" {
 			want := os.Getenv("TRUSS_HOST_TOKEN")
 			// 没有令牌就拒绝：空 == 空 不能被当成"匹配"。
-			if want == "" || r.Header.Get("X-Truss-Token") != want {
+			if want == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Truss-Token")), []byte(want)) != 1 {
 				writeCall(w, nil, fmt.Errorf("令牌无效"))
 				return
 			}

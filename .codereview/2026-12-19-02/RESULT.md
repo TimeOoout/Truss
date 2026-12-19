@@ -59,3 +59,9 @@
 - CR-186：workflow 节点无 timeoutSeconds 时默认 10 分钟超时。
 - CR-192：runProject 项目插件未安装/版本不匹配时立即返回明确错误，不再留下空 ID。
 
+
+## 第三批（CR-165/166/189）
+- CR-165：app.go 管理员 token 注释不再声称 0600=同用户 ACL 隔离。
+- CR-166：app.go/localhost.go/router.go 过期注释修正（registry/bus 已实现；演示页不注入 token；只有最外层 withLogging recover）。
+- CR-189：httpapi install 与 sdk serve 的令牌比较改 crypto/subtle.ConstantTimeCompare。
+

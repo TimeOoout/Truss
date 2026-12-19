@@ -122,6 +122,7 @@ twc/project/           TWC 内核：项目规格 / WorkflowDAG 契约 + project 
 twc/workspace/         TWC 内核：WorkspaceSpec + workspace check + 默认工作区 / runs
 twc/workflow/          TWC 内核：WorkflowDAG 执行引擎
 twc/planner/           TWC 规划层契约：TwcPlan 请求/响应与 Planner 接口
+twc/round/             M30 第一片：项目级 stateVersion + round start/finish 检查点（.truss/rounds.json）
 sdk/                   Go SDK（exec/wasm）与 sdk/python/truss_sdk.py
 templates/             内嵌演示模板（demo-web）与模板源码
 tests/e2e/             手工端到端冒烟脚本

@@ -1,0 +1,60 @@
+// 本文件（twc_round.go）：M30 第一片 CLI —— truss twc round start/finish（本地检查点，无 lease）。
+//
+// truss: v2.2.0-alpha
+package main
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+
+	"github.com/TimeOoout/truss/twc/round"
+)
+
+func runTWCRound(args []string) int {
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "用法: truss twc round start -node <节点> [-dir 项目目录]\n      truss twc round finish -round <id> [-outcome ok|failed] [-summary 文本] [-dir 项目目录]")
+		return 2
+	}
+	dir := "."
+	switch args[0] {
+	case "start":
+		fs := flag.NewFlagSet("truss twc round start", flag.ContinueOnError)
+		fs.SetOutput(os.Stderr)
+		node := fs.String("node", "", "workflow 节点 id")
+		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
+		if err := fs.Parse(args[1:]); err != nil {
+			return 2
+		}
+		res, err := round.Start(dir, *node)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "truss twc round start:", err)
+			return 1
+		}
+		raw, _ := json.MarshalIndent(res, "", "  ")
+		fmt.Println(string(raw))
+		return 0
+	case "finish":
+		fs := flag.NewFlagSet("truss twc round finish", flag.ContinueOnError)
+		fs.SetOutput(os.Stderr)
+		id := fs.String("round", "", "start 返回的 round id")
+		outcome := fs.String("outcome", "ok", "ok 或 failed")
+		summary := fs.String("summary", "", "本轮交接摘要")
+		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
+		if err := fs.Parse(args[1:]); err != nil {
+			return 2
+		}
+		res, err := round.Finish(dir, *id, *outcome, *summary)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "truss twc round finish:", err)
+			return 1
+		}
+		raw, _ := json.MarshalIndent(res, "", "  ")
+		fmt.Println(string(raw))
+		return 0
+	default:
+		fmt.Fprintln(os.Stderr, "未知 twc round 子命令:", args[0])
+		return 2
+	}
+}

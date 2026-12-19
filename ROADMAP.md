@@ -5,8 +5,8 @@
 
 - 当前版本：**v2.2.0-alpha**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**beta**（v2 第二轮 CR 已验收通过并闭合（`.codereview/2026-12-18-02/06-acceptance-2.md`）；未修/部分项见 RESULT.md / RESULT-2.md；M10/M11/M25 仍在进行；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾）
-- 最后核对：2026-12-18
+- 发布阶段：**alpha**（v2.1.1-beta 验收通过后按 MINOR+1 开 `v2.2.0-alpha`；外部审查与第七轮 CR 剩余项已清理；M10/M11/M25 仍在进行；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾）
+- 最后核对：2026-12-19
 - 验收基线：`go test ./...` 356 个 pass（281 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,255,744 B（约 11.69 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 
 ---
@@ -19,6 +19,7 @@
 1. **开工前先读本文件**：确认当前里程碑、验收标准与下一个断点，不凭记忆开工。
 2. **大决策写 `.devnote`**：换技术路线、改语义、放弃某个方案，都要留一条 ADR。
    只写"决定了什么"的文档没用，要写"当时有哪几个选项、为什么没选别的"。
+   普通 CR findings / 每批修复写 `.codereview/.../RESULT*.md`，不按修复批次开 devnote；只有影响架构/安全/数据模型的严重 CR 才另开 devnote。
 3. **评审结束写结果**：每次 code review 结束，在对应目录（如 `.codereview/2026-12-11/`）
    写 `RESULT.md`，逐条记录「已修 / 部分 / 未处理」，未处理要写原因和归属里程碑。
 4. **进度只写在本文件**：README、docs、`.devnote` 都不写"已完成/未完成"，只写"对应 Mx"。

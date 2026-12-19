@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/TimeOoout/truss/internal/registry"
@@ -255,7 +256,18 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	mux.HandleFunc("POST /v1/repair", requireAdmin(handleRepair, deps.capability))
 
 	// panic 统一只由最外层 withLogging 处理（它既回 500 又写 crash 现场）；这里不再包 recover（CR-073）。
-	return mux
+	// 只读 GET /v1/*（插件列表/状态/清单、日志、runs）统一要求管理员令牌（CR-182）。
+	return requireAdminV1GET(mux, deps.capability)
+}
+
+func requireAdminV1GET(next http.Handler, deps CapabilityDeps) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/") && !authorized(r, deps.Token, deps.Insecure) {
+			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // writeJSON 是唯一的响应出口。

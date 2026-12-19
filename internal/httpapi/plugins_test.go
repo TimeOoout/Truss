@@ -21,7 +21,7 @@ func TestPluginListEndpoint(t *testing.T) {
 		InstalledAt: time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC),
 	}}
 
-	h := NewRouter("test", WithPluginLister(func() []registry.Record { return installed }))
+	h := NewRouter("test", WithInsecureNoAuth(), WithPluginLister(func() []registry.Record { return installed }))
 
 	req := httptest.NewRequest(http.MethodGet, "/v1/plugins", nil)
 	w := httptest.NewRecorder()
@@ -47,7 +47,7 @@ func TestPluginListEndpoint(t *testing.T) {
 
 // TestPluginListEmpty 验证没有注入来源时返回空数组而不是 null。
 func TestPluginListEmpty(t *testing.T) {
-	h := NewRouter("test")
+	h := NewRouter("test", WithInsecureNoAuth())
 
 	req := httptest.NewRequest(http.MethodGet, "/v1/plugins", nil)
 	w := httptest.NewRecorder()

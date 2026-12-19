@@ -12,7 +12,7 @@ import (
 
 // TestPluginStatusEndpoint 验证运行状态端点（CR-071）。
 func TestPluginStatusEndpoint(t *testing.T) {
-	r := NewRouter("test",
+	r := NewRouter("test", WithInsecureNoAuth(),
 		WithInsecureNoAuth(),
 		WithPluginStatus(func() []PluginStatus {
 			return []PluginStatus{{ID: "a@1.0.0", State: "running", Layer: 0}}
@@ -33,7 +33,7 @@ func TestPluginStatusEndpoint(t *testing.T) {
 
 // TestPluginStatusEmptyIsArray 验证没有插件时返回 [] 而不是 null（CR-092）。
 func TestPluginStatusEmptyIsArray(t *testing.T) {
-	r := NewRouter("test", WithInsecureNoAuth(), WithPluginStatus(func() []PluginStatus { return nil }))
+	r := NewRouter("test", WithInsecureNoAuth(), WithInsecureNoAuth(), WithPluginStatus(func() []PluginStatus { return nil }))
 
 	req := httptest.NewRequest(http.MethodGet, "/v1/plugins/status", nil)
 	w := httptest.NewRecorder()
@@ -61,7 +61,7 @@ func (s *activationStore) LastActivation() error { return s.err }
 // TestInstallReportsActivationError 验证激活失败不会被吞掉。
 func TestInstallReportsActivationError(t *testing.T) {
 	store := &activationStore{err: errors.New("插件启动失败")}
-	r := NewRouter("test", WithInsecureNoAuth(), WithStore(store))
+	r := NewRouter("test", WithInsecureNoAuth(), WithInsecureNoAuth(), WithStore(store))
 
 	req := httptest.NewRequest(http.MethodPost, "/v1/plugins/install", nil)
 	w := httptest.NewRecorder()

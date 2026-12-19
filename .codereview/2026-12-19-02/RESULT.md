@@ -93,3 +93,8 @@
 - CR-195：删除过期 docs/review-status.md 与 docs/release-notes-v1.0.9-rc.4.md；README badge 已在归档时更新。
 - CR-196：CI Linux 核心包增加 go test -race（capability/bus/scheduler/app）。
 
+
+## 第九批（CR-182/197）
+- CR-182：GET /v1/* 统一 requireAdmin（插件列表/状态/清单、logs、runs）；测试 helper 显式 WithInsecureNoAuth。
+- CR-197：mcp logs 只读 events.jsonl 尾部 256KiB（丢弃起始半行），不再 os.ReadFile 整文件；800 行扫描缓冲足够 lines<=500。
+

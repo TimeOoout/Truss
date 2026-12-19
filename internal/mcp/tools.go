@@ -8,10 +8,12 @@
 package mcp
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -254,17 +256,41 @@ func (s *server) logsTool(raw json.RawMessage) (any, error) {
 	}
 	sort.Strings(sessions)
 	session := sessions[len(sessions)-1]
-	data, err := os.ReadFile(filepath.Join(logRoot, session, "events.jsonl"))
+	f, err := os.Open(filepath.Join(logRoot, session, "events.jsonl"))
 	if err != nil {
 		return nil, err
 	}
+	defer f.Close()
+	// 只读尾部最多 256 KiB（800 行左右足够 lines<=500），避免整份 events.jsonl 进内存。
+	const tailLimit = 256 << 10
+	st, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	offset := st.Size() - tailLimit
+	if offset < 0 {
+		offset = 0
+	}
+	if _, err := f.Seek(offset, io.SeekStart); err != nil {
+		return nil, err
+	}
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 64*1024), tailLimit)
 	var events []json.RawMessage
-	for _, line := range strings.Split(string(data), "\n") {
-		line = strings.TrimSpace(line)
+	first := offset > 0
+	for sc.Scan() {
+		if first {
+			first = false
+			continue
+		} // 起始于半行时丢弃
+		line := strings.TrimSpace(sc.Text())
 		if line == "" || !json.Valid([]byte(line)) {
 			continue
 		}
 		events = append(events, json.RawMessage(line))
+	}
+	if err := sc.Err(); err != nil {
+		return nil, err
 	}
 	if len(events) > lines {
 		events = events[len(events)-lines:]

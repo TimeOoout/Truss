@@ -160,7 +160,7 @@ Windows 命令相同（`gofmt`、`go` 在 PATH 中即可）。CI（`.github/work
 Signed-off-by: Your Real Name <you@example.com>
 ```
 
-用 `git commit -s` 自动追加；PR 的每个 commit 都会由 `.github/workflows/ci.yml` 的 DCO job 检查。
+用 `git commit -s` 自动追加；push 和 PR 的每个新 commit 都会由 `.github/workflows/ci.yml` 的 DCO job 检查。
 详见 [CONTRIBUTING.md](CONTRIBUTING.md)、[AGENTS.md](AGENTS.md)。PR 模板在 `.github/pull_request_template.md`。
 
 ### 改代码时的约定

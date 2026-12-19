@@ -108,7 +108,13 @@ func templateNames(templatesDir string) []string {
 		}
 	}
 	sort.Strings(names)
-	return names
+	uniq := names[:0]
+	for _, n := range names {
+		if len(uniq) == 0 || uniq[len(uniq)-1] != n {
+			uniq = append(uniq, n)
+		}
+	}
+	return uniq
 }
 
 func loadDirProjectTemplate(dir string) (projectTemplate, error) {

@@ -25,7 +25,7 @@ func TestRunGoFmtFix(t *testing.T) {
 	}
 	out, err := runGoFmtFix(context.Background(), dir)
 	if err != nil {
-		t.Skipf("gofmt 不可用（%v）", err)
+		t.Fatalf("runGoFmtFix: %v", err)
 	}
 	if !strings.Contains(string(out), "a.go") {
 		t.Fatalf("fix 输出应列出 a.go: %s", out)

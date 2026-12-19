@@ -218,17 +218,39 @@ func (s *stack) load(ctx context.Context) error {
 						}
 						data, err := s.callPlugin(ctx, name, args["target"], args["tool"], depth, input)
 						if err != nil {
+							if s.logf != nil {
+								s.logf("plugin.call.denied", map[string]any{"caller": name, "target": args["target"], "tool": args["tool"], "error": err.Error(), "via": "wasm"})
+							}
 							return nil, err
+						}
+						if s.logf != nil {
+							s.logf("plugin.call", map[string]any{"caller": name, "target": args["target"], "tool": args["tool"], "depth": depth, "via": "wasm"})
 						}
 						return json.RawMessage(data), nil
 					case "bus.subscribe":
-						return nil, s.busSubscribe(ctx, name, args["topic"])
+						err := s.busSubscribe(ctx, name, args["topic"])
+						if s.logf != nil {
+							if err != nil {
+								s.logf("bus.subscribe.denied", map[string]any{"caller": name, "topic": args["topic"], "error": err.Error(), "via": "wasm"})
+							} else {
+								s.logf("bus.subscribe", map[string]any{"caller": name, "topic": args["topic"], "via": "wasm"})
+							}
+						}
+						return nil, err
 					case "bus.publish":
 						data := args["data"]
 						if strings.TrimSpace(data) == "" {
 							data = "null"
 						}
-						return nil, s.busPublish(ctx, name, args["topic"], json.RawMessage(data))
+						err := s.busPublish(ctx, name, args["topic"], json.RawMessage(data))
+						if s.logf != nil {
+							if err != nil {
+								s.logf("bus.publish.denied", map[string]any{"caller": name, "topic": args["topic"], "error": err.Error(), "via": "wasm"})
+							} else {
+								s.logf("bus.publish", map[string]any{"caller": name, "topic": args["topic"], "via": "wasm"})
+							}
+						}
+						return nil, err
 					}
 					return s.capDeps.ExecForPlugin(name, capName, args)
 				},

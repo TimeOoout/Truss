@@ -256,6 +256,12 @@ func (s *stack) preparePythonRuntime(ctx context.Context, name string, m *manife
 		dataRoot = s.reg.Root()
 	}
 	venvDir := pythonVenvDir(dataRoot, name, m.Declared.Version)
+	// 上次在 rename(old→.old) 后崩溃：入口自愈，把 .old 恢复成正式 venv。
+	if _, err := os.Stat(venvDir); os.IsNotExist(err) {
+		if _, oerr := os.Stat(venvDir + ".old"); oerr == nil {
+			_ = os.Rename(venvDir+".old", venvDir)
+		}
+	}
 	venvPy := pythonVenvPython(venvDir)
 	reqHash := requirementsHash(spec.Dependencies)
 	stampPath := filepath.Join(venvDir, ".truss-venv.json")
@@ -327,7 +333,9 @@ func (s *stack) preparePythonRuntime(ctx context.Context, name string, m *manife
 			return "", fmt.Errorf("切换 venv 失败（保留旧环境）: %w", err)
 		}
 		if err := os.Rename(newDir, venvDir); err != nil {
-			_ = os.Rename(oldDir, venvDir)
+			if rbErr := os.Rename(oldDir, venvDir); rbErr != nil {
+				return "", fmt.Errorf("切换 venv 失败且恢复旧环境失败: 新目录错误 %v / 恢复错误 %v", err, rbErr)
+			}
 			return "", fmt.Errorf("切换 venv 失败（已恢复旧环境）: %w", err)
 		}
 		_ = os.RemoveAll(oldDir)

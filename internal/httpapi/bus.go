@@ -8,7 +8,10 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
+
+	"github.com/TimeOoout/truss/internal/capability"
 )
 
 // busCaller 解析插件令牌得到调用方（与 capability 端点同一口径：默认拒绝）。
@@ -48,8 +51,14 @@ func handleBusPublish(deps CapabilityDeps) http.HandlerFunc {
 			return
 		}
 		if err := deps.BusPublish(r.Context(), caller, req.Topic, req.Data); err != nil {
-			deps.log("bus.publish.denied", map[string]any{"caller": caller, "topic": req.Topic, "error": err.Error()})
-			writeJSON(w, http.StatusForbidden, map[string]any{"error": err.Error()})
+			if errors.Is(err, capability.ErrDenied) {
+				deps.log("bus.publish.denied", map[string]any{"caller": caller, "topic": req.Topic, "error": err.Error()})
+				writeJSON(w, http.StatusForbidden, map[string]any{"error": err.Error()})
+			} else {
+				// 能力检查通过但投递/参数失败（订阅者失败等）不是权限拒绝，不要回 403。
+				deps.log("bus.publish.error", map[string]any{"caller": caller, "topic": req.Topic, "error": err.Error()})
+				writeJSON(w, http.StatusBadGateway, map[string]any{"error": err.Error()})
+			}
 			return
 		}
 		deps.log("bus.publish", map[string]any{"caller": caller, "topic": req.Topic})

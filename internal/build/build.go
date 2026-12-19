@@ -16,6 +16,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	pysdk "github.com/TimeOoout/truss/sdk/python"
 )
 
 // Options 是一次构建的输入。
@@ -185,6 +187,10 @@ func buildPython(opts Options, metaRaw []byte) (Result, error) {
 			return Result{}, fmt.Errorf("build: 读取 %s 失败: %w", name, rerr)
 		}
 		files[name] = raw
+	}
+	// 自动附上 SDK shim（作者目录已有同名时以作者的为准）。
+	if _, ok := files["truss_sdk.py"]; !ok {
+		files["truss_sdk.py"] = pysdk.SDK
 	}
 	manifestJSON, archive, err := AssembleWithFiles(metaRaw, data, TargetPython, "python", nil, files)
 	if err != nil {

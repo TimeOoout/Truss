@@ -1,6 +1,6 @@
 # SDK 能力清单
 
-> 版本：`v2.1.0-alpha`（2026-12-18）· 变更时同步 `.devnote` 与 ROADMAP
+> 版本：`v2.3.0-alpha`（2026-12-19）· 变更时同步 `.devnote` 与 ROADMAP
 
 ## 运行时矩阵
 
@@ -19,6 +19,7 @@
 | `Subscribe(ctx, topic, handler)` | ✅ `bus.subscribe` + `__truss_event` | ✅ stdio 桥 → `bus.subscribe` + `__truss_event` 分发 | ✅ `subscribe(topic, handler)` |
 | 事件内建保留工具 `__truss_event` | ✅ | ✅ | ✅ |
 | `Stat(ctx, path)` / `List(ctx, path)` | ✅ `sdk.Stat` / `sdk.List` | ✅ stdio 桥 fs.stat/fs.list | ✅ `stat(path)` / `list_dir(path)` |
+| `OpenFile(ctx, path, "r")` + `FileHandle.ReadAt/Close` | ❌（仅 wasip1） | ✅ `fs.open` / `fs.read(handle)` / `fs.close`，offset/limit 分块、EOF | ❌ |
 | Go `truss build` 打包 | ✅ `--target=exec` | ✅ `--target=wasm`（wasip1，魔数校验） | ✅ `--target=python`（plugin.py 入口 + 同目录其它 flat `.py` 附加脚本） |
 
 符号：✅ 可用；⚠️ 有重要限制；❌ 不可用/未提供。
@@ -27,11 +28,14 @@
 
 - 入口：`sdk.Serve(sdk.Plugin{Tools: []sdk.Tool{{Name, Description, Run}}, Startup})`
 - 能力：`sdk.ReadFile`、`sdk.WriteFile`、`sdk.Stat`、`sdk.List`、`sdk.DataDir`、`sdk.Call`、`sdk.Publish`、`sdk.Subscribe`、`sdk.Config`（`FileInfo{Size,IsDir}`）
+- wasip1 句柄式只读文件：`sdk.OpenFile(ctx, path, "r") (sdk.FileHandle, error)`、`h.ReadAt(ctx, offset, limit) ([]byte, bool, error)`、`h.Close(ctx) error`。wire 为 `fs.open {path,mode}→{handle}`、带 handle 的 `fs.read {handle,offset,limit}→{data(base64),eof}`、`fs.close {handle}→{ok}`；旧的不带 handle 的 `fs.read {path}` 仍是整文件字符串，`fs.write/stat/list` 不变。
 - 说明：
   - exec 通过 localhost HTTP + `X-Truss-Token`；wasm 通过 wazero + stdin/stdout NDJSON 能力桥，不 preopen 文件系统、不接网络；
   - wasm 的 `__truss_event` 由 `sdk/serve_wasip1.go` 按 topic 分发；wasm 的 `Call` 深度来自 `CallDepth(ctx)` 递推（请求带 depth，SDK 回传 depth+1）；
   - wasm Startup 已可用宿主能力（initWasmIO 在 Startup 之前，宿主 ready 循环处理 host_id）；
   - `fs.stat`/`fs.list` 通过新增 `sdk.Stat` / `sdk.List` 可用。
+  - 句柄表在 `runtime.Wasm` 实例内（`map[handle]fileHandle{path, openedBy, ...}`），`openedBy` = 当前插件名；伪造、已关闭、别的插件/实例的 handle 都被明确拒绝。`fs.open` 仍经 `capability.Host` 的逻辑根/白名单/符号链接检查与 `fs.open` 审计；`ReadAt` 用已打开文件的 `ReadAt` 分块，不读整个文件。实例超时、`Stop`、崩溃退出会关闭并清空全部句柄。
+  - 宿主配额（插件不可设置）：单插件同时打开句柄 32 个；单次读取 1 MiB；单插件总读取 64 MiB、总写入 64 MiB（当前 Host 生命周期，旧 `fs.read`/`fs.write` 也计入）。超限（含 limit 超 1 MiB）返回带数字的明确错误，不静默截断。`eof` 只在 `ReadAt` 遇到 `io.EOF` 时为 true（恰好读满最后一块后需再读一次拿空块+true）。
 
 ## Python SDK（`sdk/python/truss_sdk.py`，仅标准库）
 
@@ -39,11 +43,12 @@
 - 能力：`config()`、`read_file`、`write_file`、`data_dir`、`stat`、`list_dir`、`call`、`publish`、`subscribe`
 - 打包：`truss build --target=python`（包含同目录 `truss_sdk.py`）；E2E 已验证 fs/stat/list/data_dir/config；
 - 依赖：manifest/plugin.json `python: {requiresPython, dependencies}` → 每插件 `<data>/.venv/<name>-<version>`（需完整 Python，embeddable 不含 venv）；启动前版本约束 + `pip check` 自检；`TRUSS_UV` 显式启用 uv；
-- `call`/事件总线 E2E 未测；
+- `call`/事件总线 E2E 已补（`tests/e2e/e2e_python_call_bus.py`）；句柄式 FS 目前只有 Go wasip1 提供。
 - 运行时：manifest `mode=python` + 用户解释器（`TRUSS_PYTHON` > 托管 toolchain > PATH > 自动下载 Windows/amd64 3.12.10 embeddable zip）。
 
 ## 宿主能力网关（SDK 以外的底层能力）
 
 - 能力名：`fs.read`、`fs.write`、`fs.stat`、`fs.list`、`workspace.read/write`、`project.read/write`、`run.read/write`、`plugin.call`、`bus.publish`、`bus.subscribe`；
 - HTTP 能力端点 `/v1/capability`（token 身份）、`/v1/plugin/call`、`/v1/bus/publish`、`/v1/bus/subscribe`；
-- wasm 能力桥当前只覆盖 `fs.read/write`、`plugin.call`、`bus.publish/subscribe`；`fs.stat/list` 的执行在网关里已有，但 SDK 侧未导出。
+- wasm 能力桥覆盖旧 `fs.read/write/stat/list`、句柄式 `fs.open/fs.read(handle)/fs.close`、`plugin.call`、`bus.publish/subscribe`；`fs.open`/`fs.close` 是 wasm wire op，不是新的 manifest 能力名（授权仍走对应逻辑根的读能力）。
+- 资源配额在 `capability.Host` 执行：单插件同时打开的 wasm 句柄 32 个；单插件总读取/写入各 64 MiB（当前 Host 生命周期，HTTP 能力端点的 `fs.read`/`fs.write` 与 wasm 桥共用同一计数）；wasm 句柄单次读取 1 MiB 由 `runtime.Wasm` 在分配前检查。超限返回明确错误，不静默截断。

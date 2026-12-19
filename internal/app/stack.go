@@ -3,7 +3,7 @@
 // 技术路线：安装/卸载/重载后整体重建（清单、策略、令牌、调度器），
 // 避免各组件各持一份过期状态。
 //
-// truss: v2.0.0-alpha
+// truss: v2.3.0-alpha
 
 package app
 
@@ -214,6 +214,14 @@ func (s *stack) load(ctx context.Context) error {
 					"TRUSS_PLUGIN_VERSION=" + m.Declared.Version,
 					"TRUSS_PLUGIN_DATA=" + dirs[name],
 				},
+				OpenFile: func(_ context.Context, path, mode string) (runtime.WasmFile, error) {
+					f, err := s.capDeps.OpenFileForPlugin(name, path, mode)
+					if err != nil {
+						return nil, err
+					}
+					return f, nil
+				},
+				Audit: s.logf,
 				Capability: func(ctx context.Context, capName string, args map[string]string) (any, error) {
 					switch capName {
 					case "plugin.call":
@@ -439,4 +447,8 @@ func (p hostProxy) Stat(plugin, path string) (os.FileInfo, error) {
 
 func (p hostProxy) List(plugin, path string) ([]os.DirEntry, error) {
 	return p.st.hostNow().List(plugin, path)
+}
+
+func (p hostProxy) OpenFile(plugin, path, mode string) (*capability.OpenedFile, error) {
+	return p.st.hostNow().OpenFile(plugin, path, mode)
 }

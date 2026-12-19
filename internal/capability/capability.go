@@ -3,9 +3,10 @@
 // 插件自己从不直接碰文件系统与网络——exec 插件通过 HTTP、wasm 插件通过
 // 宿主 import，最终都落到这个包。这样"谁在什么时候读了什么"才有单一事实来源。
 //
-// 本文件（capability.go）：宿主能力网关：策略校验与数据目录内的文件操作。
+// 本文件（capability.go）：宿主能力网关：策略校验、数据目录内的文件操作，
+// 以及 wasm 句柄式只读打开的宿主端校验与单插件资源配额。
 //
-// truss: v2.0.0-alpha
+// truss: v2.3.0-alpha
 package capability
 
 import (
@@ -52,6 +53,21 @@ const (
 
 // ErrDenied 表示插件没有声明该能力。调用方据此返回结构化拒绝，而不是 500。
 var ErrDenied = errors.New("capability: 能力未声明")
+
+// ErrQuota 表示资源配额超限。所有配额都是宿主常量，插件不能通过清单或参数放宽。
+var ErrQuota = errors.New("capability: 资源配额超限")
+
+// wasm 句柄式 FS 与能力读写的资源配额（宿主执行）。
+const (
+	// MaxOpenHandlesPerPlugin 是单个插件同时持有的 wasm 只读句柄数上限。
+	MaxOpenHandlesPerPlugin = 32
+	// MaxReadBytesPerCall 是 wasm 单次句柄读取请求的字节上限（运行时在分配缓冲区前检查）。
+	MaxReadBytesPerCall = 1 << 20
+	// MaxReadBytesPerPlugin 是单个插件在当前 Host 生命周期内的总读取字节上限。
+	MaxReadBytesPerPlugin int64 = 64 << 20
+	// MaxWriteBytesPerPlugin 是单个插件在当前 Host 生命周期内的总写入字节上限。
+	MaxWriteBytesPerPlugin int64 = 64 << 20
+)
 
 // maxIOSize 是单次读写的上限。插件是不可信代码，
 // 不能让它一次读走/写入一个 GB 级文件。
@@ -130,6 +146,17 @@ type Host struct {
 
 	// runRoot 是当前 run: 逻辑根的物理根（runs/<run-id>/）；由工作流运行期设置。
 	runRoot string
+
+	// quotaMu 保护按插件累计的句柄数与读写字节（生命周期 = 当前 Host）。
+	quotaMu sync.Mutex
+	usage   map[string]*pluginUsage
+}
+
+// pluginUsage 是单个插件在当前 Host 内的资源用量。
+type pluginUsage struct {
+	openHandles int
+	readBytes   int64
+	writeBytes  int64
 }
 
 // HostOption 是能力网关的可选配置。
@@ -166,11 +193,94 @@ func (h *Host) SetProjectRoot(dir string) {
 
 // NewHost 构造能力网关。
 func NewHost(p *Policy, dataRoot func(string) (string, error), opts ...HostOption) *Host {
-	h := &Host{policy: p, dataRoot: dataRoot}
+	h := &Host{policy: p, dataRoot: dataRoot, usage: make(map[string]*pluginUsage)}
 	for _, opt := range opts {
 		opt(h)
 	}
 	return h
+}
+
+// usageLocked 取某插件的用量记录；调用方必须持有 quotaMu。
+func (h *Host) usageLocked(plugin string) *pluginUsage {
+	if h.usage == nil {
+		h.usage = make(map[string]*pluginUsage)
+	}
+	u := h.usage[plugin]
+	if u == nil {
+		u = &pluginUsage{}
+		h.usage[plugin] = u
+	}
+	return u
+}
+
+// chargeRead 累计实际读取字节；超过单插件总读取上限时返回 ErrQuota。
+func (h *Host) chargeRead(plugin string, n int64) error {
+	if n <= 0 {
+		return nil
+	}
+	h.quotaMu.Lock()
+	defer h.quotaMu.Unlock()
+	u := h.usageLocked(plugin)
+	if n > MaxReadBytesPerPlugin-u.readBytes {
+		return fmt.Errorf("%w: 插件 %q 总读取字节超过上限 %d（已读 %d，本次 %d）",
+			ErrQuota, plugin, MaxReadBytesPerPlugin, u.readBytes, n)
+	}
+	u.readBytes += n
+	return nil
+}
+
+// chargeWrite 预占写入字节；超过单插件总写入上限时返回 ErrQuota。
+func (h *Host) chargeWrite(plugin string, n int64) error {
+	if n <= 0 {
+		return nil
+	}
+	h.quotaMu.Lock()
+	defer h.quotaMu.Unlock()
+	u := h.usageLocked(plugin)
+	if n > MaxWriteBytesPerPlugin-u.writeBytes {
+		return fmt.Errorf("%w: 插件 %q 总写入字节超过上限 %d（已写 %d，本次 %d）",
+			ErrQuota, plugin, MaxWriteBytesPerPlugin, u.writeBytes, n)
+	}
+	u.writeBytes += n
+	return nil
+}
+
+// refundWrite 在写入失败时退回预占的字节；只在 Host.Write 内部调用。
+func (h *Host) refundWrite(plugin string, n int64) {
+	if n <= 0 {
+		return
+	}
+	h.quotaMu.Lock()
+	defer h.quotaMu.Unlock()
+	u := h.usageLocked(plugin)
+	u.writeBytes -= n
+	if u.writeBytes < 0 {
+		u.writeBytes = 0
+	}
+}
+
+// acquireHandle 预占一个打开句柄名额；超过单插件句柄上限时返回 ErrQuota。
+func (h *Host) acquireHandle(plugin string) error {
+	h.quotaMu.Lock()
+	defer h.quotaMu.Unlock()
+	u := h.usageLocked(plugin)
+	if u.openHandles >= MaxOpenHandlesPerPlugin {
+		return fmt.Errorf("%w: 插件 %q 同时打开句柄数超过上限 %d",
+			ErrQuota, plugin, MaxOpenHandlesPerPlugin)
+	}
+	u.openHandles++
+	return nil
+}
+
+// releaseHandle 释放一个打开句柄名额；由 OpenedFile.Close 的 once 保证恰好一次。
+func (h *Host) releaseHandle(plugin string) {
+	h.quotaMu.Lock()
+	defer h.quotaMu.Unlock()
+	u := h.usageLocked(plugin)
+	u.openHandles--
+	if u.openHandles < 0 {
+		u.openHandles = 0
+	}
 }
 
 // Allow 暴露策略检查（供 plugin.call 等非文件能力使用）。
@@ -320,7 +430,14 @@ func (h *Host) Read(plugin, path string) ([]byte, error) {
 	if fi.Size() > maxIOSize {
 		return nil, fmt.Errorf("capability: 文件超过 %d 字节上限", maxIOSize)
 	}
-	return os.ReadFile(full)
+	b, err := os.ReadFile(full)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.chargeRead(plugin, int64(len(b))); err != nil {
+		return nil, err
+	}
+	return b, nil
 }
 
 // Write 写逻辑根下的文件（缺省为 plugin: 插件数据目录；workspace: 需 workspace.write）。
@@ -350,7 +467,80 @@ func (h *Host) Write(plugin, path string, data []byte) error {
 	// 检查与写入之间存在 TOCTOU 窗口（审计 B4）：exec 插件与宿主同用户，
 	// 无法靠标准库消除；这里只保证"检查时刻合法"，不是内核级强制。
 	// 真正的强制隔离由 wasm 运行时承担（M10）。
-	return os.WriteFile(full, data, 0o644)
+	if err := h.chargeWrite(plugin, int64(len(data))); err != nil {
+		return err
+	}
+	if err := os.WriteFile(full, data, 0o644); err != nil {
+		h.refundWrite(plugin, int64(len(data)))
+		return err
+	}
+	return nil
+}
+
+// OpenedFile 是一个由 Host 校验并打开的只读文件句柄（wasm 句柄表持有它）。
+// ReadAt 会按实际读出的字节累计单插件总读取配额；Close 释放单插件句柄名额。
+type OpenedFile struct {
+	file   *os.File
+	host   *Host
+	plugin string
+	path   string
+
+	closeOnce sync.Once
+	closeErr  error
+}
+
+// Path 返回打开时的逻辑路径（用于审计，不是物理路径）。
+func (f *OpenedFile) Path() string { return f.path }
+
+// OpenFile 按既有逻辑根能力/白名单/路径校验打开只读普通文件（wasm fs.open 的宿主入口）。
+// 旧的整文件 Read 不受影响；这里不读文件内容，文件大小也不受 maxIOSize 限制。
+func (h *Host) OpenFile(plugin, path, mode string) (*OpenedFile, error) {
+	if mode != "r" {
+		return nil, fmt.Errorf("capability: fs.open 仅支持只读模式 \"r\"（收到 %q）", mode)
+	}
+	root, full, err := h.prepare(plugin, path, Read)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.checkReal(root, full); err != nil {
+		return nil, err
+	}
+	fi, err := os.Stat(full)
+	if err != nil {
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() {
+		return nil, fmt.Errorf("capability: fs.open 只支持普通文件: %q", path)
+	}
+	if err := h.acquireHandle(plugin); err != nil {
+		return nil, err
+	}
+	f, err := os.Open(full)
+	if err != nil {
+		h.releaseHandle(plugin)
+		return nil, err
+	}
+	return &OpenedFile{file: f, host: h, plugin: plugin, path: path}, nil
+}
+
+// ReadAt 从 offset 读取最多 len(p) 字节；调用方负责用常规方式处理 io.EOF。
+func (f *OpenedFile) ReadAt(p []byte, off int64) (int, error) {
+	n, err := f.file.ReadAt(p, off)
+	if n > 0 {
+		if qerr := f.host.chargeRead(f.plugin, int64(n)); qerr != nil {
+			return 0, qerr
+		}
+	}
+	return n, err
+}
+
+// Close 关闭底层文件并释放句柄名额；重复调用返回首次关闭结果。
+func (f *OpenedFile) Close() error {
+	f.closeOnce.Do(func() {
+		f.closeErr = f.file.Close()
+		f.host.releaseHandle(f.plugin)
+	})
+	return f.closeErr
 }
 
 // checkReal 逐段确认 full 仍在 root 内（拒绝符号链接 / junction 逃逸）。

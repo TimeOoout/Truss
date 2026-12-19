@@ -7,14 +7,16 @@
 //	{"host_id":1,"capability":"fs.read","args":{"path":"plugin:data/x"}}
 //
 // 宿主 runtime.Wasm 在等工具应答的循环里处理该请求，把 {host_id,data|error} 写回 stdin。
-// 桥接 fs.read/write/stat/list、plugin.call、bus.publish/subscribe；DataDir 读 TRUSS_PLUGIN_DATA。
+// 桥接旧 fs.read/write/stat/list、句柄式只读 fs.open/read/close（handle 表在宿主 wasm 实例内）、
+// plugin.call、bus.publish/subscribe；DataDir 读 TRUSS_PLUGIN_DATA。
 //
-// truss: v2.2.0-alpha
+// truss: v2.3.0-alpha
 package sdk
 
 import (
 	"bufio"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -119,6 +121,86 @@ func List(ctx context.Context, path string) ([]string, error) {
 		return nil, fmt.Errorf("sdk: fs.list 响应不是合法 JSON: %w", err)
 	}
 	return names, nil
+}
+
+// FileHandle 是 wasip1 实例内由宿主 fs.open 返回的只读文件句柄。
+//
+// 句柄只在打开它的那次 wasm 实例、那个插件内有效：其它插件/实例、关闭后或伪造的 handle
+// 都会被宿主拒绝；实例超时、Stop 退出时宿主也会关闭并清空全部句柄。
+type FileHandle uint64
+
+// OpenFile 通过宿主能力桥按逻辑根白名单打开只读文件（mode 目前只支持 "r"）。
+// 打开不读文件内容，因此不受旧的整文件 16 MiB 上限限制；分块读取用 FileHandle.ReadAt。
+func OpenFile(ctx context.Context, path, mode string) (FileHandle, error) {
+	_ = ctx
+	raw, err := wasmHostCapability("fs.open", map[string]string{"path": path, "mode": mode})
+	if err != nil {
+		return 0, err
+	}
+	var resp struct {
+		Handle uint64 `json:"handle"`
+	}
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		return 0, fmt.Errorf("sdk: fs.open 应答不是合法 JSON: %w", err)
+	}
+	if resp.Handle == 0 {
+		return 0, errors.New("sdk: fs.open 应答缺少有效 handle")
+	}
+	return FileHandle(resp.Handle), nil
+}
+
+// ReadAt 从句柄读取从 offset 开始、最多 limit 字节的数据。
+// eof 只有在读操作遇到文件末尾时才为 true；恰好读满最后一块时为 false，需再读一次得到空数据+true。
+// data 在 wire 上是 base64；本方法返回解码后的原始字节。
+func (h FileHandle) ReadAt(ctx context.Context, offset int64, limit int) ([]byte, bool, error) {
+	_ = ctx
+	if h == 0 {
+		return nil, false, errors.New("sdk: 文件句柄无效")
+	}
+	raw, err := wasmHostCapability("fs.read", map[string]string{
+		"handle": strconv.FormatUint(uint64(h), 10),
+		"offset": strconv.FormatInt(offset, 10),
+		"limit":  strconv.Itoa(limit),
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	var resp struct {
+		Data string `json:"data"`
+		EOF  bool   `json:"eof"`
+	}
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		return nil, false, fmt.Errorf("sdk: fs.read 应答不是合法 JSON: %w", err)
+	}
+	data, err := base64.StdEncoding.DecodeString(resp.Data)
+	if err != nil {
+		return nil, false, fmt.Errorf("sdk: fs.read 的 data 不是合法 base64: %w", err)
+	}
+	return data, resp.EOF, nil
+}
+
+// Close 关闭句柄；重复关闭或关闭不属于当前实例的 handle 会得到宿主错误。
+func (h FileHandle) Close(ctx context.Context) error {
+	_ = ctx
+	if h == 0 {
+		return errors.New("sdk: 文件句柄无效")
+	}
+	raw, err := wasmHostCapability("fs.close", map[string]string{
+		"handle": strconv.FormatUint(uint64(h), 10),
+	})
+	if err != nil {
+		return err
+	}
+	var resp struct {
+		OK bool `json:"ok"`
+	}
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		return fmt.Errorf("sdk: fs.close 应答不是合法 JSON: %w", err)
+	}
+	if !resp.OK {
+		return errors.New("sdk: fs.close 未确认关闭")
+	}
+	return nil
 }
 
 // DataDir 返回宿主通过 WASI 环境注入的插件数据目录（不 preopen 目录本身）。

@@ -4,8 +4,9 @@
 // 向 stdout 写应答；Start 等首行 {"truss":"ready"}，Call 发一行请求并等一行应答。
 // 工具调用 + sdk.Config；ReadFile/WriteFile/Stat/List/Call/事件总线/DataDir 经 stdio 能力桥（host_id）/
 // WASI 环境可用；不 preopen 插件目录、不接网络。Startup 也可发 host_id 能力请求（Start 的 ready 循环处理）。
+// 句柄式只读 fs.open/read/close 也经同一 host_id 能力桥，句柄表与关闭清理在 wasm_fs.go。
 //
-// truss: v2.1.1-alpha
+// truss: v2.3.0-alpha
 package runtime
 
 import (
@@ -39,6 +40,14 @@ type WasmConfig struct {
 	// 宿主在这里经 app 的能力网关执行后把 {"host_id","data"|"error"} 写回 stdin。
 	// 为 nil 时 wasm 能力请求返回错误（wasm 第一版无能力）。
 	Capability func(ctx context.Context, capability string, args map[string]string) (any, error)
+
+	// OpenFile 是 wasm 句柄式 fs.open 的宿主入口（校验/审计由 app 经 capability.Host 完成）。
+	// 为 nil 时 fs.open 返回明确错误。返回的文件由本 Wasm 实例的句柄表持有并负责关闭。
+	OpenFile func(ctx context.Context, path, mode string) (WasmFile, error)
+
+	// Audit 记录句柄式 fs.read / fs.close 的 capability.call / capability.denied；
+	// fs.open 的审计在 OpenFile 回调内记录。为 nil 时不记。
+	Audit func(event string, fields map[string]any)
 }
 
 // Wasm 是一个 wasip1 插件实例（一次性，Start→Call→Stop）。
@@ -67,6 +76,11 @@ type Wasm struct {
 	stderr     *lockedBuffer
 	startupErr error
 	runCancel  context.CancelFunc
+
+	pluginName     string
+	handles        map[uint64]*fileHandle
+	nextHandle     uint64
+	handlesClosing bool
 }
 
 type lockedBuffer struct {
@@ -113,7 +127,11 @@ func NewWasmFromManifest(m *manifest.Manifest, cfg WasmConfig) (*Wasm, error) {
 	if cfg.CallTimeout <= 0 {
 		cfg.CallTimeout = DefaultCallTimeout
 	}
-	w := &Wasm{manifest: m, cfg: cfg, stderr: &lockedBuffer{}, callSem: make(chan struct{}, 1)}
+	w := &Wasm{
+		manifest: m, cfg: cfg, pluginName: m.Declared.Name,
+		stderr: &lockedBuffer{}, callSem: make(chan struct{}, 1),
+		handles: make(map[uint64]*fileHandle),
+	}
 	path := filepath.Join(cfg.WorkDir, entry)
 	absDir, err1 := filepath.Abs(cfg.WorkDir)
 	absPath, err2 := filepath.Abs(path)
@@ -207,6 +225,8 @@ func (w *Wasm) Start(ctx context.Context) error {
 	w.mu.Unlock()
 	go func() {
 		_, runErr := start.Call(runCtx)
+		// 实例自然退出或崩溃：在 close(done) 前关闭并清空本实例全部句柄。
+		w.closeAllHandles()
 		w.mu.Lock()
 		w.exitErr = runErr
 		w.mu.Unlock()
@@ -324,9 +344,7 @@ func writePipe(ctx context.Context, w *io.PipeWriter, data []byte) error {
 
 func (w *Wasm) replyCapability(ctx context.Context, hostID uint64, capName string, args map[string]string, stdinW *io.PipeWriter) error {
 	reply := map[string]any{"host_id": hostID}
-	if w.cfg.Capability == nil {
-		reply["error"] = "wasm 能力网关未接入"
-	} else if result, err := w.cfg.Capability(ctx, capName, args); err != nil {
+	if result, err := w.execCapability(ctx, capName, args); err != nil {
 		reply["error"] = err.Error()
 	} else {
 		reply["data"] = result
@@ -343,6 +361,14 @@ func (w *Wasm) setFailed() {
 	w.mu.Lock()
 	w.failed = true
 	w.mu.Unlock()
+}
+
+// failStop 把实例标为失败并同步关闭（含句柄清理），供 Call 的协议/管道错误路径复用。
+func (w *Wasm) failStop() {
+	w.setFailed()
+	failCtx, cancelFail := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	_ = w.shutdown(failCtx)
+	cancelFail()
 }
 
 // Health 检查模块仍在运行（第一版不额外 ping）。
@@ -461,6 +487,7 @@ func (w *Wasm) Call(ctx context.Context, method string, in json.RawMessage) (jso
 			return nil, fmt.Errorf("%w: wasm 已退出: %v\n%s", ErrUnhealthy, e, w.stderr.String())
 		case res := <-lineCh:
 			if res.err != nil {
+				w.failStop()
 				return nil, fmt.Errorf("runtime: 读 wasm 应答失败: %v\n%s", res.err, w.stderr.String())
 			}
 			var env struct {
@@ -472,6 +499,7 @@ func (w *Wasm) Call(ctx context.Context, method string, in json.RawMessage) (jso
 				Error      string            `json:"error"`
 			}
 			if err := json.Unmarshal(res.line, &env); err != nil {
+				w.failStop()
 				return nil, fmt.Errorf("runtime: wasm 应答不是合法 JSON: %v", err)
 			}
 			if env.HostID != 0 {
@@ -485,6 +513,7 @@ func (w *Wasm) Call(ctx context.Context, method string, in json.RawMessage) (jso
 				continue // 继续等工具应答；期间可以有多轮宿主能力调用
 			}
 			if env.ID != id {
+				w.failStop()
 				return nil, fmt.Errorf("runtime: wasm 应答 id 不匹配: got %d want %d", env.ID, id)
 			}
 			if env.Error != "" {
@@ -514,6 +543,8 @@ func (w *Wasm) Stop(ctx context.Context) error {
 }
 
 func (w *Wasm) shutdown(ctx context.Context) error {
+	// 超时 / Stop / 启动失败 / 协议失败：先关闭并清空句柄，再拆管道与 wazero 实例。
+	w.closeAllHandles()
 	w.mu.Lock()
 	stdinW, stdoutR, mod, rt, done, runCancel := w.stdinW, w.stdoutR, w.mod, w.rt, w.done, w.runCancel
 	w.mu.Unlock()

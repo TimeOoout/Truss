@@ -2,7 +2,7 @@
 //
 // 身份从 X-Truss-Token 解析而不是相信请求体：否则插件可以冒充别人，按别人的能力策略调用。
 //
-// truss: v1.0.9-beta.5
+// truss: v2.3.0-alpha
 
 package httpapi
 
@@ -24,6 +24,7 @@ type CapabilityHost interface {
 	Write(plugin, path string, data []byte) error
 	Stat(plugin, path string) (os.FileInfo, error)
 	List(plugin, path string) ([]os.DirEntry, error)
+	OpenFile(plugin, path, mode string) (*capability.OpenedFile, error)
 }
 
 type CapabilityDeps struct {
@@ -126,6 +127,25 @@ func (d CapabilityDeps) ExecForPlugin(caller, capability string, args map[string
 	}
 	d.log("capability.call", map[string]any{"plugin": caller, "cap": capability, "path": args["path"]})
 	return data, nil
+}
+
+// OpenFileForPlugin 是 wasm 句柄式 fs.open 的宿主入口：仍复用 capability.Host 的路径/逻辑根/
+// 白名单校验，并记录与 HTTP 能力端点同形的审计事件。返回的 OpenedFile 由 wasm 实例句柄表持有。
+func (d CapabilityDeps) OpenFileForPlugin(caller, path, mode string) (*capability.OpenedFile, error) {
+	if d.Host == nil {
+		return nil, errors.New("能力网关未接入")
+	}
+	f, err := d.Host.OpenFile(caller, path, mode)
+	if err != nil {
+		d.log("capability.denied", map[string]any{
+			"plugin": caller, "cap": "fs.open", "path": path, "error": err.Error(),
+		})
+		return nil, err
+	}
+	d.log("capability.call", map[string]any{
+		"plugin": caller, "cap": "fs.open", "path": path, "mode": mode,
+	})
+	return f, nil
 }
 
 // exec 分发能力名到具体操作。

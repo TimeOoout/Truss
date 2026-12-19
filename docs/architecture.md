@@ -1,6 +1,6 @@
 # Truss 架构总览
 
-> 对应版本：v2.0.0-alpha（最后核对 2026-12-18）
+> 对应版本：v2.3.0-alpha（最后核对 2026-12-19）
 > 本文回答四个问题：**系统由什么组成、每个包负责什么、状态存在哪、一次操作怎么流动。**
 
 ---
@@ -14,7 +14,7 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 工作区 / 项目运行 / 跨插件调用已落地；多会话协议（M30）round/stateVersion/lease/fencing/context/handoff 已落地（见 §4.2 与 ROADMAP）。
 
 - 能声称：安装期自动校验与修复（183/183 达穷举最优）、能力网关（wasm 强制 / exec 约定）、TWC L1 项目规格离线校验
-- 不能声称：多插件协作运行时已可用、运行期自愈、资源配额、事中阻断未授权 IO、TWC 概率规划
+- 不能声称：多插件协作运行时已可用、运行期自愈、通用资源调度/租户配额（仅 wasm 句柄式 FS 有单插件配额）、事中阻断未授权 IO、TWC 概率规划
   —— 见 `docs/positioning.md`
 
 ## 2. 系统总览
@@ -59,7 +59,7 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 | `internal/gate` | 在图上执行 `G-001~G-006` 与批次规则 `M-016`，产出结构化诊断 | graph, manifest |
 | `internal/repair` | 图编辑修复：操作原语、代价模型、贪心 + 前瞻、`Optimal` 穷举对照 | gate, graph, manifest |
 | `internal/registry` | 安装记录、UUIDv7、产物哈希、数据目录分配、zip 解析 | gate, manifest |
-| `internal/runtime` | exec 运行时：子进程启停、健康检查、`/call` 调用 | manifest |
+| `internal/runtime` | exec / wasm 运行时：子进程与 wazero 实例生命周期、能力桥、wasm 句柄式只读 FS 与单插件配额、健康检查、`/call` 调用 | capability, manifest |
 | `internal/scheduler` | Kahn 分层启动、同层并发、失败回滚、`StopOne` | gate, graph, manifest, runtime |
 | `internal/capability` | 能力网关：策略校验、路径约束（含 junction 拦截） | manifest |
 | `internal/bus` | 事件总线注册表：topic → 订阅插件短名；校验/Retain | 标准库 |
@@ -242,7 +242,7 @@ repair.Repair(manifests, cfg)
 | 安装/卸载 | 管理员令牌（`admin.token`，0600；Windows 上非 ACL 隔离）；Token 由用户手动粘贴到 /demo/，服务端不注入；Host 白名单仅允许回环地址（DNS rebinding 加固） | 强（默认拒绝，但不构成多用户隔离） |
 | 插件 → 宿主 | 每插件独立令牌，身份由令牌解析 | 强 |
 | 宿主 → 插件 | `/call` 校验令牌 | 强 |
-| 文件访问 | 逻辑根约束（`plugin:` → 插件数据目录，`fs.*`；`workspace:` → 工作区共享区，`workspace.*`）+ 符号链接/junction 拦截 + 16 MiB 上限 | 强（wasm 前唯一强制项） |
+| 文件访问 | 逻辑根约束（`plugin:` → 插件数据目录，`fs.*`；`workspace:` → 工作区共享区，`workspace.*`）+ 符号链接/junction 拦截 + 旧整文件 16 MiB 上限 / 句柄分块单次 1 MiB | 强（wasm 前唯一强制项）；wasm 另有单插件句柄/总读写配额 |
 | 插件行为 | 事后审计（`capability.call`） | 弱（exec 无法阻断，见 `.devnote/0009`） |
 
 ## 10. 版本与文档约定
@@ -256,7 +256,7 @@ repair.Repair(manifests, cfg)
 
 | 项 | 状态 |
 |---|---|
-| wasm 运行时 | wazero v1.12.0；wasip1 模块 stdio NDJSON 工具调用（M10 第一版）；`truss build --target=wasm` 可用；能力桥 fs.read/write/stat/list、plugin.call、bus.* 已支持 |
+| wasm 运行时 | wazero v1.12.0；wasip1 模块 stdio NDJSON 工具调用；`truss build --target=wasm` 可用；能力桥旧 fs.read/write/stat/list、句柄式只读 fs.open/fs.read(handle)/fs.close、plugin.call、bus.* 已支持；句柄表按实例隔离并在超时/Stop/实例失败时清理；单插件句柄/总读写与单次读取配额由宿主执行 |
 | 强制文件隔离 | 只有 wasm 能强制；exec 是约定 + 审计 |
 | 多发布者同名 | v1 安装期拒绝；身份键重构在 v1.1（ROADMAP §4） |
 | repair 口径加固 | 押后 v2（CR-069/070/079/082） |

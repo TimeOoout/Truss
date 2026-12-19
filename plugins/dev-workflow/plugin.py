@@ -28,27 +28,30 @@ def run(args, env_extra=None):
     }
 
 
+def checked(res, name):
+    if not res["ok"]:
+        raise RuntimeError(name + " failed: " + (res.get("stderr") or res.get("stdout") or "")[:2000])
+    return res
+
+
 def project_check(_data):
-    res = run(["go", "run", "./cmd/truss", "project", "check", find_root()])
-    if res["exitCode"] != 0:
-        raise RuntimeError("project check failed: " + res["stderr"] + res["stdout"])
-    return {"ok": True, "detail": res["stdout"]}
+    return checked(run(["go", "run", "./cmd/truss", "project", "check", find_root()]), "project check")
 
 
 def go_test(_data):
-    return run(["go", "test", "./..."])
+    return checked(run(["go", "test", "./..."]), "go test")
 
 
 def go_vet(_data):
-    return run(["go", "vet", "./..."])
+    return checked(run(["go", "vet", "./..."]), "go vet")
 
 
 def cross_build(_data):
-    return run(["go", "build", "./..."], {"GOOS": "linux", "GOARCH": "amd64"})
+    return checked(run(["go", "build", "./..."], {"GOOS": "linux", "GOARCH": "amd64"}), "cross build")
 
 
 def doc_sync(_data):
-    return run(["go", "test", "./internal/repocheck"])
+    return checked(run(["go", "test", "./internal/repocheck"]), "doc-sync")
 
 
 serve(Plugin(name="dev-workflow", tools=[

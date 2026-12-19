@@ -79,3 +79,21 @@ func runTWCRound(args []string) int {
 		return 2
 	}
 }
+
+func runTWCContext(args []string) int {
+	fs := flag.NewFlagSet("truss twc context", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	node := fs.String("node", "", "workflow 节点 id")
+	dir := fs.String("dir", ".", "项目目录（含 truss.project/）")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	ctx, err := round.ContextPack(*dir, *node)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "truss twc context:", err)
+		return 1
+	}
+	raw, _ := json.MarshalIndent(ctx, "", "  ")
+	fmt.Println(string(raw))
+	return 0
+}

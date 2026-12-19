@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -44,21 +45,21 @@ func TestRoundStartFinish(t *testing.T) {
 	if _, err := Start(root, "other"); err == nil {
 		t.Fatal("已有 active round 时再次 start 应失败")
 	}
-	fin, err := Finish(root, start.Round.ID, "ok", "done")
+	fin, err := FinishFenced(root, start.Round.ID, "ok", "done", start.Round.FencingToken)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if fin.State.StateVersion != 1 || fin.Round.Status != "finished" || fin.Round.Outcome != "ok" {
 		t.Fatalf("finish 结果不对: %+v", fin)
 	}
-	if _, err := Finish(root, start.Round.ID, "ok", "again"); err == nil {
+	if _, err := FinishFenced(root, start.Round.ID, "ok", "again", start.Round.FencingToken); err == nil {
 		t.Fatal("没有 active round 时 finish 应失败")
 	}
 }
 
 func TestRoundFinishRequiresStartAndVersion(t *testing.T) {
 	root := mkProject(t)
-	if _, err := Finish(root, "", "ok", ""); err == nil || !strings.Contains(err.Error(), "没有进行中") {
+	if _, err := FinishFenced(root, "", "ok", "", 1); err == nil || !strings.Contains(err.Error(), "round id 必填") {
 		t.Fatalf("未 start 的 finish 应失败: %v", err)
 	}
 	start, err := Start(root, "build")
@@ -71,7 +72,7 @@ func TestRoundFinishRequiresStartAndVersion(t *testing.T) {
 	if err := save(root, st); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Finish(root, start.Round.ID, "ok", ""); err == nil || !strings.Contains(err.Error(), "stateVersion 冲突") {
+	if _, err := FinishFenced(root, start.Round.ID, "ok", "", start.Round.FencingToken); err == nil || !strings.Contains(err.Error(), "stateVersion 冲突") {
 		t.Fatalf("stateVersion 冲突应拒绝 finish: %v", err)
 	}
 }
@@ -113,5 +114,26 @@ func TestRoundFencingAndLeaseExpiry(t *testing.T) {
 	}
 	if _, err := FinishFenced(root, b.Round.ID, "ok", "", b.Round.FencingToken); err != nil {
 		t.Fatalf("新 round finish: %v", err)
+	}
+}
+
+func TestConcurrentStartOnlyOneSucceeds(t *testing.T) {
+	root := mkProject(t)
+	var wg sync.WaitGroup
+	errs := make(chan error, 8)
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() { defer wg.Done(); _, err := Start(root, "build"); errs <- err }()
+	}
+	wg.Wait()
+	close(errs)
+	ok := 0
+	for err := range errs {
+		if err == nil {
+			ok++
+		}
+	}
+	if ok != 1 {
+		t.Fatalf("并发 start 应只有一个成功，实际 %d", ok)
 	}
 }

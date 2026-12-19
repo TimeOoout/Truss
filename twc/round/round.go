@@ -123,10 +123,36 @@ func projectRoot(dir string) (string, error) {
 	return filepath.Dir(pjDir), nil
 }
 
-func newID() string {
+func newID() (string, error) {
 	b := make([]byte, 4)
-	_, _ = rand.Read(b)
-	return time.Now().UTC().Format("20060102T150405") + "-" + hex.EncodeToString(b)
+	if _, err := rand.Read(b); err != nil {
+		return "", fmt.Errorf("生成 round id 失败: %w", err)
+	}
+	return time.Now().UTC().Format("20060102T150405") + "-" + hex.EncodeToString(b), nil
+}
+
+// acquireStateLock 用 O_EXCL lock 文件把 load→改→save 串行化（跨进程）；超时报繁忙。
+func acquireStateLock(root string) (func(), error) {
+	dir := filepath.Join(root, ".truss")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return nil, err
+	}
+	lock := filepath.Join(dir, "rounds.lock")
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		f, err := os.OpenFile(lock, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if err == nil {
+			f.Close()
+			return func() { _ = os.Remove(lock) }, nil
+		}
+		if !os.IsExist(err) {
+			return nil, err
+		}
+		if time.Now().After(deadline) {
+			return nil, fmt.Errorf("round state 被其它会话锁定，稍后重试")
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
 }
 
 // Start 开始一轮：要求没有未 finish 的 active round；stateVersion 不变。
@@ -191,11 +217,16 @@ func Start(dir, node string) (StartResult, error) {
 		}
 	}
 	collect(node)
+	now := time.Now().UTC()
+	unlock, lerr := acquireStateLock(root)
+	if lerr != nil {
+		return StartResult{}, lerr
+	}
+	defer unlock()
 	st, err := load(root)
 	if err != nil {
 		return StartResult{}, err
 	}
-	now := time.Now().UTC()
 	if st.Round != nil && st.Round.Status == "started" {
 		if now.Before(st.Round.LeaseExpiresAt) {
 			return StartResult{}, fmt.Errorf("项目已有进行中的 round %s（node=%s，lease 到 %s）；先 finish", st.Round.ID, st.Round.Node, st.Round.LeaseExpiresAt.Format(time.RFC3339))
@@ -209,7 +240,11 @@ func Start(dir, node string) (StartResult, error) {
 		st.Round = nil
 	}
 	st.FencingCounter++
-	r := Round{ID: newID(), Node: node, Status: "started", BaseVersion: st.StateVersion, StartedAt: now, FencingToken: st.FencingCounter, LeaseExpiresAt: now.Add(time.Hour)}
+	rid, idErr := newID()
+	if idErr != nil {
+		return StartResult{}, idErr
+	}
+	r := Round{ID: rid, Node: node, Status: "started", BaseVersion: st.StateVersion, StartedAt: now, FencingToken: st.FencingCounter, LeaseExpiresAt: now.Add(time.Hour)}
 	runDir := filepath.Join(root, "runs", r.ID)
 	for _, sub := range []string{"input", "shared", "output", "tmp"} {
 		if err := os.MkdirAll(filepath.Join(runDir, sub), 0o755); err != nil {
@@ -235,10 +270,21 @@ func FinishFenced(dir, roundID, outcome, summary string, fencing uint64) (Finish
 
 // FinishWithHandoff 是带结构化 handoff 的 finish：Artifacts/Next/OpenQuestions 随 round 保存。
 func FinishWithHandoff(dir, roundID, outcome, summary string, fencing uint64, handoff Handoff) (FinishResult, error) {
+	if strings.TrimSpace(roundID) == "" {
+		return FinishResult{}, fmt.Errorf("round finish 需要 --round（round id 必填）")
+	}
+	if fencing == 0 {
+		return FinishResult{}, fmt.Errorf("round finish 需要 --fencing（fencingToken 必填）")
+	}
 	root, err := projectRoot(dir)
 	if err != nil {
 		return FinishResult{}, err
 	}
+	unlock, lerr := acquireStateLock(root)
+	if lerr != nil {
+		return FinishResult{}, lerr
+	}
+	defer unlock()
 	st, err := load(root)
 	if err != nil {
 		return FinishResult{}, err
@@ -246,13 +292,13 @@ func FinishWithHandoff(dir, roundID, outcome, summary string, fencing uint64, ha
 	if st.Round == nil || st.Round.Status != "started" {
 		return FinishResult{}, fmt.Errorf("没有进行中的 round；先 start")
 	}
-	if strings.TrimSpace(roundID) != "" && st.Round.ID != strings.TrimSpace(roundID) {
+	if st.Round.ID != strings.TrimSpace(roundID) {
 		return FinishResult{}, fmt.Errorf("round id 不匹配: 当前 %s", st.Round.ID)
 	}
 	if time.Now().UTC().After(st.Round.LeaseExpiresAt) {
 		return FinishResult{}, fmt.Errorf("round lease 已过期（fencing=%d）；请重新 start 获取新 lease", st.Round.FencingToken)
 	}
-	if fencing != 0 && st.Round.FencingToken != fencing {
+	if st.Round.FencingToken != fencing {
 		return FinishResult{}, fmt.Errorf("fencingToken 不匹配: current=%d got=%d（旧会话被抢占）", st.Round.FencingToken, fencing)
 	}
 	if st.StateVersion != st.Round.BaseVersion {
@@ -352,6 +398,9 @@ func ContextPack(dir, node string) (Context, error) {
 		}
 	}
 	collect(node)
-	st, _ := load(root)
+	st, lerr := load(root)
+	if lerr != nil {
+		return Context{}, lerr
+	}
 	return Context{Node: node, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec}, nil
 }

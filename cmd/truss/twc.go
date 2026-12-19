@@ -25,8 +25,11 @@ func runTWC(args []string) int {
 	if len(args) > 0 && args[0] == "round" {
 		return runTWCRound(args[1:])
 	}
+	if len(args) > 0 && args[0] == "context" {
+		return runTWCContext(args[1:])
+	}
 	if len(args) == 0 || args[0] != "plan" {
-		fmt.Fprintln(os.Stderr, "用法: truss twc plan -provider <插件短名> -intent <意图> [-dir 项目目录] [-apply] [-addr 地址] [-data 数据目录]\n      truss twc round start|finish ...")
+		fmt.Fprintln(os.Stderr, "用法: truss twc plan -provider <插件短名> -intent <意图> [-dir 项目目录] [-apply] [-addr 地址] [-data 数据目录]\n      truss twc context -node <节点> [-dir 项目目录]\n      truss twc round start|finish ...")
 		return 2
 	}
 	fs := flag.NewFlagSet("truss twc plan", flag.ContinueOnError)

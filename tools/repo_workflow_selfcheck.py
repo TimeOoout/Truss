@@ -52,7 +52,8 @@ def http_json(url, token=None, data=None, content_type="application/json"):
 
 def main():
     exe = find_or_build_truss()
-    td = ROOT / ".cache" / "pywf-selfcheck"
+    td = ROOT / ".cache" / ("pywf-selfcheck-" + str(os.getpid()))
+    if td.exists(): shutil.rmtree(td, ignore_errors=True)
     data = td / "data"
     out = td / "build"
     data.mkdir(parents=True, exist_ok=True)

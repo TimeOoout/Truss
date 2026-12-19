@@ -35,7 +35,8 @@ func TestMCPRoundTools(t *testing.T) {
 	}
 	var st struct {
 		Round struct {
-			ID string `json:"id"`
+			ID           string `json:"id"`
+			FencingToken uint64 `json:"fencingToken"`
 		} `json:"round"`
 	}
 	if err := json.Unmarshal(rawState, &st); err != nil {
@@ -44,7 +45,7 @@ func TestMCPRoundTools(t *testing.T) {
 	if st.Round.ID == "" {
 		t.Fatal("start 未写 round id")
 	}
-	finRaw, _ := json.Marshal(map[string]any{"round": st.Round.ID, "outcome": "ok", "dir": root})
+	finRaw, _ := json.Marshal(map[string]any{"round": st.Round.ID, "fencing": st.Round.FencingToken, "outcome": "ok", "dir": root})
 	if _, err := roundFinishTool(finRaw); err != nil {
 		t.Fatalf("round_finish: %v", err)
 	}

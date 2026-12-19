@@ -23,7 +23,7 @@
 - **三种 SDK 执行模式**：Go exec、Go wasm（wazero wasip1，stdio NDJSON 能力桥）、Python（标准库 SDK、
   自动下载/托管解释器、每插件 venv 依赖自检）；
 - **开发流程模板**：`truss project init`（内置 `dev-workflow` / `minimal`，也支持外部目录模板）；
-- **只读 MCP 治理面**：`truss mcp`（project_check / check / repair dry-run / status / logs）。
+- **MCP 治理面**：`truss mcp`（project_check / check / repair dry-run / status / logs，以及 M30 round_start / round_finish / twc_context）。
 - **独立演示模板**：`templates/demo-web/`（不内嵌令牌，手动填 token 仅存 sessionStorage）。
 
 能力详情与限制：[docs/sdk-capabilities.md](docs/sdk-capabilities.md)、[docs/project-templates.md](docs/project-templates.md)、

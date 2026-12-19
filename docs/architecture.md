@@ -10,7 +10,7 @@
 **Truss 是项目治理与架构维护的脚手架 + 多插件协作运行时。**
 v1 已完成地基：安装期用图算法把不可信声明修成可调度对象，运行期用能力网关约束插件行为；
 v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目规格前端。
-当前代码只实现了 v1 与 v2 的第一批 TWC L1（`twc/v1` schema + `truss project check`）；
+当前已实现 TWC L1（`truss project check` / `workspace check`）、M30 round 检查点（`truss twc round` / `twc context` / MCP round 工具）；
 工作区 / 项目运行 / 跨插件调用已落地；多会话协议（M30）仍是规划（见 §4.2 与 ROADMAP）。
 
 - 能声称：安装期自动校验与修复（183/183 达穷举最优）、能力网关（wasm 强制 / exec 约定）、TWC L1 项目规格离线校验
@@ -135,7 +135,7 @@ workspace/                          # 默认工作区，与 .truss 同级；首�
 - 能力路径改为逻辑根 `plugin:` / `project:` / `workspace:` / `run:`，由宿主解析到物理路径；
 - TWC 是宿主侧可信组件，通过 API 读写项目 / 工作区，不走插件能力网关；
   普通插件不能读写 `truss.project/`、`workspace.json`、`.truss/`；
-- 多会话：`twc round start/finish` + context pack + stateVersion；lease / fencing 后置（devnote 0019）。
+- 多会话：`twc round start/finish` + context pack + stateVersion + lease/fencing（devnote 0019 / 0071）。
 
 ## 5. 核心数据结构
 
@@ -239,7 +239,7 @@ repair.Repair(manifests, cfg)
 
 | 面 | 措施 | 强度 |
 |---|---|---|
-| 安装/卸载 | 管理员令牌（`admin.token`，0600；Windows 上非 ACL 隔离）；演示页由同一进程注入，跨站页面受同源策略保护（B2） | 强（默认拒绝，但不构成多用户隔离） |
+| 安装/卸载 | 管理员令牌（`admin.token`，0600；Windows 上非 ACL 隔离）；Token 由用户手动粘贴到 /demo/，服务端不注入；Host 白名单仅允许回环地址（DNS rebinding 加固） | 强（默认拒绝，但不构成多用户隔离） |
 | 插件 → 宿主 | 每插件独立令牌，身份由令牌解析 | 强 |
 | 宿主 → 插件 | `/call` 校验令牌 | 强 |
 | 文件访问 | 逻辑根约束（`plugin:` → 插件数据目录，`fs.*`；`workspace:` → 工作区共享区，`workspace.*`）+ 符号链接/junction 拦截 + 16 MiB 上限 | 强（wasm 前唯一强制项） |

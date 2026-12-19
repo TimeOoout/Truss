@@ -3,11 +3,11 @@
 > **本文件是进度的唯一事实来源。** 任何"做到哪了"的问题，答案只在这里。
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
-- 当前版本：**v2.2.1-beta.1**
+- 当前版本：**v2.2.1-beta**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**beta.1**（第八轮 CR 进行中，评审目录 `.codereview/2026-12-19-01/`，基线 `513051d`；M30 多会话检查点协议进行中；M10/M11/M25 仍在进行；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾）
+- 发布阶段：**beta**（第八轮 CR 已验收通过并闭合，验收见 `.codereview/2026-12-19-01/06-acceptance-2.md`；CR-155 仍有部分 P3 文档残留，见 bugs 台账；M30 多会话检查点协议进行中；M10/M11/M25 仍在进行；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾）
 - 最后核对：2026-12-19
-- 验收基线：`go test ./...` 361 个 pass（286 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12304384 B（约 11.72 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 361 个 pass（286 顶层通过 + 75 子测试通过；另 2 个环境 skip：symlink 权限 / PATH 无可用 Python）/ release 构建 12313088 B（约 11.74 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 
 ---
 
@@ -123,7 +123,7 @@ ROADMAP 的 **v1 / v2 / v3 是产品代际**（做什么）；`MAJOR.MINOR.PATCH
 - 只是我们自己搬目录、改索引格式，启动时自动迁移 → MINOR
 - 要求作者改清单、或调用方改请求、或旧数据无法自动迁移 → MAJOR
 
-当前对应关系：**ROADMAP 阶段一 ↔ `1.x`（已收尾于 v1.0.9-rc.4）；阶段二 ↔ `2.x`（当前 `v2.2.1-beta.1`）**。
+当前对应关系：**ROADMAP 阶段一 ↔ `1.x`（已收尾于 v1.0.9-rc.4）；阶段二 ↔ `2.x`（当前 `v2.2.1-beta`）**。
 
 阶段二（wasm / Python SDK / 共享缓存）如果保持兼容，仍然是 `1.x`。
 下一个周期（v2 主线）定为 **`2.0.0`**：插件配置位置、身份键（`publisher/name`）、协作模型都会变，
@@ -326,6 +326,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-19 | 第八轮第二次验收**通过**，CR 闭合（见 `.codereview/2026-12-19-01/06-acceptance-2.md`）：去 `.N`，`v2.2.1-beta.1 → v2.2.1-beta`；CR-157 改 OS 文件锁（flock/LockFileEx），stale 文件探针与并发 Start 通过；CR-158/159 已清理；CR-155 仍部分 P3；本机基线 361 pass（286+75）+ 2 skip / 12,313,088 B |
 | 2026-12-19 | 验收修复 CR-157 stale lock（OS LockFileEx/flock，移除 O_EXCL）、CR-158 台账回填、CR-159 删除废弃 Finish、CR-155 文档清理；baseline 362 pass / 12313088 B |
 | 2026-12-19 | 第八轮 CR 修复：CR-147 强制 fencing/round id、CR-148 round state 文件锁（并发 Start 只 1 成功）、CR-149 Python 工具失败传播、CR-150 twc context 路由、CR-151 MCP schema、CR-152/153/154/155/156；RESULT.md；基线 362 pass / 12,311,040 B |
 | 2026-12-19 | 开第八轮 CR（`v2.2.1-alpha → v2.2.1-beta.1`）：归档 `.codereview/2026-12-19-01/`，评审基线 `513051d`，范围 `adae670..513051d`（M30 round/context/handoff、Python dev-workflow 插件与 CI 自检、demo token 移除、scheduler reopen、CR 存量清理）；评审未改生产代码 |

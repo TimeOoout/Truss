@@ -27,6 +27,8 @@ jobs:
         run: go run ./cmd/truss project check .
       - name: workspace check
         run: go run ./cmd/truss workspace check .
+      - name: round self-check (M30)
+        run: go run ./tools/roundselfcheck
 
   dco:
     name: DCO sign-off

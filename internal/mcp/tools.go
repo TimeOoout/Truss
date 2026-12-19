@@ -298,6 +298,7 @@ func roundFinishTool(raw json.RawMessage) (any, error) {
 		Round   string `json:"round"`
 		Outcome string `json:"outcome"`
 		Summary string `json:"summary"`
+		Fencing uint64 `json:"fencing"`
 		Dir     string `json:"dir"`
 	}
 	if err := decodeStrict(raw, &args); err != nil {
@@ -306,5 +307,5 @@ func roundFinishTool(raw json.RawMessage) (any, error) {
 	if strings.TrimSpace(args.Dir) == "" {
 		args.Dir = "."
 	}
-	return round.Finish(args.Dir, args.Round, args.Outcome, args.Summary)
+	return round.FinishFenced(args.Dir, args.Round, args.Outcome, args.Summary, args.Fencing)
 }

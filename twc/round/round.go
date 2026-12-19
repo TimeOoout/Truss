@@ -29,12 +29,15 @@ type Round struct {
 	FinishedAt      *time.Time `json:"finishedAt,omitempty"`
 	ChecksPassed    bool       `json:"checksPassed,omitempty"`
 	CheckViolations int        `json:"checkViolations,omitempty"`
+	FencingToken    uint64     `json:"fencingToken"`
+	LeaseExpiresAt  time.Time  `json:"leaseExpiresAt"`
 }
 
 type State struct {
-	StateVersion int    `json:"stateVersion"`
-	Round        *Round `json:"round,omitempty"`
-	Last         *Round `json:"last,omitempty"`
+	StateVersion   int    `json:"stateVersion"`
+	FencingCounter uint64 `json:"fencingCounter,omitempty"`
+	Round          *Round `json:"round,omitempty"`
+	Last           *Round `json:"last,omitempty"`
 }
 
 type Context struct {
@@ -158,10 +161,21 @@ func Start(dir, node string) (StartResult, error) {
 	if err != nil {
 		return StartResult{}, err
 	}
+	now := time.Now().UTC()
 	if st.Round != nil && st.Round.Status == "started" {
-		return StartResult{}, fmt.Errorf("项目已有进行中的 round %s（node=%s）；先 finish", st.Round.ID, st.Round.Node)
+		if now.Before(st.Round.LeaseExpiresAt) {
+			return StartResult{}, fmt.Errorf("项目已有进行中的 round %s（node=%s，lease 到 %s）；先 finish", st.Round.ID, st.Round.Node, st.Round.LeaseExpiresAt.Format(time.RFC3339))
+		}
+		// lease 过期：允许接管；旧 round 标记 expired，其 fencingToken 已失效。
+		old := *st.Round
+		old.Status = "expired"
+		old.Outcome = "expired"
+		old.FinishedAt = &now
+		st.Last = &old
+		st.Round = nil
 	}
-	r := Round{ID: newID(), Node: node, Status: "started", BaseVersion: st.StateVersion, StartedAt: time.Now().UTC()}
+	st.FencingCounter++
+	r := Round{ID: newID(), Node: node, Status: "started", BaseVersion: st.StateVersion, StartedAt: now, FencingToken: st.FencingCounter, LeaseExpiresAt: now.Add(time.Hour)}
 	st.Round = &r
 	if err := save(root, st); err != nil {
 		return StartResult{}, err
@@ -169,8 +183,13 @@ func Start(dir, node string) (StartResult, error) {
 	return StartResult{Round: r, Context: Context{Node: node, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Project: json.RawMessage(projRaw), Workflow: json.RawMessage(dagRaw), NodeSpec: nodeSpec}}, nil
 }
 
-// Finish 结束当前 round：要求 round id 匹配、stateVersion 未变（并发冲突拒绝），成功后 stateVersion+1。
+// Finish 结束当前 round（无 fencing 参数，等价 fencing=0 不校验 token；CLI/MCP 应传 token）。
 func Finish(dir, roundID, outcome, summary string) (FinishResult, error) {
+	return FinishFenced(dir, roundID, outcome, summary, 0)
+}
+
+// FinishFenced 结束当前 round：校验 round id、stateVersion 未变、lease 未过期、fencingToken 匹配。
+func FinishFenced(dir, roundID, outcome, summary string, fencing uint64) (FinishResult, error) {
 	root, err := projectRoot(dir)
 	if err != nil {
 		return FinishResult{}, err
@@ -184,6 +203,12 @@ func Finish(dir, roundID, outcome, summary string) (FinishResult, error) {
 	}
 	if strings.TrimSpace(roundID) != "" && st.Round.ID != strings.TrimSpace(roundID) {
 		return FinishResult{}, fmt.Errorf("round id 不匹配: 当前 %s", st.Round.ID)
+	}
+	if time.Now().UTC().After(st.Round.LeaseExpiresAt) {
+		return FinishResult{}, fmt.Errorf("round lease 已过期（fencing=%d）；请重新 start 获取新 lease", st.Round.FencingToken)
+	}
+	if fencing != 0 && st.Round.FencingToken != fencing {
+		return FinishResult{}, fmt.Errorf("fencingToken 不匹配: current=%d got=%d（旧会话被抢占）", st.Round.FencingToken, fencing)
 	}
 	if st.StateVersion != st.Round.BaseVersion {
 		return FinishResult{}, fmt.Errorf("stateVersion 冲突: base=%d current=%d；请重新 start/读取", st.Round.BaseVersion, st.StateVersion)

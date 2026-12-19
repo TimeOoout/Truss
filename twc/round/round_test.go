@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func mkProject(t *testing.T) string {
@@ -74,5 +75,38 @@ func TestRoundRejectsUnknownNode(t *testing.T) {
 	root := mkProject(t)
 	if _, err := Start(root, "missing"); err == nil {
 		t.Fatal("未知 workflow 节点应被拒绝")
+	}
+}
+
+func TestRoundFencingAndLeaseExpiry(t *testing.T) {
+	root := mkProject(t)
+	a, err := Start(root, "build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Round.FencingToken != 1 {
+		t.Fatalf("首次 fencingToken=%d, want 1", a.Round.FencingToken)
+	}
+	if _, err := FinishFenced(root, a.Round.ID, "ok", "", 99); err == nil {
+		t.Fatal("错误 fencingToken 应拒绝")
+	}
+	// 把当前 lease 改过期，Start 应允许接管且 token 递增。
+	st, _ := load(root)
+	st.Round.LeaseExpiresAt = time.Now().UTC().Add(-time.Second)
+	if err := save(root, st); err != nil {
+		t.Fatal(err)
+	}
+	b, err := Start(root, "other")
+	if err != nil {
+		t.Fatalf("lease 过期后应允许接管: %v", err)
+	}
+	if b.Round.FencingToken != 2 {
+		t.Fatalf("接管后 fencingToken=%d, want 2", b.Round.FencingToken)
+	}
+	if _, err := FinishFenced(root, a.Round.ID, "ok", "", a.Round.FencingToken); err == nil {
+		t.Fatal("旧 round 的 finish 应被拒绝")
+	}
+	if _, err := FinishFenced(root, b.Round.ID, "ok", "", b.Round.FencingToken); err != nil {
+		t.Fatalf("新 round finish: %v", err)
 	}
 }

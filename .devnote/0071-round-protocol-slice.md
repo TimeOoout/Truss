@@ -14,3 +14,7 @@
 ## MCP 工具
 - 	russ mcp 现在暴露 ound_start / ound_finish，参数与 CLI 对齐（node/dir；round/outcome/summary/dir），复用 twc/round 的 stateVersion 与 project.CheckProjectDir 门禁。
 
+
+## Lease / fencing
+- Start 生成 1h lease + 递增 fencingToken；lease 过期后新 Start 可接管并把旧 round 标记 expired；Finish 校验 lease 未过期且 fencingToken 匹配（旧会话写被拒绝）。CLI -fencing、MCP encing。
+

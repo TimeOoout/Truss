@@ -7,7 +7,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**alpha**（v2.2.1-beta 第八轮 CR 验收通过并闭合；按规则开新周期 v2.3.0-alpha；M30 已完成，M10/M11/M25 仍在进行；v2.0.0 尚未发布）
 - 最后核对：2026-12-19
-- 验收基线：`go test ./...` 361 个 pass（286 顶层通过 + 75 子测试通过；另 2 个环境 skip：symlink 权限 / PATH 无可用 Python）/ release 构建 12313088 B（约 11.74 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 362 个 pass（287 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,313,088 B（约 11.74 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 
 ---
 
@@ -326,6 +326,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-19 | v2.3.0-alpha 收尾：M30 完成、CI（Linux/Windows + DCO + Python workflow selfcheck）通过；统一验收基线为 362 pass / 12,313,088 B |
 | 2026-12-19 | CI 修复：tools/repo_workflow_selfcheck.py 强制 UTF-8 控制台/子进程编解码（Windows Python 默认 locale 下 UTF-8 输出写/读报错）；CI Windows Python workflow self-check 失败修复 |
 | 2026-12-19 | 第八轮 CR 验收通过收尾：M30 标记已完成；清理 CR-155 剩余文档措辞；开新周期 v2.3.0-alpha；基线 362 pass / 12,313,088 B；round selfcheck 通过 |
 | 2026-12-19 | 第八轮第二次验收**通过**，CR 闭合（见 `.codereview/2026-12-19-01/06-acceptance-2.md`）：去 `.N`，`v2.2.1-beta.1 → v2.2.1-beta`；CR-157 改 OS 文件锁（flock/LockFileEx），stale 文件探针与并发 Start 通过；CR-158/159 已清理；CR-155 仍部分 P3；本机基线 361 pass（286+75）+ 2 skip / 12,313,088 B |

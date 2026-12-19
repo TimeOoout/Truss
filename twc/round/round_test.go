@@ -36,6 +36,11 @@ func TestRoundStartFinish(t *testing.T) {
 	if start.Context.StateVersion != 0 || start.Round.Node != "build" {
 		t.Fatalf("start 结果不对: %+v", start)
 	}
+	for _, sub := range []string{"input", "shared", "output", "tmp"} {
+		if st, err := os.Stat(filepath.Join(start.Context.RunDir, sub)); err != nil || !st.IsDir() {
+			t.Fatalf("round run 子目录 %s 不存在: %v", sub, err)
+		}
+	}
 	if _, err := Start(root, "other"); err == nil {
 		t.Fatal("已有 active round 时再次 start 应失败")
 	}

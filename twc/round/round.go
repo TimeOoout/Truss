@@ -48,6 +48,7 @@ type Context struct {
 	Project      json.RawMessage `json:"project"`
 	Workflow     json.RawMessage `json:"workflow"`
 	NodeSpec     json.RawMessage `json:"nodeSpec"`
+	RunDir       string          `json:"runDir"`
 }
 
 type StartResult struct {
@@ -176,11 +177,17 @@ func Start(dir, node string) (StartResult, error) {
 	}
 	st.FencingCounter++
 	r := Round{ID: newID(), Node: node, Status: "started", BaseVersion: st.StateVersion, StartedAt: now, FencingToken: st.FencingCounter, LeaseExpiresAt: now.Add(time.Hour)}
+	runDir := filepath.Join(root, "runs", r.ID)
+	for _, sub := range []string{"input", "shared", "output", "tmp"} {
+		if err := os.MkdirAll(filepath.Join(runDir, sub), 0o755); err != nil {
+			return StartResult{}, fmt.Errorf("创建 round run 目录失败: %w", err)
+		}
+	}
 	st.Round = &r
 	if err := save(root, st); err != nil {
 		return StartResult{}, err
 	}
-	return StartResult{Round: r, Context: Context{Node: node, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Project: json.RawMessage(projRaw), Workflow: json.RawMessage(dagRaw), NodeSpec: nodeSpec}}, nil
+	return StartResult{Round: r, Context: Context{Node: node, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Project: json.RawMessage(projRaw), Workflow: json.RawMessage(dagRaw), NodeSpec: nodeSpec, RunDir: runDir}}, nil
 }
 
 // Finish 结束当前 round（无 fencing 参数，等价 fencing=0 不校验 token；CLI/MCP 应传 token）。

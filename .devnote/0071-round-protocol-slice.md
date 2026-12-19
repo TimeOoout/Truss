@@ -18,3 +18,7 @@
 ## Lease / fencing
 - Start 生成 1h lease + 递增 fencingToken；lease 过期后新 Start 可接管并把旧 round 标记 expired；Finish 校验 lease 未过期且 fencingToken 匹配（旧会话写被拒绝）。CLI -fencing、MCP encing。
 
+
+## run 隔离
+- round start 在项目根创建 runs/<round-id>/{input,shared,output,tmp}，Context.runDir 返回绝对路径；run 目录为运行时状态（gitignored）。
+

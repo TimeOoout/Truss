@@ -59,6 +59,7 @@ type Instance struct {
 	layer    int
 	lastUsed time.Time
 	inFlight int
+	pending  []func()
 }
 
 // touch 记录最近一次使用（供空闲回收）。
@@ -72,6 +73,20 @@ func (i *Instance) beginCall() {
 	i.mu.Lock()
 	i.inFlight++
 	i.mu.Unlock()
+}
+
+func (i *Instance) enqueue(fn func()) {
+	i.mu.Lock()
+	i.pending = append(i.pending, fn)
+	i.mu.Unlock()
+}
+
+func (i *Instance) drainPending() []func() {
+	i.mu.Lock()
+	p := i.pending
+	i.pending = nil
+	i.mu.Unlock()
+	return p
 }
 
 func (i *Instance) endCall() {
@@ -418,6 +433,24 @@ func (s *Scheduler) Open(ctx context.Context, id string) error {
 	return nil
 }
 
+// AfterCallByName 在指定名字插件当前调用结束（endCall 之后、返回调用方之前）执行 fn；用于自订阅事件延迟投递。
+func (s *Scheduler) AfterCallByName(name string, fn func()) bool {
+	s.mu.Lock()
+	var target *Instance
+	for _, inst := range s.instances {
+		if inst.Manifest.Declared.Name == name {
+			target = inst
+			break
+		}
+	}
+	s.mu.Unlock()
+	if target == nil {
+		return false
+	}
+	target.enqueue(fn)
+	return true
+}
+
 // CallByName 是宿主侧的直接工具调用（如 TWC planner）：按插件短名选最高版本，按需打开后调用。
 // 与 CallDependency 不同，它不是插件发起的，没有依赖边限制；调用方（宿主）负责权限与审计。
 func (s *Scheduler) CallByName(ctx context.Context, name, tool string, in json.RawMessage) (json.RawMessage, error) {
@@ -547,11 +580,14 @@ func (s *Scheduler) Call(ctx context.Context, id, method string, in json.RawMess
 	}
 	inst.touch(time.Now())
 	inst.beginCall()
-	defer func() {
-		inst.endCall()
-		inst.touch(time.Now())
-	}()
-	return inst.Runtime.Call(ctx, method, in)
+	out, err := inst.Runtime.Call(ctx, method, in)
+	inst.endCall()
+	inst.touch(time.Now())
+	// 自订阅事件等在本次调用返回后、向调用方返回前同步 drain，避免同步重入也避免被下一个节点抢占。
+	for _, fn := range inst.drainPending() {
+		fn()
+	}
+	return out, err
 }
 
 // Close 关闭一个插件，并连同所有（传递）依赖它的 running 插件一起停止（先停依赖方）。

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/TimeOoout/truss/internal/bus"
 	"github.com/TimeOoout/truss/internal/capability"
@@ -66,6 +67,20 @@ func (s *stack) busPublish(ctx context.Context, caller, topic string, data json.
 	for _, sub := range subs {
 		// 订阅必须仍然拥有 bus.subscribe（升级后去掉能力/白名单撤销后不再投递）；不通过时跳过。
 		if err := h.Allow(sub, capability.BusSubscribe); err != nil {
+			continue
+		}
+		if sub == caller {
+			// 自订阅：排队到本次调用返回后、workflow 下一节点启动前 drain（AfterCallByName），
+			// 避免当前工具同步重入同一实例。独立超时 + 失败审计。
+			if !sched.AfterCallByName(sub, func() {
+				dctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+				defer cancel()
+				if _, derr := sched.CallByName(dctx, sub, bus.EventToolName, payload); derr != nil && s.logf != nil {
+					s.logf("bus.publish.delivery.failed", map[string]any{"subscriber": sub, "topic": topic, "error": derr.Error()})
+				}
+			}) {
+				errs = append(errs, fmt.Errorf("投递给 %s 排队失败", sub))
+			}
 			continue
 		}
 		if _, err := sched.CallByName(ctx, sub, bus.EventToolName, payload); err != nil {

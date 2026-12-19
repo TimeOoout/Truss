@@ -326,6 +326,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-19 | 修复同插件自订阅 publish 超时：scheduler.Instance.pending 队列 + AfterCallByName，在当前 Runtime.Call endCall 后、返回 workflow 前同步 drain；自订阅 E2E 探针 pub→last 收到 {x:2} |
 | 2026-12-19 | M10/M11 Python Call/总线真 E2E：新增 tests/e2e/e2e_python_call_bus.py（e2e-py-call 调 e2e-py-target.Echo；e2e-py-target.Pub→e2e-py-call 订阅收到 {x:2}），实测通过 |
 | 2026-12-19 | M25 收尾：cr / cr-fix builtin 记录门禁 + repo workflow doc-sync→cr→cr-fix→consolidate；基线 362 pass / 12325888 B |
 | 2026-12-19 | M25 完成：新增 cr（要求最新 CR README.md）与 cr-fix（要求 RESULT.md）builtin 记录门禁；repo workflow 串为 doc-sync→cr→cr-fix→consolidate；consolidate 已有 |

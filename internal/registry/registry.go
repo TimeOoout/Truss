@@ -317,15 +317,34 @@ func (r *Registry) Install(pkgs []Package) ([]Record, error) {
 	defer r.mu.Unlock()
 
 	added := make([]Record, 0, len(pkgs))
+	rollback := func() {
+		if len(added) == 0 {
+			return
+		}
+		ids := map[string]bool{}
+		for _, rec := range added {
+			ids[rec.ID] = true
+		}
+		kept := r.records[:0]
+		for _, rec := range r.records {
+			if ids[rec.ID] {
+				_ = os.RemoveAll(filepath.Join(r.root, pluginsDir, rec.Dir))
+				continue
+			}
+			kept = append(kept, rec)
+		}
+		r.records = kept
+	}
 	for _, p := range pkgs {
 		rec, err := r.installOne(p)
 		if err != nil {
+			rollback()
 			return nil, err
 		}
 		added = append(added, rec)
 	}
-
 	if err := r.saveLocked(); err != nil {
+		rollback()
 		return nil, err
 	}
 	return added, nil
@@ -383,6 +402,12 @@ func (r *Registry) installOne(p Package) (Record, error) {
 	if err := os.MkdirAll(pluginDir, 0o755); err != nil {
 		return Record{}, fmt.Errorf("registry: 创建插件目录失败: %w", err)
 	}
+	installedOK := false
+	defer func() {
+		if !installedOK {
+			_ = os.RemoveAll(pluginDir)
+		} // CR-172：写入中途失败不留下半装目录
+	}()
 	// 数据目录按 publisher/name 分组：与版本无关，升级不会丢数据（ROADMAP M6）。
 	if err := os.MkdirAll(r.DataDirFor(d.Publisher, d.Name), 0o755); err != nil {
 		return Record{}, fmt.Errorf("registry: 创建数据目录失败: %w", err)
@@ -443,6 +468,7 @@ func (r *Registry) installOne(p Package) (Record, error) {
 		Manifest:    raw,
 	}
 	r.records = append(r.records, rec)
+	installedOK = true
 	return rec, nil
 }
 

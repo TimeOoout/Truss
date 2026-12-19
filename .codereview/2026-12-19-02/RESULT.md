@@ -98,3 +98,7 @@
 - CR-182：GET /v1/* 统一 requireAdmin（插件列表/状态/清单、logs、runs）；测试 helper 显式 WithInsecureNoAuth。
 - CR-197：mcp logs 只读 events.jsonl 尾部 256KiB（丢弃起始半行），不再 os.ReadFile 整文件；800 行扫描缓冲足够 lines<=500。
 
+
+## 第十批（CR-172/193 部分）
+- installOne 写入中途失败时 defer 清理半装 pluginDir；Install 循环/ saveLocked 失败 rollback 本批新增记录（删除目录、移出 records）。升级时旧版本目录已删除的完全事务回滚仍未做（保留标注）。
+

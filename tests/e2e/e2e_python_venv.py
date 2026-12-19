@@ -13,7 +13,12 @@ import zipfile
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TRUSS = os.environ.get("TRUSS_TEST_BIN") or str(ROOT / "bin" / "truss.exe")
 GO = os.environ.get("TRUSS_TEST_GO") or shutil.which("go") or str(ROOT / ".goSDK" / "go1.27.5" / "bin" / "go.exe")
-BASE = ROOT / ".cache" / "e2e-py-venv-run7"
+BASE = ROOT / ".cache" / os.environ.get("TRUSS_E2E_VENV_DIR", "e2e-py-venv-run8")
+UV = os.environ.get("TRUSS_TEST_UV", "").strip()
+if UV:
+    # 显式指定真实 uv 二进制：服务端继承该环境，走 uv pip install/check 路径。
+    os.environ["TRUSS_UV"] = UV
+    print("uv mode:", UV, flush=True)
 if BASE.exists():
     shutil.rmtree(BASE)
 BASE.mkdir(parents=True)
@@ -112,7 +117,7 @@ try:
     print("venv exists:", venv.exists(), "python:", (venv / "Scripts" / "python.exe").exists(), flush=True)
     if not (venv / "Scripts" / "python.exe").exists():
         sys.exit("venv missing")
-    print("PY VENV E2E OK")
+    print("PY VENV E2E OK" + (" (uv)" if UV else " (pip)"))
 finally:
     server.terminate()
     try:

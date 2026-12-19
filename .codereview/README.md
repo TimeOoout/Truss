@@ -52,8 +52,17 @@
 | 2026-12-18 | 第一轮 v2：TWC 内核迁移/workspace/workflow/config/MCP/plugin.call/planner 宿主适配全量评审（`v2.0.3-beta.1`） | `fc78c04`（评审开始时工作区干净） | [2026-12-18/README.md](2026-12-18/README.md) | **验收通过（CR 闭合，版本 `v2.0.3-beta`）**：P1 1 / P2 3 实测通过，P3 7 修 / 3 部分接受，见 [06-acceptance.md](2026-12-18/06-acceptance.md) |
 
 | 2026-12-18-02 | v2 第二轮 / 第七轮：wasm 运行时与桥接、Python 运行时/venv、模板与 init、预审修复复核（`v2.1.1-beta.1`） | `4201645`（评审开始时工作区干净） | [2026-12-18-02/README.md](2026-12-18-02/README.md) | **验收通过（第七轮 CR 闭合，`v2.1.1-beta`）**：两次验收；P1 ×3 与 CR-143～146 实测通过，见 [06-acceptance-2.md](2026-12-18-02/06-acceptance-2.md) |
+| 2026-12-19-01 | 第八轮：M30 round/lease/fencing/context/handoff、Python dev-workflow 自举与 CI 自检（`v2.2.1-beta.1`） | `513051d`（评审开始时工作区干净） | [2026-12-19-01/README.md](2026-12-19-01/README.md) | **Findings 待处理**（P0 2 / P1 2 / P2 4 / P3 2） |
 
-最近一次评审（2026-12-18-02，v2 第二轮 / 第七轮）的快速入口：
+最近一次评审（2026-12-19-01，第八轮）的快速入口：
+
+- [评审入口](2026-12-19-01/README.md)
+- [M30 round 协议：fencing / stateVersion / MCP / context（CR-147～152、156）](2026-12-19-01/01-round-protocol.md)
+- [Python dev-workflow 与 CI 自检（CR-149、153）](2026-12-19-01/02-python-workflow-ci.md)
+- [demo token 与 M30 文档（CR-154、155）](2026-12-19-01/03-docs-and-repo.md)
+- [第八轮证据](2026-12-19-01/04-evidence.md)
+
+上一轮（2026-12-18-02，v2 第二轮 / 第七轮）的快速入口：
 
 - [评审入口](2026-12-18-02/README.md)
 - [wasm 运行时与桥接（CR-119～126）](2026-12-18-02/01-wasm-and-bridge.md)

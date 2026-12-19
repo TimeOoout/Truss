@@ -1,0 +1,82 @@
+{% extends "main.html" %}
+{% set archive = page.meta.archive %}
+{% set is_notes = archive.kind == "devnotes" %}
+
+{% block site_nav %}{% endblock %}
+
+{% block container %}
+<script>document.body.classList.add("truss-landing");</script>
+<div class="truss-archive truss-archive--{{ archive.kind }}">
+  <section class="truss-archive__hero">
+    <div class="truss-inner truss-archive__hero-inner">
+      <div class="truss-archive__copy">
+        <p class="truss-eyebrow">THE PROJECT JOURNAL <span class="truss-eyebrow__slash">/</span> {% if is_notes %}01{% else %}02{% endif %}</p>
+        <h1 class="truss-archive__title">{% if is_notes %}Devnotes{% else %}Code Reviews{% endif %}</h1>
+        <p class="truss-archive__lede">{% if is_notes %}Notes on how Truss is built: what changed, why it changed, and what we learned.{% else %}Walk through proposed changes and the trade-offs discussed during review.{% endif %}</p>
+      </div>
+
+      <figure class="truss-archive__plate" role="img" aria-label="{% if is_notes %}Line drawing of a stack of development record plates.{% else %}Line drawing of a set of linked review records.{% endif %}">
+        <img src="{{ ('assets/images/truss-archive-devnotes.svg' if is_notes else 'assets/images/truss-archive-reviews.svg') | url }}" width="384" height="184" alt="">
+        <span class="truss-archive__plate-label truss-archive__plate-label--index" aria-hidden="true">TRUSS / INDEX</span>
+        <span class="truss-archive__plate-label truss-archive__plate-label--fig" aria-hidden="true">{% if is_notes %}FIG. 01{% else %}FIG. 02{% endif %}</span>
+        <span class="truss-archive__plate-label truss-archive__plate-label--kind" aria-hidden="true">{% if is_notes %}DEVELOPMENT RECORDS{% else %}REVIEW RECORDS{% endif %}</span>
+      </figure>
+    </div>
+  </section>
+
+  <section class="truss-archive__body" aria-labelledby="archive-list-title">
+    <div class="truss-inner">
+      <div class="truss-archive__head">
+        <div class="truss-archive__intro">
+          <div class="truss-archive__title-row">
+            <h2 class="truss-archive__heading" id="archive-list-title">{% if is_notes %}All devnotes{% else %}All code reviews{% endif %}</h2>
+            <span class="truss-count" title="{{ archive.count }} records">{{ archive.count }}</span>
+          </div>
+          <p class="truss-archive__sub">{% if is_notes %}Progress updates, design decisions, and lessons from building Truss.{% else %}Changes, feedback, and the acceptance record for each review round.{% endif %}</p>
+        </div>
+        <a class="truss-pill-link" href="{{ archive.guide_url | url }}">
+          <span>{% if is_notes %}Devnote guide{% else %}Review guide{% endif %}</span>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8H12M8 12L12 8L8 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+      </div>
+
+      <div class="truss-entries">
+        <div class="truss-entries__head" aria-hidden="true">
+          <span>REF.</span>
+          <span>ENTRY</span>
+          <span>{% if is_notes %}DATE{% else %}VERSION{% endif %}</span>
+          <span></span>
+        </div>
+        <ol class="truss-entries__list">
+          {% for item in archive.entries %}
+          <li>
+            <a class="truss-entry" href="{{ item.url | url }}">
+              <span class="truss-entry__ref">{{ item.ref }}</span>
+              <span class="truss-entry__main">
+                <span class="truss-entry__title">{{ item.title }}</span>
+                <span class="truss-entry__summary">{{ item.summary }}</span>
+                {% if is_notes %}
+                  {% if item.status %}<span class="truss-entry__facts">{{ item.status }}</span>{% endif %}
+                {% else %}
+                  <span class="truss-entry__facts">{{ item.files }} files{% if item.results %} · RESULT{% endif %}{% if item.acceptances %} · {{ item.acceptances }} acceptance record{% if item.acceptances != 1 %}s{% endif %}{% endif %}</span>
+                {% endif %}
+              </span>
+              <span class="truss-entry__meta">
+                {% if is_notes %}
+                  <span class="truss-entry__date">{{ item.date }}</span>
+                {% else %}
+                  <span class="truss-chip">{{ item.version }}</span>
+                {% endif %}
+              </span>
+              <span class="truss-entry__arrow" aria-hidden="true">↗</span>
+            </a>
+          </li>
+          {% endfor %}
+        </ol>
+      </div>
+
+      <p class="truss-archive__footnote">{% if is_notes %}Newest first. Every devnote is published in full in this archive.{% else %}Newest first. Each round links to the full review, result and acceptance documents held in this repository.{% endif %}</p>
+    </div>
+  </section>
+</div>
+{% endblock %}

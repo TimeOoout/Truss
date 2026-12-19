@@ -1,0 +1,69 @@
+# Truss documentation site — generated from tracked ROADMAP.md, .codereview/ and
+# .devnote/ sources by tools/build_site.py. See .github/workflows/pages.yml for
+# the GitHub Pages build and deploy pipeline.
+site_name: Truss
+site_url: https://timeooout.github.io/Truss/
+site_description: Governance for projects and plugins.
+site_author: Hang Jiayu (TimeOoout)
+# repo_url is intentionally omitted: the custom header/footer link to the
+# repository directly, and Material's built-in source widget would otherwise
+# request /releases/latest (the repository publishes tags without releases).
+docs_dir: .site-src
+site_dir: site
+strict: true
+
+theme:
+  name: material
+  custom_dir: overrides
+  language: en
+  font: false
+  favicon: assets/images/truss-mark.svg
+  palette:
+    - scheme: default
+      primary: blue
+      accent: light blue
+    - scheme: slate
+      primary: blue
+      accent: light blue
+  features:
+    - navigation.indexes
+    - navigation.tracking
+    - navigation.top
+    - search.highlight
+    - search.suggest
+    - content.code.copy
+    - toc.follow
+  icon:
+    repo: fontawesome/brands/github
+
+plugins:
+  - material/search
+  - awesome-pages
+
+markdown_extensions:
+  - attr_list
+  - md_in_html
+  - admonition
+  - tables
+  - sane_lists
+  - def_list
+  - footnotes
+  - toc:
+      permalink: true
+      permalink_title: Permalink to this heading
+      # GitHub-compatible slugs keep the 800+ existing anchors inside archived
+      # review documents working after they are rendered by MkDocs.
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: false
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.tabbed:
+      alternate_style: true

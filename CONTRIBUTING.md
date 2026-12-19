@@ -29,3 +29,24 @@ Signed-off-by: Your Real Name <you@example.com>
 - New third-party dependencies need a `.devnote` justification and license notice update
   (`THIRD_PARTY_NOTICES.md`, `docs/licenses.md`).
 - License of the project: Apache-2.0. See `LICENSE`, `NOTICE`, and `THIRD_PARTY_NOTICES.md`.
+
+## Documentation site
+
+The GitHub Pages site is built from the tracked `ROADMAP.md`, `.codereview/` and
+`.devnote/` files. `.site-src/` and `site/` are generated and git-ignored — edit the
+source documents, not their generated copies. To build and validate locally:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements-docs.txt
+.venv\Scripts\python.exe tools\build_site.py
+.venv\Scripts\python.exe -m mkdocs build --strict
+.venv\Scripts\python.exe tools\check_site.py
+.venv\Scripts\python.exe -m mkdocs serve   # local preview after generation
+```
+
+On Linux/macOS use `.venv/bin/python` and the same arguments. The
+`.github/workflows/pages.yml` workflow runs the same generation/build/validation steps
+and deploys the `site/` artifact with `actions/upload-pages-artifact` +
+`actions/deploy-pages`. The repository's **Settings → Pages → Build and deployment →
+Source** must be **GitHub Actions**.

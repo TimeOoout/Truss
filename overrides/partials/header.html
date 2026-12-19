@@ -1,0 +1,45 @@
+{% set repo_url = config.repo_url or "https://github.com/TimeOoout/Truss" %}
+<header class="md-header truss-header" data-md-component="header">
+  <nav class="truss-header__inner" aria-label="Primary">
+    <a class="truss-brand" href="{{ nav.homepage.url | url }}" aria-label="Truss home">
+      <img src="{{ 'assets/images/truss-mark.svg' | url }}" width="32" height="32" alt="">
+      <span class="truss-brand__name">Truss</span>
+    </a>
+
+    <div class="truss-primary" aria-label="Primary navigation">
+      {% for nav_item in nav.items %}
+        {% set target = nav_item.children | first if nav_item.children else nav_item %}
+        {% if target and target.url is defined %}
+          <a class="truss-primary__link{% if nav_item.active %} is-active{% endif %}" href="{{ target.url | url }}"{% if nav_item.active %} aria-current="page"{% endif %}>{{ nav_item.title }}</a>
+        {% endif %}
+      {% endfor %}
+    </div>
+
+    <div class="truss-header__tools">
+      <a class="truss-open-source" href="{{ repo_url }}" rel="noopener noreferrer" aria-label="Truss on GitHub">
+        <span class="truss-open-source__dot" aria-hidden="true"></span>
+        <span>OPEN SOURCE</span>
+      </a>
+
+      <div class="truss-theme" role="group" aria-label="Color theme">
+        <button type="button" class="truss-theme__button" data-truss-theme="light" aria-pressed="true">Light</button>
+        <button type="button" class="truss-theme__button" data-truss-theme="dark" aria-pressed="false">Dark</button>
+      </div>
+
+      <label class="truss-icon-button truss-search-toggle" for="__search" aria-label="Search documentation" title="Search">
+        {% include ".icons/material/magnify.svg" %}
+      </label>
+      <label class="truss-icon-button truss-menu-toggle" for="__drawer" aria-label="Open navigation" title="Navigation">
+        {% include ".icons/material/menu.svg" %}
+      </label>
+    </div>
+
+    {% include "partials/search.html" %}
+  </nav>
+  <script>
+    (function () {
+      var saved = document.documentElement.getAttribute("data-truss-theme") === "dark" ? "dark" : "light";
+      document.body.setAttribute("data-md-color-scheme", saved === "dark" ? "slate" : "default");
+    })();
+  </script>
+</header>

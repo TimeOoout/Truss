@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block htmltitle %}
+  {% if page and page.is_homepage %}
+    <title>Truss — Governance for projects and plugins</title>
+  {% elif page and page.meta and page.meta.title %}
+    <title>{{ page.meta.title }} · Truss</title>
+  {% elif page and page.title %}
+    <title>{{ page.title | striptags }} · Truss</title>
+  {% else %}
+    <title>Truss — Governance for projects and plugins</title>
+  {% endif %}
+{% endblock %}
+
+{% block extrahead %}
+  {{ super() }}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ 'assets/stylesheets/truss.css' | url }}">
+  <meta name="theme-color" content="#f7fafd">
+  <script>
+    (function () {
+      var theme = "light";
+      try {
+        var saved = window.localStorage.getItem("truss-theme");
+        theme = saved === "light" || saved === "dark"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      } catch (error) { /* storage can be unavailable in private contexts */ }
+      document.documentElement.setAttribute("data-truss-theme", theme);
+    })();
+  </script>
+{% endblock %}
+
+{% block scripts %}
+  {{ super() }}
+  <script src="{{ 'assets/javascripts/truss.js' | url }}" defer></script>
+{% endblock %}

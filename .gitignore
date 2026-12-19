@@ -40,3 +40,7 @@ __pycache__/
 
 # 本地调试/安全排障记录（不入库）
 .debug/
+
+# 文档站生成目录（Pages 工作流现场生成；源是 ROADMAP.md / .codereview/ / .devnote/）
+/.site-src/
+/site/

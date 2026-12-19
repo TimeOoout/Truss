@@ -19,28 +19,22 @@ import (
 //go:embed web/index.html
 var indexHTML []byte
 
-// adminTokenPlaceholder 是页面里等待注入的占位符。
 const (
-	adminTokenPlaceholder = "__TRUSS_ADMIN_TOKEN__"
-	versionPlaceholder    = "__TRUSS_VERSION__"
-	dataDirPlaceholder    = "__TRUSS_DATA_DIR__"
+	versionPlaceholder = "__TRUSS_VERSION__"
+	dataDirPlaceholder = "__TRUSS_DATA_DIR__"
 )
 
 // pageInfo 是渲染演示页时需要注入的运行期信息。
 type pageInfo struct {
-	Token   string
 	Version string
 	DataDir string
 }
 
-// handleIndex 返回演示页，并把管理员令牌注入占位符。
-//
-// 为什么可以直接注入：页面由本进程自己发，能访问 127.0.0.1 的进程本来就能读
-// `<data>/admin.token`；跨站页面受同源策略保护，拿不到注入后的 HTML。
-// 这样演示时不用手工粘贴，也不会把令牌暴露给远程站点。
+// handleIndex 返回演示页，只注入版本与数据目录，**不再注入 admin token**。
+// 页面里的管理员令牌输入框由用户手动粘贴，放到浏览器 sessionStorage；服务端 HTML 永远不含令牌
+// （Host 白名单只是 DNS rebinding 加固，不能替代不把全权 token 写进页面）。
 func handleIndex(info pageInfo) http.HandlerFunc {
 	page := string(indexHTML)
-	page = strings.Replace(page, adminTokenPlaceholder, html.EscapeString(info.Token), 1)
 	page = strings.Replace(page, versionPlaceholder, html.EscapeString(info.Version), 1)
 	page = strings.Replace(page, dataDirPlaceholder, html.EscapeString(info.DataDir), 1)
 	return func(w http.ResponseWriter, r *http.Request) {

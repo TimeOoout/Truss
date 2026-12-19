@@ -515,7 +515,7 @@ $("repair").onclick = async () => {
 };
 
 // ── 插件管理：令牌优先用服务端注入的，其次用本标签页记住的 ──────────────────
-const INJECTED_TOKEN = "__TRUSS_ADMIN_TOKEN__";
+const INJECTED_TOKEN = ""; // 服务端不再注入 token；管理员需在页面手动粘贴（仅存 sessionStorage）
 
 function token() {
   if (INJECTED_TOKEN && INJECTED_TOKEN.indexOf("__") !== 0) return INJECTED_TOKEN;

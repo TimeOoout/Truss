@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>Truss demo template</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:820px;margin:2rem auto;padding:0 1rem;line-height:1.5}
+input,button{background:#f4f4f4;border:1px solid #ccc;border-radius:6px;padding:.45rem .7rem}
+button{cursor:pointer}
+pre{background:#111;color:#ddd;padding:1rem;border-radius:6px;overflow:auto}
+</style>
+<h1>Truss demo template</h1>
+<p>这是独立的演示页模板，<strong>不内嵌任何令牌</strong>。管理员令牌只保存在本次浏览器标签的 <code>sessionStorage</code>。</p>
+<p><label>API 地址 <input id="base" value="http://127.0.0.1:7777" size="30"></label></p>
+<p><label>管理员令牌（可选，仅写操作需要） <input id="token" type="password" placeholder="粘贴 .truss/admin.token；只保存在本标签页"></label><button id="save">记住</button></p>
+<p><button id="health">GET /healthz</button> <button id="plugins">GET /v1/plugins（只读）</button></p>
+<pre id="out">ready</pre>
+<script>
+const $ = id => document.getElementById(id);
+$("save").onclick = () => { sessionStorage.setItem("trussToken", $("token").value.trim()); $("out").textContent = "token saved in sessionStorage (this tab only)"; };
+async function call(path) {
+  const h = {};
+  const token = sessionStorage.getItem("trussToken") || "";
+  if (token) h["X-Truss-Token"] = token;
+  try {
+    const r = await fetch(($("base").value || "").replace(/\/$/, "") + path, {headers: h});
+    $("out").textContent = r.status + "\n" + await r.text();
+  } catch (e) { $("out").textContent = String(e); }
+}
+$("health").onclick = () => call("/healthz");
+$("plugins").onclick = () => call("/v1/plugins");
+</script>
+</html>

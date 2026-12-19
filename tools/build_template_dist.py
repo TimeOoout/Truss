@@ -20,6 +20,9 @@ for name in ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]:
 if (ROOT / "LICENSES").is_dir():
     shutil.copytree(ROOT / "LICENSES", out / "LICENSES", dirs_exist_ok=True)
 shutil.copy2(ROOT / "docs" / "project-templates.md", out / "PROJECT-TEMPLATES.md")
+demo = ROOT / "templates" / "demo-web"
+if demo.is_dir():
+    shutil.copytree(demo, out / "templates" / "demo-web", dirs_exist_ok=True)
 for tpl in ["dev-workflow", "minimal"]:
     src = ROOT / "cmd" / "truss" / "templates" / tpl
     dst = out / "templates" / tpl

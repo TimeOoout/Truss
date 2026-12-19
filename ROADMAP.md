@@ -7,7 +7,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**beta**（v2 第二轮 CR 已验收通过并闭合（`.codereview/2026-12-18-02/06-acceptance-2.md`）；未修/部分项见 RESULT.md / RESULT-2.md；M10/M11/M25 仍在进行；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾）
 - 最后核对：2026-12-18
-- 验收基线：`go test ./...` 351 个 pass（276 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,222,976 B（约 11.65 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 352 个 pass（277 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,222,464 B（约 11.65 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 
 ---
 
@@ -325,6 +325,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-19 | 演示页不再内嵌 admin token（handleIndex/pageInfo/router 去掉注入，HTML 永不含令牌）；新增 TestIndexPageHasNoInjectedToken；新增独立 templates/demo-web 模板（手动 token + sessionStorage）并入 dist 脚本；devnote 0066；基线 352 pass / 12,222,464 B |
 | 2026-12-19 | fix builtin 分批调用 gofmt（每批 128 个文件，避免 Windows 命令行长度上限）；基线 351 pass / 12,222,976 B |
 | 2026-12-19 | 外部审查修复并开 `v2.2.0-alpha`（验收后 MINOR+1）：Python 归档路径按 a.GOOS（Linux 测试修复）；新增 GitHub Actions CI（Linux/Windows test+vet+gofmt+project/workspace check）与 DCO 检查、PR 模板；README 版本/能力/状态漂移修正；Host 仅允许本机回环（DNS rebinding 加固）+ 测试；/v1/build 清写 deadline；twc_plan/router 注释与 project_templates 冗余 embed 清理；基线 351 pass / 12,221,440 B |
 | 2026-12-18 | 第七轮第二次验收**通过**，v2 第二轮 CR 闭合（见 `.codereview/2026-12-18-02/06-acceptance-2.md`）：去 `.N`，版本 `v2.1.1-beta.3 → v2.1.1-beta`；CR-143～146 复核通过（独立 wasm 探针：并发排队 700ms 成功、replyCapability 失败后 failed=true）；未修 P2（CR-122/127）与部分项按 RESULT 登记留后续；§0.2.1 的当前版本更正为 `v2.1.1-beta` |

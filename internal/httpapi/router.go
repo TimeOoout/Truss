@@ -163,7 +163,6 @@ func NewRouter(version string, opts ...Option) http.Handler {
 
 	// 演示页：浏览器打开根路径即可操作，无需任何前端构建。
 	mux.HandleFunc("GET /{$}", handleIndex(pageInfo{
-		Token:   deps.capability.Token,
 		Version: deps.version,
 		DataDir: deps.dataDir,
 	}))

@@ -323,7 +323,7 @@ func (s *stack) load(ctx context.Context) error {
 	return nil
 }
 
-// startErr 启动当前调度器并返回失败原因（不吞错：CR-071）。
+// startErr 启动当前调度器并返回失败原因
 func (s *stack) startErr(ctx context.Context) error {
 	s.mu.RLock()
 	sched := s.sched
@@ -332,13 +332,6 @@ func (s *stack) startErr(ctx context.Context) error {
 		return nil
 	}
 	return sched.Start(ctx)
-}
-
-// start 启动并记录错误，用于框架启动路径。
-func (s *stack) start(ctx context.Context) {
-	if err := s.startErr(ctx); err != nil && s.logf != nil {
-		s.logf("plugin.start.failed", map[string]any{"error": err.Error()})
-	}
 }
 
 // reload 是安装/卸载之后的完整重建：load + 重新打开此前处于 running 的插件。

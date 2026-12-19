@@ -8,6 +8,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -60,8 +61,16 @@ func handlePluginCall(deps CapabilityDeps) http.HandlerFunc {
 		}
 		data, err := deps.CallPlugin(r.Context(), caller, req.Target, req.Tool, depth, input)
 		if err != nil {
-			deps.log("plugin.call.denied", map[string]any{"caller": caller, "target": req.Target, "tool": req.Tool, "error": err.Error()})
-			writeJSON(w, http.StatusForbidden, map[string]any{"error": err.Error()})
+			status := http.StatusBadGateway
+			if errors.Is(err, capability.ErrDenied) {
+				status = http.StatusForbidden
+			}
+			if status == http.StatusForbidden {
+				deps.log("plugin.call.denied", map[string]any{"caller": caller, "target": req.Target, "tool": req.Tool, "error": err.Error()})
+			} else {
+				deps.log("plugin.call.error", map[string]any{"caller": caller, "target": req.Target, "tool": req.Tool, "error": err.Error()})
+			}
+			writeJSON(w, status, map[string]any{"error": err.Error()})
 			return
 		}
 		deps.log("plugin.call", map[string]any{"caller": caller, "target": req.Target, "tool": req.Tool, "depth": depth})

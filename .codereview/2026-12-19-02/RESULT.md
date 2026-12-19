@@ -73,3 +73,9 @@
 ## 第五批（CR-181）
 - loadInstalled 读已安装产物并算 sha256，与 registry Record.Hash 比对；不匹配返回错误并拒绝加载（防装后被替换）。
 
+
+## 第六批（CR-190/164 预算/173 死代码）
+- CR-190：capability / plugin.call 不再把所有错误当 403；仅 capability.ErrDenied 403，其它 I/O/执行错误 502 并写 *.error 审计。
+- CR-164：/v1/repair 的 budget=0 不再无限，封顶 2000（防 CPU 指数级修复）。
+- CR-173：删除无调用方的 stack.start 死代码（常量时间比较已在 CR-189 修）。
+

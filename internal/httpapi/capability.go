@@ -99,10 +99,16 @@ func handleCapability(deps CapabilityDeps) http.HandlerFunc {
 
 		data, err := deps.exec(req)
 		if err != nil {
-			deps.log("capability.denied", map[string]any{
-				"plugin": req.Plugin, "cap": req.Capability, "error": err.Error(),
-			})
-			writeJSON(w, http.StatusForbidden, map[string]any{"error": err.Error()})
+			status := http.StatusBadGateway
+			if errors.Is(err, capability.ErrDenied) {
+				status = http.StatusForbidden
+			}
+			if status == http.StatusForbidden {
+				deps.log("capability.denied", map[string]any{"plugin": req.Plugin, "cap": req.Capability, "error": err.Error()})
+			} else {
+				deps.log("capability.error", map[string]any{"plugin": req.Plugin, "cap": req.Capability, "error": err.Error()})
+			}
+			writeJSON(w, status, map[string]any{"error": err.Error()})
 			return
 		}
 

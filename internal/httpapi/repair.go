@@ -82,6 +82,9 @@ func handleRepair(w http.ResponseWriter, r *http.Request) {
 	if tooManyManifests(w, len(req.Manifests)) {
 		return
 	}
+	if req.Budget == 0 {
+		req.Budget = 2000
+	} // CPU 工作量封顶，防无限预算请求
 
 	res, err := repair.Repair(req.Manifests, repair.Config{Budget: req.Budget})
 	if err != nil {

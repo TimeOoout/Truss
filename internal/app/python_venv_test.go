@@ -27,3 +27,14 @@ func TestPythonVersionSatisfies(t *testing.T) {
 		t.Fatal("非法约束应报错")
 	}
 }
+
+func TestFindUVExplicitPathOnly(t *testing.T) {
+	t.Setenv("TRUSS_UV", "  C:\\tools\\uv.exe  ")
+	if got := findUV(); got != "C:\\tools\\uv.exe" {
+		t.Fatalf("TRUSS_UV 应被 trim 后原样返回，得到 %q", got)
+	}
+	t.Setenv("TRUSS_UV", "")
+	if got := findUV(); got != "" {
+		t.Fatalf("未设置 TRUSS_UV 应返回空（不自动使用 PATH uv），得到 %q", got)
+	}
+}

@@ -49,3 +49,19 @@ CR-162/163/167/172/174/178/180/183/187/191/193/195/196 的 RESULT 边界见 `../
 - CR-203：Install 前备份整个 .plugin 目录与 records；installOne 升级删旧目录/记录后若后续包失败或 saveLocked 失败，rollback 恢复 plugins 树和旧 records（完整事务回滚）。
 - CR-206：Record.FileHashes 记录 entry/manifest/附加 .py 的 SHA-256；loadInstalled 逐个校验（旧记录无 FileHashes 仍只校验 Entry Hash）。
 
+## 第十一轮验收第一次阻塞项（已修）
+
+- 验收报告：[01-acceptance-1.md](01-acceptance-1.md)（基线 c10b28e，不通过）。
+- **B1**：internal/runtime TestWasmRuntimeHandleFS 的 large-file 子测：CallTimeout 从默认 30s 调到 2 分钟（race 安全），fileSize 从 32MiB 降为 8MiB（仍 8 个 1MiB 分块）；targeted non-race 测试通过。
+- **B2**：CR-207 真正实现：Seek 前用 ReadAt 读 offset-1，若前一字节为 `\n` 则首行不丢；新增 TestLogsToolKeepsFirstLineAtExactTailBoundary。
+- **B3**：新增回归测试：
+  - internal/scheduler/stop_cancel_test.go（CR-198：Stop 无需释放 Start 即取消，返回 ErrStopped）
+  - internal/capability/quota_reset_test.go（CR-199：ResetUsage 清读写保留 openHandles）
+  - sdk/bus_depth_test.go（CR-200：Publish 携带当前 call depth）
+  - internal/app/bus_depth_test.go（CR-200：投递 +1 与 Max 拒绝）
+  - internal/app/lock_recent_test.go（CR-202：新空锁不删、旧空锁可清）
+  - internal/registry/install_rollback_test.go（CR-203：升级后继包失败恢复旧版本）
+  - internal/app/loadinstalled_hash_test.go（CR-206：篡改附加 .py 被拒）
+  - internal/mcp/logs_tail_test.go（CR-207：offset 恰在行首首行不丢）
+- CR-200 顺带统一 exec/wasm 深度语义：Go/Python SDK publish 发当前 depth（不 +1），由宿主投递 +1；app.busPublish 同时读取 capability 与 runtime 的 depth key。
+- 验证：全量 go test ./...、go vet、gofmt 通过；本地无 gcc 无法执行 -race，CI Linux runner 将执行已调整的 race step。

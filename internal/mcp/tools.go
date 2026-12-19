@@ -278,6 +278,12 @@ func (s *server) logsTool(raw json.RawMessage) (any, error) {
 	sc.Buffer(make([]byte, 64*1024), tailLimit)
 	var events []json.RawMessage
 	first := offset > 0
+	if first {
+		var prev [1]byte
+		if _, rerr := f.ReadAt(prev[:], offset-1); rerr == nil && prev[0] == '\n' {
+			first = false // offset 正好在行首：不丢首行
+		}
+	}
 	for sc.Scan() {
 		if first {
 			first = false

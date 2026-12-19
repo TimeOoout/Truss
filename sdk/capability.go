@@ -285,7 +285,7 @@ func postHost(ctx context.Context, h *host, path string, payload any) (json.RawM
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Truss-Token", h.token)
-	req.Header.Set("X-Truss-Call-Depth", strconv.Itoa(callDepth(ctx)+1))
+	req.Header.Set("X-Truss-Call-Depth", strconv.Itoa(callDepth(ctx))) // 由宿主投递计 +1，SDK 不额外加（CR-200）
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("sdk: 请求 %s 失败: %w", path, err)

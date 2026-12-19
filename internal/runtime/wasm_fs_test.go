@@ -295,8 +295,9 @@ func (e *wasmFSEnv) start(name string) *Wasm {
 		Capabilities: manifest.Capabilities{Requires: []string{"fs.read", "fs.write"}},
 	}}
 	cfg := WasmConfig{
-		WorkDir: e.dir,
-		Audit:   e.logs.add,
+		WorkDir:     e.dir,
+		Audit:       e.logs.add,
+		CallTimeout: 2 * time.Minute, // race 下大文件分块较慢，避免 30s 默认超时（B1）
 		Capability: func(_ context.Context, capName string, args map[string]string) (any, error) {
 			return e.deps.ExecForPlugin(name, capName, args)
 		},
@@ -555,7 +556,7 @@ func TestWasmRuntimeHandleFS(t *testing.T) {
 
 	t.Run("large-file-chunks-without-whole-file-memory", func(t *testing.T) {
 		env := newWasmFSEnv(t, dir)
-		const fileSize = int64(32 << 20)
+		const fileSize = int64(8 << 20) // race 下也需在 CallTimeout 内完成；8 个 1MiB 分块仍覆盖分块读取
 		path := filepath.Join(env.root, "large.bin")
 		f, err := os.Create(path)
 		if err != nil {

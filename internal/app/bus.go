@@ -37,7 +37,11 @@ func (s *stack) busPublish(ctx context.Context, caller, topic string, data json.
 	if h == nil {
 		return fmt.Errorf("能力网关未就绪")
 	}
-	if capability.CallDepth(ctx) >= capability.MaxPluginCallDepth {
+	depth := capability.CallDepth(ctx)
+	if rd := runtime.CallDepth(ctx); rd > depth {
+		depth = rd
+	} // httpapi 用 capability key，wasm/scheduler 用 runtime key
+	if depth >= capability.MaxPluginCallDepth {
 		return fmt.Errorf("bus: 事件投递深度超过上限 %d，拒绝可能的发布环", capability.MaxPluginCallDepth)
 	}
 	if err := h.Allow(caller, capability.BusPublish); err != nil {
@@ -67,7 +71,7 @@ func (s *stack) busPublish(ctx context.Context, caller, topic string, data json.
 	if err != nil {
 		return err
 	}
-	childCtx := runtime.WithCallDepth(ctx, capability.CallDepth(ctx)+1)
+	childCtx := runtime.WithCallDepth(ctx, depth+1)
 	var errs []error
 	for _, sub := range subs {
 		// 订阅必须仍然拥有 bus.subscribe（升级后去掉能力/白名单撤销后不再投递）；不通过时跳过。

@@ -141,7 +141,7 @@ def call(plugin, tool, input):
 
 def publish(topic, data):
     """向宿主事件总线发布事件（要求 bus.publish）。"""
-    depth = getattr(_call_ctx, "depth", 0) + 1
+    depth = getattr(_call_ctx, "depth", 0)
     _host_request("/v1/bus/publish", {"topic": topic, "data": data}, {"X-Truss-Call-Depth": str(depth)})
 
 

@@ -1,10 +1,10 @@
 // 本文件（tools.go）：MCP 只读治理工具的定义与实现。
 //
-// 工具：project_check / check / repair（dry-run，不写回） / status / logs。
-// 这些工具复用的都是既有内核：project.CheckProjectDir、gate.Check、repair.Repair；
-// MCP 只做参数编解码，不新增规则，也不写任何项目/安装状态。
+// 工具：project_check / check / repair（dry-run，不写回） / status / logs / round_start / round_finish。
+// 这些工具复用的都是既有内核：project.CheckProjectDir、gate.Check、repair.Repair、twc/round；
+// MCP 只做参数编解码，不新增规则；round_start/finish 写项目级 .truss/rounds.json（检查点），其余只读。
 //
-// truss: v2.0.0-alpha
+// truss: v2.2.0-alpha
 package mcp
 
 import (
@@ -22,6 +22,7 @@ import (
 	"github.com/TimeOoout/truss/internal/registry"
 	"github.com/TimeOoout/truss/internal/repair"
 	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/round"
 )
 
 var errUnknownTool = errors.New("mcp: unknown tool")
@@ -55,6 +56,8 @@ func toolDefinitions() []toolDef {
 			}, "required": []string{"manifests"}}},
 		{Name: "status", Description: "只读：返回数据目录的离线状态快照（已安装插件记录）；不查询运行中的宿主进程。",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}}},
+		{Name: "round_start", Description: "开始一轮 M30 检查点：校验 workflow 节点存在，写项目级 stateVersion 并返回 nodeSpec/context（活跃 round 唯一）。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"node": map[string]any{"type": "string", "description": "workflow.dag.json 的节点 id"}, "dir": map[string]any{"type": "string", "description": "项目目录（可选）"}}, "required": []string{"node"}}},
+		{Name: "round_finish", Description: "结束当前 M30 round：校验 round id/stateVersion，跑 project.CheckProjectDir 门禁，写 handoff 摘要并递增 stateVersion。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"round": map[string]any{"type": "string", "description": "round id"}, "outcome": map[string]any{"type": "string", "enum": []string{"ok", "failed"}}, "summary": map[string]any{"type": "string"}, "dir": map[string]any{"type": "string", "description": "项目目录（可选）"}}}},
 		{Name: "logs", Description: "只读：返回最近一个日志会话的事件（events.jsonl 的末尾 N 条）。",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{
 				"lines": map[string]any{"type": "integer", "minimum": 1, "maximum": mcpMaxLogLines},
@@ -77,6 +80,10 @@ func (s *server) callTool(ctx context.Context, name string, raw json.RawMessage)
 		return s.statusTool(raw)
 	case "logs":
 		return s.logsTool(raw)
+	case "round_start":
+		return roundStartTool(raw)
+	case "round_finish":
+		return roundFinishTool(raw)
 	default:
 		return nil, fmt.Errorf("%w: %s", errUnknownTool, name)
 	}
@@ -270,4 +277,34 @@ func nonNilViolations(vs []manifest.Violation) []manifest.Violation {
 		return []manifest.Violation{}
 	}
 	return vs
+}
+
+func roundStartTool(raw json.RawMessage) (any, error) {
+	var args struct {
+		Node string `json:"node"`
+		Dir  string `json:"dir"`
+	}
+	if err := decodeStrict(raw, &args); err != nil {
+		return nil, fmt.Errorf("参数不合法: %w", err)
+	}
+	if strings.TrimSpace(args.Dir) == "" {
+		args.Dir = "."
+	}
+	return round.Start(args.Dir, args.Node)
+}
+
+func roundFinishTool(raw json.RawMessage) (any, error) {
+	var args struct {
+		Round   string `json:"round"`
+		Outcome string `json:"outcome"`
+		Summary string `json:"summary"`
+		Dir     string `json:"dir"`
+	}
+	if err := decodeStrict(raw, &args); err != nil {
+		return nil, fmt.Errorf("参数不合法: %w", err)
+	}
+	if strings.TrimSpace(args.Dir) == "" {
+		args.Dir = "."
+	}
+	return round.Finish(args.Dir, args.Round, args.Outcome, args.Summary)
 }

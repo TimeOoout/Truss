@@ -10,3 +10,7 @@
 - Start 校验 node 存在于 workflow.dag.json，并在 context 返回 nodeSpec。
 - Finish 运行 project.CheckProjectDir：未通过且 outcome!=failed 时拒绝；通过/失败都记录 checksPassed/checkViolations。
 
+
+## MCP 工具
+- 	russ mcp 现在暴露 ound_start / ound_finish，参数与 CLI 对齐（node/dir；round/outcome/summary/dir），复用 twc/round 的 stateVersion 与 project.CheckProjectDir 门禁。
+

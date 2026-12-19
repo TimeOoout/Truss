@@ -156,15 +156,25 @@ func (s *stack) load(ctx context.Context) error {
 
 	tokens := make(map[string]string, len(manifests))
 	ctl := make(map[string]string, len(manifests))
+	// 令牌在 load 时一次生成，factory 只读；重开实例不会写已发布的 map（P-01）。
+	for _, m := range manifests {
+		if _, exists := tokens[m.Declared.Name]; exists {
+			continue
+		}
+		pt, err := newToken()
+		if err != nil {
+			return fmt.Errorf("生成插件令牌失败: %w", err)
+		}
+		tokens[m.Declared.Name] = pt
+		ctl[pt] = m.Declared.Name
+	}
 
 	factory := func(m *manifest.Manifest) (runtime.Runtime, error) {
 		name := m.Declared.Name
-		pt, err := newToken()
-		if err != nil {
-			return nil, fmt.Errorf("生成插件令牌失败: %w", err)
+		pt, ok := tokens[name]
+		if !ok {
+			return nil, fmt.Errorf("插件 %s 缺少已分配令牌", name)
 		}
-		tokens[name] = pt
-		ctl[pt] = name
 
 		// M23：合并插件默认 → 工作区 pluginDefaults → 项目 plugins.<id>.config，
 		// 通过 TRUSS_PLUGIN_CONFIG 交给插件（sdk.Config() 读取）。
@@ -293,20 +303,17 @@ func (s *stack) load(ctx context.Context) error {
 		capability.WithWorkspaceRoot(s.workspaceShared),
 		capability.WithProjectRoot(s.projectRoot))
 
-	// 新栈构建成功，才停旧栈并替换。
+	// 新栈构建成功，先原子替换指针（避免窗口内 open/close 拿到已停止的旧调度器），再停旧栈。
 	s.mu.Lock()
 	old := s.sched
-	s.mu.Unlock()
-	if old != nil {
-		_ = old.Stop(context.WithoutCancel(ctx))
-	}
-
-	s.mu.Lock()
 	s.sched = sched
 	s.host = host
 	s.tokens = tokens
 	s.ctl = ctl
 	s.mu.Unlock()
+	if old != nil {
+		_ = old.Stop(context.WithoutCancel(ctx))
+	}
 	// CR-101：新 Host 没有运行期根状态，重放 activeRuns，避免安装/卸载丢掉活动 run 的 project:/run:。
 	s.runStateMu.Lock()
 	if h := s.hostNow(); h != nil {

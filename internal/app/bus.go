@@ -12,6 +12,7 @@ import (
 
 	"github.com/TimeOoout/truss/internal/bus"
 	"github.com/TimeOoout/truss/internal/capability"
+	"github.com/TimeOoout/truss/internal/runtime"
 )
 
 // busSubscribe 注册 caller 对 topic 的订阅（要求声明/白名单允许 bus.subscribe）。
@@ -35,6 +36,9 @@ func (s *stack) busPublish(ctx context.Context, caller, topic string, data json.
 	h := s.hostNow()
 	if h == nil {
 		return fmt.Errorf("能力网关未就绪")
+	}
+	if capability.CallDepth(ctx) >= capability.MaxPluginCallDepth {
+		return fmt.Errorf("bus: 事件投递深度超过上限 %d，拒绝可能的发布环", capability.MaxPluginCallDepth)
 	}
 	if err := h.Allow(caller, capability.BusPublish); err != nil {
 		return err
@@ -63,6 +67,7 @@ func (s *stack) busPublish(ctx context.Context, caller, topic string, data json.
 	if err != nil {
 		return err
 	}
+	childCtx := runtime.WithCallDepth(ctx, capability.CallDepth(ctx)+1)
 	var errs []error
 	for _, sub := range subs {
 		// 订阅必须仍然拥有 bus.subscribe（升级后去掉能力/白名单撤销后不再投递）；不通过时跳过。
@@ -83,7 +88,7 @@ func (s *stack) busPublish(ctx context.Context, caller, topic string, data json.
 			}
 			continue
 		}
-		if _, err := sched.CallByName(ctx, sub, bus.EventToolName, payload); err != nil {
+		if _, err := sched.CallByName(childCtx, sub, bus.EventToolName, payload); err != nil {
 			errs = append(errs, fmt.Errorf("投递给 %s 失败: %w", sub, err))
 		}
 	}

@@ -326,6 +326,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-19 | 云端 CR 修复（第一批）：normalizeAddr @/端口/路径绕过、token 表只读（重开不写 map）、Stop 持 openMu、load 先换指针再停旧栈、lazyPythonRuntime 可取消/不持锁 I/O、bus 深度上限 3、build 支持 config/完整 capability AST 扫描、empty .lock 清理、capability HTTP body 24MiB；基线 376 pass / 12372480 B |
 | 2026-12-19 | 自动化验证打通：roundselfcheck 在 round start 后自动跑仓库 Python workflow，全部成功才 finish outcome=ok，失败会以 failed 留 round 记录；CI 合并 round+workflow self-check |
 | 2026-12-19 | M10 WASI 句柄式只读 FS/资源配额落地（devnote 0072）：runtime.Wasm 实例内句柄表 + `fs.open/fs.read(handle)/fs.close`（data base64、offset/limit）；`capability.Host.OpenFile` 沿用逻辑根/白名单/符号链接校验与审计；宿主配额 32 句柄 / 单次 1 MiB / 单插件总读写各 64 MiB，旧 `fs.*` 计入总配额；超时/Stop/实例失败清理；真实 wasm E2E 覆盖分块+EOF、非法/已关闭/跨插件句柄、配额、清理、大文件与旧 ReadFile/WriteFile 回归；基线 376 pass / 12,366,848 B |
 | 2026-12-19 | M10/M11 Python build+venv 组合 E2E：e2e_python_venv.py run7（CLI build --target=python → install → first Open lazy venv → wheel-ok）通过；WASI 句柄式 FS/配额仍待做 |

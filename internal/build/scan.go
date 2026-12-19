@@ -28,6 +28,11 @@ const sdkImportPath = "github.com/TimeOoout/truss/sdk"
 var capabilityFns = map[string]string{
 	"ReadFile":  "fs.read",
 	"WriteFile": "fs.write",
+	"Stat":      "fs.stat",
+	"List":      "fs.list",
+	"Call":      "plugin.call",
+	"Publish":   "bus.publish",
+	"Subscribe": "bus.subscribe",
 }
 
 // ScanCapabilities 扫描插件源码，返回实际用到的宿主能力（CR-067）。

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/TimeOoout/truss/internal/capability"
 )
@@ -50,7 +51,11 @@ func handleBusPublish(deps CapabilityDeps) http.HandlerFunc {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "需要 topic 与合法 JSON body"})
 			return
 		}
-		if err := deps.BusPublish(r.Context(), caller, req.Topic, req.Data); err != nil {
+		depth, _ := strconv.Atoi(r.Header.Get("X-Truss-Call-Depth"))
+		if depth < 0 {
+			depth = 0
+		}
+		if err := deps.BusPublish(capability.WithCallDepth(r.Context(), depth), caller, req.Topic, req.Data); err != nil {
 			if errors.Is(err, capability.ErrDenied) {
 				deps.log("bus.publish.denied", map[string]any{"caller": caller, "topic": req.Topic, "error": err.Error()})
 				writeJSON(w, http.StatusForbidden, map[string]any{"error": err.Error()})

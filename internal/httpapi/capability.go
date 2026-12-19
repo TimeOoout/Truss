@@ -86,7 +86,7 @@ func handleCapability(deps CapabilityDeps) http.HandlerFunc {
 
 		// 能力请求很小（路径 + 最多几十字节内容以外）：1 MiB 足够，
 		// 复用安装包的 64 MiB 等于给能力端点放了个大口子（CR-086）。
-		body := http.MaxBytesReader(w, r.Body, 1<<20)
+		body := http.MaxBytesReader(w, r.Body, 24<<20)
 		var req capabilityRequest
 		if err := json.NewDecoder(body).Decode(&req); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "请求不是合法 JSON"})

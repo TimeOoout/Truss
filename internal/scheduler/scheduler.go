@@ -805,6 +805,8 @@ func (s *Scheduler) startOne(ctx context.Context, inst *Instance) error {
 
 // Stop 按层逆序停止全部插件。可重复调用。
 func (s *Scheduler) Stop(ctx context.Context) error {
+	s.openMu.Lock()
+	defer s.openMu.Unlock()
 	s.mu.Lock()
 	if s.stopped {
 		s.mu.Unlock()

@@ -59,6 +59,7 @@ type pluginMeta struct {
 	Codename      string                `json:"codename,omitempty"`
 	Environments  []string              `json:"environments,omitempty"`
 	Python        *manifest.PythonSpec  `json:"python,omitempty"`
+	Config        manifest.ConfigSpec   `json:"config,omitempty"`
 }
 
 // Assemble 用作者元数据与产物字节合成清单和插件包。
@@ -107,6 +108,7 @@ func AssembleWithFiles(metaRaw, artifact []byte, target, toolchain string, caps 
 			Environments:  meta.Environments,
 			RequiresTruss: meta.RequiresTruss,
 			Python:        meta.Python,
+			Config:        meta.Config,
 		},
 		Observed: &manifest.Observed{
 			Source:    manifest.ObservedBuild,

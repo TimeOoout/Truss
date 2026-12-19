@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -582,13 +583,16 @@ func (e *Exec) Stderr() string { return e.stderr.String() }
 // 主动把调用数据 POST 到一个外部地址——那等于给插件一个免费的数据外发通道。
 func normalizeAddr(addr string) (string, error) {
 	addr = strings.TrimPrefix(strings.TrimPrefix(addr, "http://"), "https://")
-
+	if strings.ContainsAny(addr, "/?#@\\") || strings.TrimSpace(addr) != addr {
+		return "", fmt.Errorf("runtime: 插件上报的地址 %q 含不允许的字符", addr)
+	}
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
 		return "", fmt.Errorf("runtime: 插件上报的地址 %q 不合法: %w", addr, err)
 	}
-	if port == "" {
-		return "", fmt.Errorf("runtime: 插件上报的地址 %q 缺少端口", addr)
+	p, err := strconv.Atoi(port)
+	if err != nil || p < 1 || p > 65535 {
+		return "", fmt.Errorf("runtime: 插件上报的地址 %q 端口非法", addr)
 	}
 	if host != "localhost" {
 		ip := net.ParseIP(host)
@@ -596,7 +600,7 @@ func normalizeAddr(addr string) (string, error) {
 			return "", fmt.Errorf("runtime: 插件上报的地址 %q 不是本机回环地址", addr)
 		}
 	}
-	return addr, nil
+	return net.JoinHostPort(host, strconv.Itoa(p)), nil
 }
 
 // lineBuffer 保留最近 N 行输出，用于失败时给出可读的诊断信息。

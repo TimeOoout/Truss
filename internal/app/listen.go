@@ -33,8 +33,11 @@ func lockDataDir(dir string) (func(), error) {
 
 	// 进程被强杀时锁会残留：先看持有者是否还活着，死了就清掉重来。
 	if b, err := os.ReadFile(path); err == nil {
-		pid, _ := strconv.Atoi(strings.TrimSpace(string(b)))
-		if pid > 0 && !processAlive(pid) {
+		v := strings.TrimSpace(string(b))
+		if v == "" {
+			// 崩溃/杀毒/断电可能留下空锁文件（PID 还未写入）；空内容明确是残锁，清理后重试。
+			_ = os.Remove(path)
+		} else if pid, perr := strconv.Atoi(v); perr == nil && pid > 0 && !processAlive(pid) {
 			_ = os.Remove(path)
 		}
 	}

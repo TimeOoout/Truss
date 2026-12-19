@@ -1,6 +1,6 @@
 # 0016 · `plugin.call`：协作的两种写法
 
-> 日期：2026-12-15 · 状态：已决定（仅文档，未动代码）
+> 日期：2026-12-15 · 状态：已定（已落地：plugin.call / bus / config）
 > 前置：`.devnote/0015-collaboration-runtime.md`（工作区 / 项目 / 多插件协作主线）
 
 ## 背景：一个具体例子

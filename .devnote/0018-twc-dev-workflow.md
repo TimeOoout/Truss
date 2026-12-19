@@ -1,6 +1,6 @@
 # 0018 · 用 TWC 治理 Truss 自身的开发流程（dogfooding workflow）
 
-> 日期：2026-12-17 · 状态：草案（规划，未动代码）
+> 日期：2026-12-17 · 状态：已定（已落地：dev-workflow 自举）
 > 前置：`.devnote/0017-twc-composer.md`（TWC 的定位、L1/L2 分层与自举方向）
 
 ## 背景

@@ -1,6 +1,6 @@
 # 0019 · 多会话协作协议：自描述目录、上下文包与轮次确认
 
-> 日期：2026-12-18 · 状态：草案（规划，未动代码）
+> 日期：2026-12-18 · 状态：已定（部分落地：M30 round 已完成；git worktree 后置）
 > 前置：`.devnote/0015-collaboration-runtime.md`（工作区 / 项目 / 插件配置）、
 > `.devnote/0017-twc-composer.md`（TWC 与多用户边界）、
 > `.devnote/0018-twc-dev-workflow.md`（多会话单一职责与单写入者）

@@ -1,6 +1,6 @@
 # 0017 · TWC（Truss Workflow Composer）：项目规格与工作流合成前端
 
-> 日期：2026-12-17 · 状态：草案（规划，未动代码）
+> 日期：2026-12-17 · 状态：已定（部分落地：M24 TWC L1 已完成；L2/L2.5 规划）
 > 前置：`.devnote/0015-collaboration-runtime.md`（多插件协作运行时主线）、
 > `.devnote/0016-plugin-call.md`（协作的两种写法）
 

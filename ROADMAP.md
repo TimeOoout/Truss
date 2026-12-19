@@ -3,9 +3,9 @@
 > **本文件是进度的唯一事实来源。** 任何"做到哪了"的问题，答案只在这里。
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
-- 当前版本：**v2.3.0-beta.2**
+- 当前版本：**v2.3.0-beta**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**beta.2**（第十轮 CR `.codereview/2026-12-19-03/` 复评归档，待修 CR-198～209；M10/M25 已完成，M11 进行中；v2.0.0 尚未发布）
+- 发布阶段：**beta**（第十轮 CR `.codereview/2026-12-19-03/` 验收通过并闭合，CR-198～209；M10/M25 已完成，M11 进行中；v2.0.0 尚未发布）
 - 最后核对：2026-12-19
 - 验收基线：`go test ./...` 376 个 pass（296 顶层通过 + 80 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,366,848 B（约 11.79 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 
@@ -326,6 +326,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-19 | 第十轮 CR（CR-198～209）验收通过并闭合：版本 `v2.3.0-beta.2 → v2.3.0-beta`；第二次验收见 `.codereview/2026-12-19-03/02-acceptance-2.md`；B1 race 8 包通过、CR-207 真正修复、8 个回归测试 |
 | 2026-12-19 | 第十轮 CR 复评归档（2026-12-19-03，CR-198～209）：3 个新 P1（lazyPythonRuntime deadline 回归、能力配额生命周期、bus depth Go/自订阅）、2 P2、7 P3；版本 v2.3.0-beta.2；README badge 同步 |
 | 2026-12-19 | 云端 CR 修复（第一批）：normalizeAddr @/端口/路径绕过、token 表只读（重开不写 map）、Stop 持 openMu、load 先换指针再停旧栈、lazyPythonRuntime 可取消/不持锁 I/O、bus 深度上限 3、build 支持 config/完整 capability AST 扫描、empty .lock 清理、capability HTTP body 24MiB；基线 376 pass / 12372480 B |
 | 2026-12-19 | 自动化验证打通：roundselfcheck 在 round start 后自动跑仓库 Python workflow，全部成功才 finish outcome=ok，失败会以 failed 留 round 记录；CI 合并 round+workflow self-check |

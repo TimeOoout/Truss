@@ -65,3 +65,9 @@ CR-162/163/167/172/174/178/180/183/187/191/193/195/196 的 RESULT 边界见 `../
   - internal/mcp/logs_tail_test.go（CR-207：offset 恰在行首首行不丢）
 - CR-200 顺带统一 exec/wasm 深度语义：Go/Python SDK publish 发当前 depth（不 +1），由宿主投递 +1；app.busPublish 同时读取 capability 与 runtime 的 depth key。
 - 验证：全量 go test ./...、go vet、gofmt 通过；本地无 gcc 无法执行 -race，CI Linux runner 将执行已调整的 race step。
+
+## 最终验收（通过）
+
+- [02-acceptance-2.md](02-acceptance-2.md)：第十一轮修复验收（第二次 / 最终）通过，基线 c378197；CR-198～209 闭合。
+- 版本 v2.3.0-beta.2 → v2.3.0-beta。
+- 验收实测：完整 CI race 8 包全部通过（runtime 237.5s，总 5m25s）；gofmt/vet/go test/project check/workspace check 通过。

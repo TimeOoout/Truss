@@ -22,3 +22,7 @@
 ## run 隔离
 - round start 在项目根创建 runs/<round-id>/{input,shared,output,tmp}，Context.runDir 返回绝对路径；run 目录为运行时状态（gitignored）。
 
+
+## context pack 裁剪
+- round start 的 context 只保留 brief（项目名/描述）、acceptance、upstream 节点 id 闭包、nodeSpec（当前节点原文）、runDir；不再返回完整 project/workflow 原文。
+

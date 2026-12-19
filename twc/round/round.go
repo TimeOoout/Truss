@@ -45,8 +45,9 @@ type Context struct {
 	RoundID      string          `json:"roundId"`
 	StateVersion int             `json:"stateVersion"`
 	ProjectDir   string          `json:"projectDir"`
-	Project      json.RawMessage `json:"project"`
-	Workflow     json.RawMessage `json:"workflow"`
+	Brief        string          `json:"brief,omitempty"`
+	Acceptance   []string        `json:"acceptance,omitempty"`
+	Upstream     []string        `json:"upstream,omitempty"`
 	NodeSpec     json.RawMessage `json:"nodeSpec"`
 	RunDir       string          `json:"runDir"`
 }
@@ -139,6 +140,14 @@ func Start(dir, node string) (StartResult, error) {
 	if err != nil {
 		return StartResult{}, fmt.Errorf("读取 workflow 失败: %w", err)
 	}
+	var proj struct {
+		Name        string   `json:"name"`
+		Description string   `json:"description"`
+		Acceptance  []string `json:"acceptance"`
+	}
+	if err := json.Unmarshal(projRaw, &proj); err != nil {
+		return StartResult{}, fmt.Errorf("project.json 非法: %w", err)
+	}
 	var dag struct {
 		Nodes []json.RawMessage `json:"nodes"`
 	}
@@ -146,18 +155,35 @@ func Start(dir, node string) (StartResult, error) {
 		return StartResult{}, fmt.Errorf("workflow.dag.json 非法: %w", err)
 	}
 	var nodeSpec json.RawMessage
+	after := map[string][]string{}
 	for _, raw := range dag.Nodes {
 		var n struct {
-			ID string `json:"id"`
+			ID    string   `json:"id"`
+			After []string `json:"after"`
 		}
-		if json.Unmarshal(raw, &n) == nil && n.ID == node {
-			nodeSpec = raw
-			break
+		if json.Unmarshal(raw, &n) == nil && n.ID != "" {
+			after[n.ID] = n.After
+			if n.ID == node {
+				nodeSpec = raw
+			}
 		}
 	}
 	if nodeSpec == nil {
 		return StartResult{}, fmt.Errorf("workflow 中没有节点 %q", node)
 	}
+	upSeen := map[string]bool{}
+	var upstream []string
+	var collect func(string)
+	collect = func(id string) {
+		for _, p := range after[id] {
+			if !upSeen[p] {
+				upSeen[p] = true
+				upstream = append(upstream, p)
+				collect(p)
+			}
+		}
+	}
+	collect(node)
 	st, err := load(root)
 	if err != nil {
 		return StartResult{}, err
@@ -187,7 +213,7 @@ func Start(dir, node string) (StartResult, error) {
 	if err := save(root, st); err != nil {
 		return StartResult{}, err
 	}
-	return StartResult{Round: r, Context: Context{Node: node, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Project: json.RawMessage(projRaw), Workflow: json.RawMessage(dagRaw), NodeSpec: nodeSpec, RunDir: runDir}}, nil
+	return StartResult{Round: r, Context: Context{Node: node, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec, RunDir: runDir}}, nil
 }
 
 // Finish 结束当前 round（无 fencing 参数，等价 fencing=0 不校验 token；CLI/MCP 应传 token）。

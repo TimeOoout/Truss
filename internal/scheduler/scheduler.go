@@ -53,13 +53,14 @@ type Instance struct {
 	Manifest *manifest.Manifest
 	Runtime  runtime.Runtime
 
-	mu       sync.Mutex
-	state    State
-	err      error
-	layer    int
-	lastUsed time.Time
-	inFlight int
-	pending  []func()
+	mu          sync.Mutex
+	state       State
+	err         error
+	layer       int
+	lastUsed    time.Time
+	inFlight    int
+	pending     []func()
+	startCancel context.CancelFunc
 }
 
 // touch 记录最近一次使用（供空闲回收）。
@@ -773,8 +774,19 @@ func (s *Scheduler) startOne(ctx context.Context, inst *Instance) error {
 	}
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+	inst.mu.Lock()
+	inst.startCancel = cancel
+	inst.mu.Unlock()
+	defer func() { inst.mu.Lock(); inst.startCancel = nil; inst.mu.Unlock() }()
 
 	if err := inst.Runtime.Start(runCtx); err != nil {
+		s.mu.Lock()
+		stopped := s.stopped
+		s.mu.Unlock()
+		if stopped {
+			inst.set(StateStopped, nil)
+			return ErrStopped
+		}
 		inst.set(StateFailed, err)
 		return fmt.Errorf("启动 %s 失败: %w", inst.ID, err)
 	}
@@ -805,6 +817,17 @@ func (s *Scheduler) startOne(ctx context.Context, inst *Instance) error {
 
 // Stop 按层逆序停止全部插件。可重复调用。
 func (s *Scheduler) Stop(ctx context.Context) error {
+	// 先 cancel 所有启动中的 Start（例如懒 Python venv/pip），否则 Stop 等 openMu 而 Open 卡在 Start 互锁。
+	s.mu.Lock()
+	for _, inst := range s.instances {
+		inst.mu.Lock()
+		c := inst.startCancel
+		inst.mu.Unlock()
+		if c != nil {
+			c()
+		}
+	}
+	s.mu.Unlock()
 	s.openMu.Lock()
 	defer s.openMu.Unlock()
 	s.mu.Lock()

@@ -408,6 +408,9 @@ func (s *stack) open(ctx context.Context, recordID string) error {
 	if sched == nil {
 		return fmt.Errorf("调度器未就绪")
 	}
+	if h := s.hostNow(); h != nil {
+		h.ResetUsage(name)
+	}
 	return sched.Open(ctx, manifest.NodeID(name, version))
 }
 

@@ -213,6 +213,18 @@ func (h *Host) usageLocked(plugin string) *pluginUsage {
 	return u
 }
 
+// ResetUsage 清零读写累计（保留 openHandles）；plugin 为空表示所有插件。用于每次 run/open 的新配额窗口。
+func (h *Host) ResetUsage(plugin string) {
+	h.quotaMu.Lock()
+	defer h.quotaMu.Unlock()
+	for name, u := range h.usage {
+		if plugin == "" || name == plugin {
+			u.readBytes = 0
+			u.writeBytes = 0
+		}
+	}
+}
+
 // chargeRead 累计实际读取字节；超过单插件总读取上限时返回 ErrQuota。
 func (h *Host) chargeRead(plugin string, n int64) error {
 	if n <= 0 {

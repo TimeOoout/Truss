@@ -100,6 +100,9 @@ func (s *stack) runProject(ctx context.Context, dir string) (any, error) {
 		}
 		ids[id] = found
 	}
+	if h := s.hostNow(); h != nil {
+		h.ResetUsage("")
+	} // 每次 run 新配额窗口（CR-199）
 	wsRoot := ""
 	if s.workspaceShared != "" {
 		wsRoot = filepath.Dir(s.workspaceShared)

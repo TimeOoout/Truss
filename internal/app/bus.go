@@ -78,7 +78,7 @@ func (s *stack) busPublish(ctx context.Context, caller, topic string, data json.
 			// 自订阅：排队到本次调用返回后、workflow 下一节点启动前 drain（AfterCallByName），
 			// 避免当前工具同步重入同一实例。独立超时 + 失败审计。
 			if !sched.AfterCallByName(sub, func() {
-				dctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+				dctx, cancel := context.WithTimeout(context.WithoutCancel(childCtx), 30*time.Second)
 				defer cancel()
 				if _, derr := sched.CallByName(dctx, sub, bus.EventToolName, payload); derr != nil && s.logf != nil {
 					s.logf("bus.publish.delivery.failed", map[string]any{"subscriber": sub, "topic": topic, "error": derr.Error()})

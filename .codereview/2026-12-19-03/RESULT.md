@@ -24,3 +24,9 @@
 ## 上一轮部分/接受边界（仍然有效）
 
 CR-162/163/167/172/174/178/180/183/187/191/193/195/196 的 RESULT 边界见 `../2026-12-19-02/RESULT.md`。
+
+## P1 修复
+- CR-198：lazyPythonRuntime Start 用 WithCancel(ctx) 保留 deadline/cancel；Scheduler.Instance.startCancel，Stop 在拿 openMu 前 cancel 所有启动中的 Start；Start 失败若已 stopped 返回 ErrStopped。
+- CR-199：Host.ResetUsage 清零读写累计保留 openHandles；runProject 每次 run 重置全部、stack.open 每次 open 重置该插件。
+- CR-200：Go SDK postHost 补 X-Truss-Call-Depth=callDepth(ctx)+1；自订阅延迟投递用 WithoutCancel(childCtx)+30s 保留 depth。
+

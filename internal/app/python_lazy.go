@@ -56,7 +56,7 @@ func (l *lazyPythonRuntime) Start(ctx context.Context) error {
 	}
 	l.starting = true
 	l.startDone = make(chan struct{})
-	prepCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	prepCtx, cancel := context.WithCancel(ctx)
 	l.prepareCancel = cancel
 	l.mu.Unlock()
 

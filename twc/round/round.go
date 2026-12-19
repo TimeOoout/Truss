@@ -231,7 +231,11 @@ func Start(dir, node string) (StartResult, error) {
 	if err := save(root, st); err != nil {
 		return StartResult{}, err
 	}
-	return StartResult{Round: r, Context: Context{Node: node, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec, RunDir: runDir}}, nil
+	ctxPack := Context{Node: node, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec, RunDir: runDir}
+	if raw, merr := json.MarshalIndent(ctxPack, "", "  "); merr == nil {
+		_ = os.WriteFile(filepath.Join(runDir, "context.json"), raw, 0o644)
+	}
+	return StartResult{Round: r, Context: ctxPack}, nil
 }
 
 // FinishFenced 结束当前 round：校验 round id、stateVersion 未变、lease 未过期、fencingToken 匹配。
@@ -303,6 +307,9 @@ func FinishWithHandoff(dir, roundID, outcome, summary string, fencing uint64, ha
 	st.StateVersion++
 	if err := save(root, st); err != nil {
 		return FinishResult{}, err
+	}
+	if raw, merr := json.MarshalIndent(done, "", "  "); merr == nil {
+		_ = os.WriteFile(filepath.Join(root, "runs", done.ID, "handoff.json"), raw, 0o644)
 	}
 	return FinishResult{State: st, Round: done}, nil
 }

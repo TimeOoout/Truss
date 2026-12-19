@@ -84,10 +84,30 @@
       "id": "consolidate",
       "builtin": "consolidate",
       "after": [
-        "doc-sync"
+        "cr-fix"
       ],
       "outputs": [
         "release-report"
+      ]
+    },
+    {
+      "id": "cr",
+      "builtin": "cr",
+      "after": [
+        "doc-sync"
+      ],
+      "outputs": [
+        "cr-ledger"
+      ]
+    },
+    {
+      "id": "cr-fix",
+      "builtin": "cr-fix",
+      "after": [
+        "cr"
+      ],
+      "outputs": [
+        "fix-report"
       ]
     }
   ]

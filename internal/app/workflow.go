@@ -177,6 +177,8 @@ func builtinTasks() map[string]workflow.Builtin {
 			return runGoFmtFix(ctx, env.ProjectRoot)
 		},
 		"consolidate": runConsolidate,
+		"cr":          runCRRecord,
+		"cr-fix":      runCRFixRecord,
 	}
 }
 
@@ -324,4 +326,57 @@ func runConsolidate(ctx context.Context, env workflow.Env) (json.RawMessage, err
 		"pendingDocs": []string{"把本次 runId=" + env.RunID + " 的节点结果写入 ROADMAP changelog（人工确认后）"},
 	}
 	return json.Marshal(report)
+}
+
+// latestCRDir 找 .codereview 下最新的轮次目录（YYYY-MM-DD*）。
+func latestCRDir(root string) (string, string, error) {
+	base := filepath.Join(root, ".codereview")
+	ents, err := os.ReadDir(base)
+	if err != nil {
+		return "", "", fmt.Errorf("读取 .codereview 失败: %w", err)
+	}
+	best := ""
+	for _, e := range ents {
+		if e.IsDir() && strings.HasPrefix(e.Name(), "20") && e.Name() != "bugs" && e.Name() > best {
+			best = e.Name()
+		}
+	}
+	if best == "" {
+		return "", "", fmt.Errorf("没有 CR 目录")
+	}
+	return base, best, nil
+}
+
+// runCRRecord 是 M25 的 CR 节点：不调用 LLM，只要求最新一轮 CR 归档有 README.md（review 已由独立会话完成）。
+func runCRRecord(ctx context.Context, env workflow.Env) (json.RawMessage, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	base, id, err := latestCRDir(env.ProjectRoot)
+	if err != nil {
+		return nil, err
+	}
+	readme := filepath.Join(base, id, "README.md")
+	raw, err := os.ReadFile(readme)
+	if err != nil || len(raw) == 0 {
+		return nil, fmt.Errorf("CR 节点：最新轮次 %s 缺少 README.md", id)
+	}
+	return json.Marshal(map[string]any{"crDir": filepath.Join(".codereview", id), "readme": readme, "bytes": len(raw)})
+}
+
+// runCRFixRecord 是 M25 的 CR-fix 节点：要求最新一轮有 RESULT.md（修复/验收记录），实际修复由单写入者会话完成。
+func runCRFixRecord(ctx context.Context, env workflow.Env) (json.RawMessage, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	base, id, err := latestCRDir(env.ProjectRoot)
+	if err != nil {
+		return nil, err
+	}
+	result := filepath.Join(base, id, "RESULT.md")
+	raw, err := os.ReadFile(result)
+	if err != nil || len(raw) == 0 {
+		return nil, fmt.Errorf("CR-fix 节点：最新轮次 %s 缺少 RESULT.md", id)
+	}
+	return json.Marshal(map[string]any{"crDir": filepath.Join(".codereview", id), "result": result, "bytes": len(raw)})
 }

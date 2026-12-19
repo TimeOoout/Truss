@@ -3,38 +3,92 @@
   "nodes": [
     {
       "id": "check",
-      "plugin": "github.com/timeooout/dev-workflow", "tool": "project-check",
-      "outputs": ["check-report"],
-      "slots": {"read": ["input"], "write": ["output"]},
+      "plugin": "github.com/timeooout/dev-workflow",
+      "tool": "project-check",
+      "outputs": [
+        "check-report"
+      ],
+      "slots": {
+        "read": [
+          "input"
+        ],
+        "write": [
+          "output"
+        ]
+      },
       "onFailure": "abort"
     },
     {
       "id": "test",
-      "plugin": "github.com/timeooout/dev-workflow", "tool": "go-test",
-      "after": ["check"],
-      "outputs": ["test-report"],
-      "slots": {"read": ["shared"], "write": ["output"]},
+      "plugin": "github.com/timeooout/dev-workflow",
+      "tool": "go-test",
+      "after": [
+        "check"
+      ],
+      "outputs": [
+        "test-report"
+      ],
+      "slots": {
+        "read": [
+          "shared"
+        ],
+        "write": [
+          "output"
+        ]
+      },
       "timeoutSeconds": 600
     },
     {
       "id": "vet",
-      "plugin": "github.com/timeooout/dev-workflow", "tool": "go-vet",
-      "after": ["test"],
-      "outputs": ["vet-report"],
-      "slots": {"read": ["shared"], "write": ["output"]}
+      "plugin": "github.com/timeooout/dev-workflow",
+      "tool": "go-vet",
+      "after": [
+        "test"
+      ],
+      "outputs": [
+        "vet-report"
+      ],
+      "slots": {
+        "read": [
+          "shared"
+        ],
+        "write": [
+          "output"
+        ]
+      }
     },
     {
       "id": "cross-build",
-      "plugin": "github.com/timeooout/dev-workflow", "tool": "cross-build",
-      "after": ["vet"],
-      "outputs": ["build-report"],
+      "plugin": "github.com/timeooout/dev-workflow",
+      "tool": "cross-build",
+      "after": [
+        "vet"
+      ],
+      "outputs": [
+        "build-report"
+      ],
       "timeoutSeconds": 900
     },
     {
       "id": "doc-sync",
-      "plugin": "github.com/timeooout/dev-workflow", "tool": "doc-sync",
-      "after": ["cross-build"],
-      "outputs": ["doc-diff"]
+      "plugin": "github.com/timeooout/dev-workflow",
+      "tool": "doc-sync",
+      "after": [
+        "cross-build"
+      ],
+      "outputs": [
+        "doc-diff"
+      ]
+    },
+    {
+      "id": "consolidate",
+      "builtin": "consolidate",
+      "after": [
+        "doc-sync"
+      ],
+      "outputs": [
+        "release-report"
+      ]
     }
   ]
 }

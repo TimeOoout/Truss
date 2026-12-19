@@ -35,6 +35,8 @@ type Env struct {
 	ProjectRoot   string
 	WorkspaceRoot string
 	RunDir        string
+	RunID         string
+	Steps         []StepResult // 已完成节点结果（供 consolidate 等汇总型 builtin）
 }
 
 // Options 是一次运行的参数。
@@ -87,7 +89,7 @@ func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, e
 
 	status := map[string]string{}
 	outputs := map[string]json.RawMessage{}
-	env := Env{ProjectRoot: opts.ProjectRoot, WorkspaceRoot: opts.WorkspaceRoot, RunDir: res.RunDir}
+	env := Env{ProjectRoot: opts.ProjectRoot, WorkspaceRoot: opts.WorkspaceRoot, RunDir: res.RunDir, RunID: res.RunID}
 
 	for _, n := range order {
 		// 依赖被跳过 → 本节点也跳过（避免用缺失的输出调用下游）。
@@ -112,6 +114,7 @@ func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, e
 
 		var out json.RawMessage
 		var stepErr error
+		env.Steps = res.Steps
 		if n.Builtin != "" {
 			fn, ok := opts.Builtins[n.Builtin]
 			if !ok {

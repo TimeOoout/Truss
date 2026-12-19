@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -175,6 +176,7 @@ func builtinTasks() map[string]workflow.Builtin {
 		"fix": func(ctx context.Context, env workflow.Env) (json.RawMessage, error) {
 			return runGoFmtFix(ctx, env.ProjectRoot)
 		},
+		"consolidate": runConsolidate,
 	}
 }
 
@@ -291,4 +293,35 @@ func runGoTask(ctx context.Context, dir string, extraEnv []string, args ...strin
 		return nil, fmt.Errorf("go %s 失败: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
 	}
 	return json.Marshal(map[string]any{"ok": true, "output": string(out)})
+}
+
+// runConsolidate 是 M25 的确定性 consolidate：只汇总本次 run 的节点结果、当前版本与待写入文档建议，
+// 产出 release-report JSON；不直接修改 ROADMAP/docs/.devnote（设计见 devnote 0063）。
+func runConsolidate(ctx context.Context, env workflow.Env) (json.RawMessage, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	raw, err := os.ReadFile(filepath.Join(env.ProjectRoot, "ROADMAP.md"))
+	if err != nil {
+		return nil, fmt.Errorf("consolidate: 读取 ROADMAP 失败: %w", err)
+	}
+	re := regexp.MustCompile(`(?m)^- 当前版本：\*\*([^*\n]+)\*\*`)
+	m := re.FindSubmatch(raw)
+	if m == nil {
+		return nil, fmt.Errorf("consolidate: ROADMAP 顶部没有当前版本")
+	}
+	nodes := make([]map[string]any, 0, len(env.Steps))
+	for _, s := range env.Steps {
+		if s.Status != "ok" {
+			return nil, fmt.Errorf("consolidate: 节点 %s 未成功（%s）", s.ID, s.Status)
+		}
+		nodes = append(nodes, map[string]any{"id": s.ID, "status": s.Status, "durationMs": s.DurationMS})
+	}
+	version := string(m[1])
+	report := map[string]any{
+		"runId": env.RunID, "projectRoot": env.ProjectRoot, "runDir": env.RunDir,
+		"version": version, "finishedAt": time.Now().UTC().Format(time.RFC3339), "nodes": nodes,
+		"pendingDocs": []string{"把本次 runId=" + env.RunID + " 的节点结果写入 ROADMAP changelog（人工确认后）"},
+	}
+	return json.Marshal(report)
 }

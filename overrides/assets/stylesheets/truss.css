@@ -1020,65 +1020,56 @@ body:has(.truss-archive) .md-main__inner > [data-md-component="content"] {
 }
 
 /* --------------------------------------------------------------------------
-   Home — the project journal cards
+   Home — Truss 包含的内容
    -------------------------------------------------------------------------- */
 
-.truss-explore {
+.truss-components {
   padding-block: clamp(30px, 3vw, 43px) clamp(38px, 4vw, 58px);
   border-top: 1px solid var(--truss-line);
 }
 
-.truss-explore__head {
+.truss-components__head {
   align-items: flex-end;
 }
 
-.truss-explore__head .truss-eyebrow {
+.truss-components__head .truss-eyebrow {
   margin-bottom: 8px;
 }
 
-.truss-archive-cards {
+.truss-component-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
   margin-top: 27px;
 }
 
-.truss-archive-card {
+.truss-component {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
   min-width: 0;
-  padding: 23px 25px;
-  color: inherit;
-  text-decoration: none;
+  padding: 22px 24px 20px;
+  background: var(--truss-surface);
   border: 1px solid var(--truss-line);
   border-radius: 10px;
-  transition: border-color var(--truss-ease), transform var(--truss-ease), box-shadow var(--truss-ease);
 }
 
-.truss-archive-card--devnotes {
+.truss-component:nth-child(3n + 1) {
   background: var(--truss-surface-blue);
 }
 
-.truss-archive-card--reviews {
+.truss-component:nth-child(3n + 2) {
   background: var(--truss-surface-teal);
 }
 
-.truss-archive-card:hover {
-  color: inherit;
-  border-color: var(--truss-line-strong);
-  box-shadow: var(--truss-shadow);
-  transform: translateY(-2px);
-}
-
-.truss-archive-card__top {
+.truss-component__top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
-.truss-archive-card__eyebrow {
+.truss-component__index {
   color: var(--truss-accent);
   font-family: var(--truss-mono);
   font-size: 11px;
@@ -1087,147 +1078,60 @@ body:has(.truss-archive) .md-main__inner > [data-md-component="content"] {
   letter-spacing: .08em;
 }
 
-.truss-arrow-box {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  color: var(--truss-accent);
-  background: var(--truss-arrow-box-bg);
-  border: 1px solid var(--truss-line);
-  border-radius: 7px;
-  transition: transform var(--truss-ease), border-color var(--truss-ease);
-}
-
-.truss-archive-card:hover .truss-arrow-box {
-  border-color: var(--truss-line-strong);
-  transform: translateX(2px);
-}
-
-.truss-archive-card__copy {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.truss-archive-card__title {
+.truss-component__title {
   color: var(--truss-text);
-  font-size: 25px;
+  font-size: 22px;
   font-weight: 600;
-  line-height: 33px;
-  letter-spacing: -.04em;
+  line-height: 29px;
+  letter-spacing: -.03em;
 }
 
-.truss-archive-card__desc {
-  max-width: 430px;
+.truss-component__desc {
+  flex: 1;
   color: var(--truss-text-soft);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 400;
   line-height: 22px;
 }
 
+.truss-component__modules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  margin: 2px 0 0;
+  list-style: none;
+}
+
+.truss-component__modules li {
+  padding: 2px 6px;
+  color: var(--truss-text-faint);
+  font-family: var(--truss-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+  background: var(--truss-bg-alt);
+  border: 1px solid var(--truss-line);
+  border-radius: 4px;
+}
+
+@media screen and (max-width: 1050px) {
+  .truss-component-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media screen and (max-width: 800px) {
-  .truss-explore__head {
+  .truss-components__head {
     align-items: flex-start;
     flex-direction: column;
   }
+}
 
-  .truss-archive-cards {
+@media screen and (max-width: 640px) {
+  .truss-component-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* --------------------------------------------------------------------------
-   Home — project & contact
-   -------------------------------------------------------------------------- */
-
-.truss-contact {
-  padding-block: clamp(24px, 2.4vw, 31px);
-  border-top: 1px solid var(--truss-line);
-}
-
-.truss-contact__inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px 32px;
-  flex-wrap: wrap;
-}
-
-.truss-contact__heading {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.truss-contact__title {
-  color: var(--truss-text);
-  font-size: 25px;
-  font-weight: 600;
-  line-height: 32px;
-  letter-spacing: -.04em;
-}
-
-.truss-contact__links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px;
-}
-
-.truss-contact__card {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 10px 14px;
-  text-decoration: none;
-  background: var(--truss-bg-alt);
-  border: 1px solid var(--truss-line);
-  border-radius: 7px;
-  transition: border-color var(--truss-ease), transform var(--truss-ease);
-}
-
-.truss-contact__card:hover {
-  border-color: var(--truss-line-strong);
-  transform: translateY(-1px);
-}
-
-.truss-contact__label {
-  color: var(--truss-text-faint);
-  font-family: var(--truss-mono);
-  font-size: 10px;
-  font-weight: 500;
-  line-height: 15px;
-  letter-spacing: .07em;
-}
-
-.truss-contact__value {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--truss-accent);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 20px;
-}
-
-.truss-contact__arrow {
-  font-weight: 500;
-}
-
-@media screen and (max-width: 700px) {
-  .truss-contact__links {
-    width: 100%;
-  }
-
-  .truss-contact__card {
-    flex: 1 1 260px;
-    min-width: 0;
-  }
-
-  .truss-contact__value {
-    overflow-wrap: anywhere;
   }
 }
 
@@ -1601,6 +1505,120 @@ body:has(.truss-archive) .md-main__inner > [data-md-component="content"] {
 
   .truss-archive__footnote {
     font-size: 10px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Docs tab
+   -------------------------------------------------------------------------- */
+
+.truss-archive--docs .truss-archive__lede code {
+  padding: .08em .35em;
+  color: var(--truss-accent);
+  font-family: var(--truss-mono);
+  font-size: .86em;
+  background: var(--truss-chip-bg);
+  border-radius: 4px;
+}
+
+.truss-doc-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 22px;
+}
+
+.truss-doc-card,
+.truss-doc-asset {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  padding: 20px 22px 18px;
+  color: inherit;
+  text-decoration: none;
+  background: var(--truss-surface);
+  border: 1px solid var(--truss-line);
+  border-radius: 10px;
+  transition: border-color var(--truss-ease), transform var(--truss-ease), box-shadow var(--truss-ease);
+}
+
+.truss-doc-card:hover,
+.truss-doc-asset:hover {
+  color: inherit;
+  border-color: var(--truss-line-strong);
+  box-shadow: var(--truss-shadow);
+  transform: translateY(-2px);
+}
+
+.truss-doc-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.truss-doc-card__index {
+  color: var(--truss-accent);
+  font-family: var(--truss-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  letter-spacing: .08em;
+}
+
+.truss-doc-card__title {
+  color: var(--truss-text);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -.025em;
+}
+
+.truss-doc-card__summary {
+  flex: 1;
+  color: var(--truss-text-soft);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.truss-doc-card__file {
+  color: var(--truss-text-faint);
+  font-family: var(--truss-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 17px;
+  letter-spacing: .015em;
+  overflow-wrap: anywhere;
+}
+
+.truss-docs__assets {
+  margin-top: 30px;
+}
+
+.truss-docs__assets-title {
+  color: var(--truss-text);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -.025em;
+}
+
+.truss-doc-asset {
+  width: 100%;
+  max-width: 460px;
+  margin-top: 12px;
+}
+
+@media screen and (max-width: 1000px) {
+  .truss-doc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media screen and (max-width: 640px) {
+  .truss-doc-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

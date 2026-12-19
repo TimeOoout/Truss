@@ -1,9 +1,9 @@
-# Truss documentation site — generated from tracked ROADMAP.md, .codereview/ and
-# .devnote/ sources by tools/build_site.py. See .github/workflows/pages.yml for
-# the GitHub Pages build and deploy pipeline.
+# Truss 中文文档站 — 由 tools/build_site.py 从 git 跟踪的 ROADMAP.md、
+# .codereview/、.devnote/ 与 docs/ 生成。GitHub Pages 构建部署见
+# .github/workflows/pages.yml。
 site_name: Truss
 site_url: https://timeooout.github.io/Truss/
-site_description: Governance for projects and plugins.
+site_description: Truss 是项目治理与架构维护的脚手架 + 多插件协作运行时。
 site_author: Hang Jiayu (TimeOoout)
 # repo_url is intentionally omitted: the custom header/footer link to the
 # repository directly, and Material's built-in source widget would otherwise
@@ -15,7 +15,7 @@ strict: true
 theme:
   name: material
   custom_dir: overrides
-  language: en
+  language: zh
   font: false
   favicon: assets/images/truss-mark.svg
   palette:
@@ -50,7 +50,7 @@ markdown_extensions:
   - footnotes
   - toc:
       permalink: true
-      permalink_title: Permalink to this heading
+      permalink_title: 此标题的永久链接
       # GitHub-compatible slugs keep the 800+ existing anchors inside archived
       # review documents working after they are rendered by MkDocs.
       slugify: !!python/object/apply:pymdownx.slugs.slugify

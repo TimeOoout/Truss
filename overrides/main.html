@@ -2,13 +2,13 @@
 
 {% block htmltitle %}
   {% if page and page.is_homepage %}
-    <title>Truss — Governance for projects and plugins</title>
+    <title>Truss — 项目治理与多插件协作运行时</title>
   {% elif page and page.meta and page.meta.title %}
     <title>{{ page.meta.title }} · Truss</title>
   {% elif page and page.title %}
     <title>{{ page.title | striptags }} · Truss</title>
   {% else %}
-    <title>Truss — Governance for projects and plugins</title>
+    <title>Truss — 项目治理与多插件协作运行时</title>
   {% endif %}
 {% endblock %}
 

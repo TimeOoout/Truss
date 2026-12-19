@@ -2,10 +2,11 @@
 """Validate the built documentation site before it is uploaded to Pages.
 
 Checks performed:
-* every tracked ROADMAP / .codereview / .devnote document has a rendered page;
+* every tracked ROADMAP / .codereview / .devnote / docs document has a rendered page;
 * the generated home page carries the live ROADMAP version and milestone state,
   and its footer links to the repository and the author's email;
 * both archive landing pages list local (not GitHub) pages for every entry;
+* the Docs tab includes every Markdown document and asset from docs/;
 * local links and images inside the built HTML resolve to files in the site;
 * runtime/local-only trees (.debug, runs, .truss, …) never reach the artifact.
 
@@ -64,6 +65,7 @@ class PageScan(HTMLParser):
         self.links: list[tuple[str, str, str]] = []
         self.ids: set[str] = set()
         self.entries: list[tuple[str, str, str]] = []
+        self.doc_cards: list[str] = []
         self._entry_stack: list[tuple[str, list[str]]] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
@@ -77,6 +79,8 @@ class PageScan(HTMLParser):
                 self.links.append((tag, key, values[key]))
         if tag == "a" and "truss-entry" in values.get("class", "").split():
             self._entry_stack.append((values.get("href", ""), []))
+        if tag == "a" and "truss-doc-card" in values.get("class", "").split():
+            self.doc_cards.append(values.get("href", ""))
         elif self._entry_stack:
             # Nested tags are fine; text is collected by handle_data.
             pass
@@ -184,6 +188,8 @@ def check_site(site_dir: Path) -> tuple[list[str], dict[str, int]]:
         errors.append("home footer is missing the project GitHub link")
     if "mailto:TimeOoout@outlook.com" not in footer_links:
         errors.append("home footer is missing the author email link")
+    if "Repair, Schedule, Isolate." not in footer_html:
+        errors.append("home footer tagline is missing 'Repair, Schedule, Isolate.'")
     if roadmap["version"].upper() not in home_html.upper():
         errors.append("home page does not show the ROADMAP current version")
     if roadmap["as_of_display"] not in home_html:
@@ -193,6 +199,17 @@ def check_site(site_dir: Path) -> tuple[list[str], dict[str, int]]:
             errors.append(f"home page is missing milestone {milestone['id']}")
     if home_parser is None:
         errors.append("home page could not be parsed")
+    for retired in ("Inside Truss", "GET INVOLVED", "truss-contact", "Project &amp; contact"):
+        if retired in home_html:
+            errors.append(f"home page still contains retired block: {retired}")
+    if home_parser is not None:
+        if not any(href.startswith("docs/") for _tag, _key, href in home_parser.links):
+            errors.append("home page is missing the Docs tab link")
+    if home_html.count('class="truss-component"') < 4:
+        errors.append("home page is missing the Truss components section")
+    for component in ("Core", "TWC"):
+        if component not in home_html:
+            errors.append(f"home components section is missing {component}")
 
     # 4. Archive landing pages: counts, all-local links, expected refs.
     devnote_count = sum(
@@ -235,7 +252,37 @@ def check_site(site_dir: Path) -> tuple[list[str], dict[str, int]]:
                 if ref not in found:
                     errors.append(f"devnote archive is missing {ref}")
 
-    # 5. Every local href/src in the built HTML must resolve inside the site.
+    # 5. Docs tab: all Markdown documents from docs/ plus graph asset are live.
+    docs_pages = sorted(
+        path for path in tracked if path.startswith("docs/") and path.endswith(".md")
+    )
+    docs_assets = sorted(
+        path for path in tracked if path.startswith("docs/") and not path.endswith(".md")
+    )
+    docs_landing = site_dir / "docs" / "index.html"
+    docs_parser = pages.get(docs_landing.resolve())
+    if docs_parser is None:
+        errors.append("missing /docs/ landing page")
+    else:
+        if len(docs_parser.doc_cards) != len(docs_pages):
+            errors.append(
+                f"/docs/ lists {len(docs_parser.doc_cards)} documents, expected {len(docs_pages)}"
+            )
+        for href in docs_parser.doc_cards:
+            if href.startswith(("http://", "https://", "//")):
+                errors.append(f"/docs/ entry redirects to external site: {href}")
+        for asset in docs_assets:
+            href = public_url(generated_path(asset))
+            if not (site_dir / href).is_file():
+                errors.append(f"docs asset was not published: {asset}")
+            basename = href.rsplit("/", 1)[-1]
+            if not any(
+                item_href.split("#", 1)[0].endswith(basename)
+                for _tag, _key, item_href in docs_parser.links
+            ):
+                errors.append(f"/docs/ landing page does not link to asset: {asset}")
+
+    # 6. Every local href/src in the built HTML must resolve inside the site.
     checked_links = 0
     anchors_to_check: list[tuple[Path, str, Path]] = []
     for html_file, parser in pages.items():
@@ -281,6 +328,7 @@ def check_site(site_dir: Path) -> tuple[list[str], dict[str, int]]:
         "local_links_checked": checked_links,
         "devnote_entries": devnote_count,
         "review_rounds": len(review_refs),
+        "docs_pages": len(docs_pages),
     }
     return errors, stats
 

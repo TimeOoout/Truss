@@ -32,9 +32,10 @@ Signed-off-by: Your Real Name <you@example.com>
 
 ## Documentation site
 
-The GitHub Pages site is built from the tracked `ROADMAP.md`, `.codereview/` and
-`.devnote/` files. `.site-src/` and `site/` are generated and git-ignored — edit the
-source documents, not their generated copies. To build and validate locally:
+The GitHub Pages site is built from the tracked `ROADMAP.md`, `.codereview/`,
+`.devnote/` and `docs/` files. `.site-src/` and `site/` are generated and
+git-ignored — edit the source documents, not their generated copies. To build and
+validate locally:
 
 ```powershell
 python -m venv .venv

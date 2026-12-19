@@ -1,12 +1,12 @@
 {% set repo_url = config.repo_url or "https://github.com/TimeOoout/Truss" %}
 <header class="md-header truss-header" data-md-component="header">
-  <nav class="truss-header__inner" aria-label="Primary">
-    <a class="truss-brand" href="{{ nav.homepage.url | url }}" aria-label="Truss home">
+  <nav class="truss-header__inner" aria-label="主导航">
+    <a class="truss-brand" href="{{ nav.homepage.url | url }}" aria-label="Truss 首页">
       <img src="{{ 'assets/images/truss-mark.svg' | url }}" width="32" height="32" alt="">
       <span class="truss-brand__name">Truss</span>
     </a>
 
-    <div class="truss-primary" aria-label="Primary navigation">
+    <div class="truss-primary" aria-label="主导航">
       {% for nav_item in nav.items %}
         {% set target = nav_item.children | first if nav_item.children else nav_item %}
         {% if target and target.url is defined %}
@@ -16,20 +16,20 @@
     </div>
 
     <div class="truss-header__tools">
-      <a class="truss-open-source" href="{{ repo_url }}" rel="noopener noreferrer" aria-label="Truss on GitHub">
+      <a class="truss-open-source" href="{{ repo_url }}" rel="noopener noreferrer" aria-label="Truss 的 GitHub 仓库">
         <span class="truss-open-source__dot" aria-hidden="true"></span>
-        <span>OPEN SOURCE</span>
+        <span>开源项目</span>
       </a>
 
-      <div class="truss-theme" role="group" aria-label="Color theme">
-        <button type="button" class="truss-theme__button" data-truss-theme="light" aria-pressed="true">Light</button>
-        <button type="button" class="truss-theme__button" data-truss-theme="dark" aria-pressed="false">Dark</button>
+      <div class="truss-theme" role="group" aria-label="颜色主题">
+        <button type="button" class="truss-theme__button" data-truss-theme="light" aria-pressed="true">浅色</button>
+        <button type="button" class="truss-theme__button" data-truss-theme="dark" aria-pressed="false">深色</button>
       </div>
 
-      <label class="truss-icon-button truss-search-toggle" for="__search" aria-label="Search documentation" title="Search">
+      <label class="truss-icon-button truss-search-toggle" for="__search" aria-label="搜索文档" title="搜索">
         {% include ".icons/material/magnify.svg" %}
       </label>
-      <label class="truss-icon-button truss-menu-toggle" for="__drawer" aria-label="Open navigation" title="Navigation">
+      <label class="truss-icon-button truss-menu-toggle" for="__drawer" aria-label="打开导航" title="导航">
         {% include ".icons/material/menu.svg" %}
       </label>
     </div>

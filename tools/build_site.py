@@ -6,6 +6,7 @@ The public site is generated from files that are *tracked by git* only:
 * ``ROADMAP.md``
 * ``.codereview/`` (all review, result and acceptance documents)
 * ``.devnote/`` (all development notes)
+* ``docs/`` (specifications, architecture, SDK references and the graph asset)
 
 Runtime/local directories such as ``.debug/``, ``runs/`` and ``.truss/`` are
 never read, copied, or linked as site pages. Source-code references in the
@@ -48,117 +49,170 @@ REPO_BLOB = REPO_URL + "/blob/"
 REPO_TREE = REPO_URL + "/tree/"
 
 ROADMAP = "ROADMAP.md"
-PUBLISHED_PREFIXES = (".codereview/", ".devnote/")
+PUBLISHED_PREFIXES = (".codereview/", ".devnote/", "docs/")
 
 # The four milestones featured on the home page. Statuses are read from the
-# live ROADMAP table; the one-line English descriptions are presentation copy
-# from the supplied home-page template.
+# live ROADMAP table; the one-line Chinese descriptions are presentation copy.
 FEATURED_MILESTONES = [
     (
         "M11",
         "Python SDK",
-        "Round out Python execution, environment setup, and dependency handling.",
+        "补齐 Python 执行、环境准备与依赖处理。",
     ),
     (
         "M10",
-        "Wasm runtime",
-        "Run WebAssembly plugins through the WASI runtime.",
+        "Wasm 运行时",
+        "通过 WASI 运行时运行 WebAssembly 插件。",
     ),
     (
         "M25",
-        "Dev workflow template",
-        "Set up projects with a built-in check, fix, and test workflow.",
+        "开发工作流模板",
+        "为项目提供内置的检查、修复与测试工作流。",
     ),
     (
         "M30",
-        "Multi-session checkpoints",
-        "Track project state and hand off work across development sessions.",
+        "多会话检查点",
+        "跨开发会话跟踪项目状态并交接工作。",
     ),
 ]
 
-# English presentation metadata for the archive cards. The underlying review
+# Chinese presentation metadata for the archive cards. The underlying review
 # documents remain the source of truth; a newly added review without an entry
 # here gets a sensible generated fallback (the generator never drops it).
 REVIEW_PRESENTATION = {
     "2026-12-11": {
-        "title": "Round 1: Contract and API",
-        "summary": "Reviews the manifest, graph, gate, repair and runtime contracts end to end.",
+        "title": "第 1 轮：契约与 API",
+        "summary": "端到端评审 manifest、graph、gate、repair 与 runtime 契约。",
         "version": "5fb673d",
     },
     "2026-12-13": {
-        "title": "Round 2: Build and trust",
-        "summary": "Reviews build provenance, install boundaries, capability and scheduler paths.",
+        "title": "第 2 轮：构建与信任",
+        "summary": "评审构建来源、安装边界、能力网关与调度链路。",
         "version": "v1.0.9-beta.1",
     },
     "2026-12-13-02": {
-        "title": "Round 3: Install and HTTP auth",
-        "summary": "Rechecks Round 2 fixes and reviews capability file boundaries and Gate semantics.",
+        "title": "第 3 轮：安装与 HTTP 鉴权",
+        "summary": "复核第 2 轮修复，并评审能力文件边界与 Gate observed 语义。",
         "version": "v1.0.9-beta.2",
     },
     "2026-12-13-03": {
-        "title": "Round 4: Runtime install and token",
-        "summary": "Reviews runtime installation, token handling and residual boundaries.",
+        "title": "第 4 轮：运行期安装与令牌",
+        "summary": "评审运行期安装、令牌处理与遗留边界。",
         "version": "v1.0.9-beta.4",
     },
     "2026-12-13-04": {
-        "title": "Round 5: Install command and build",
-        "summary": "Reviews exec commands, toolchains, repair experiments and ledger accuracy.",
+        "title": "第 5 轮：安装命令与构建",
+        "summary": "评审 exec 命令、工具链、repair 实验与台账准确性。",
         "version": "v1.0.9-beta.5",
     },
     "2026-12-18": {
-        "title": "Round 6: Runtime and contract",
-        "summary": "The first v2 review: runtime contracts, workspace, workflows, plugin.call and MCP.",
+        "title": "第 6 轮：运行时与契约",
+        "summary": "v2 首轮评审：运行时契约、工作区、工作流、plugin.call、MCP 与 planner。",
         "version": "v2.0.3-beta.1",
     },
     "2026-12-18-02": {
-        "title": "Round 7: Runtime and workflow",
-        "summary": "Reviews planner integration, runtimes, templates, and workflow changes.",
+        "title": "第 7 轮：运行时与工作流",
+        "summary": "评审 planner 集成、运行时、模板与工作流变更。",
         "version": "v2.1.1-beta.1",
     },
     "2026-12-19-01": {
-        "title": "Round 8: Checkpoint protocol",
-        "summary": "Reviews the multi-session protocol and the Python development workflow.",
+        "title": "第 8 轮：检查点协议",
+        "summary": "评审多会话协议与 Python 开发工作流。",
         "version": "v2.2.1-beta.1",
     },
     "2026-12-19-02": {
-        "title": "Round 9: Review findings",
-        "summary": "Archives the review findings and tracks the associated fixes.",
+        "title": "第 9 轮：评审发现",
+        "summary": "归档评审发现并跟踪对应修复。",
         "version": "v2.3.0-beta.1",
     },
     "2026-12-19-03": {
-        "title": "Round 10: Follow-up review",
-        "summary": "Rechecks Round 9 fixes and reviews the new WASI file-handle implementation.",
+        "title": "第 10 轮：复评跟进",
+        "summary": "复核第 9 轮修复，并评审新的 WASI 文件句柄实现。",
         "version": "v2.3.0-beta.2",
     },
 }
 
-STATUS_LABELS = {
-    "complete": "Complete",
-    "progress": "In progress",
-    "planned": "Planned",
-    "dropped": "Dropped",
-    "other": "Listed",
+# Presentation metadata for the project's docs/ folder. Every tracked Markdown
+# file in docs/ is published; a new file not listed here still gets included
+# automatically with its H1 and first paragraph.
+DOCS_PRESENTATION = {
+    "architecture.md": {
+        "title": "架构总览",
+        "summary": "系统由什么组成、每个包负责什么、状态存在哪，以及一次操作如何流转。",
+        "category": "架构",
+    },
+    "twc-schemas.md": {
+        "title": "TWC 规格",
+        "summary": "项目、工作区与工作流的 twc/v1 契约、目录结构与 P-*/W-* 诊断规则。",
+        "category": "契约",
+    },
+    "manifest.md": {
+        "title": "Manifest 规格",
+        "summary": "插件清单的完整字段、校验规则、能力鉴权模型与修复代价模型。",
+        "category": "契约",
+    },
+    "sdk-capabilities.md": {
+        "title": "SDK 能力清单",
+        "summary": "Go SDK（exec / wasm）与 Python SDK 的能力矩阵、运行时限制和安全边界。",
+        "category": "SDK",
+    },
+    "project-templates.md": {
+        "title": "项目工作流模板",
+        "summary": "truss project init 的模板契约、来源优先级、内置模板与失败边界。",
+        "category": "工作流",
+    },
+    "repair-eval.md": {
+        "title": "Repair 评估",
+        "summary": "修复算法相对穷举最优解的实验设置、结果、失败模式与局限。",
+        "category": "研究",
+    },
+    "positioning.md": {
+        "title": "项目定位",
+        "summary": "AI 写代码与维护大项目的落差，以及 Truss 的回答、边界与版本。",
+        "category": "背景",
+    },
+    "demo.md": {
+        "title": "演示动线",
+        "summary": "从结构校验、图修复、能力越权到安装、调用与卸载的完整演示脚本。",
+        "category": "上手",
+    },
+    "rc-checklist.md": {
+        "title": "跨机验证清单",
+        "summary": "在干净的 Windows x64 上验证发布包的页面、校验、安装与卸载流程。",
+        "category": "验证",
+    },
+    "licenses.md": {
+        "title": "许可证与依赖",
+        "summary": "项目许可证、第三方依赖、外部工具链来源与资产使用规则。",
+        "category": "参考",
+    },
+    "refs.md": {
+        "title": "外部引用与数据来源",
+        "summary": "外部研究、数据来源，以及它们各自支撑的结论。",
+        "category": "参考",
+    },
 }
 
-MONTHS = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-]
+DOCS_ASSET_PRESENTATION = {
+    "graph.svg": {
+        "title": "调度器分层图示",
+        "summary": "Kahn 分层与缺陷图：健康依赖图和环检测示意。",
+        "category": "图示",
+    },
+}
+
+STATUS_LABELS = {
+    "complete": "已完成",
+    "progress": "进行中",
+    "planned": "未开始",
+    "dropped": "已放弃",
+    "other": "其他",
+}
 
 LINK_RE = re.compile(r"(!?)\[([^\]\n]*)\]\(([^)\n]+)\)")
 INLINE_CODE_RE = re.compile(r"(`+)([^`\n]|[^`\n].*?[^`\n])\1")
 FENCE_RE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})")
-MISSING_LINK_TITLE = "Not published on this site / 未随文档站发布"
+MISSING_LINK_TITLE = "未随文档站发布"
 
 
 class SiteBuildError(RuntimeError):
@@ -208,6 +262,8 @@ def generated_path(source: str) -> str:
     if source.startswith(".devnote/"):
         rest = source[len(".devnote/") :]
         return "devnotes/guide.md" if rest == "README.md" else "devnotes/" + rest
+    if source.startswith("docs/"):
+        return source
     raise SiteBuildError(f"not a published source: {source}")
 
 
@@ -410,7 +466,7 @@ def parse_roadmap() -> dict:
     return {
         "version": version_match.group(1),
         "as_of": as_of,
-        "as_of_display": f"{MONTHS[day.month - 1]} {day.day}, {day.year}",
+        "as_of_display": f"{day.year}年{day.month}月{day.day}日",
         "milestones": milestones,
     }
 
@@ -501,6 +557,18 @@ def rewrite_markdown(
                     stats["local_line_anchor_dropped"] += 1
                 new_dest = quote(new_path, safe="/-._~") + (
                     "#" + local_fragment if hash_mark and local_fragment else ""
+                )
+                stats["local"] += 1
+                return f"{image}[{label}]({new_dest}{title_suffix})"
+
+            # The docs/ directory now has a generated landing page. Links that
+            # pointed at the directory itself should stay on the site too.
+            if joined == "docs":
+                new_path = posixpath.relpath(
+                    "docs/index.md", start=posixpath.dirname(generated) or "."
+                )
+                new_dest = quote(new_path, safe="/-._~") + (
+                    "#" + fragment if hash_mark else ""
                 )
                 stats["local"] += 1
                 return f"{image}[{label}]({new_dest}{title_suffix})"
@@ -619,11 +687,11 @@ def collect_archive_data(
         if info is None:
             h1 = plain_text(first_heading(raw))
             title = re.sub(r"^Truss Code Review\s*[·-]\s*" + re.escape(ref) + r"\s*", "", h1)
-            title = title.strip("（）() ") or f"Review {ref}"
+            title = title.strip("（）() ") or f"代码评审 {ref}"
             vm = re.search(r"评审版本\s*[：:][^\n`]*`([^`]+)`", raw)
             info = {
                 "title": title,
-                "summary": "Archived code review from " + ref + ".",
+                "summary": f"{ref} 的代码评审归档。",
                 "version": vm.group(1) if vm else "—",
             }
         files = sorted(
@@ -647,6 +715,56 @@ def collect_archive_data(
         )
     reviews.sort(key=lambda item: item["ref"], reverse=True)
     return devnotes, reviews
+
+
+def collect_docs_data(
+    tracked: set[str], mapping: dict[str, str]
+) -> tuple[list[dict], list[dict]]:
+    """Return (docs_entries, docs_assets) with local site URLs."""
+    entries: list[dict] = []
+    for source in sorted(tracked):
+        if not source.startswith("docs/") or not source.endswith(".md"):
+            continue
+        name = source[len("docs/") :]
+        raw = (ROOT / source).read_text(encoding="utf-8")
+        info = DOCS_PRESENTATION.get(name)
+        if info is None:
+            info = {
+                "title": plain_text(first_heading(raw)) or name[:-3],
+                "summary": first_paragraph(raw) or "项目文档。",
+                "category": "文档",
+            }
+        entries.append(
+            {
+                "file": name,
+                "title": info["title"],
+                "summary": info["summary"],
+                "category": info["category"],
+                "url": public_url(mapping[source]),
+            }
+        )
+    order = {name: index for index, name in enumerate(DOCS_PRESENTATION)}
+    entries.sort(key=lambda item: (order.get(item["file"], len(order)), item["file"]))
+
+    assets: list[dict] = []
+    for source in sorted(tracked):
+        if not source.startswith("docs/") or source.endswith(".md"):
+            continue
+        name = source[len("docs/") :]
+        info = DOCS_ASSET_PRESENTATION.get(
+            name,
+            {"title": name, "summary": "docs/ 目录中的资源文件。", "category": "资源"},
+        )
+        assets.append(
+            {
+                "file": name,
+                "title": info["title"],
+                "summary": info["summary"],
+                "category": info["category"],
+                "url": public_url(mapping[source]),
+            }
+        )
+    return entries, assets
 
 
 # ---------------------------------------------------------------------------
@@ -686,8 +804,10 @@ def build_site_source(out: Path, revision: str | None = None) -> dict:
 
     home = parse_roadmap()
     devnotes, reviews = collect_archive_data(tracked, mapping)
+    docs, doc_assets = collect_docs_data(tracked, mapping)
     home["devnote_count"] = len(devnotes)
     home["review_count"] = len(reviews)
+    home["doc_count"] = len(docs)
     home["roadmap_url"] = public_url(mapping[ROADMAP])
 
     # Landing pages (front matter carries data to the custom Jinja templates).
@@ -695,8 +815,8 @@ def build_site_source(out: Path, revision: str | None = None) -> dict:
         out,
         "index.md",
         {
-            "title": "Home",
-            "description": "Truss helps teams maintain project architecture. It validates workflow contracts and coordinates plugins through a shared runtime.",
+            "title": "首页",
+            "description": "Truss 帮助团队维护项目架构。它校验工作流契约，并通过共享运行时协调插件。",
             "template": "home.html",
             "hide": ["navigation", "toc"],
             "home": home,
@@ -706,8 +826,8 @@ def build_site_source(out: Path, revision: str | None = None) -> dict:
         out,
         "devnotes/index.md",
         {
-            "title": "Devnotes",
-            "description": "Notes on how Truss is built: what changed, why it changed, and what we learned.",
+            "title": "开发笔记",
+            "description": "记录 Truss 如何构建：改了什么、为什么改，以及从中学到了什么。",
             "template": "archive.html",
             "hide": ["navigation", "toc"],
             "archive": {
@@ -722,8 +842,8 @@ def build_site_source(out: Path, revision: str | None = None) -> dict:
         out,
         "codereview/index.md",
         {
-            "title": "Code Reviews",
-            "description": "Walk through proposed changes and the trade-offs discussed during review.",
+            "title": "代码评审",
+            "description": "逐项查看提议的变更、取舍，以及评审中的反馈。",
             "template": "archive.html",
             "hide": ["navigation", "toc"],
             "archive": {
@@ -734,17 +854,40 @@ def build_site_source(out: Path, revision: str | None = None) -> dict:
             },
         },
     )
+    emit_front_matter(
+        out,
+        "docs/index.md",
+        {
+            "title": "文档",
+            "description": "Truss 的架构、契约、SDK 与验证文档。",
+            "template": "docs.html",
+            "hide": ["navigation", "toc"],
+            "docs": {
+                "entries": docs,
+                "assets": doc_assets,
+                "count": len(docs),
+            },
+        },
+    )
 
     emit_pages(
         out,
         "",
-        {"nav": ["index.md", {"Roadmap": "roadmap.md"}, "devnotes", "codereview"]},
+        {
+            "nav": [
+                "index.md",
+                {"路线图": "roadmap.md"},
+                "devnotes",
+                "codereview",
+                {"文档": "docs"},
+            ]
+        },
     )
-    devnote_nav = ["index.md", {"Devnote guide": "guide.md"}] + [
+    devnote_nav = ["index.md", {"笔记说明": "guide.md"}] + [
         posixpath.basename(item["url"].rstrip("/")) + ".md" for item in devnotes
     ]
-    emit_pages(out, "devnotes", {"title": "Devnotes", "nav": devnote_nav})
-    review_nav = ["index.md", {"Review guide": "guide.md"}]
+    emit_pages(out, "devnotes", {"title": "开发笔记", "nav": devnote_nav})
+    review_nav = ["index.md", {"评审说明": "guide.md"}]
     for item in reviews:
         review_nav.append(item["ref"])
         folder = f"codereview/{item['ref']}"
@@ -757,31 +900,39 @@ def build_site_source(out: Path, revision: str | None = None) -> dict:
             [name for name in files if name != "README.md"], key=natural_key
         )
         nav = [{item["title"]: "README.md"}] + others
-        round_match = re.search(r"Round\s+(\d+)", item["title"])
-        folder_title = f"Round {round_match.group(1)}" if round_match else item["ref"]
+        round_match = re.search(r"第\s*(\d+)\s*轮", item["title"]) or re.search(
+            r"Round\s+(\d+)", item["title"]
+        )
+        folder_title = f"第 {round_match.group(1)} 轮" if round_match else item["ref"]
         emit_pages(out, folder, {"title": folder_title, "nav": nav})
     review_nav.extend(
-        [{"Bug ledger": "bugs"}, {"Audit — 2026-12-17": "audit-2026-12-17.md"}]
+        [{"缺陷台账": "bugs"}, {"审计记录 — 2026-12-17": "audit-2026-12-17.md"}]
     )
-    emit_pages(out, "codereview", {"title": "Code Reviews", "nav": review_nav})
+    emit_pages(out, "codereview", {"title": "代码评审", "nav": review_nav})
     bug_files = sorted(
         source[len(".codereview/bugs/") :]
         for source in sources
         if source.startswith(".codereview/bugs/")
     )
     if bug_files:
-        emit_pages(out, "codereview/bugs", {"title": "Bug ledger", "nav": bug_files})
+        emit_pages(out, "codereview/bugs", {"title": "缺陷台账", "nav": bug_files})
+    emit_pages(
+        out,
+        "docs",
+        {"title": "文档", "nav": ["index.md"] + [{item["title"]: item["file"]} for item in docs]},
+    )
 
     stats = {
         "revision": revision,
         "sources": len(sources),
         "devnotes": len(devnotes),
         "reviews": len(reviews),
+        "docs": len(docs),
         "links": dict(link_stats),
     }
     print(
         "Generated {sources} source documents → {out} "
-        "({devnotes} devnotes, {reviews} reviews)".format(
+        "({devnotes} devnotes, {reviews} reviews, {docs} docs)".format(
             out=out, **stats
         )
     )

@@ -10,16 +10,16 @@
   <section class="truss-archive__hero">
     <div class="truss-inner truss-archive__hero-inner">
       <div class="truss-archive__copy">
-        <p class="truss-eyebrow">THE PROJECT JOURNAL <span class="truss-eyebrow__slash">/</span> {% if is_notes %}01{% else %}02{% endif %}</p>
-        <h1 class="truss-archive__title">{% if is_notes %}Devnotes{% else %}Code Reviews{% endif %}</h1>
-        <p class="truss-archive__lede">{% if is_notes %}Notes on how Truss is built: what changed, why it changed, and what we learned.{% else %}Walk through proposed changes and the trade-offs discussed during review.{% endif %}</p>
+        <p class="truss-eyebrow">项目手记 <span class="truss-eyebrow__slash">/</span> {% if is_notes %}01{% else %}02{% endif %}</p>
+        <h1 class="truss-archive__title">{% if is_notes %}开发笔记{% else %}代码评审{% endif %}</h1>
+        <p class="truss-archive__lede">{% if is_notes %}记录 Truss 如何构建：改了什么、为什么改，以及从中学到了什么。{% else %}逐项查看提议的变更、取舍，以及评审中的反馈。{% endif %}</p>
       </div>
 
-      <figure class="truss-archive__plate" role="img" aria-label="{% if is_notes %}Line drawing of a stack of development record plates.{% else %}Line drawing of a set of linked review records.{% endif %}">
+      <figure class="truss-archive__plate" role="img" aria-label="{% if is_notes %}开发记录叠层的线稿。{% else %}相互关联的评审记录线稿。{% endif %}">
         <img src="{{ ('assets/images/truss-archive-devnotes.svg' if is_notes else 'assets/images/truss-archive-reviews.svg') | url }}" width="384" height="184" alt="">
-        <span class="truss-archive__plate-label truss-archive__plate-label--index" aria-hidden="true">TRUSS / INDEX</span>
-        <span class="truss-archive__plate-label truss-archive__plate-label--fig" aria-hidden="true">{% if is_notes %}FIG. 01{% else %}FIG. 02{% endif %}</span>
-        <span class="truss-archive__plate-label truss-archive__plate-label--kind" aria-hidden="true">{% if is_notes %}DEVELOPMENT RECORDS{% else %}REVIEW RECORDS{% endif %}</span>
+        <span class="truss-archive__plate-label truss-archive__plate-label--index" aria-hidden="true">TRUSS / 索引</span>
+        <span class="truss-archive__plate-label truss-archive__plate-label--fig" aria-hidden="true">{% if is_notes %}图 01{% else %}图 02{% endif %}</span>
+        <span class="truss-archive__plate-label truss-archive__plate-label--kind" aria-hidden="true">{% if is_notes %}开发记录{% else %}评审记录{% endif %}</span>
       </figure>
     </div>
   </section>
@@ -29,22 +29,22 @@
       <div class="truss-archive__head">
         <div class="truss-archive__intro">
           <div class="truss-archive__title-row">
-            <h2 class="truss-archive__heading" id="archive-list-title">{% if is_notes %}All devnotes{% else %}All code reviews{% endif %}</h2>
-            <span class="truss-count" title="{{ archive.count }} records">{{ archive.count }}</span>
+            <h2 class="truss-archive__heading" id="archive-list-title">{% if is_notes %}全部开发笔记{% else %}全部代码评审{% endif %}</h2>
+            <span class="truss-count" title="{{ archive.count }} 条记录">{{ archive.count }}</span>
           </div>
-          <p class="truss-archive__sub">{% if is_notes %}Progress updates, design decisions, and lessons from building Truss.{% else %}Changes, feedback, and the acceptance record for each review round.{% endif %}</p>
+          <p class="truss-archive__sub">{% if is_notes %}进度更新、设计决策，以及构建 Truss 的经验教训。{% else %}每轮评审的变更、反馈与验收记录。{% endif %}</p>
         </div>
         <a class="truss-pill-link" href="{{ archive.guide_url | url }}">
-          <span>{% if is_notes %}Devnote guide{% else %}Review guide{% endif %}</span>
+          <span>{% if is_notes %}笔记说明{% else %}评审说明{% endif %}</span>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8H12M8 12L12 8L8 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </a>
       </div>
 
       <div class="truss-entries">
         <div class="truss-entries__head" aria-hidden="true">
-          <span>REF.</span>
-          <span>ENTRY</span>
-          <span>{% if is_notes %}DATE{% else %}VERSION{% endif %}</span>
+          <span>编号</span>
+          <span>条目</span>
+          <span>{% if is_notes %}日期{% else %}版本{% endif %}</span>
           <span></span>
         </div>
         <ol class="truss-entries__list">
@@ -58,7 +58,7 @@
                 {% if is_notes %}
                   {% if item.status %}<span class="truss-entry__facts">{{ item.status }}</span>{% endif %}
                 {% else %}
-                  <span class="truss-entry__facts">{{ item.files }} files{% if item.results %} · RESULT{% endif %}{% if item.acceptances %} · {{ item.acceptances }} acceptance record{% if item.acceptances != 1 %}s{% endif %}{% endif %}</span>
+                  <span class="truss-entry__facts">{{ item.files }} 个文件{% if item.results %} · {{ item.results }} 份 RESULT{% endif %}{% if item.acceptances %} · {{ item.acceptances }} 份验收记录{% endif %}</span>
                 {% endif %}
               </span>
               <span class="truss-entry__meta">
@@ -75,7 +75,7 @@
         </ol>
       </div>
 
-      <p class="truss-archive__footnote">{% if is_notes %}Newest first. Every devnote is published in full in this archive.{% else %}Newest first. Each round links to the full review, result and acceptance documents held in this repository.{% endif %}</p>
+      <p class="truss-archive__footnote">{% if is_notes %}按时间倒序。所有开发笔记均在此完整发布。{% else %}按时间倒序。每轮评审都可在站内查看完整的评审、处理结果与验收记录。{% endif %}</p>
     </div>
   </section>
 </div>

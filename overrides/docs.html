@@ -1,0 +1,64 @@
+{% extends "main.html" %}
+{% set docs = page.meta.docs %}
+
+{% block site_nav %}{% endblock %}
+
+{% block container %}
+<script>document.body.classList.add("truss-landing");</script>
+<div class="truss-archive truss-archive--docs">
+  <section class="truss-archive__hero">
+    <div class="truss-inner">
+      <div class="truss-archive__copy">
+        <p class="truss-eyebrow">DOCS <span class="truss-eyebrow__slash">/</span> 项目文档</p>
+        <h1 class="truss-archive__title">文档</h1>
+        <p class="truss-archive__lede">架构、契约、SDK 与验证记录——来自仓库 <code>docs/</code> 目录的规格文档。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="truss-archive__body" aria-labelledby="docs-list-title">
+    <div class="truss-inner">
+      <div class="truss-archive__head">
+        <div class="truss-archive__intro">
+          <div class="truss-archive__title-row">
+            <h2 class="truss-archive__heading" id="docs-list-title">全部文档</h2>
+            <span class="truss-count" title="{{ docs.count }} 篇文档">{{ docs.count }}</span>
+          </div>
+          <p class="truss-archive__sub">项目规格、架构与验证资料，按建议阅读顺序排列。</p>
+        </div>
+      </div>
+
+      <div class="truss-doc-grid">
+        {% for item in docs.entries %}
+        <a class="truss-doc-card" href="{{ item.url | url }}">
+          <span class="truss-doc-card__top">
+            <span class="truss-doc-card__index">{{ "%02d" | format(loop.index) }}</span>
+            <span class="truss-chip">{{ item.category }}</span>
+          </span>
+          <span class="truss-doc-card__title">{{ item.title }}</span>
+          <span class="truss-doc-card__summary">{{ item.summary }}</span>
+          <span class="truss-doc-card__file">{{ item.file }}</span>
+        </a>
+        {% endfor %}
+      </div>
+
+      {% if docs.assets %}
+      <div class="truss-docs__assets">
+        <h3 class="truss-docs__assets-title">图示资源</h3>
+        {% for asset in docs.assets %}
+        <a class="truss-doc-asset" href="{{ asset.url | url }}">
+          <span class="truss-doc-card__top">
+            <span class="truss-doc-card__index">SVG</span>
+            <span class="truss-chip">{{ asset.category }}</span>
+          </span>
+          <span class="truss-doc-card__title">{{ asset.title }}</span>
+          <span class="truss-doc-card__summary">{{ asset.summary }}</span>
+          <span class="truss-doc-card__file">{{ asset.file }}</span>
+        </a>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

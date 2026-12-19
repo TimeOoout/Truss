@@ -1,0 +1,26 @@
+# 第十轮 CR RESULT（2026-12-19-03）
+
+基线：`7efeda2` · 评审报告见 [README.md](README.md)
+
+## 当前状态
+
+本目录刚归档复评结果，**新 findings 尚未修复**；逐条状态如下，修复后继续更新。
+
+| ID | 状态 | 备注 |
+|---|---|---|
+| CR-198 | 未修 | P1 回归：lazyPythonRuntime prepCtx 用 WithoutCancel 丢 deadline；Stop 先 openMu 互锁 |
+| CR-199 | 未修 | P1：capability 读写配额按 Host 生命周期累计、无重置/配置 |
+| CR-200 | 未修 | P1：Go SDK 不发 depth header；自订阅投递 Background 重置 depth 可无限环 |
+| CR-201 | 未修 | P2：capabilityFns 缺 OpenFile |
+| CR-202 | 未修 | P2：空 .lock 清理引入 TOCTOU 双实例 |
+| CR-203 | 未修 | P3：升级事务 rollback 丢旧目录/记录 |
+| CR-204 | 未修 | P3：single() 无上限；probe 对 HEAD 405 不降级 |
+| CR-205 | 未修 | P3：24MiB HTTP vs 16MiB 写入 + JSON 转义最坏 6× |
+| CR-206 | 未修 | P3：哈希只校入口文件；校验/读取 TOCTOU |
+| CR-207 | 未修 | P3：MCP logs tail offset 行首丢首行 |
+| CR-208 | 未修 | P3：demo 页 token 文案过期，无 token 读接口 403 |
+| CR-209 | 未修 | P3：CI -race 仅 4 包；staticcheck/gosec/覆盖率未加 |
+
+## 上一轮部分/接受边界（仍然有效）
+
+CR-162/163/167/172/174/178/180/183/187/191/193/195/196 的 RESULT 边界见 `../2026-12-19-02/RESULT.md`。

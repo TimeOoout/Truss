@@ -26,3 +26,7 @@
 ## context pack 裁剪
 - round start 的 context 只保留 brief（项目名/描述）、acceptance、upstream 节点 id 闭包、nodeSpec（当前节点原文）、runDir；不再返回完整 project/workflow 原文。
 
+
+## twc context / MCP
+- 新增只读 ound.ContextPack：	russ twc context -node <id> [-dir] 和 MCP 	wc_context，返回裁剪后的 brief/acceptance/upstream/nodeSpec，不创建 round；MCP tools/list 现为 8 个。
+

@@ -56,6 +56,7 @@ func toolDefinitions() []toolDef {
 			}, "required": []string{"manifests"}}},
 		{Name: "status", Description: "只读：返回数据目录的离线状态快照（已安装插件记录）；不查询运行中的宿主进程。",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}}},
+		{Name: "twc_context", Description: "只读：返回 workflow 节点的最小 context pack（brief/acceptance/upstream/nodeSpec），不创建 round。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"node": map[string]any{"type": "string"}, "dir": map[string]any{"type": "string"}}, "required": []string{"node"}}},
 		{Name: "round_start", Description: "开始一轮 M30 检查点：校验 workflow 节点存在，写项目级 stateVersion 并返回 nodeSpec/context（活跃 round 唯一）。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"node": map[string]any{"type": "string", "description": "workflow.dag.json 的节点 id"}, "dir": map[string]any{"type": "string", "description": "项目目录（可选）"}}, "required": []string{"node"}}},
 		{Name: "round_finish", Description: "结束当前 M30 round：校验 round id/stateVersion，跑 project.CheckProjectDir 门禁，写 handoff 摘要并递增 stateVersion。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"round": map[string]any{"type": "string", "description": "round id"}, "outcome": map[string]any{"type": "string", "enum": []string{"ok", "failed"}}, "summary": map[string]any{"type": "string"}, "dir": map[string]any{"type": "string", "description": "项目目录（可选）"}}}},
 		{Name: "logs", Description: "只读：返回最近一个日志会话的事件（events.jsonl 的末尾 N 条）。",
@@ -80,6 +81,8 @@ func (s *server) callTool(ctx context.Context, name string, raw json.RawMessage)
 		return s.statusTool(raw)
 	case "logs":
 		return s.logsTool(raw)
+	case "twc_context":
+		return twcContextTool(raw)
 	case "round_start":
 		return roundStartTool(raw)
 	case "round_finish":
@@ -308,4 +311,18 @@ func roundFinishTool(raw json.RawMessage) (any, error) {
 		args.Dir = "."
 	}
 	return round.FinishFenced(args.Dir, args.Round, args.Outcome, args.Summary, args.Fencing)
+}
+
+func twcContextTool(raw json.RawMessage) (any, error) {
+	var args struct {
+		Node string `json:"node"`
+		Dir  string `json:"dir"`
+	}
+	if err := decodeStrict(raw, &args); err != nil {
+		return nil, fmt.Errorf("参数不合法: %w", err)
+	}
+	if strings.TrimSpace(args.Dir) == "" {
+		args.Dir = "."
+	}
+	return round.ContextPack(args.Dir, args.Node)
 }

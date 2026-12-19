@@ -273,3 +273,69 @@ func FinishFenced(dir, roundID, outcome, summary string, fencing uint64) (Finish
 	}
 	return FinishResult{State: st, Round: done}, nil
 }
+
+// ContextPack 只读生成一个节点的最小 context（不创建 round/runDir、不写状态）；供 `truss twc context` 和 MCP 使用。
+func ContextPack(dir, node string) (Context, error) {
+	node = strings.TrimSpace(node)
+	if node == "" {
+		return Context{}, fmt.Errorf("twc context 需要 --node")
+	}
+	root, err := projectRoot(dir)
+	if err != nil {
+		return Context{}, err
+	}
+	projRaw, err := os.ReadFile(filepath.Join(root, "truss.project", "project.json"))
+	if err != nil {
+		return Context{}, fmt.Errorf("读取项目规格失败: %w", err)
+	}
+	dagRaw, err := os.ReadFile(filepath.Join(root, "truss.project", "workflow.dag.json"))
+	if err != nil {
+		return Context{}, fmt.Errorf("读取 workflow 失败: %w", err)
+	}
+	var proj struct {
+		Name        string   `json:"name"`
+		Description string   `json:"description"`
+		Acceptance  []string `json:"acceptance"`
+	}
+	if err := json.Unmarshal(projRaw, &proj); err != nil {
+		return Context{}, fmt.Errorf("project.json 非法: %w", err)
+	}
+	var dag struct {
+		Nodes []json.RawMessage `json:"nodes"`
+	}
+	if err := json.Unmarshal(dagRaw, &dag); err != nil {
+		return Context{}, fmt.Errorf("workflow.dag.json 非法: %w", err)
+	}
+	var nodeSpec json.RawMessage
+	after := map[string][]string{}
+	for _, raw := range dag.Nodes {
+		var n struct {
+			ID    string   `json:"id"`
+			After []string `json:"after"`
+		}
+		if json.Unmarshal(raw, &n) == nil && n.ID != "" {
+			after[n.ID] = n.After
+			if n.ID == node {
+				nodeSpec = raw
+			}
+		}
+	}
+	if nodeSpec == nil {
+		return Context{}, fmt.Errorf("workflow 中没有节点 %q", node)
+	}
+	upSeen := map[string]bool{}
+	var upstream []string
+	var collect func(string)
+	collect = func(id string) {
+		for _, p := range after[id] {
+			if !upSeen[p] {
+				upSeen[p] = true
+				upstream = append(upstream, p)
+				collect(p)
+			}
+		}
+	}
+	collect(node)
+	st, _ := load(root)
+	return Context{Node: node, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec}, nil
+}

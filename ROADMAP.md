@@ -7,7 +7,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**alpha**（v2.1.1-beta 验收通过后按 MINOR+1 开 `v2.2.0-alpha`；外部审查与第七轮 CR 剩余项已清理；M10/M11/M25 仍在进行；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾）
 - 最后核对：2026-12-19
-- 验收基线：`go test ./...` 361 个 pass（286 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,291,584 B（约 11.72 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 361 个 pass（286 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,301,312 B（约 11.72 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 
 ---
 
@@ -326,6 +326,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-19 | M30 twc context：只读 ContextPack + CLI truss twc context + MCP twc_context（8 个工具）；基线 361 pass / 12,301,312 B |
 | 2026-12-19 | M30 Python 自举插件：新增 plugins/dev-workflow（5 个 workflow 工具），仓库 workflow 全部改走 plugin 节点；版本 v2.2.1-alpha；基线 361 pass / 12,291,584 B |
 | 2026-12-19 | M30 context pack 裁剪：round start 返回 brief/acceptance/upstream 节点 id/nodeSpec/runDir，不再输出完整 project/workflow 原文；基线 361 pass / 12,291,584 B |
 | 2026-12-19 | M30 run 隔离：round start 创建 runs/<round-id>/{input,shared,output,tmp} 并返回 runDir；测试 |

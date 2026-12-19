@@ -19,6 +19,22 @@ func runTWCRound(args []string) int {
 	}
 	dir := "."
 	switch args[0] {
+	case "context":
+		fs := flag.NewFlagSet("truss twc context", flag.ContinueOnError)
+		fs.SetOutput(os.Stderr)
+		node := fs.String("node", "", "workflow 节点 id")
+		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
+		if err := fs.Parse(args[1:]); err != nil {
+			return 2
+		}
+		ctx, err := round.ContextPack(dir, *node)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "truss twc context:", err)
+			return 1
+		}
+		raw, _ := json.MarshalIndent(ctx, "", "  ")
+		fmt.Println(string(raw))
+		return 0
 	case "start":
 		fs := flag.NewFlagSet("truss twc round start", flag.ContinueOnError)
 		fs.SetOutput(os.Stderr)

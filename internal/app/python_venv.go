@@ -259,7 +259,14 @@ func (s *stack) preparePythonRuntime(ctx context.Context, name string, m *manife
 	// 上次在 rename(old→.old) 后崩溃：入口自愈，把 .old 恢复成正式 venv。
 	if _, err := os.Stat(venvDir); os.IsNotExist(err) {
 		if _, oerr := os.Stat(venvDir + ".old"); oerr == nil {
-			_ = os.Rename(venvDir+".old", venvDir)
+			if rerr := os.Rename(venvDir+".old", venvDir); rerr != nil {
+				return "", fmt.Errorf("恢复上次崩溃残留的 .old venv 失败: %w", rerr)
+			}
+		}
+	} else if _, oerr := os.Stat(venvDir + ".old"); oerr == nil {
+		// 上次已成功切换到新 venv 但没来得及删 .old：清理旧环境。
+		if rerr := os.RemoveAll(venvDir + ".old"); rerr != nil {
+			return "", fmt.Errorf("清理旧 venv .old 失败: %w", rerr)
 		}
 	}
 	venvPy := pythonVenvPython(venvDir)

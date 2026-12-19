@@ -7,7 +7,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**beta**（v2 第二轮 CR 已验收通过并闭合（`.codereview/2026-12-18-02/06-acceptance-2.md`）；未修/部分项见 RESULT.md / RESULT-2.md；M10/M11/M25 仍在进行；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾）
 - 最后核对：2026-12-18
-- 验收基线：`go test ./...` 356 个 pass（281 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,252,160 B（约 11.69 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 356 个 pass（281 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,255,744 B（约 11.69 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 
 ---
 
@@ -325,6 +325,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-19 | CR-127/130/131 收尾：解释器下载也延迟到首次 Open、硬链接检测（Windows/POSIX）跳过 gofmt -w、venv 切换移旧调度器 Stop 后/.old 自愈清理；devnote 0070；基线 356 pass / 12,255,744 B |
 | 2026-12-19 | CR 剩余项清理（二）：CR-126 wasm 行上限、CR-127 懒准备 venv（lazyPythonRuntime + StartTimeout）、CR-129 PATH 全候选/py、CR-140 twc_apply symlink 守卫、CR-141 cmd/truss 测试+E2E 断言、CR-137 文档/文件头；CR-131/130 部分见 devnote 0069；基线 356 pass / 12,252,160 B |
 | 2026-12-19 | Windows CI 假失败修复：repocheck 文本门禁 normalizeCRLF（TestFileHeaders/README/architecture 正则）——Windows checkout CRLF 不再报缺少文件头；DCO job 覆盖 push+PR（d189a0f）；基线 353 pass / 12,238,848 B |
 | 2026-12-19 | CR 剩余项清理：CR-122 wasm桥审计、CR-139 bus状态码、CR-135 模板列表去重、CR-142 buildPython 自动注入 truss_sdk.py、CR-130 venv .old 恢复/回滚报错、CR-141 测试不再 Skip；其余部分/未修见 devnote 0068；基线 353 pass / 12,238,848 B |

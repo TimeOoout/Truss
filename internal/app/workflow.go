@@ -200,6 +200,13 @@ func runGoFmtFix(ctx context.Context, projectRoot string) (json.RawMessage, erro
 			return nil // 不把 symlink/设备文件交给 gofmt -w
 		}
 		if strings.HasSuffix(d.Name(), ".go") {
+			multi, lerr := hasMultipleHardLinks(path)
+			if lerr != nil {
+				return lerr
+			}
+			if multi {
+				return nil // 硬链接可能指向项目外：不交给 gofmt -w（CR-131）
+			}
 			files = append(files, path)
 		}
 		return nil

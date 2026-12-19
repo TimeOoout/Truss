@@ -1,7 +1,6 @@
 # demo-web 演示模板
 
-独立静态演示页；**不内嵌 admin token**。用浏览器打开 `index.html`（或任意静态服务器），把 API 地址默认指向
-`http://127.0.0.1:7777`；只有写操作才需要在页面手动粘贴管理员令牌（仅存 `sessionStorage`）。
+独立演示页（单文件 HTML，无外部依赖）；由宿主 `GET /demo/` 同源托管（源码在本目录，`templates/templates.go` 用 go:embed 打进 exe）。
+页面里的管理员令牌输入由用户手填，仅存 `sessionStorage`；**服务端 HTML 永远不注入 admin token**。
 
-当前内置的 `/` 页面已去掉 token 注入，但仍是一个内联的控制台页面；本目录是后续独立演示模板的起点
-（可由 `tools/build_template_dist.py` 打进分发包）。
+旧的内嵌 `/` 页面已删除：`GET /` 302 到 `/demo/`。`tools/build_template_dist.py` 也会把本目录打进分发包。

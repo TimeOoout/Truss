@@ -11,7 +11,7 @@ import (
 )
 
 func TestIndexPageHasNoInjectedToken(t *testing.T) {
-	h := handleIndex(pageInfo{Version: "v2.2.0-alpha", DataDir: "D:\\data"})
+	h := handleDemo(pageInfo{Version: "v2.2.0-alpha", DataDir: "D:\\data"})
 	rec := httptest.NewRecorder()
 	h(rec, httptest.NewRequest("GET", "/", nil))
 	body, _ := io.ReadAll(rec.Result().Body)

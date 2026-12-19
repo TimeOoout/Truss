@@ -161,8 +161,14 @@ func NewRouter(version string, opts ...Option) http.Handler {
 
 	mux := http.NewServeMux()
 
-	// 演示页：浏览器打开根路径即可操作，无需任何前端构建。
-	mux.HandleFunc("GET /{$}", handleIndex(pageInfo{
+	// 演示页：独立模板同源托管；/ 重定向到 /demo/（页面不再内嵌 admin token）。
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/demo/", http.StatusFound)
+	})
+	mux.HandleFunc("GET /demo", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/demo/", http.StatusFound)
+	})
+	mux.HandleFunc("GET /demo/{$}", handleDemo(pageInfo{
 		Version: deps.version,
 		DataDir: deps.dataDir,
 	}))

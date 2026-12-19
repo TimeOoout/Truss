@@ -47,7 +47,7 @@ go build -trimpath -ldflags "-s -w" -o bin\truss.exe .\cmd\truss
 .\bin\truss.exe             # 默认 127.0.0.1:7777
 ```
 
-打开 <http://127.0.0.1:7777> 可以直接在页面里校验/修复清单；平台命令与更多入口见 [docs/architecture.md](docs/architecture.md)。
+打开 <http://127.0.0.1:7777/demo/>（`/` 会 302 到 `/demo/`）可以直接在页面里校验/修复清单；平台命令与更多入口见 [docs/architecture.md](docs/architecture.md)。
 
 **第一个项目（另开一个终端，宿主保持运行）：**
 
@@ -123,6 +123,7 @@ twc/workspace/         TWC 内核：WorkspaceSpec + workspace check + 默认工�
 twc/workflow/          TWC 内核：WorkflowDAG 执行引擎
 twc/planner/           TWC 规划层契约：TwcPlan 请求/响应与 Planner 接口
 sdk/                   Go SDK（exec/wasm）与 sdk/python/truss_sdk.py
+templates/             内嵌演示模板（demo-web）与模板源码
 tests/e2e/             手工端到端冒烟脚本
 tools/                 分发打包脚本
 docs/                  规格与专题文档

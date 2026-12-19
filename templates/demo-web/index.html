@@ -1,32 +1,843 @@
 <!doctype html>
 <html lang="zh-CN">
+<head>
 <meta charset="utf-8">
-<title>Truss demo template</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Truss — 校验与修复演示</title>
 <style>
-body{font-family:system-ui,sans-serif;max-width:820px;margin:2rem auto;padding:0 1rem;line-height:1.5}
-input,button{background:#f4f4f4;border:1px solid #ccc;border-radius:6px;padding:.45rem .7rem}
-button{cursor:pointer}
-pre{background:#111;color:#ddd;padding:1rem;border-radius:6px;overflow:auto}
+  :root {
+    --bg: #f7f8fa; --panel: #fff; --ink: #1f2430; --muted: #6b7280;
+    --line: #e5e7eb; --err: #d64545; --warn: #b7791f; --ok: #2f855a;
+    --accent: #3b5bdb; --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 14px/1.6 system-ui, "Microsoft YaHei", sans-serif;
+  }
+  header {
+    display: flex; align-items: baseline; gap: 14px;
+    padding: 16px 24px; border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: .5px; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  main { display: grid; grid-template-columns: 420px 1fr; gap: 16px; padding: 16px 24px 40px; }
+  section { min-width: 0; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px 16px; margin-bottom: 14px;
+  }
+  .card h2 {
+    margin: 0 0 10px; font-size: 13px; color: var(--muted);
+    font-weight: 600; letter-spacing: .4px;
+  }
+  .cases { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .cases button {
+    border: 1px solid var(--line); background: #fbfbfd; color: var(--ink);
+    padding: 6px 10px; border-radius: 7px; cursor: pointer; font-size: 13px;
+  }
+  .cases button:hover { border-color: var(--accent); color: var(--accent); }
+  .cases button.active { border-color: var(--accent); color: var(--accent); background: #eef2ff; }
+  textarea {
+    width: 100%; height: 320px; resize: vertical; padding: 10px;
+    border: 1px solid var(--line); border-radius: 8px;
+    font: 12.5px/1.5 var(--mono); background: #fcfcfd; color: var(--ink);
+  }
+  .controls { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .controls label { color: var(--muted); font-size: 13px; }
+  .controls input {
+    width: 70px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px;
+    font: 13px var(--mono);
+  }
+  .controls .spacer { flex: 1; }
+  .btn {
+    border: 0; border-radius: 7px; padding: 8px 16px; cursor: pointer;
+    font-size: 13.5px; color: #fff; background: var(--accent);
+  }
+  .btn.ghost { background: #4b5563; }
+.btn.primary { background: var(--accent); color: #111; font-weight: 600; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .hint { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
+  .violation {
+    display: grid; grid-template-columns: 74px 1fr; gap: 10px;
+    padding: 10px 12px; border: 1px solid var(--line); border-left-width: 4px;
+    border-radius: 8px; margin-bottom: 8px; background: #fff;
+  }
+  .violation.error { border-left-color: var(--err); }
+  .violation.warning { border-left-color: var(--warn); }
+  .violation .rule { font: 600 12.5px var(--mono); color: var(--muted); }
+  .violation .msg { font-size: 13.5px; }
+  .violation .path { font: 12px var(--mono); color: var(--muted); margin-top: 3px; }
+  .badge {
+    display: inline-block; padding: 1px 7px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 600;
+  }
+  .badge.ok { background: #e6f4ea; color: var(--ok); }
+  .badge.err { background: #fdecec; color: var(--err); }
+  .badge.warn { background: #fdf3e3; color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  td.num { font-family: var(--mono); text-align: right; }
+  .empty { color: var(--muted); padding: 6px 2px; font-size: 13px; }
+  .kpis { display: flex; gap: 18px; flex-wrap: wrap; }
+  .kpi { min-width: 92px; }
+  .kpi .v { font: 600 20px/1.2 var(--mono); }
+  .kpi .k { color: var(--muted); font-size: 12px; }
+  pre {
+    margin: 8px 0 0; padding: 10px; background: #f3f4f7; border-radius: 8px;
+    max-height: 260px; overflow: auto; font: 12px/1.5 var(--mono);
+  }
+  details summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+  #status { margin-left: auto; color: var(--muted); font-size: 12.5px; }
 </style>
-<h1>Truss demo template</h1>
-<p>这是独立的演示页模板，<strong>不内嵌任何令牌</strong>。管理员令牌只保存在本次浏览器标签的 <code>sessionStorage</code>。</p>
-<p><label>API 地址 <input id="base" value="http://127.0.0.1:7777" size="30"></label></p>
-<p><label>管理员令牌（可选，仅写操作需要） <input id="token" type="password" placeholder="粘贴 .truss/admin.token；只保存在本标签页"></label><button id="save">记住</button></p>
-<p><button id="health">GET /healthz</button> <button id="plugins">GET /v1/plugins（只读）</button></p>
-<pre id="out">ready</pre>
+</head>
+<body>
+<header>
+  <h1>Truss</h1>
+  <span class="sub">TrussGate 校验与修复演示</span>
+  <span id="status"></span>
+  <span class="sub" style="margin-left:16px;color:var(--muted);font-size:12.5px">
+    <span id="ver">__TRUSS_VERSION__</span>
+    · 数据目录 <code id="dataDir">__TRUSS_DATA_DIR__</code>
+  </span>
+</header>
+
+<main>
+  <nav id="tabs" style="display:flex;gap:8px;margin-bottom:12px">
+    <button class="btn ghost" data-tab="overview">概览</button>
+    <button class="btn ghost" data-tab="check">校验与修复</button>
+    <button class="btn ghost" data-tab="plugins">插件</button>
+    <button class="btn ghost" data-tab="build">构建</button>
+    <button class="btn ghost" data-tab="logs">事件</button>
+  </nav>
+
+  <section data-view="overview">
+    <div class="card">
+      <h2>概览</h2>
+      <div class="kpis" id="ovKpis"><div class="empty">加载中…</div></div>
+      <div class="controls" style="margin-top:12px">
+        <button class="btn ghost" id="refreshOverview">刷新</button>
+      </div>
+      <div class="hint" style="margin-top:8px">
+        数据来自 <code>GET /v1/plugins</code>、<code>/v1/plugins/status</code>、<code>/v1/logs</code>。
+      </div>
+    </div>
+  </section>
+
+  <section data-view="check">
+    <div class="card">
+      <h2>① 选一个案例</h2>
+      <div class="cases" id="cases"></div>
+      <h2 style="margin-top:14px">② 插件清单（manifests）</h2>
+      <textarea id="body" spellcheck="false"></textarea>
+      <div class="controls">
+        <label for="budget">预算</label>
+        <input id="budget" type="number" min="0" value="10">
+        <div class="spacer"></div>
+        <button class="btn ghost" id="check">校验</button>
+        <button class="btn" id="repair">修复</button>
+      </div>
+      <div class="hint">校验走 <code>POST /v1/check</code>，修复走 <code>POST /v1/repair</code>。</div>
+    </div>
+  </section>
+
+  <section data-view="check">
+    <div class="card">
+      <h2>结果概览</h2>
+      <div class="kpis" id="kpis"><div class="empty">还没有结果</div></div>
+    </div>
+
+    <div class="card">
+      <h2>违规清单</h2>
+      <div id="violations"><div class="empty">点「校验」或「修复」后显示</div></div>
+    </div>
+
+    <div class="card" id="planCard" hidden>
+      <h2>修复计划</h2>
+      <div id="plan"></div>
+      <details>
+        <summary>修复后的清单</summary>
+        <pre id="repaired"></pre>
+      </details>
+    </div>
+  </section>
+  <section data-view="plugins">
+    <div class="card">
+      <h2>③ 插件（安装 / 运行状态）</h2>
+      <div class="controls">
+        <label for="token">管理员令牌</label>
+        <input id="token" type="password" placeholder="粘贴 .truss/admin.token 的内容"
+               style="flex:1;min-width:260px">
+        <button class="btn ghost" id="saveToken">记住</button>
+        <div class="spacer"></div>
+        <button class="btn ghost" id="refreshPlugins">刷新列表</button>
+      </div>
+      <div class="controls" style="margin-top:10px">
+        <input id="pkg" type="file" accept=".zip">
+        <button class="btn" id="installPkg">安装</button>
+        <label style="display:flex;align-items:center;gap:6px;margin-left:10px">
+          <input type="checkbox" id="purge"> 卸载时同时删除数据
+        </label>
+        <span class="hint">令牌只存在当前标签页（sessionStorage），刷新即失效。</span>
+      </div>
+      <div id="plugins" style="margin-top:12px">
+        <div class="empty">点「刷新列表」加载已安装插件</div>
+      </div>
+      <div id="detail" style="margin-top:12px"></div>
+      <div class="hint" style="margin-top:10px">
+        安装走 <code>POST /v1/plugins/install</code>，卸载走 <code>DELETE /v1/plugins/{id}</code>；
+        两处都需要 <code>X-Truss-Token</code>。
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>项目工作流（运行 / 历史）</h2>
+      <div class="controls">
+        <input id="runDir" type="text" placeholder="项目目录（留空 = 从当前目录向上找 truss.project/）" style="flex:1;min-width:260px">
+        <button class="btn" id="runProject">运行工作流</button>
+        <div class="spacer"></div>
+        <button class="btn ghost" id="refreshRuns">刷新历史</button>
+      </div>
+      <div id="runs" style="margin-top:12px"><div class="empty">点「刷新历史」加载运行记录</div></div>
+    </div>
+  </section>
+  <section data-view="logs">
+    <div class="card">
+      <h2>④ 最近事件（含能力调用）</h2>
+      <div class="controls">
+        <label for="logLines">条数</label>
+        <input id="logLines" type="number" min="10" max="500" value="50">
+        <div class="spacer"></div>
+        <button class="btn ghost" id="refreshLogs">刷新日志</button>
+      </div>
+      <div id="logs" style="margin-top:10px"><div class="empty">点「刷新日志」查看</div></div>
+      <div class="hint" style="margin-top:8px">
+        高亮行是 <code>capability.*</code>：宿主对插件越界操作的鉴权与审计记录。
+      </div>
+    </div>
+  </section>
+  <section data-view="build">
+    <div class="card">
+      <h2>⑤ 从源码构建（粘贴多文件）</h2>
+      <div class="controls">
+        <label for="srcName">文件名</label>
+        <input id="srcName" placeholder="plugin.json 或 main.go" style="width:200px">
+        <span class="hint">一次粘贴一个文件，添加进下面的列表</span>
+      </div>
+      <textarea id="srcBody" spellcheck="false" style="width:100%;height:150px;margin-top:8px" placeholder="粘贴文件内容"></textarea>
+      <div class="controls" style="margin-top:8px">
+        <button class="btn ghost" id="addSrc">添加文件</button>
+        <label style="display:flex;align-items:center;gap:6px;margin-left:10px">
+          <input type="checkbox" id="buildInstall" checked> 构建后立即安装
+        </label>
+        <div class="spacer"></div>
+        <button class="btn" id="doBuild">构建</button>
+      </div>
+      <div id="srcList" style="margin-top:10px"><div class="empty">还没有文件</div></div>
+      <div class="hint" style="margin-top:8px">产物落在 <code>&lt;data&gt;/build/&lt;插件名&gt;/</code>；也可以直接填一个已存在的源码目录。</div>
+      <div class="controls" style="margin-top:8px">
+        <label for="buildDir">源码目录</label>
+        <input id="buildDir" placeholder="可选：.temp\\demo\\plugins\\reader" style="flex:1;min-width:260px">
+      </div>
+      <div id="buildResult" style="margin-top:12px"></div>
+    </div>
+  </section>
+</main>
+
 <script>
+const CASES = [
+  {
+    name: "幻影依赖",
+    budget: 10,
+    manifests: [
+      { apiVersion: "truss/v1", declared: {
+          name: "text-tools", version: "1.0.0", mode: "exec", sdk: true,
+          dependencies: { hard: [{ name: "ghost", versionRange: "1.0.0", onFailure: "abort" }] },
+          runtime: { command: "plugin.exe" } } }
+    ]
+  },
+  {
+    name: "版本不满足",
+    budget: 10,
+    manifests: [
+      { apiVersion: "truss/v1", declared: {
+          name: "a", version: "1.0.0", mode: "exec", sdk: true,
+          dependencies: { hard: [{ name: "b", versionRange: ">=2.0.0", onFailure: "abort" }] },
+          runtime: { command: "plugin.exe" } } },
+      { apiVersion: "truss/v1", declared: {
+          name: "b", version: "1.0.0", mode: "exec", sdk: true,
+          runtime: { command: "plugin.exe" } } }
+    ]
+  },
+  {
+    name: "互为依赖（环）",
+    budget: 10,
+    manifests: [
+      { apiVersion: "truss/v1", declared: {
+          name: "a", version: "1.0.0", mode: "exec", sdk: true,
+          dependencies: { hard: [{ name: "b", versionRange: "1.0.0", onFailure: "abort" }] },
+          runtime: { command: "plugin.exe" } } },
+      { apiVersion: "truss/v1", declared: {
+          name: "b", version: "1.0.0", mode: "exec", sdk: true,
+          dependencies: { hard: [{ name: "a", versionRange: "1.0.0", onFailure: "abort" }] },
+          runtime: { command: "plugin.exe" } } }
+    ]
+  },
+  {
+    name: "隐藏依赖（G-004）",
+    budget: 10,
+    manifests: [
+      { apiVersion: "truss/v1",
+        declared: { name: "a", version: "1.0.0", mode: "exec", sdk: true, runtime: { command: "plugin.exe" } },
+        observed: { source: "build", pluginRefs: ["storage"], capabilitiesUsed: [] } },
+      { apiVersion: "truss/v1",
+        declared: { name: "storage", version: "1.0.0", mode: "exec", sdk: true, runtime: { command: "plugin.exe" } },
+        observed: { source: "build", pluginRefs: [], capabilitiesUsed: [] } }
+    ]
+  },
+  {
+    name: "能力越权（G-006）",
+    budget: 10,
+    manifests: [
+      { apiVersion: "truss/v1",
+        declared: { name: "reader", version: "1.0.0", mode: "exec", sdk: true,
+          capabilities: { provides: ["fs.read"], requires: ["fs.read"] },
+          runtime: { command: "plugin.exe" } },
+        observed: { source: "build", pluginRefs: [], capabilitiesUsed: ["fs.read", "fs.write"] } }
+    ]
+  },
+  {
+    name: "过度声明（G-005）",
+    budget: 10,
+    manifests: [
+      { apiVersion: "truss/v1",
+        declared: { name: "a", version: "1.0.0", mode: "exec", sdk: true,
+          dependencies: { hard: [{ name: "b", versionRange: "1.0.0", onFailure: "abort" }] },
+          runtime: { command: "plugin.exe" } },
+        observed: { source: "build", pluginRefs: [], capabilitiesUsed: [] } },
+      { apiVersion: "truss/v1",
+        declared: { name: "b", version: "1.0.0", mode: "exec", sdk: true, runtime: { command: "plugin.exe" } },
+        observed: { source: "build", pluginRefs: [], capabilitiesUsed: [] } }
+    ]
+  },
+  {
+    name: "两步修复",
+    budget: 10,
+    manifests: [
+      { apiVersion: "truss/v1",
+        declared: { name: "a", version: "1.0.0", mode: "exec", sdk: true, runtime: { command: "plugin.exe" } },
+        observed: { source: "build", pluginRefs: ["c"], capabilitiesUsed: [] } },
+      { apiVersion: "truss/v1",
+        declared: { name: "b", version: "1.0.0", mode: "exec", sdk: true, runtime: { command: "plugin.exe" } },
+        observed: { source: "build", pluginRefs: ["c"], capabilitiesUsed: [] } },
+      { apiVersion: "truss/v1",
+        declared: { name: "c", version: "1.0.0", mode: "exec", sdk: true,
+          dependencies: { hard: [{ name: "b", versionRange: "1.0.0", onFailure: "abort" }] },
+          runtime: { command: "plugin.exe" } },
+        observed: { source: "build", pluginRefs: [], capabilitiesUsed: [] } }
+    ]
+  },
+  {
+    name: "结构错误合集（M-002/013/021/022）",
+    budget: 10,
+    manifests: [
+      { apiVersion: "truss/v1", declared: {
+          name: "Bad_Name", version: "1.0.0", mode: "exec", sdk: true,
+          publisher: "../evil",
+          stage: "stable",
+          codename: "这个版本名非常非常长超过三十二个字符用来触发长度校验错误",
+          environments: ["windows/amd64/x"],
+          runtime: { command: "plugin.exe" } } }
+    ]
+  },
+  {
+    name: "命令带路径（M-005）",
+    budget: 10,
+    manifests: [
+      { apiVersion: "truss/v1", declared: {
+          name: "evil", version: "1.0.0", mode: "exec", sdk: true,
+          runtime: { command: "..\\..\\Windows\\System32\\cmd.exe" } } }
+    ]
+  },
+  {
+    name: "wasm 未声明 sdk（M-020）",
+    budget: 10,
+    manifests: [
+      { apiVersion: "truss/v1", declared: {
+          name: "pseudo-wasm", version: "1.0.0", mode: "wasm",
+          runtime: { entry: "plugin.wasm" } } }
+    ]
+  },
+  {
+    name: "预算不足",
+    budget: 3,
+    manifests: [
+      { apiVersion: "truss/v1", declared: {
+          name: "a", version: "1.0.0", mode: "exec", sdk: true,
+          dependencies: { hard: [{ name: "ghost", versionRange: "1.0.0", onFailure: "abort" }] },
+          runtime: { command: "plugin.exe" } } }
+    ]
+  }
+];
+
+const KIND = {
+  "drop-hard": "删硬依赖", "drop-soft": "删软依赖",
+  "change-version": "改版本", "add-edge": "补依赖", "add-capability": "补能力"
+};
+
 const $ = id => document.getElementById(id);
-$("save").onclick = () => { sessionStorage.setItem("trussToken", $("token").value.trim()); $("out").textContent = "token saved in sessionStorage (this tab only)"; };
-async function call(path) {
-  const h = {};
-  const token = sessionStorage.getItem("trussToken") || "";
-  if (token) h["X-Truss-Token"] = token;
-  try {
-    const r = await fetch(($("base").value || "").replace(/\/$/, "") + path, {headers: h});
-    $("out").textContent = r.status + "\n" + await r.text();
-  } catch (e) { $("out").textContent = String(e); }
+const status = msg => { $("status").textContent = msg || ""; };
+
+function selectCase(i) {
+  const c = CASES[i];
+  [...$("cases").children].forEach((b, j) => b.classList.toggle("active", i === j));
+  $("body").value = JSON.stringify({ manifests: c.manifests }, null, 2);
+  $("budget").value = c.budget;
+  $("planCard").hidden = true;
+  $("violations").innerHTML = '<div class="empty">点「校验」或「修复」后显示</div>';
+  $("kpis").innerHTML = '<div class="empty">还没有结果</div>';
 }
-$("health").onclick = () => call("/healthz");
-$("plugins").onclick = () => call("/v1/plugins");
+
+CASES.forEach((c, i) => {
+  const b = document.createElement("button");
+  b.textContent = c.name;
+  b.onclick = () => selectCase(i);
+  $("cases").appendChild(b);
+});
+
+function payload(extra) {
+  const raw = JSON.parse($("body").value);
+  return Object.assign({}, raw, extra);
+}
+
+function renderKpis(items) {
+  $("kpis").innerHTML = items.map(it =>
+    `<div class="kpi"><div class="v" style="color:${it.color || "var(--ink)"}">${it.v}</div>
+     <div class="k">${it.k}</div></div>`).join("");
+}
+
+function renderViolations(list, title) {
+  if (!list || !list.length) {
+    return `<div class="empty">${title || ""}无违规 ✓</div>`;
+  }
+  return list.map(v => {
+    const sev = v.severity === "error" ? "error" : "warning";
+    return `<div class="violation ${sev}">
+      <div class="rule">${v.ruleId}<br><span class="badge ${sev === "error" ? "err" : "warn"}">${v.severity}</span></div>
+      <div><div class="msg">${escapeHtml(v.message)}</div>
+      <div class="path">${escapeHtml(v.path)}</div></div></div>`;
+  }).join("");
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+async function call(path, body) {
+  status("请求中…");
+  const t0 = performance.now();
+  const r = await fetch(path, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  const ms = (performance.now() - t0).toFixed(1);
+  const data = await r.json();
+  status(`${path} → ${r.status}，${ms} ms`);
+  return { status: r.status, data };
+}
+
+$("check").onclick = async () => {
+  try {
+    const { status: st, data } = await call("/v1/check", payload({}));
+    if (st !== 200) { $("violations").innerHTML = `<div class="empty">${escapeHtml(data.error)}</div>`; return; }
+    const errs = data.violations.filter(v => v.severity === "error").length;
+    const warns = data.violations.length - errs;
+    renderKpis([
+      { k: "结论", v: data.ok ? "可安装" : "拒绝", color: data.ok ? "var(--ok)" : "var(--err)" },
+      { k: "阻塞违规", v: errs, color: errs ? "var(--err)" : "var(--ok)" },
+      { k: "警告", v: warns, color: warns ? "var(--warn)" : "var(--muted)" },
+      { k: "观测", v: data.unverified ? "部分未验证" : "完整", color: data.unverified ? "var(--warn)" : "var(--ok)" }
+    ]);
+    $("violations").innerHTML = renderViolations(data.violations);
+    $("planCard").hidden = true;
+  } catch (e) {
+    $("violations").innerHTML = `<div class="empty">请求失败：${escapeHtml(e.message)}</div>`;
+  }
+};
+
+$("repair").onclick = async () => {
+  try {
+    const budget = parseInt($("budget").value, 10) || 0;
+    const { status: st, data } = await call("/v1/repair", payload({ budget }));
+    if (st !== 200) { $("violations").innerHTML = `<div class="empty">${escapeHtml(data.error)}</div>`; return; }
+
+    const p = data.plan;
+    renderKpis([
+      { k: "结论", v: data.feasible ? "可修复" : "不可修复", color: data.feasible ? "var(--ok)" : "var(--err)" },
+      { k: "操作数", v: (p.ops || []).length },
+      { k: "总代价", v: `${p.total} / ${p.budget || "∞"}` },
+      { k: "修复后阻塞", v: data.afterViolations.filter(v => v.severity === "error").length }
+    ]);
+
+    $("violations").innerHTML = renderViolations(data.beforeViolations, "修复前：");
+
+    $("planCard").hidden = false;
+    const rows = (p.ops || []).map(op => {
+      const target = op.target ? escapeHtml(op.target) : "";
+      const change = (op.from || op.to)
+        ? `<span style="color:var(--muted)">${escapeHtml(op.from || "")} → ${escapeHtml(op.to || "")}</span>` : "";
+      return `<tr><td>${KIND[op.kind] || op.kind}</td>
+        <td>${escapeHtml(op.plugin)}${target ? " → " + target : ""}<br>${change}</td>
+        <td class="num">${op.cost}</td></tr>`;
+    }).join("");
+
+    let html = "";
+    if (!rows) {
+      html = `<div class="empty">原清单已合规，无需操作</div>`;
+    } else {
+      html = `<table><thead><tr><th>操作</th><th>对象</th><th class="num">代价</th></tr></thead>
+              <tbody>${rows}</tbody></table>`;
+    }
+    if (p.budgetExhausted) {
+      html += `<div class="hint" style="color:var(--warn)">预算不足：还有违规没修完，提高预算可能可以修复。</div>`;
+    }
+    if ((p.unresolved || []).length) {
+      html += `<div class="hint" style="color:var(--err)">未解决：<br>${p.unresolved.map(escapeHtml).join("<br>")}</div>`;
+    }
+    if (data.feasible) {
+      html += `<div class="hint" style="color:var(--ok)">修复后重新校验：0 条阻塞违规 ✓</div>`;
+    }
+    $("plan").innerHTML = html;
+    $("repaired").textContent = JSON.stringify(data.repaired, null, 2);
+  } catch (e) {
+    $("violations").innerHTML = `<div class="empty">请求失败：${escapeHtml(e.message)}</div>`;
+  }
+};
+
+// ── 插件管理：令牌优先用服务端注入的，其次用本标签页记住的 ──────────────────
+const INJECTED_TOKEN = ""; // 服务端不再注入 token；管理员需在页面手动粘贴（仅存 sessionStorage）
+
+function token() {
+  if (INJECTED_TOKEN && INJECTED_TOKEN.indexOf("__") !== 0) return INJECTED_TOKEN;
+  return sessionStorage.getItem("trussToken") || "";
+}
+
+function setToken(v) {
+  sessionStorage.setItem("trussToken", v.trim());
+  status(v.trim() ? "令牌已记住（本标签页有效）" : "令牌已清空");
+}
+
+async function api(path, opts) {
+  const headers = Object.assign({}, (opts && opts.headers) || {});
+  if (token()) headers["X-Truss-Token"] = token();
+  const r = await fetch(path, Object.assign({}, opts || {}, { headers }));
+  let data = null;
+  try { data = await r.json(); } catch (e) { /* 空响应 */ }
+  return { status: r.status, data };
+}
+
+function renderPlugins(records, states) {
+  const byId = {};
+  for (const s of states || []) byId[s.id] = s;
+  if (!records || records.length === 0) {
+    $("plugins").innerHTML = '<div class="empty">还没有安装任何插件</div>';
+    return;
+  }
+  const rows = records.map(rec => {
+    const st = byId[rec.name + "@" + rec.version];
+    const state = st ? st.state : "unknown";
+    const color = state === "running" ? "var(--accent)" : "var(--muted)";
+    return `<tr>
+      <td>${escapeHtml(rec.name)}</td>
+      <td>${escapeHtml(rec.version)}</td>
+      <td>${escapeHtml(rec.publisher || "—")}</td>
+      <td style="color:${color}">${escapeHtml(state)}</td>
+      <td style="white-space:nowrap">
+        <button class="btn ghost" data-open="${escapeHtml(rec.id)}">打开</button>
+        <button class="btn ghost" data-close="${escapeHtml(rec.id)}">关闭</button>
+        <button class="btn ghost" data-detail="${escapeHtml(rec.id)}">详情</button>
+        <button class="btn ghost" data-uninstall="${escapeHtml(rec.id)}">卸载</button>
+      </td>
+    </tr>`;
+  }).join("");
+  $("plugins").innerHTML = `<table style="width:100%;border-collapse:collapse">
+    <thead><tr><th align="left">名字</th><th align="left">版本</th><th align="left">发布者</th>
+    <th align="left">状态</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+  for (const b of document.querySelectorAll("[data-uninstall]")) {
+    b.onclick = () => uninstallPlugin(b.dataset.uninstall);
+  }
+  for (const b of document.querySelectorAll("[data-open]")) {
+    b.onclick = () => openPlugin(b.dataset.open);
+  }
+  for (const b of document.querySelectorAll("[data-close]")) {
+    b.onclick = () => closePlugin(b.dataset.close);
+  }
+  for (const b of document.querySelectorAll("[data-detail]")) {
+    b.onclick = () => showManifest(b.dataset.detail);
+  }
+}
+
+// showManifest 展示"装进来的到底是什么"：清单原文 + observed 证据。
+async function showManifest(id) {
+  const r = await api("/v1/plugins/" + encodeURIComponent(id) + "/manifest");
+  if (r.status !== 200) {
+    $("detail").innerHTML = `<div class="empty">读取清单失败：${escapeHtml((r.data && r.data.error) || r.status)}</div>`;
+    return;
+  }
+  const text = typeof r.data === "string" ? r.data : JSON.stringify(r.data, null, 2);
+  $("detail").innerHTML = `<div class="card">
+    <h2>清单原文（${escapeHtml(id)}）</h2>
+    <pre style="max-height:360px;overflow:auto">${escapeHtml(text)}</pre>
+  </div>`;
+  status("已加载清单");
+}
+
+function renderRuns(runs) {
+  if (!runs || runs.length === 0) {
+    $("runs").innerHTML = '<div class="empty">还没有运行记录</div>';
+    return;
+  }
+  const rows = runs.map(r => {
+    const steps = (r.result && r.result.steps || []).map(s => s.id + ":" + s.status).join(" → ");
+    const color = r.status === "succeeded" ? "var(--accent)" : "var(--muted)";
+    return `<tr>
+      <td style="font-family:monospace;font-size:12px">${escapeHtml(r.runId)}</td>
+      <td style="color:${color}">${escapeHtml(r.status)}</td>
+      <td style="font-size:12.5px">${escapeHtml(r.projectRoot || "")}</td>
+      <td style="font-size:12.5px">${escapeHtml(steps || r.error || "")}</td>
+    </tr>`;
+  }).join("");
+  $("runs").innerHTML = `<table style="width:100%;border-collapse:collapse">
+    <thead><tr><th align="left">runId</th><th align="left">状态</th><th align="left">项目</th><th align="left">步骤 / 错误</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+async function refreshRuns() {
+  const r = await api("/v1/runs");
+  if (r.status !== 200) {
+    $("runs").innerHTML = `<div class="empty">读取失败：${escapeHtml((r.data && r.data.error) || r.status)}</div>`;
+    return;
+  }
+  renderRuns(r.data && r.data.runs);
+}
+
+async function runProjectFlow() {
+  if (!token()) { status("先填管理员令牌（.truss/admin.token）"); return; }
+  const dir = $("runDir").value.trim();
+  status("工作流运行中…（可能耗时，页面稍后刷新）");
+  const r = await api("/v1/project/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dir: dir }) });
+  status(r.status === 200 ? "工作流完成" : "工作流失败：" + ((r.data && r.data.error) || r.status));
+  refreshRuns();
+}
+
+async function refreshPlugins() {
+  const [list, st] = await Promise.all([api("/v1/plugins"), api("/v1/plugins/status")]);
+  if (list.status !== 200) {
+    $("plugins").innerHTML = `<div class="empty">读取失败：${escapeHtml((list.data && list.data.error) || list.status)}</div>`;
+    return;
+  }
+  const states = (st.status === 200 && st.data && st.data.plugins) || [];
+  renderPlugins(list.data && list.data.plugins, states);
+}
+
+async function closePlugin(id) {
+  if (!token()) { status("先填管理员令牌（.truss/admin.token）"); return; }
+  const r = await api("/v1/plugins/" + encodeURIComponent(id) + "/close", { method: "POST" });
+  status(r.status === 200 ? "已关闭（含依赖它的插件）" : "关闭失败：" + ((r.data && r.data.error) || r.status));
+  refreshPlugins();
+}
+
+async function openPlugin(id) {
+  if (!token()) { status("先填管理员令牌（.truss/admin.token）"); return; }
+  const r = await api("/v1/plugins/" + encodeURIComponent(id) + "/open", { method: "POST" });
+  status(r.status === 200 ? "已打开（含依赖闭包）" : "打开失败：" + ((r.data && r.data.error) || r.status));
+  refreshPlugins();
+}
+
+async function uninstallPlugin(id) {
+  if (!token()) { status("先填管理员令牌（.truss/admin.token）"); return; }
+  const r = await api("/v1/plugins/" + encodeURIComponent(id) + ($("purge").checked ? "?purge=1" : ""),
+    { method: "DELETE" });
+  status(r.status === 200 ? "已卸载" : "卸载失败：" + ((r.data && r.data.error) || r.status));
+  refreshPlugins();
+}
+
+$("saveToken").onclick = () => setToken($("token").value);
+$("refreshPlugins").onclick = refreshPlugins;
+$("runProject").onclick = runProjectFlow;
+$("refreshRuns").onclick = refreshRuns;
+refreshRuns();
+$("installPkg").onclick = async () => {
+  if (!token()) { status("先填管理员令牌（.truss/admin.token）"); return; }
+  const f = $("pkg").files[0];
+  if (!f) { status("先选一个插件 zip"); return; }
+  status("安装中…");
+  const r = await api("/v1/plugins/install", { method: "POST", body: await f.arrayBuffer() });
+  if (r.status === 200 && r.data) {
+    status(r.data.activated === false
+      ? "安装成功，但激活失败：" + (r.data.activationError || "")
+      : "安装成功，插件已启动");
+  } else {
+    const vs = (r.data && r.data.violations) || [];
+    status("安装被拒绝：" + ((r.data && r.data.error) || r.status)
+      + (vs.length ? "（" + vs.map(v => v.ruleId).join(", ") + "）" : ""));
+  }
+  refreshPlugins();
+};
+
+async function refreshLogs() {
+  const n = parseInt($("logLines").value || "50", 10);
+  const r = await api("/v1/logs?lines=" + n);
+  if (r.status !== 200) {
+    $("logs").innerHTML = `<div class="empty">读取失败：${escapeHtml((r.data && r.data.error) || r.status)}</div>`;
+    return;
+  }
+  const evs = (r.data && r.data.events) || [];
+  if (evs.length === 0) {
+    $("logs").innerHTML = '<div class="empty">还没有事件</div>';
+    return;
+  }
+  const rows = evs.slice().reverse().map(ev => {
+    const fields = ev.fields
+      ? Object.entries(ev.fields).map(([k, v]) => k + "=" + String(v)).join("  ")
+      : "";
+    const hot = (ev.name || "").startsWith("capability.");
+    return `<tr>
+      <td style="white-space:nowrap;color:var(--muted)">${escapeHtml(ev.ts)}</td>
+      <td style="color:${hot ? "var(--accent)" : "inherit"};white-space:nowrap">${escapeHtml(ev.name)}</td>
+      <td style="font-size:12.5px">${escapeHtml(fields)}</td>
+    </tr>`;
+  }).join("");
+  $("logs").innerHTML = `<table style="width:100%;border-collapse:collapse">
+    <thead><tr><th align="left">时间</th><th align="left">事件</th><th align="left">字段</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+$("refreshLogs").onclick = refreshLogs;
+
+if (token()) {
+  $("token").value = token();
+  $("token").placeholder = "令牌已由 truss 注入（可覆盖）";
+}
+
+// ── 视图切换：单页内按标签显示 ──────────────────────────────────────────────
+function showView(name) {
+  for (const s of document.querySelectorAll("[data-view]")) {
+    s.style.display = (s.dataset.view === name) ? "" : "none";
+  }
+  for (const b of document.querySelectorAll("[data-tab]")) {
+    b.classList.toggle("primary", b.dataset.tab === name);
+  }
+  location.hash = name;
+}
+
+for (const b of document.querySelectorAll("[data-tab]")) {
+  b.onclick = () => showView(b.dataset.tab);
+}
+
+$("doBuild").onclick = async () => {
+  const dir = $("buildDir").value.trim();
+  if (!dir) { status("先填源码目录"); return; }
+  status("构建中…");
+  const r = await api("/v1/build", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ dir: dir, install: $("buildInstall").checked })
+  });
+  if (r.status !== 200 || (r.data && r.data.error)) {
+    $("buildResult").innerHTML = `<pre>${escapeHtml((r.data && (r.data.detail || r.data.error)) || r.status)}</pre>`;
+    status("构建失败");
+    return;
+  }
+  $("buildResult").innerHTML = `<pre>${escapeHtml(JSON.stringify(r.data, null, 2))}</pre>`;
+  status("构建完成" + (r.data.install === "ok" ? "并已安装" : ""));
+  if (r.data.install === "ok") refreshPlugins();
+};
+
+// ── 概览：把三个只读接口拼成一块"系统现在怎么样" ────────────────────────────
+async function refreshOverview() {
+  const [list, st, lg] = await Promise.all([
+    api("/v1/plugins"), api("/v1/plugins/status"), api("/v1/logs?lines=200")
+  ]);
+  const plugins = (list.data && list.data.plugins) || [];
+  const states = (st.data && st.data.plugins) || [];
+  const events = (lg.data && lg.data.events) || [];
+
+  const running = states.filter(s => s.state === "running").length;
+  const failed = states.filter(s => s.state === "failed").length;
+  const caps = events.filter(e => (e.name || "").startsWith("capability.")).length;
+
+  const card = (v, k, color) =>
+    `<div class="kpi"><div class="v" style="color:${color || "inherit"}">${escapeHtml(String(v))}</div>
+     <div class="k">${escapeHtml(k)}</div></div>`;
+
+  $("ovKpis").innerHTML =
+    card(plugins.length, "已安装插件") +
+    card(running, "运行中", "var(--accent)") +
+    card(failed, "失败", failed ? "#f87171" : "inherit") +
+    card(caps, "能力调用（近 200 条）") +
+    card($("ver").textContent, "版本") +
+    card($("dataDir").textContent, "数据目录");
+}
+
+$("refreshOverview").onclick = refreshOverview;
+
+// ── 粘贴多文件构建：一个文件一次提交，攒够再构建 ────────────────────────────
+const srcFiles = [];
+
+function renderSrc() {
+  if (!srcFiles.length) {
+    $("srcList").innerHTML = '<div class="empty">还没有文件</div>';
+    return;
+  }
+  $("srcList").innerHTML = srcFiles.map((f, i) => `<div style="display:flex;gap:10px;align-items:center;padding:2px 0">
+    <code>${escapeHtml(f.name)}</code>
+    <span class="hint">${f.content.length} 字符</span>
+    <button class="btn ghost" data-rm="${i}">移除</button>
+  </div>`).join("");
+  for (const b of document.querySelectorAll("[data-rm]")) {
+    b.onclick = () => { srcFiles.splice(+b.dataset.rm, 1); renderSrc(); };
+  }
+}
+
+$("addSrc").onclick = () => {
+  const name = $("srcName").value.trim();
+  const body = $("srcBody").value;
+  if (!name) { status("填文件名"); return; }
+  if (!body.trim()) { status("内容为空"); return; }
+  srcFiles.push({ name: name, content: body });
+  $("srcName").value = "";
+  $("srcBody").value = "";
+  renderSrc();
+  status("已添加 " + name);
+};
+
+$("doBuild").onclick = async () => {
+  const dir = $("buildDir").value.trim();
+  if (!srcFiles.length && !dir) { status("先添加文件，或填一个源码目录"); return; }
+  status("构建中…");
+  const body = srcFiles.length
+    ? { files: srcFiles, install: $("buildInstall").checked }
+    : { dir: dir, install: $("buildInstall").checked };
+  const r = await api("/v1/build", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  if (r.status !== 200 || (r.data && r.data.error)) {
+    $("buildResult").innerHTML = `<pre>${escapeHtml((r.data && (r.data.detail || r.data.error)) || r.status)}</pre>`;
+    status("构建失败");
+    return;
+  }
+  $("buildResult").innerHTML = `<pre>${escapeHtml(JSON.stringify(r.data, null, 2))}</pre>`;
+  status("构建完成" + (r.data.install === "ok" ? "，已安装" : ""));
+  if (r.data.install === "ok") { refreshPlugins(); refreshOverview(); }
+};
+
+renderSrc();
+
+selectCase(0);
+showView((location.hash || "#overview").slice(1));
+refreshOverview();
 </script>
+</body>
 </html>

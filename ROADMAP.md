@@ -7,7 +7,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**beta**（v2 第二轮 CR 已验收通过并闭合（`.codereview/2026-12-18-02/06-acceptance-2.md`）；未修/部分项见 RESULT.md / RESULT-2.md；M10/M11/M25 仍在进行；v2.0.0 尚未发布；v1 以 `v1.0.9-rc.4` 收尾）
 - 最后核对：2026-12-18
-- 验收基线：`go test ./...` 353 个 pass（278 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,224,000 B（约 11.66 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 353 个 pass（278 顶层通过 + 75 子测试通过；另 1 个顶层环境 skip，需本机 Python）/ release 构建 12,225,024 B（约 11.66 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 
 ---
 
@@ -325,6 +325,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-19 | demo-web 同源托管：新增 templates 包 go:embed demo-web/index.html，GET /demo/ 返回演示模板（无 token 注入），/ 与 /demo 302 到 /demo/；删除旧 internal/httpapi/web 内嵌页；devnote 0067；基线 353 pass / 12,225,024 B |
 | 2026-12-19 | 修复演示页「关闭后重新打开失败（failed）」：Scheduler.startOne 对已 stopped/failed 且仍持有一次性 Runtime 的实例，通过 factory 重建运行时（Exec/Wasm/Python Stop 后不可 Start）；新增 TestOpenAfterCloseRecreatesRuntime；基线 353 pass / 12,224,000 B |
 | 2026-12-19 | 演示页不再内嵌 admin token（handleIndex/pageInfo/router 去掉注入，HTML 永不含令牌）；新增 TestIndexPageHasNoInjectedToken；新增独立 templates/demo-web 模板（手动 token + sessionStorage）并入 dist 脚本；devnote 0066；基线 352 pass / 12,222,464 B |
 | 2026-12-19 | fix builtin 分批调用 gofmt（每批 128 个文件，避免 Windows 命令行长度上限）；基线 351 pass / 12,222,976 B |

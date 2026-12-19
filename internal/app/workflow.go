@@ -219,24 +219,39 @@ func runGoFmtFix(ctx context.Context, projectRoot string) (json.RawMessage, erro
 		}
 	}
 	changed := []string{}
+	changedPaths := []string{}
+	// Windows 命令行长度有限：gofmt 分批调用（每批 128 个文件），避免大仓库的固定路径列表撑爆 CreateProcess。
+	const gofmtBatch = 128
 	if len(files) > 0 {
-		args := append([]string{"-l"}, files...)
-		out, lerr := exec.CommandContext(ctx, gofmt, args...).CombinedOutput()
-		if lerr != nil {
-			return nil, fmt.Errorf("fix: gofmt -l 失败: %v: %s", lerr, strings.TrimSpace(string(out)))
-		}
-		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-			line = strings.TrimSpace(line)
-			if line == "" {
-				continue
+		for start := 0; start < len(files); start += gofmtBatch {
+			end := start + gofmtBatch
+			if end > len(files) {
+				end = len(files)
 			}
-			if rel, rerr := filepath.Rel(root, line); rerr == nil {
-				line = filepath.ToSlash(rel)
+			args := append([]string{"-l"}, files[start:end]...)
+			out, lerr := exec.CommandContext(ctx, gofmt, args...).CombinedOutput()
+			if lerr != nil {
+				return nil, fmt.Errorf("fix: gofmt -l 失败: %v: %s", lerr, strings.TrimSpace(string(out)))
 			}
-			changed = append(changed, line)
+			for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+				line = strings.TrimSpace(line)
+				if line == "" {
+					continue
+				}
+				changedPaths = append(changedPaths, line)
+				display := line
+				if rel, rerr := filepath.Rel(root, line); rerr == nil {
+					display = filepath.ToSlash(rel)
+				}
+				changed = append(changed, display)
+			}
 		}
-		if len(changed) > 0 {
-			args = append([]string{"-w"}, files...)
+		for start := 0; start < len(changedPaths); start += gofmtBatch {
+			end := start + gofmtBatch
+			if end > len(changedPaths) {
+				end = len(changedPaths)
+			}
+			args := append([]string{"-w"}, changedPaths[start:end]...)
 			if out, werr := exec.CommandContext(ctx, gofmt, args...).CombinedOutput(); werr != nil {
 				return nil, fmt.Errorf("fix: gofmt -w 失败: %v: %s", werr, strings.TrimSpace(string(out)))
 			}

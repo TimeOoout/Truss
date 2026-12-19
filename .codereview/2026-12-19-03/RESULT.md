@@ -44,3 +44,8 @@ CR-162/163/167/172/174/178/180/183/187/191/193/195/196 的 RESULT 边界见 `../
 - CR-209：CI -race 追加 runtime/httpapi/twc round/twc workflow。
 - 仍留：CR-203 升级回滚未完成、CR-206 仅入口哈希/附加 .py 未校验。
 
+
+## 最后 P3（CR-203/206）
+- CR-203：Install 前备份整个 .plugin 目录与 records；installOne 升级删旧目录/记录后若后续包失败或 saveLocked 失败，rollback 恢复 plugins 树和旧 records（完整事务回滚）。
+- CR-206：Record.FileHashes 记录 entry/manifest/附加 .py 的 SHA-256；loadInstalled 逐个校验（旧记录无 FileHashes 仍只校验 Entry Hash）。
+

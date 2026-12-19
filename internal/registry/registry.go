@@ -99,6 +99,9 @@ type Record struct {
 	// 它不是签名，防不住蓄意伪造，但能发现"装完之后被改过"。
 	Hash string `json:"hash"`
 
+	// FileHashes 是安装包内全部文件（entry/manifest/附加 .py）的 SHA-256，供启动/load 校验。
+	FileHashes map[string]string `json:"fileHashes,omitempty"`
+
 	InstalledAt time.Time `json:"installedAt"`
 
 	// Manifest 是规范化的清单原文，供列表与启动时使用。
@@ -317,23 +320,24 @@ func (r *Registry) Install(pkgs []Package) ([]Record, error) {
 	defer r.mu.Unlock()
 
 	added := make([]Record, 0, len(pkgs))
+	pluginRoot := filepath.Join(r.root, pluginsDir)
+	backupDir, berr := os.MkdirTemp(r.root, ".install-backup-*")
+	if berr != nil {
+		return nil, fmt.Errorf("registry: 创建安装备份失败: %w", berr)
+	}
+	defer os.RemoveAll(backupDir)
+	oldRecords := append([]Record(nil), r.records...)
+	if _, statErr := os.Stat(pluginRoot); statErr == nil {
+		if cerr := copyTree(pluginRoot, filepath.Join(backupDir, "plugins")); cerr != nil {
+			return nil, fmt.Errorf("registry: 备份旧插件目录失败: %w", cerr)
+		}
+	}
 	rollback := func() {
-		if len(added) == 0 {
-			return
+		_ = os.RemoveAll(pluginRoot)
+		if _, statErr := os.Stat(filepath.Join(backupDir, "plugins")); statErr == nil {
+			_ = copyTree(filepath.Join(backupDir, "plugins"), pluginRoot)
 		}
-		ids := map[string]bool{}
-		for _, rec := range added {
-			ids[rec.ID] = true
-		}
-		kept := r.records[:0]
-		for _, rec := range r.records {
-			if ids[rec.ID] {
-				_ = os.RemoveAll(filepath.Join(r.root, pluginsDir, rec.Dir))
-				continue
-			}
-			kept = append(kept, rec)
-		}
-		r.records = kept
+		r.records = oldRecords
 	}
 	for _, p := range pkgs {
 		rec, err := r.installOne(p)
@@ -456,8 +460,13 @@ func (r *Registry) installOne(p Package) (Record, error) {
 		}
 	}
 
+	fileHashes := map[string]string{entry: sum, "manifest.json": hashHex(raw)}
+	for name, data := range p.Files {
+		fileHashes[name] = hashHex(data)
+	}
 	rec := Record{
 		ID:          id,
+		FileHashes:  fileHashes,
 		Name:        d.Name,
 		Version:     d.Version,
 		Publisher:   d.Publisher,
@@ -602,4 +611,38 @@ func ListReadOnly(root string) ([]Record, error) {
 		return []Record{}, nil
 	}
 	return out, nil
+}
+
+func hashHex(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
+
+func copyTree(src, dst string) error {
+	ents, err := os.ReadDir(src)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		return err
+	}
+	for _, e := range ents {
+		sp := filepath.Join(src, e.Name())
+		dp := filepath.Join(dst, e.Name())
+		if e.IsDir() {
+			if err := copyTree(sp, dp); err != nil {
+				return err
+			}
+			continue
+		}
+		raw, err := os.ReadFile(sp)
+		if err != nil {
+			return err
+		}
+		info, err := e.Info()
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(dp, raw, info.Mode().Perm()); err != nil {
+			return err
+		}
+	}
+	return nil
 }

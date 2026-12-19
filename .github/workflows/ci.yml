@@ -26,6 +26,11 @@ jobs:
         run: test -z "$(gofmt -l cmd internal twc sdk)"
       - run: go vet ./...
       - run: go test ./...
+      - name: Linux Python archive E2E (real download + venv + pip wheel)
+        if: runner.os == 'Linux'
+        env:
+          TRUSS_TEST_LINUX_PYTHON: '1'
+        run: go test -count=1 -run '^TestLinuxPythonArchiveReal$' -v ./internal/toolchain
       - name: go test -race (Linux core)
         if: runner.os == 'Linux'
         run: go test -race ./internal/capability ./internal/bus ./internal/scheduler ./internal/app ./internal/runtime ./internal/httpapi ./twc/round ./twc/workflow

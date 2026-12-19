@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // lockDataDir 在数据目录上建一个实例锁。
@@ -35,8 +36,10 @@ func lockDataDir(dir string) (func(), error) {
 	if b, err := os.ReadFile(path); err == nil {
 		v := strings.TrimSpace(string(b))
 		if v == "" {
-			// 崩溃/杀毒/断电可能留下空锁文件（PID 还未写入）；空内容明确是残锁，清理后重试。
-			_ = os.Remove(path)
+			// 空锁只有在超过 5 秒仍未写入 PID 时才视为残锁，避免删掉另一个进程刚 O_EXCL 建出的空文件（CR-202）。
+			if fi, serr := os.Stat(path); serr == nil && time.Since(fi.ModTime()) > 5*time.Second {
+				_ = os.Remove(path)
+			}
 		} else if pid, perr := strconv.Atoi(v); perr == nil && pid > 0 && !processAlive(pid) {
 			_ = os.Remove(path)
 		}

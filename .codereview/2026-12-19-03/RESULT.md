@@ -30,3 +30,8 @@ CR-162/163/167/172/174/178/180/183/187/191/193/195/196 的 RESULT 边界见 `../
 - CR-199：Host.ResetUsage 清零读写累计保留 openHandles；runProject 每次 run 重置全部、stack.open 每次 open 重置该插件。
 - CR-200：Go SDK postHost 补 X-Truss-Call-Depth=callDepth(ctx)+1；自订阅延迟投递用 WithoutCancel(childCtx)+30s 保留 depth。
 
+
+## P2 修复
+- CR-201：capabilityFns 增加 OpenFile → fs.read（句柄读 API 纳入 AST 能力扫描）。
+- CR-202：空 .lock 只有 mtime 超过 5 秒才清理，避免删掉另一进程刚创建的锁文件。
+

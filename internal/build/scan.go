@@ -28,6 +28,7 @@ const sdkImportPath = "github.com/TimeOoout/truss/sdk"
 var capabilityFns = map[string]string{
 	"ReadFile":  "fs.read",
 	"WriteFile": "fs.write",
+	"OpenFile":  "fs.read",
 	"Stat":      "fs.stat",
 	"List":      "fs.list",
 	"Call":      "plugin.call",

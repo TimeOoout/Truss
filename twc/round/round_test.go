@@ -20,7 +20,7 @@ func mkProject(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(pj, "project.json"), []byte(`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(pj, "workflow.dag.json"), []byte(`{"schemaVersion":"twc/v1","nodes":[]}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(pj, "workflow.dag.json"), []byte(`{"schemaVersion":"twc/v1","nodes":[{"id":"build","builtin":"project-check"},{"id":"other","builtin":"project-check"}]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return root
@@ -67,5 +67,12 @@ func TestRoundFinishRequiresStartAndVersion(t *testing.T) {
 	}
 	if _, err := Finish(root, start.Round.ID, "ok", ""); err == nil || !strings.Contains(err.Error(), "stateVersion 冲突") {
 		t.Fatalf("stateVersion 冲突应拒绝 finish: %v", err)
+	}
+}
+
+func TestRoundRejectsUnknownNode(t *testing.T) {
+	root := mkProject(t)
+	if _, err := Start(root, "missing"); err == nil {
+		t.Fatal("未知 workflow 节点应被拒绝")
 	}
 }

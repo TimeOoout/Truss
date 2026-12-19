@@ -6,3 +6,7 @@
 - `twc/round`：`State{stateVersion, round, last}`；同一项目同时只允许一个 active round；`Finish` 校验 round id 与 `baseVersion==stateVersion`（不变则 `stateVersion+1`），原子写（临时文件 + rename）。
 - CLI：`truss twc round start -node <id> [-dir]` 输出 round + context（节点、stateVersion、项目/工作流原文）；`finish -round <id> -outcome ok|failed -summary ...`。
 - 本片不含：lease/fencing、MCP 工具、run 目录隔离、context pack 裁剪、workflow 节点存在性校验；后续再补。
+## 后续补充（同片）
+- Start 校验 node 存在于 workflow.dag.json，并在 context 返回 nodeSpec。
+- Finish 运行 project.CheckProjectDir：未通过且 outcome!=failed 时拒绝；通过/失败都记录 checksPassed/checkViolations。
+

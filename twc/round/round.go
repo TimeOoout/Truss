@@ -19,14 +19,16 @@ import (
 )
 
 type Round struct {
-	ID          string     `json:"id"`
-	Node        string     `json:"node"`
-	Status      string     `json:"status"` // started / finished
-	Outcome     string     `json:"outcome,omitempty"`
-	Summary     string     `json:"summary,omitempty"`
-	BaseVersion int        `json:"baseVersion"`
-	StartedAt   time.Time  `json:"startedAt"`
-	FinishedAt  *time.Time `json:"finishedAt,omitempty"`
+	ID              string     `json:"id"`
+	Node            string     `json:"node"`
+	Status          string     `json:"status"` // started / finished
+	Outcome         string     `json:"outcome,omitempty"`
+	Summary         string     `json:"summary,omitempty"`
+	BaseVersion     int        `json:"baseVersion"`
+	StartedAt       time.Time  `json:"startedAt"`
+	FinishedAt      *time.Time `json:"finishedAt,omitempty"`
+	ChecksPassed    bool       `json:"checksPassed,omitempty"`
+	CheckViolations int        `json:"checkViolations,omitempty"`
 }
 
 type State struct {
@@ -42,6 +44,7 @@ type Context struct {
 	ProjectDir   string          `json:"projectDir"`
 	Project      json.RawMessage `json:"project"`
 	Workflow     json.RawMessage `json:"workflow"`
+	NodeSpec     json.RawMessage `json:"nodeSpec"`
 }
 
 type StartResult struct {
@@ -132,6 +135,25 @@ func Start(dir, node string) (StartResult, error) {
 	if err != nil {
 		return StartResult{}, fmt.Errorf("读取 workflow 失败: %w", err)
 	}
+	var dag struct {
+		Nodes []json.RawMessage `json:"nodes"`
+	}
+	if err := json.Unmarshal(dagRaw, &dag); err != nil {
+		return StartResult{}, fmt.Errorf("workflow.dag.json 非法: %w", err)
+	}
+	var nodeSpec json.RawMessage
+	for _, raw := range dag.Nodes {
+		var n struct {
+			ID string `json:"id"`
+		}
+		if json.Unmarshal(raw, &n) == nil && n.ID == node {
+			nodeSpec = raw
+			break
+		}
+	}
+	if nodeSpec == nil {
+		return StartResult{}, fmt.Errorf("workflow 中没有节点 %q", node)
+	}
 	st, err := load(root)
 	if err != nil {
 		return StartResult{}, err
@@ -144,7 +166,7 @@ func Start(dir, node string) (StartResult, error) {
 	if err := save(root, st); err != nil {
 		return StartResult{}, err
 	}
-	return StartResult{Round: r, Context: Context{Node: node, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Project: json.RawMessage(projRaw), Workflow: json.RawMessage(dagRaw)}}, nil
+	return StartResult{Round: r, Context: Context{Node: node, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Project: json.RawMessage(projRaw), Workflow: json.RawMessage(dagRaw), NodeSpec: nodeSpec}}, nil
 }
 
 // Finish 结束当前 round：要求 round id 匹配、stateVersion 未变（并发冲突拒绝），成功后 stateVersion+1。
@@ -173,8 +195,14 @@ func Finish(dir, roundID, outcome, summary string) (FinishResult, error) {
 	if outcome != "ok" && outcome != "failed" {
 		return FinishResult{}, fmt.Errorf("outcome 只能是 ok 或 failed")
 	}
+	rep := project.CheckProjectDir(filepath.Join(root, "truss.project"))
+	if !rep.OK && outcome != "failed" {
+		return FinishResult{}, fmt.Errorf("项目检查未通过（%d 条 violation）；修复后重试，或用 -outcome failed 记录失败", len(rep.Violations))
+	}
 	now := time.Now().UTC()
 	done := *st.Round
+	done.ChecksPassed = rep.OK
+	done.CheckViolations = len(rep.Violations)
 	done.Status = "finished"
 	done.Outcome = outcome
 	done.Summary = summary

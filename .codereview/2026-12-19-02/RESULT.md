@@ -69,3 +69,7 @@
 ## 第四批（CR-164 鉴权部分）
 - /v1/check 与 /v1/repair 改为 requireAdmin（Token/Insecure 校验）；测试 helper 显式 WithInsecureNoAuth；repair budget=0 的 CPU 工作量预算封顶仍未做。
 
+
+## 第五批（CR-181）
+- loadInstalled 读已安装产物并算 sha256，与 registry Record.Hash 比对；不匹配返回错误并拒绝加载（防装后被替换）。
+

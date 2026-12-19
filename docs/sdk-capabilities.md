@@ -52,3 +52,9 @@
 - HTTP 能力端点 `/v1/capability`（token 身份）、`/v1/plugin/call`、`/v1/bus/publish`、`/v1/bus/subscribe`；
 - wasm 能力桥覆盖旧 `fs.read/write/stat/list`、句柄式 `fs.open/fs.read(handle)/fs.close`、`plugin.call`、`bus.publish/subscribe`；`fs.open`/`fs.close` 是 wasm wire op，不是新的 manifest 能力名（授权仍走对应逻辑根的读能力）。
 - 资源配额在 `capability.Host` 执行：单插件同时打开的 wasm 句柄 32 个；单插件总读取/写入各 64 MiB（当前 Host 生命周期，HTTP 能力端点的 `fs.read`/`fs.write` 与 wasm 桥共用同一计数）；wasm 句柄单次读取 1 MiB 由 `runtime.Wasm` 在分配前检查。超限返回明确错误，不静默截断。
+
+## Python dependencies 安全边界（CR-178）
+
+- python.dependencies 会传给 pip/uv 安装，pip 的构建钩子（setup.py / VCS / 本地路径依赖）在宿主当前用户权限下执行，绕过能力网关与 exec 的弱隔离。
+- 当前只做形状校验（拒绝空项、换行、以 - 开头的 pip 选项），不等同于把依赖当成可信数据；不要在不可信 manifest 上启用未知依赖源。后续应改为只允许可信索引的 wheel 或有审计的白名单。
+

@@ -9,7 +9,7 @@
 // 宿主 runtime.Wasm 在等工具应答的循环里处理该请求，把 {host_id,data|error} 写回 stdin。
 // 桥接 fs.read/write/stat/list、plugin.call、bus.publish/subscribe；DataDir 读 TRUSS_PLUGIN_DATA。
 //
-// truss: v2.1.0-alpha
+// truss: v2.2.0-alpha
 package sdk
 
 import (

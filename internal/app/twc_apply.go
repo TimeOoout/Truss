@@ -86,6 +86,11 @@ func (s *stack) applyTWCCandidate(dir string, c planner.Candidate) (map[string]a
 
 	projPath := filepath.Join(pjDir, "project.json")
 	dagPath := filepath.Join(pjDir, "workflow.dag.json")
+	for _, target := range []string{projPath, dagPath} {
+		if err := ensureNoSymlinkPath(pjDir, target); err != nil {
+			return nil, err
+		}
+	}
 	if err := save(projPath); err != nil {
 		return nil, err
 	}
@@ -94,7 +99,11 @@ func (s *stack) applyTWCCandidate(dir string, c planner.Candidate) (map[string]a
 	}
 	gapDir := filepath.Join(pjDir, "gap-plugins")
 	for i := range c.GapPlugins {
-		if err := save(filepath.Join(gapDir, fmt.Sprintf("gap-%d.json", i))); err != nil {
+		gp := filepath.Join(gapDir, fmt.Sprintf("gap-%d.json", i))
+		if err := ensureNoSymlinkPath(pjDir, gp); err != nil {
+			return nil, err
+		}
+		if err := save(gp); err != nil {
 			return nil, err
 		}
 	}
@@ -128,4 +137,40 @@ func (s *stack) applyTWCCandidate(dir string, c planner.Candidate) (map[string]a
 		return nil, fmt.Errorf("写后校验失败（已回滚）: %v", rep.Violations)
 	}
 	return map[string]any{"projectDir": pjDir, "backupDir": backupDir}, nil
+}
+
+// ensureNoSymlinkPath 拒绝目标或其路径组件是 symlink（含 junction 在 Go 中的 ModeSymlink 表现）的写入。
+func ensureNoSymlinkPath(root, target string) error {
+	if info, err := os.Lstat(root); err != nil {
+		return err
+	} else if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+		return fmt.Errorf("twc apply: 项目根不是普通目录: %s", root)
+	}
+	rel, err := filepath.Rel(root, target)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
+		return fmt.Errorf("twc apply: 写入目标逃出项目目录: %s", target)
+	}
+	parts := strings.Split(rel, string(os.PathSeparator))
+	cur := root
+	for i, part := range parts {
+		cur = filepath.Join(cur, part)
+		info, serr := os.Lstat(cur)
+		if os.IsNotExist(serr) {
+			return nil // 后续路径尚不存在；MkdirAll 只会创建普通目录
+		}
+		if serr != nil {
+			return serr
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("twc apply: 拒绝通过 symlink 写入: %s", cur)
+		}
+		if i < len(parts)-1 {
+			if !info.IsDir() {
+				return fmt.Errorf("twc apply: 路径组件不是目录: %s", cur)
+			}
+		} else if !info.Mode().IsRegular() {
+			return fmt.Errorf("twc apply: 写入目标不是普通文件: %s", cur)
+		}
+	}
+	return nil
 }

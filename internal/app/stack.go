@@ -188,13 +188,21 @@ func (s *stack) load(ctx context.Context) error {
 		}
 		if m.Declared.Mode == manifest.ModePython {
 			py, perr := s.pythonInterpreter(context.Background())
-			if perr == nil {
-				py, perr = s.preparePythonRuntime(context.Background(), name, m, py)
-			}
 			if perr != nil {
 				return nil, perr
 			}
-			return runtime.NewPythonFromManifestWithInterpreter(m, py, opts...)
+			// CR-127：venv/pip 准备移到 Open/Start 时（带请求 ctx，最长 10 分钟），不在 load 的 factory 里 eager 跑。
+			pyOpts := append([]runtime.ExecOption{}, opts...)
+			return &lazyPythonRuntime{
+				name: name,
+				prepare: func(ctx context.Context) (runtime.Runtime, error) {
+					prepared, err := s.preparePythonRuntime(ctx, name, m, py)
+					if err != nil {
+						return nil, err
+					}
+					return runtime.NewPythonFromManifestWithInterpreter(m, prepared, pyOpts...)
+				},
+			}, nil
 		}
 		if m.Declared.Mode == manifest.ModeWasm {
 			return runtime.NewWasmFromManifest(m, runtime.WasmConfig{

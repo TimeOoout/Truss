@@ -7,7 +7,7 @@
 //   - venv 里写 .truss-venv.json 记录 Python 版本 + requirements 哈希；一致时跳过重建但每次启动仍做 pip check；
 //   - embeddable Python 不含 venv/pip：创建失败时返回明确错误，提示用完整 Python + TRUSS_PYTHON。
 //
-// truss: v2.1.0-alpha
+// truss: v2.2.0-alpha
 package app
 
 import (

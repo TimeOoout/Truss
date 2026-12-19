@@ -1,9 +1,9 @@
 // 本文件（workflow.go）：项目工作流运行入口（M21 宿主接入）。
 //
 // 职责：加载项目规格与 workflow，校验项目、按项目插件引用找到已安装实例，接到 scheduler.Call，
-// 并把开发流程用的 builtin 任务（project-check / go-test / go-vet / cross-build）注册给 workfow 引擎。
+// 并把开发流程用的 builtin 任务（project-check / go-test / go-vet / cross-build / fix / doc-sync）注册给 workflow 引擎。
 //
-// truss: v2.0.0-alpha
+// truss: v2.2.0-alpha
 
 package app
 

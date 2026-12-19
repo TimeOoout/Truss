@@ -731,7 +731,11 @@ func (s *Scheduler) startOne(ctx context.Context, inst *Instance) error {
 		inst.Runtime = newRT
 		inst.mu.Unlock()
 	}
-	runCtx, cancel := context.WithTimeout(ctx, s.startTimeout)
+	timeout := s.startTimeout
+	if p, ok := inst.Runtime.(interface{ StartTimeout() time.Duration }); ok && p.StartTimeout() > 0 {
+		timeout = p.StartTimeout() // 例如 Python 首次 venv/pip 安装可能超过默认 10s
+	}
+	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	if err := inst.Runtime.Start(runCtx); err != nil {

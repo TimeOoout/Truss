@@ -73,7 +73,7 @@ try:
     token = token_file.read_text(encoding="utf-8").strip()
     code, out = request("POST", "/v1/project/run", {"dir": str(proj)}, token)
     print("project run", code, out[:2000], flush=True)
-    if code != 200 or '"builtin": "fix"' in out:
+    if code != 200:
         sys.exit("template run failed")
     formatted = (proj / "bad.go").read_text(encoding="utf-8")
     if "func F() {" not in formatted:

@@ -11,7 +11,7 @@
 v1 已完成地基：安装期用图算法把不可信声明修成可调度对象，运行期用能力网关约束插件行为；
 v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目规格前端。
 当前代码只实现了 v1 与 v2 的第一批 TWC L1（`twc/v1` schema + `truss project check`）；
-工作区 / 项目运行 / 跨插件调用 / 多会话协议仍是规划（见 §4.2 与 ROADMAP）。
+工作区 / 项目运行 / 跨插件调用已落地；多会话协议（M30）仍是规划（见 §4.2 与 ROADMAP）。
 
 - 能声称：安装期自动校验与修复（183/183 达穷举最优）、能力网关（wasm 强制 / exec 约定）、TWC L1 项目规格离线校验
 - 不能声称：多插件协作运行时已可用、运行期自愈、资源配额、事中阻断未授权 IO、TWC 概率规划
@@ -40,7 +40,7 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
                                    │ 127.0.0.1 环回 HTTP
                      ┌─────────────┴─────────────┐
                      ▼                           ▼
-              exec 插件子进程              wasm（M10，未实现）
+              exec 插件子进程              wasm（M10 第一版，wazero/wasip1）
               /health /call ←宿主调用
               /v1/capability →宿主鉴权
 ```
@@ -255,8 +255,8 @@ repair.Repair(manifests, cfg)
 
 | 项 | 状态 |
 |---|---|
-| wasm 运行时 | wazero v1.12.0；wasip1 模块 stdio NDJSON 工具调用（M10 第一版）；`truss build --target=wasm` 可用；能力/FS 未支持 |
+| wasm 运行时 | wazero v1.12.0；wasip1 模块 stdio NDJSON 工具调用（M10 第一版）；`truss build --target=wasm` 可用；能力桥 fs.read/write/stat/list、plugin.call、bus.* 已支持 |
 | 强制文件隔离 | 只有 wasm 能强制；exec 是约定 + 审计 |
 | 多发布者同名 | v1 安装期拒绝；身份键重构在 v1.1（ROADMAP §4） |
 | repair 口径加固 | 押后 v2（CR-069/070/079/082） |
-| `pluginRefs` 证据 | 构建期不可得（SDK 无跨插件调用），产物保持 `unverified` |
+| `pluginRefs` 证据 | SDK `sdk.Call` 已存在（M22），但 build 的观测扫描尚未填写 `pluginRefs`，产物仍保持 `unverified` |

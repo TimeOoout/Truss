@@ -221,7 +221,7 @@ func (w *Wasm) Start(ctx context.Context) error {
 	for {
 		lineCh := make(chan readLineResult, 1)
 		go func() {
-			line, rerr := w.reader.ReadBytes('\n')
+			line, rerr := readWasmLine(w.reader)
 			lineCh <- readLineResult{line: line, err: rerr}
 		}()
 		select {
@@ -282,6 +282,27 @@ func (w *Wasm) Start(ctx context.Context) error {
 type readLineResult struct {
 	line []byte
 	err  error
+}
+
+const maxWasmLineBytes = 8 << 20
+
+// readWasmLine 读取一行 NDJSON，但限制单行上限，避免插件打印无换行的超长行撑爆宿主内存。
+func readWasmLine(r *bufio.Reader) ([]byte, error) {
+	var buf []byte
+	for {
+		frag, err := r.ReadSlice('\n')
+		if len(buf)+len(frag) > maxWasmLineBytes {
+			return nil, fmt.Errorf("runtime: wasm 输出行超过 %d 字节", maxWasmLineBytes)
+		}
+		buf = append(buf, frag...)
+		if err == bufio.ErrBufferFull {
+			continue
+		}
+		if err != nil {
+			return buf, err
+		}
+		return buf, nil
+	}
 }
 
 type wasmCallKey struct{}
@@ -419,7 +440,7 @@ func (w *Wasm) Call(ctx context.Context, method string, in json.RawMessage) (jso
 	for {
 		lineCh := make(chan readLineResult, 1)
 		go func() {
-			line, rerr := reader.ReadBytes('\n')
+			line, rerr := readWasmLine(reader)
 			lineCh <- readLineResult{line: line, err: rerr}
 		}()
 		select {

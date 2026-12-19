@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -27,6 +28,9 @@ func (s *stack) pythonInterpreter(ctx context.Context) (string, error) {
 	}
 	if p, err := runtime.PythonOnPath(); err == nil && strings.TrimSpace(p) != "" {
 		return p, nil
+	}
+	if p, err := exec.LookPath("py"); err == nil {
+		return p, nil // py 启动器；runtime 会追加 -3
 	}
 	goos, goarch := toolchain.HostOSArch()
 	a, err := toolchain.PythonPinned(goos, goarch)

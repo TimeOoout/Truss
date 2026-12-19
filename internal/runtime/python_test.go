@@ -1,6 +1,6 @@
 // 本文件（python_test.go）：Python 脚本运行时（M11）的基本校验与（有解释器时）端到端调用测试。
 //
-// truss: v2.1.0-alpha
+// truss: v2.2.0-alpha
 package runtime
 
 import (

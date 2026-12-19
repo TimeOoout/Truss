@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -40,17 +41,52 @@ func PythonCommand() (string, []string, error) {
 // 找到后实际试跑 `-c import sys`：Windows 的 Microsoft Store alias 会让 LookPath 成功但执行失败，
 // 直接返回它会让宿主误以为已有 Python 而跳过自动下载。
 func PythonOnPath() (string, error) {
-	for _, cand := range []string{"python3", "python"} {
-		if p, err := exec.LookPath(cand); err == nil {
-			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-			err := exec.CommandContext(ctx, p, "-c", "import sys; sys.exit(0)").Run()
-			cancel()
-			if err == nil {
-				return p, nil
+	// 不只取 LookPath 的第一个命中：PATH 上 python3 可能是坏别名，继续试其它同名/后面的 python。
+	for _, p := range pythonPathCandidates() {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		err := exec.CommandContext(ctx, p, "-c", "import sys; sys.exit(0)").Run()
+		cancel()
+		if err == nil {
+			return p, nil
+		}
+	}
+	return "", errors.New("runtime: PATH 中没有可用的 python3/python")
+}
+
+func pythonPathCandidates() []string {
+	dirs := filepath.SplitList(os.Getenv("PATH"))
+	exts := []string{""}
+	if runtime.GOOS == "windows" {
+		for _, e := range filepath.SplitList(os.Getenv("PATHEXT")) {
+			if e != "" {
+				exts = append(exts, strings.ToLower(e))
+			}
+		}
+		if len(exts) == 1 {
+			exts = append(exts, ".exe")
+		}
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, name := range []string{"python3", "python"} {
+		for _, dir := range dirs {
+			if strings.TrimSpace(dir) == "" {
+				continue
+			}
+			for _, ext := range exts {
+				p := filepath.Join(dir, name+ext)
+				key := strings.ToLower(p)
+				if seen[key] {
+					continue
+				}
+				seen[key] = true
+				if st, err := os.Stat(p); err == nil && !st.IsDir() {
+					out = append(out, p)
+				}
 			}
 		}
 	}
-	return "", errors.New("runtime: PATH 中没有 python3/python")
+	return out
 }
 
 func pythonPreArgs(interp string) []string {

@@ -1,6 +1,6 @@
 // 本文件（project_init.go）：`truss project init` —— 按模板生成 truss.project（M25）。
 //
-// 默认内置 dev-workflow（check→fix→test→doc-sync），可选 builtin minimal 或外部目录模板
+// 默认内置 dev-workflow（check→fix→test），可选 builtin minimal 或外部目录模板
 // （-template <目录> / -templates-dir <根> -template <名字>）；{{name}} 替换为项目名；
 // 不覆盖已有 truss.project（除非 -force）；写后跑 project.CheckProjectDir 校验。
 //

@@ -325,6 +325,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-19 | Windows CI 假失败修复：repocheck 文本门禁 normalizeCRLF（TestFileHeaders/README/architecture 正则）——Windows checkout CRLF 不再报缺少文件头；DCO job 覆盖 push+PR（d189a0f）；基线 353 pass / 12,238,848 B |
 | 2026-12-19 | CR 剩余项清理：CR-122 wasm桥审计、CR-139 bus状态码、CR-135 模板列表去重、CR-142 buildPython 自动注入 truss_sdk.py、CR-130 venv .old 恢复/回滚报错、CR-141 测试不再 Skip；其余部分/未修见 devnote 0068；基线 353 pass / 12,238,848 B |
 | 2026-12-19 | demo-web 同源托管：新增 templates 包 go:embed demo-web/index.html，GET /demo/ 返回演示模板（无 token 注入），/ 与 /demo 302 到 /demo/；删除旧 internal/httpapi/web 内嵌页；devnote 0067；基线 353 pass / 12,225,024 B |
 | 2026-12-19 | 修复演示页「关闭后重新打开失败（failed）」：Scheduler.startOne 对已 stopped/failed 且仍持有一次性 Runtime 的实例，通过 factory 重建运行时（Exec/Wasm/Python Stop 后不可 Start）；新增 TestOpenAfterCloseRecreatesRuntime；基线 353 pass / 12,224,000 B |

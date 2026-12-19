@@ -91,6 +91,9 @@ func goFiles(t *testing.T, root string) []string {
 	return out
 }
 
+// normalizeCRLF 让仓库门禁的文本正则不受 Windows checkout 的 CRLF 影响。
+func normalizeCRLF(s string) string { return strings.ReplaceAll(s, "\r\n", "\n") }
+
 var headerRE = regexp.MustCompile(`(?m)^// truss: v[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta(\.\d+)?|rc(\.\d+)?|release)$`)
 
 // TestFileHeaders 检查文件头与 build tag 顺序。
@@ -102,7 +105,7 @@ func TestFileHeaders(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		text := string(raw)
+		text := normalizeCRLF(string(raw))
 
 		pkgIdx := regexp.MustCompile(`(?m)^package `).FindStringIndex(text)
 		if pkgIdx == nil {
@@ -152,7 +155,7 @@ func TestDocsVersion(t *testing.T) {
 			t.Errorf("%s: %v", rel, err)
 			continue
 		}
-		if re.FindStringSubmatch(string(raw)) == nil {
+		if re.FindStringSubmatch(normalizeCRLF(string(raw))) == nil {
 			t.Errorf("%s: 缺少「对应版本：v...」或版本号非法", rel)
 		}
 	}
@@ -165,7 +168,7 @@ func TestReadmePackages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := string(raw)
+	text := normalizeCRLF(string(raw))
 	start := strings.Index(text, "## 结构")
 	if start < 0 {
 		t.Fatal("README 缺少「## 结构」")
@@ -231,7 +234,7 @@ func TestArchitectureDeps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := string(raw)
+	text := normalizeCRLF(string(raw))
 	sec := strings.Index(text, "## 3. 包结构")
 	if sec < 0 {
 		t.Fatal("architecture.md 缺少「## 3. 包结构」")

@@ -3,14 +3,14 @@
   "nodes": [
     {
       "id": "check",
-      "builtin": "project-check",
+      "plugin": "github.com/timeooout/dev-workflow", "tool": "project-check",
       "outputs": ["check-report"],
       "slots": {"read": ["input"], "write": ["output"]},
       "onFailure": "abort"
     },
     {
       "id": "test",
-      "builtin": "go-test",
+      "plugin": "github.com/timeooout/dev-workflow", "tool": "go-test",
       "after": ["check"],
       "outputs": ["test-report"],
       "slots": {"read": ["shared"], "write": ["output"]},
@@ -18,21 +18,21 @@
     },
     {
       "id": "vet",
-      "builtin": "go-vet",
+      "plugin": "github.com/timeooout/dev-workflow", "tool": "go-vet",
       "after": ["test"],
       "outputs": ["vet-report"],
       "slots": {"read": ["shared"], "write": ["output"]}
     },
     {
       "id": "cross-build",
-      "builtin": "cross-build",
+      "plugin": "github.com/timeooout/dev-workflow", "tool": "cross-build",
       "after": ["vet"],
       "outputs": ["build-report"],
       "timeoutSeconds": 900
     },
     {
       "id": "doc-sync",
-      "builtin": "doc-sync",
+      "plugin": "github.com/timeooout/dev-workflow", "tool": "doc-sync",
       "after": ["cross-build"],
       "outputs": ["doc-diff"]
     }

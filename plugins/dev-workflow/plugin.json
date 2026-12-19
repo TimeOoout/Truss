@@ -1,0 +1,15 @@
+{
+  "apiVersion": "truss/v1",
+  "name": "dev-workflow",
+  "version": "1.0.0",
+  "publisher": "github.com/timeooout",
+  "mode": "python",
+  "runtime": {"command": "plugin.py"},
+  "tools": [
+    {"name": "project-check", "description": "Truss project check", "inputSchema": {"type": "object"}, "outputSchema": {"type": "object"}},
+    {"name": "go-test", "description": "go test ./...", "inputSchema": {"type": "object"}, "outputSchema": {"type": "object"}},
+    {"name": "go-vet", "description": "go vet ./...", "inputSchema": {"type": "object"}, "outputSchema": {"type": "object"}},
+    {"name": "cross-build", "description": "GOOS=linux GOARCH=amd64 go build ./...", "inputSchema": {"type": "object"}, "outputSchema": {"type": "object"}},
+    {"name": "doc-sync", "description": "go test ./internal/repocheck", "inputSchema": {"type": "object"}, "outputSchema": {"type": "object"}}
+  ]
+}

@@ -17,6 +17,7 @@
     "GOOS=linux go build ./... 通过（交叉编译 build）",
     "文件头版本只在实质编辑文件时更新（ROADMAP §0.1）；路线/架构变更时才做文件头审计"
   ],
+  "plugins": {"github.com/timeooout/dev-workflow": {"version": "1.0.0"}},
   "permissions": ["fs.read", "fs.write"],
   "failurePolicy": "abort",
   "workspace": {"read": ["input", "shared"], "write": ["output", "tmp"]}

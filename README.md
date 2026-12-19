@@ -2,14 +2,14 @@
 
 [![CI](https://github.com/TimeOoout/Truss/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TimeOoout/Truss/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat)](LICENSE)
-[![Version](https://img.shields.io/badge/version-v2.2.0--alpha-orange?style=flat)](ROADMAP.md)
+[![Version](https://img.shields.io/badge/version-v2.2.1--alpha-orange?style=flat)](ROADMAP.md)
 [![Go](https://img.shields.io/badge/go-1.27%2B-00ADD8?style=flat)](go.mod)
 
-> 对应版本：v2.2.0-alpha（最后核对 2026-12-19）
+> 对应版本：v2.2.1-alpha（最后核对 2026-12-19）
 >
 > 进度、里程碑、验收基线的唯一事实来源是 [ROADMAP.md](ROADMAP.md)；本 README 只做入口。
 
-**Truss 是项目治理与架构维护的脚手架 + 多插件协作运行时。** 它把项目规格做成可校验的 TWC 契约，
+**Truss 是项目治理与架构维护的脚手架 + 多插件协作运行时。** 它把项目规格做成可校验的 TWC ( Truss Workflow Composer ) 契约，
 用 Gate/Repair 做确定性治理，用 Core 调度插件、工作流与能力网关，再用 MCP/轮次协议让多会话开发可治理、可交接。
 
 它不是：代码生成器、通用 Agent 平台 / 会话编排者、聊天机器人。
@@ -198,7 +198,7 @@ Signed-off-by: Your Real Name <you@example.com>
 
 ## 版本与路线图
 
-当前 **v2.2.0-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
+当前 **v2.2.1-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
 验收通过后的新周期按 MINOR+1 开始；详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 v2 尚未发布 `v2.0.0`；M10/M11 仍有收尾项，M30 多会话协议未开始。
 

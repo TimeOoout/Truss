@@ -1,6 +1,7 @@
 # Truss
 
 [![CI](https://github.com/TimeOoout/Truss/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TimeOoout/Truss/actions/workflows/ci.yml)
+[![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-online-blue?style=flat)](https://timeooout.github.io/Truss/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat)](LICENSE)
 [![Version](https://img.shields.io/badge/version-v2.3.1--alpha-orange?style=flat)](ROADMAP.md)
 [![Go](https://img.shields.io/badge/go-1.27%2B-00ADD8?style=flat)](go.mod)

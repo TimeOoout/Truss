@@ -117,7 +117,7 @@ internal/logging/      会话日志与崩溃现场
 internal/build/        编译、AST 能力扫描、打包（exec/wasm/python）
 internal/toolchain/    Go / Python 工具链下载与解压
 internal/pluginconfig/ 插件有效配置合并（默认 < 工作区 < 项目）
-internal/mcp/          只读 MCP 治理面（stdio JSON-RPC）
+internal/mcp/          MCP 治理面（stdio JSON-RPC；含 round_start/round_finish/twc_context）
 twc/project/           TWC 内核：项目规格 / WorkflowDAG 契约 + project check / 激活检查
 twc/workspace/         TWC 内核：WorkspaceSpec + workspace check + 默认工作区 / runs
 twc/workflow/          TWC 内核：WorkflowDAG 执行引擎
@@ -200,7 +200,7 @@ Signed-off-by: Your Real Name <you@example.com>
 
 当前 **v2.2.1-beta.1**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
 验收通过后的新周期按 MINOR+1 开始；详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
-v2 尚未发布 `v2.0.0`；M10/M11 仍有收尾项，M30 多会话协议未开始。
+v2 尚未发布 `v2.0.0`；M10/M11 仍有收尾项，M30 多会话检查点协议进行中（round/stateVersion/lease/fencing/context/handoff 已落地）。
 
 ## 许可与社区
 

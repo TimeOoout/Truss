@@ -11,7 +11,7 @@
 v1 已完成地基：安装期用图算法把不可信声明修成可调度对象，运行期用能力网关约束插件行为；
 v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目规格前端。
 当前已实现 TWC L1（`truss project check` / `workspace check`）、M30 round 检查点（`truss twc round` / `twc context` / MCP round 工具）；
-工作区 / 项目运行 / 跨插件调用已落地；多会话协议（M30）仍是规划（见 §4.2 与 ROADMAP）。
+工作区 / 项目运行 / 跨插件调用已落地；多会话协议（M30）round/stateVersion/lease/fencing/context/handoff 已落地（见 §4.2 与 ROADMAP）。
 
 - 能声称：安装期自动校验与修复（183/183 达穷举最优）、能力网关（wasm 强制 / exec 约定）、TWC L1 项目规格离线校验
 - 不能声称：多插件协作运行时已可用、运行期自愈、资源配额、事中阻断未授权 IO、TWC 概率规划

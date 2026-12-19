@@ -1,4 +1,4 @@
-// 本文件（tools.go）：MCP 只读治理工具的定义与实现。
+// 本文件（tools.go）：MCP 治理工具的定义与实现（只读检查 + round 检查点）。
 //
 // 工具：project_check / check / repair（dry-run，不写回） / status / logs / round_start / round_finish。
 // 这些工具复用的都是既有内核：project.CheckProjectDir、gate.Check、repair.Repair、twc/round；

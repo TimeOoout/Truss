@@ -1,4 +1,4 @@
-// Package round 实现 M30 第一片：项目级 stateVersion + round start/finish 检查点（无 lease）。
+// Package round 实现 M30：项目级 stateVersion + round start/finish 检查点（lease/fencing/context/handoff）。
 //
 // 状态文件在 <projectRoot>/.truss/rounds.json（运行时、不提交）；原子写 + baseVersion 冲突检测。
 //
@@ -131,30 +131,6 @@ func newID() (string, error) {
 	return time.Now().UTC().Format("20060102T150405") + "-" + hex.EncodeToString(b), nil
 }
 
-// acquireStateLock 用 O_EXCL lock 文件把 load→改→save 串行化（跨进程）；超时报繁忙。
-func acquireStateLock(root string) (func(), error) {
-	dir := filepath.Join(root, ".truss")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return nil, err
-	}
-	lock := filepath.Join(dir, "rounds.lock")
-	deadline := time.Now().Add(3 * time.Second)
-	for {
-		f, err := os.OpenFile(lock, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-		if err == nil {
-			f.Close()
-			return func() { _ = os.Remove(lock) }, nil
-		}
-		if !os.IsExist(err) {
-			return nil, err
-		}
-		if time.Now().After(deadline) {
-			return nil, fmt.Errorf("round state 被其它会话锁定，稍后重试")
-		}
-		time.Sleep(15 * time.Millisecond)
-	}
-}
-
 // Start 开始一轮：要求没有未 finish 的 active round；stateVersion 不变。
 func Start(dir, node string) (StartResult, error) {
 	node = strings.TrimSpace(node)
@@ -218,7 +194,7 @@ func Start(dir, node string) (StartResult, error) {
 	}
 	collect(node)
 	now := time.Now().UTC()
-	unlock, lerr := acquireStateLock(root)
+	unlock, lerr := acquireRoundLock(root)
 	if lerr != nil {
 		return StartResult{}, lerr
 	}
@@ -258,11 +234,6 @@ func Start(dir, node string) (StartResult, error) {
 	return StartResult{Round: r, Context: Context{Node: node, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec, RunDir: runDir}}, nil
 }
 
-// Finish 结束当前 round（无 fencing 参数，等价 fencing=0 不校验 token；CLI/MCP 应传 token）。
-func Finish(dir, roundID, outcome, summary string) (FinishResult, error) {
-	return FinishFenced(dir, roundID, outcome, summary, 0)
-}
-
 // FinishFenced 结束当前 round：校验 round id、stateVersion 未变、lease 未过期、fencingToken 匹配。
 func FinishFenced(dir, roundID, outcome, summary string, fencing uint64) (FinishResult, error) {
 	return FinishWithHandoff(dir, roundID, outcome, summary, fencing, Handoff{})
@@ -280,7 +251,7 @@ func FinishWithHandoff(dir, roundID, outcome, summary string, fencing uint64, ha
 	if err != nil {
 		return FinishResult{}, err
 	}
-	unlock, lerr := acquireStateLock(root)
+	unlock, lerr := acquireRoundLock(root)
 	if lerr != nil {
 		return FinishResult{}, lerr
 	}

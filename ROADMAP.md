@@ -326,6 +326,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-19 | 验收修复 CR-157 stale lock（OS LockFileEx/flock，移除 O_EXCL）、CR-158 台账回填、CR-159 删除废弃 Finish、CR-155 文档清理；baseline 362 pass / 12313088 B |
 | 2026-12-19 | 第八轮 CR 修复：CR-147 强制 fencing/round id、CR-148 round state 文件锁（并发 Start 只 1 成功）、CR-149 Python 工具失败传播、CR-150 twc context 路由、CR-151 MCP schema、CR-152/153/154/155/156；RESULT.md；基线 362 pass / 12,311,040 B |
 | 2026-12-19 | 开第八轮 CR（`v2.2.1-alpha → v2.2.1-beta.1`）：归档 `.codereview/2026-12-19-01/`，评审基线 `513051d`，范围 `adae670..513051d`（M30 round/context/handoff、Python dev-workflow 插件与 CI 自检、demo token 移除、scheduler reopen、CR 存量清理）；评审未改生产代码 |
 | 2026-12-19 | M30 CI Python 自举：新增 tools/repo_workflow_selfcheck.py（隔离 data/port，build python 插件、HTTP install、truss run . 校验 5 个节点）；CI 加 setup-python + 该 step；本地实测 PYTHON WORKFLOW SELF-CHECK OK |

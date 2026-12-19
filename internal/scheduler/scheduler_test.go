@@ -559,3 +559,34 @@ func TestReapIdleSkipsInFlightCall(t *testing.T) {
 		t.Fatalf("调用结束后空闲应被回收: %v", got)
 	}
 }
+
+// TestOpenAfterCloseRecreatesRuntime：Close 后重新 Open 必须通过 factory 重建一次性 Runtime。
+func TestOpenAfterCloseRecreatesRuntime(t *testing.T) {
+	r := &recorder{}
+	count := 0
+	f := func(m *manifest.Manifest) (runtime.Runtime, error) {
+		count++
+		return &fake{id: m.Declared.Name, rec: r}, nil
+	}
+	s, err := New([]*manifest.Manifest{mk("a")}, f, WithDeferredDependencyCheck())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := s.Open(ctx, "a@1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(ctx, "a@1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Open(ctx, "a@1.0.0"); err != nil {
+		t.Fatalf("Close 后重新 Open 应重建运行时: %v", err)
+	}
+	if count != 2 {
+		t.Fatalf("factory 应被调用 2 次（New + 重启），实际 %d", count)
+	}
+	if got := schedulerStates(s)["a@1.0.0"]; got != StateRunning {
+		t.Fatalf("重新打开后应为 running，实际 %s", got)
+	}
+	_ = s.Stop(ctx)
+}

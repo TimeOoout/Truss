@@ -707,9 +707,29 @@ func (s *Scheduler) startLayer(ctx context.Context, layer []string) error {
 
 // startOne 启动并探活一个插件。
 func (s *Scheduler) startOne(ctx context.Context, inst *Instance) error {
-	// 构造阶段就失败的实例没有运行时，直接跳过（CR-049）。
-	if inst == nil || inst.Runtime == nil {
+	if inst == nil {
 		return nil
+	}
+	inst.mu.Lock()
+	st := inst.state
+	rt := inst.Runtime
+	inst.mu.Unlock()
+	// 运行时是一次性对象（Exec/Wasm/Python 的 Stop 后不能再 Start）：
+	// Close/ReapIdle 后再 Open 必须用 factory 重新构造，而不是复用已停止的 Runtime。
+	if rt == nil {
+		// 构造阶段就失败/缺依赖阻塞的实例没有运行时（CR-049）：不尝试恢复。
+		return nil
+	}
+	if st == StateStopped || st == StateFailed {
+		_ = rt.Stop(context.WithoutCancel(ctx))
+		newRT, ferr := s.factory(inst.Manifest)
+		if ferr != nil {
+			inst.set(StateFailed, ferr)
+			return fmt.Errorf("为 %s 重建运行时失败: %w", inst.ID, ferr)
+		}
+		inst.mu.Lock()
+		inst.Runtime = newRT
+		inst.mu.Unlock()
 	}
 	runCtx, cancel := context.WithTimeout(ctx, s.startTimeout)
 	defer cancel()

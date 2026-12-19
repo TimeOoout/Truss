@@ -326,6 +326,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-19 | workflow 运行目录落盘：每节点 input/output 写 runs/<run-id>/{input,output}/<node>.json（builtin 也解析输入引用）；基线 362 pass / 12321280 B |
 | 2026-12-19 | M25 consolidate 已实现（workflow.Env.Steps/RunID + consolidate builtin 输出 release-report；repo workflow 加 consolidate 节点）；M10/M11/M25 状态改回进行中，继续补剩余功能 |
 | 2026-12-19 | M10/M11/M25 收尾：三个里程碑状态改为已完成；明确剩余增强项（WASI 句柄式 FS/配额、Python build+venv 组合、uv/其他平台归档、CR/consolidate）为后续设计债，不阻塞 v2.3.x；基线 362 pass / 12,313,088 B |
 | 2026-12-19 | v2.3.0-alpha 收尾：M30 完成、CI（Linux/Windows + DCO + Python workflow selfcheck）通过；统一验收基线为 362 pass / 12,313,088 B |

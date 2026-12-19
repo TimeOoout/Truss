@@ -15,6 +15,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -115,19 +117,24 @@ func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, e
 		var out json.RawMessage
 		var stepErr error
 		env.Steps = res.Steps
-		if n.Builtin != "" {
-			fn, ok := opts.Builtins[n.Builtin]
-			if !ok {
-				stepErr = fmt.Errorf("builtin 任务未注册: %q", n.Builtin)
-			} else {
-				out, stepErr = fn(stepCtx, env)
+		in, inputErr := buildInput(n, outputs)
+		if inputErr != nil {
+			stepErr = inputErr
+		} else if res.RunDir != "" {
+			if werr := writeRunFile(res.RunDir, "input", n.ID, in); werr != nil {
+				stepErr = werr
 			}
-		} else if opts.Caller == nil {
-			stepErr = fmt.Errorf("插件调用未接入（Caller 为空）")
-		} else {
-			in, inputErr := buildInput(n, outputs)
-			if inputErr != nil {
-				stepErr = inputErr
+		}
+		if stepErr == nil {
+			if n.Builtin != "" {
+				fn, ok := opts.Builtins[n.Builtin]
+				if !ok {
+					stepErr = fmt.Errorf("builtin 任务未注册: %q", n.Builtin)
+				} else {
+					out, stepErr = fn(stepCtx, env)
+				}
+			} else if opts.Caller == nil {
+				stepErr = fmt.Errorf("插件调用未接入（Caller 为空）")
 			} else {
 				out, stepErr = opts.Caller.Call(stepCtx, n.Plugin, n.Tool, in)
 			}
@@ -149,6 +156,14 @@ func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, e
 		}
 		if len(out) == 0 {
 			out = json.RawMessage("null")
+		}
+		if res.RunDir != "" {
+			if werr := writeRunFile(res.RunDir, "output", n.ID, out); werr != nil {
+				step.Status = "failed"
+				step.Error = werr.Error()
+				res.Steps = append(res.Steps, step)
+				return res, fmt.Errorf("workflow: 写节点 %s 输出失败: %w", n.ID, werr)
+			}
 		}
 		status[n.ID] = "ok"
 		outputs[n.ID] = out
@@ -226,4 +241,17 @@ func topoOrder(dag *project.WorkflowDAG) ([]project.WorkflowNode, error) {
 		}
 	}
 	return out, nil
+}
+
+// writeRunFile 把节点输入/输出写入 runs/<run-id>/{input,output}/<node>.json。
+func writeRunFile(runDir, kind, nodeID string, raw []byte) error {
+	name := strings.NewReplacer("/", "_", "\\", "_", "..", "_").Replace(nodeID)
+	if name == "" {
+		name = "node"
+	}
+	dir := filepath.Join(runDir, kind)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, name+".json"), raw, 0o644)
 }

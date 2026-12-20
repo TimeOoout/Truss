@@ -12,7 +12,7 @@ Checks performed:
 * local links and images inside the built HTML resolve to files in the site;
 * runtime/local-only trees (.debug, runs, .truss, …) never reach the artifact.
 
-Run after ``mkdocs build``: ``python plugins/timeooout-site-workflow/check_site.py``.
+Run after ``mkdocs build``: ``python truss-plugins/timeooout-site-workflow/check_site.py``.
 """
 
 from __future__ import annotations

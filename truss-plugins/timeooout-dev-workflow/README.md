@@ -13,9 +13,11 @@
 - `scripts/repo_workflow_selfcheck.py`：构建并安装 `dev-workflow` 与 `site-workflow`，在隔离的临时宿主里跑默认 workflow；
 - `scripts/roundselfcheck/`：CI 的 round start → selfcheck → round finish 驱动；
 - `scripts/build_template_dist.py`：生成本地 dist 模板分发包。
+- `scripts/cr_ledger.py`：CR 单一事实源 `.codereview/ledger.json` 的 `render` / `check` / `show CR-xxx`。
 
 ```powershell
 .venv\Scripts\python.exe truss-plugins\timeooout-dev-workflow\scripts\repo_workflow_selfcheck.py
 go run ./truss-plugins/timeooout-dev-workflow/scripts/roundselfcheck
 .venv\Scripts\python.exe truss-plugins\timeooout-dev-workflow\scripts\build_template_dist.py <version>
+.venv\Scripts\python.exe truss-plugins\timeooout-dev-workflow\scripts\cr_ledger.py check
 ```

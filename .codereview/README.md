@@ -2,6 +2,15 @@
 
 本目录按**评审日期**归档 Code Review。一次独立评审 = 一个日期文件夹；根目录只放本文件（分组规则 + 历次评审索引），不放某次评审的详细结论。
 
+
+## 当前状态 / 怎么读（冷热分层）
+
+- **单一事实源**：`ledger.json`（机读：编号、等级、所属轮次、是否修、验证证据、责任轮次）。本文件的评审索引、根 README 状态与 ROADMAP 顶部状态块、`STATUS.md` 和 `BACKLOG.md` 均由 `cr_ledger.py render` 生成；不要手改生成块。
+- **热层（< 1 屏）**：先读 [STATUS.md](STATUS.md)；处理某一轮时只读该轮的 `RESULT.md` 与最新 `acceptance`，不要默认全量读历史评审正文。
+- **按编号查单条**：`python truss-plugins/timeooout-dev-workflow/scripts/cr_ledger.py show CR-2xx`；或 `grep -rn 'CR-2xx' .codereview` 后只打开命中的原文。
+- **验收政策**：P0–P2 或违反已承诺契约的 finding 必须在验收前修复；未修 P3 记入 [BACKLOG.md](BACKLOG.md) 并记录责任轮次（`ownerRound`），允许带账关闭。政策从 `ledger.json.policy.enforceFromRound` 起生效；更早归档为 legacy 迁移。
+- **归档正文 append-only**：历史评审 / RESULT / acceptance 全文保留，不因生成状态页而改写。
+
 ---
 
 ## 目录结构
@@ -42,6 +51,7 @@
 
 ## 评审索引
 
+<!-- BEGIN CR-LEDGER:CODEREVIEW-INDEX -->
 | 日期 | 主题 | 基线 | 入口 | 状态 |
 |---|---|---|---|---|
 | 2026-12-11 | 第一轮：API / Repair / Gate / Runtime 全面评审（B 方案：语义评审优先） | `5fb673d` + 工作区 `cmd/truss/main.go` 未提交修改 | [2026-12-11/README.md](2026-12-11/README.md) | 已处理（P0 已修，D2/部分安全项仍开放），见 [RESULT.md](2026-12-11/RESULT.md) |
@@ -50,13 +60,13 @@
 | 2026-12-13-03 | 第四轮：安装/令牌/文件边界/版本同步复核（`v1.0.9-beta.4`） | `ea527e5`（评审开始时工作区干净） | [2026-12-13-03/README.md](2026-12-13-03/README.md) | **验收通过（有条件）**：P1 主路径通过，P2/P3 残留归第五轮，见 [05-acceptance.md](2026-12-13-03/05-acceptance.md) |
 | 2026-12-13-04 | 第五轮：第四轮遗留（CR-051/052/053 残留、CR-057~062）+ 执行命令/工具链/build/repair 口径（`v1.0.9-beta.5`） | `19e0f24`（工作区干净） | [2026-12-13-04/README.md](2026-12-13-04/README.md) | **验收通过（第五轮闭合，`v1.0.9-beta`）**：三次验收；P1/P2 闭合、台账按审计更正，见 [10-acceptance-3.md](2026-12-13-04/10-acceptance-3.md) |
 | 2026-12-18 | 第一轮 v2：TWC 内核迁移/workspace/workflow/config/MCP/plugin.call/planner 宿主适配全量评审（`v2.0.3-beta.1`） | `fc78c04`（评审开始时工作区干净） | [2026-12-18/README.md](2026-12-18/README.md) | **验收通过（CR 闭合，版本 `v2.0.3-beta`）**：P1 1 / P2 3 实测通过，P3 7 修 / 3 部分接受，见 [06-acceptance.md](2026-12-18/06-acceptance.md) |
-
 | 2026-12-18-02 | v2 第二轮 / 第七轮：wasm 运行时与桥接、Python 运行时/venv、模板与 init、预审修复复核（`v2.1.1-beta.1`） | `4201645`（评审开始时工作区干净） | [2026-12-18-02/README.md](2026-12-18-02/README.md) | **验收通过（第七轮 CR 闭合，`v2.1.1-beta`）**：两次验收；P1 ×3 与 CR-143～146 实测通过，见 [06-acceptance-2.md](2026-12-18-02/06-acceptance-2.md) |
 | 2026-12-19-01 | 第八轮：M30 round/lease/fencing/context/handoff、Python dev-workflow 自举与 CI 自检（`v2.2.1-beta.1`） | `513051d`（评审开始时工作区干净） | [2026-12-19-01/README.md](2026-12-19-01/README.md) | **验收通过（第八轮 CR 闭合，`v2.2.1-beta`）**：CR-157 OS 文件锁修复复核通过；CR-155 仍部分 P3；见 [06-acceptance-2.md](2026-12-19-01/06-acceptance-2.md) |
 | 2026-12-19-02 | 第九轮：本地归档云端审查，CR-160～197（审查基线 09733e7/c65db46） | `c65db46` | [2026-12-19-02/README.md](2026-12-19-02/README.md) | 已处理（部分接受边界）；报告与 RESULT 见目录内；后续复评见 2026-12-19-03 |
 | 2026-12-19-03 | 第十轮复评：CR-198～209（基线 7efeda2；runtime race 大文件、CR-207、回归测试等） | `c378197`（最终验收基线） | [2026-12-19-03/README.md](2026-12-19-03/README.md) | **验收通过（CR 闭合，`v2.3.0-beta`）**：两次验收，最终见 [02-acceptance-2.md](2026-12-19-03/02-acceptance-2.md) |
 | 2026-12-20 | 第十一轮 / v2.4.0 第一轮：多 workflow / runs 命名空间 / `truss-plugins/` 改名 / page 流与 site-workflow / M11 Python 收尾（`v2.4.0-beta.1`） | `154599e`（评审开始时工作区干净） | [2026-12-20/README.md](2026-12-20/README.md) | **验收通过**：CR-210～219 复验通过，见 [01-acceptance-1.md](2026-12-20-02/01-acceptance-1.md) |
 | 2026-12-20-02 | 第十二轮：v2.4.0 第二轮独立复验与增量评审（CR-220～229） | `52dc3e0` | [2026-12-20-02/README.md](2026-12-20-02/README.md) | **验收通过（CR-220～229 闭合，v2.4.0-beta）**，见 [01-acceptance-1.md](2026-12-20-02/01-acceptance-1.md) |
+<!-- END CR-LEDGER:CODEREVIEW-INDEX -->
 
 最近一次评审（2026-12-20，第十一轮）的快速入口：
 

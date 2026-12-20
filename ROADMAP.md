@@ -3,11 +3,13 @@
 > **本文件是进度的唯一事实来源。** 任何"做到哪了"的问题，答案只在这里。
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
+<!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
 - 当前版本：**v2.4.0-beta**
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**beta**（第十二轮 CR 验收通过并闭合，`v2.4.0-beta.1 → v2.4.0-beta`；M10/M25/M11 已完成，M21/M14 进行中；v2.0.0 尚未发布）
 - 最后核对：2026-12-20
 - 验收基线：`go test ./...` 402 个 pass（320 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 12,441,088 B（约 11.84 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+<!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---
 
@@ -22,6 +24,8 @@
    普通 CR findings / 每批修复写 `.codereview/.../RESULT*.md`，不按修复批次开 devnote；只有影响架构/安全/数据模型的严重 CR 才另开 devnote。
 3. **评审结束写结果**：每次 code review 结束，在对应目录（如 `.codereview/2026-12-11/`）
    写 `RESULT.md`，逐条记录「已修 / 部分 / 未处理」，未处理要写原因和归属里程碑。
+   CR 编号、等级、轮次/基线、是否修、验证证据与 P3 责任轮次以 `.codereview/ledger.json` 为唯一事实源；
+   用 `cr_ledger.py render` 生成 README / ROADMAP 状态块与评审索引，`cr_ledger.py check` 接入 CI。
 4. **进度只写在本文件**：README、docs、`.devnote` 都不写"已完成/未完成"，只写"对应 Mx"。
 5. **先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 6. **安全相关修复必须写 `.debug`**：不只写"改了什么"，要写"问题是什么、为什么原来的检查失效"。
@@ -264,7 +268,8 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 ## 2. 技术债
 
-> 这是**当前**未还的债。历史条目与逐条状态见 `.codereview/bugs/` 的台账；
+> 这是**当前**未还的债。当前未修 P3 见 `.codereview/BACKLOG.md`（由 `.codereview/ledger.json` 生成）；
+> 历史条目与逐条状态看 ledger，`.codereview/bugs/` 仅作归档原文。
 > 已经还掉的不要留在表里——留着会让"现在还有什么问题"这个问题失真。
 
 ### 2.1 仍然开放
@@ -339,6 +344,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-20 | CR 台账改造（devnote 0076）：新增 `.codereview/ledger.json`（12 轮 / 221 条 findings：等级、是否修、证据、责任轮次）；`cr_ledger.py render/check/show` 生成 README/ROADMAP/评审索引/热层 STATUS/P3 BACKLOG，CI 加 check；历史归档保留 legacy，新政策从下一轮生效 |
 | 2026-12-20 | 修复 DCO 检查在新分支/tag 推送时误查整个历史的问题：首次推送只检查 `PUSH_AFTER` 这一个提交（历史未签提交不追溯）；主分支和 PR 范围不变 |
 | 2026-12-20 | 第十二轮 CR（CR-220～229）验收通过并闭合：`v2.4.0-beta.1 → v2.4.0-beta`；见 `.codereview/2026-12-20-02/01-acceptance-1.md`；CR-210～219 复验同时通过 |
 | 2026-12-20 | 修复第十二轮 CR（CR-220～229）：planner 首 workflow 默认目标、demo workflow 留空自动、runs 清理竞态/注释/guard、`${project.root}` 每 run 传入 site 插件、planner workflowId 一致、P-023、激活兜底 path、Windows Python E2E 进 CI、gofmt/race 扩展、分发包脚本版本/可执行名、README 状态；基线 402 pass / 12,441,088 B |

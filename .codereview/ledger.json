@@ -1,0 +1,3061 @@
+{
+  "schemaVersion": 1,
+  "policy": {
+    "enforceFromRound": "2026-12-20-03",
+    "blockerSeverities": [
+      "P0",
+      "P1",
+      "P2"
+    ],
+    "deferrableSeverities": [
+      "P3"
+    ],
+    "note": "Legacy rounds are migrated read-only. New closed rounds may not leave P0–P2 (or promised-contract findings) unfixed; P3 may close only when an ownerRound is recorded."
+  },
+  "project": {
+    "version": "v2.4.0-beta",
+    "versionName": "Where_the_expedition_starts",
+    "stage": "beta",
+    "stageNote": "第十二轮 CR 验收通过并闭合，`v2.4.0-beta.1 → v2.4.0-beta`；M10/M25/M11 已完成，M21/M14 进行中；v2.0.0 尚未发布",
+    "checked": "2026-12-20",
+    "acceptanceBaseline": "`go test ./...` 402 个 pass（320 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 12,441,088 B（约 11.84 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
+    "readmeStatus": "v2 尚未发布 `v2.0.0`；M10（wasm）、M11（Python SDK）、M25（dev-workflow）与 M30（多会话检查点 round/stateVersion/lease/fencing/context/handoff）均已完成；当前版本与剩余长尾只以 ROADMAP 顶部/里程碑表为准。"
+  },
+  "rounds": [
+    {
+      "id": "2026-12-11",
+      "date": "2026-12-11",
+      "topic": "第一轮：API / Repair / Gate / Runtime 全面评审（B 方案：语义评审优先）",
+      "baseline": "`5fb673d` + 工作区 `cmd/truss/main.go` 未提交修改",
+      "entry": "2026-12-11/README.md",
+      "status": "已处理（P0 已修，D2/部分安全项仍开放），见 [RESULT.md](2026-12-11/RESULT.md)",
+      "legacy": true,
+      "closed": true
+    },
+    {
+      "id": "2026-12-13",
+      "date": "2026-12-13",
+      "topic": "第二轮：Build / Install / Capability / Scheduler 全面评审（版本保持 `v1.0.9-beta.1`）",
+      "baseline": "`14f026d`（工作区干净）",
+      "entry": "2026-12-13/README.md",
+      "status": "已处理/部分在第三轮复核",
+      "legacy": true,
+      "closed": true
+    },
+    {
+      "id": "2026-12-13-02",
+      "date": "2026-12-13",
+      "topic": "第三轮：第二轮修复复核（安装鉴权 / 能力文件边界 / Gate 观测语义）",
+      "baseline": "`037136f`（工作区干净，`v1.0.9-beta.2`）",
+      "entry": "2026-12-13-02/README.md",
+      "status": "**验收通过（第三次）**：第三轮 CR 闭合，见 [09-acceptance-3.md](2026-12-13-02/09-acceptance-3.md)",
+      "legacy": true,
+      "closed": true
+    },
+    {
+      "id": "2026-12-13-03",
+      "date": "2026-12-13",
+      "topic": "第四轮：安装/令牌/文件边界/版本同步复核（`v1.0.9-beta.4`）",
+      "baseline": "`ea527e5`（评审开始时工作区干净）",
+      "entry": "2026-12-13-03/README.md",
+      "status": "**验收通过（有条件）**：P1 主路径通过，P2/P3 残留归第五轮，见 [05-acceptance.md](2026-12-13-03/05-acceptance.md)",
+      "legacy": true,
+      "closed": true
+    },
+    {
+      "id": "2026-12-13-04",
+      "date": "2026-12-13",
+      "topic": "第五轮：第四轮遗留（CR-051/052/053 残留、CR-057~062）+ 执行命令/工具链/build/repair 口径（`v1.0.9-beta.5`）",
+      "baseline": "`19e0f24`（工作区干净）",
+      "entry": "2026-12-13-04/README.md",
+      "status": "**验收通过（第五轮闭合，`v1.0.9-beta`）**：三次验收；P1/P2 闭合、台账按审计更正，见 [10-acceptance-3.md](2026-12-13-04/10-acceptance-3.md)",
+      "legacy": true,
+      "closed": true
+    },
+    {
+      "id": "2026-12-18",
+      "date": "2026-12-18",
+      "topic": "第一轮 v2：TWC 内核迁移/workspace/workflow/config/MCP/plugin.call/planner 宿主适配全量评审（`v2.0.3-beta.1`）",
+      "baseline": "`fc78c04`（评审开始时工作区干净）",
+      "entry": "2026-12-18/README.md",
+      "status": "**验收通过（CR 闭合，版本 `v2.0.3-beta`）**：P1 1 / P2 3 实测通过，P3 7 修 / 3 部分接受，见 [06-acceptance.md](2026-12-18/06-acceptance.md)",
+      "legacy": true,
+      "closed": true
+    },
+    {
+      "id": "2026-12-18-02",
+      "date": "2026-12-18",
+      "topic": "v2 第二轮 / 第七轮：wasm 运行时与桥接、Python 运行时/venv、模板与 init、预审修复复核（`v2.1.1-beta.1`）",
+      "baseline": "`4201645`（评审开始时工作区干净）",
+      "entry": "2026-12-18-02/README.md",
+      "status": "**验收通过（第七轮 CR 闭合，`v2.1.1-beta`）**：两次验收；P1 ×3 与 CR-143～146 实测通过，见 [06-acceptance-2.md](2026-12-18-02/06-acceptance-2.md)",
+      "legacy": true,
+      "closed": true
+    },
+    {
+      "id": "2026-12-19-01",
+      "date": "2026-12-19",
+      "topic": "第八轮：M30 round/lease/fencing/context/handoff、Python dev-workflow 自举与 CI 自检（`v2.2.1-beta.1`）",
+      "baseline": "`513051d`（评审开始时工作区干净）",
+      "entry": "2026-12-19-01/README.md",
+      "status": "**验收通过（第八轮 CR 闭合，`v2.2.1-beta`）**：CR-157 OS 文件锁修复复核通过；CR-155 仍部分 P3；见 [06-acceptance-2.md](2026-12-19-01/06-acceptance-2.md)",
+      "legacy": true,
+      "closed": true
+    },
+    {
+      "id": "2026-12-19-02",
+      "date": "2026-12-19",
+      "topic": "第九轮：本地归档云端审查，CR-160～197（审查基线 09733e7/c65db46）",
+      "baseline": "`c65db46`",
+      "entry": "2026-12-19-02/README.md",
+      "status": "已处理（部分接受边界）；报告与 RESULT 见目录内；后续复评见 2026-12-19-03",
+      "legacy": true,
+      "closed": true
+    },
+    {
+      "id": "2026-12-19-03",
+      "date": "2026-12-19",
+      "topic": "第十轮复评：CR-198～209（基线 7efeda2；runtime race 大文件、CR-207、回归测试等）",
+      "baseline": "`c378197`（最终验收基线）",
+      "entry": "2026-12-19-03/README.md",
+      "status": "**验收通过（CR 闭合，`v2.3.0-beta`）**：两次验收，最终见 [02-acceptance-2.md](2026-12-19-03/02-acceptance-2.md)",
+      "legacy": true,
+      "closed": true
+    },
+    {
+      "id": "2026-12-20",
+      "date": "2026-12-20",
+      "topic": "第十一轮 / v2.4.0 第一轮：多 workflow / runs 命名空间 / `truss-plugins/` 改名 / page 流与 site-workflow / M11 Python 收尾（`v2.4.0-beta.1`）",
+      "baseline": "`154599e`（评审开始时工作区干净）",
+      "entry": "2026-12-20/README.md",
+      "status": "**验收通过**：CR-210～219 复验通过，见 [01-acceptance-1.md](2026-12-20-02/01-acceptance-1.md)",
+      "legacy": true,
+      "closed": true
+    },
+    {
+      "id": "2026-12-20-02",
+      "date": "2026-12-20",
+      "topic": "第十二轮：v2.4.0 第二轮独立复验与增量评审（CR-220～229）",
+      "baseline": "`52dc3e0`",
+      "entry": "2026-12-20-02/README.md",
+      "status": "**验收通过（CR-220～229 闭合，v2.4.0-beta）**，见 [01-acceptance-1.md](2026-12-20-02/01-acceptance-1.md)",
+      "legacy": true,
+      "closed": true
+    }
+  ],
+  "findings": [
+    {
+      "id": "CR-001",
+      "round": "2026-12-11",
+      "severity": "P0",
+      "title": "budget: 0 表示不限预算，但 Plan.Feasible() 判成“预算为零”，修复成功后返回 feasible:false",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-002",
+      "round": "2026-12-11",
+      "severity": "P0",
+      "title": "Exec 第一次 Start 失败后重试，第二次 Wait 会 close 已关闭的 exited channel，直接 panic",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-003",
+      "round": "2026-12-11",
+      "severity": "P0",
+      "title": "重复 manifest → 200 + 空 violations；manifests:[null] → panic → 500",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-004",
+      "round": "2026-12-11",
+      "severity": null,
+      "title": "文档说 M-008/M-009/M-010/M-011/M-012/M-015 可修复；repair 实际只生成图规则/observed 候选",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分",
+      "verification": ""
+    },
+    {
+      "id": "CR-005",
+      "round": "2026-12-11",
+      "severity": null,
+      "title": "hard/soft 与 onFailure 两个事实来源；Gate 全部按 error，onFailure 只有校验、没有读取",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-006",
+      "round": "2026-12-11",
+      "severity": null,
+      "title": "/v1/check 有 unverified，/v1/repair 没有；external 插件修复结果看起来像“全查过了”",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-007",
+      "round": "2026-12-11",
+      "severity": null,
+      "title": "Health 的 healthTimeout 不是真正的请求超时",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-008",
+      "round": "2026-12-11",
+      "severity": null,
+      "title": "响应体和 stdout 没有上限",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-009",
+      "round": "2026-12-11",
+      "severity": "P0",
+      "title": "版本规范化在 graph 和 repair 之间不一致",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-010",
+      "round": "2026-12-11",
+      "severity": null,
+      "title": "HTTP 层没有请求超时，修复路径有 CPU 放大面",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-011",
+      "round": "2026-12-11",
+      "severity": null,
+      "title": "external 插件的信任边界没有闭合",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分",
+      "verification": ""
+    },
+    {
+      "id": "CR-012",
+      "round": "2026-12-11",
+      "severity": null,
+      "title": "observed 是自述的，Gate 却当作可信证据；G-004/5/6 可被空 observed 绕过",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "deferred",
+      "fixed": false,
+      "statusText": "押后 v2",
+      "verification": ""
+    },
+    {
+      "id": "CR-013",
+      "round": "2026-12-11",
+      "severity": null,
+      "title": "批量诊断缺少清单归属",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分",
+      "verification": ""
+    },
+    {
+      "id": "CR-014",
+      "round": "2026-12-11",
+      "severity": null,
+      "title": "修复计划契约有空洞",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修",
+      "verification": ""
+    },
+    {
+      "id": "CR-015",
+      "round": "2026-12-11",
+      "severity": null,
+      "title": "health.type / tool 被忽略",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-016",
+      "round": "2026-12-11",
+      "severity": null,
+      "title": "M-007 的“合法 JSON Schema”名不副实",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修",
+      "verification": ""
+    },
+    {
+      "id": "CR-017",
+      "round": "2026-12-11",
+      "severity": null,
+      "title": "文档和实现的漂移",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分",
+      "verification": ""
+    },
+    {
+      "id": "CR-018",
+      "round": "2026-12-11",
+      "severity": null,
+      "title": "实验统计口径有一个潜在错误",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修",
+      "verification": ""
+    },
+    {
+      "id": "CR-019",
+      "round": "2026-12-11",
+      "severity": null,
+      "title": "测试缺口与覆盖率",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分",
+      "verification": ""
+    },
+    {
+      "id": "CR-020",
+      "round": "2026-12-11",
+      "severity": null,
+      "title": "仓库卫生：脚本、环境、CI",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-021",
+      "round": "2026-12-11",
+      "severity": "P0",
+      "title": "默认监听从 127.0.0.1 改成 0.0.0.0，注释仍写只绑本机；API 无鉴权",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-022",
+      "round": "2026-12-11",
+      "severity": null,
+      "title": "/v1/plugins 是空占位，API 表面大于实现",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-023",
+      "round": "2026-12-11",
+      "severity": null,
+      "title": "manifest.Parse 在生产路径没有调用，HTTP 解码也不拒绝尾随内容",
+      "evidence": [
+        "bugs/2026-12-11.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分",
+      "verification": ""
+    },
+    {
+      "id": "CR-024",
+      "round": "2026-12-13",
+      "severity": "P0",
+      "title": "truss build 把 observed.source 标成 build，却没有写入 pluginRefs / capabilitiesUsed / imports",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分",
+      "verification": ""
+    },
+    {
+      "id": "CR-025",
+      "round": "2026-12-13",
+      "severity": "P0",
+      "title": "publisher 可以把数据目录带出注册表根目录：M-013 允许 ..//，DataDirFor 直接 filepath.Join（，已用探针确认）。",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-026",
+      "round": "2026-12-13",
+      "severity": "P0",
+      "title": "安装/卸载 HTTP 端点没有鉴权，且不校验 Content-Type/Origin；本机浏览器页面可以跨站 POST 一个 zip（）。",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-027",
+      "round": "2026-12-13",
+      "severity": "P1",
+      "title": "能力请求的 plugin 是自述字段，所有插件共用一个 token，可互相冒充",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-028",
+      "round": "2026-12-13",
+      "severity": "P1",
+      "title": "安装被 Gate 拒绝时返回 500，且只返回拼接字符串，丢掉结构化诊断（，已用探针确认）。",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-029",
+      "round": "2026-12-13",
+      "severity": "P1",
+      "title": "调度器 Stop 与进行中的 Start 存在竞态：Stop 返回后，Start 仍可能把插件置为 running（，已用探针确认）。",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-030",
+      "round": "2026-12-13",
+      "severity": "P1",
+      "title": "stage penalty 没有进入前瞻与最优解对照：release 插件的删边在前瞻路径里仍按 5 计，预算和论文口径都会错（，已用探针确认）。",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-031",
+      "round": "2026-12-13",
+      "severity": "P1",
+      "title": "插件 HTTP /call 无鉴权，本机任意进程可调用插件工具",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-032",
+      "round": "2026-12-13",
+      "severity": "P2",
+      "title": "exec 产物在 Unix 上不可执行；entryPath 用 basename，Start 用原始 command",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-033",
+      "round": "2026-12-13",
+      "severity": "P2",
+      "title": "handler panic 被内层 recover 吃掉，外层 withLogging 的 Crash 永远看不到",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-034",
+      "round": "2026-12-13",
+      "severity": "P1",
+      "title": "capability 无大小上限；resolve 没做 symlink 检查；HTTP body 无上限",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-035",
+      "round": "2026-12-13",
+      "severity": "P2",
+      "title": "README 规则数量、M-019 表格/可修复性、wasm 可用性、verified 语义",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-036",
+      "round": "2026-12-13",
+      "severity": "P2",
+      "title": "多包安装失败不回滚；升级不停止运行中的旧版本；索引路径未校验",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-037",
+      "round": "2026-12-13",
+      "severity": "P2",
+      "title": "main 注释/ROADMAP 说 AppData，app 默认 ./.truss",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-038",
+      "round": "2026-12-13",
+      "severity": "P2",
+      "title": "app/capability 按插件名建 map；同名不同 publisher 会撞车",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-039",
+      "round": "2026-12-13",
+      "severity": "P2",
+      "title": "build/toolchain 覆盖低；已有工具链不校验；env 透传",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-040",
+      "round": "2026-12-13",
+      "severity": "P2",
+      "title": "build 29%、httpapi 62.4%、registry 57.9%、sdk 27.8%、app 0%",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分",
+      "verification": ""
+    },
+    {
+      "id": "CR-041",
+      "round": "2026-12-13-02",
+      "severity": "P0",
+      "title": "安装/卸载端点事实上不可用（）：",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-042",
+      "round": "2026-12-13-02",
+      "severity": "P1",
+      "title": "checkReal 被 Windows junction 绕过；Stat/List 不检查；Write 先建目录、叶节点不检查",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-043",
+      "round": "2026-12-13-02",
+      "severity": "P1",
+      "title": "nil vs [] 的语义过不了 JSON（）：",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-044",
+      "round": "2026-12-13-02",
+      "severity": "P1",
+      "title": "能力端点请求体仍然无上限（）：",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-045",
+      "round": "2026-12-13-02",
+      "severity": "P2",
+      "title": "RejectedError.Error() 取 Violations[0]，可能是 warning；HTTP error 字段误导",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-046",
+      "round": "2026-12-13-02",
+      "severity": "P2",
+      "title": "三处鉴权 fail-open 默认（install token 为空放行、capability 无映射退回 body、exec 无 token 静默）",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-047",
+      "round": "2026-12-13-02",
+      "severity": "P2",
+      "title": "调度器 Stop 与进行中的 Start 仍有 check-then-act 窗口（CR-029 收窄未闭合）",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-048",
+      "round": "2026-12-13-02",
+      "severity": "P2",
+      "title": "三个观测字段只对 PluginRefs 做了 nil 判定，CapabilitiesUsed 缺失时不标 unverified",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-049",
+      "round": "2026-12-13-02",
+      "severity": "P2",
+      "title": "装一个合法的 wasm 插件后，框架下次启动直接退出",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-050",
+      "round": "2026-12-13-02",
+      "severity": "P3",
+      "title": "注释/文档漂移、SDK 超时缺口、鉴权实现细节与测试缺口",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分",
+      "verification": ""
+    },
+    {
+      "id": "CR-051",
+      "round": "2026-12-13-03",
+      "severity": "P1",
+      "title": "安装/升级不激活、卸载不撤销 token（）；",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-052",
+      "round": "2026-12-13-03",
+      "severity": "P2",
+      "title": "admin.token 的 mode 可能沿用旧文件权限；无文档说明如何取得",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-053",
+      "round": "2026-12-13-03",
+      "severity": "P2",
+      "title": "TRUSS_INSECURE=1 从宿主环境透传给 SDK 插件，关闭 /call 鉴权",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-054",
+      "round": "2026-12-13-03",
+      "severity": "P2",
+      "title": "版本/规则数量/文档头仍未同步（）；",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-055",
+      "round": "2026-12-13-03",
+      "severity": "P2",
+      "title": ".. 前缀文件名误拒、Write 叶节点 symlink（）；",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-056",
+      "round": "2026-12-13-03",
+      "severity": "P2",
+      "title": "调度器 Stop 残留窗口（）；",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-057",
+      "round": "2026-12-13-03",
+      "severity": "P2",
+      "title": "内层 recoverMiddleware 先吃掉 panic，外层 withLogging 的 Crash 看不到",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-058",
+      "round": "2026-12-13-03",
+      "severity": "P2",
+      "title": "批量安装失败不回滚；升级不停止旧实例；exec 产物 0644；entryPath 与 Start 口径不一致",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分",
+      "verification": ""
+    },
+    {
+      "id": "CR-059",
+      "round": "2026-12-13-03",
+      "severity": "P2",
+      "title": "loadInstalled / Policy / token 映射按插件名，同名不同 publisher 覆盖",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-060",
+      "round": "2026-12-13-03",
+      "severity": "P2",
+      "title": "build 标 source=build 但不写 refs/caps；docs/manifest §7.3 仍写成 build 的一部分",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分",
+      "verification": ""
+    },
+    {
+      "id": "CR-061",
+      "round": "2026-12-13-03",
+      "severity": "P3",
+      "title": "SDK server 只有 ReadHeaderTimeout；httpapi/capability.go 注释仍写旧实现",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（注释漂移在 2026-12-18 CR-106 再次修正）",
+      "verification": ""
+    },
+    {
+      "id": "CR-062",
+      "round": "2026-12-13-03",
+      "severity": "P3",
+      "title": "NewPlan 仍不计算 stage penalty；pickLookahead 的 second 候选未应用 forbidden",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "deferred",
+      "fixed": false,
+      "statusText": "押后 v2",
+      "verification": ""
+    },
+    {
+      "id": "CR-063",
+      "round": "2026-12-13-04",
+      "severity": "P1",
+      "title": "runtime.command 未限制路径形态：安装哈希与执行对象脱钩",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-064",
+      "round": "2026-12-13-04",
+      "severity": "P2",
+      "title": "安装时 gate.Check 的 error 抢在 RejectedError 前返回，得到 500 而非 400 + violations",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-065",
+      "round": "2026-12-13-04",
+      "severity": "P2",
+      "title": "工具链 Ensure 命中已有压缩包后直接解压，不校验内置哈希",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-066",
+      "round": "2026-12-13-04",
+      "severity": "P2",
+      "title": "全新目录下首次下载必失败（os.Create 早于 MkdirAll）",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-067",
+      "round": "2026-12-13-04",
+      "severity": "P2",
+      "title": "truss build 把 observed.source 写成 build，但 pluginRefs/capabilitiesUsed/imports 全为 null：没有任何 AST 扫描",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分",
+      "verification": ""
+    },
+    {
+      "id": "CR-068",
+      "round": "2026-12-13-04",
+      "severity": "P2",
+      "title": "truss build 的 pluginMeta 缺 requiresTruss/id/metadata，且用宽松 json.Unmarshal，拼错的键被静默吞掉",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-069",
+      "round": "2026-12-13-04",
+      "severity": "P2",
+      "title": "repair 的“不可修复”口径：硬上限 400 次迭代，超过就静默停下并报 feasible:false，而接口允许 512 份清单；Optimal 因 maxOps 深度",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "deferred",
+      "fixed": false,
+      "statusText": "押后 v2",
+      "verification": ""
+    },
+    {
+      "id": "CR-070",
+      "round": "2026-12-13-04",
+      "severity": "P3",
+      "title": "repair 的“不可修复”口径：硬上限 400 次迭代，超过就静默停下并报 feasible:false，而接口允许 512 份清单；Optimal 因 maxOps 深度",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "deferred",
+      "fixed": false,
+      "statusText": "押后 v2",
+      "verification": ""
+    },
+    {
+      "id": "CR-071",
+      "round": "2026-12-13-04",
+      "severity": "P2",
+      "title": "安装/卸载后的重建：错误被吞（HTTP 仍 200）、先停旧栈无回滚、无 reload 互斥、无运行状态出口",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-072",
+      "round": "2026-12-13-04",
+      "severity": "P2",
+      "title": "exec 产物以 0644 落盘（Linux/macOS 无法启动）；升级时旧进程仍在跑却先删目录，RemoveAll 错误被丢弃",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-073",
+      "round": "2026-12-13-04",
+      "severity": "P2",
+      "title": "内层 recoverMiddleware 先吃掉 panic，外层 withLogging 的 Crash 永远看不到，crash-*.json 从不落盘",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-074",
+      "round": "2026-12-13-04",
+      "severity": "P2",
+      "title": "loadInstalled/Policy/token 映射都按插件名索引：同名不同 publisher 的两个插件共用产物目录与数据目录，其中一个运行的是另一个的二进制",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-075",
+      "round": "2026-12-13-04",
+      "severity": "P2",
+      "title": "admin.token 只出现在日志里，README/docs/-h 都没有「路径 + 用法」说明；M9 演示脚本无法按文档取得令牌",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-076",
+      "round": "2026-12-13-04",
+      "severity": "P2",
+      "title": "filteredEnv 用精确键名过滤，Windows 下小写 truss_insecure 仍被继承，SDK 读到后关闭 /call 鉴权",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-077",
+      "round": "2026-12-13-04",
+      "severity": "P3",
+      "title": "默认数据目录三处口径不一致：app.go 注释/-data help/ROADMAP 都写 %AppData%\\truss，实现是 ./.truss",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-078",
+      "round": "2026-12-13-04",
+      "severity": "P3",
+      "title": "truss build 不带参数时输出名被削成 -exec.zip / -manifest.json（Base(\".\") + Ext(\".\")）",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-079",
+      "round": "2026-12-13-04",
+      "severity": "P3",
+      "title": "NewPlan 不算 stage penalty 且覆写 op.Cost；pickLookahead 的第二候选不过滤 forbidden；Op.Fixes 仍恒为空",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "deferred",
+      "fixed": false,
+      "statusText": "押后 v2",
+      "verification": ""
+    },
+    {
+      "id": "CR-080",
+      "round": "2026-12-13-04",
+      "severity": "P3",
+      "title": "ROADMAP 写 release 8.12 MB（实测 8,568,832 B）；docs/review-status.md 头部标 beta.4「最后核对 2026-12-13」但基线是旧 commit/177 用例",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-081",
+      "round": "2026-12-13-04",
+      "severity": "P3",
+      "title": "文档语义漂移：多版本共存、Bus 鉴权、代价模型无 stage penalty、手工 observed 写 build、缓存“运行时会收紧”、codename 按字节",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-082",
+      "round": "2026-12-13-04",
+      "severity": "P3",
+      "title": "/v1/repair 对结构错误返回 400 纯文本（check 是 200 + 结构化）；CostModel 部分字段为 0/负数时预算与总价失真",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "deferred",
+      "fixed": false,
+      "statusText": "押后 v2",
+      "verification": ""
+    },
+    {
+      "id": "CR-083",
+      "round": "2026-12-13-04",
+      "severity": "P3",
+      "title": "build 的 zip 条目不设 mode（0666），可执行位在包内不存在；builtAt=now + 未加 -buildvcs=false 使构建不可复现",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-084",
+      "round": "2026-12-13-04",
+      "severity": "P3",
+      "title": "manifest.Parse 的尾随检查用 dec.More()，{...}]、根 null、重复键都能过；HTTP check/repair 自建 Decoder 没有尾随检查",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-085",
+      "round": "2026-12-13-04",
+      "severity": "P3",
+      "title": "重复清单命中 M-016 后副本不再跑 Validate；同一依赖重复声明产出两条相同的 G-002/G-006",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "wontfix",
+      "fixed": false,
+      "statusText": "不改（v2）",
+      "verification": ""
+    },
+    {
+      "id": "CR-086",
+      "round": "2026-12-13-04",
+      "severity": "P3",
+      "title": "/v1/capability 请求体上限 64 MiB（fs 单次上限只有 16 MiB），且所有错误（含路径非法、IO 失败）一律 403",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-087",
+      "round": "2026-12-13-04",
+      "severity": "P3",
+      "title": "日志轮转失败后句柄已关闭且不再重开；Crash 文件名同秒互相覆盖",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-088",
+      "round": "2026-12-13-04",
+      "severity": "P3",
+      "title": "publisher 注释承诺「比较时统一转小写」，实现全程按原样使用：Windows 上大小写变体会落到同一数据目录，升级匹配却按大小写失败",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-089",
+      "round": "2026-12-13-04",
+      "severity": "P3",
+      "title": "build 的 wasm 分支是死代码；CLI 用 context.Background()，Ctrl+C 中断不了下载；错误前缀重复（truss build: build: ...）",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-090",
+      "round": "2026-12-13-04",
+      "severity": "P2",
+      "title": "被拒绝的安装会先停掉全部运行中的插件（stopAll 位置错误）",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-091",
+      "round": "2026-12-13-04",
+      "severity": "P2",
+      "title": "RESULT 虚报：CR-088 记为已修但代码未实现",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "recorded",
+      "fixed": false,
+      "statusText": "记录",
+      "verification": ""
+    },
+    {
+      "id": "CR-092",
+      "round": "2026-12-13-04",
+      "severity": "P3",
+      "title": "状态端点空值返回 null、ID 语义（name@version vs 安装 ID）不清晰",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-093",
+      "round": "2026-12-13-04",
+      "severity": "P3",
+      "title": "recoverMiddleware 死代码（已不再被调用）",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-094",
+      "round": "2026-12-13-04",
+      "severity": "P3",
+      "title": "start 不在 reloadMu 内（启动路径与重建的并发窗口）",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修",
+      "verification": ""
+    },
+    {
+      "id": "CR-095",
+      "round": "2026-12-13-04",
+      "severity": "P3",
+      "title": "M-005 规格未同步（runtime.command 限定纯文件名）",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-096",
+      "round": "2026-12-13-04",
+      "severity": "P3",
+      "title": "台账自身：状态口径未执行、描述与状态错标",
+      "evidence": [
+        "bugs/2026-12-13.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": ""
+    },
+    {
+      "id": "CR-097",
+      "round": "2026-12-18",
+      "severity": "P1",
+      "title": "SDK 逻辑根能力名与宿主 exec 不一致",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修。",
+      "verification": ""
+    },
+    {
+      "id": "CR-098",
+      "round": "2026-12-18",
+      "severity": "P2",
+      "title": "ReapIdle 会停掉正在执行工具调用的插件",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修。",
+      "verification": ""
+    },
+    {
+      "id": "CR-099",
+      "round": "2026-12-18",
+      "severity": "P2",
+      "title": "无 publisher 插件在 runProject 中永远解析不到",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修。",
+      "verification": ""
+    },
+    {
+      "id": "CR-100",
+      "round": "2026-12-18",
+      "severity": "P2",
+      "title": "/v1/project/run 同步等待但 HTTP WriteTimeout 仅 60 秒",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（未改异步 runId 形态）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-101",
+      "round": "2026-12-18",
+      "severity": "P3",
+      "title": "运行中 stack.load 丢 run:/project: 根",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修。",
+      "verification": ""
+    },
+    {
+      "id": "CR-102",
+      "round": "2026-12-18",
+      "severity": "P3",
+      "title": "retry / slots / workspace 槽位只校验不消费",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分（文档已澄清，行为留 M25）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-103",
+      "round": "2026-12-18",
+      "severity": "P3",
+      "title": "permissions: [] 无法表达全拒绝 & 项目 permissions 无逐元素校验",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修。",
+      "verification": ""
+    },
+    {
+      "id": "CR-104",
+      "round": "2026-12-18",
+      "severity": "P3",
+      "title": "MCP status 会建 .plugin；单条消息无上限",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（超大消息的专项测试未补）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-105",
+      "round": "2026-12-18",
+      "severity": "P3",
+      "title": "build.go 文件头 `v1.0.9-rc` 无序号；repocheck 正则放过",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修。",
+      "verification": ""
+    },
+    {
+      "id": "CR-106",
+      "round": "2026-12-18",
+      "severity": "P3",
+      "title": "capability 注释漂移 & Token 注释缺失",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修。",
+      "verification": ""
+    },
+    {
+      "id": "CR-107",
+      "round": "2026-12-18",
+      "severity": "P3",
+      "title": "docs/twc-schemas.md §6 过期",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修。",
+      "verification": ""
+    },
+    {
+      "id": "CR-108",
+      "round": "2026-12-18",
+      "severity": "P3",
+      "title": "测试缺口",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分。",
+      "verification": ""
+    },
+    {
+      "id": "CR-109",
+      "round": "2026-12-18",
+      "severity": "P3",
+      "title": "project_run 忽略 JSON 解码错误；/v1/build 无请求体上限",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（build 超限测试未补）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-110",
+      "round": "2026-12-18",
+      "severity": "P3",
+      "title": "Open 持 openMu 跨 Start/Health，Startup 钩子 sdk.Call 自阻塞",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分（文档提醒，留后续）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-119",
+      "round": "2026-12-18-02",
+      "severity": "P1",
+      "title": "wasm 工具内 Publish 到自己订阅的 topic 会永久死锁",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（第七轮修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-120",
+      "round": "2026-12-18-02",
+      "severity": "P1",
+      "title": "wasm 超时只标记失败、不能终止正在执行的模块",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（第七轮修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-121",
+      "round": "2026-12-18-02",
+      "severity": "P1",
+      "title": "wasm 的 stdin 写入无超时且写在 timer 之前",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（第七轮修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-122",
+      "round": "2026-12-18-02",
+      "severity": "P2",
+      "title": "wasm 桥接的 plugin.call / bus.* 无审计",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "deferred",
+      "fixed": false,
+      "statusText": "未修（接受，归后续）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-123",
+      "round": "2026-12-18-02",
+      "severity": "P2",
+      "title": "CallDependency 不限 tool：可用保留工具 `__truss_event` 绕过 bus.publish",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（第七轮修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-124",
+      "round": "2026-12-18-02",
+      "severity": "P2",
+      "title": "bus.Retain 按短名保留订阅：升级后不再声明 bus.subscribe 仍会收到投递",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（第七轮修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-125",
+      "round": "2026-12-18-02",
+      "severity": "P2",
+      "title": "wasm plugin.call 的 depth 取自插件可伪造的 args[\"depth\"]；事件处理不设 depth",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（第七轮修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-126",
+      "round": "2026-12-18-02",
+      "severity": "P2",
+      "title": "wasm stdout 读行与 stderr 缓冲无上限",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分（内存/stderr 已限，stdout 行未限）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-127",
+      "round": "2026-12-18-02",
+      "severity": "P2",
+      "title": "Python venv 准备是 eager 的（stack.load 的 factory，context.Background，最长 10 分钟）",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "deferred",
+      "fixed": false,
+      "statusText": "未修（接受，归后续）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-128",
+      "round": "2026-12-18-02",
+      "severity": "P2",
+      "title": "pythonEnvWithTemp 透传 os.Environ（含 TRUSS_INSECURE/TRUSS_HOST_TOKEN）给 pip/venv/uv",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（第七轮修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-129",
+      "round": "2026-12-18-02",
+      "severity": "P2",
+      "title": "Python 解释器解析：TRUSS_PYTHON 相对命令被拼进插件目录；不试 py -3；PATH 每名只取首个",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分（裸命令名已修）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-130",
+      "round": "2026-12-18-02",
+      "severity": "P2",
+      "title": "venv 原子切换的崩溃窗口/回滚错误忽略/在旧调度器 Stop 之前切换",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分（原子替换有，崩溃窗口未修）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-131",
+      "round": "2026-12-18-02",
+      "severity": "P2",
+      "title": "fix builtin 跟随硬链/符号链接改项目外文件；init -force 同样",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分（symlink 已跳过，硬链未修）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-132",
+      "round": "2026-12-18-02",
+      "severity": "P2",
+      "title": "非 ASCII 项目名：init 写完文件后 P-002 校验失败、残留半成品",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（第七轮修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-133",
+      "round": "2026-12-18-02",
+      "severity": "P2",
+      "title": "dist zip 不含 LICENSES/（wazero/x-sys 许可正文），THIRD_PARTY_NOTICES 引用它",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（第七轮修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-134",
+      "round": "2026-12-18-02",
+      "severity": "P3",
+      "title": "dependencies 原样写 requirements.txt：可注入 pip 选项（--no-index 等）",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（第七轮修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-135",
+      "round": "2026-12-18-02",
+      "severity": "P3",
+      "title": "外部模板根 Join(root,spec) 无校验（../outside 可加载）；-list 不去重",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分（路径穿越已拒，未去重）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-136",
+      "round": "2026-12-18-02",
+      "severity": "P3",
+      "title": "gofmt -l 用 Output() 丢 stderr：语法错只报 exit status 2",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（第七轮修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-137",
+      "round": "2026-12-18-02",
+      "severity": "P3",
+      "title": "过期文档/文件头合集",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分。",
+      "verification": ""
+    },
+    {
+      "id": "CR-138",
+      "round": "2026-12-18-02",
+      "severity": "P3",
+      "title": "6 个 .pyc 被 git 跟踪；.gitignore 无 __pycache__/*.pyc",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（第七轮修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-139",
+      "round": "2026-12-18-02",
+      "severity": "P3",
+      "title": "busPublish 任何错误都回 403 记 denied；部分投递仍继续",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "deferred",
+      "fixed": false,
+      "statusText": "未修（接受，归后续）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-140",
+      "round": "2026-12-18-02",
+      "severity": "P3",
+      "title": "twc_apply 的 os.WriteFile 跟随 symlink/junction；dir 不限启动项目",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "deferred",
+      "fixed": false,
+      "statusText": "未修（接受，归后续）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-141",
+      "round": "2026-12-18-02",
+      "severity": "P3",
+      "title": "测试缺口：cmd/truss 无测试；fix 测试任何错误都 Skip；模板 E2E 断言恒假",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "deferred",
+      "fixed": false,
+      "statusText": "未修（接受，归后续）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-142",
+      "round": "2026-12-18-02",
+      "severity": "P3",
+      "title": "buildPython 不自动注入 sdk/python/truss_sdk.py",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "deferred",
+      "fixed": false,
+      "statusText": "未修（接受，归后续）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-143",
+      "round": "2026-12-18-02",
+      "severity": "P2",
+      "title": "Wasm.Call 的 TryLock 把正常并发调用也当「重入」立即拒绝（第七轮验收新增）",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（beta.3：callSem 排队 + ctx 重入标记）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-144",
+      "round": "2026-12-18-02",
+      "severity": "P3",
+      "title": "本轮修复没有任何回归测试（第七轮验收新增）",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（beta.3：wasm 并发/重入/超时测试 + TestWritePipeTimeout）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-145",
+      "round": "2026-12-18-02",
+      "severity": "P3",
+      "title": "台账没有随 RESULT 更新（第七轮验收新增）",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（beta.3：台账已回填）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-146",
+      "round": "2026-12-18-02",
+      "severity": "P3",
+      "title": "CR-121 残余：replyCapability 写超时后不 setFailed/shutdown（第七轮验收新增）",
+      "evidence": [
+        "bugs/2026-12-18.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（beta.3：replyCapability 失败 setFailed+shutdown）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-147",
+      "round": "2026-12-19-01",
+      "severity": "P0",
+      "title": "round finish 的 fencing / round id 可被 0 与空串绕过",
+      "evidence": [
+        "bugs/2026-12-19.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-148",
+      "round": "2026-12-19-01",
+      "severity": "P0",
+      "title": "round state 无文件锁/CAS，并发 Start 都成功",
+      "evidence": [
+        "bugs/2026-12-19.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-149",
+      "round": "2026-12-19-01",
+      "severity": "P1",
+      "title": "dev-workflow 工具失败返回 ok:false，workflow/CI 自检仍报 ok",
+      "evidence": [
+        "bugs/2026-12-19.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-150",
+      "round": "2026-12-19-01",
+      "severity": "P1",
+      "title": "truss twc context 未接入 CLI dispatch",
+      "evidence": [
+        "bugs/2026-12-19.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-151",
+      "round": "2026-12-19-01",
+      "severity": "P2",
+      "title": "MCP round_finish schema 未声明 fencing/handoff",
+      "evidence": [
+        "bugs/2026-12-19.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-152",
+      "round": "2026-12-19-01",
+      "severity": "P2",
+      "title": "ContextPack 忽略损坏 state",
+      "evidence": [
+        "bugs/2026-12-19.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-153",
+      "round": "2026-12-19-01",
+      "severity": "P2",
+      "title": "repo_workflow_selfcheck 固定复用 data 目录，复跑 HTTP 400",
+      "evidence": [
+        "bugs/2026-12-19.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-154",
+      "round": "2026-12-19-01",
+      "severity": "P2",
+      "title": "demo token 移除后安全文档仍称服务端注入",
+      "evidence": [
+        "bugs/2026-12-19.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-155",
+      "round": "2026-12-19-01",
+      "severity": "P3",
+      "title": "M30/MCP 文档与文件头仍写未开始/后置/只读",
+      "evidence": [
+        "bugs/2026-12-19.md"
+      ],
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分（主要文档已修，见 RESULT.md）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-156",
+      "round": "2026-12-19-01",
+      "severity": "P3",
+      "title": "newID 忽略 crypto/rand.Read 错误",
+      "evidence": [
+        "bugs/2026-12-19.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-157",
+      "round": "2026-12-19-01",
+      "severity": "P1",
+      "title": "O_EXCL rounds.lock 无 stale-lock 恢复，崩溃后永久阻塞 round 协议",
+      "evidence": [
+        "bugs/2026-12-19.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-158",
+      "round": "2026-12-19-01",
+      "severity": "P3",
+      "title": "bugs 台账未随 RESULT 回填",
+      "evidence": [
+        "bugs/2026-12-19.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-159",
+      "round": "2026-12-19-01",
+      "severity": "P3",
+      "title": "导出的 round.Finish 永远失败，注释仍是旧契约",
+      "evidence": [
+        "bugs/2026-12-19.md"
+      ],
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "verification": ""
+    },
+    {
+      "id": "CR-160",
+      "round": "2026-12-19-02",
+      "verification": "token/ctl map 在 load 时一次生成，factory 只读，重开不并发写",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "token/ctl map 被 factory 在 Open 重建时无锁写（并发读写）",
+      "severityLabel": "高",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-161",
+      "round": "2026-12-19-02",
+      "verification": "Scheduler.Stop 持 openMu，与 Open 串行",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "Scheduler Open 与 Stop 不互斥",
+      "severityLabel": "高",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-162",
+      "round": "2026-12-19-02",
+      "verification": "load 先原子换 scheduler/host/tokens 再停旧栈；一次安装仍全机重开（设计尾项）",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "reload 先停旧栈再换指针",
+      "severityLabel": "中高",
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分"
+    },
+    {
+      "id": "CR-163",
+      "round": "2026-12-19-02",
+      "verification": "capability checkReal 与 WriteFile 非内核级原子（TOCTOU）；文档保留限制",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "capability checkReal→WriteFile TOCTOU",
+      "severityLabel": "中高",
+      "status": "accepted",
+      "fixed": false,
+      "statusText": "接受边界"
+    },
+    {
+      "id": "CR-164",
+      "round": "2026-12-19-02",
+      "verification": "/v1/check /v1/repair requireAdmin；repair budget=0 封顶 2000",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "/v1/check /v1/repair 无鉴权、无工作量预算",
+      "severityLabel": "中",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-165",
+      "round": "2026-12-19-02",
+      "verification": "app.go 不再声称 0600=用户 ACL 隔离",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "app.go 注释声称 0600=同用户 ACL",
+      "severityLabel": "中",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-166",
+      "round": "2026-12-19-02",
+      "verification": "app.go/localhost.go/router.go 过期注释清理",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "app.go/localhost.go/router.go 过期注释",
+      "severityLabel": "中",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-167",
+      "round": "2026-12-19-02",
+      "verification": "三段式文件头门禁仍只强制版本行；旧文件大量缺技术路线段，未批量补",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "三段式文件头只校验了版本行",
+      "severityLabel": "中",
+      "status": "accepted",
+      "fixed": false,
+      "statusText": "接受边界"
+    },
+    {
+      "id": "CR-168",
+      "round": "2026-12-19-02",
+      "verification": "空 .lock 清理",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "空 .lock 永不清锁",
+      "severityLabel": "中低",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-169",
+      "round": "2026-12-19-02",
+      "verification": "端口顺延最多 2 个（原 20）",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "端口顺延 20 个可能让客户端误连",
+      "severityLabel": "中低",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-170",
+      "round": "2026-12-19-02",
+      "verification": "capability HTTP 请求体 1MiB→24MiB",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "capability HTTP 1MiB 与内部 16MiB 上限矛盾",
+      "severityLabel": "中低",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-171",
+      "round": "2026-12-19-02",
+      "verification": "repair 前瞻 pair applyOp 失败返回错误，不留半套 ops",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "repair 成对操作只应用一半",
+      "severityLabel": "低",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-172",
+      "round": "2026-12-19-02",
+      "verification": "installOne 失败清理半装目录；升级旧目录完全回滚未做",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "安装目录逐文件写非原子",
+      "severityLabel": "低",
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分"
+    },
+    {
+      "id": "CR-173",
+      "round": "2026-12-19-02",
+      "verification": "删除 stack.start 死代码；令牌常量时间比较已在 CR-189",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "stack.start 死代码、令牌非常量时间比较",
+      "severityLabel": "低",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-174",
+      "round": "2026-12-19-02",
+      "verification": "CR 编号自指/引用密集（流程取舍）",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "CR 编号自指/引用密集（流程取舍）",
+      "severityLabel": "低",
+      "status": "accepted",
+      "fixed": false,
+      "statusText": "接受"
+    },
+    {
+      "id": "CR-175",
+      "round": "2026-12-19-02",
+      "verification": "normalizeAddr 拒绝 @/?/#/反斜杠，端口 1..65535，net.JoinHostPort",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "normalizeAddr @ 绕过回环检查把 /call 与令牌发往外部主机",
+      "severity": "P1",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-176",
+      "round": "2026-12-19-02",
+      "verification": "lazyPythonRuntime 状态机/单飞/可取消/不持锁 I/O",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "lazyPythonRuntime Start/Call 长期持锁，Stop 无法取消",
+      "severity": "P1",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-177",
+      "round": "2026-12-19-02",
+      "verification": "bus 投递深度上限 MaxPluginCallDepth=3，Python publish 带 depth header",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "bus.publish 无递归/环路防护",
+      "severity": "P1",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-178",
+      "round": "2026-12-19-02",
+      "verification": "pip 构建钩子/不可信依赖源风险写入 docs/sdk-capabilities.md；仍未做依赖白名单",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "python.dependencies pip 安装执行不可信 setup.py/VCS 代码",
+      "severity": "P1",
+      "status": "accepted",
+      "fixed": false,
+      "statusText": "接受边界（文档）"
+    },
+    {
+      "id": "CR-179",
+      "round": "2026-12-19-02",
+      "verification": "build pluginMeta Config 写入 Declared.Config",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "build plugin.json 缺 config 字段（M23）",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-180",
+      "round": "2026-12-19-02",
+      "verification": "AST scan 补 5 个能力；新增 sdk.Call 静态字面量 ScanPluginRefs→observed.pluginRefs；动态目标无法静态提取",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "AST 能力扫描只覆盖 fs.read/write；PluginRefs 未写",
+      "severity": "P2",
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分"
+    },
+    {
+      "id": "CR-181",
+      "round": "2026-12-19-02",
+      "verification": "loadInstalled 重算产物 SHA256 对比 Record.Hash，不匹配拒绝加载",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "安装记录 Hash 不在启动/打开时校验",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-182",
+      "round": "2026-12-19-02",
+      "verification": "GET /v1/* 只读接口 requireAdmin；healthz/demo 公开",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "只读 GET 端点全部免鉴权",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-183",
+      "round": "2026-12-19-02",
+      "verification": "cr/cr-fix builtin 明确是记录门禁，不是 LLM 质量审核",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "cr/cr-fix builtin 只检查非空文件，是空壳门禁",
+      "severity": "P2",
+      "status": "accepted",
+      "fixed": false,
+      "statusText": "接受边界（文档）"
+    },
+    {
+      "id": "CR-184",
+      "round": "2026-12-19-02",
+      "verification": "twc_apply 复用 capability.HasReparsePoint 拒绝 junction/重解析点",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "twc apply symlink 守卫不覆盖 Windows junction",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-185",
+      "round": "2026-12-19-02",
+      "verification": "工具链 probe 校验 HTTP 200 + Content-Length 1..512MiB",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "工具链下载信任 HEAD Content-Length（DoS）",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-186",
+      "round": "2026-12-19-02",
+      "verification": "workflow 节点无 timeoutSeconds 默认 10 分钟",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "workflow 节点无默认超时",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-187",
+      "round": "2026-12-19-02",
+      "verification": "README 安全模型注明 exec/Python 继承环境变量与 pip 构建钩子风险；未缩窄继承",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "exec 插件继承宿主全部环境变量",
+      "severity": "P2",
+      "status": "accepted",
+      "fixed": false,
+      "statusText": "接受边界（文档）"
+    },
+    {
+      "id": "CR-188",
+      "round": "2026-12-19-02",
+      "verification": "round.Renew + `truss twc round renew` 续租 1 小时",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "round lease 固定 1h 无续租",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-189",
+      "round": "2026-12-19-02",
+      "verification": "httpapi authorized / sdk serve 令牌比较 ConstantTimeCompare",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "令牌比较非常量时间",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-190",
+      "round": "2026-12-19-02",
+      "verification": "capability/plugin.call 仅 ErrDenied→403，其余→502+*.error",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "capability/plugin_call 所有错误都映射 403",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-191",
+      "round": "2026-12-19-02",
+      "verification": "plugin.call 深度仍采信客户端 header（依赖图无环兜底）；服务端 call-stack 尚未做",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "plugin.call 深度依赖客户端 header",
+      "severity": "P3",
+      "status": "accepted",
+      "fixed": false,
+      "statusText": "接受边界"
+    },
+    {
+      "id": "CR-192",
+      "round": "2026-12-19-02",
+      "verification": "runProject 项目插件未安装/版本不匹配立即明确报错",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "runProject 插件未安装时留空 ID、报错不明确",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-193",
+      "round": "2026-12-19-02",
+      "verification": "Install 新增记录/目录失败回滚；升级旧目录删除后无法恢复",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "registry 批量安装 I/O 失败不回收",
+      "severity": "P3",
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分"
+    },
+    {
+      "id": "CR-194",
+      "round": "2026-12-19-02",
+      "verification": "build src 改 `<data>/src/<publisher>/<name>` 防同名覆盖",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "handleBuild 粘贴源码只用插件名，不同 publisher 同名覆盖",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-195",
+      "round": "2026-12-19-02",
+      "verification": "README badge 修正；删除过期 review-status/release-notes；.debug/codereview 入库与历史文档仍保留",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "文档/仓库卫生（README 徽章旧版本、过期 review-status/release-notes 等）",
+      "severity": "P3",
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分"
+    },
+    {
+      "id": "CR-196",
+      "round": "2026-12-19-02",
+      "verification": "CI Linux 增加 -race（capability/bus/scheduler/app）；staticcheck/gosec/覆盖率未加",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "CI 缺 -race/staticcheck/gosec/覆盖率门槛",
+      "severity": "P3",
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分"
+    },
+    {
+      "id": "CR-197",
+      "round": "2026-12-19-02",
+      "verification": "MCP logs 只读尾部 256KiB（起始半行丢弃）",
+      "evidence": [
+        "2026-12-19-02/RESULT.md"
+      ],
+      "title": "mcp logs 工具一次性读完整 events.jsonl",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-198",
+      "round": "2026-12-19-03",
+      "verification": "python_lazy.go 保留 caller ctx deadline；Scheduler.Stop 拿 openMu 前 cancel 全部 startCancel；TestStopCancelsInFlightStartWithoutRelease 通过（2s 内取消并返回 ErrStopped）",
+      "evidence": [
+        "2026-12-19-03/02-acceptance-2.md"
+      ],
+      "title": "lazyPythonRuntime 用 WithoutCancel 去掉调用方 deadline → Open 10 分钟也不超时，且 Stop 先拿 openMu 互锁卡死",
+      "severity": "P1",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "通过"
+    },
+    {
+      "id": "CR-199",
+      "round": "2026-12-19-03",
+      "verification": "ResetUsage 清零读写保留句柄；runProject 全量、stack.open 单插件重置；TestResetUsageClearsReadWriteAndKeepsOpenHandles 通过。残留：plugin.call 自动 Open 路径与硬依赖不重置（P3 已记录，接受）",
+      "evidence": [
+        "2026-12-19-03/02-acceptance-2.md"
+      ],
+      "title": "capability 读写配额按 Host 生命周期只增不减、无重置/配置，长驻使用 64MiB 后永久 ErrQuota",
+      "severity": "P1",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "通过（有残留备注）"
+    },
+    {
+      "id": "CR-200",
+      "round": "2026-12-19-03",
+      "verification": "Go/Python SDK publish 带当前 depth、宿主投递 +1、自订阅闭包 WithoutCancel(childCtx) 保留深度；TestPublishCarriesCurrentCallDepth + TestBusDeliveryDepthAndLimit 通过；exec/wasm 深度语义已统一",
+      "evidence": [
+        "2026-12-19-03/02-acceptance-2.md"
+      ],
+      "title": "Go exec SDK callHost 不发 X-Truss-Call-Depth → bus 深度检查失效；自订阅延迟投递用 Background 重置 depth → 发布环无限",
+      "severity": "P1",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "通过"
+    },
+    {
+      "id": "CR-201",
+      "round": "2026-12-19-03",
+      "verification": "capabilityFns 增加 OpenFile → fs.read",
+      "evidence": [
+        "2026-12-19-03/02-acceptance-2.md"
+      ],
+      "title": "AST capabilityFns 缺 OpenFile → 新句柄读 API 漏扫 fs.read",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "通过"
+    },
+    {
+      "id": "CR-202",
+      "round": "2026-12-19-03",
+      "verification": "空 .lock 仅 mtime > 5s 清理；TestEmptyLockRecentIsNotRemoved 覆盖新锁拒删 + 旧锁可清",
+      "evidence": [
+        "2026-12-19-03/02-acceptance-2.md"
+      ],
+      "title": "空 .lock 清理 TOCTOU（A 刚建空文件，B 删除并抢锁 → 双实例）",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "通过"
+    },
+    {
+      "id": "CR-203",
+      "round": "2026-12-19-03",
+      "verification": "安装前整树备份 + oldRecords 恢复；TestInstallFailureRestoresUpgradedPlugin 验证升级失败回滚。备注：每次安装复制整树、崩溃残留 .install-backup-* 属性能/清理小项（P3）",
+      "evidence": [
+        "2026-12-19-03/02-acceptance-2.md"
+      ],
+      "title": "升级批量安装 rollback 丢旧版本目录/记录，事务不完整",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "通过"
+    },
+    {
+      "id": "CR-204",
+      "round": "2026-12-19-03",
+      "verification": "probe 失败回退 single；single LimitReader(max+1) 封顶 512 MiB",
+      "evidence": [
+        "2026-12-19-03/02-acceptance-2.md"
+      ],
+      "title": "工具链 single() 无大小上限；probe 要求 HEAD 200 会让 405 但 GET 可用的镜像失败",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "通过"
+    },
+    {
+      "id": "CR-205",
+      "round": "2026-12-19-03",
+      "verification": "能力端点 128 MiB body 覆盖 6× 转义；插件令牌可放大内存的残留风险记录在案，源码另有配额兜底",
+      "evidence": [
+        "2026-12-19-03/02-acceptance-2.md"
+      ],
+      "title": "capability HTTP 24MiB 与 16MiB 写入上限 JSON 转义最坏 6× 不匹配，合法写入可能报 400",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "通过（风险备注）"
+    },
+    {
+      "id": "CR-206",
+      "round": "2026-12-19-03",
+      "verification": "Record.FileHashes 覆盖 entry / manifest / 附加文件；TestLoadInstalledRejectsTamperedExtraFile 通过",
+      "evidence": [
+        "2026-12-19-03/02-acceptance-2.md"
+      ],
+      "title": "启动哈希只校验入口文件，Python 附加 .py 未校验；校验与读文件 TOCTOU",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "通过"
+    },
+    {
+      "id": "CR-207",
+      "round": "2026-12-19-03",
+      "verification": "前一字节判断已实现；TestLogsToolKeepsFirstLineAtExactTailBoundary 精确边界通过",
+      "evidence": [
+        "2026-12-19-03/02-acceptance-2.md"
+      ],
+      "title": "MCP logs 尾部读取 offset 恰在行首时会丢首行",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "通过"
+    },
+    {
+      "id": "CR-208",
+      "round": "2026-12-19-03",
+      "verification": "demo 文案与注释已更正；无 token 首次 403 属设计取舍，接受",
+      "evidence": [
+        "2026-12-19-03/02-acceptance-2.md"
+      ],
+      "title": "Demo 页文案仍写只有安装/卸载需要 token，读接口 403 体验过期",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "通过（部分）"
+    },
+    {
+      "id": "CR-209",
+      "round": "2026-12-19-03",
+      "verification": "-race 已扩至 runtime/httpapi/twc 并实测全通过；staticcheck/gosec/覆盖率未加（已声明边界）",
+      "evidence": [
+        "2026-12-19-03/02-acceptance-2.md"
+      ],
+      "title": "CI -race 只覆盖 4 个包（runtime/httpapi/twc 未加）；staticcheck/gosec/覆盖率未加",
+      "severity": "P3",
+      "status": "partial",
+      "fixed": false,
+      "statusText": "部分（接受）"
+    },
+    {
+      "id": "CR-210",
+      "round": "2026-12-20",
+      "severity": "P2",
+      "title": "演示页「运行工作流」不带 workflow → 多 workflow 项目（含本仓库）报\"存在多个 workflow\"",
+      "evidence": [
+        "2026-12-20/RESULT.md",
+        "2026-12-20-02/README.md"
+      ],
+      "verification": "演示页新增 `runWorkflow` 输入（默认 `default`）；`runProjectFlow` 将 `workflow` 一并 POST `/v1/project/run`；有 test 断言页面 JS/输入存在。",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-211",
+      "round": "2026-12-20",
+      "severity": "P2",
+      "title": "site-workflow `find_root()` 靠 cwd/安装路径找项目根；`-data` 在仓库外时 page 流 site-build 失败",
+      "evidence": [
+        "2026-12-20/RESULT.md",
+        "2026-12-20-02/README.md"
+      ],
+      "verification": "宿主向 exec/wasm 插件环境注入 `TRUSS_PROJECT_ROOT`（栈启动项目根）；`timeooout-site-workflow/plugin.py` `find_root()` 优先使用该环境根，再回退 cwd/安装路径；加 `__main__` guard 便于测试；新增 Python 单元测试（cwd 在临时目录，TRUSS_PROJECT_ROOT 指向带 `truss.project` 的根）。",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-212",
+      "round": "2026-12-20",
+      "severity": "P2",
+      "title": "`twc plan`/`apply` 硬编码 `workflows/default.json`（Candidate 无 workflow id）→ 非 default 命名的 workflow 不被更新",
+      "evidence": [
+        "2026-12-20/RESULT.md",
+        "2026-12-20-02/README.md"
+      ],
+      "verification": "`planner.Request` 增 `workflow` id；`planner.Candidate` 增 `workflowId`；`twc plan` 新增 `-workflow`；`planTWCHTTP` 未指定时按目标项目唯一 workflow 解析，多个时报错；`validateTWCCandidate`/`applyTWCCandidate` 写目标文件，不再硬编码 default.json；新增唯一非 default 的 apply 回归测试。",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-213",
+      "round": "2026-12-20",
+      "severity": "P3",
+      "title": "CLI/MCP 帮助写\"省略时 default 或唯一\"，实际无 default 回退（devnote 0074 已移除 default 特殊含义）",
+      "evidence": [
+        "2026-12-20/RESULT.md",
+        "2026-12-20-02/README.md"
+      ],
+      "verification": "CLI/MCP 的帮助/描述改为“省略时仅在唯一 workflow 时自动选择；多个必须指定”；twc 顶层 usage 补 `-workflow`。",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-214",
+      "round": "2026-12-20",
+      "severity": "P3",
+      "title": "workflow id 非法/重复复用 P-020/P-021（docs 归属 planner/gap/template）；非法时同时多报 P-000\"缺少 workflow\"",
+      "evidence": [
+        "2026-12-20/RESULT.md",
+        "2026-12-20-02/README.md"
+      ],
+      "verification": "workflow id 非法/重复改用独立规则 **P-023/P-024**（docs 规则表补行）；只有确实无 workflow 时才报 P-000“缺少 workflow”；新增非法 id 回归测试。",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-215",
+      "round": "2026-12-20",
+      "severity": "P3",
+      "title": "`CheckActivation` 诊断 path 仍是不存在的 `workflow.json#nodes[i].plugin`；多 workflow 无法区分归属",
+      "evidence": [
+        "2026-12-20/RESULT.md",
+        "2026-12-20-02/README.md"
+      ],
+      "verification": "`CheckActivationAt(..., workflowPath)` 让 P-018 path 使用 `workflows/<id>.json#nodes[i].plugin`；`runProjectWorkflow` / `project activate` / planner 校验传实际 workflow path；新增 path 回归测试。",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-216",
+      "round": "2026-12-20",
+      "severity": "P3",
+      "title": "三处注释仍写 `runs/<run-id>/`（实际 `runs/workflows/<run-id>/`）",
+      "evidence": [
+        "2026-12-20/RESULT.md",
+        "2026-12-20-02/README.md"
+      ],
+      "verification": "三处旧注释 `runs/<run-id>/` 更新为 `runs/workflows/<run-id>/`（workflow.go 两处、capability.go 一处）。",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-217",
+      "round": "2026-12-20",
+      "severity": "P3",
+      "title": "`docs/twc-schemas.md §6` 仍把 planner 入口/写回、事件总线/wasm/Python 列为\"后续\"；`docs/positioning.md` 仍写 M20/M21/M22/M30 尚未实现",
+      "evidence": [
+        "2026-12-20/RESULT.md",
+        "2026-12-20-02/README.md"
+      ],
+      "verification": "`docs/twc-schemas.md §6` 更新 MCP 工具清单、planner/apply/总线/wasm/Python 已实现状态，仅保留 retry/slots/L2/L2.5 未消费项；`docs/positioning.md` 状态说明改为 v2 已落地 + 剩余范围。",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-218",
+      "round": "2026-12-20",
+      "severity": "P3",
+      "title": "模板 workflow 校验比运行时宽：递归找 `workflows/**/*.json` 即算有、不校验 id；init 成功但 `project check` 失败",
+      "evidence": [
+        "2026-12-20/RESULT.md",
+        "2026-12-20-02/README.md"
+      ],
+      "verification": "外部模板校验改为复用 `WorkflowRelPath`：只接受 `workflows/` 直接子文件且 id 合法；嵌套/非法 id 模板在 `project init -template`/load 时拒绝；新增两条嵌套/非法名测试。",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-219",
+      "round": "2026-12-20",
+      "severity": "P3",
+      "title": "测试缺口：无 ambiguous 入口、demo 页 workflow、非默认 data dir 的 page 流、apply 非 default 命名、嵌套模板 workflow 的用例",
+      "evidence": [
+        "2026-12-20/RESULT.md",
+        "2026-12-20-02/README.md"
+      ],
+      "verification": "新增回归测试：demo workflow 输入、`apply` 非 default workflow、非法 workflow id 规则、CheckActivation path、模板嵌套/非法名、site-workflow `TRUSS_PROJECT_ROOT`、多 workflow 省略选择的歧义错误。",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修"
+    },
+    {
+      "id": "CR-220",
+      "round": "2026-12-20-02",
+      "verification": "新增 `project.ResolveWorkflowForWrite`：0 个 workflow → 默认 `workflows/default.json`；多个且未指定仍报错。`planTWCHTTP` / `applyTWCCandidate` 使用它；保留 `validateTWCCandidate` 的 default 兜底；加回归测试。",
+      "evidence": [
+        "2026-12-20-02/RESULT.md",
+        "2026-12-20-02/01-acceptance-1.md"
+      ],
+      "title": "`twc plan`（CLI/HTTP）无法为尚无 `workflows/*.json` 的项目生成首个 workflow",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "`ResolveWorkflowForWrite` 逻辑正确；`planTWCHTTP`/`applyTWCCandidate` 已使用；新增测试通过"
+    },
+    {
+      "id": "CR-221",
+      "round": "2026-12-20-02",
+      "verification": "演示页去掉 `value=\"default\"`，留空=仅唯一时自动选择；JS 只在非空时带 `workflow` 字段；demo 测试同步。",
+      "evidence": [
+        "2026-12-20-02/RESULT.md",
+        "2026-12-20-02/01-acceptance-1.md"
+      ],
+      "title": "演示页 `runWorkflow` 预填 `default`，只含非 default workflow 项目无法直接运行",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "`index.html` 输入框默认留空、payload 按需带 `workflow`；测试通过"
+    },
+    {
+      "id": "CR-222",
+      "round": "2026-12-20-02",
+      "verification": "ProjectSpec 注释改为两命名空间分别限额；`CleanRunCache` 跳过 5 分钟内修改的目录（防未注册新 run 被误删）并保留活动 preserve；`runsRoot()==\"\"` 不调用清理。",
+      "evidence": [
+        "2026-12-20-02/RESULT.md",
+        "2026-12-20-02/01-acceptance-1.md"
+      ],
+      "title": "runs 缓存：文档/注释矛盾、preserve 快照竞态、空 `runsRoot` 误报",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "acceptanceText": "通过（有残留）",
+      "acceptanceEvidence": "注释、`runsRoot()==\"\"` 守卫、5 分钟截止均已实现。残留：devnote 0075 / cache.go 头注释未记录 5 分钟窗口，且无测试专门断言“近期非 preserve 目录不被删”"
+    },
+    {
+      "id": "CR-223",
+      "round": "2026-12-20-02",
+      "verification": "workflow 输入新增 `${project.root}` 解析；`page.json` site-build/site-check 传 `projectRoot` 输入；site-workflow `find_root` 优先使用调用参数 `projectRoot`，再 env/cwd；测试覆盖；`/_main__` guard 保留。",
+      "evidence": [
+        "2026-12-20-02/RESULT.md",
+        "2026-12-20-02/01-acceptance-1.md"
+      ],
+      "title": "`TRUSS_PROJECT_ROOT` 是宿主启动根而非当前 run 项目根；page 流未进 CI 集成验证",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "acceptanceText": "通过（有缺口）",
+      "acceptanceEvidence": "`${project.root}` 替换 + `page.json` + 插件参数优先均正确；`siteworkflow_root_test.go` 双重断言通过。残留：`buildInput` 的 `${project.root}` 无单测；已安装形态 `site-build` 仍无集成测试"
+    },
+    {
+      "id": "CR-224",
+      "round": "2026-12-20-02",
+      "verification": "planner 非法 workflow id 改报 P-023；请求指定 workflow 时强制覆盖候选 `workflowId`，确保写目标一致。",
+      "evidence": [
+        "2026-12-20-02/RESULT.md",
+        "2026-12-20-02/01-acceptance-1.md"
+      ],
+      "title": "planner 非法 workflow id 用 P-020；provider 的 workflowId 与请求未约束一致",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "`P-023` 与请求强制覆盖 `WorkflowID` 已改；与 `ResolveWorkflowForWrite` 组合行为一致"
+    },
+    {
+      "id": "CR-225",
+      "round": "2026-12-20-02",
+      "verification": "`CheckActivation` 空 path 兜底改为 `workflows#nodes[i].plugin`（不再引用已删除的 workflow.json 文件）。",
+      "evidence": [
+        "2026-12-20-02/RESULT.md",
+        "2026-12-20-02/01-acceptance-1.md"
+      ],
+      "title": "`CheckActivation` 空 path 兜底仍是 `workflow.json#...`",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "兜底路径不再指向已删除的 `workflow.json`"
+    },
+    {
+      "id": "CR-226",
+      "round": "2026-12-20-02",
+      "verification": "CI Windows job 新增 `TRUSS_TEST_WINDOWS_PYTHON=1` 的 Windows Python standalone E2E step。",
+      "evidence": [
+        "2026-12-20-02/RESULT.md",
+        "2026-12-20-02/01-acceptance-1.md"
+      ],
+      "title": "Windows Python standalone E2E 有测试但 CI 未启用",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "`ci.yml` Windows job 增加 `TRUSS_TEST_WINDOWS_PYTHON=1` step；Linux E2E 保持"
+    },
+    {
+      "id": "CR-227",
+      "round": "2026-12-20-02",
+      "verification": "CI gofmt 覆盖 `truss-plugins`（Go 脚本）；race 追加 `twc/project`、`twc/workspace`、`cmd/truss`。",
+      "evidence": [
+        "2026-12-20-02/RESULT.md",
+        "2026-12-20-02/01-acceptance-1.md"
+      ],
+      "title": "CI gofmt 未覆盖 truss-plugins Go 脚本；race 未含 project/workspace/CLI",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "gofmt 覆盖 `truss-plugins`；race 追加包；本机 `gofmt -l cmd internal twc sdk truss-plugins` 无输出"
+    },
+    {
+      "id": "CR-228",
+      "round": "2026-12-20-02",
+      "verification": "`build_template_dist.py` 无参时从 ROADMAP 当前版本读取；按 `os.name` 选择 `bin/truss.exe`/`bin/truss`；更新 docstring。",
+      "evidence": [
+        "2026-12-20-02/RESULT.md",
+        "2026-12-20-02/01-acceptance-1.md"
+      ],
+      "title": "`build_template_dist.py` 默认版本过期且硬编码 `bin/truss.exe`",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "无参读 ROADMAP 版本、平台 exe 名已实现"
+    },
+    {
+      "id": "CR-229",
+      "round": "2026-12-20-02",
+      "verification": "README 状态句更新：M10/M11/M25/M30 均已完成，剩余以 ROADMAP 为准。",
+      "evidence": [
+        "2026-12-20-02/RESULT.md",
+        "2026-12-20-02/01-acceptance-1.md"
+      ],
+      "title": "README 状态句仍写“M10/M11 仍有收尾项”",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "README 状态句与 ROADMAP 一致"
+    }
+  ]
+}

@@ -107,6 +107,7 @@ A / B / C，每个一句优劣。
 | 2026-12-20 | [0073](0073-multi-workflow.md) | 一个 project 多条 workflow（workflow.dag.json 默认 + workflows/<id>.json） | 已定 | M21 |
 | 2026-12-20 | [0074](0074-breaking-m4-layout.md) | v2.4.0-alpha 破坏性布局：移除 workflow.dag.json、runs 分 rounds/workflows | 已定 | M21 / M30 |
 | 2026-12-20 | [0075](0075-runs-cache.md) | runs 缓存上限 runsCacheMaxBytes 与旧 runs 归档 | 已定 | M21 |
+| 2026-12-20 | [0076](0076-cr-ledger.md) | CR 台账单一事实源与冷热分层：JSON ledger + render/check/show + P3 backlog | 已落地 | M25 |
 
 ## 什么时候不写这里
 
@@ -114,4 +115,3 @@ A / B / C，每个一句优劣。
 - 纯 bug fix、文档同步、测试补充：写提交说明 / ROADMAP changelog 即可；
 - 只有**影响架构、安全边界、数据模型或兼容性的严重 CR / 重大决策**才开 devnote（例如 demo token 移除、wasm 运行时语义、venv 延迟准备/原子切换）。
 - 判断标准：需要写清「备选方案 + 为什么没选别的 + 后果」才写这里；只是「修了什么」就不写。
-

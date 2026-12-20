@@ -62,3 +62,28 @@ navigation metadata into `.site-src/`. The original `ROADMAP.md`, `.codereview/`
 `.devnote/` and `docs/` files stay in place and are added to MkDocs as virtual
 pages by the `truss-plugins/timeooout-site-workflow/site_sources.py` hook — they are never copied into the docs
 directory.
+
+## CR ledger
+
+CR bookkeeping has one machine-readable source: `.codereview/ledger.json`. It
+records each review round, the findings and their severity, round/baseline,
+fixed state, verification evidence and P3 owner. Do not hand-edit the
+`CR-LEDGER` blocks in `README.md`, `ROADMAP.md` or `.codereview/README.md`, nor
+`.codereview/STATUS.md` and `.codereview/BACKLOG.md`.
+
+After changing the ledger, render and validate the views:
+
+```powershell
+.venv\Scripts\python.exe truss-plugins\timeooout-dev-workflow\scripts\cr_ledger.py render
+.venv\Scripts\python.exe truss-plugins\timeooout-dev-workflow\scripts\cr_ledger.py check
+.venv\Scripts\python.exe truss-plugins\timeooout-dev-workflow\scripts\cr_ledger.py show CR-220
+```
+
+CI runs `cr_ledger.py check`; the default developer workflow's `doc-sync` also
+runs the Go `repocheck` gate. Read `.codereview/STATUS.md` first (the hot layer),
+then the current round's `RESULT.md` and latest acceptance. Use `show CR-xxx`
+or `grep -rn 'CR-xxx' .codereview` for historical details instead of loading
+whole review rounds. P0–P2 or promised-contract findings must be fixed before
+acceptance; an unfixed P3 is allowed only when listed in `BACKLOG.md` with an
+`ownerRound`. Rounds migrated from the old ledgers are marked `legacy: true`
+and are not retroactively reclassified.

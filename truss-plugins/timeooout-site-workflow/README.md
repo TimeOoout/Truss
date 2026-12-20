@@ -22,9 +22,9 @@ truss build --target=python --out .truss/.temp truss-plugins/timeooout-site-work
 启动 Truss 宿主后，把生成的 `.truss/.temp/site-workflow-python.zip` 以管理员令牌
 POST 到宿主 `/v1/plugins/install`（与
 `truss-plugins/timeooout-dev-workflow/scripts/repo_workflow_selfcheck.py` 的安装步骤相同）。
-当前仓库本地已经装入 `.truss` 注册表，列表应显示 `site-workflow 1.1.0`。
+当前仓库本地已经装入 `.truss` 注册表，列表应显示 `site-workflow 1.2.0`。
 项目 `truss.project/project.json` 的 `plugins` 需声明
-`github.com/timeooout/site-workflow@1.1.0`，然后运行：
+`github.com/timeooout/site-workflow@1.2.0`，然后运行：
 
 ```powershell
 truss project check .

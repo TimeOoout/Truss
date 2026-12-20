@@ -946,7 +946,12 @@ def build_site_source(out: Path, revision: str | None = None) -> dict:
         posixpath.basename(item["url"].rstrip("/")) + ".md" for item in devnotes
     ]
     emit_pages(out, "devnotes", {"title": "开发笔记", "nav": devnote_nav})
-    review_nav = ["index.md", {"评审说明": "guide.md"}]
+    review_nav = [
+        "index.md",
+        {"评审说明": "guide.md"},
+        {"CR 当前状态": "STATUS.md"},
+        {"P3 Backlog": "BACKLOG.md"},
+    ]
     for item in reviews:
         review_nav.append(item["ref"])
         folder = f"codereview/{item['ref']}"

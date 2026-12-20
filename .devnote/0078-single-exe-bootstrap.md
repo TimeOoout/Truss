@@ -157,6 +157,62 @@ truss.exe new workspace my-ws
 truss.exe new project my-ws/app
 ```
 
+### 7. Quickstart（单 exe 第一次使用）
+
+新增 `docs/quickstart.md`（面向首次使用者）并提供便捷入口 **`truss quickstart [dir]`**：等价于按默认参数执行 `truss new project <dir>`，成功后在终端打印一张精简的下一步卡片（不启动宿主、不安装插件）；不引入新的模板格式。`truss quickstart` 接受与 `new project` 相同的 `--template` / `--workflow` / `--list`。
+
+#### 人类用户的 5 分钟路径（离线地板）
+
+```text
+truss.exe help                         # 命令总览
+truss.exe new project hello            # 语言无关骨架 + ROADMAP.md + default 最小 workflow
+cd hello
+type ROADMAP.md                        # （Unix: cat ROADMAP.md）项目唯一事实来源；改目标/里程碑在这里
+truss.exe project check .              # 离线：OK
+truss.exe                              # 终端 A：前台启动宿主，保持运行
+# 终端 B：
+truss.exe run -workflow default .      # builtin project-check；输出 runId / 结果
+truss.exe run list                     # 看运行历史
+truss.exe workflow list --available    # devnote / cr / release 等内建 workflow 全部可选
+truss.exe workflow add devnote         # 可选：复制到 truss.project/workflows/
+```
+
+- 前 3 步不需要宿主/网络/Go/Python；`default` 只含 builtin `project-check`。
+- 不生成任何实现语言文件；项目可以继续用任意语言写代码，Truss 只管理契约、workflow、ROADMAP、devnote、CR。
+- `ROADMAP.md` 是状态唯一事实来源；README/文档不复制进度结论。
+- 需要语言测试时由项目加插件节点或 `decision(agent)` 在会话里执行验收；Go 示例不作为默认。
+
+#### Agent 用户路径
+
+1. `truss new project hello` 生成的短 `AGENTS.md` 只包含协议与指针（不贴 schema/规则表）：
+   - 先读 `ROADMAP.md` 与 `truss.project/workflows/<id>.json`；
+   - 选 workflow → `truss twc context -workflow <id> -node <入口>` → `truss twc round start` → 工作 → `truss run -workflow <id> .` → `round finish`；
+   - 失败读 `ruleId`：`truss explain P-017` 或 MCP resource；
+   - 写插件读 `truss docs plugin`（指南 + manifest schema + `truss check` 反馈）；不背规则编号。
+2. 在会话里粘贴/说明：`按 AGENTS.md 和 ROADMAP.md 走 Truss workflow；先 context/round start 再改，完成后 truss run 并 round finish`。需要 hook 防绕过时按 `docs/agent-hooks.md` 配 Claude Code adapter（`truss hook --host claude-code`）；MCP 写工具需 `truss mcp -allow-write`。
+3. 可选内建流程（`workflow add devnote/cr/release`）中的 `decision(agent|human)` 节点会在需要判断时暂停 run，用 `truss twc answer -run <id> -node <id> -answer ...`（或 HTTP / 另一个 MCP 客户端）回答；单一 agent 不能同步自答时的 async/resume 另行设计。
+4. 需要 CR/记录：`cr` 的 builtin 只检查 `.codereview` 归档存在，真实评审由独立 agent/human 完成；验收记录写 RESULT/acceptance，不覆盖历史。
+
+#### Template 往返（跨环境复现）
+
+```text
+# 环境 A：已有项目（含 truss-plugins/<源码> 与 truss.template.json，若有声明）
+truss.exe template export . -o hello.truss-template.zip --include src
+# 环境 B：只有一个 exe
+truss.exe new project copy --template hello.truss-template.zip
+# 导入只落盘 + 校验，不执行脚本/不自动 build/install；按打印的 build → plugin install 步骤做
+```
+
+- 导出包含 `truss.project/`、`workflow`、`ROADMAP.md`、`AGENTS.md`、声明的 plugin 源码与 `--include` 文件；排除 `.truss/runs/.git/.cache/secrets`。
+- 引用插件找不到源码时 export 报错；导入按 `template.json.plugins[].path` 落盘并做 zip 安全校验；项目配置不要直接改运行时 plugin 注册表。
+
+#### Quickstart 验收（release smoke）
+
+- 干净临时目录只有 exe、无网络：`quickstart`/`new project`、`project check` 成功；`truss help` 有全部命令；`new project --list` 列 starter。
+- 启动宿主后 `run -workflow default .` 成功；无需 Go/Python 源码或工具链。
+- agent 路径能读 `AGENTS.md` + `ROADMAP.md`，走 `devnote` 的 decision 暂停与回答（或至少上下文/round 的工具流程），不依赖背诵 schema/错误编号。
+- 文档 `docs/quickstart.md` 不复制当前版本/里程碑状态，只链接 ROADMAP；README 首页用同一套命令。
+
 ## 备选方案
 
 | 方案 | 取舍 |

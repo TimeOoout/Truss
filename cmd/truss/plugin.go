@@ -79,7 +79,7 @@ func printHostResponse(status int, raw []byte) bool {
 }
 
 func usagePlugin() {
-	fmt.Fprintln(os.Stderr, "用法: truss plugin install [-addr 地址] [-data 目录] <插件.zip | 含 *.zip 的目录>...\n      truss plugin list [-addr 地址] [-data 目录]\n      truss plugin status [-addr 地址] [-data 目录]\n      truss plugin open|close|uninstall <id>... [-addr 地址] [-data 目录]")
+	fmt.Fprintln(os.Stderr, "用法: truss plugin install [-addr 地址] [-data 目录] [--builtin id,id] [<插件.zip | 含 *.zip 的目录>...]\n      truss plugin list [-addr 地址] [-data 目录]\n      truss plugin status [-addr 地址] [-data 目录]\n      truss plugin open|close|uninstall <id>... [-addr 地址] [-data 目录]")
 	fmt.Fprintln(os.Stderr, "      truss plugin manifest <id> [-addr 地址] [-data 目录]")
 }
 
@@ -158,13 +158,15 @@ func runPluginInstall(args []string) int {
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
 	dataDir := fs.String("data", ".truss", "数据目录（读取 admin.token）")
+	builtin := fs.String("builtin", "", "安装 exe 内嵌 bundle（dev-workflow / site-workflow / cr-ledger，逗号分隔；无需本地 zip）")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	files, err := pluginZipArgs(fs.Args())
-	if err != nil || len(files) == 0 {
+	ids := splitWorkflowIDs(*builtin)
+	if err != nil || (len(files) == 0 && len(ids) == 0) {
 		if err == nil {
-			err = fmt.Errorf("需要至少一个 zip 文件或目录")
+			err = fmt.Errorf("需要 --builtin id 或至少一个 zip 文件/目录（内嵌: %s）", strings.Join(builtinBundleIDs(), ", "))
 		}
 		fmt.Fprintln(os.Stderr, "truss plugin install:", err)
 		return 2
@@ -173,6 +175,20 @@ func runPluginInstall(args []string) int {
 	defer stop()
 	client := &hostHTTP{addr: *addr, dataDir: *dataDir}
 	okAll := true
+	type payload struct {
+		label string
+		raw   []byte
+	}
+	var payloads []payload
+	for _, id := range ids {
+		raw, err := builtinBundleZip(id)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "truss plugin install:", err)
+			okAll = false
+			continue
+		}
+		payloads = append(payloads, payload{label: "builtin:" + id, raw: raw})
+	}
 	for _, file := range files {
 		raw, err := os.ReadFile(file)
 		if err != nil {
@@ -180,13 +196,16 @@ func runPluginInstall(args []string) int {
 			okAll = false
 			continue
 		}
-		status, rawResp, err := client.request(ctx, http.MethodPost, "/v1/plugins/install", raw, "application/zip")
+		payloads = append(payloads, payload{label: file, raw: raw})
+	}
+	for _, p := range payloads {
+		status, rawResp, err := client.request(ctx, http.MethodPost, "/v1/plugins/install", p.raw, "application/zip")
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "truss plugin install %s: %v\n", file, err)
+			fmt.Fprintf(os.Stderr, "truss plugin install %s: %v\n", p.label, err)
 			okAll = false
 			continue
 		}
-		fmt.Printf("== %s ==\n", file)
+		fmt.Printf("== %s ==\n", p.label)
 		if !printHostResponse(status, rawResp) {
 			okAll = false
 		}

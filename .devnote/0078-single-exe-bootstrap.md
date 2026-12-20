@@ -1,7 +1,7 @@
 # 0078 · 单 exe 项目起步（release 收口）：语言无关 starter、ROADMAP SSOT、可选 workflow 与模板导入导出
 
 - 日期：2026-12-20（同日修订 2：加入 ROADMAP 唯一事实来源、可选内建 workflow、template export/import）
-- 状态：部分落地（2026-12-20：new/quickstart/help/workflow/template 核心已实现；bundle 内嵌、干净环境 release smoke/CI 等待实现）
+- 状态：部分落地（2026-12-20：new/quickstart/help/workflow/template 核心已实现；第一方 bundle 内嵌已落地；干净环境 release smoke/CI 等待实现）
 - 对应里程碑：M31（v2 release 收口）
 - 版本：`v2.5.0-alpha → v2.5.1-alpha`（只改文档/决策，不动代码）
 

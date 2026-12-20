@@ -81,6 +81,7 @@ truss project check .
 ```bash
 ./bin/truss build --target=python --out .truss/.temp truss-plugins/timeooout-site-workflow
 ./bin/truss plugin install .truss/.temp/<生成的插件包>.zip
+./bin/truss plugin install --builtin site-workflow   # exe 内嵌 bundle，无需本地 zip
 ./bin/truss plugin list
 ./bin/truss plugin status
 ./bin/truss plugin open <name@version>

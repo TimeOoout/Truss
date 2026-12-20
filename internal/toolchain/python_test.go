@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -23,6 +24,9 @@ func TestPythonPinned(t *testing.T) {
 	a, err := PythonPinned("windows", "amd64")
 	if err != nil || a.SHA256 == "" || a.Version != PinnedPythonVersion {
 		t.Fatalf("windows/amd64 Python 应已内置: %+v %v", a, err)
+	}
+	if !strings.HasSuffix(a.Name, "-pc-windows-msvc-install_only.tar.gz") {
+		t.Fatalf("windows/amd64 应使用带 pip/venv 的 standalone 归档: %+v", a)
 	}
 	for _, arch := range []string{"amd64", "arm64"} {
 		la, lerr := PythonPinned("linux", arch)

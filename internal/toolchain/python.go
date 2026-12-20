@@ -1,7 +1,7 @@
 // 本文件（python.go）：Python 解释器归档与托管下载（M11 第一版 + Linux standalone）。
 //
-// Windows 使用 python.org embeddable zip（stdlib，无 pip/venv），
-// Linux 使用 astral-sh/python-build-standalone 的 install_only tar.gz（带 venv/pip）。
+// Windows/Linux 都使用 astral-sh/python-build-standalone 的 install_only tar.gz（带 venv/pip）；
+// 旧的 python.org embeddable 不再作为托管默认（没有 pip/venv）。
 // 只支持已内置 SHA-256 的平台；哈希写死，不从下载源获取；缺哈希拒绝下载。
 //
 // truss: v2.3.1-alpha
@@ -24,11 +24,17 @@ const PinnedPythonVersion = "3.12.10"
 const PinnedPythonStandaloneRelease = "20250409"
 
 // pinnedPythonSHA 是归档的 SHA-256（按 "os/arch" 索引）。
-// windows: python.org embeddable amd64；linux: astral-sh/python-build-standalone 20250409 install_only。
+// 三个平台都来自 astral-sh/python-build-standalone 20250409 install_only。
 var pinnedPythonSHA = map[string]string{
-	"windows/amd64": "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3",
+	"windows/amd64": "5ac66ae49a2104efeba985c1dc1cb40987757ee81cc6c7f218d10b801f3276ed",
 	"linux/amd64":   "e9cf6f7da499a4400ba30ae1da8f7ef25ce97827bd8c1084717aa05438035186",
 	"linux/arm64":   "91557c4bc1f65c65c2bf1d0fc7a2816d21b1128f11d2d421af7bd5f6ce07232a",
+}
+
+var pythonStandaloneTriple = map[string]string{
+	"windows/amd64": "x86_64-pc-windows-msvc",
+	"linux/amd64":   "x86_64-unknown-linux-gnu",
+	"linux/arm64":   "aarch64-unknown-linux-gnu",
 }
 
 // PythonArchive 描述一个平台的 Python 归档。
@@ -48,20 +54,12 @@ func PythonPinned(goos, goarch string) (PythonArchive, error) {
 	if sha == "" {
 		return PythonArchive{}, fmt.Errorf("%w: python %s/%s", ErrNotPinned, goos, goarch)
 	}
-	var name, url string
-	if goos == "windows" {
-		name = fmt.Sprintf("python-%s-embed-amd64.zip", PinnedPythonVersion)
-		url = "https://www.python.org/ftp/python/" + PinnedPythonVersion + "/" + name
-	} else {
-		arch := goarch
-		if goarch == "amd64" {
-			arch = "x86_64"
-		} else if goarch == "arm64" {
-			arch = "aarch64"
-		}
-		name = fmt.Sprintf("cpython-%s+%s-%s-unknown-linux-gnu-install_only.tar.gz", PinnedPythonVersion, PinnedPythonStandaloneRelease, arch)
-		url = fmt.Sprintf("https://github.com/astral-sh/python-build-standalone/releases/download/%s/%s", PinnedPythonStandaloneRelease, strings.ReplaceAll(name, "+", "%2B"))
+	triple, ok := pythonStandaloneTriple[goos+"/"+goarch]
+	if !ok {
+		return PythonArchive{}, fmt.Errorf("%w: python %s/%s 无 standalone triple", ErrNotPinned, goos, goarch)
 	}
+	name := fmt.Sprintf("cpython-%s+%s-%s-install_only.tar.gz", PinnedPythonVersion, PinnedPythonStandaloneRelease, triple)
+	url := fmt.Sprintf("https://github.com/astral-sh/python-build-standalone/releases/download/%s/%s", PinnedPythonStandaloneRelease, strings.ReplaceAll(name, "+", "%2B"))
 	return PythonArchive{
 		Version: PinnedPythonVersion,
 		GOOS:    goos,

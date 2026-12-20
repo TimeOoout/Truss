@@ -339,6 +339,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-20 | selfcheck 同步 `timeooout-*` 插件目录名：构建输入与 zip 名称改用 `plugins/timeooout-dev-workflow` / `plugins/timeooout-site-workflow`，roundselfcheck 入口路径同步；修复插件目录重命名后的 CI self-check 失败 |
 | 2026-12-20 | 仓库内插件目录加发布者前缀：`plugins/timeooout-dev-workflow/`、`plugins/timeooout-site-workflow/`；插件 id/版本不变，构建/安装/CI/文档/mkdocs hook 路径同步 |
 | 2026-12-20 | 清空 `tools/`：站点生成/校验/MkDocs hook 移入 `plugins/timeooout-site-workflow/` 并随插件打包（`site-workflow 1.1.0`）；仓库 selfcheck 与分发包脚本移入 `plugins/timeooout-dev-workflow/scripts/`；CI 与文档路径同步 |
 | 2026-12-20 | **v2.4.0-alpha（MINOR+1，破坏性布局）**：移除 workflow.dag.json 兼容（仅 workflows/<id>.json；未指定仅在唯一时自动选）；runs 拆为 runs/rounds/<round-id> 与 runs/workflows/<run-id>；模板/项目/文档/测试同步；devnote 0074 |

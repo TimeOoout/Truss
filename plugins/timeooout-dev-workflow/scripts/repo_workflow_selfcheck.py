@@ -68,15 +68,16 @@ def main():
     if True:
         # 1. build the Python plugins declared by truss.project/project.json
         zip_paths = []
-        for name in ("dev-workflow", "site-workflow"):
-            b = subprocess.run([str(exe), "build", "-target", "python", "-out", str(out), str(ROOT / "plugins" / name)],
+        for dirname in ("timeooout-dev-workflow", "timeooout-site-workflow"):
+            source = ROOT / "plugins" / dirname
+            b = subprocess.run([str(exe), "build", "-target", "python", "-out", str(out), str(source)],
                                cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
             print(b.stdout.strip()); print(b.stderr.strip(), file=sys.stderr)
             if b.returncode != 0:
-                raise SystemExit("truss build --target=python failed for " + name)
-            zip_path = out / (name + "-python.zip")
+                raise SystemExit("truss build --target=python failed for " + dirname)
+            zip_path = out / (dirname + "-python.zip")
             if not zip_path.exists():
-                raise SystemExit(name + "-python.zip not found: " + str(zip_path))
+                raise SystemExit(zip_path.name + " not found: " + str(zip_path))
             zip_paths.append(zip_path)
         # 2. start host with isolated data + port
         port = free_port()

@@ -21,7 +21,7 @@ func runWorkflow() error {
 	if py == "" {
 		py = "python"
 	}
-	script := filepath.Join("plugins", "dev-workflow", "scripts", "repo_workflow_selfcheck.py")
+	script := filepath.Join("plugins", "timeooout-dev-workflow", "scripts", "repo_workflow_selfcheck.py")
 	cmd := exec.Command(py, script)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr

@@ -339,6 +339,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-20 | 修复 DCO 检查在新分支/tag 推送时误查整个历史的问题：首次推送只检查 `PUSH_AFTER` 这一个提交（历史未签提交不追溯）；主分支和 PR 范围不变 |
 | 2026-12-20 | 第十二轮 CR（CR-220～229）验收通过并闭合：`v2.4.0-beta.1 → v2.4.0-beta`；见 `.codereview/2026-12-20-02/01-acceptance-1.md`；CR-210～219 复验同时通过 |
 | 2026-12-20 | 修复第十二轮 CR（CR-220～229）：planner 首 workflow 默认目标、demo workflow 留空自动、runs 清理竞态/注释/guard、`${project.root}` 每 run 传入 site 插件、planner workflowId 一致、P-023、激活兜底 path、Windows Python E2E 进 CI、gofmt/race 扩展、分发包脚本版本/可执行名、README 状态；基线 402 pass / 12,441,088 B |
 | 2026-12-20 | runs 缓存治理：`ProjectSpec.runsCacheMaxBytes`（仓库设 256MiB）；workflow run 保存后 / round start 后按命名空间从旧到新清理、保留活动目录；`twc/workspace.CleanRunCache` + 测试；旧顶层 runs 34 个混合目录归档到 `runs/archive/legacy-20261220/`；阈值变化见 P-025；基线 401 pass / 12,439,552 B |

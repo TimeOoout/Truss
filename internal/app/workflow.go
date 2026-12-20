@@ -45,8 +45,13 @@ func (c *stackCaller) Call(ctx context.Context, plugin, tool string, input json.
 	return sched.Call(ctx, id, tool, input)
 }
 
-// runProject 执行一个项目的工作流（dir 为空时用当前目录向上找 truss.project/）。
+// runProject 执行默认 workflow（兼容旧调用方）。
 func (s *stack) runProject(ctx context.Context, dir string) (any, error) {
+	return s.runProjectWorkflow(ctx, dir, "")
+}
+
+// runProjectWorkflow 执行项目工作流；workflowID 为空时按默认/唯一 workflow 选择。
+func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) (any, error) {
 	start := dir
 	if start == "" {
 		cwd, err := os.Getwd()
@@ -67,7 +72,7 @@ func (s *stack) runProject(ctx context.Context, dir string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	rawDag, err := os.ReadFile(filepath.Join(pjDir, "workflow.dag.json"))
+	_, rawDag, err := project.ReadWorkflow(pjDir, workflowID)
 	if err != nil {
 		return nil, err
 	}

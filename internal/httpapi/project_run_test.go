@@ -14,7 +14,7 @@ import (
 
 func TestProjectRunRejectsInvalidJSON(t *testing.T) {
 	called := false
-	h := handleProjectRun(func(context.Context, string) (any, error) {
+	h := handleProjectRun(func(context.Context, string, string) (any, error) {
 		called = true
 		return nil, nil
 	}, "tok", false)
@@ -28,7 +28,7 @@ func TestProjectRunRejectsInvalidJSON(t *testing.T) {
 }
 
 func TestProjectRunClearsWriteDeadlineForLongRun(t *testing.T) {
-	srv := httptest.NewUnstartedServer(handleProjectRun(func(context.Context, string) (any, error) {
+	srv := httptest.NewUnstartedServer(handleProjectRun(func(context.Context, string, string) (any, error) {
 		time.Sleep(150 * time.Millisecond)
 		return map[string]any{"ok": true}, nil
 	}, "tok", false))

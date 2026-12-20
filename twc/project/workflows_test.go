@@ -1,0 +1,74 @@
+package project
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func writeWorkflowProject(t *testing.T, legacy string, extra map[string]string) string {
+	t.Helper()
+	root := t.TempDir()
+	pj := filepath.Join(root, "truss.project")
+	writeFile(t, filepath.Join(pj, "project.json"), `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
+	if legacy != "" {
+		writeFile(t, filepath.Join(pj, "workflow.dag.json"), legacy)
+	}
+	for name, raw := range extra {
+		writeFile(t, filepath.Join(pj, "workflows", name), raw)
+	}
+	return pj
+}
+
+func TestMultiWorkflowResolveAndCheck(t *testing.T) {
+	const wf = `{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`
+	pj := writeWorkflowProject(t, wf, map[string]string{
+		"cr.json":   `{"schemaVersion":"twc/v1","nodes":[{"id":"cr-check","builtin":"project-check"}]}`,
+		"page.json": `{"schemaVersion":"twc/v1","nodes":[{"id":"page-check","builtin":"project-check"}]}`,
+	})
+	rep := CheckProjectDir(pj)
+	if !rep.OK {
+		t.Fatalf("多 workflow 项目应通过 check: %v", rep.Violations)
+	}
+	wfDef, err := ResolveWorkflow(pj, "")
+	if err != nil || wfDef.ID != "default" || wfDef.Path != "workflow.dag.json" {
+		t.Fatalf("默认应选 legacy: %+v %v", wfDef, err)
+	}
+	wfCR, err := ResolveWorkflow(pj, "cr")
+	if err != nil || wfCR.Path != "workflows/cr.json" {
+		t.Fatalf("应选 cr workflow: %+v %v", wfCR, err)
+	}
+	if _, raw, err := ReadWorkflow(pj, "page"); err != nil || !strings.Contains(string(raw), "page-check") {
+		t.Fatalf("读取 page workflow 失败: %s %v", raw, err)
+	}
+}
+
+func TestMultiWorkflowNeedsExplicitSelection(t *testing.T) {
+	const wf = `{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`
+	pj := writeWorkflowProject(t, "", map[string]string{"cr.json": wf, "page.json": wf})
+	if rep := CheckProjectDir(pj); !rep.OK {
+		t.Fatalf("只有 workflows/*.json 也应通过 check: %v", rep.Violations)
+	}
+	if _, err := ResolveWorkflow(pj, ""); err == nil || !strings.Contains(err.Error(), "workflow") {
+		t.Fatalf("多个 workflow 未指定应报错: %v", err)
+	}
+	if wf, err := ResolveWorkflow(pj, "cr"); err != nil || wf.ID != "cr" {
+		t.Fatalf("显式 cr 应成功: %+v %v", wf, err)
+	}
+}
+
+func TestMultiWorkflowCheckReportsPath(t *testing.T) {
+	bad := `{"schemaVersion":"twc/v1","nodes":[{"id":"x","plugin":"missing.plugin","tool":"T"}]}`
+	pj := writeWorkflowProject(t, `{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`, map[string]string{"cr.json": bad})
+	if rep := CheckProjectDir(pj); rep.OK || !strings.Contains(strings.Join(violationStrings(rep.Violations), "\n"), "workflows/cr.json#nodes[0].plugin") {
+		t.Fatalf("workflow 内跨文件违规应带实际路径: %v", rep.Violations)
+	}
+}
+
+func violationStrings(vs []Violation) []string {
+	out := make([]string, 0, len(vs))
+	for _, v := range vs {
+		out = append(out, v.String())
+	}
+	return out
+}

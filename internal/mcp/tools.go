@@ -58,8 +58,8 @@ func toolDefinitions() []toolDef {
 			}, "required": []string{"manifests"}}},
 		{Name: "status", Description: "只读：返回数据目录的离线状态快照（已安装插件记录）；不查询运行中的宿主进程。",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}}},
-		{Name: "twc_context", Description: "只读：返回 workflow 节点的最小 context pack（brief/acceptance/upstream/nodeSpec），不创建 round。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"node": map[string]any{"type": "string"}, "dir": map[string]any{"type": "string"}}, "required": []string{"node"}}},
-		{Name: "round_start", Description: "开始一轮 M30 检查点：校验 workflow 节点存在，写项目级 stateVersion 并返回 nodeSpec/context（活跃 round 唯一）。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"node": map[string]any{"type": "string", "description": "workflow.dag.json 的节点 id"}, "dir": map[string]any{"type": "string", "description": "项目目录（可选）"}}, "required": []string{"node"}}},
+		{Name: "twc_context", Description: "只读：返回 workflow 节点的最小 context pack（brief/acceptance/upstream/nodeSpec），不创建 round；workflow 省略时 default 或唯一。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"node": map[string]any{"type": "string"}, "workflow": map[string]any{"type": "string", "description": "workflow id（可选）"}, "dir": map[string]any{"type": "string"}}, "required": []string{"node"}}},
+		{Name: "round_start", Description: "开始一轮 M30 检查点：校验 workflow 节点存在，写项目级 stateVersion 并返回 nodeSpec/context（活跃 round 唯一）；可选 workflow 选择。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"node": map[string]any{"type": "string", "description": "所选 workflow 的节点 id"}, "workflow": map[string]any{"type": "string", "description": "workflow id（可选；省略时 default 或唯一）"}, "dir": map[string]any{"type": "string", "description": "项目目录（可选）"}}, "required": []string{"node"}}},
 		{Name: "round_finish", Description: "结束当前 M30 round：校验 round id/fencingToken/stateVersion，跑 project.CheckProjectDir 门禁，写 handoff 并递增 stateVersion。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"round": map[string]any{"type": "string"}, "fencing": map[string]any{"type": "integer"}, "outcome": map[string]any{"type": "string", "enum": []string{"ok", "failed"}}, "summary": map[string]any{"type": "string"}, "artifacts": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}, "next": map[string]any{"type": "string"}, "openQuestions": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}, "dir": map[string]any{"type": "string"}}, "required": []string{"round", "fencing"}}},
 		{Name: "logs", Description: "只读：返回最近一个日志会话的事件（events.jsonl 的末尾 N 条）。",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{
@@ -316,8 +316,9 @@ func nonNilViolations(vs []manifest.Violation) []manifest.Violation {
 
 func roundStartTool(raw json.RawMessage) (any, error) {
 	var args struct {
-		Node string `json:"node"`
-		Dir  string `json:"dir"`
+		Node     string `json:"node"`
+		Workflow string `json:"workflow"`
+		Dir      string `json:"dir"`
 	}
 	if err := decodeStrict(raw, &args); err != nil {
 		return nil, fmt.Errorf("参数不合法: %w", err)
@@ -325,7 +326,7 @@ func roundStartTool(raw json.RawMessage) (any, error) {
 	if strings.TrimSpace(args.Dir) == "" {
 		args.Dir = "."
 	}
-	return round.Start(args.Dir, args.Node)
+	return round.StartWithWorkflow(args.Dir, args.Workflow, args.Node)
 }
 
 func roundFinishTool(raw json.RawMessage) (any, error) {
@@ -350,8 +351,9 @@ func roundFinishTool(raw json.RawMessage) (any, error) {
 
 func twcContextTool(raw json.RawMessage) (any, error) {
 	var args struct {
-		Node string `json:"node"`
-		Dir  string `json:"dir"`
+		Node     string `json:"node"`
+		Workflow string `json:"workflow"`
+		Dir      string `json:"dir"`
 	}
 	if err := decodeStrict(raw, &args); err != nil {
 		return nil, fmt.Errorf("参数不合法: %w", err)
@@ -359,5 +361,5 @@ func twcContextTool(raw json.RawMessage) (any, error) {
 	if strings.TrimSpace(args.Dir) == "" {
 		args.Dir = "."
 	}
-	return round.ContextPack(args.Dir, args.Node)
+	return round.ContextPackWithWorkflow(args.Dir, args.Workflow, args.Node)
 }

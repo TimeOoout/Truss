@@ -14,7 +14,7 @@ import (
 
 func runTWCRound(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "用法: truss twc round start -node <节点> [-dir 项目目录]\n      truss twc round renew -round <id> -fencing <token> [-dir 项目目录]\n      truss twc round finish -round <id> [-outcome ok|failed] [-summary 文本] [-dir 项目目录]")
+		fmt.Fprintln(os.Stderr, "用法: truss twc round start -node <节点> [-workflow id] [-dir 项目目录]\n      truss twc round renew -round <id> -fencing <token> [-dir 项目目录]\n      truss twc round finish -round <id> [-outcome ok|failed] [-summary 文本] [-dir 项目目录]")
 		return 2
 	}
 	dir := "."
@@ -23,11 +23,12 @@ func runTWCRound(args []string) int {
 		fs := flag.NewFlagSet("truss twc context", flag.ContinueOnError)
 		fs.SetOutput(os.Stderr)
 		node := fs.String("node", "", "workflow 节点 id")
+		workflow := fs.String("workflow", "", "workflow id（省略时 default 或唯一）")
 		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
 		}
-		ctx, err := round.ContextPack(dir, *node)
+		ctx, err := round.ContextPackWithWorkflow(dir, *workflow, *node)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "truss twc context:", err)
 			return 1
@@ -39,11 +40,12 @@ func runTWCRound(args []string) int {
 		fs := flag.NewFlagSet("truss twc round start", flag.ContinueOnError)
 		fs.SetOutput(os.Stderr)
 		node := fs.String("node", "", "workflow 节点 id")
+		workflow := fs.String("workflow", "", "workflow id（省略时 default 或唯一）")
 		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
 		}
-		res, err := round.Start(dir, *node)
+		res, err := round.StartWithWorkflow(dir, *workflow, *node)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "truss twc round start:", err)
 			return 1
@@ -101,11 +103,12 @@ func runTWCContext(args []string) int {
 	fs := flag.NewFlagSet("truss twc context", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	node := fs.String("node", "", "workflow 节点 id")
+	workflow := fs.String("workflow", "", "workflow id（省略时 default 或唯一）")
 	dir := fs.String("dir", ".", "项目目录（含 truss.project/）")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	ctx, err := round.ContextPack(*dir, *node)
+	ctx, err := round.ContextPackWithWorkflow(*dir, *workflow, *node)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "truss twc context:", err)
 		return 1

@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-func handleProjectRun(run func(context.Context, string) (any, error), token string, insecure bool) http.HandlerFunc {
+func handleProjectRun(run func(context.Context, string, string) (any, error), token string, insecure bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !authorized(r, token, insecure) {
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
@@ -26,7 +26,8 @@ func handleProjectRun(run func(context.Context, string) (any, error), token stri
 		// 节点预算（600/900s）可能超过 Server.WriteTimeout(60s)：本请求单独清掉写 deadline（CR-100）。
 		_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
 		var req struct {
-			Dir string `json:"dir"`
+			Dir      string `json:"dir"`
+			Workflow string `json:"workflow"`
 		}
 		body := http.MaxBytesReader(w, r.Body, maxBody)
 		dec := json.NewDecoder(body)
@@ -35,7 +36,7 @@ func handleProjectRun(run func(context.Context, string) (any, error), token stri
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "请求不是合法 JSON: " + err.Error()})
 			return
 		}
-		res, err := run(r.Context(), req.Dir)
+		res, err := run(r.Context(), req.Dir, req.Workflow)
 		if err != nil {
 			writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "result": res})
 			return

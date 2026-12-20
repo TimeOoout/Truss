@@ -104,6 +104,7 @@ A / B / C，每个一句优劣。
 | 2026-12-19 | [0070](0070-cr-127-130-131.md) | CR-127/130/131 收尾（全部剩余项闭合） | 见正文 | — |
 | 2026-12-19 | [0071](0071-round-protocol-slice.md) | M30 第一片：project 级 stateVersion + round start/finish | 见正文 | — |
 | 2026-12-19 | [0072](0072-wasi-handle-fs-quota.md) | WASI 句柄式只读 FS 与资源配额 | 已落地 | M10 |
+| 2026-12-20 | [0073](0073-multi-workflow.md) | 一个 project 多条 workflow（workflow.dag.json 默认 + workflows/<id>.json） | 已定 | M21 |
 
 ## 什么时候不写这里
 

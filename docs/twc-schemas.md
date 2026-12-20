@@ -12,10 +12,13 @@
 ```text
 truss.project/
 ├── project.json          ProjectSpec（必需）
-├── workflow.dag.json     WorkflowDAG（必需）
+├── workflow.dag.json     WorkflowDAG（可选；旧默认 workflow，id="default"）
+├── workflows/<id>.json   WorkflowDAG（可选，0..N；多 workflow）
 ├── gap-plugins/<id>.json GapPluginSpec（可选，0..N）
 └── templates/<id>.json   TemplateContract（可选，0..N）
 ```
+
+`workflow.dag.json` 与 `workflows/<id>.json` 至少要有一个。选择规则：显式指定 `workflow` id 优先；未指定时有 `workflow.dag.json` 用 `default`，否则若只有一个 `workflows/*.json` 用它，多个时必须显式指定。workflow id 取文件名（去 `.json`），需匹配 `[a-z0-9][a-z0-9._-]*`，不可重复。`truss run -workflow <id>`、`POST /v1/project/run {"workflow": "<id>"}`、`truss twc round start -workflow <id>` 与 `truss twc context -workflow <id>` 均支持选择。
 
 自描述工作区目录：
 
@@ -49,7 +52,7 @@ truss.workspace/
 | `failurePolicy` | string | 否 | `abort`（默认）/ `skip` / `retry` |
 | `workspace` | object | 否 | `{read: [...], write: [...]}`，槽位只能是 input/shared/output/tmp |
 
-### 2.2 WorkflowDAG（`workflow.dag.json`）
+### 2.2 WorkflowDAG（`workflow.dag.json` / `workflows/<id>.json`）
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|

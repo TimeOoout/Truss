@@ -26,6 +26,7 @@ type Handoff struct {
 
 type Round struct {
 	ID              string     `json:"id"`
+	Workflow        string     `json:"workflow,omitempty"`
 	Node            string     `json:"node"`
 	Status          string     `json:"status"` // started / finished
 	Outcome         string     `json:"outcome,omitempty"`
@@ -49,6 +50,7 @@ type State struct {
 
 type Context struct {
 	Node         string          `json:"node"`
+	Workflow     string          `json:"workflow,omitempty"`
 	RoundID      string          `json:"roundId"`
 	StateVersion int             `json:"stateVersion"`
 	ProjectDir   string          `json:"projectDir"`
@@ -133,6 +135,11 @@ func newID() (string, error) {
 
 // Start 开始一轮：要求没有未 finish 的 active round；stateVersion 不变。
 func Start(dir, node string) (StartResult, error) {
+	return StartWithWorkflow(dir, "", node)
+}
+
+// StartWithWorkflow 以指定 workflow（空时按默认/唯一选择）开始一轮。
+func StartWithWorkflow(dir, workflow, node string) (StartResult, error) {
 	node = strings.TrimSpace(node)
 	if node == "" {
 		return StartResult{}, fmt.Errorf("round start 需要 --node")
@@ -145,9 +152,9 @@ func Start(dir, node string) (StartResult, error) {
 	if err != nil {
 		return StartResult{}, fmt.Errorf("读取项目规格失败: %w", err)
 	}
-	dagRaw, err := os.ReadFile(filepath.Join(root, "truss.project", "workflow.dag.json"))
+	wf, dagRaw, err := project.ReadWorkflow(filepath.Join(root, "truss.project"), workflow)
 	if err != nil {
-		return StartResult{}, fmt.Errorf("读取 workflow 失败: %w", err)
+		return StartResult{}, err
 	}
 	var proj struct {
 		Name        string   `json:"name"`
@@ -178,7 +185,7 @@ func Start(dir, node string) (StartResult, error) {
 		}
 	}
 	if nodeSpec == nil {
-		return StartResult{}, fmt.Errorf("workflow 中没有节点 %q", node)
+		return StartResult{}, fmt.Errorf("workflow %q 中没有节点 %q", wf.ID, node)
 	}
 	upSeen := map[string]bool{}
 	var upstream []string
@@ -220,7 +227,7 @@ func Start(dir, node string) (StartResult, error) {
 	if idErr != nil {
 		return StartResult{}, idErr
 	}
-	r := Round{ID: rid, Node: node, Status: "started", BaseVersion: st.StateVersion, StartedAt: now, FencingToken: st.FencingCounter, LeaseExpiresAt: now.Add(time.Hour)}
+	r := Round{ID: rid, Workflow: wf.ID, Node: node, Status: "started", BaseVersion: st.StateVersion, StartedAt: now, FencingToken: st.FencingCounter, LeaseExpiresAt: now.Add(time.Hour)}
 	runDir := filepath.Join(root, "runs", r.ID)
 	for _, sub := range []string{"input", "shared", "output", "tmp"} {
 		if err := os.MkdirAll(filepath.Join(runDir, sub), 0o755); err != nil {
@@ -231,7 +238,7 @@ func Start(dir, node string) (StartResult, error) {
 	if err := save(root, st); err != nil {
 		return StartResult{}, err
 	}
-	ctxPack := Context{Node: node, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec, RunDir: runDir}
+	ctxPack := Context{Node: node, Workflow: wf.ID, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec, RunDir: runDir}
 	if raw, merr := json.MarshalIndent(ctxPack, "", "  "); merr == nil {
 		_ = os.WriteFile(filepath.Join(runDir, "context.json"), raw, 0o644)
 	}
@@ -316,6 +323,11 @@ func FinishWithHandoff(dir, roundID, outcome, summary string, fencing uint64, ha
 
 // ContextPack 只读生成一个节点的最小 context（不创建 round/runDir、不写状态）；供 `truss twc context` 和 MCP 使用。
 func ContextPack(dir, node string) (Context, error) {
+	return ContextPackWithWorkflow(dir, "", node)
+}
+
+// ContextPackWithWorkflow 以指定 workflow（空时默认/唯一）生成 context。
+func ContextPackWithWorkflow(dir, workflow, node string) (Context, error) {
 	node = strings.TrimSpace(node)
 	if node == "" {
 		return Context{}, fmt.Errorf("twc context 需要 --node")
@@ -328,9 +340,9 @@ func ContextPack(dir, node string) (Context, error) {
 	if err != nil {
 		return Context{}, fmt.Errorf("读取项目规格失败: %w", err)
 	}
-	dagRaw, err := os.ReadFile(filepath.Join(root, "truss.project", "workflow.dag.json"))
+	wf, dagRaw, err := project.ReadWorkflow(filepath.Join(root, "truss.project"), workflow)
 	if err != nil {
-		return Context{}, fmt.Errorf("读取 workflow 失败: %w", err)
+		return Context{}, err
 	}
 	var proj struct {
 		Name        string   `json:"name"`
@@ -361,7 +373,7 @@ func ContextPack(dir, node string) (Context, error) {
 		}
 	}
 	if nodeSpec == nil {
-		return Context{}, fmt.Errorf("workflow 中没有节点 %q", node)
+		return Context{}, fmt.Errorf("workflow %q 中没有节点 %q", wf.ID, node)
 	}
 	upSeen := map[string]bool{}
 	var upstream []string
@@ -380,7 +392,7 @@ func ContextPack(dir, node string) (Context, error) {
 	if lerr != nil {
 		return Context{}, lerr
 	}
-	return Context{Node: node, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec}, nil
+	return Context{Node: node, Workflow: wf.ID, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec}, nil
 }
 
 // Renew 续租当前 round：round id 与 fencingToken 必须匹配，lease 未过期；成功后延长 1 小时。

@@ -26,12 +26,13 @@ func runWorkflowCLI(args []string) int {
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
 	dataDir := fs.String("data", ".truss", "数据目录（读取 admin.token）")
+	workflowID := fs.String("workflow", "", "要执行的 workflow id（省略时用 default 或唯一 workflow）")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	dir := "."
 	if fs.NArg() > 1 {
-		fmt.Fprintln(os.Stderr, "用法: truss run [-addr 地址] [-data 目录] [项目目录]")
+		fmt.Fprintln(os.Stderr, "用法: truss run [-addr 地址] [-data 目录] [-workflow id] [项目目录]")
 		return 2
 	}
 	if fs.NArg() == 1 {
@@ -48,7 +49,7 @@ func runWorkflowCLI(args []string) int {
 		return 1
 	}
 	token := strings.TrimSpace(string(rawTok))
-	body, _ := json.Marshal(map[string]string{"dir": abs})
+	body, _ := json.Marshal(map[string]string{"dir": abs, "workflow": *workflowID})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

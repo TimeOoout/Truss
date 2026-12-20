@@ -67,13 +67,22 @@ func CheckProjectDir(projectDir string) Report {
 		rep.Violations = append(rep.Violations, vs...)
 	}
 
-	// 2) workflow.dag.json（必需）+ 跨文件规则：节点引用的插件必须已声明
-	if raw, err := os.ReadFile(filepath.Join(projectDir, "workflow.dag.json")); err != nil {
-		rep.Violations = append(rep.Violations, errV("P-000", "workflow.dag.json", readMsg(err)))
-	} else {
-		rep.Files = append(rep.Files, "workflow.dag.json")
+	// 2) workflow 定义：旧 workflow.dag.json（默认）和/或 workflows/<id>.json
+	workflows, wfVs := ListWorkflowFiles(projectDir)
+	rep.Violations = append(rep.Violations, wfVs...)
+	if len(workflows) == 0 {
+		rep.Violations = append(rep.Violations, errV("P-000", "workflow.dag.json",
+			"缺少 workflow：需要 workflow.dag.json 或 workflows/<id>.json"))
+	}
+	for _, wf := range workflows {
+		raw, err := os.ReadFile(filepath.Join(projectDir, filepath.FromSlash(wf.Path)))
+		if err != nil {
+			rep.Violations = append(rep.Violations, errV("P-000", wf.Path, readMsg(err)))
+			continue
+		}
+		rep.Files = append(rep.Files, wf.Path)
 		dag, vs := ParseWorkflowDAG(raw)
-		rep.Violations = append(rep.Violations, vs...)
+		rep.Violations = append(rep.Violations, rePrefix(vs, wf.Path)...)
 		if dag != nil && spec != nil {
 			for i, n := range dag.Nodes {
 				if strings.TrimSpace(n.Plugin) == "" {
@@ -81,7 +90,7 @@ func CheckProjectDir(projectDir string) Report {
 				}
 				if _, ok := spec.Plugins[n.Plugin]; !ok {
 					rep.Violations = append(rep.Violations, errV("P-017",
-						fmt.Sprintf("workflow.dag.json#nodes[%d].plugin", i),
+						fmt.Sprintf("%s#nodes[%d].plugin", wf.Path, i),
 						fmt.Sprintf("节点引用的插件 %q 未在 project.json 的 plugins 中声明", n.Plugin)))
 				}
 			}
@@ -145,7 +154,11 @@ func checkOptionalDir(rep Report, projectDir, sub string, parse func(prefix stri
 func rePrefix(vs []Violation, actual string) []Violation {
 	out := make([]Violation, 0, len(vs))
 	for _, v := range vs {
-		if v.RuleID == "P-000" && v.Path == "gap-plugin.json" {
+		if strings.HasPrefix(v.Path, "workflow.dag.json#") {
+			v.Path = actual + strings.TrimPrefix(v.Path, "workflow.dag.json")
+		} else if v.Path == "workflow.dag.json" {
+			v.Path = actual
+		} else if v.RuleID == "P-000" && v.Path == "gap-plugin.json" {
 			v.Path = actual
 		} else if strings.HasPrefix(v.Path, "gap-plugin.json#") {
 			v.Path = actual + strings.TrimPrefix(v.Path, "gap-plugin.json")

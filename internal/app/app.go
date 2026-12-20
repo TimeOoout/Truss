@@ -217,7 +217,7 @@ func Run(ctx context.Context, cfg Config) error {
 			httpapi.WithDataDir(dataDir),
 			httpapi.WithPluginOpener(st.open),
 			httpapi.WithPluginCloser(st.close),
-			httpapi.WithProjectRunner(st.runProject),
+			httpapi.WithProjectRunner(st.runProjectWorkflow),
 			httpapi.WithRunLister(func() (any, error) { return st.listRuns(), nil }),
 			httpapi.WithRunGetter(func(id string) (any, error) { return st.getRun(id) }),
 			httpapi.WithTWCPlanner(st.planTWCHTTP)))),

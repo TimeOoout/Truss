@@ -55,7 +55,7 @@ type routerDeps struct {
 	close func(context.Context, string) error
 
 	// runProject 执行项目 workflow；为 nil 时端点返回 503。
-	runProject func(context.Context, string) (any, error)
+	runProject func(context.Context, string, string) (any, error)
 
 	// listRuns / getRun 返回工作流运行历史（可为 nil → 503）。
 	listRuns func() (any, error)
@@ -81,7 +81,7 @@ func WithTWCPlanner(fn func(context.Context, string, planner.Request, bool, stri
 }
 
 // WithProjectRunner 注入项目工作流执行动作。
-func WithProjectRunner(fn func(context.Context, string) (any, error)) Option {
+func WithProjectRunner(fn func(context.Context, string, string) (any, error)) Option {
 	return func(d *routerDeps) { d.runProject = fn }
 }
 

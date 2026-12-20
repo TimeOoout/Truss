@@ -133,3 +133,37 @@ func TestRunErrors(t *testing.T) {
 		t.Fatal("有环应报错")
 	}
 }
+
+type fakeInteractor struct {
+	got DecisionRequest
+}
+
+func (f *fakeInteractor) Ask(_ context.Context, req DecisionRequest) (json.RawMessage, error) {
+	f.got = req
+	return json.RawMessage(`{"answer":"A"}`), nil
+}
+
+func TestDecisionNodePausesAndFeedsOutput(t *testing.T) {
+	interactor := &fakeInteractor{}
+	var gotInput string
+	dag := &project.WorkflowDAG{SchemaVersion: project.SchemaVersion, Nodes: []project.WorkflowNode{
+		{ID: "ask", Decision: &project.WorkflowDecision{Actor: "human", Prompt: "选一个", Options: []string{"A", "B"}}},
+		{ID: "after", Builtin: "capture", After: []string{"ask"}, Inputs: map[string]string{"value": "${ask.output}"}},
+	}}
+	_, err := Run(context.Background(), dag, Options{
+		Interactor: interactor,
+		Builtins: map[string]Builtin{"capture": func(_ context.Context, env Env) (json.RawMessage, error) {
+			gotInput = string(env.Steps[0].Output)
+			return json.RawMessage(`{"ok":true}`), nil
+		}},
+	})
+	if err != nil {
+		t.Fatalf("decision workflow failed: %v", err)
+	}
+	if interactor.got.NodeID != "ask" || interactor.got.Actor != "human" || len(interactor.got.Options) != 2 {
+		t.Fatalf("decision request 不对: %+v", interactor.got)
+	}
+	if gotInput != `{"answer":"A"}` {
+		t.Fatalf("下游应拿到 decision 回答作为输出: %q", gotInput)
+	}
+}

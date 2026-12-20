@@ -58,8 +58,9 @@ type routerDeps struct {
 	runProject func(context.Context, string, string) (any, error)
 
 	// listRuns / getRun 返回工作流运行历史（可为 nil → 503）。
-	listRuns func() (any, error)
-	getRun   func(string) (any, error)
+	listRuns  func() (any, error)
+	getRun    func(string) (any, error)
+	answerRun func(string, string, string) error
 
 	// planTWC 是 TWC planner 的 HTTP 入口动作（provider 显式传入）；nil → 503。
 	planTWC func(context.Context, string, planner.Request, bool, string) (any, error)
@@ -73,6 +74,11 @@ func WithRunLister(fn func() (any, error)) Option {
 // WithRunGetter 注入单个运行记录来源。
 func WithRunGetter(fn func(string) (any, error)) Option {
 	return func(d *routerDeps) { d.getRun = fn }
+}
+
+// WithRunAnswerer 注入向等待中的 run 写入 decision 答案的动作。
+func WithRunAnswerer(fn func(string, string, string) error) Option {
+	return func(d *routerDeps) { d.answerRun = fn }
 }
 
 // WithTWCPlanner 注入 TWC planner HTTP 入口的动作。
@@ -241,6 +247,7 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	// 运行历史 / 状态。
 	mux.HandleFunc("GET /v1/runs", handleRunList(deps.listRuns))
 	mux.HandleFunc("GET /v1/runs/{id}", handleRunGet(deps.getRun))
+	mux.HandleFunc("POST /v1/runs/{id}/answer", handleRunAnswer(deps.answerRun, deps.capability.Token, deps.capability.Insecure))
 
 	// 能力调用：SDK 开发的插件的文件操作都从这里过，宿主负责鉴权与记录。
 	mux.HandleFunc("POST /v1/capability", handleCapability(deps.capability))

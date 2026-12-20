@@ -29,6 +29,21 @@ type Caller interface {
 	Call(ctx context.Context, plugin, tool string, input json.RawMessage) (json.RawMessage, error)
 }
 
+// DecisionRequest 是 decision 节点发给回答者（agent/human）的问题。
+type DecisionRequest struct {
+	NodeID  string   `json:"nodeId"`
+	Actor   string   `json:"actor"`
+	Prompt  string   `json:"prompt"`
+	Options []string `json:"options,omitempty"`
+	RunID   string   `json:"runId,omitempty"`
+	RunDir  string   `json:"runDir,omitempty"`
+}
+
+// Interactor 负责暂停 workflow、向 agent/human 提问并等待回答；回答的 JSON 成为节点输出。
+type Interactor interface {
+	Ask(ctx context.Context, req DecisionRequest) (json.RawMessage, error)
+}
+
 // Builtin 是宿主内置任务；Env 提供项目根、工作区根与本次运行目录。
 type Builtin func(ctx context.Context, env Env) (json.RawMessage, error)
 
@@ -47,6 +62,7 @@ type Options struct {
 	WorkspaceRoot string // 工作区根目录；非空时创建 runs/workflows/<run-id>/...
 	RunID         string // 空则自动生成
 	Caller        Caller
+	Interactor    Interactor // decision 节点用；nil 时遇到 decision 节点会失败
 	Builtins      map[string]Builtin
 }
 
@@ -110,11 +126,13 @@ func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, e
 		start := time.Now()
 		stepCtx := ctx
 		cancel := func() {}
-		timeout := time.Duration(n.TimeoutSeconds) * time.Second
-		if timeout <= 0 {
-			timeout = 10 * time.Minute
-		} // 默认上限，防节点无 timeout 永久占住请求
-		stepCtx, cancel = context.WithTimeout(ctx, timeout)
+		if !(n.Decision != nil && n.TimeoutSeconds == 0) {
+			timeout := time.Duration(n.TimeoutSeconds) * time.Second
+			if timeout <= 0 {
+				timeout = 10 * time.Minute
+			} // 默认上限，防节点无 timeout 永久占住请求
+			stepCtx, cancel = context.WithTimeout(ctx, timeout)
+		}
 
 		var out json.RawMessage
 		var stepErr error
@@ -128,7 +146,16 @@ func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, e
 			}
 		}
 		if stepErr == nil {
-			if n.Builtin != "" {
+			if n.Decision != nil {
+				if opts.Interactor == nil {
+					stepErr = fmt.Errorf("decision 节点 %s 需要交互回调（Interactor 为空）", n.ID)
+				} else {
+					out, stepErr = opts.Interactor.Ask(stepCtx, DecisionRequest{
+						NodeID: n.ID, Actor: n.Decision.Actor, Prompt: n.Decision.Prompt,
+						Options: n.Decision.Options, RunID: res.RunID, RunDir: res.RunDir,
+					})
+				}
+			} else if n.Builtin != "" {
 				fn, ok := opts.Builtins[n.Builtin]
 				if !ok {
 					stepErr = fmt.Errorf("builtin 任务未注册: %q", n.Builtin)

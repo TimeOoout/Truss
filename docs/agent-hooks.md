@@ -1,0 +1,57 @@
+# Agent hooks 与 workflow decision（M14 收口）
+
+Truss 不托管会话，但可以给 agent 宿主提供 **opt-in hook**，让会话先走 Truss 的 workflow / round 协议，而不是一直手工重跑检查命令。`truss hook` 读取规范化 JSON 事件并输出 JSON；还没有接 hook 的宿主仍可按 `AGENTS.md` 使用 CLI/MCP。
+
+## truss hook
+
+```bash
+# 会话开始：注入当前项目 workflow 与 Truss 工作约定
+truss hook --event session-start --dir .
+
+# 工具调用前：编辑类工具要求存在未过期的 activity round
+truss hook --event pre-tool --dir . --tool Edit
+
+# 或从 stdin 读事件 JSON
+echo '{"event":"session-start","dir":"."}' | truss hook
+```
+
+输出形如：
+
+```json
+{"decision":"allow","event":"session-start","context":"[Truss hook] ..."}
+{"decision":"block","event":"pre-tool","message":"编辑前先走 Truss 检查点..."}
+```
+
+- `session-start` / `userpromptsubmit`：列出项目 `workflows/<id>.json`，提示先 `truss twc context` / `round start`，再用 `truss run -workflow <id> .`；有活动 round 时附上 round 信息。
+- `pre-tool`：`Write` / `Edit` / `MultiEdit` / `NotebookEdit` / `apply_patch` 等编辑类工具若没有活动且未过期的 round，返回 `decision:"block"` 并以退出码 2 结束；只读工具和不在项目中的路径放行。
+- `post-tool`：编辑后返回提醒消息，要求用 `truss run -workflow <id> .` 验证，不要手工重放已编排的检查步骤。
+
+宿主适配器（例如 Claude Code / 自定义 CLI 包装）只需把宿主的会话事件映射到 `session-start` / `pre-tool` / `post-tool`，把 `decision:"block"` 当作拒绝编辑即可；Truss 本身不做会话编排。
+
+## workflow decision 节点
+
+WorkflowDAG 节点新增可选 `decision` 字段，用于长任务中途让 agent 或人做决策：
+
+```json
+{
+  "id": "choose-approach",
+  "decision": {
+    "actor": "human",
+    "prompt": "选择发布方案：A 直接发布，B 先跑完整 E2E？",
+    "options": ["A", "B"]
+  }
+}
+```
+
+- `actor` 必填：`agent` 或 `human`；`prompt` 必填；`options` 可省略（自由回答），给定时不能为空或重复；
+- `decision` 节点与 `builtin` / `plugin`+`tool` 三选一（不能混用）；
+- 执行到该节点时 run 暂停，`run.json` 的 `pendingDecision` 暴露 `{nodeId, actor, prompt, options, runId, runDir}`，状态为 `waiting`；
+- 回答：`POST /v1/runs/{id}/answer`，body `{"node":"choose-approach","answer":"A"}`；或 CLI：
+
+  ```bash
+  truss twc answer -run <run-id> -node choose-approach -answer "A"
+  ```
+
+- 回答字符串以 JSON 字符串成为该节点输出，下游可用 `${choose-approach.output}`；继续后 run 回到 `running`；
+- `timeoutSeconds` 省略时 decision 节点不设自动超时（等待人/agent）；显式设置则按超时失败；
+- `decision` 节点需要宿主正在执行该 run（进程存活），回答文件写入 `runs/workflows/<run-id>/decision/<node>.answer.json`。

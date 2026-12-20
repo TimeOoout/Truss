@@ -60,6 +60,10 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "twc" {
 		os.Exit(runTWC(os.Args[2:]))
 	}
+	// `truss hook`：agent 宿主 opt-in hook（M14；session-start / pre-tool 等）。
+	if len(os.Args) > 1 && os.Args[1] == "hook" {
+		os.Exit(runHook(os.Args[2:]))
+	}
 
 	// 监听地址做成参数而不是写死，理由是：
 	//   - 端口冲突时不用改代码重编译（这对答辩演示很重要）；

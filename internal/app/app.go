@@ -220,6 +220,7 @@ func Run(ctx context.Context, cfg Config) error {
 			httpapi.WithProjectRunner(st.runProjectWorkflow),
 			httpapi.WithRunLister(func() (any, error) { return st.listRuns(), nil }),
 			httpapi.WithRunGetter(func(id string) (any, error) { return st.getRun(id) }),
+			httpapi.WithRunAnswerer(st.answerRun),
 			httpapi.WithTWCPlanner(st.planTWCHTTP)))),
 
 		// 防慢速攻击（Slowloris）：客户端只发一半请求头就挂着不动，

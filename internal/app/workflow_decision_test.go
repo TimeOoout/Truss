@@ -1,0 +1,60 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/TimeOoout/truss/twc/workflow"
+)
+
+func TestDecisionPauseAnswerRoundTrip(t *testing.T) {
+	root := t.TempDir()
+	s := &stack{workspaceShared: filepath.Join(root, "shared")}
+	rec := RunRecord{RunID: "run-ask", Status: "running", StartedAt: time.Now()}
+	if err := s.saveRun(rec); err != nil {
+		t.Fatal(err)
+	}
+	inter := &hostInteractor{st: s, rec: &rec, runDir: filepath.Join(s.runsRoot(), "run-ask")}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	type result struct {
+		raw json.RawMessage
+		err error
+	}
+	ch := make(chan result, 1)
+	go func() {
+		raw, err := inter.Ask(ctx, workflow.DecisionRequest{NodeID: "choose", Actor: "human", Prompt: "选哪个？", Options: []string{"A", "B"}})
+		ch <- result{raw, err}
+	}()
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		got, err := s.getRun("run-ask")
+		if err == nil && got.PendingDecision != nil {
+			if got.Status != "waiting" || got.PendingDecision.NodeID != "choose" {
+				t.Fatalf("等待态记录不对: %+v", got)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("run 未进入 waiting: %+v %v", got, err)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if err := s.answerRun("run-ask", "wrong-node", "A"); err == nil {
+		t.Fatal("错误节点应被拒绝")
+	}
+	if err := s.answerRun("run-ask", "choose", "A"); err != nil {
+		t.Fatalf("answerRun: %v", err)
+	}
+	res := <-ch
+	if res.err != nil || string(res.raw) != `"A"` {
+		t.Fatalf("Ask 应返回答案 JSON: %q %v", res.raw, res.err)
+	}
+	got, err := s.getRun("run-ask")
+	if err != nil || got.PendingDecision != nil || got.Status != "running" {
+		t.Fatalf("回答后应清除 pending 并回到 running: %+v %v", got, err)
+	}
+}

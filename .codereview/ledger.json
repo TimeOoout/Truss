@@ -13,13 +13,13 @@
     "note": "Legacy rounds are migrated read-only. New closed rounds may not leave P0–P2 (or promised-contract findings) unfixed; P3 may close only when an ownerRound is recorded."
   },
   "project": {
-    "version": "v2.4.0-beta",
+    "version": "v2.5.0-alpha",
     "versionName": "Where_the_expedition_starts",
-    "stage": "beta",
-    "stageNote": "第十二轮 CR 验收通过并闭合，`v2.4.0-beta.1 → v2.4.0-beta`；M10/M25/M11 已完成，M21/M14 进行中；v2.0.0 尚未发布",
+    "stage": "alpha",
+    "stageNote": "M14 收口周期（v2.5.0-alpha）：M12/M13/M15 推迟到 v2+；已落地 workflow decision 节点与 truss hook 基础（0077）；M14 完成后 feature freeze 并进入对外 release 收口",
     "checked": "2026-12-20",
-    "acceptanceBaseline": "`go test ./...` 402 个 pass（320 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 12,441,088 B（约 11.84 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
-    "readmeStatus": "v2 尚未发布 `v2.0.0`；M10（wasm）、M11（Python SDK）、M25（dev-workflow）与 M30（多会话检查点 round/stateVersion/lease/fencing/context/handoff）均已完成；当前版本与剩余长尾只以 ROADMAP 顶部/里程碑表为准。"
+    "acceptanceBaseline": "`go test ./...` 406 个 pass（324 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 12,475,904 B（约 11.90 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
+    "readmeStatus": "当前为 **v2.5.0-alpha** M14 收口周期：M12/M13/M15 推迟到 v2+；M14 完成（agent hook + workflow decision）后进入 feature freeze 与对外 release 收口。"
   },
   "rounds": [
     {

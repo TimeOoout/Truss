@@ -108,6 +108,7 @@ A / B / C，每个一句优劣。
 | 2026-12-20 | [0074](0074-breaking-m4-layout.md) | v2.4.0-alpha 破坏性布局：移除 workflow.dag.json、runs 分 rounds/workflows | 已定 | M21 / M30 |
 | 2026-12-20 | [0075](0075-runs-cache.md) | runs 缓存上限 runsCacheMaxBytes 与旧 runs 归档 | 已定 | M21 |
 | 2026-12-20 | [0076](0076-cr-ledger.md) | CR 台账单一事实源与冷热分层：JSON ledger + render/check/show + P3 backlog | 已落地 | M25 |
+| 2026-12-20 | [0077](0077-m14-closeout-hooks-decisions.md) | 收口到对外 release：M14 增加 agent hook 与 workflow decision 字段；M12/M13/M15 推迟到 v2+ | 已定（部分落地） | M14 / M21 |
 
 ## 什么时候不写这里
 

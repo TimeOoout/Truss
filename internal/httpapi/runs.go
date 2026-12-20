@@ -4,7 +4,12 @@
 
 package httpapi
 
-import "net/http"
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+)
 
 func handleRunList(list func() (any, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -34,5 +39,39 @@ func handleRunGet(get func(string) (any, error)) http.HandlerFunc {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"run": v})
+	}
+}
+
+// handleRunAnswer 回答等待中的 decision 节点：POST /v1/runs/{id}/answer
+func handleRunAnswer(answer func(string, string, string) error, token string, insecure bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !authorized(r, token, insecure) {
+			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
+			return
+		}
+		if answer == nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "运行决策回答未接入"})
+			return
+		}
+		id := r.PathValue("id")
+		var req struct {
+			Node   string `json:"node"`
+			Answer string `json:"answer"`
+		}
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&req); err != nil {
+			if errors.Is(err, io.EOF) {
+				writeJSON(w, http.StatusBadRequest, map[string]any{"error": "请求不能为空"})
+			} else {
+				writeJSON(w, http.StatusBadRequest, map[string]any{"error": "请求不是合法 JSON: " + err.Error()})
+			}
+			return
+		}
+		if err := answer(id, req.Node, req.Answer); err != nil {
+			writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 	}
 }

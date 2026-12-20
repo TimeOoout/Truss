@@ -131,6 +131,35 @@ func TestRunsCacheMaxBytesRejectsNegative(t *testing.T) {
 	}
 }
 
+func TestDecisionNodeValidation(t *testing.T) {
+	valid := `{"schemaVersion":"twc/v1","nodes":[{"id":"ask","decision":{"actor":"agent","prompt":"选哪个？","options":["A","B"]}}]}`
+	pj := writeWorkflowProject(t, "", map[string]string{"default.json": valid})
+	if rep := CheckProjectDir(pj); !rep.OK {
+		t.Fatalf("合法 decision 节点应通过: %v", rep.Violations)
+	}
+	for _, wf := range []string{
+		`{"schemaVersion":"twc/v1","nodes":[{"id":"ask","decision":{"actor":"other","prompt":"p"}}]}`,
+		`{"schemaVersion":"twc/v1","nodes":[{"id":"ask","decision":{"actor":"human","prompt":""}}]}`,
+		`{"schemaVersion":"twc/v1","nodes":[{"id":"ask","builtin":"go-test","decision":{"actor":"human","prompt":"p"}}]}`,
+		`{"schemaVersion":"twc/v1","nodes":[{"id":"ask","decision":{"actor":"human","prompt":"p","options":["A","A"]}}]}`,
+	} {
+		pj := writeWorkflowProject(t, "", map[string]string{"default.json": wf})
+		rep := CheckProjectDir(pj)
+		if rep.OK {
+			t.Fatalf("非法 decision 配置应失败: %s", wf)
+		}
+		found := false
+		for _, v := range rep.Violations {
+			if v.RuleID == "P-026" {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("应报 P-026: %v", rep.Violations)
+		}
+	}
+}
+
 func TestMultiWorkflowNeedsExplicitSelection(t *testing.T) {
 	const wf = `{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`
 	pj := writeWorkflowProject(t, "", map[string]string{"cr.json": wf, "page.json": wf})

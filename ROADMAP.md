@@ -4,11 +4,11 @@
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
-- 当前版本：**v2.4.0-beta**
+- 当前版本：**v2.5.0-alpha**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**beta**（第十二轮 CR 验收通过并闭合，`v2.4.0-beta.1 → v2.4.0-beta`；M10/M25/M11 已完成，M21/M14 进行中；v2.0.0 尚未发布）
+- 发布阶段：**alpha**（M14 收口周期（v2.5.0-alpha）：M12/M13/M15 推迟到 v2+；已落地 workflow decision 节点与 truss hook 基础（0077）；M14 完成后 feature freeze 并进入对外 release 收口）
 - 最后核对：2026-12-20
-- 验收基线：`go test ./...` 402 个 pass（320 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 12,441,088 B（约 11.84 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 406 个 pass（324 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 12,475,904 B（约 11.90 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---
@@ -237,10 +237,10 @@ ACL 区分不了「框架」和「插件」——两者的权限完全一样。
 | M30 | **多会话检查点协议** | **已完成** | 自描述目录识别（向上找 `truss.project/` / `truss.workspace/`）+ context pack + `twc round start/finish` + stateVersion（乐观并发）；单宿主进程（`.truss/truss.lock`）；`runs/rounds/<round-id>/{input,shared,output,tmp}` 隔离；lease/fencing、git worktree 后置；防跳步靠 finish 验收（0019）。**已落地（第一片）**：`twc/round` 项目级 stateVersion + `truss twc round start/finish`（`.truss/rounds.json` 原子写、active round 唯一、finish 校验 round id/baseVersion、成功后 stateVersion+1；context 输出项目/工作流原文；后续补：start 校验节点存在并带 nodeSpec、finish 跑 project.CheckProjectDir 未通过拒绝 ok、outcome=failed 可记录）；**已落地（MCP）**：truss mcp 新增 round_start / round_finish 工具；**已落地（Python 自举插件）**：`truss-plugins/timeooout-dev-workflow` 将当前 workflow 的 project-check/go-test/go-vet/cross-build/doc-sync 改为 Python 插件工具，project.json 引用 `github.com/timeooout/dev-workflow@1.0.0`；**已落地（lease/fencing）**：round Start 发 1h lease + 递增 fencingToken，过期可接管并标 expired，Finish 校验 fencing/lease；CLI/MCP 支持 fencing 参数；runDir=<project>/runs/rounds/<round-id>/{input,shared,output,tmp} 已隔离；context pack 裁剪待做；`tools/roundselfcheck` 现在自动 round start → `repo_workflow_selfcheck.py`（build Python 插件 → 临时宿主 install → truss run . 验证节点）→ round finish（成功 ok/失败 failed 都留记录）；CI 合并为单步 round + workflow self-check |
 | M10 | wasm 运行时（wazero） | **已完成** | WASI 沙箱；`fs.open/read/close` 句柄式接口；分块读避免跨内存拷贝。**已落地（第一版）**：wazero v1.12.0 runtime、wasip1 SDK stdio NDJSON、`build --target=wasm` 编译/魔数校验；**已落地（能力桥）**：`ReadFile`/`WriteFile` 经 stdio host_id 桥走 `CapabilityDeps.ExecForPlugin`（fs.read/write 审计）；**已落地（Call/总线桥）**：wasm `sdk.Call` 经 stdio `plugin.call` → `stack.callPlugin`（depth 传递）；`sdk.Publish/Subscribe` 经 `bus.*` 桥 + `__truss_event` 分发；**已落地（SDK 完整化）**：wasm DataDir/Startup 能力/Stat/List、Python Call/总线/FS、Go/Python API 对齐；**已验**：CLI build --target=wasm → install → project/run E2E（devnote 0054）；Python SDK zip（含 truss_sdk.py 附加脚本）→ install → project/run → fs 能力 E2E（devnote 0055，修了附加脚本安装）；**已补 E2E**：tests/e2e/e2e_python_call_bus.py（两个 Python 插件真实 Call / bus publish→subscribe）通过；tests/e2e/e2e_python_venv.py（truss build --target=python + python.dependencies + venv + project run，run7）通过；**已落地（2026-12-19）**：WASI 句柄式只读 FS + 资源配额（devnote 0072）：`sdk.OpenFile`/`FileHandle.ReadAt`/`Close`；wasm 实例内句柄表（`openedBy` 绑定当前插件/实例）；`fs.open/read(handle)/close` wire op（data base64、offset/limit、EOF）；`capability.Host.OpenFile` 保留逻辑根/白名单/审计；宿主配额 32 句柄 / 单次 1 MiB / 单插件总读写各 64 MiB；超时/Stop/崩溃清空句柄；旧 `fs.read/write/stat/list` 兼容；单测 + 真 wasm E2E |
 | M11 | Python SDK | **已完成** | 不打包、不编译：用用户解释器 + 每插件 venv；启动前自检版本与依赖。**已落地（第一版）**：manifest `mode=python`、`runtime.NewPythonFromManifest`（TRUSS_PYTHON/PATH 解释器、TRUSS_ADDR 协议）、`sdk/python/truss_sdk.py`（Tool/serve/config/read_file/write_file，仅标准库）；**已落地（toolchain 下载，实测通过）**：`internal/toolchain` PythonPinned/EnsurePython（Windows/amd64 托管归档已改为 python-build-standalone install_only（含 pip/venv，SHA-256 固定），Linux/amd64 与 Linux/arm64 同源；app 解析 TRUSS_PYTHON > managed > PATH > 自动下载）；runpy launcher 解决 embeddable 的 sys.path；**已落地（build 目标）**：`truss build --target=python` 打包 plugin.py + 同目录 flat `.py`（truss_sdk.py），E2E 通过；**已落地（venv）**：manifest/python `requiresPython` + `dependencies`，每插件 `<data>/.venv/<name>-<version>`，pip --python 安装 + pip check 自检 + stamp 复用；Go toolchain 路径对齐 `<root>/go/<version>`；**已补 E2E**：Python Call/总线真 E2E（tests/e2e/e2e_python_call_bus.py）通过；**uv E2E（2026-12-20）**：tests/e2e/e2e_python_venv.py 支持 `TRUSS_TEST_UV`，真实 uv 0.5.9 显式路径完成 build→install→venv(uv pip install/check)→project run→value=wheel-ok（run2）；**Linux Python 归档（2026-12-20）**：`PythonPinned` 新增 linux/amd64（e9cf6f7d…）与 linux/arm64（91557c4b…）Astral python-build-standalone 20250409 install_only tar.gz，SHA-256 固定；tar 解压支持校验过的相对 symlink 并把顶层 `python/` 归一到 `bin/python3`；Windows 仍用 python.org embeddable；**Linux 真机 CI E2E（2026-12-20）**：ubuntu-latest 的 `TestLinuxPythonArchiveReal` 下载 pin 归档 → venv → pip 本地 wheel 通过；M11 完成 |
-| M12 | 共享缓存 | 未开始 | 内容寻址、只读共享、全局配额；manifest `cache` 段已就绪 |
-| M13 | 组件包 | 未开始 | 包级 `pack.json`（含 summary/explanation）；统一生命周期；包内总线 |
-| M14 | MCP 接入（治理面先行） | 进行中 | 只读 stdio 工具先暴露：`project check` / `check` / `repair`(dry-run) / `status` / `logs`，以及多会话的 `context` / `state` / `handoff` / `lease`；写操作与插件工具暴露后续单独授权；MCP 只做工具层，不做编排者（0019）。**已落地**：5 个只读治理工具（`truss mcp`）；多会话工具待 M30 |
-| M15 | 文件访问审计 | 未开始 | 只做留痕（ETW），不做实时阻断；需要管理员权限，默认关闭 |
+| M12 | 共享缓存 | 推迟到 v2+ | 内容寻址、只读共享、全局配额；manifest `cache` 段已就绪 |
+| M13 | 组件包 | 推迟到 v2+ | 包级 `pack.json`（含 summary/explanation）；统一生命周期；包内总线 |
+| M14 | MCP 接入（治理面先行） | 进行中 | 只读 stdio 工具先暴露：`project check` / `check` / `repair`(dry-run) / `status` / `logs`，以及多会话的 `context` / `state` / `handoff` / `lease`；写操作与插件工具暴露后续单独授权；MCP 只做工具层，不做编排者（0019）。**已落地**：5 个只读治理工具（`truss mcp`）；多会话工具待 M30 **2026-12-20 收口决定**：M14 为对外 release 前最后一个里程碑；增加 agent host hook（`truss hook`）使 agent 先走 Truss workflow/round，并增加 workflow `decision` 字段（agent/human 中途决策，可暂停等待）；M14 完成后 feature freeze，进入对外 release 收口；M12/M13/M15 推迟到 v2+（0077）。**已落地（2026-12-20）**：`truss hook --event session-start|pre-tool|post-tool`（opt-in；session-start 注入 workflow 约定，pre-tool 编辑工具要求活动 round，post-tool 提醒 truss run）；workflow `decision` 字段（P-026；run waiting/pendingDecision；POST /v1/runs/{id}/answer 与 `truss twc answer`）；测试覆盖。**M14 剩余**：真实宿主 adapter 接入与 MCP 收尾。 |
+| M15 | 文件访问审计 | 推迟到 v2+ | 只做留痕（ETW），不做实时阻断；需要管理员权限，默认关闭 |
 
 ### v3 —— TWC L2 / L2.5（概率规划）
 
@@ -344,6 +344,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-20 | 进入 v2.5.0-alpha M14 收口：M12/M13/M15 推迟到 v2+；workflow `decision` 节点（agent/human 暂停等待，schema P-026、run pendingDecision、POST /v1/runs/{id}/answer、truss twc answer）与 `truss hook`（session-start / pre-tool / post-tool）落地；0077；基线 406 pass / 12,475,904 B |
 | 2026-12-20 | CR 自动化拆为独立插件 `truss-plugins/timeooout-cr-ledger`（`cr-ledger@1.0.0`：render/check/show）和独立 `cr` 流；`site-workflow` 回退到 1.1.0，撤销为 CR 页加的导航/标签/`bugs` 特判；旧 `.codereview/bugs/` 只读说明改名 `ARCHIVE.md`，不参与 render/check |
 | 2026-12-20 | CR 台账改造（devnote 0076）：新增 `.codereview/ledger.json`（12 轮 / 221 条 findings：等级、是否修、证据、责任轮次）；`cr_ledger.py render/check/show` 生成 README/ROADMAP/评审索引/热层 STATUS/P3 BACKLOG，CI 加 check；历史归档保留 legacy，新政策从下一轮生效 |
 | 2026-12-20 | 修复 DCO 检查在新分支/tag 推送时误查整个历史的问题：首次推送只检查 `PUSH_AFTER` 这一个提交（历史未签提交不追溯）；主分支和 PR 范围不变 |

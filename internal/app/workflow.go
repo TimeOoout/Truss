@@ -134,6 +134,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	s.registerRun(runID, filepath.Dir(pjDir), runDir)
 	defer s.unregisterRun(runID)
 	rec := RunRecord{RunID: runID, ProjectRoot: filepath.Dir(pjDir), Status: "running", StartedAt: time.Now().UTC()}
+	interactor := &hostInteractor{st: s, rec: &rec, runDir: runDir}
 	_ = s.saveRun(rec)
 	if spec.RunsCacheMaxBytes > 0 && s.runsRoot() != "" {
 		preserve := map[string]bool{}
@@ -151,6 +152,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 		WorkspaceRoot: wsRoot,
 		RunID:         runID,
 		Caller:        &stackCaller{st: s, ids: ids},
+		Interactor:    interactor,
 		Builtins:      builtinTasks(),
 	})
 	fin := time.Now().UTC()

@@ -95,7 +95,8 @@ type WorkflowNode struct {
 	ID             string            `json:"id"`
 	Plugin         string            `json:"plugin,omitempty"`
 	Tool           string            `json:"tool,omitempty"`
-	Builtin        string            `json:"builtin,omitempty"` // 宿主内置任务名（dev-workflow）；与 plugin+tool 二选一
+	Builtin        string            `json:"builtin,omitempty"`  // 宿主内置任务名（dev-workflow）；与 plugin+tool 二选一
+	Decision       *WorkflowDecision `json:"decision,omitempty"` // agent/human 中途决策节点；与 builtin/plugin+tool 三选一
 	After          []string          `json:"after,omitempty"`
 	Inputs         map[string]string `json:"inputs,omitempty"`
 	Outputs        []string          `json:"outputs,omitempty"`
@@ -103,6 +104,13 @@ type WorkflowNode struct {
 	Capabilities   []string          `json:"capabilities,omitempty"`
 	TimeoutSeconds int               `json:"timeoutSeconds,omitempty"`
 	OnFailure      string            `json:"onFailure,omitempty"` // abort / skip
+}
+
+// WorkflowDecision 是 workflow 的中途决策节点：run 暂停，等待 agent 或人回答后继续。
+type WorkflowDecision struct {
+	Actor   string   `json:"actor"`             // agent / human
+	Prompt  string   `json:"prompt"`            // 给回答者的问题
+	Options []string `json:"options,omitempty"` // 可选项；空表示自由回答
 }
 
 // WorkflowDAG 对应 truss.project/workflow.json。
@@ -380,9 +388,27 @@ func validateWorkflowDAG(d *WorkflowDAG) []Violation {
 		} else {
 			ids[n.ID] = true
 		}
-		// 节点是二选一：宿主内置任务（builtin）或插件工具（plugin + tool）。
+		// 节点是三选一：宿主内置任务（builtin）、插件工具（plugin + tool）或中途决策（decision）。
 		hasBuiltin := strings.TrimSpace(n.Builtin) != ""
-		if hasBuiltin {
+		if n.Decision != nil {
+			if hasBuiltin || strings.TrimSpace(n.Plugin) != "" || strings.TrimSpace(n.Tool) != "" {
+				vs = append(vs, errV("P-026", base+".decision", "decision 节点不能再写 builtin / plugin / tool"))
+			}
+			if n.Decision.Actor != "agent" && n.Decision.Actor != "human" {
+				vs = append(vs, errV("P-026", base+".decision.actor", "decision.actor 只能是 agent / human"))
+			}
+			if strings.TrimSpace(n.Decision.Prompt) == "" {
+				vs = append(vs, errV("P-026", base+".decision.prompt", "decision.prompt 必填"))
+			}
+			seenOpt := map[string]bool{}
+			for j, opt := range n.Decision.Options {
+				opt = strings.TrimSpace(opt)
+				if opt == "" || seenOpt[opt] {
+					vs = append(vs, errV("P-026", fmt.Sprintf("%s.decision.options[%d]", base, j), "decision.options 不能有空值或重复"))
+				}
+				seenOpt[opt] = true
+			}
+		} else if hasBuiltin {
 			if n.Plugin != "" || n.Tool != "" {
 				vs = append(vs, errV("P-012", base+".builtin", "builtin 节点不能再写 plugin / tool"))
 			}

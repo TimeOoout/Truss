@@ -1,0 +1,50 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func writeHookProject(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	pj := filepath.Join(root, "truss.project")
+	if err := os.MkdirAll(filepath.Join(pj, "workflows"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pj, "project.json"), []byte(`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pj, "workflows", "default.json"), []byte(`{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+func TestHookSessionStartContextAndEditGuard(t *testing.T) {
+	root := writeHookProject(t)
+	start := hookDecision(hookEvent{Event: "session-start", Dir: root})
+	if start.Decision != "allow" || !strings.Contains(start.Context, "default") || !strings.Contains(start.Context, "truss run") {
+		t.Fatalf("session-start 应注入 workflow 约定: %+v", start)
+	}
+	blocked := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Edit"})
+	if blocked.Decision != "block" || !strings.Contains(blocked.Message, "round start") {
+		t.Fatalf("无 active round 的编辑应被阻止: %+v", blocked)
+	}
+	if read := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Read"}); read.Decision != "allow" {
+		t.Fatalf("只读工具不应被阻止: %+v", read)
+	}
+	if err := os.MkdirAll(filepath.Join(root, ".truss"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	state := `{"round":{"id":"r1","workflow":"default","node":"check","status":"started","leaseExpiresAt":"` + time.Now().Add(time.Hour).UTC().Format(time.RFC3339) + `"}}`
+	if err := os.WriteFile(filepath.Join(root, ".truss", "rounds.json"), []byte(state), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if allowed := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Edit"}); allowed.Decision != "allow" {
+		t.Fatalf("有 active round 时应允许编辑: %+v", allowed)
+	}
+}

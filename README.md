@@ -4,12 +4,12 @@
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-online-blue?style=flat)](https://timeooout.github.io/Truss/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat)](LICENSE)
 <!-- BEGIN CR-LEDGER:README-VERSION -->
-[![Version](https://img.shields.io/badge/version-v2.4.0--beta-orange?style=flat)](ROADMAP.md)
+[![Version](https://img.shields.io/badge/version-v2.5.0--alpha-orange?style=flat)](ROADMAP.md)
 <!-- END CR-LEDGER:README-VERSION -->
 [![Go](https://img.shields.io/badge/go-1.27%2B-00ADD8?style=flat)](go.mod)
 
 <!-- BEGIN CR-LEDGER:README-HEADER -->
-> 对应版本：v2.4.0-beta（最后核对 2026-12-20）
+> 对应版本：v2.5.0-alpha（最后核对 2026-12-20）
 >
 > 进度、里程碑、验收基线的唯一事实来源是 [ROADMAP.md](ROADMAP.md)；本 README 只做入口。
 <!-- END CR-LEDGER:README-HEADER -->
@@ -29,10 +29,11 @@
   自动下载/托管解释器、每插件 venv 依赖自检）；
 - **开发流程模板**：`truss project init`（内置 `dev-workflow` / `minimal`，也支持外部目录模板）；
 - **MCP 治理面**：`truss mcp`（project_check / check / repair dry-run / status / logs，以及 M30 round_start / round_finish / twc_context）。
+- **agent hook 与中途决策**：`truss hook`（session-start / pre-tool / post-tool 的 opt-in 防绕过 hook）与 workflow `decision` 节点（agent/human 暂停决策，`truss twc answer`）；见 [docs/agent-hooks.md](docs/agent-hooks.md)。
 - **独立演示模板**：`templates/demo-web/`（不内嵌令牌，手动填 token 仅存 sessionStorage）。
 
 能力详情与限制：[docs/sdk-capabilities.md](docs/sdk-capabilities.md)、[docs/project-templates.md](docs/project-templates.md)、
-[docs/architecture.md](docs/architecture.md)。
+[docs/agent-hooks.md](docs/agent-hooks.md)、[docs/architecture.md](docs/architecture.md)。
 
 ## 快速开始（Linux / Windows）
 
@@ -208,11 +209,11 @@ Signed-off-by: Your Real Name <you@example.com>
 ## 版本与路线图
 
 <!-- BEGIN CR-LEDGER:README-CURRENT -->
-当前 **v2.4.0-beta**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
+当前 **v2.5.0-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
 验收通过后的新周期按 MINOR+1 开始；详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-v2 尚未发布 `v2.0.0`；M10（wasm）、M11（Python SDK）、M25（dev-workflow）与 M30（多会话检查点 round/stateVersion/lease/fencing/context/handoff）均已完成；当前版本与剩余长尾只以 ROADMAP 顶部/里程碑表为准。
+当前为 **v2.5.0-alpha** M14 收口周期：M12/M13/M15 推迟到 v2+；M14 完成（agent hook + workflow decision）后进入 feature freeze 与对外 release 收口。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 许可与社区

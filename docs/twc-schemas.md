@@ -68,6 +68,9 @@ truss.workspace/
 | `nodes[].capabilities` | string[] | 否 | 节点能力声明 |
 | `nodes[].timeoutSeconds` | int | 否 | 不能为负 |
 | `nodes[].onFailure` | string | 否 | `abort` / `skip` |
+| `nodes[].decision` | object | 否 | 中途决策节点：`{actor: "agent"|"human", prompt, options?}`；与 builtin/plugin+tool 三选一。执行到该节点暂停 run，等待回答后以回答 JSON 作为输出。 |
+
+decision 节点：`actor` 只能是 `agent` / `human`，`prompt` 必填；`options` 可省略（自由回答），给出时不能有空值/重复。`timeoutSeconds` 省略时 decision 节点不设自动超时；设置后按该超时等待。run record 的 `pendingDecision` 暴露当前问题，回答通过宿主 `POST /v1/runs/{id}/answer` 或 `truss twc answer -run <id> -node <id> -answer <文本>` 写入。
 
 ### 2.3 GapPluginSpec（`gap-plugins/<id>.json`）
 
@@ -144,6 +147,7 @@ truss.workspace/
 | `P-023` | error | workflow id（`workflows/<id>.json` 文件名）非法 |
 | `P-024` | error | workflow id 重复 |
 | `P-025` | error | ProjectSpec `runsCacheMaxBytes` 为负数 |
+| `P-026` | error | decision 节点字段非法，或与 builtin/plugin/tool 混用 |
 
 ## 5. 用法
 

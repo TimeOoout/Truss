@@ -18,6 +18,12 @@
 ### 编排原则
 
 - 确定性步骤优先用 builtin（`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync` / `fix` / `consolidate` / `cr` / `cr-fix`）；需要业务动作时才用 `plugin` + `tool`。不要写不存在的 builtin；当前没有通用 `shell`/LLM 节点，需要时先提出并实现。
+- **既没有可用 builtin、也没有现有插件工具时**：不要删掉步骤、退回 LLM 手工反复执行，或编造一个不存在的 builtin/工具名。先读插件编写文档并自己写一个最小插件，再把它接进 workflow：
+  - 入口：`README.md` 的「写一个插件」、`docs/sdk-capabilities.md`、`docs/manifest.md`；Python 示例见 `plugins/dev-workflow/`（`plugin.json` + `plugin.py`）；
+  - 写 `plugin.json` 与入口（Python 固定 `plugin.py`；Go 用 `sdk.Serve`），声明所需 `tools` 与最小 `capabilities`；
+  - 构建并安装：`truss build --target=python|wasm|exec [源目录]`（Go 编译用 `--go`），按宿主安装流程装入并把插件加入项目 `project.json` 的 `plugins`；
+  - 在 workflow 里新增 `plugin` + `tool` 节点，先 `truss project check .` 再 `truss run -workflow <id> .` 验证。
+  - 如果当前环境没有权限安装/构建，或能力边界不清，把缺口与原样命令记入 round handoff 并问用户；不要假装已经自动化。
 - `after` 只控制执行顺序；数据传递用 `inputs`（`${<node>.output}` 会把上游整个 JSON 输出传下去）。不要假定 `outputs` 名单会自动切字段——节点实际返回的整体 JSON 才是下游可见的输出。
 - 每个 workflow 一个文件：`truss.project/workflows/<id>.json`（旧 `workflow.dag.json` 仍算默认 `default`）。只修改本会话负责的 workflow，不要顺手改其他角色的流；改完先跑 `truss project check .`。
 - 失败时只读 `steps[].error` 和 `runs/<run-id>/output/<failed-node>.json`，修完重跑同一条 `truss run -workflow <id> .`；不要让 LLM 重新逐条执行已经通过的节点。
@@ -27,7 +33,7 @@
 
 - **普通推进流**：例如 `default`（check → test → vet → cross-build → doc-sync → cr → cr-fix → consolidate）；当前仓库的 `workflow.dag.json` 就是这条。
 - **CR 流**：编排 check/test/vet、记录门禁与修复记录；真正的 findings 由独立 review 会话产生并写入 `.codereview/<round>/`。需要先用 `truss twc context -workflow cr ...` 确认节点存在，不要假设仓库已经定义了 `cr` 流。
-- **主页面/页面编辑流**（例如 `workflows/page.json`）：先检查是否已有该文件；没有就由负责主页面的会话创建它，节点只引用存在的 builtin/已安装插件工具（例如项目检查、文档/资源检查、页面构建、必要的插件工具）。创建或修改后必须 `truss project check .`，然后按下面流程跑。
+- **主页面/页面编辑流**（例如 `workflows/page.json`）：先检查是否已有该文件；没有就由负责主页面的会话创建它，节点只引用存在的 builtin/已安装插件工具（例如项目检查、文档/资源检查、页面构建、必要的插件工具）。如果页面构建/校验没有对应 builtin 且现有插件也没有该 tool，按上面的规则读插件编写文档、写并安装一个小插件，再用 `plugin` + `tool` 节点接入；不要阻塞在“没有自动化”上。创建或修改后必须 `truss project check .`，然后按下面流程跑。
 
 ### 主页面会话的推荐节奏
 

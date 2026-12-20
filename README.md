@@ -56,6 +56,14 @@ go build -trimpath -ldflags "-s -w" -o bin\truss.exe .\cmd\truss
 
 打开 <http://127.0.0.1:7777/demo/>（`/` 会 302 到 `/demo/`）可以直接在页面里校验/修复清单；平台命令与更多入口见 [docs/architecture.md](docs/architecture.md)。
 
+单 exe 全新环境起步（语言无关项目骨架、ROADMAP、AGENTS 与可选内建 workflow）：见 [docs/quickstart.md](docs/quickstart.md)：
+
+```bash
+truss quickstart my-app
+cd my-app
+truss project check .
+```
+
 **第一个项目（另开一个终端，宿主保持运行）：**
 
 ```bash

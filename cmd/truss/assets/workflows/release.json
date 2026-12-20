@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "twc/v1",
+  "nodes": [
+    {"id": "project-check", "builtin": "project-check"},
+    {"id": "update-release-docs", "after": ["project-check"], "decision": {
+      "actor": "agent",
+      "prompt": "更新发布说明、README/docs/ROADMAP 的版本与变更记录（唯一事实来源是 ROADMAP.md）；完成后确认。"
+    }},
+    {"id": "human-approve", "after": ["update-release-docs"], "decision": {
+      "actor": "human",
+      "prompt": "确认发布批准（或退回并说明原因）；确认后回答。"
+    }},
+    {"id": "recheck", "after": ["human-approve"], "builtin": "project-check"}
+  ]
+}

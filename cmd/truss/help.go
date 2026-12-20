@@ -1,0 +1,91 @@
+// 本文件（help.go）：`truss help` 与顶层 `--help` 的统一命令目录（M31）。
+//
+// truss: v2.5.1-alpha
+package main
+
+import (
+	"fmt"
+	"os"
+	"strings"
+)
+
+type helpEntry struct {
+	Name string
+	Desc string
+}
+
+var topLevelHelp = []helpEntry{
+	{"new", "创建 workspace / 语言无关项目骨架（ROADMAP、AGENTS、最小 workflow）"},
+	{"quickstart", "new project 的首次使用入口（默认参数 + 下一步提示）"},
+	{"workflow", "workflow list / add（可选内建 devnote、cr、release）"},
+	{"template", "template export / import（项目配置、workflow、ROADMAP、插件源码往返）"},
+	{"project", "project check / init / activate"},
+	{"workspace", "workspace check"},
+	{"run", "执行项目 workflow；run list / run get <id> 查历史"},
+	{"twc", "context、round、plan、answer 等 TWC 工作流工具"},
+	{"hook", "agent 宿主 hook（session-start / pre-tool / post-tool；-host claude-code）"},
+	{"mcp", "stdio MCP 治理面（默认只读；-allow-write 启用写工具）"},
+	{"plugin", "install（zip/目录 bundle）、list、status、manifest、open/close/uninstall"},
+	{"status", "宿主健康与插件状态"},
+	{"logs", "宿主最近事件（-lines N / -json）"},
+	{"check", "通过宿主调用 /v1/check（manifest JSON 文件或 stdin）"},
+	{"repair", "通过宿主调用 /v1/repair [-budget N]（manifest 文件或 stdin）"},
+	{"build", "构建插件（exec / wasm / python）"},
+	{"api", "通用 HTTP API 客户端（覆盖插件令牌端点与未来端点）"},
+	{"help", "显示本命令目录或某个命令的帮助"},
+}
+
+func helpFor(name string) (string, bool) {
+	switch name {
+	case "new":
+		return "用法:\n  truss new workspace [-force] [-list] <目录>\n  truss new project [--workflow id,id] [--agents 文件] [--template minimal] [-force] [-list] <目录>\n\n生成语言无关 Truss 项目骨架/workspace；不启动宿主、不执行模板脚本、不生成语言源码。", true
+	case "quickstart":
+		return "用法: truss quickstart [目录] [--workflow id,id] [--agents 文件] [-list]\n等价于 truss new project 使用默认 starter，并打印下一步命令。", true
+	case "workflow":
+		return "用法:\n  truss workflow list [-dir 目录] [--available]\n  truss workflow add [--dir 目录] [-force] <id>\n内建可选 workflow: devnote、cr、release（exe 内嵌，不默认安装）。", true
+	case "template":
+		return "用法:\n  truss template export [-o 文件] [--include 路径]... <项目目录>\n  truss template import [-force] [--agents 文件] <模板.zip|目录> <目标目录>", true
+	case "run":
+		return "用法:\n  truss run [-addr 地址] [-data 目录] [-workflow id] [项目目录]\n  truss run list [-addr 地址] [-data 目录] [-json]\n  truss run get <run-id> [-addr 地址] [-data 目录] [-json]", true
+	case "plugin":
+		return "用法:\n  truss plugin install [-addr 地址] [-data 目录] <zip | 含 *.zip 的目录>...\n  truss plugin list|status|manifest <id>|open|close|uninstall ...\n插件运维通过运行中的宿主 HTTP + admin.token 执行。", true
+	case "status":
+		return "用法: truss status [-addr 地址] [-data 目录] [-json]", true
+	case "logs":
+		return "用法: truss logs [-addr 地址] [-data 目录] [-lines 50] [-json]", true
+	case "twc":
+		return "用法:\n  truss twc context -node <节点> [-workflow id] [-dir 目录]\n  truss twc round start|renew|finish ...\n  truss twc plan -provider <插件> -intent <意图> [-workflow id] [-dir 目录] [-apply]\n  truss twc answer -run <run-id> -node <节点> -answer <文本>", true
+	case "hook":
+		return "用法: truss hook --event session-start|pre-tool|post-tool [--dir 目录] [--host claude-code]（或 stdin JSON）", true
+	case "mcp":
+		return "用法: truss mcp [-data 目录] [-addr 地址] [-allow-write]\n默认只读治理工具 + round 检查点；-allow-write 才暴露 workflow/run/answer/plan/plugin 写工具。", true
+	case "api":
+		return "用法: truss api [-addr 地址] [-data 目录] [-token 令牌] [-body JSON|@file] [-header 'K: V']... METHOD PATH", true
+	case "check":
+		return "用法: truss check [manifest.json...] [-addr 地址] [-data 目录]\n省略文件时从 stdin 读 JSON；退出码非 0 表示 ok=false。", true
+	case "repair":
+		return "用法: truss repair [-budget N] [manifest.json...] [-addr 地址] [-data 目录]", true
+	}
+	return "", false
+}
+
+func runHelp(args []string) int {
+	if len(args) == 0 {
+		fmt.Println("Truss — 项目治理与多插件协作运行时")
+		fmt.Println("用法: truss <command> [args]；不带子命令启动宿主（默认 127.0.0.1:7777）")
+		fmt.Println()
+		for _, e := range topLevelHelp {
+			fmt.Printf("  %-12s %s\n", e.Name, e.Desc)
+		}
+		fmt.Println()
+		fmt.Println("更多: truss help <command>；每个子命令也可用 --help。")
+		return 0
+	}
+	name := strings.TrimSpace(args[0])
+	if text, ok := helpFor(name); ok {
+		fmt.Println(text)
+		return 0
+	}
+	fmt.Fprintf(os.Stderr, "truss help: 未知命令 %q\n", name)
+	return 2
+}

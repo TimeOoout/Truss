@@ -35,6 +35,21 @@ var version = "dev"
 func main() {
 	// 子命令先于 flag 解析：`truss build` 用的是自己的 FlagSet，
 	// 混在一起会让 -addr 之类的参数出现在不该出现的地方。
+	if len(os.Args) > 1 && (os.Args[1] == "help" || os.Args[1] == "-h" || os.Args[1] == "--help") {
+		os.Exit(runHelp(os.Args[2:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "new" {
+		os.Exit(runNew(os.Args[2:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "quickstart" {
+		os.Exit(runQuickstart(os.Args[2:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "workflow" {
+		os.Exit(runWorkflowCommand(os.Args[2:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "template" {
+		os.Exit(runTemplate(os.Args[2:]))
+	}
 	if len(os.Args) > 1 && os.Args[1] == "build" {
 		os.Exit(runBuild(os.Args[2:]))
 	}

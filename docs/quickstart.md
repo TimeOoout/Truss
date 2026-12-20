@@ -1,0 +1,79 @@
+# Quickstart · 单 exe 开始一个项目
+
+只需一个 `truss` / `truss.exe`，不需要先 clone 仓库、准备模板目录或预构建插件。Truss 是语言无关的治理层：管理架构契约、workflow 编排、ROADMAP、devnote 与 CR；不生成任何语言源码。
+
+## 人类用户：5 分钟离线路径
+
+```bash
+truss help
+truss quickstart my-app
+cd my-app
+truss project check .
+truss                      # 终端 A：前台启动宿主，保持运行
+# 终端 B（仍在 my-app）：
+truss run -workflow default .
+truss run list
+truss workflow list --available
+truss workflow add devnote
+```
+
+`truss quickstart my-app` = 使用默认 minimal starter 执行 `truss new project my-app` 并打印下一步。也会创建：
+
+- `truss.project/`（`project.json`、`workflows/default.json`）
+- `truss.workspace/workspace.json`（独立项目时同址自引用；已有 workspace 中则登记到该 workspace）
+- `ROADMAP.md`：项目的**唯一事实来源**（当前目标、里程碑、workflow 索引、变更记录只在这里写）
+- `AGENTS.md`：给 agent 的短协议与指针
+- `.devnote/`、`.codereview/`、`.gitignore`
+
+不启动宿主、不安装插件、不执行模板脚本。初始只有 `default`（builtin `project-check`）；`devnote` / `cr` / `release` 等内建 workflow 全部可选，按需 `workflow add`。
+
+### 自定义 AGENTS.md
+
+```bash
+truss new project --agents ./team/AGENTS.md my-app
+truss quickstart --agents ./team/AGENTS.md my-app
+```
+
+优先级：`--agents <file>`（原样复制） > template 的 `AGENTS.md` > exe 内嵌默认模板（渲染项目名）。默认模板只写协议/指针，不复制 schema 和错误编号；项目状态只看 `ROADMAP.md`。
+
+### Workspace 与 project 分开建
+
+```bash
+truss new workspace my-ws
+truss new project my-ws/app
+truss project check my-ws/app
+truss workspace check my-ws
+```
+
+`truss new workspace` 只生成 `truss.workspace/workspace.json` 与 `.gitignore`；`truss new project` 在已有 workspace 中会自动登记项目，否则在项目根创建同址单项目 workspace。
+
+## Agent 路径
+
+1. `truss new project` 生成 `AGENTS.md`；把这个文件（以及 `ROADMAP.md`）交给 agent 即可开始。
+2. agent 按 `AGENTS.md` 走：`truss twc context` → `truss twc round start` → 工作 → `truss run -workflow <id> .` → `round finish`。
+3. 校验/构建失败带 `ruleId` / `path`：查 `truss explain <RULE-ID>`（后续版本）或 MCP resource；当前先读错误消息与 docs。写插件前读 `truss docs plugin`（后续）与 `docs/manifest.md` / `docs/sdk-capabilities.md`。
+4. 需要 `devnote` / `cr` / `release` 流程时先 `truss workflow add <id>`。其中的 `decision(agent|human)` 节点会暂停 run：用 `truss twc answer -run <run-id> -node <node> -answer "<文本>"` 或 `POST /v1/runs/{id}/answer` 回答（等待时从另一终端/客户端操作）。
+5. 需要防 agent 绕过 round 时配置 `docs/agent-hooks.md` 的 `truss hook --host claude-code`；需要 MCP 写工具时 `truss mcp -allow-write`。
+
+## Template 往返
+
+```bash
+# 环境 A：已有项目；自动包含 truss.project、workflow、ROADMAP.md、AGENTS.md、.devnote/.codereview 骨架
+# 以及项目引用且位于 truss-plugins/*/plugin.json 的第一方插件源码
+truss template export -o my-app.truss-template.zip --include src .
+
+# 环境 B：只有一个 exe
+truss new project --template my-app.truss-template.zip app-copy
+# 或：truss template import my-app.truss-template.zip app-copy
+```
+
+导出与导入共用 `truss-template/v1`（`template.json` + `files/`），会替换 `{{name}}`。导入做 zip 路径/符号链接/大小检查与 project/workspace 校验，失败回滚；**不执行脚本、不自动 build 或 install 插件**。模板里的插件源码需按打印提示自行 `truss build` → `truss plugin install`（需要对应语言工具链；或使用内嵌 bundle，后续版本）。
+
+## 更多
+
+- 全部命令：`truss help` 或 `truss help <command>`
+- CLI ↔ HTTP 对照：`docs/cli.md`
+- MCP 治理面：`docs/mcp.md`
+- agent hooks / decision：`docs/agent-hooks.md`
+- 项目契约 schema：`docs/twc-schemas.md`
+- 版本与当前状态只看仓库根 `ROADMAP.md`。

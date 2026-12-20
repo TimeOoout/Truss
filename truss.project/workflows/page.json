@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "twc/v1",
+  "nodes": [
+    {
+      "id": "project-check",
+      "builtin": "project-check"
+    },
+    {
+      "id": "doc-sync",
+      "builtin": "doc-sync",
+      "after": [
+        "project-check"
+      ]
+    }
+  ]
+}

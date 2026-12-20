@@ -339,6 +339,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-20 | 页面会话新增 `truss.project/workflows/page.json`（project-check → doc-sync）；首次 page workflow 经宿主运行两节点通过 |
 | 2026-12-20 | AGENTS.md 补充「每个会话怎么编排自己的 workflow」：builtin 优先、inputs 数据绑定/after 顺序、各自 workflows/<id>.json、只读失败节点重跑、round start/finish；页面会话新建 page 流节奏示例 |
 | 2026-12-20 | AGENTS.md 增加会话启动约定：先读 ROADMAP/workflow 定义 → `twc context -workflow -node` → round start -workflow → `truss run -workflow` 验证 → round finish；明确 truss run 不自动起 LLM 会话 |
 | 2026-12-20 | M21 多 workflow：新增 `workflows/<id>.json`（legacy `workflow.dag.json` 为 default）；选择入口 CLI/HTTP/MCP/round/context；project check 遍历全部；devnote 0073；测试通过；基线 389 pass / 12,426,752 B |

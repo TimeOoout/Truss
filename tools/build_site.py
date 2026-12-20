@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""Build the MkDocs source tree for the Truss documentation site.
+"""Prepare the generated MkDocs pages for the Truss documentation site.
 
-The public site is generated from files that are *tracked by git* only:
+The public site is built from files that are *tracked by git* only:
 
 * ``ROADMAP.md``
 * ``.codereview/`` (all review, result and acceptance documents)
 * ``.devnote/`` (all development notes)
 * ``docs/`` (specifications, architecture, SDK references and the graph asset)
+
+The original documents are NOT copied into ``.site-src/``.  This script only
+writes the generated landing pages, archive metadata and ``.pages`` navigation;
+the MkDocs hook in ``tools/site_sources.py`` then adds the tracked originals as
+virtual pages while the site is rendered.
 
 Runtime/local directories such as ``.debug/``, ``runs/`` and ``.truss/`` are
 never read, copied, or linked as site pages. Source-code references in the
@@ -839,21 +844,6 @@ def build_site_source(out: Path, revision: str | None = None) -> dict:
         shutil.rmtree(out)
     out.mkdir(parents=True)
 
-    link_stats: Counter = Counter()
-    for source in sources:
-        generated = mapping[source]
-        target = out / generated
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if source.endswith(".md"):
-            raw = (ROOT / source).read_text(encoding="utf-8")
-            rewritten, stats = rewrite_markdown(
-                raw, source, generated, mapping, tracked, revision
-            )
-            link_stats.update(stats)
-            target.write_bytes(rewritten.encode("utf-8"))
-        else:
-            shutil.copyfile(ROOT / source, target)
-
     home = parse_roadmap()
     devnotes, reviews = collect_archive_data(tracked, mapping)
     docs, doc_assets = collect_docs_data(tracked, mapping)
@@ -980,17 +970,13 @@ def build_site_source(out: Path, revision: str | None = None) -> dict:
         "devnotes": len(devnotes),
         "reviews": len(reviews),
         "docs": len(docs),
-        "links": dict(link_stats),
     }
     print(
-        "Generated {sources} source documents → {out} "
-        "({devnotes} devnotes, {reviews} reviews, {docs} docs)".format(
+        "Generated landing pages and navigation → {out} "
+        "({devnotes} devnotes, {reviews} reviews, {docs} docs; "
+        "{sources} source documents are linked in place)".format(
             out=out, **stats
         )
-    )
-    print(
-        "Links: "
-        + ", ".join(f"{key}={value}" for key, value in sorted(link_stats.items()))
     )
     return stats
 

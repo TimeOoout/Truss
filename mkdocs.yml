@@ -47,6 +47,11 @@ plugins:
   - material/search
   - awesome-pages
 
+# Adds tracked ROADMAP.md, .codereview/, .devnote/ and docs/ content as
+# in-memory files. Those originals are never copied into .site-src/.
+hooks:
+  - tools/site_sources.py
+
 markdown_extensions:
   - attr_list
   - md_in_html

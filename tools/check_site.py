@@ -182,6 +182,17 @@ def check_site(site_dir: Path) -> tuple[list[str], dict[str, int]]:
     if checked_sources != len(sources):
         errors.append(f"only {checked_sources}/{len(sources)} source documents are rendered")
 
+    # Original source documents must be served via the MkDocs hook, not
+    # duplicated into the generated docs directory.
+    docs_stage = ROOT / ".site-src"
+    if docs_stage.is_dir():
+        for source in sources:
+            generated = generated_path(source)
+            if (docs_stage / generated).exists():
+                errors.append(
+                    f"source document is copied into docs_dir instead of linked in place: {generated}"
+                )
+
     # 2. Runtime/local trees never enter the artifact.
     for path in site_dir.rglob("*"):
         parts = set(path.relative_to(site_dir).parts)

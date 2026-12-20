@@ -51,3 +51,9 @@ On Linux/macOS use `.venv/bin/python` and the same arguments. The
 and deploys the `site/` artifact with `actions/upload-pages-artifact` +
 `actions/deploy-pages`. The repository's **Settings → Pages → Build and deployment →
 Source** must be **GitHub Actions**.
+
+`tools/build_site.py` only writes the generated landing pages and `.pages`
+navigation metadata into `.site-src/`. The original `ROADMAP.md`, `.codereview/`,
+`.devnote/` and `docs/` files stay in place and are added to MkDocs as virtual
+pages by the `tools/site_sources.py` hook — they are never copied into the docs
+directory.

@@ -11,6 +11,34 @@
 
 说明：`truss run` 只执行 DAG 内的确定性 builtin 或插件节点，不会自动新建 LLM 会话；CI 的 `roundselfcheck` 也只验证仓库默认 workflow。新会话的“自动选流/起会话”由本文件的启动约定与宿主调度负责，不能假定 `truss run` 替你做。
 
+## 每个会话怎么编排自己的 workflow
+
+会话的职责是编排并运行自己负责的那条 workflow，让 Truss 执行可复现步骤；LLM 只做判断、写代码和修复失败节点，不要用 token 手工重放已经编排好的检查。
+
+### 编排原则
+
+- 确定性步骤优先用 builtin（`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync` / `fix` / `consolidate` / `cr` / `cr-fix`）；需要业务动作时才用 `plugin` + `tool`。不要写不存在的 builtin；当前没有通用 `shell`/LLM 节点，需要时先提出并实现。
+- `after` 只控制执行顺序；数据传递用 `inputs`（`${<node>.output}` 会把上游整个 JSON 输出传下去）。不要假定 `outputs` 名单会自动切字段——节点实际返回的整体 JSON 才是下游可见的输出。
+- 每个 workflow 一个文件：`truss.project/workflows/<id>.json`（旧 `workflow.dag.json` 仍算默认 `default`）。只修改本会话负责的 workflow，不要顺手改其他角色的流；改完先跑 `truss project check .`。
+- 失败时只读 `steps[].error` 和 `runs/<run-id>/output/<failed-node>.json`，修完重跑同一条 `truss run -workflow <id> .`；不要让 LLM 重新逐条执行已经通过的节点。
+- workflow 是确定性执行，round 是检查点：开工 `round start`、结束 `round finish`，两者都要走。`cr` / `cr-fix` 只检查记录文件，不是自动评审，也不能替代独立会话的 review。
+
+### 角色流示例
+
+- **普通推进流**：例如 `default`（check → test → vet → cross-build → doc-sync → cr → cr-fix → consolidate）；当前仓库的 `workflow.dag.json` 就是这条。
+- **CR 流**：编排 check/test/vet、记录门禁与修复记录；真正的 findings 由独立 review 会话产生并写入 `.codereview/<round>/`。需要先用 `truss twc context -workflow cr ...` 确认节点存在，不要假设仓库已经定义了 `cr` 流。
+- **主页面/页面编辑流**（例如 `workflows/page.json`）：先检查是否已有该文件；没有就由负责主页面的会话创建它，节点只引用存在的 builtin/已安装插件工具（例如项目检查、文档/资源检查、页面构建、必要的插件工具）。创建或修改后必须 `truss project check .`，然后按下面流程跑。
+
+### 主页面会话的推荐节奏
+
+1. 读 `ROADMAP.md` 与自己的 workflow 文件；没有 `workflows/page.json` 就先建最小 DAG（可从 `project-check` 入口开始），不要等 LLM 手工跑每条命令。
+2. `truss twc context -workflow page -node <入口节点>`。
+3. `truss twc round start -workflow page -node <入口节点>`，保留 round id/fencing。
+4. 编辑 → `truss run -workflow page .` → 只读失败节点的输出/错误 → 修复 → 重跑；必要时在 round 里记录 handoff。
+5. 全部通过后 `truss twc round finish -round <id> -fencing <token> -outcome ok -summary "..."`；有未决项写进 handoff，不要靠口头记忆。
+
+如果你负责的是新角色（不是 default/CR/page），沿用同样规则：新建或认领自己的 `workflows/<id>.json`，先 `project check`，再 `context`、`round start`、`truss run -workflow <id> .`、`round finish`。
+
 ## 提交身份与 DCO 签名
 
 本仓库的维护者提交身份（也是 DCO 1.1 `Signed-off-by`）：

@@ -43,7 +43,7 @@
 - `truss project init` 保持现状：只写 `truss.project/` 的 TWC 契约。其 `dev-workflow` 是 Go 专属示例，不作为新用户默认路径。
 - `truss new` **必须显式区分子命令**，不再用 `truss new <dir>` 猜是 workspace 还是 project：
   - **`truss new workspace <dir>`**：创建 workspace 骨架 `truss.workspace/workspace.json`（name/description，projects 为空）、`shared/` 占位；不创建 `truss.project/`，不生成语言源码。打印下一步如何 `truss new project`。
-  - **`truss new project <dir> [--template <id|dir|zip>] [--workflow <id>...]`**：创建完整语言无关项目骨架（`truss.project/`、`truss.workspace/` 仅按需、`ROADMAP.md`、`.devnote/`、`.codereview/`、`.gitignore`、短 `AGENTS.md`）。
+  - **`truss new project <dir> [--template <id|dir|zip>] [--workflow <id>...] [--agents <file>]`**：创建完整语言无关项目骨架（`truss.project/`、`truss.workspace/` 仅按需、`ROADMAP.md`、`.devnote/`、`.codereview/`、`.gitignore`、短 `AGENTS.md`）。
     - 从目标目录向上查找已有 `truss.workspace/`：有则把项目（id/path）登记进该 workspace 的 `workspace.json.projects`（校验 workspace，失败回滚）；
     - 没有则在该项目根创建**同址单项目 workspace**（`truss.workspace/workspace.json` 自引用），让单 exe 一步即可开始一个自描述项目；
     - 模板带的 `truss.workspace/` 仅在无已有 workspace 时写入；已有 workspace 时只合并登记，不覆盖 workspace 配置。
@@ -51,7 +51,24 @@
   - `truss new` 缺子命令/参数时打印帮助并退出 2；不隐式当成 project。
 - `truss new project` 只写一个合同要求的最小 workflow（`workflows/default.json`，节点 `project-check`）；其它内建 workflow 可选，不默认复制；写后做 project/workspace/ROADMAP 结构校验，失败回滚。
 
-### 1.1 help / list（统一命令目录）
+### 1.1 每个新项目必须带 `AGENTS.md`（agent 的首屏入口）
+
+`truss new project`（以及 `truss quickstart`）始终生成项目根 `AGENTS.md`（文件名按仓库既有约定大写；用户口语的 agent.md 统一为 `AGENTS.md`）。优先级：
+
+1. **显式 `--agents <file>`**：用户给的文件原样复制到 `AGENTS.md`（不替换变量、不解释内容；UTF-8 文本、非空、大小上限校验）；
+2. 否则 **template 里的 `AGENTS.md`**（模板作者提供的项目专用入口）；
+3. 否则 **exe 内嵌默认模板**，用项目名渲染。
+
+- 校验失败在写入任何项目文件前报错；模板 `import` 同样以 `files/AGENTS.md` 为准。
+- 内嵌默认 `AGENTS.md` 是**短协议 + 指针**，不复制 schema/错误编号/插件规范：
+  - 先读 `ROADMAP.md`（唯一事实来源）；查看启用 workflow：`truss workflow list`（初始 starter 只有 `default`；`devnote`/`cr`/`release` 需要 `workflow add`）；
+  - 流程：选 workflow → `truss twc context -workflow <id> -node <入口>` → `truss twc round start -workflow <id> -node <节点>` → 工作 → `truss run -workflow <id> .` → `truss twc round finish ...`；
+  - 失败读校验输出的 `ruleId`，查 `truss explain <RULE-ID>` / MCP resource，不静默重试；写插件前读 `truss docs plugin`；
+  - 决策/长任务用 workflow `decision` 节点；回答用 `truss twc answer -run ... -node ... -answer ...`（或宿主 API/另一个 MCP 客户端）；需要防绕过 hook 时看 `docs/agent-hooks.md` / `truss hook`；
+  - 不把状态写进 AGENTS（状态只看 ROADMAP）。
+- 用户把 `AGENTS.md` 交给 agent（或让 agent 读它）即可开始项目；这不需要任何语言工具链或网络，agent 只需能运行 `truss` CLI / 访问 Truss 的 MCP/hook。
+
+### 1.2 help / list（统一命令目录）
 
 - `truss help`（以及 `truss --help`）列出全部顶层命令与一句用途；`truss help <command>` / `truss <command> --help` 显示参数与示例。**裸 `truss` 仍然启动宿主**，不改成 help。
 - 选择型命令提供 `--list`：`truss new project --list` 列出内嵌 starter 与本地 starter/template；`truss new workspace --list` 列出可选 workspace 骨架（首版一个标准骨架）；`truss workflow list` 列出项目已启用 workflow，`--available` 列出 exe 内可选的内建 workflow 目录。
@@ -184,7 +201,7 @@ truss.exe workflow add devnote         # 可选：复制到 truss.project/workfl
 
 #### Agent 用户路径
 
-1. `truss new project hello` 生成的短 `AGENTS.md` 只包含协议与指针（不贴 schema/规则表）：
+1. `truss new project hello --agents ./team/AGENTS.md` 可用团队自己的 AGENTS；省略时生成内嵌默认（或使用 template 的 AGENTS）。生成的短 `AGENTS.md` 只包含协议与指针（不贴 schema/规则表），把文件交给 agent（或让 agent 读项目根 `AGENTS.md`）即可开始：
    - 先读 `ROADMAP.md` 与 `truss.project/workflows/<id>.json`；
    - 选 workflow → `truss twc context -workflow <id> -node <入口>` → `truss twc round start` → 工作 → `truss run -workflow <id> .` → `round finish`；
    - 失败读 `ruleId`：`truss explain P-017` 或 MCP resource；

@@ -34,6 +34,19 @@
    - 每次修复写 `RESULT.md`、`RESULT-2.md`……，**不修改上一份的结论**
    - 理由：验收是带时间点的判断，覆盖历史会让"什么时候通过的"无法追溯
 
+### CR 验收威胁模型
+
+Truss 的定位是长期维护的非商业开源项目。CR 验收不承诺抵御拥有本机用户权限的恶意插件/依赖、同用户恶意进程、恶意提示词或供应链投毒；这类对抗性场景及其残余风险记录为接受边界，不作为闭合阻塞项。
+
+仍作为缺陷检查并阻塞验收的范围：
+
+- LLM 编写的错误插件、错误 manifest / 配置 / 路径 / 输入；
+- Gate、能力网关、调度器、运行时、构建与安装链在正常使用下可触发的错误、漏检或绕过（不要求证明主观恶意）；
+- 数据完整性、资源配额生命周期、超时/取消、恢复与并发问题；
+- 文档对安全边界、隔离能力的虚假承诺或漂移。
+
+已披露的弱隔离限制（exec/Python 插件继承宿主环境变量、pip 构建钩子以宿主当前用户权限执行等）保持有效，不因本威胁模型而放宽现有安全声明。
+
 ## 0.1 文档规则
 
 1. **每个代码文件的开头固定三段式**：
@@ -326,6 +339,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-20 | ROADMAP §0 新增「CR 验收威胁模型」：长期维护的非商业开源定位；排除需本机用户权限的对抗性场景并与接受边界记录；仍检查 LLM 错误插件/配置/输入与框架/Gate 漏检、数据/配额/并发问题及虚假隔离承诺；保持既有弱隔离声明 |
 | 2026-12-20 | M11 Python SDK 收尾**已完成**：Linux amd64/arm64 Python standalone 归档固定 + 安全 tar symlink/顶层归一；ubuntu-latest 真实 E2E 下载→解压→venv→pip 本地 wheel 通过（CI run 50519552799）；版本 v2.3.1-alpha → v2.3.2-alpha；基线 385 pass / 12,412,416 B |
 | 2026-12-20 | M11 Linux Python 归档切片：新增 linux/amd64 + linux/arm64 Astral python-build-standalone 20250409 install_only pin（SHA-256SUMS 实测 hash 一致；x86_64 归档含 venv/pip）；安全 tar symlink 解压 + 顶层 python/ 归一；fake tar 布局测试通过；待 Linux 实际执行验证 |
 | 2026-12-20 | M11 uv 真实二进制 E2E 通过：`tests/e2e/e2e_python_venv.py` 支持 `TRUSS_TEST_UV`，uv 0.5.9 显式路径走通 build --target=python → install → first Open uv venv/pip install/check → project run value=wheel-ok（e2e-py-venv-uv-run2） |

@@ -339,6 +339,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-20 | 修复 `truss-plugins/` 改名后的两处残留路径：`repo_workflow_selfcheck.py` 的插件源码根与 `roundselfcheck` 的脚本入口；仓库 selfcheck 恢复通过 |
 | 2026-12-20 | 顶层插件源码目录改名 `plugins/ → truss-plugins/`（目录内保留 timeooout- 发布者前缀）；CI/pages/mkdocs hook/README/CONTRIBUTING/AGENTS/脚本路径同步；运行时 `.truss/plugins/` 与 HTTP `/v1/plugins` 不变 |
 | 2026-12-20 | selfcheck 同步 `timeooout-*` 插件目录名：构建输入与 zip 名称改用 `truss-plugins/timeooout-dev-workflow` / `truss-plugins/timeooout-site-workflow`，roundselfcheck 入口路径同步；修复插件目录重命名后的 CI self-check 失败 |
 | 2026-12-20 | 仓库内插件目录加发布者前缀：`truss-plugins/timeooout-dev-workflow/`、`truss-plugins/timeooout-site-workflow/`；插件 id/版本不变，构建/安装/CI/文档/mkdocs hook 路径同步 |

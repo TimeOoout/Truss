@@ -69,7 +69,7 @@ def main():
         # 1. build the Python plugins declared by truss.project/project.json
         zip_paths = []
         for dirname in ("timeooout-dev-workflow", "timeooout-site-workflow"):
-            source = ROOT / "plugins" / dirname
+            source = ROOT / "truss-plugins" / dirname
             b = subprocess.run([str(exe), "build", "-target", "python", "-out", str(out), str(source)],
                                cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
             print(b.stdout.strip()); print(b.stderr.strip(), file=sys.stderr)

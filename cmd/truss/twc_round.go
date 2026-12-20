@@ -23,7 +23,7 @@ func runTWCRound(args []string) int {
 		fs := flag.NewFlagSet("truss twc context", flag.ContinueOnError)
 		fs.SetOutput(os.Stderr)
 		node := fs.String("node", "", "workflow 节点 id")
-		workflow := fs.String("workflow", "", "workflow id（省略时 default 或唯一）")
+		workflow := fs.String("workflow", "", "workflow id（省略时仅在唯一 workflow 时自动选择；多个必须指定）")
 		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
@@ -40,7 +40,7 @@ func runTWCRound(args []string) int {
 		fs := flag.NewFlagSet("truss twc round start", flag.ContinueOnError)
 		fs.SetOutput(os.Stderr)
 		node := fs.String("node", "", "workflow 节点 id")
-		workflow := fs.String("workflow", "", "workflow id（省略时 default 或唯一）")
+		workflow := fs.String("workflow", "", "workflow id（省略时仅在唯一 workflow 时自动选择；多个必须指定）")
 		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
@@ -103,7 +103,7 @@ func runTWCContext(args []string) int {
 	fs := flag.NewFlagSet("truss twc context", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	node := fs.String("node", "", "workflow 节点 id")
-	workflow := fs.String("workflow", "", "workflow id（省略时 default 或唯一）")
+	workflow := fs.String("workflow", "", "workflow id（省略时仅在唯一 workflow 时自动选择；多个必须指定）")
 	dir := fs.String("dir", ".", "项目目录（含 truss.project/）")
 	if err := fs.Parse(args); err != nil {
 		return 2

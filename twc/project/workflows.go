@@ -20,6 +20,15 @@ type WorkflowFile struct {
 	Path string `json:"path"` // 相对 truss.project/ 的路径（/ 分隔）
 }
 
+// WorkflowRelPath 校验 workflow id 并返回相对 truss.project/ 的路径。
+func WorkflowRelPath(id string) (string, error) {
+	id = strings.TrimSpace(id)
+	if !nameRE.MatchString(id) {
+		return "", fmt.Errorf("workflow id %q 非法（需匹配 [a-z0-9][a-z0-9._-]*）", id)
+	}
+	return "workflows/" + id + ".json", nil
+}
+
 // ListWorkflowFiles 列出项目 workflows/*.json（按文件名排序）；结构问题返回诊断。
 func ListWorkflowFiles(projectDir string) ([]WorkflowFile, []Violation) {
 	var files []WorkflowFile
@@ -45,11 +54,11 @@ func ListWorkflowFiles(projectDir string) ([]WorkflowFile, []Violation) {
 		id := strings.TrimSuffix(name, ".json")
 		rel := "workflows/" + name
 		if !nameRE.MatchString(id) {
-			vs = append(vs, errV("P-020", rel, fmt.Sprintf("workflow id %q 非法（需匹配 [a-z0-9][a-z0-9._-]*）", id)))
+			vs = append(vs, errV("P-023", rel, fmt.Sprintf("workflow id %q 非法（需匹配 [a-z0-9][a-z0-9._-]*）", id)))
 			continue
 		}
 		if prev, dup := seen[id]; dup {
-			vs = append(vs, errV("P-021", rel, fmt.Sprintf("workflow id %q 重复（已有 %s）", id, prev)))
+			vs = append(vs, errV("P-024", rel, fmt.Sprintf("workflow id %q 重复（已有 %s）", id, prev)))
 			continue
 		}
 		seen[id] = rel

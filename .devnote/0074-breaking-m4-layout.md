@@ -27,4 +27,4 @@ v2.3.2-alpha 起同时存在 `workflow.dag.json`（legacy default）与 `workflo
 
 - 旧 `workflow.dag.json` 的项目 `project check` 会报缺少 workflows/<id>.json；需手工迁移文件。
 - 旧的 `runs/<id>/` 不再被列表/常规读取识别，只保留磁盘数据（不删除）；新 round/workflow 各用独立命名空间。
-- 升级后首个测试基线更新为 391 pass（新增 legacy 拒绝测试）/ 3 skip，构建大小见 ROADMAP 顶部。
+- 升级后首个测试基线更新为 399 pass（新增 legacy 拒绝测试）/ 3 skip，构建大小见 ROADMAP 顶部。

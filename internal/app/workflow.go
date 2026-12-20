@@ -72,7 +72,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	if err != nil {
 		return nil, err
 	}
-	_, rawDag, err := project.ReadWorkflow(pjDir, workflowID)
+	wf, rawDag, err := project.ReadWorkflow(pjDir, workflowID)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +88,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 			installed = append(installed, m)
 		}
 	}
-	if vs := project.CheckActivation(spec, dag, installed); len(vs) > 0 {
+	if vs := project.CheckActivationAt(spec, dag, installed, wf.Path); len(vs) > 0 {
 		return nil, fmt.Errorf("项目激活检查失败: %v", vs)
 	}
 	ids := map[string]string{}

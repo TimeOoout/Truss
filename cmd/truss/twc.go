@@ -29,7 +29,7 @@ func runTWC(args []string) int {
 		return runTWCContext(args[1:])
 	}
 	if len(args) == 0 || args[0] != "plan" {
-		fmt.Fprintln(os.Stderr, "用法: truss twc plan -provider <插件短名> -intent <意图> [-dir 项目目录] [-apply] [-addr 地址] [-data 数据目录]\n      truss twc context -node <节点> [-dir 项目目录]\n      truss twc round start|finish ...")
+		fmt.Fprintln(os.Stderr, "用法: truss twc plan -provider <插件短名> -intent <意图> [-workflow id] [-dir 项目目录] [-apply] [-addr 地址] [-data 数据目录]\n      truss twc context -node <节点> [-workflow id] [-dir 项目目录]\n      truss twc round start|finish ...")
 		return 2
 	}
 	fs := flag.NewFlagSet("truss twc plan", flag.ContinueOnError)
@@ -40,6 +40,7 @@ func runTWC(args []string) int {
 	intent := fs.String("intent", "", "规划意图（必填）")
 	dir := fs.String("dir", "", "写回目标项目目录（-apply 时可留空 = 宿主启动项目根）")
 	apply := fs.Bool("apply", false, "候选通过 L1 后写回真实项目（宿主先备份、写后校验失败回滚）")
+	workflowID := fs.String("workflow", "", "目标 workflow id（省略时按项目唯一 workflow 解析；多个必须指定）")
 	maxAttempts := fs.Int("max-attempts", 2, "L1 反馈重试次数（上限 3）")
 	if err := fs.Parse(args[1:]); err != nil {
 		return 2
@@ -64,8 +65,9 @@ func runTWC(args []string) int {
 	body, _ := json.Marshal(map[string]any{
 		"provider": *provider,
 		"request": map[string]any{
-			"intent": *intent,
-			"limits": map[string]any{"maxAttempts": *maxAttempts},
+			"intent":   *intent,
+			"workflow": *workflowID,
+			"limits":   map[string]any{"maxAttempts": *maxAttempts},
 		},
 		"apply": *apply,
 		"dir":   absDir,

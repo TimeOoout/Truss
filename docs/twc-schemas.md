@@ -140,6 +140,8 @@ truss.workspace/
 | `P-020` | error | GapPluginSpec id/description/能力白名单非法 |
 | `P-021` | error | TemplateContract id/version/compatible 缺失或非法 |
 | `P-022` | error | 模板参数类型非法 |
+| `P-023` | error | workflow id（`workflows/<id>.json` 文件名）非法 |
+| `P-024` | error | workflow id 重复 |
 
 ## 5. 用法
 
@@ -163,6 +165,6 @@ truss workspace check -json [目录]  # 工作区 Report JSON
 - **builtin 任务已实现**（`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`，见 `internal/app/workflow.go`）；其中 `doc-sync` 只跑 `go test ./internal/repocheck`，不改写文档。
 - **`failurePolicy: retry`、节点 `slots`、项目 `workspace` 槽位：仅 schema/校验，运行时不消费**（工作流只看节点 `onFailure` 的 abort/skip，不按 slots 限制 `run:` 子目录）；归 M25。
 - **运行目录与逻辑根**：`twc/workflow` 引擎创建 `runs/workflows/<run-id>/{input,shared,output,tmp}`；`workspace:` / `project:` / `run:` 已接能力网关（SDK 统一发 `fs.read/write`，宿主按 path 前缀判 `workspace.read/write`、`project.read/write`、`run.read/write`）；`permissions` 白名单已生效（项目优先于工作区；显式 `[]` = 全拒绝）；并发多 run 各用独立 runId/目录/记录，并发期间 `project:`/`run:` 根 fail closed。
-- **MCP `project_check` 工具已实现**（`truss mcp`；只读 `project_check` / `check` / `repair` dry-run / `status` / `logs`）。
+- **MCP 工具已实现**：`project_check` / `check` / `repair` dry-run / `status` / `logs` 之外，还有 `twc_context` / `round_start` / `round_finish` / `twc_plan`。
 - **TWC L2 / L2.5**（澄清、候选 DAG 生成、缺口展开）与 `spec.json`：属于 v3。
-- **`failurePolicy: retry` 的 TODO**、planner 宿主入口与写回、SDK 事件总线 / wasm / Python 模式仍在后续里程碑（见 ROADMAP 的 M22/M25/M10/M11）。
+- **`failurePolicy: retry` 的运行时动作仍未消费**（slots/workspace 运行时裁剪同）；planner 宿主入口与写回（`/v1/twc/plan`、`twc_plan.go`/`twc_apply.go`，含 workflow id 选择）、SDK 事件总线 / wasm / Python 模式均已实现（见 ROADMAP 的 M22/M25/M10/M11）。

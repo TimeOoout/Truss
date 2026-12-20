@@ -194,6 +194,7 @@
       <h2>项目工作流（运行 / 历史）</h2>
       <div class="controls">
         <input id="runDir" type="text" placeholder="项目目录（留空 = 从当前目录向上找 truss.project/）" style="flex:1;min-width:260px">
+        <input id="runWorkflow" type="text" value="default" placeholder="workflow id（如 default / page）" style="flex:1;min-width:180px">
         <button class="btn" id="runProject">运行工作流</button>
         <div class="spacer"></div>
         <button class="btn ghost" id="refreshRuns">刷新历史</button>
@@ -623,8 +624,9 @@ async function refreshRuns() {
 async function runProjectFlow() {
   if (!token()) { status("先填管理员令牌（.truss/admin.token）"); return; }
   const dir = $("runDir").value.trim();
+  const workflow = $("runWorkflow").value.trim();
   status("工作流运行中…（可能耗时，页面稍后刷新）");
-  const r = await api("/v1/project/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dir: dir }) });
+  const r = await api("/v1/project/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ dir: dir, workflow: workflow }) });
   status(r.status === 200 ? "工作流完成" : "工作流失败：" + ((r.data && r.data.error) || r.status));
   refreshRuns();
 }

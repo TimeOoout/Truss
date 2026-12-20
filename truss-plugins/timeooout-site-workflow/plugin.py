@@ -11,7 +11,10 @@ RUN_TIMEOUT_SECONDS = 900
 
 
 def find_root():
-    """Find the repository root from the host cwd, then from the installed plugin path."""
+    """Find the repository root from host env, then cwd, then the installed plugin path."""
+    env_root = os.environ.get("TRUSS_PROJECT_ROOT", "").strip()
+    if env_root and os.path.isdir(os.path.join(env_root, "truss.project")):
+        return os.path.abspath(env_root)
     for start in (os.getcwd(), os.path.dirname(os.path.abspath(__file__))):
         cur = os.path.abspath(start)
         while True:
@@ -105,12 +108,13 @@ def site_check(_data):
     return checked(run([python, str(script)], root), "site check")
 
 
-serve(
-    Plugin(
-        name="site-workflow",
-        tools=[
-            Tool("site-build", site_build),
-            Tool("site-check", site_check),
-        ],
+if __name__ == "__main__":
+    serve(
+        Plugin(
+            name="site-workflow",
+            tools=[
+                Tool("site-build", site_build),
+                Tool("site-check", site_check),
+            ],
+        )
     )
-)

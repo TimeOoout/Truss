@@ -26,7 +26,7 @@ func runWorkflowCLI(args []string) int {
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
 	dataDir := fs.String("data", ".truss", "数据目录（读取 admin.token）")
-	workflowID := fs.String("workflow", "", "要执行的 workflow id（省略时用 default 或唯一 workflow）")
+	workflowID := fs.String("workflow", "", "要执行的 workflow id（省略时仅在唯一 workflow 时自动选择；多个必须指定）")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}

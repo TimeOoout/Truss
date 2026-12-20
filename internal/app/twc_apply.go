@@ -86,7 +86,19 @@ func (s *stack) applyTWCCandidate(dir string, c planner.Candidate) (map[string]a
 	}
 
 	projPath := filepath.Join(pjDir, "project.json")
-	dagPath := filepath.Join(pjDir, "workflows", "default.json")
+	wfID := strings.TrimSpace(c.WorkflowID)
+	if wfID == "" {
+		wf, rerr := project.ResolveWorkflow(pjDir, "")
+		if rerr != nil {
+			return nil, rerr
+		}
+		wfID = wf.ID
+	}
+	relWorkflow, werr := project.WorkflowRelPath(wfID)
+	if werr != nil {
+		return nil, werr
+	}
+	dagPath := filepath.Join(pjDir, filepath.FromSlash(relWorkflow))
 	for _, target := range []string{projPath, dagPath} {
 		if err := ensureNoSymlinkPath(pjDir, target); err != nil {
 			return nil, err

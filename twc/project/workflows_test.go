@@ -71,6 +71,36 @@ func TestLegacyWorkflowFileNoLongerAccepted(t *testing.T) {
 	}
 }
 
+func TestInvalidWorkflowIDUsesDedicatedRule(t *testing.T) {
+	const wf = `{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`
+	pj := writeWorkflowProject(t, "", map[string]string{"Bad_Name.json": wf})
+	rep := CheckProjectDir(pj)
+	if rep.OK {
+		t.Fatal("非法 workflow id 应报错")
+	}
+	has := false
+	for _, v := range rep.Violations {
+		if v.RuleID == "P-023" {
+			has = true
+		}
+		if v.RuleID == "P-000" && v.Path == "workflows" {
+			t.Fatalf("非法 id 不应同时报缺少 workflow: %v", rep.Violations)
+		}
+	}
+	if !has {
+		t.Fatalf("应使用独立规则号 P-023: %v", rep.Violations)
+	}
+}
+
+func TestActivationViolationUsesWorkflowPath(t *testing.T) {
+	spec := &ProjectSpec{SchemaVersion: SchemaVersion, Name: "p", Description: "d", Acceptance: []string{"ok"}}
+	dag := &WorkflowDAG{SchemaVersion: SchemaVersion, Nodes: []WorkflowNode{{ID: "x", Plugin: "missing.plugin", Tool: "T"}}}
+	vs := CheckActivationAt(spec, dag, nil, "workflows/cr.json")
+	if len(vs) == 0 || vs[0].Path != "workflows/cr.json#nodes[0].plugin" {
+		t.Fatalf("P-018 path 应带实际 workflow 文件: %v", vs)
+	}
+}
+
 func TestMultiWorkflowNeedsExplicitSelection(t *testing.T) {
 	const wf = `{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`
 	pj := writeWorkflowProject(t, "", map[string]string{"cr.json": wf, "page.json": wf})

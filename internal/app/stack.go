@@ -194,6 +194,7 @@ func (s *stack) load(ctx context.Context) error {
 				"TRUSS_HOST_ADDR="+s.hostAddr,
 				"TRUSS_HOST_TOKEN="+pt,
 				"TRUSS_PLUGIN_CONFIG="+string(cfg),
+				"TRUSS_PROJECT_ROOT="+s.projectRoot,
 			),
 		}
 		if m.Declared.Mode == manifest.ModePython {
@@ -223,6 +224,7 @@ func (s *stack) load(ctx context.Context) error {
 					"TRUSS_PLUGIN_NAME=" + m.Declared.Name,
 					"TRUSS_PLUGIN_VERSION=" + m.Declared.Version,
 					"TRUSS_PLUGIN_DATA=" + dirs[name],
+					"TRUSS_PROJECT_ROOT=" + s.projectRoot,
 				},
 				OpenFile: func(_ context.Context, path, mode string) (runtime.WasmFile, error) {
 					f, err := s.capDeps.OpenFileForPlugin(name, path, mode)

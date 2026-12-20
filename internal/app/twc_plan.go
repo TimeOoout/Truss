@@ -53,6 +53,9 @@ func (s *stack) planTWC(ctx context.Context, provider string, req planner.Reques
 		if err := json.Unmarshal(raw, &resp); err != nil {
 			return last, lastVs, fmt.Errorf("planner 响应不是合法 JSON: %w", err)
 		}
+		if resp.Candidate.WorkflowID == "" && strings.TrimSpace(req.Workflow) != "" {
+			resp.Candidate.WorkflowID = strings.TrimSpace(req.Workflow)
+		}
 		last = resp
 		lastVs = s.validateTWCCandidateFull(resp.Candidate)
 		errors := 0
@@ -89,7 +92,15 @@ func validateTWCCandidate(c planner.Candidate) []project.Violation {
 	if err := os.MkdirAll(filepath.Join(pj, "workflows"), 0o755); err != nil {
 		return []project.Violation{{RuleID: "P-000", Severity: project.SeverityError, Path: "planner", Message: err.Error()}}
 	}
-	if err := os.WriteFile(filepath.Join(pj, "workflows", "default.json"), c.Workflow, 0o644); err != nil {
+	wfID := strings.TrimSpace(c.WorkflowID)
+	if wfID == "" {
+		wfID = "default"
+	}
+	rel, rerr := project.WorkflowRelPath(wfID)
+	if rerr != nil {
+		return []project.Violation{{RuleID: "P-020", Severity: project.SeverityError, Path: "planner", Message: rerr.Error()}}
+	}
+	if err := os.WriteFile(filepath.Join(pj, filepath.FromSlash(rel)), c.Workflow, 0o644); err != nil {
 		return []project.Violation{{RuleID: "P-000", Severity: project.SeverityError, Path: "planner", Message: err.Error()}}
 	}
 	if len(c.GapPlugins) > 0 {
@@ -131,6 +142,22 @@ func (s *stack) resolveTWCProvider(explicit string) string {
 // planTWCHTTP 是 httpapi 调用的形状：返回 response + violations；失败也带 result 供诊断。
 // provider 为空时按 project > workspace > TRUSS_TWC_PLANNER 解析；apply=true 且候选通过 L1 后写回真实项目。
 func (s *stack) planTWCHTTP(ctx context.Context, provider string, req planner.Request, apply bool, dir string) (any, error) {
+	// 未指定目标 workflow 时，从已有目标项目唯一 workflow 取得 id；多个 workflow 必须显式选择。
+	if strings.TrimSpace(req.Workflow) == "" {
+		target := strings.TrimSpace(dir)
+		if target == "" {
+			target = s.projectRoot
+		}
+		if target != "" {
+			if pjDir, ferr := project.FindProjectRoot(target); ferr == nil {
+				wf, rerr := project.ResolveWorkflow(pjDir, "")
+				if rerr != nil {
+					return nil, rerr
+				}
+				req.Workflow = wf.ID
+			}
+		}
+	}
 	provider = s.resolveTWCProvider(provider)
 	if provider == "" {
 		return nil, fmt.Errorf("%w（请求 provider / project.twc.planner / workspace.twc.planner / TRUSS_TWC_PLANNER 都为空）", httpapi.ErrProviderRequired)
@@ -180,5 +207,13 @@ func (s *stack) validateTWCCandidateFull(c planner.Candidate) []project.Violatio
 	if spec == nil || dag == nil {
 		return vs
 	}
-	return append(vs, project.CheckActivation(spec, dag, s.installedManifests())...)
+	wfID := strings.TrimSpace(c.WorkflowID)
+	if wfID == "" {
+		wfID = "default"
+	}
+	rel, rerr := project.WorkflowRelPath(wfID)
+	if rerr != nil {
+		rel = "workflow.json"
+	}
+	return append(vs, project.CheckActivationAt(spec, dag, s.installedManifests(), rel)...)
 }

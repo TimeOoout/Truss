@@ -110,7 +110,7 @@ func runProjectActivate(args []string) int {
 			fmt.Fprintln(os.Stderr, "workflow 解析失败:", wf.ID)
 			return 1
 		}
-		vs = append(vs, project.CheckActivation(spec, dag, installed)...)
+		vs = append(vs, project.CheckActivationAt(spec, dag, installed, wf.Path)...)
 	}
 	if len(vs) == 0 {
 		fmt.Println("project activate: OK（引用插件与硬依赖闭包已满足）")

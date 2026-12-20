@@ -7,7 +7,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**beta.1**（新一轮 CR 进行中，评审基线 `154599e`，待评审归档 `.codereview/2026-12-20/`；覆盖 v2.4.0 破坏性布局、多 workflow、runs 命名空间、truss-plugins/ 前缀、page/site-workflow 与 AGENTS 约定；M10/M25/M11 已完成，v2.0.0 尚未发布）
 - 最后核对：2026-12-20
-- 验收基线：`go test ./...` 391 个 pass（311 顶层通过 + 80 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 12,426,752 B（约 11.84 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 399 个 pass（317 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 12,431,360 B（约 11.84 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 
 ---
 
@@ -339,6 +339,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-20 | 修复第十一轮 CR（CR-210～219，RESULT 已归档）：demo 页 workflow 选择框；TRUSS_PROJECT_ROOT 注入 + site-workflow find_root；planner Request/Candidate workflow id并写回命名 workflow；help、P-023/P-024、CheckActivation path、runs 注释、docs 状态、模板校验均修；补 7 类回归测试；基线 399 pass / 12,431,360 B |
 | 2026-12-20 | 进入新一轮 CR：`v2.4.0-alpha → v2.4.0-beta.1`；评审基线 `154599e`；待评审范围：移除 workflow.dag.json/workflows 唯一入口、runs rounds/workflows 命名空间、truss-plugins/ 目录与 timeooout- 前缀、page 流/site-workflow、AGENTS 工作流约定、威胁模型；评审由独立会话归档到 `.codereview/2026-12-20/` |
 | 2026-12-20 | 修复 `truss-plugins/` 改名后的两处残留路径：`repo_workflow_selfcheck.py` 的插件源码根与 `roundselfcheck` 的脚本入口；仓库 selfcheck 恢复通过 |
 | 2026-12-20 | 顶层插件源码目录改名 `plugins/ → truss-plugins/`（目录内保留 timeooout- 发布者前缀）；CI/pages/mkdocs hook/README/CONTRIBUTING/AGENTS/脚本路径同步；运行时 `.truss/plugins/` 与 HTTP `/v1/plugins` 不变 |

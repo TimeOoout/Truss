@@ -65,3 +65,24 @@ func TestTemplateListDedupesAndFilters(t *testing.T) {
 		}
 	}
 }
+
+func TestExternalTemplateRejectsNestedOrInvalidWorkflow(t *testing.T) {
+	for _, rel := range []string{"workflows/sub/x.json", "workflows/Bad_Name.json"} {
+		t.Run(rel, func(t *testing.T) {
+			root := t.TempDir()
+			pj := filepath.Join(root, "truss.project")
+			if err := os.MkdirAll(filepath.Join(pj, "workflows", "sub"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(pj, "project.json"), []byte("{}"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(pj, filepath.FromSlash(rel)), []byte("{}"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := loadDirProjectTemplate(root); err == nil {
+				t.Fatalf("非法 template workflow %s 应被拒绝", rel)
+			}
+		})
+	}
+}

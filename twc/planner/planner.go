@@ -35,6 +35,7 @@ type PluginSummary struct {
 // Request 是宿主发给 planner 的请求。
 type Request struct {
 	Intent     string            `json:"intent"`
+	Workflow   string            `json:"workflow,omitempty"` // 目标 workflow id；空时宿主按唯一 workflow 解析
 	Workspace  json.RawMessage   `json:"workspace,omitempty"`
 	Plugins    []PluginSummary   `json:"plugins,omitempty"`
 	Templates  json.RawMessage   `json:"templates,omitempty"`
@@ -46,6 +47,7 @@ type Request struct {
 type Candidate struct {
 	Project    json.RawMessage   `json:"project"`
 	Workflow   json.RawMessage   `json:"workflow"`
+	WorkflowID string            `json:"workflowId,omitempty"` // 写回目标 workflow id；空时由 Request/唯一 workflow 决定
 	GapPlugins []json.RawMessage `json:"gapPlugins,omitempty"`
 }
 

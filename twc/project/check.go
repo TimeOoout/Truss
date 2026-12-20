@@ -70,7 +70,7 @@ func CheckProjectDir(projectDir string) Report {
 	// 2) workflow 定义：workflows/<id>.json（至少一个）
 	workflows, wfVs := ListWorkflowFiles(projectDir)
 	rep.Violations = append(rep.Violations, wfVs...)
-	if len(workflows) == 0 {
+	if len(workflows) == 0 && len(wfVs) == 0 {
 		rep.Violations = append(rep.Violations, errV("P-000", "workflows", "缺少 workflow：需要 workflows/<id>.json"))
 	}
 	for _, wf := range workflows {

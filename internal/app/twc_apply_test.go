@@ -64,6 +64,28 @@ func TestApplyTWCCandidateRejectsInvalidWithoutWrite(t *testing.T) {
 	}
 }
 
+func TestApplyTWCCandidateUpdatesUniqueNonDefaultWorkflow(t *testing.T) {
+	root := t.TempDir()
+	pj := filepath.Join(root, project.DirName)
+	writeTestFile(t, filepath.Join(pj, "project.json"), `{"schemaVersion":"twc/v1","name":"old","description":"old","acceptance":["ok"]}`)
+	writeTestFile(t, filepath.Join(pj, "workflows/page.json"), `{"schemaVersion":"twc/v1","nodes":[{"id":"old","builtin":"project-check"}]}`)
+	s := &stack{projectRoot: root}
+	c := planner.Candidate{
+		Project:  jsonRaw(`{"schemaVersion":"twc/v1","name":"new","description":"new desc","acceptance":["ok"]}`),
+		Workflow: jsonRaw(`{"schemaVersion":"twc/v1","nodes":[{"id":"new","builtin":"project-check"}]}`),
+	}
+	if _, err := s.applyTWCCandidate("", c); err != nil {
+		t.Fatalf("applyTWCCandidate: %v", err)
+	}
+	got, _ := os.ReadFile(filepath.Join(pj, "workflows/page.json"))
+	if !strings.Contains(string(got), `"id":"new"`) {
+		t.Fatalf("唯一非 default workflow 应被更新: %s", got)
+	}
+	if _, err := os.Stat(filepath.Join(pj, "workflows/default.json")); !os.IsNotExist(err) {
+		t.Fatalf("不应新建 default.json: %v", err)
+	}
+}
+
 func jsonRaw(s string) []byte { return []byte(s) }
 
 var _ = context.Background

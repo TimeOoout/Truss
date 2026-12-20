@@ -25,6 +25,9 @@ func TestRunProjectSelectsNamedWorkflow(t *testing.T) {
 		`{"schemaVersion":"twc/v1","nodes":[{"id":"default-check","builtin":"project-check"}]}`)
 	writeTestFile(t, filepath.Join(proj, "truss.project", "workflows", "cr.json"),
 		`{"schemaVersion":"twc/v1","nodes":[{"id":"cr-check","builtin":"project-check"}]}`)
+	if _, err := st.runProjectWorkflow(context.Background(), proj, ""); err == nil || !strings.Contains(err.Error(), "存在多个 workflow") {
+		t.Fatalf("多个 workflow 省略选择应明确报错: %v", err)
+	}
 	res, err := st.runProjectWorkflow(context.Background(), proj, "cr")
 	if err != nil {
 		t.Fatalf("run named workflow: %v", err)

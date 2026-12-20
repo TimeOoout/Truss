@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/TimeOoout/truss/twc/project"
 )
 
 //go:embed templates/dev-workflow/truss.project/project.json.tmpl
@@ -152,7 +154,11 @@ func loadDirProjectTemplate(dir string) (projectTemplate, error) {
 	}
 	hasWorkflow := false
 	for rel := range files {
-		if strings.HasPrefix(rel, "workflows/") && strings.HasSuffix(rel, ".json") {
+		rest, ok := strings.CutPrefix(rel, "workflows/")
+		if !ok || strings.Contains(rest, "/") || !strings.HasSuffix(rest, ".json") {
+			continue
+		}
+		if _, err := project.WorkflowRelPath(strings.TrimSuffix(rest, ".json")); err == nil {
 			hasWorkflow = true
 			break
 		}

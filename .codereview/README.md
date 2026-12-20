@@ -55,7 +55,7 @@
 | 2026-12-19-01 | 第八轮：M30 round/lease/fencing/context/handoff、Python dev-workflow 自举与 CI 自检（`v2.2.1-beta.1`） | `513051d`（评审开始时工作区干净） | [2026-12-19-01/README.md](2026-12-19-01/README.md) | **验收通过（第八轮 CR 闭合，`v2.2.1-beta`）**：CR-157 OS 文件锁修复复核通过；CR-155 仍部分 P3；见 [06-acceptance-2.md](2026-12-19-01/06-acceptance-2.md) |
 | 2026-12-19-02 | 第九轮：本地归档云端审查，CR-160～197（审查基线 09733e7/c65db46） | `c65db46` | [2026-12-19-02/README.md](2026-12-19-02/README.md) | 已处理（部分接受边界）；报告与 RESULT 见目录内；后续复评见 2026-12-19-03 |
 | 2026-12-19-03 | 第十轮复评：CR-198～209（基线 7efeda2；runtime race 大文件、CR-207、回归测试等） | `c378197`（最终验收基线） | [2026-12-19-03/README.md](2026-12-19-03/README.md) | **验收通过（CR 闭合，`v2.3.0-beta`）**：两次验收，最终见 [02-acceptance-2.md](2026-12-19-03/02-acceptance-2.md) |
-| 2026-12-20 | 第十一轮 / v2.4.0 第一轮：多 workflow / runs 命名空间 / `truss-plugins/` 改名 / page 流与 site-workflow / M11 Python 收尾（`v2.4.0-beta.1`） | `154599e`（评审开始时工作区干净） | [2026-12-20/README.md](2026-12-20/README.md) | **评审完成，待修复**：P0 无 / P1 无 / P2 3 / P3 7（CR-210～219） |
+| 2026-12-20 | 第十一轮 / v2.4.0 第一轮：多 workflow / runs 命名空间 / `truss-plugins/` 改名 / page 流与 site-workflow / M11 Python 收尾（`v2.4.0-beta.1`） | `154599e`（评审开始时工作区干净） | [2026-12-20/README.md](2026-12-20/README.md) | **已修复，待复验**：CR-210～219 见 [RESULT.md](2026-12-20/RESULT.md) |
 
 最近一次评审（2026-12-20，第十一轮）的快速入口：
 

@@ -144,7 +144,7 @@ type Host struct {
 	rootsMu     sync.RWMutex
 	projectRoot string
 
-	// runRoot 是当前 run: 逻辑根的物理根（runs/<run-id>/）；由工作流运行期设置。
+	// runRoot 是当前 run: 逻辑根的物理根（runs/workflows/<run-id>/）；由工作流运行期设置。
 	runRoot string
 
 	// quotaMu 保护按插件累计的句柄数与读写字节（生命周期 = 当前 Host）。

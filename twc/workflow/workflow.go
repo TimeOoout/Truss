@@ -44,7 +44,7 @@ type Env struct {
 // Options 是一次运行的参数。
 type Options struct {
 	ProjectRoot   string
-	WorkspaceRoot string // 工作区根目录；非空时创建 runs/<run-id>/...
+	WorkspaceRoot string // 工作区根目录；非空时创建 runs/workflows/<run-id>/...
 	RunID         string // 空则自动生成
 	Caller        Caller
 	Builtins      map[string]Builtin
@@ -245,7 +245,7 @@ func topoOrder(dag *project.WorkflowDAG) ([]project.WorkflowNode, error) {
 	return out, nil
 }
 
-// writeRunFile 把节点输入/输出写入 runs/<run-id>/{input,output}/<node>.json。
+// writeRunFile 把节点输入/输出写入 runs/workflows/<run-id>/{input,output}/<node>.json。
 func writeRunFile(runDir, kind, nodeID string, raw []byte) error {
 	name := strings.NewReplacer("/", "_", "\\", "_", "..", "_").Replace(nodeID)
 	if name == "" {

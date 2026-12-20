@@ -23,6 +23,11 @@ const RuleActivation = "P-018"
 
 // CheckActivation 检查项目引用插件的安装与硬依赖闭包；installed 是已安装清单。
 func CheckActivation(spec *ProjectSpec, dag *WorkflowDAG, installed []*manifest.Manifest) []Violation {
+	return CheckActivationAt(spec, dag, installed, "")
+}
+
+// CheckActivationAt 与 CheckActivation 相同，但 P-018 的 node path 使用指定的 workflow 文件路径。
+func CheckActivationAt(spec *ProjectSpec, dag *WorkflowDAG, installed []*manifest.Manifest, workflowPath string) []Violation {
 	var vs []Violation
 	add := func(path, msg string) {
 		vs = append(vs, Violation{RuleID: RuleActivation, Severity: SeverityError, Path: path, Message: msg})
@@ -69,7 +74,11 @@ func CheckActivation(spec *ProjectSpec, dag *WorkflowDAG, installed []*manifest.
 				continue
 			}
 			if _, ok := spec.Plugins[n.Plugin]; !ok {
-				add(fmt.Sprintf("workflow.json#nodes[%d].plugin", i),
+				path := fmt.Sprintf("workflow.json#nodes[%d].plugin", i)
+				if strings.TrimSpace(workflowPath) != "" {
+					path = fmt.Sprintf("%s#nodes[%d].plugin", workflowPath, i)
+				}
+				add(path,
 					fmt.Sprintf("节点引用的插件 %q 未在 project.json 的 plugins 中声明", n.Plugin))
 			}
 		}

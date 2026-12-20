@@ -49,6 +49,7 @@ truss.workspace/
 | `permissions` | string[] | 否 | 项目级能力白名单；元素非空（P-019）；**显式 `[]` = 全拒绝**（与未写不同；未写才回退工作区 `permissions`） |
 | `twc` | object | 否 | `{planner}`：TWC planner provider（插件短名或 `publisher/name`），覆盖工作区 `twc.planner`（P-020） |
 | `failurePolicy` | string | 否 | `abort`（默认）/ `skip` / `retry` |
+| `runsCacheMaxBytes` | int64 | 否 | runs 缓存容量上限（字节）；`0`/省略 = 不自动清理。每次新 workflow run / round start 时清理对应命名空间里最旧的目录，活动 run/round 不删。 |
 | `workspace` | object | 否 | `{read: [...], write: [...]}`，槽位只能是 input/shared/output/tmp |
 
 ### 2.2 WorkflowDAG（`workflows/<id>.json`）
@@ -142,6 +143,7 @@ truss.workspace/
 | `P-022` | error | 模板参数类型非法 |
 | `P-023` | error | workflow id（`workflows/<id>.json` 文件名）非法 |
 | `P-024` | error | workflow id 重复 |
+| `P-025` | error | ProjectSpec `runsCacheMaxBytes` 为负数 |
 
 ## 5. 用法
 

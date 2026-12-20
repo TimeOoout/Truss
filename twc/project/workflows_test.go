@@ -101,6 +101,26 @@ func TestActivationViolationUsesWorkflowPath(t *testing.T) {
 	}
 }
 
+func TestRunsCacheMaxBytesRejectsNegative(t *testing.T) {
+	root := t.TempDir()
+	pj := filepath.Join(root, "truss.project")
+	writeFile(t, filepath.Join(pj, "project.json"), `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"runsCacheMaxBytes":-1}`)
+	writeFile(t, filepath.Join(pj, "workflows/default.json"), `{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`)
+	rep := CheckProjectDir(pj)
+	if rep.OK {
+		t.Fatal("负数 runsCacheMaxBytes 应报错")
+	}
+	found := false
+	for _, v := range rep.Violations {
+		if v.RuleID == "P-025" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("应报 P-025: %v", rep.Violations)
+	}
+}
+
 func TestMultiWorkflowNeedsExplicitSelection(t *testing.T) {
 	const wf = `{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`
 	pj := writeWorkflowProject(t, "", map[string]string{"cr.json": wf, "page.json": wf})

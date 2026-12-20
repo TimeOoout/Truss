@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/workspace"
 )
 
 type Handoff struct {
@@ -157,9 +158,10 @@ func StartWithWorkflow(dir, workflow, node string) (StartResult, error) {
 		return StartResult{}, err
 	}
 	var proj struct {
-		Name        string   `json:"name"`
-		Description string   `json:"description"`
-		Acceptance  []string `json:"acceptance"`
+		Name              string   `json:"name"`
+		Description       string   `json:"description"`
+		Acceptance        []string `json:"acceptance"`
+		RunsCacheMaxBytes int64    `json:"runsCacheMaxBytes"`
 	}
 	if err := json.Unmarshal(projRaw, &proj); err != nil {
 		return StartResult{}, fmt.Errorf("project.json 非法: %w", err)
@@ -237,6 +239,9 @@ func StartWithWorkflow(dir, workflow, node string) (StartResult, error) {
 	st.Round = &r
 	if err := save(root, st); err != nil {
 		return StartResult{}, err
+	}
+	if proj.RunsCacheMaxBytes > 0 {
+		_, _, _ = workspace.CleanRunCache(filepath.Join(root, "runs", "rounds"), proj.RunsCacheMaxBytes, map[string]bool{r.ID: true})
 	}
 	ctxPack := Context{Node: node, Workflow: wf.ID, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec, RunDir: runDir}
 	if raw, merr := json.MarshalIndent(ctxPack, "", "  "); merr == nil {

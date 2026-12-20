@@ -135,6 +135,17 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	defer s.unregisterRun(runID)
 	rec := RunRecord{RunID: runID, ProjectRoot: filepath.Dir(pjDir), Status: "running", StartedAt: time.Now().UTC()}
 	_ = s.saveRun(rec)
+	if spec.RunsCacheMaxBytes > 0 {
+		preserve := map[string]bool{}
+		s.runStateMu.Lock()
+		for id := range s.activeRuns {
+			preserve[id] = true
+		}
+		s.runStateMu.Unlock()
+		if _, _, cerr := workspace.CleanRunCache(s.runsRoot(), spec.RunsCacheMaxBytes, preserve); cerr != nil && s.logf != nil {
+			s.logf("runs.cache.cleanup.failed", map[string]any{"error": cerr.Error()})
+		}
+	}
 	res, err := workflow.Run(ctx, dag, workflow.Options{
 		ProjectRoot:   filepath.Dir(pjDir),
 		WorkspaceRoot: wsRoot,

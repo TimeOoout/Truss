@@ -86,6 +86,8 @@ type ProjectSpec struct {
 	FailurePolicy string               `json:"failurePolicy,omitempty"` // abort / skip / retry
 	Workspace     WorkspaceSlots       `json:"workspace,omitempty"`
 	TWC           *TWCConfig           `json:"twc,omitempty"`
+	// RunsCacheMaxBytes 是 runs/{workflows,rounds} 缓存总字节上限；0 表示不自动清理。
+	RunsCacheMaxBytes int64 `json:"runsCacheMaxBytes,omitempty"`
 }
 
 // WorkflowNode 是 WorkflowDAG 的一个节点。
@@ -221,6 +223,9 @@ func validateProjectSpec(s *ProjectSpec) []Violation {
 		if err := validateTWCConfig(s.TWC); err != nil {
 			vs = append(vs, errV("P-020", "project.json#twc.planner", err.Error()))
 		}
+	}
+	if s.RunsCacheMaxBytes < 0 {
+		vs = append(vs, errV("P-025", "project.json#runsCacheMaxBytes", "runsCacheMaxBytes 不能为负数"))
 	}
 	vs = append(vs, validateWorkspaceSlots(s.Workspace, "project.json#workspace")...)
 

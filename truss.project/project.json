@@ -23,5 +23,6 @@
   },
   "permissions": ["fs.read", "fs.write"],
   "failurePolicy": "abort",
+  "runsCacheMaxBytes": 268435456,
   "workspace": {"read": ["input", "shared"], "write": ["output", "tmp"]}
 }

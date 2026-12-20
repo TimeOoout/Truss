@@ -99,3 +99,20 @@ func TestHelpListsTopLevelCommands(t *testing.T) {
 		t.Fatalf("unknown help exit=%d", code)
 	}
 }
+
+func TestRoadmapCheck(t *testing.T) {
+	root := newProjectTestTemp(t)
+	dir := filepath.Join(root, "roadmap-check")
+	if code := runNewProjectMode([]string{dir}, false); code != 0 {
+		t.Fatalf("new project exit=%d", code)
+	}
+	if errs := checkRoadmapDir(dir); len(errs) != 0 {
+		t.Fatalf("新项目 ROADMAP 应通过: %v", errs)
+	}
+	path := filepath.Join(dir, "ROADMAP.md")
+	raw, _ := os.ReadFile(path)
+	_ = os.WriteFile(path, []byte(strings.Replace(string(raw), "## 里程碑", "## milestones", 1)), 0o644)
+	if errs := checkRoadmapDir(dir); len(errs) == 0 {
+		t.Fatal("缺少里程碑章节应校验失败")
+	}
+}

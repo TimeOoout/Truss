@@ -50,6 +50,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "template" {
 		os.Exit(runTemplate(os.Args[2:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "roadmap" {
+		os.Exit(runRoadmap(os.Args[2:]))
+	}
 	if len(os.Args) > 1 && os.Args[1] == "build" {
 		os.Exit(runBuild(os.Args[2:]))
 	}

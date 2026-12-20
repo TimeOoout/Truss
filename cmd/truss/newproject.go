@@ -461,6 +461,10 @@ func runNewProjectMode(args []string, quick bool) int {
 		fmt.Fprintln(os.Stderr, name+": 生成项目校验失败:", rep.Violations)
 		return 1
 	}
+	if rerrs := checkRoadmapDir(tmp); len(rerrs) > 0 {
+		fmt.Fprintln(os.Stderr, name+": 生成 ROADMAP 校验失败:", rerrs)
+		return 1
+	}
 	if ws == nil {
 		if rep := workspace.CheckDir(filepath.Join(tmp, "truss.workspace")); !rep.OK {
 			fmt.Fprintln(os.Stderr, name+": 生成 workspace 校验失败:", rep.Violations)

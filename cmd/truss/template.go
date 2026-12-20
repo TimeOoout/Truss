@@ -562,6 +562,9 @@ func importTemplateArchive(source, abs string, force bool, customAgents []byte, 
 	if rep := project.CheckProjectDir(filepath.Join(tmp, "truss.project")); !rep.OK {
 		return fmt.Errorf("模板项目校验失败: %v", rep.Violations)
 	}
+	if rerrs := checkRoadmapDir(tmp); len(rerrs) > 0 {
+		return fmt.Errorf("模板 ROADMAP 校验失败: %v", rerrs)
+	}
 	if ws == nil {
 		if rep := workspace.CheckDir(filepath.Join(tmp, "truss.workspace")); !rep.OK {
 			return fmt.Errorf("模板 workspace 校验失败: %v", rep.Violations)

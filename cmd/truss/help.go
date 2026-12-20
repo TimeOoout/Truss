@@ -19,6 +19,7 @@ var topLevelHelp = []helpEntry{
 	{"quickstart", "new project 的首次使用入口（默认参数 + 下一步提示）"},
 	{"workflow", "workflow list / add（可选内建 devnote、cr、release）"},
 	{"template", "template export / import（项目配置、workflow、ROADMAP、插件源码往返）"},
+	{"roadmap", "roadmap check（ROADMAP.md 唯一事实来源结构校验）"},
 	{"project", "project check / init / activate"},
 	{"workspace", "workspace check"},
 	{"run", "执行项目 workflow；run list / run get <id> 查历史"},
@@ -45,6 +46,8 @@ func helpFor(name string) (string, bool) {
 		return "用法:\n  truss workflow list [-dir 目录] [--available]\n  truss workflow add [--dir 目录] [-force] <id>\n内建可选 workflow: devnote、cr、release（exe 内嵌，不默认安装）。", true
 	case "template":
 		return "用法:\n  truss template export [-o 文件] [--include 路径]... <项目目录>\n  truss template import [-force] [--agents 文件] <模板.zip|目录> <目标目录>", true
+	case "roadmap":
+		return "用法: truss roadmap check [-dir 项目目录]\n校验 ROADMAP.md 的必填元信息、章节与 Workflows 链接。", true
 	case "run":
 		return "用法:\n  truss run [-addr 地址] [-data 目录] [-workflow id] [项目目录]\n  truss run list [-addr 地址] [-data 目录] [-json]\n  truss run get <run-id> [-addr 地址] [-data 目录] [-json]", true
 	case "plugin":

@@ -9,6 +9,7 @@ truss help
 truss quickstart my-app
 cd my-app
 truss project check .
+truss roadmap check .
 truss                      # 终端 A：前台启动宿主，保持运行
 # 终端 B（仍在 my-app）：
 truss run -workflow default .

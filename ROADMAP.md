@@ -339,6 +339,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-20 | AGENTS.md 增加会话启动约定：先读 ROADMAP/workflow 定义 → `twc context -workflow -node` → round start -workflow → `truss run -workflow` 验证 → round finish；明确 truss run 不自动起 LLM 会话 |
 | 2026-12-20 | M21 多 workflow：新增 `workflows/<id>.json`（legacy `workflow.dag.json` 为 default）；选择入口 CLI/HTTP/MCP/round/context；project check 遍历全部；devnote 0073；测试通过；基线 389 pass / 12,426,752 B |
 | 2026-12-20 | ROADMAP §0 新增「CR 验收威胁模型」：长期维护的非商业开源定位；排除需本机用户权限的对抗性场景并与接受边界记录；仍检查 LLM 错误插件/配置/输入与框架/Gate 漏检、数据/配额/并发问题及虚假隔离承诺；保持既有弱隔离声明 |
 | 2026-12-20 | M11 Python SDK 收尾**已完成**：Linux amd64/arm64 Python standalone 归档固定 + 安全 tar symlink/顶层归一；ubuntu-latest 真实 E2E 下载→解压→venv→pip 本地 wheel 通过（CI run 50519552799）；版本 v2.3.1-alpha → v2.3.2-alpha；基线 385 pass / 12,412,416 B |

@@ -346,6 +346,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-20 | 修复 CI Pages/site check：`.devnote/README.md` 全表按 (date, ref) 倒序；0078 标题去掉未转义 `|`（避免 README 表格列错位/render 缺条目）；build_site + mkdocs + check_site 通过 |
 | 2026-12-20 | 新增 M32 插件运行时权限申请/审批通道架构（0079，未实现；默认拒绝、manifest 上限、PendingApproval、HTTP/MCP/CLI、once/run scope）；M31 补 `truss roadmap check` 并接入 new/template 校验；仍仅文档+小校验代码，v2.5.1-alpha |
 | 2026-12-20 | M31 首批落地（v2.5.1-alpha）：`truss new workspace|project` + `quickstart` + `help`/`--list`；默认 ROADMAP/AGENTS（--agents 优先）/最小 default workflow；可选 devnote/cr/release 的 `workflow list|add`；`template export/import`（含 plugin 源码）；docs/quickstart.md；基线 415 pass / 12,693,504 B |
 | 2026-12-20 | M31 修订 5：`truss new project`/quickstart 必带 `AGENTS.md`；`--agents` 用户文件 > template > 内嵌默认（短协议/指针，无规则表）；校验失败写入前报错；仍仅文档 |

@@ -1,9 +1,8 @@
-// 本文件（workflows.go）：TWC L1 多 workflow 发现与选择。
+// 本文件（workflows.go）：TWC L1 多 workflow 发现与选择（workflow.dag.json 已移除，不再兼容）。
 //
-// 布局：旧 workflow.dag.json 保留为默认（id "default"）；可选 workflows/<id>.json 多个命名 workflow。
-// 未指定 id 时：有 workflow.dag.json → default；否则唯一 workflows/*.json → 它；否则要求显式选择。
+// 布局：truss.project/workflows/<id>.json，一个文件一条 DAG；未指定 id 时仅在唯一时自动选择。
 //
-// truss: v2.3.2-alpha
+// truss: v2.4.0-alpha
 package project
 
 import (
@@ -15,29 +14,22 @@ import (
 	"strings"
 )
 
-const LegacyWorkflowFile = "workflow.dag.json"
-
 // WorkflowFile 是一个可选择的 workflow 定义。
 type WorkflowFile struct {
-	ID     string `json:"id"`
-	Path   string `json:"path"` // 相对 truss.project/ 的路径（/ 分隔）
-	Legacy bool   `json:"legacy,omitempty"`
+	ID   string `json:"id"`
+	Path string `json:"path"` // 相对 truss.project/ 的路径（/ 分隔）
 }
 
-// ListWorkflowFiles 列出项目里的 workflow（legacy 默认 + workflows/*.json 按名排序）。
-// 结构问题返回诊断（不读取文件内容）。
+// ListWorkflowFiles 列出项目 workflows/*.json（按文件名排序）；结构问题返回诊断。
 func ListWorkflowFiles(projectDir string) ([]WorkflowFile, []Violation) {
 	var files []WorkflowFile
 	var vs []Violation
-	seen := map[string]string{}
-	legacy := filepath.Join(projectDir, LegacyWorkflowFile)
-	if fi, err := os.Stat(legacy); err == nil && !fi.IsDir() {
-		files = append(files, WorkflowFile{ID: "default", Path: LegacyWorkflowFile, Legacy: true})
-		seen["default"] = LegacyWorkflowFile
-	}
 	dir := filepath.Join(projectDir, "workflows")
 	ents, err := os.ReadDir(dir)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return files, vs
+		}
 		vs = append(vs, errV("P-000", "workflows", readMsg(err)))
 		return files, vs
 	}
@@ -48,6 +40,7 @@ func ListWorkflowFiles(projectDir string) ([]WorkflowFile, []Violation) {
 		}
 	}
 	sort.Strings(names)
+	seen := map[string]string{}
 	for _, name := range names {
 		id := strings.TrimSuffix(name, ".json")
 		rel := "workflows/" + name
@@ -65,7 +58,7 @@ func ListWorkflowFiles(projectDir string) ([]WorkflowFile, []Violation) {
 	return files, vs
 }
 
-// ResolveWorkflow 按显式 id 或默认规则选一个 workflow。
+// ResolveWorkflow 按显式 id 选择；未指定时仅在 workflows/*.json 唯一时自动选择。
 func ResolveWorkflow(projectDir, requested string) (WorkflowFile, error) {
 	files, vs := ListWorkflowFiles(projectDir)
 	if len(vs) > 0 {
@@ -84,16 +77,11 @@ func ResolveWorkflow(projectDir, requested string) (WorkflowFile, error) {
 		}
 		return WorkflowFile{}, fmt.Errorf("未找到 workflow %q（可用: %s）", requested, strings.Join(ids, ", "))
 	}
-	for _, f := range files {
-		if f.ID == "default" {
-			return f, nil
-		}
-	}
 	if len(files) == 1 {
 		return files[0], nil
 	}
 	if len(files) == 0 {
-		return WorkflowFile{}, fmt.Errorf("找不到 workflow：需要 workflow.dag.json 或 workflows/<id>.json")
+		return WorkflowFile{}, fmt.Errorf("找不到 workflow：需要 workflows/<id>.json")
 	}
 	ids := make([]string, 0, len(files))
 	for _, f := range files {

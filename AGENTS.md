@@ -4,7 +4,7 @@
 
 新会话在改代码或文档前，先按以下顺序做，不要凭记忆直接开工：
 
-1. 读 `ROADMAP.md` 顶部（当前版本、阶段、验收基线）与对应 workflow 定义：`truss.project/workflows/<id>.json` 或旧的 `truss.project/workflow.dag.json`；有多个 workflow 时先按任务选择 id（普通推进、CR、页面编辑等），无法判断就问用户。
+1. 读 `ROADMAP.md` 顶部（当前版本、阶段、验收基线）与对应 workflow 定义：`truss.project/workflows/<id>.json`（旧 `workflow.dag.json` 已移除，不再兼容）；有多个 workflow 时先按任务选择 id（普通推进、CR、页面编辑等），无法判断就问用户。
 2. 用 `truss twc context -workflow <id> -node <node>` 读取该节点的 context（brief / acceptance / upstream / nodeSpec）；没有指定节点时先选该流的入口节点。
 3. 开始工作前运行 `truss twc round start -workflow <id> -node <node> [-dir .]`，保留返回的 round id 与 fencingToken。
 4. 完成修改后运行 `truss run -workflow <id> .`，按该流的结果修到通过，再按协议完成 round finish / handoff。
@@ -25,13 +25,13 @@
   - 在 workflow 里新增 `plugin` + `tool` 节点，先 `truss project check .` 再 `truss run -workflow <id> .` 验证。
   - 如果当前环境没有权限安装/构建，或能力边界不清，把缺口与原样命令记入 round handoff 并问用户；不要假装已经自动化。
 - `after` 只控制执行顺序；数据传递用 `inputs`（`${<node>.output}` 会把上游整个 JSON 输出传下去）。不要假定 `outputs` 名单会自动切字段——节点实际返回的整体 JSON 才是下游可见的输出。
-- 每个 workflow 一个文件：`truss.project/workflows/<id>.json`（旧 `workflow.dag.json` 仍算默认 `default`）。只修改本会话负责的 workflow，不要顺手改其他角色的流；改完先跑 `truss project check .`。
-- 失败时只读 `steps[].error` 和 `runs/<run-id>/output/<failed-node>.json`，修完重跑同一条 `truss run -workflow <id> .`；不要让 LLM 重新逐条执行已经通过的节点。
+- 每个 workflow 一个文件：`truss.project/workflows/<id>.json`。只修改本会话负责的 workflow，不要顺手改其他角色的流；改完先跑 `truss project check .`。
+- 失败时只读 `steps[].error` 和 `runs/workflows/<run-id>/output/<failed-node>.json`，修完重跑同一条 `truss run -workflow <id> .`；不要让 LLM 重新逐条执行已经通过的节点。
 - workflow 是确定性执行，round 是检查点：开工 `round start`、结束 `round finish`，两者都要走。`cr` / `cr-fix` 只检查记录文件，不是自动评审，也不能替代独立会话的 review。
 
 ### 角色流示例
 
-- **普通推进流**：例如 `default`（check → test → vet → cross-build → doc-sync → cr → cr-fix → consolidate）；当前仓库的 `workflow.dag.json` 就是这条。
+- **普通推进流**：例如 `default`（check → test → vet → cross-build → doc-sync → cr → cr-fix → consolidate）；当前仓库的 `workflows/default.json` 就是这条。
 - **CR 流**：编排 check/test/vet、记录门禁与修复记录；真正的 findings 由独立 review 会话产生并写入 `.codereview/<round>/`。需要先用 `truss twc context -workflow cr ...` 确认节点存在，不要假设仓库已经定义了 `cr` 流。
 - **主页面/页面编辑流**（例如 `workflows/page.json`）：先检查是否已有该文件；没有就由负责主页面的会话创建它，节点只引用存在的 builtin/已安装插件工具（例如项目检查、文档/资源检查、页面构建、必要的插件工具）。如果页面构建/校验没有对应 builtin 且现有插件也没有该 tool，按上面的规则读插件编写文档、写并安装一个小插件，再用 `plugin` + `tool` 节点接入；不要阻塞在“没有自动化”上。创建或修改后必须 `truss project check .`，然后按下面流程跑。
 

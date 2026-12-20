@@ -43,7 +43,7 @@ func TestRunProjectBuiltinOnly(t *testing.T) {
 	proj := filepath.Join(root, "proj")
 	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
 		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
-	writeTestFile(t, filepath.Join(proj, "truss.project", "workflow.dag.json"),
+	writeTestFile(t, filepath.Join(proj, "truss.project", "workflows/default.json"),
 		`{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`)
 
 	res, err := st.runProject(context.Background(), proj)
@@ -73,7 +73,7 @@ func TestRunProjectActivationFails(t *testing.T) {
 	proj := filepath.Join(root, "proj")
 	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
 		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"plugins":{"github.com/timeooout/ghost":{"version":"1.0.0"}}}`)
-	writeTestFile(t, filepath.Join(proj, "truss.project", "workflow.dag.json"),
+	writeTestFile(t, filepath.Join(proj, "truss.project", "workflows/default.json"),
 		`{"schemaVersion":"twc/v1","nodes":[{"id":"x","plugin":"github.com/timeooout/ghost","tool":"T"}]}`)
 
 	if _, err := st.runProject(context.Background(), proj); err == nil || !strings.Contains(err.Error(), "P-018") {
@@ -139,7 +139,7 @@ func TestRunProjectPluginNode(t *testing.T) {
 	proj := filepath.Join(root, "proj")
 	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
 		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"plugins":{"github.com/timeooout/itest":{"version":"1.0.0"}}}`)
-	writeTestFile(t, filepath.Join(proj, "truss.project", "workflow.dag.json"),
+	writeTestFile(t, filepath.Join(proj, "truss.project", "workflows/default.json"),
 		`{"schemaVersion":"twc/v1","nodes":[{"id":"work","plugin":"github.com/timeooout/itest","tool":"Echo"}]}`)
 	res, err := st.runProject(context.Background(), proj)
 	if err != nil {
@@ -177,7 +177,7 @@ func TestRunProjectConcurrentRuns(t *testing.T) {
 	proj := filepath.Join(root, "proj")
 	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
 		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
-	writeTestFile(t, filepath.Join(proj, "truss.project", "workflow.dag.json"),
+	writeTestFile(t, filepath.Join(proj, "truss.project", "workflows/default.json"),
 		`{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`)
 
 	start := make(chan struct{})
@@ -203,7 +203,7 @@ func TestRunProjectConcurrentRuns(t *testing.T) {
 		if r.Status != "succeeded" {
 			t.Fatalf("运行状态应为 succeeded: %+v", r)
 		}
-		if _, err := os.Stat(filepath.Join(root, "runs", r.RunID, "run.json")); err != nil {
+		if _, err := os.Stat(filepath.Join(root, "runs", "workflows", r.RunID, "run.json")); err != nil {
 			t.Fatalf("缺少运行记录文件: %v", err)
 		}
 	}
@@ -248,7 +248,7 @@ func TestRunProjectPublisherlessPlugin(t *testing.T) {
 	proj := filepath.Join(root, "proj")
 	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
 		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"plugins":{"bare":{"version":"1.0.0"}}}`)
-	writeTestFile(t, filepath.Join(proj, "truss.project", "workflow.dag.json"),
+	writeTestFile(t, filepath.Join(proj, "truss.project", "workflows/default.json"),
 		`{"schemaVersion":"twc/v1","nodes":[{"id":"work","plugin":"bare","tool":"Echo"}]}`)
 	if _, err := st.runProject(context.Background(), proj); err != nil {
 		t.Fatalf("无 publisher 插件应能被 runProject 解析: %v", err)

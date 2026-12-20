@@ -31,7 +31,8 @@ for tpl in ["dev-workflow", "minimal"]:
         (src / "truss.project" / "project.json.tmpl").read_text(encoding="utf-8").replace("{{name}}", "my-project"),
         encoding="utf-8",
     )
-    shutil.copy2(src / "truss.project" / "workflow.dag.json", dst / "truss.project" / "workflow.dag.json")
+    (dst / "truss.project" / "workflows").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src / "truss.project" / "workflows" / "default.json", dst / "truss.project" / "workflows" / "default.json")
     if (src / "README.md").exists():
         shutil.copy2(src / "README.md", dst / "README.md")
 zp = ROOT / "dist" / (V + ".zip")

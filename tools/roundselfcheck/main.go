@@ -29,7 +29,7 @@ func runWorkflow() error {
 }
 
 func main() {
-	start, err := round.Start(".", "check")
+	start, err := round.StartWithWorkflow(".", "default", "check")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "round selfcheck start:", err)
 		os.Exit(1)

@@ -1,6 +1,6 @@
 # Truss 项目与工作区规格（TWC L1 schema `twc/v1`）
 
-> 对应版本：v2.0.0-alpha
+> 对应版本：v2.4.0-alpha
 >
 > 状态：v2 的首个切片已实现（`twc/project` + `truss project check`，`twc/workspace` + `truss workspace check`）。
 > 这是**离线契约检查**，不依赖已安装插件，也不调用 LLM。
@@ -12,13 +12,12 @@
 ```text
 truss.project/
 ├── project.json          ProjectSpec（必需）
-├── workflow.dag.json     WorkflowDAG（可选；旧默认 workflow，id="default"）
-├── workflows/<id>.json   WorkflowDAG（可选，0..N；多 workflow）
+├── workflows/<id>.json   WorkflowDAG（至少一个；多 workflow）
 ├── gap-plugins/<id>.json GapPluginSpec（可选，0..N）
 └── templates/<id>.json   TemplateContract（可选，0..N）
 ```
 
-`workflow.dag.json` 与 `workflows/<id>.json` 至少要有一个。选择规则：显式指定 `workflow` id 优先；未指定时有 `workflow.dag.json` 用 `default`，否则若只有一个 `workflows/*.json` 用它，多个时必须显式指定。workflow id 取文件名（去 `.json`），需匹配 `[a-z0-9][a-z0-9._-]*`，不可重复。`truss run -workflow <id>`、`POST /v1/project/run {"workflow": "<id>"}`、`truss twc round start -workflow <id>` 与 `truss twc context -workflow <id>` 均支持选择。
+`truss.project/workflows/<id>.json` 至少要有一个；旧的 `workflow.dag.json` 在 v2.4.0-alpha 已移除、不再兼容。选择规则：显式指定 `workflow` id 优先；未指定时仅在只有一个 `workflows/*.json` 时自动选择它，多个时必须显式指定。workflow id 取文件名（去 `.json`），需匹配 `[a-z0-9][a-z0-9._-]*`，不可重复。`truss run -workflow <id>`、`POST /v1/project/run {"workflow": "<id>"}`、`truss twc round start -workflow <id>` 与 `truss twc context -workflow <id>` 均支持选择。
 
 自描述工作区目录：
 
@@ -52,7 +51,7 @@ truss.workspace/
 | `failurePolicy` | string | 否 | `abort`（默认）/ `skip` / `retry` |
 | `workspace` | object | 否 | `{read: [...], write: [...]}`，槽位只能是 input/shared/output/tmp |
 
-### 2.2 WorkflowDAG（`workflow.dag.json` / `workflows/<id>.json`）
+### 2.2 WorkflowDAG（`workflows/<id>.json`）
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
@@ -114,7 +113,7 @@ truss.workspace/
 ## 4. 诊断规则
 
 诊断与 `manifest.Violation` 同形：`{ruleId, severity, path, message}`；path 形如 `project.json#name`、
-`workflow.dag.json#nodes[0].after[1]`。
+`workflows/<id>.json#nodes[0].after[1]`。
 
 | 规则 | 级别 | 含义 |
 |---|---|---|
@@ -163,7 +162,7 @@ truss workspace check -json [目录]  # 工作区 Report JSON
 - **`inputs` 绑定表达式 `project check` 不校验**：`"${read.output}"` 只作为字符串保存，运行时由 `twc/workflow` 的 buildInput 解析（格式错误会在运行该节点时报错）。
 - **builtin 任务已实现**（`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`，见 `internal/app/workflow.go`）；其中 `doc-sync` 只跑 `go test ./internal/repocheck`，不改写文档。
 - **`failurePolicy: retry`、节点 `slots`、项目 `workspace` 槽位：仅 schema/校验，运行时不消费**（工作流只看节点 `onFailure` 的 abort/skip，不按 slots 限制 `run:` 子目录）；归 M25。
-- **运行目录与逻辑根**：`twc/workflow` 引擎创建 `runs/<run-id>/{input,shared,output,tmp}`；`workspace:` / `project:` / `run:` 已接能力网关（SDK 统一发 `fs.read/write`，宿主按 path 前缀判 `workspace.read/write`、`project.read/write`、`run.read/write`）；`permissions` 白名单已生效（项目优先于工作区；显式 `[]` = 全拒绝）；并发多 run 各用独立 runId/目录/记录，并发期间 `project:`/`run:` 根 fail closed。
+- **运行目录与逻辑根**：`twc/workflow` 引擎创建 `runs/workflows/<run-id>/{input,shared,output,tmp}`；`workspace:` / `project:` / `run:` 已接能力网关（SDK 统一发 `fs.read/write`，宿主按 path 前缀判 `workspace.read/write`、`project.read/write`、`run.read/write`）；`permissions` 白名单已生效（项目优先于工作区；显式 `[]` = 全拒绝）；并发多 run 各用独立 runId/目录/记录，并发期间 `project:`/`run:` 根 fail closed。
 - **MCP `project_check` 工具已实现**（`truss mcp`；只读 `project_check` / `check` / `repair` dry-run / `status` / `logs`）。
 - **TWC L2 / L2.5**（澄清、候选 DAG 生成、缺口展开）与 `spec.json`：属于 v3。
 - **`failurePolicy: retry` 的 TODO**、planner 宿主入口与写回、SDK 事件总线 / wasm / Python 模式仍在后续里程碑（见 ROADMAP 的 M22/M25/M10/M11）。

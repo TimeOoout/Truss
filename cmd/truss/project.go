@@ -76,14 +76,12 @@ func runProjectActivate(args []string) int {
 	}
 	// 从已通过的检查结果读回规格（CheckProjectDir 已校验过）。
 	rawSpec, err1 := os.ReadFile(filepath.Join(pjDir, "project.json"))
-	rawDag, err2 := os.ReadFile(filepath.Join(pjDir, "workflow.dag.json"))
-	if err1 != nil || err2 != nil {
+	if err1 != nil {
 		fmt.Fprintln(os.Stderr, "读取项目规格失败")
 		return 1
 	}
 	spec, _ := project.ParseProjectSpec(rawSpec)
-	dag, _ := project.ParseWorkflowDAG(rawDag)
-	if spec == nil || dag == nil {
+	if spec == nil {
 		fmt.Fprintln(os.Stderr, "项目规格解析失败")
 		return 1
 	}
@@ -99,7 +97,21 @@ func runProjectActivate(args []string) int {
 			installed = append(installed, m)
 		}
 	}
-	vs := project.CheckActivation(spec, dag, installed)
+	var vs []project.Violation
+	wfs, _ := project.ListWorkflowFiles(pjDir)
+	for _, wf := range wfs {
+		_, rawDag, rerr := project.ReadWorkflow(pjDir, wf.ID)
+		if rerr != nil {
+			fmt.Fprintln(os.Stderr, rerr)
+			return 1
+		}
+		dag, _ := project.ParseWorkflowDAG(rawDag)
+		if dag == nil {
+			fmt.Fprintln(os.Stderr, "workflow 解析失败:", wf.ID)
+			return 1
+		}
+		vs = append(vs, project.CheckActivation(spec, dag, installed)...)
+	}
 	if len(vs) == 0 {
 		fmt.Println("project activate: OK（引用插件与硬依赖闭包已满足）")
 		return 0

@@ -103,7 +103,7 @@ type WorkflowNode struct {
 	OnFailure      string            `json:"onFailure,omitempty"` // abort / skip
 }
 
-// WorkflowDAG 对应 truss.project/workflow.dag.json。
+// WorkflowDAG 对应 truss.project/workflow.json。
 type WorkflowDAG struct {
 	SchemaVersion string         `json:"schemaVersion"`
 	Nodes         []WorkflowNode `json:"nodes"`
@@ -345,11 +345,11 @@ func validateWorkspaceSlots(ws WorkspaceSlots, prefix string) []Violation {
 	return vs
 }
 
-// ParseWorkflowDAG 解析并校验 workflow.dag.json。
+// ParseWorkflowDAG 解析并校验 workflow.json。
 func ParseWorkflowDAG(raw []byte) (*WorkflowDAG, []Violation) {
 	var dag WorkflowDAG
 	if err := strictDecode(raw, &dag); err != nil {
-		return nil, parseFail("workflow.dag.json", err.Error())
+		return nil, parseFail("workflow.json", err.Error())
 	}
 	return &dag, validateWorkflowDAG(&dag)
 }
@@ -357,17 +357,17 @@ func ParseWorkflowDAG(raw []byte) (*WorkflowDAG, []Violation) {
 func validateWorkflowDAG(d *WorkflowDAG) []Violation {
 	var vs []Violation
 	if d.SchemaVersion != SchemaVersion {
-		vs = append(vs, errV("P-001", "workflow.dag.json#schemaVersion",
+		vs = append(vs, errV("P-001", "workflow.json#schemaVersion",
 			fmt.Sprintf("schemaVersion 必须是 %s，实际 %q", SchemaVersion, d.SchemaVersion)))
 	}
 	if len(d.Nodes) == 0 {
-		vs = append(vs, errV("P-010", "workflow.dag.json#nodes", "workflow 至少需要一个节点"))
+		vs = append(vs, errV("P-010", "workflow.json#nodes", "workflow 至少需要一个节点"))
 		return vs
 	}
 
 	ids := map[string]bool{}
 	for i, n := range d.Nodes {
-		base := fmt.Sprintf("workflow.dag.json#nodes[%d]", i)
+		base := fmt.Sprintf("workflow.json#nodes[%d]", i)
 		if n.ID == "" || !nodeIDRE.MatchString(n.ID) {
 			vs = append(vs, errV("P-011", base+".id", "节点 id 必填，且只能是小写字母、数字、. _ -"))
 		} else if ids[n.ID] {
@@ -413,7 +413,7 @@ func validateWorkflowDAG(d *WorkflowDAG) []Violation {
 	for i, n := range d.Nodes {
 		for j, dep := range n.After {
 			if dep == n.ID || !ids[dep] {
-				vs = append(vs, errV("P-013", fmt.Sprintf("workflow.dag.json#nodes[%d].after[%d]", i, j),
+				vs = append(vs, errV("P-013", fmt.Sprintf("workflow.json#nodes[%d].after[%d]", i, j),
 					fmt.Sprintf("after 引用了未定义或自身的节点: %q", dep)))
 				continue
 			}
@@ -440,7 +440,7 @@ func validateWorkflowDAG(d *WorkflowDAG) []Violation {
 		}
 	}
 	if visited != len(ids) {
-		vs = append(vs, errV("P-014", "workflow.dag.json#nodes", "workflow 的 after 关系存在环"))
+		vs = append(vs, errV("P-014", "workflow.json#nodes", "workflow 的 after 关系存在环"))
 	}
 	return vs
 }

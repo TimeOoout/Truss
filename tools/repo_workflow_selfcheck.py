@@ -103,7 +103,7 @@ def main():
                 if st != 200:
                     raise SystemExit("install failed for " + zip_path.name)
             # 4. run repo workflow through host
-            r = subprocess.run([str(exe), "run", "-addr", f"127.0.0.1:{port}", "-data", str(data), "."],
+            r = subprocess.run([str(exe), "run", "-addr", f"127.0.0.1:{port}", "-data", str(data), "-workflow", "default", "."],
                                cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
             print(r.stdout[-8000:]); print(r.stderr[-2000:], file=sys.stderr)
             if r.returncode != 0:

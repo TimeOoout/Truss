@@ -30,7 +30,7 @@ func TestBuiltinProjectTemplates(t *testing.T) {
 		if err != nil {
 			t.Fatalf("loadProjectTemplate(%q): %v", id, err)
 		}
-		for _, f := range []string{"project.json", "workflow.dag.json"} {
+		for _, f := range []string{"project.json", "workflows/default.json"} {
 			if len(tpl.Files[f]) == 0 {
 				t.Errorf("模板 %q 缺文件 %q", id, f)
 			}
@@ -44,7 +44,10 @@ func TestTemplateListDedupesAndFilters(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(valid, "truss.project"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{"project.json", "workflow.dag.json"} {
+	for _, f := range []string{"project.json", "workflows/default.json"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(valid, f)), 0o755); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(filepath.Join(valid, f), []byte("{}"), 0o644); err != nil {
 			t.Fatal(err)
 		}

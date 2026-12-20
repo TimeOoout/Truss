@@ -1,6 +1,6 @@
 // 本文件（workflow_runs.go）：工作流运行历史（M21 运行状态查询）。
 //
-// 存储：<工作区根>/runs/<run-id>/run.json（与 workflow 引擎的运行目录同址）；
+// 存储：<工作区根>/runs/workflows/<run-id>/run.json（与 workflow 引擎的运行目录同址）；
 // 状态：running → succeeded / failed；GET /v1/runs 列表、GET /v1/runs/{id} 详情、页面与 CLI 共用。
 //
 // truss: v2.0.0-alpha
@@ -38,7 +38,7 @@ func (s *stack) runsRoot() string {
 	if s.workspaceShared == "" {
 		return ""
 	}
-	return filepath.Join(filepath.Dir(s.workspaceShared), "runs")
+	return filepath.Join(filepath.Dir(s.workspaceShared), "runs", "workflows")
 }
 
 func (s *stack) saveRun(rec RunRecord) error {

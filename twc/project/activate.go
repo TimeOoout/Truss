@@ -69,7 +69,7 @@ func CheckActivation(spec *ProjectSpec, dag *WorkflowDAG, installed []*manifest.
 				continue
 			}
 			if _, ok := spec.Plugins[n.Plugin]; !ok {
-				add(fmt.Sprintf("workflow.dag.json#nodes[%d].plugin", i),
+				add(fmt.Sprintf("workflow.json#nodes[%d].plugin", i),
 					fmt.Sprintf("节点引用的插件 %q 未在 project.json 的 plugins 中声明", n.Plugin))
 			}
 		}

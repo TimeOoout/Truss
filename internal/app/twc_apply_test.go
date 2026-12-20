@@ -18,7 +18,7 @@ func TestApplyTWCCandidateWritesAndBacksUp(t *testing.T) {
 	root := t.TempDir()
 	pj := filepath.Join(root, project.DirName)
 	writeTestFile(t, filepath.Join(pj, "project.json"), `{"schemaVersion":"twc/v1","name":"old","description":"old","acceptance":["ok"]}`)
-	writeTestFile(t, filepath.Join(pj, "workflow.dag.json"), `{"schemaVersion":"twc/v1","nodes":[{"id":"old","builtin":"project-check"}]}`)
+	writeTestFile(t, filepath.Join(pj, "workflows/default.json"), `{"schemaVersion":"twc/v1","nodes":[{"id":"old","builtin":"project-check"}]}`)
 	s := &stack{projectRoot: root}
 	c := planner.Candidate{
 		Project:  jsonRaw(`{"schemaVersion":"twc/v1","name":"new","description":"new desc","acceptance":["ok"]}`),
@@ -49,7 +49,7 @@ func TestApplyTWCCandidateRejectsInvalidWithoutWrite(t *testing.T) {
 	pj := filepath.Join(root, project.DirName)
 	old := `{"schemaVersion":"twc/v1","name":"old","description":"old","acceptance":["ok"]}`
 	writeTestFile(t, filepath.Join(pj, "project.json"), old)
-	writeTestFile(t, filepath.Join(pj, "workflow.dag.json"), `{"schemaVersion":"twc/v1","nodes":[{"id":"x","builtin":"project-check"}]}`)
+	writeTestFile(t, filepath.Join(pj, "workflows/default.json"), `{"schemaVersion":"twc/v1","nodes":[{"id":"x","builtin":"project-check"}]}`)
 	s := &stack{projectRoot: root}
 	_, err := s.applyTWCCandidate("", planner.Candidate{
 		Project:  jsonRaw(`{"schemaVersion":"bad"}`),

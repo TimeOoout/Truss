@@ -33,7 +33,7 @@ truss project init -list
 | 相对路径（相对 `truss.project/`） | 必需 | 说明 |
 |---|---|---|
 | `project.json` | 是 | `twc/v1` ProjectSpec；必填字段与 P-* 规则按 `docs/twc-schemas.md` |
-| `workflow.dag.json` | 是 | `twc/v1` WorkflowDAG；节点是 builtin 或 plugin+tool |
+| `workflows/<id>.json` | 是（至少一个） | `twc/v1` WorkflowDAG；节点是 builtin 或 plugin+tool |
 | 其他文件 | 否 | 如 `gap-plugins/*.json`、`templates/*.json`；按原相对路径复制 |
 
 规则：
@@ -50,7 +50,8 @@ truss project init -list
 my-template/
 └── truss.project/
     ├── project.json
-    └── workflow.dag.json
+    └── workflows/
+        └── default.json
 ```
 
 `my-template/truss.project/project.json`：
@@ -64,7 +65,7 @@ my-template/
 }
 ```
 
-`my-template/truss.project/workflow.dag.json`：
+`my-template/truss.project/workflows/default.json`：
 
 ```json
 {
@@ -103,7 +104,7 @@ my-template/
 
 ## 5. 失败与边界
 
-- 模板缺 `project.json` 或 `workflow.dag.json` → 失败；缺其他文件不要求；
+- 模板缺 `project.json` 或 `workflows/<id>.json` → 失败；缺其他文件不要求；
 - 模板文件不合法（P-* / W-* / M-* 规则）→ `project init` 写入后校验失败，打印违规；不自动清理半成品，修正或重试 `-force`；
 - 不覆盖已有 `truss.project`（除非 `-force`）；`-force` 不清除目标目录里模板没有的旧文件；
 - 不支持：远程模板仓库、模板版本/依赖声明、参数化变量（除 `{{name}}`）、模板内脚本/构建步骤；这些留待后续，不要依赖未声明行为。

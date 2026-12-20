@@ -1,6 +1,6 @@
 // 本文件（project_templates.go）：可插拔的 truss project init 模板来源（内嵌 + 外部目录，M25）。
 //
-// 模板契约：一个目录含 project.json（必须）与 workflow.dag.json（必须），其余文件（如 gap-plugins/*.json）可选；
+// 模板契约：一个目录含 project.json（必须）与 workflows/<id>.json（至少一个），其余文件（如 gap-plugins/*.json）可选；
 // 文本中的 {{name}} 在 init 时替换为项目名。内置模板通过 go:embed 随 exe 分发；外部模板可用
 // `truss project init -template <目录>` 或 `-templates-dir <根> -template <名字>`（根下每个子目录是一套模板）。
 //
@@ -20,13 +20,13 @@ import (
 //go:embed templates/dev-workflow/truss.project/project.json.tmpl
 var devWorkflowProject []byte
 
-//go:embed templates/dev-workflow/truss.project/workflow.dag.json
+//go:embed templates/dev-workflow/truss.project/workflows/default.json
 var devWorkflowDAG []byte
 
 //go:embed templates/minimal/truss.project/project.json.tmpl
 var minimalProject []byte
 
-//go:embed templates/minimal/truss.project/workflow.dag.json
+//go:embed templates/minimal/truss.project/workflows/default.json
 var minimalDAG []byte
 
 type projectTemplate struct {
@@ -41,16 +41,16 @@ func builtinTemplates() map[string]projectTemplate {
 			ID:          "dev-workflow",
 			Description: "check → fix → test",
 			Files: map[string][]byte{
-				"project.json":      devWorkflowProject,
-				"workflow.dag.json": devWorkflowDAG,
+				"project.json":           devWorkflowProject,
+				"workflows/default.json": devWorkflowDAG,
 			},
 		},
 		"minimal": {
 			ID:          "minimal",
 			Description: "only project-check",
 			Files: map[string][]byte{
-				"project.json":      minimalProject,
-				"workflow.dag.json": minimalDAG,
+				"project.json":           minimalProject,
+				"workflows/default.json": minimalDAG,
 			},
 		},
 	}
@@ -150,8 +150,15 @@ func loadDirProjectTemplate(dir string) (projectTemplate, error) {
 	if _, ok := files["project.json"]; !ok {
 		return projectTemplate{}, fmt.Errorf("模板 %s 缺 project.json", dir)
 	}
-	if _, ok := files["workflow.dag.json"]; !ok {
-		return projectTemplate{}, fmt.Errorf("模板 %s 缺 workflow.dag.json", dir)
+	hasWorkflow := false
+	for rel := range files {
+		if strings.HasPrefix(rel, "workflows/") && strings.HasSuffix(rel, ".json") {
+			hasWorkflow = true
+			break
+		}
+	}
+	if !hasWorkflow {
+		return projectTemplate{}, fmt.Errorf("模板 %s 缺 workflows/<id>.json", dir)
 	}
 	id := filepath.Base(filepath.Clean(dir))
 	if id == "truss.project" {

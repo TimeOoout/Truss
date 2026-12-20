@@ -113,13 +113,13 @@ func NewRunID() string {
 	return time.Now().UTC().Format("20060102-150405") + "-" + hex.EncodeToString(b)
 }
 
-// NewRunDir 创建一次运行的隔离目录 runs/<run-id>/{input,shared,output,tmp} 并返回运行目录。
+// NewRunDir 创建一次运行的隔离目录 runs/workflows/<run-id>/{input,shared,output,tmp} 并返回运行目录。
 // wsRoot 是工作区根目录（truss.workspace/ 的父目录）。
 func NewRunDir(wsRoot, runID string) (string, error) {
 	if !runIDRE.MatchString(runID) {
 		return "", fmt.Errorf("workspace: 非法 run-id %q", runID)
 	}
-	runDir := filepath.Join(wsRoot, "runs", runID)
+	runDir := filepath.Join(wsRoot, "runs", "workflows", runID)
 	for _, sub := range []string{"input", "shared", "output", "tmp"} {
 		if err := os.MkdirAll(filepath.Join(runDir, sub), 0o755); err != nil {
 			return "", fmt.Errorf("workspace: 创建运行目录失败: %w", err)

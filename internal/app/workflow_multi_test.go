@@ -21,7 +21,7 @@ func TestRunProjectSelectsNamedWorkflow(t *testing.T) {
 	proj := filepath.Join(root, "proj")
 	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
 		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
-	writeTestFile(t, filepath.Join(proj, "truss.project", "workflow.dag.json"),
+	writeTestFile(t, filepath.Join(proj, "truss.project", "workflows/default.json"),
 		`{"schemaVersion":"twc/v1","nodes":[{"id":"default-check","builtin":"project-check"}]}`)
 	writeTestFile(t, filepath.Join(proj, "truss.project", "workflows", "cr.json"),
 		`{"schemaVersion":"twc/v1","nodes":[{"id":"cr-check","builtin":"project-check"}]}`)

@@ -102,7 +102,8 @@ try:
         "schemaVersion": "twc/v1", "name": "e2e", "description": "e2e wasm smoke", "acceptance": ["ok"],
         "plugins": {"github.com/timeooout/e2e-wasm": {"version": "1.0.0"}},
     }))
-    write(proj / "truss.project" / "workflow.dag.json", json.dumps({
+    (proj / "truss.project" / "workflows").mkdir(parents=True, exist_ok=True)
+    write(proj / "truss.project" / "workflows" / "default.json", json.dumps({
         "schemaVersion": "twc/v1",
         "nodes": [{"id": "echo", "plugin": "github.com/timeooout/e2e-wasm", "tool": "Echo", "inputs": {"x": "hello"}}],
     }))

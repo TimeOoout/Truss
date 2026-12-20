@@ -94,12 +94,15 @@ func TestToolsCheckProjectAndErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	write := func(name, body string) {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(proj, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(filepath.Join(proj, name), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 	write("project.json", `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
-	write("workflow.dag.json", `{"schemaVersion":"twc/v1","nodes":[{"id":"c","builtin":"project-check"}]}`)
+	write("workflows/default.json", `{"schemaVersion":"twc/v1","nodes":[{"id":"c","builtin":"project-check"}]}`)
 
 	resps := runTestServer(t, Config{Version: "test", DataDir: filepath.Join(root, ".truss")},
 		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"check","arguments":{"manifests":[]}}}`,

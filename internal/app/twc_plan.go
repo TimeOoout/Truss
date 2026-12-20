@@ -86,7 +86,10 @@ func validateTWCCandidate(c planner.Candidate) []project.Violation {
 	if err := os.WriteFile(filepath.Join(pj, "project.json"), c.Project, 0o644); err != nil {
 		return []project.Violation{{RuleID: "P-000", Severity: project.SeverityError, Path: "planner", Message: err.Error()}}
 	}
-	if err := os.WriteFile(filepath.Join(pj, "workflow.dag.json"), c.Workflow, 0o644); err != nil {
+	if err := os.MkdirAll(filepath.Join(pj, "workflows"), 0o755); err != nil {
+		return []project.Violation{{RuleID: "P-000", Severity: project.SeverityError, Path: "planner", Message: err.Error()}}
+	}
+	if err := os.WriteFile(filepath.Join(pj, "workflows", "default.json"), c.Workflow, 0o644); err != nil {
 		return []project.Violation{{RuleID: "P-000", Severity: project.SeverityError, Path: "planner", Message: err.Error()}}
 	}
 	if len(c.GapPlugins) > 0 {

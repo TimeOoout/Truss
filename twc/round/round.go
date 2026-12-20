@@ -168,7 +168,7 @@ func StartWithWorkflow(dir, workflow, node string) (StartResult, error) {
 		Nodes []json.RawMessage `json:"nodes"`
 	}
 	if err := json.Unmarshal(dagRaw, &dag); err != nil {
-		return StartResult{}, fmt.Errorf("workflow.dag.json 非法: %w", err)
+		return StartResult{}, fmt.Errorf("workflow 非法: %w", err)
 	}
 	var nodeSpec json.RawMessage
 	after := map[string][]string{}
@@ -228,7 +228,7 @@ func StartWithWorkflow(dir, workflow, node string) (StartResult, error) {
 		return StartResult{}, idErr
 	}
 	r := Round{ID: rid, Workflow: wf.ID, Node: node, Status: "started", BaseVersion: st.StateVersion, StartedAt: now, FencingToken: st.FencingCounter, LeaseExpiresAt: now.Add(time.Hour)}
-	runDir := filepath.Join(root, "runs", r.ID)
+	runDir := filepath.Join(root, "runs", "rounds", r.ID)
 	for _, sub := range []string{"input", "shared", "output", "tmp"} {
 		if err := os.MkdirAll(filepath.Join(runDir, sub), 0o755); err != nil {
 			return StartResult{}, fmt.Errorf("创建 round run 目录失败: %w", err)
@@ -316,7 +316,7 @@ func FinishWithHandoff(dir, roundID, outcome, summary string, fencing uint64, ha
 		return FinishResult{}, err
 	}
 	if raw, merr := json.MarshalIndent(done, "", "  "); merr == nil {
-		_ = os.WriteFile(filepath.Join(root, "runs", done.ID, "handoff.json"), raw, 0o644)
+		_ = os.WriteFile(filepath.Join(root, "runs", "rounds", done.ID, "handoff.json"), raw, 0o644)
 	}
 	return FinishResult{State: st, Round: done}, nil
 }
@@ -356,7 +356,7 @@ func ContextPackWithWorkflow(dir, workflow, node string) (Context, error) {
 		Nodes []json.RawMessage `json:"nodes"`
 	}
 	if err := json.Unmarshal(dagRaw, &dag); err != nil {
-		return Context{}, fmt.Errorf("workflow.dag.json 非法: %w", err)
+		return Context{}, fmt.Errorf("workflow 非法: %w", err)
 	}
 	var nodeSpec json.RawMessage
 	after := map[string][]string{}

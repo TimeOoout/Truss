@@ -22,7 +22,10 @@ func mkProject(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(pj, "project.json"), []byte(`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(pj, "workflow.dag.json"), []byte(`{"schemaVersion":"twc/v1","nodes":[{"id":"build","builtin":"project-check"},{"id":"other","builtin":"project-check"}]}`), 0o644); err != nil {
+	if err := os.MkdirAll(filepath.Join(pj, "workflows"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pj, "workflows/default.json"), []byte(`{"schemaVersion":"twc/v1","nodes":[{"id":"build","builtin":"project-check"},{"id":"other","builtin":"project-check"}]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return root

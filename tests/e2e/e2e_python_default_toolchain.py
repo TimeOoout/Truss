@@ -92,7 +92,8 @@ try:
         "schemaVersion": "twc/v1", "name": "e2e-py-default", "description": "e2e python default toolchain smoke", "acceptance": ["ok"],
         "plugins": {"github.com/timeooout/e2e-py-default": {"version": "1.0.0"}},
     }), encoding="utf-8")
-    (proj / "truss.project" / "workflow.dag.json").write_text(json.dumps({
+    (proj / "truss.project" / "workflows").mkdir(parents=True, exist_ok=True)
+    (proj / "truss.project" / "workflows" / "default.json").write_text(json.dumps({
         "schemaVersion": "twc/v1",
         "nodes": [{"id": "py", "plugin": "github.com/timeooout/e2e-py-default", "tool": "Storage", "inputs": {"x": "hello"}}],
     }), encoding="utf-8")

@@ -172,7 +172,7 @@ func TestWorkflowBuiltinNodeValid(t *testing.T) {
 	pj := t.TempDir()
 	writeFile(t, filepath.Join(pj, "project.json"),
 		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
-	writeFile(t, filepath.Join(pj, "workflow.dag.json"), raw)
+	writeFile(t, filepath.Join(pj, "workflows/default.json"), raw)
 	rep := CheckProjectDir(pj)
 	if !rep.OK {
 		t.Fatalf("builtin workflow 应通过 project check: %v", rep.Violations)
@@ -214,7 +214,7 @@ func TestCheckProjectDirAndFindRoot(t *testing.T) {
 	root := t.TempDir()
 	pj := filepath.Join(root, DirName)
 	writeFile(t, filepath.Join(pj, "project.json"), validSpec)
-	writeFile(t, filepath.Join(pj, "workflow.dag.json"), validDAG)
+	writeFile(t, filepath.Join(pj, "workflows/default.json"), validDAG)
 
 	nested := filepath.Join(root, "a", "b")
 	if err := os.MkdirAll(nested, 0o755); err != nil {
@@ -247,7 +247,7 @@ func TestCheckProjectDirAndFindRoot(t *testing.T) {
 	}
 
 	// 跨文件：workflow 引用了未声明的插件
-	writeFile(t, filepath.Join(pj, "workflow.dag.json"),
+	writeFile(t, filepath.Join(pj, "workflows/default.json"),
 		`{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/undeclared","tool":"T"}]}`)
 	rep = CheckProjectDir(pj)
 	if rep.OK || !hasRule(rep.Violations, "P-017") {
@@ -255,7 +255,7 @@ func TestCheckProjectDirAndFindRoot(t *testing.T) {
 	}
 
 	// 可选文件里的坏 JSON
-	writeFile(t, filepath.Join(pj, "workflow.dag.json"), validDAG)
+	writeFile(t, filepath.Join(pj, "workflows/default.json"), validDAG)
 	writeFile(t, filepath.Join(pj, "gap-plugins", "bad.json"), `{`)
 	rep = CheckProjectDir(pj)
 	if rep.OK || !hasRule(rep.Violations, "P-000") {
@@ -272,7 +272,7 @@ func TestCheckProjectDirAndFindRoot(t *testing.T) {
 	}
 
 	// 缺必需文件
-	if err := os.Remove(filepath.Join(pj, "workflow.dag.json")); err != nil {
+	if err := os.Remove(filepath.Join(pj, "workflows/default.json")); err != nil {
 		t.Fatal(err)
 	}
 	rep = CheckProjectDir(pj)

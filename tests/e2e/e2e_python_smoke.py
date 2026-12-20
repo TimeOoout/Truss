@@ -110,7 +110,8 @@ try:
         "plugins": {"github.com/timeooout/e2e-py": {"version": "1.0.0"}},
         "permissions": ["fs.read", "fs.write", "fs.stat", "fs.list"],
     }), encoding="utf-8")
-    (proj / "truss.project" / "workflow.dag.json").write_text(json.dumps({
+    (proj / "truss.project" / "workflows").mkdir(parents=True, exist_ok=True)
+    (proj / "truss.project" / "workflows" / "default.json").write_text(json.dumps({
         "schemaVersion": "twc/v1",
         "nodes": [{"id": "py", "plugin": "github.com/timeooout/e2e-py", "tool": "Storage", "inputs": {"x": "hello"}}],
     }), encoding="utf-8")

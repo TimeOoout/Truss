@@ -12,7 +12,7 @@ func writeWorkflowProject(t *testing.T, legacy string, extra map[string]string) 
 	pj := filepath.Join(root, "truss.project")
 	writeFile(t, filepath.Join(pj, "project.json"), `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
 	if legacy != "" {
-		writeFile(t, filepath.Join(pj, "workflow.dag.json"), legacy)
+		writeFile(t, filepath.Join(pj, "workflows/default.json"), legacy)
 	}
 	for name, raw := range extra {
 		writeFile(t, filepath.Join(pj, "workflows", name), raw)
@@ -22,17 +22,21 @@ func writeWorkflowProject(t *testing.T, legacy string, extra map[string]string) 
 
 func TestMultiWorkflowResolveAndCheck(t *testing.T) {
 	const wf = `{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`
-	pj := writeWorkflowProject(t, wf, map[string]string{
-		"cr.json":   `{"schemaVersion":"twc/v1","nodes":[{"id":"cr-check","builtin":"project-check"}]}`,
-		"page.json": `{"schemaVersion":"twc/v1","nodes":[{"id":"page-check","builtin":"project-check"}]}`,
+	pj := writeWorkflowProject(t, "", map[string]string{
+		"default.json": wf,
+		"cr.json":      `{"schemaVersion":"twc/v1","nodes":[{"id":"cr-check","builtin":"project-check"}]}`,
+		"page.json":    `{"schemaVersion":"twc/v1","nodes":[{"id":"page-check","builtin":"project-check"}]}`,
 	})
 	rep := CheckProjectDir(pj)
 	if !rep.OK {
 		t.Fatalf("多 workflow 项目应通过 check: %v", rep.Violations)
 	}
-	wfDef, err := ResolveWorkflow(pj, "")
-	if err != nil || wfDef.ID != "default" || wfDef.Path != "workflow.dag.json" {
-		t.Fatalf("默认应选 legacy: %+v %v", wfDef, err)
+	if _, err := ResolveWorkflow(pj, ""); err == nil || !strings.Contains(err.Error(), "workflow") {
+		t.Fatalf("多个 workflow 未指定应报错（不再有 legacy 默认）: %v", err)
+	}
+	wfDef, err := ResolveWorkflow(pj, "default")
+	if err != nil || wfDef.Path != "workflows/default.json" {
+		t.Fatalf("应显式选 default: %+v %v", wfDef, err)
 	}
 	wfCR, err := ResolveWorkflow(pj, "cr")
 	if err != nil || wfCR.Path != "workflows/cr.json" {
@@ -40,6 +44,30 @@ func TestMultiWorkflowResolveAndCheck(t *testing.T) {
 	}
 	if _, raw, err := ReadWorkflow(pj, "page"); err != nil || !strings.Contains(string(raw), "page-check") {
 		t.Fatalf("读取 page workflow 失败: %s %v", raw, err)
+	}
+}
+
+func TestSingleWorkflowAutoSelected(t *testing.T) {
+	const wf = `{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`
+	pj := writeWorkflowProject(t, "", map[string]string{"page.json": wf})
+	if rep := CheckProjectDir(pj); !rep.OK {
+		t.Fatalf("唯一 workflow 应通过 check: %v", rep.Violations)
+	}
+	if got, err := ResolveWorkflow(pj, ""); err != nil || got.ID != "page" {
+		t.Fatalf("唯一 workflow 应自动选中: %+v %v", got, err)
+	}
+}
+
+func TestLegacyWorkflowFileNoLongerAccepted(t *testing.T) {
+	root := t.TempDir()
+	pj := filepath.Join(root, "truss.project")
+	writeFile(t, filepath.Join(pj, "project.json"), `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
+	writeFile(t, filepath.Join(pj, "workflow.dag.json"), `{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`)
+	if rep := CheckProjectDir(pj); rep.OK {
+		t.Fatal("旧 workflow.dag.json 不再兼容，应报缺少 workflows/<id>.json")
+	}
+	if _, err := ResolveWorkflow(pj, ""); err == nil {
+		t.Fatal("旧 workflow.dag.json 不应能解析")
 	}
 }
 

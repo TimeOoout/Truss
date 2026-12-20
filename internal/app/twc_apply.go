@@ -86,7 +86,7 @@ func (s *stack) applyTWCCandidate(dir string, c planner.Candidate) (map[string]a
 	}
 
 	projPath := filepath.Join(pjDir, "project.json")
-	dagPath := filepath.Join(pjDir, "workflow.dag.json")
+	dagPath := filepath.Join(pjDir, "workflows", "default.json")
 	for _, target := range []string{projPath, dagPath} {
 		if err := ensureNoSymlinkPath(pjDir, target); err != nil {
 			return nil, err
@@ -109,6 +109,9 @@ func (s *stack) applyTWCCandidate(dir string, c planner.Candidate) (map[string]a
 		}
 	}
 	writeErr := os.WriteFile(projPath, c.Project, 0o644)
+	if writeErr == nil {
+		writeErr = os.MkdirAll(filepath.Dir(dagPath), 0o755)
+	}
 	if writeErr == nil {
 		writeErr = os.WriteFile(dagPath, c.Workflow, 0o644)
 	}

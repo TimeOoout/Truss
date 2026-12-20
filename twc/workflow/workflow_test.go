@@ -65,7 +65,7 @@ func TestRunOrderInputsAndRunDir(t *testing.T) {
 		t.Fatalf("${read.output} 应替换为上游输出对象，实际 %s", raw)
 	}
 	for _, sub := range []string{"input", "shared", "output", "tmp"} {
-		if fi, err := os.Stat(filepath.Join(wsRoot, "runs", "run-1", sub)); err != nil || !fi.IsDir() {
+		if fi, err := os.Stat(filepath.Join(wsRoot, "runs", "workflows", "run-1", sub)); err != nil || !fi.IsDir() {
 			t.Fatalf("运行目录缺 %s: %v", sub, err)
 		}
 	}

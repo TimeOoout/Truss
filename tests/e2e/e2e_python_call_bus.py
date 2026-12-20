@@ -73,7 +73,8 @@ try:
         "schemaVersion":"twc/v1","name":"e2e-py-call","description":"call/bus","acceptance":["ok"],
         "plugins":{"github.com/timeooout/e2e-py-target":{"version":"1.0.0"},"github.com/timeooout/e2e-py-call":{"version":"1.0.0"}},
         "permissions":["plugin.call","bus.publish","bus.subscribe"]}),encoding="utf-8")
-    (proj/"truss.project"/"workflow.dag.json").write_text(json.dumps({"schemaVersion":"twc/v1","nodes":[
+    (proj / "truss.project" / "workflows").mkdir(parents=True, exist_ok=True)
+    (proj/"truss.project"/"workflows"/"default.json").write_text(json.dumps({"schemaVersion":"twc/v1","nodes":[
         {"id":"sub","plugin":"github.com/timeooout/e2e-py-call","tool":"Sub","outputs":["sub"]},
         {"id":"call","plugin":"github.com/timeooout/e2e-py-call","tool":"Call","after":["sub"],"outputs":["call"]},
         {"id":"pub","plugin":"github.com/timeooout/e2e-py-target","tool":"Pub","after":["call"],"outputs":["pub"]},

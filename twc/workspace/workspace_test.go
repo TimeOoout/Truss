@@ -46,7 +46,7 @@ func writeFile(t *testing.T, path, content string) {
 func writeProject(t *testing.T, root, projectJSON string) {
 	t.Helper()
 	writeFile(t, filepath.Join(root, project.DirName, "project.json"), projectJSON)
-	writeFile(t, filepath.Join(root, project.DirName, "workflow.dag.json"), validWorkflowJSON)
+	writeFile(t, filepath.Join(root, project.DirName, "workflows/default.json"), validWorkflowJSON)
 }
 
 func TestParseValidAndRules(t *testing.T) {
@@ -123,7 +123,7 @@ func TestCheckDirAndFindRoot(t *testing.T) {
 	if !rep.OK {
 		t.Fatalf("有效工作区应通过: %v", rep.Violations)
 	}
-	if len(rep.Files) != 3 { // workspace.json + project.json + workflow.dag.json
+	if len(rep.Files) != 3 { // workspace.json + project.json + workflows/default.json
 		t.Fatalf("应检查 3 个文件，实际 %v", rep.Files)
 	}
 

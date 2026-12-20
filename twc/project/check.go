@@ -1,6 +1,6 @@
 // 本文件（check.go）：truss.project 目录的发现与离线 project check。
 //
-// 本文件负责把 project.json / workflow.dag.json / gap-plugins / templates 组织成一次
+// 本文件负责把 project.json / workflows/*.json / gap-plugins / templates 组织成一次
 // 完整的离线检查（跨文件规则在这里做，如节点引用的插件必须在项目里声明）。
 // 在全局：`truss project check` 与后续 MCP 的 project check 工具共用这一入口。
 //
@@ -67,12 +67,11 @@ func CheckProjectDir(projectDir string) Report {
 		rep.Violations = append(rep.Violations, vs...)
 	}
 
-	// 2) workflow 定义：旧 workflow.dag.json（默认）和/或 workflows/<id>.json
+	// 2) workflow 定义：workflows/<id>.json（至少一个）
 	workflows, wfVs := ListWorkflowFiles(projectDir)
 	rep.Violations = append(rep.Violations, wfVs...)
 	if len(workflows) == 0 {
-		rep.Violations = append(rep.Violations, errV("P-000", "workflow.dag.json",
-			"缺少 workflow：需要 workflow.dag.json 或 workflows/<id>.json"))
+		rep.Violations = append(rep.Violations, errV("P-000", "workflows", "缺少 workflow：需要 workflows/<id>.json"))
 	}
 	for _, wf := range workflows {
 		raw, err := os.ReadFile(filepath.Join(projectDir, filepath.FromSlash(wf.Path)))
@@ -154,9 +153,9 @@ func checkOptionalDir(rep Report, projectDir, sub string, parse func(prefix stri
 func rePrefix(vs []Violation, actual string) []Violation {
 	out := make([]Violation, 0, len(vs))
 	for _, v := range vs {
-		if strings.HasPrefix(v.Path, "workflow.dag.json#") {
-			v.Path = actual + strings.TrimPrefix(v.Path, "workflow.dag.json")
-		} else if v.Path == "workflow.dag.json" {
+		if strings.HasPrefix(v.Path, "workflow.json#") {
+			v.Path = actual + strings.TrimPrefix(v.Path, "workflow.json")
+		} else if v.Path == "workflow.json" {
 			v.Path = actual
 		} else if v.RuleID == "P-000" && v.Path == "gap-plugin.json" {
 			v.Path = actual

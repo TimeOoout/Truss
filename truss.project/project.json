@@ -19,7 +19,7 @@
   ],
   "plugins": {
     "github.com/timeooout/dev-workflow": {"version": "1.0.0"},
-    "github.com/timeooout/site-workflow": {"version": "1.2.0"}
+    "github.com/timeooout/site-workflow": {"version": "1.2.1"}
   },
   "permissions": ["fs.read", "fs.write"],
   "failurePolicy": "abort",

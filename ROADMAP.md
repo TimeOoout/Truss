@@ -344,6 +344,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-20 | 旧 `.codereview/bugs/` 标为只读历史快照：新增 `bugs/README.md` 说明当前状态以 ledger 为准，站点导航改名「历史台账（只读）」；旧账不参与 render/check；`site-workflow 1.2.1` |
 | 2026-12-20 | CR 台账改造（devnote 0076）：新增 `.codereview/ledger.json`（12 轮 / 221 条 findings：等级、是否修、证据、责任轮次）；`cr_ledger.py render/check/show` 生成 README/ROADMAP/评审索引/热层 STATUS/P3 BACKLOG，CI 加 check；历史归档保留 legacy，新政策从下一轮生效 |
 | 2026-12-20 | 修复 DCO 检查在新分支/tag 推送时误查整个历史的问题：首次推送只检查 `PUSH_AFTER` 这一个提交（历史未签提交不追溯）；主分支和 PR 范围不变 |
 | 2026-12-20 | 第十二轮 CR（CR-220～229）验收通过并闭合：`v2.4.0-beta.1 → v2.4.0-beta`；见 `.codereview/2026-12-20-02/01-acceptance-1.md`；CR-210～219 复验同时通过 |

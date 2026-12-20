@@ -48,6 +48,7 @@
 ## CR 台账与冷热分层
 
 - `.codereview/ledger.json` 是 CR 编号、等级、所属轮次、是否修、验证证据与责任轮次的唯一事实源。不要手改 `.codereview/README.md` 的索引块、根 README 与 ROADMAP 的 `CR-LEDGER` 块、`.codereview/STATUS.md` 或 `.codereview/BACKLOG.md`；改 ledger 后运行 `python truss-plugins/timeooout-dev-workflow/scripts/cr_ledger.py render`，再跑 `... check`。
+- `.codereview/bugs/` 是迁移前的只读历史台账快照，可能已过时；不要更新它，也不要把它当作当前状态来源。
 - **热层（< 1 屏）**：默认先读 `.codereview/STATUS.md`，再只看当前轮的 `RESULT.md` 与最新 `acceptance`。查某一条用 `python truss-plugins/timeooout-dev-workflow/scripts/cr_ledger.py show CR-2xx` 或 `grep -rn 'CR-2xx' .codereview`；不要默认把历史轮次正文全量读入上下文。归档原文仍须全量保留、append-only。
 - **验收政策**：P0–P2 或违反已承诺契约的 finding 必须在验收前修复；未修 P3 进入 `BACKLOG.md`，记录 `ownerRound` 后可带账关闭。`ledger.json.policy.enforceFromRound` 之前的已归档轮次为 legacy 迁移，不追溯改写。
 

@@ -305,6 +305,7 @@ def check_site(site_dir: Path) -> tuple[list[str], dict[str, int]]:
             for path in tracked
             if path.startswith(".codereview/")
             and len(path.split("/")) >= 3
+            and path.split("/")[1] != "bugs"
             and f".codereview/{path.split('/')[1]}/README.md" in tracked
         }
     )

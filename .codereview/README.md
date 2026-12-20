@@ -8,6 +8,7 @@
 - **单一事实源**：`ledger.json`（机读：编号、等级、所属轮次、是否修、验证证据、责任轮次）。本文件的评审索引、根 README 状态与 ROADMAP 顶部状态块、`STATUS.md` 和 `BACKLOG.md` 均由 `cr_ledger.py render` 生成；不要手改生成块。
 - **热层（< 1 屏）**：先读 [STATUS.md](STATUS.md)；处理某一轮时只读该轮的 `RESULT.md` 与最新 `acceptance`，不要默认全量读历史评审正文。
 - **按编号查单条**：`python truss-plugins/timeooout-dev-workflow/scripts/cr_ledger.py show CR-2xx`；或 `grep -rn 'CR-2xx' .codereview` 后只打开命中的原文。
+- **旧台账是只读快照**：`bugs/` 目录保留迁移前的手工台账原文供追溯，可能已经过时，不再维护；当前状态以 ledger 为准，查单条用上面的 `show`。
 - **验收政策**：P0–P2 或违反已承诺契约的 finding 必须在验收前修复；未修 P3 记入 [BACKLOG.md](BACKLOG.md) 并记录责任轮次（`ownerRound`），允许带账关闭。政策从 `ledger.json.policy.enforceFromRound` 起生效；更早归档为 legacy 迁移。
 - **归档正文 append-only**：历史评审 / RESULT / acceptance 全文保留，不因生成状态页而改写。
 
@@ -166,4 +167,3 @@
 - **每组一个 README**：避免根目录无限膨胀，也方便把某一次评审整体交给另一个会话/人。
 - **CR 带日期作用域**：不同日期的 CR-001 很可能是不同问题，必须能唯一引用。
 - **归档不移动**：外部会话/issue 可能已经引用了路径；勘误比搬目录安全。
-

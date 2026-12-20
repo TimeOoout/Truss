@@ -22,6 +22,9 @@ import (
 )
 
 func runWorkflowCLI(args []string) int {
+	if len(args) > 0 && (args[0] == "list" || args[0] == "get") {
+		return runWorkflowHistory(args[0], args[1:])
+	}
 	fs := flag.NewFlagSet("truss run", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
@@ -32,7 +35,7 @@ func runWorkflowCLI(args []string) int {
 	}
 	dir := "."
 	if fs.NArg() > 1 {
-		fmt.Fprintln(os.Stderr, "用法: truss run [-addr 地址] [-data 目录] [-workflow id] [项目目录]")
+		fmt.Fprintln(os.Stderr, "用法: truss run [-addr 地址] [-data 目录] [-workflow id] [项目目录]\n      truss run list [-addr 地址] [-data 目录] [-json]\n      truss run get <run-id> [-addr 地址] [-data 目录] [-json]")
 		return 2
 	}
 	if fs.NArg() == 1 {

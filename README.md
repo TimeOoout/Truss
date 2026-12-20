@@ -79,6 +79,15 @@ go build -trimpath -ldflags "-s -w" -o bin\truss.exe .\cmd\truss
 
 `plugin install` 也接受目录（按文件名排序安装其中全部 `*.zip`）或多个 zip，用于 bundle 安装；`plugin uninstall|close` 同样可用。命令通过运行中的宿主与 `-data` 的 `admin.token` 执行，默认 `-addr 127.0.0.1:7777`。
 
+**观测宿主与运行历史（宿主保持运行）：**
+
+```bash
+./bin/truss status                 # /healthz + 插件运行状态
+./bin/truss logs -lines 50         # 最近事件（-json 可输出原始 JSON）
+./bin/truss run list               # 运行历史
+./bin/truss run get <run-id>       # 单个 run 详情（含 pendingDecision）
+```
+
 ## 写一个插件
 
 Go SDK 的最小插件（exec / wasm 共用源码）：

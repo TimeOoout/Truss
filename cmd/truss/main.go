@@ -68,6 +68,13 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "plugin" {
 		os.Exit(runPlugin(os.Args[2:]))
 	}
+	// `truss status` / `truss logs`：宿主级观测 CLI。
+	if len(os.Args) > 1 && os.Args[1] == "status" {
+		os.Exit(runStatus(os.Args[2:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "logs" {
+		os.Exit(runLogs(os.Args[2:]))
+	}
 
 	// 监听地址做成参数而不是写死，理由是：
 	//   - 端口冲突时不用改代码重编译（这对答辩演示很重要）；

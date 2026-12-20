@@ -47,6 +47,8 @@ jobs:
         run: go run ./cmd/truss workspace check .
       - name: round + Python workflow self-check (M30)
         run: go run ./truss-plugins/timeooout-dev-workflow/scripts/roundselfcheck
+      - name: single-exe bootstrap smoke (M31)
+        run: python truss-plugins/timeooout-dev-workflow/scripts/single_exe_smoke.py
 
   dco:
     name: DCO sign-off

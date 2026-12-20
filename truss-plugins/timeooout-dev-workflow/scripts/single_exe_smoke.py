@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Release smoke: build truss, copy ONLY the exe into a clean temp dir, then bootstrap a project.
+
+Checks (no repo/templates/network needed by the copied exe):
+  help -> quickstart/new project -> project check -> roadmap check -> workspace check
+  -> start host -> run -workflow default . -> run list.
+Run from anywhere; a repo checkout + Go toolchain is only needed to build the exe.
+"""
+import os
+import pathlib
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+
+def repo_root():
+    here = pathlib.Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / "truss.project" / "project.json").is_file():
+            return parent
+    raise SystemExit("cannot locate Truss repository root")
+
+
+def run(cmd, cwd, env=None, timeout=180):
+    proc = subprocess.run(
+        cmd, cwd=str(cwd), env=env, text=True, encoding="utf-8", errors="replace",
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout,
+    )
+    if proc.returncode != 0:
+        sys.stderr.write(proc.stdout)
+        raise SystemExit("command failed (%s): %s" % (proc.returncode, " ".join(map(str, cmd))))
+    return proc.stdout
+
+
+def free_port():
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()
+    return port
+
+
+def wait_health(port, timeout=20):
+    deadline = time.time() + timeout
+    last = None
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:%d/healthz" % port, timeout=1) as resp:
+                if resp.status == 200:
+                    return
+        except Exception as exc:  # noqa: BLE001 - retry until timeout
+            last = exc
+        time.sleep(0.25)
+    raise SystemExit("host health check timed out: %s" % last)
+
+
+def main():
+    root = repo_root()
+    exe_name = "truss.exe" if os.name == "nt" else "truss"
+    build_dir = pathlib.Path(tempfile.mkdtemp(prefix="truss-smoke-build-"))
+    clean = pathlib.Path(tempfile.mkdtemp(prefix="truss-single-exe-smoke-"))
+    host = None
+    try:
+        built = build_dir / exe_name
+        subprocess.run(
+            ["go", "build", "-trimpath", "-ldflags", "-s -w", "-o", str(built), "./cmd/truss"],
+            cwd=str(root), check=True,
+        )
+        # The clean directory contains ONLY the single executable.
+        exe = clean / exe_name
+        shutil.copy2(built, exe)
+        env = dict(os.environ)
+        env["PATH"] = str(clean) + os.pathsep + env.get("PATH", "")
+        run([str(exe), "help"], clean, env)
+        out = run([str(exe), "quickstart", "demo"], clean, env)
+        if "下一步" not in out:
+            raise SystemExit("quickstart did not print next steps")
+        demo = clean / "demo"
+        run([str(exe), "project", "check", "."], demo, env)
+        run([str(exe), "roadmap", "check", "."], demo, env)
+        run([str(exe), "workspace", "check", "."], demo, env)
+        # Only builtin default workflow (project-check) is run: no Go/Python source required.
+        port = free_port()
+        data = clean / "host-data"
+        log_path = clean / "host.log"
+        log = open(log_path, "w", encoding="utf-8")
+        host = subprocess.Popen(
+            [str(exe), "-addr", "127.0.0.1:%d" % port, "-data", str(data)],
+            cwd=str(demo), env=env, stdout=log, stderr=subprocess.STDOUT,
+        )
+        try:
+            wait_health(port)
+            run([str(exe), "run", "-addr", "127.0.0.1:%d" % port, "-data", str(data),
+                 "-workflow", "default", "."], demo, env)
+            run([str(exe), "run", "list", "-addr", "127.0.0.1:%d" % port, "-data", str(data)],
+                demo, env)
+        finally:
+            log.close()
+            if host is not None and host.poll() is None:
+                host.terminate()
+                try:
+                    host.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    host.kill()
+        print("SINGLE EXE SMOKE OK:", clean)
+    finally:
+        if host is not None and host.poll() is None:
+            host.kill()
+        shutil.rmtree(build_dir, ignore_errors=True)
+        shutil.rmtree(clean, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

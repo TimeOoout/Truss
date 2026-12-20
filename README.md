@@ -67,6 +67,18 @@ go build -trimpath -ldflags "-s -w" -o bin\truss.exe .\cmd\truss
 `truss project init` 默认生成 `dev-workflow` 模板（`check → fix → test`）；`-template minimal` 只生成 `project-check` 节点。
 模板接口与自定义模板见 [docs/project-templates.md](docs/project-templates.md)。
 
+**构建并安装插件（宿主保持运行）：**
+
+```bash
+./bin/truss build --target=python --out .truss/.temp truss-plugins/timeooout-site-workflow
+./bin/truss plugin install .truss/.temp/<生成的插件包>.zip
+./bin/truss plugin list
+./bin/truss plugin status
+./bin/truss plugin open <name@version>
+```
+
+`plugin install` 也接受目录（按文件名排序安装其中全部 `*.zip`）或多个 zip，用于 bundle 安装；`plugin uninstall|close` 同样可用。命令通过运行中的宿主与 `-data` 的 `admin.token` 执行，默认 `-addr 127.0.0.1:7777`。
+
 ## 写一个插件
 
 Go SDK 的最小插件（exec / wasm 共用源码）：

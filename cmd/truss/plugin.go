@@ -1,0 +1,233 @@
+// 本文件（plugin.go）：`truss plugin ...` —— 插件安装、状态与生命周期 CLI（M14 收口）。
+//
+// 通过运行中的 Truss 宿主 HTTP 端点执行；读取 -data/admin.token，默认地址 127.0.0.1:7777。
+// `plugin install` 支持 zip 文件与目录（展开目录下 *.zip，按名字排序），可一次传多个实现 bundle 安装。
+//
+// truss: v2.5.0-alpha
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"sort"
+	"strings"
+	"syscall"
+	"time"
+)
+
+type hostHTTP struct {
+	addr    string
+	dataDir string
+}
+
+func (c *hostHTTP) token() (string, error) {
+	raw, err := os.ReadFile(filepath.Join(c.dataDir, "admin.token"))
+	if err != nil {
+		return "", fmt.Errorf("读取管理员令牌失败（先启动 truss？）: %w", err)
+	}
+	return strings.TrimSpace(string(raw)), nil
+}
+
+func (c *hostHTTP) request(ctx context.Context, method, path string, body []byte, contentType string) (int, []byte, error) {
+	tok, err := c.token()
+	if err != nil {
+		return 0, nil, err
+	}
+	base := strings.TrimSpace(c.addr)
+	if !strings.HasPrefix(base, "http://") && !strings.HasPrefix(base, "https://") {
+		base = "http://" + base
+	}
+	var rdr io.Reader
+	if body != nil {
+		rdr = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, base+path, rdr)
+	if err != nil {
+		return 0, nil, err
+	}
+	req.Header.Set("X-Truss-Token", tok)
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	client := &http.Client{Timeout: 90 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(resp.Body)
+	return resp.StatusCode, raw, err
+}
+
+func printHostResponse(status int, raw []byte) bool {
+	var pretty bytes.Buffer
+	if json.Indent(&pretty, raw, "", "  ") == nil {
+		fmt.Println(pretty.String())
+	} else {
+		fmt.Println(string(raw))
+	}
+	return status >= 200 && status < 300
+}
+
+func usagePlugin() {
+	fmt.Fprintln(os.Stderr, "用法: truss plugin install [-addr 地址] [-data 目录] <插件.zip | 含 *.zip 的目录>...\n      truss plugin list [-addr 地址] [-data 目录]\n      truss plugin status [-addr 地址] [-data 目录]\n      truss plugin open|close|uninstall <id>... [-addr 地址] [-data 目录]")
+}
+
+func runPlugin(args []string) int {
+	if len(args) == 0 {
+		usagePlugin()
+		return 2
+	}
+	switch args[0] {
+	case "install":
+		return runPluginInstall(args[1:])
+	case "list":
+		return runPluginGet(args[1:], "list")
+	case "status":
+		return runPluginGet(args[1:], "status")
+	case "open", "close", "uninstall":
+		return runPluginAction(args[0], args[1:])
+	default:
+		usagePlugin()
+		return 2
+	}
+}
+
+func pluginZipArgs(args []string) ([]string, error) {
+	var out []string
+	for _, arg := range args {
+		info, err := os.Stat(arg)
+		if err != nil {
+			return nil, err
+		}
+		if !info.IsDir() {
+			out = append(out, arg)
+			continue
+		}
+		matches, _ := filepath.Glob(filepath.Join(arg, "*.zip"))
+		sort.Strings(matches)
+		if len(matches) == 0 {
+			return nil, fmt.Errorf("目录 %s 下没有 *.zip", arg)
+		}
+		out = append(out, matches...)
+	}
+	return out, nil
+}
+
+func runPluginInstall(args []string) int {
+	fs := flag.NewFlagSet("truss plugin install", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	dataDir := fs.String("data", ".truss", "数据目录（读取 admin.token）")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	files, err := pluginZipArgs(fs.Args())
+	if err != nil || len(files) == 0 {
+		if err == nil {
+			err = fmt.Errorf("需要至少一个 zip 文件或目录")
+		}
+		fmt.Fprintln(os.Stderr, "truss plugin install:", err)
+		return 2
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	client := &hostHTTP{addr: *addr, dataDir: *dataDir}
+	okAll := true
+	for _, file := range files {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "truss plugin install:", err)
+			okAll = false
+			continue
+		}
+		status, rawResp, err := client.request(ctx, http.MethodPost, "/v1/plugins/install", raw, "application/zip")
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "truss plugin install %s: %v\n", file, err)
+			okAll = false
+			continue
+		}
+		fmt.Printf("== %s ==\n", file)
+		if !printHostResponse(status, rawResp) {
+			okAll = false
+		}
+	}
+	if !okAll {
+		return 1
+	}
+	return 0
+}
+
+func runPluginGet(args []string, kind string) int {
+	fs := flag.NewFlagSet("truss plugin "+kind, flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	dataDir := fs.String("data", ".truss", "数据目录（读取 admin.token）")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	path := "/v1/plugins"
+	if kind == "status" {
+		path = "/v1/plugins/status"
+	}
+	status, raw, err := (&hostHTTP{addr: *addr, dataDir: *dataDir}).request(ctx, http.MethodGet, path, nil, "")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "truss plugin "+kind+":", err)
+		return 1
+	}
+	ok := printHostResponse(status, raw)
+	if !ok {
+		return 1
+	}
+	return 0
+}
+
+func runPluginAction(action string, args []string) int {
+	fs := flag.NewFlagSet("truss plugin "+action, flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	dataDir := fs.String("data", ".truss", "数据目录（读取 admin.token）")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	ids := fs.Args()
+	if len(ids) == 0 {
+		usagePlugin()
+		return 2
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	client := &hostHTTP{addr: *addr, dataDir: *dataDir}
+	okAll := true
+	for _, id := range ids {
+		method, path := http.MethodPost, "/v1/plugins/"+url.PathEscape(id)+"/"+action
+		if action == "uninstall" {
+			method, path = http.MethodDelete, "/v1/plugins/"+url.PathEscape(id)
+		}
+		status, raw, err := client.request(ctx, method, path, nil, "")
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "truss plugin %s %s: %v\n", action, id, err)
+			okAll = false
+			continue
+		}
+		fmt.Printf("== %s ==\n", id)
+		if !printHostResponse(status, raw) {
+			okAll = false
+		}
+	}
+	if !okAll {
+		return 1
+	}
+	return 0
+}

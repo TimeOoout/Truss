@@ -64,6 +64,10 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "hook" {
 		os.Exit(runHook(os.Args[2:]))
 	}
+	// `truss plugin ...`：安装 / 列表 / 状态 / 生命周期（通过运行中的宿主 HTTP）。
+	if len(os.Args) > 1 && os.Args[1] == "plugin" {
+		os.Exit(runPlugin(os.Args[2:]))
+	}
 
 	// 监听地址做成参数而不是写死，理由是：
 	//   - 端口冲突时不用改代码重编译（这对答辩演示很重要）；

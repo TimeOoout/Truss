@@ -109,7 +109,7 @@ A / B / C，每个一句优劣。
 | 2026-12-20 | [0075](0075-runs-cache.md) | runs 缓存上限 runsCacheMaxBytes 与旧 runs 归档 | 已定 | M21 |
 | 2026-12-20 | [0076](0076-cr-ledger.md) | CR 台账单一事实源与冷热分层：JSON ledger + render/check/show + P3 backlog | 已落地 | M25 |
 | 2026-12-20 | [0077](0077-m14-closeout-hooks-decisions.md) | 收口到对外 release：M14 增加 agent hook 与 workflow decision 字段；M12/M13/M15 推迟到 v2+ | 已定（部分落地） | M14 / M21 |
-| 2026-12-20 | [0078](0078-single-exe-bootstrap.md) | 单 exe 起步：语言无关 `truss new` + 内建 workflow（default/devnote/cr/release）+ agent 契约目录 + 可选内嵌 bundle | 已定（待实现） | M31 |
+| 2026-12-20 | [0078](0078-single-exe-bootstrap.md) | 单 exe 起步：语言无关 `truss new` + ROADMAP SSOT + 可选内建 workflow + template export/import（含插件源码）+ agent 契约目录 | 已定（待实现） | M31 |
 
 ## 什么时候不写这里
 

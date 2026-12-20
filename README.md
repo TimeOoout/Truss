@@ -3,10 +3,10 @@
 [![CI](https://github.com/TimeOoout/Truss/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TimeOoout/Truss/actions/workflows/ci.yml)
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-online-blue?style=flat)](https://timeooout.github.io/Truss/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat)](LICENSE)
-[![Version](https://img.shields.io/badge/version-v2.4.0--alpha-orange?style=flat)](ROADMAP.md)
+[![Version](https://img.shields.io/badge/version-v2.4.0--beta.1-orange?style=flat)](ROADMAP.md)
 [![Go](https://img.shields.io/badge/go-1.27%2B-00ADD8?style=flat)](go.mod)
 
-> 对应版本：v2.4.0-alpha（最后核对 2026-12-20）
+> 对应版本：v2.4.0-beta.1（最后核对 2026-12-20）
 >
 > 进度、里程碑、验收基线的唯一事实来源是 [ROADMAP.md](ROADMAP.md)；本 README 只做入口。
 
@@ -202,7 +202,7 @@ Signed-off-by: Your Real Name <you@example.com>
 
 ## 版本与路线图
 
-当前 **v2.4.0-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
+当前 **v2.4.0-beta.1**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
 验收通过后的新周期按 MINOR+1 开始；详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 v2 尚未发布 `v2.0.0`；M10/M11 仍有收尾项，M30 多会话检查点协议已完成（round/stateVersion/lease/fencing/context/handoff 已落地）。
 

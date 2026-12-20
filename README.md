@@ -34,7 +34,7 @@
 - **独立演示模板**：`templates/demo-web/`（不内嵌令牌，手动填 token 仅存 sessionStorage）。
 
 能力详情与限制：[docs/sdk-capabilities.md](docs/sdk-capabilities.md)、[docs/project-templates.md](docs/project-templates.md)、
-[docs/agent-hooks.md](docs/agent-hooks.md)、[docs/mcp.md](docs/mcp.md)、[docs/architecture.md](docs/architecture.md)。
+[docs/agent-hooks.md](docs/agent-hooks.md)、[docs/mcp.md](docs/mcp.md)、[docs/cli.md](docs/cli.md)、[docs/architecture.md](docs/architecture.md)。
 
 ## 快速开始（Linux / Windows）
 

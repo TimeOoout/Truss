@@ -80,6 +80,7 @@ func printHostResponse(status int, raw []byte) bool {
 
 func usagePlugin() {
 	fmt.Fprintln(os.Stderr, "用法: truss plugin install [-addr 地址] [-data 目录] <插件.zip | 含 *.zip 的目录>...\n      truss plugin list [-addr 地址] [-data 目录]\n      truss plugin status [-addr 地址] [-data 目录]\n      truss plugin open|close|uninstall <id>... [-addr 地址] [-data 目录]")
+	fmt.Fprintln(os.Stderr, "      truss plugin manifest <id> [-addr 地址] [-data 目录]")
 }
 
 func runPlugin(args []string) int {
@@ -94,12 +95,41 @@ func runPlugin(args []string) int {
 		return runPluginGet(args[1:], "list")
 	case "status":
 		return runPluginGet(args[1:], "status")
+	case "manifest":
+		return runPluginManifest(args[1:])
 	case "open", "close", "uninstall":
 		return runPluginAction(args[0], args[1:])
 	default:
 		usagePlugin()
 		return 2
 	}
+}
+
+func runPluginManifest(args []string) int {
+	fs := flag.NewFlagSet("truss plugin manifest", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	dataDir := fs.String("data", ".truss", "数据目录（读取 admin.token）")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() != 1 {
+		fmt.Fprintln(os.Stderr, "用法: truss plugin manifest <id> [-addr 地址] [-data 目录]")
+		return 2
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	status, raw, err := (&hostHTTP{addr: *addr, dataDir: *dataDir}).request(ctx, http.MethodGet, "/v1/plugins/"+url.PathEscape(fs.Arg(0))+"/manifest", nil, "")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "truss plugin manifest:", err)
+		return 1
+	}
+	if status != http.StatusOK {
+		printHostResponse(status, raw)
+		return 1
+	}
+	printHostResponse(status, raw)
+	return 0
 }
 
 func pluginZipArgs(args []string) ([]string, error) {

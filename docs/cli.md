@@ -1,0 +1,32 @@
+# CLI ↔ HTTP API 对照
+
+宿主的运行期命令默认通过 `-addr`（默认 `127.0.0.1:7777`）+ `-data` 下 `admin.token` 调用；离线校验/检查点命令直接读文件，不走 HTTP。
+
+| HTTP | CLI |
+|---|---|
+| `GET /healthz` + `GET /v1/plugins/status` | `truss status`（`-json`） |
+| `GET /v1/plugins` | `truss plugin list` |
+| `GET /v1/plugins/{id}/manifest` | `truss plugin manifest <id>` |
+| `POST /v1/plugins/install` | `truss plugin install <zip\|目录>...`（目录展开 `*.zip`） |
+| `DELETE /v1/plugins/{id}` | `truss plugin uninstall <id>` |
+| `POST /v1/plugins/{id}/open` / `close` | `truss plugin open <id>` / `truss plugin close <id>` |
+| `GET /v1/logs` | `truss logs [-lines N] [-json]` |
+| `POST /v1/check` | `truss check [manifest.json...]`（省略文件从 stdin 读） |
+| `POST /v1/repair` | `truss repair [-budget N] [manifest.json...]` |
+| `POST /v1/project/run` | `truss run [-workflow id] [目录]` |
+| `GET /v1/runs` / `GET /v1/runs/{id}` | `truss run list` / `truss run get <run-id>` |
+| `POST /v1/runs/{id}/answer` | `truss twc answer -run <id> -node <id> -answer <文本>` |
+| `POST /v1/twc/plan` | `truss twc plan ...` |
+| `POST /v1/build` | `truss build ...`（本地构建；需要宿主内构建时用 `truss api POST /v1/build -body @req.json`） |
+| `POST /v1/capability` / `/v1/plugin/call` / `/v1/bus/publish` / `/v1/bus/subscribe` | `truss api` 通用客户端（插件令牌用 `-token` 或 `-header`） |
+
+`truss api` 用法：
+
+```bash
+truss api [-addr 地址] [-data 目录] [-token 插件令牌] [-body '<json>' | @file] [-header 'K: V']... METHOD PATH
+# 例：插件/能力端点需要插件令牌（host 的 -insecure 模式可用管理员令牌）
+truss api -token <plugin-token> -body '{"topic":"t","data":{}}' POST /v1/bus/publish
+truss api POST /v1/build -body @build-request.json
+```
+
+浏览器页面 `GET /` / `GET /demo/` 不是 CLI 目标；浏览器与 CLI 共用上述宿主 API。`truss twc context` / `truss twc round ...` 是本地文件协议，不依赖运行中的宿主 HTTP。

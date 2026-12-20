@@ -75,6 +75,17 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "logs" {
 		os.Exit(runLogs(os.Args[2:]))
 	}
+	// `truss api`：通用 HTTP API 客户端（覆盖插件令牌端点与未来端点）。
+	if len(os.Args) > 1 && os.Args[1] == "api" {
+		os.Exit(runAPI(os.Args[2:]))
+	}
+	// `truss check` / `truss repair`：通过宿主 HTTP 调 TrussGate 的 CLI。
+	if len(os.Args) > 1 && os.Args[1] == "check" {
+		os.Exit(runGateCLI("check", os.Args[2:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "repair" {
+		os.Exit(runGateCLI("repair", os.Args[2:]))
+	}
 
 	// 监听地址做成参数而不是写死，理由是：
 	//   - 端口冲突时不用改代码重编译（这对答辩演示很重要）；

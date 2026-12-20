@@ -29,11 +29,12 @@
   自动下载/托管解释器、每插件 venv 依赖自检）；
 - **开发流程模板**：`truss project init`（内置 `dev-workflow` / `minimal`，也支持外部目录模板）；
 - **MCP 治理面**：`truss mcp`（project_check / check / repair dry-run / status / logs，以及 M30 round_start / round_finish / round_state / round_renew / twc_context）。
+- **MCP 写工具（显式授权）**：`truss mcp -allow-write -addr 127.0.0.1:7777 -data .truss` 启用 workflow_run / run_list / run_get / run_answer / twc_plan / twc_apply / plugin_install / plugin_uninstall / plugin_open / plugin_close。
 - **agent hook 与中途决策**：`truss hook`（session-start / pre-tool / post-tool 的 opt-in 防绕过 hook）与 workflow `decision` 节点（agent/human 暂停决策，`truss twc answer`）；见 [docs/agent-hooks.md](docs/agent-hooks.md)。
 - **独立演示模板**：`templates/demo-web/`（不内嵌令牌，手动填 token 仅存 sessionStorage）。
 
 能力详情与限制：[docs/sdk-capabilities.md](docs/sdk-capabilities.md)、[docs/project-templates.md](docs/project-templates.md)、
-[docs/agent-hooks.md](docs/agent-hooks.md)、[docs/architecture.md](docs/architecture.md)。
+[docs/agent-hooks.md](docs/agent-hooks.md)、[docs/mcp.md](docs/mcp.md)、[docs/architecture.md](docs/architecture.md)。
 
 ## 快速开始（Linux / Windows）
 

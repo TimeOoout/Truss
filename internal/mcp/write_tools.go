@@ -1,0 +1,231 @@
+// 本文件（write_tools.go）：MCP 写工具（显式 -allow-write 启用）。
+//
+// 只通过运行中的 Truss 宿主 HTTP 端点做具名写操作：workflow_run / run_answer / twc plan·apply /
+// plugin lifecycle。不暴露任意文件写或 shell；没有 -allow-write 时这些工具既不在列表中也不可调用。
+//
+// truss: v2.5.0-alpha
+package mcp
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+func (s *server) hostDo(ctx context.Context, method, path string, body []byte, contentType string, wait bool) (any, error) {
+	addr := strings.TrimSpace(s.cfg.Addr)
+	if addr == "" {
+		addr = "127.0.0.1:7777"
+	}
+	if !strings.HasPrefix(addr, "http://") && !strings.HasPrefix(addr, "https://") {
+		addr = "http://" + addr
+	}
+	token, err := os.ReadFile(filepath.Join(s.cfg.DataDir, "admin.token"))
+	if err != nil {
+		return nil, fmt.Errorf("读取管理员令牌失败（先启动 truss？）: %w", err)
+	}
+	var rdr io.Reader
+	if body != nil {
+		rdr = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, addr+path, rdr)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("X-Truss-Token", strings.TrimSpace(string(token)))
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	client := &http.Client{Timeout: 30 * time.Second}
+	if wait {
+		client.Timeout = 0
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		var e struct {
+			Error string `json:"error"`
+		}
+		_ = json.Unmarshal(raw, &e)
+		msg := strings.TrimSpace(e.Error)
+		if msg == "" {
+			msg = strings.TrimSpace(string(raw))
+		}
+		return nil, fmt.Errorf("宿主返回 %d: %s", resp.StatusCode, msg)
+	}
+	if len(raw) == 0 {
+		return map[string]any{"ok": true}, nil
+	}
+	var out any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return map[string]any{"raw": string(raw)}, nil
+	}
+	return out, nil
+}
+
+func writeJSONBody(v any) ([]byte, error) { return json.Marshal(v) }
+
+func writeID(raw json.RawMessage) (id, node, answer string, runErr error) {
+	var args struct {
+		Run    string `json:"run"`
+		ID     string `json:"id"`
+		Node   string `json:"node"`
+		Answer string `json:"answer"`
+	}
+	if err := decodeStrict(raw, &args); err != nil {
+		return "", "", "", fmt.Errorf("参数不合法: %w", err)
+	}
+	id = strings.TrimSpace(args.Run)
+	if id == "" {
+		id = strings.TrimSpace(args.ID)
+	}
+	return id, args.Node, args.Answer, nil
+}
+
+func (s *server) writeTool(ctx context.Context, name string, raw json.RawMessage) (any, error) {
+	switch name {
+	case "workflow_run":
+		var args struct {
+			Dir      string `json:"dir"`
+			Workflow string `json:"workflow"`
+		}
+		if err := decodeStrict(raw, &args); err != nil {
+			return nil, fmt.Errorf("参数不合法: %w", err)
+		}
+		body, _ := writeJSONBody(map[string]any{"dir": args.Dir, "workflow": args.Workflow})
+		return s.hostDo(ctx, http.MethodPost, "/v1/project/run", body, "application/json", true)
+	case "run_list":
+		var args struct{}
+		if err := decodeStrict(raw, &args); err != nil {
+			return nil, fmt.Errorf("参数不合法: %w", err)
+		}
+		return s.hostDo(ctx, http.MethodGet, "/v1/runs", nil, "", false)
+	case "run_get":
+		id, _, _, err := writeID(raw)
+		if err != nil {
+			return nil, err
+		}
+		if id == "" {
+			return nil, fmt.Errorf("run_get 需要 id")
+		}
+		return s.hostDo(ctx, http.MethodGet, "/v1/runs/"+url.PathEscape(id), nil, "", false)
+	case "run_answer":
+		id, node, answer, err := writeID(raw)
+		if err != nil {
+			return nil, err
+		}
+		if id == "" || strings.TrimSpace(node) == "" {
+			return nil, fmt.Errorf("run_answer 需要 run（或 id）与 node")
+		}
+		body, _ := writeJSONBody(map[string]any{"node": node, "answer": answer})
+		return s.hostDo(ctx, http.MethodPost, "/v1/runs/"+url.PathEscape(id)+"/answer", body, "application/json", false)
+	case "twc_plan", "twc_apply":
+		var args struct {
+			Provider    string `json:"provider"`
+			Intent      string `json:"intent"`
+			Workflow    string `json:"workflow"`
+			Dir         string `json:"dir"`
+			Apply       bool   `json:"apply"`
+			MaxAttempts int    `json:"maxAttempts"`
+		}
+		if err := decodeStrict(raw, &args); err != nil {
+			return nil, fmt.Errorf("参数不合法: %w", err)
+		}
+		if strings.TrimSpace(args.Intent) == "" {
+			return nil, fmt.Errorf("twc_plan 需要 intent")
+		}
+		request := map[string]any{"intent": args.Intent}
+		if strings.TrimSpace(args.Workflow) != "" {
+			request["workflow"] = args.Workflow
+		}
+		if args.MaxAttempts > 0 {
+			request["limits"] = map[string]any{"maxAttempts": args.MaxAttempts}
+		}
+		apply := args.Apply || name == "twc_apply"
+		body, _ := writeJSONBody(map[string]any{"provider": args.Provider, "request": request, "apply": apply, "dir": args.Dir})
+		return s.hostDo(ctx, http.MethodPost, "/v1/twc/plan", body, "application/json", true)
+	case "plugin_open", "plugin_close":
+		var args struct {
+			ID string `json:"id"`
+		}
+		if err := decodeStrict(raw, &args); err != nil {
+			return nil, fmt.Errorf("参数不合法: %w", err)
+		}
+		if strings.TrimSpace(args.ID) == "" {
+			return nil, fmt.Errorf("%s 需要 id", name)
+		}
+		path := "/v1/plugins/" + url.PathEscape(args.ID) + "/open"
+		if name == "plugin_close" {
+			path = "/v1/plugins/" + url.PathEscape(args.ID) + "/close"
+		}
+		return s.hostDo(ctx, http.MethodPost, path, nil, "", false)
+	case "plugin_uninstall":
+		var args struct {
+			ID string `json:"id"`
+		}
+		if err := decodeStrict(raw, &args); err != nil {
+			return nil, fmt.Errorf("参数不合法: %w", err)
+		}
+		if strings.TrimSpace(args.ID) == "" {
+			return nil, fmt.Errorf("plugin_uninstall 需要 id")
+		}
+		return s.hostDo(ctx, http.MethodDelete, "/v1/plugins/"+url.PathEscape(args.ID), nil, "", false)
+	case "plugin_install":
+		var args struct {
+			Path string `json:"path"`
+		}
+		if err := decodeStrict(raw, &args); err != nil {
+			return nil, fmt.Errorf("参数不合法: %w", err)
+		}
+		if strings.TrimSpace(args.Path) == "" {
+			return nil, fmt.Errorf("plugin_install 需要 path（本地 zip 路径）")
+		}
+		rawZip, err := os.ReadFile(args.Path)
+		if err != nil {
+			return nil, fmt.Errorf("读取插件包失败: %w", err)
+		}
+		return s.hostDo(ctx, http.MethodPost, "/v1/plugins/install", rawZip, "application/zip", false)
+	default:
+		return nil, fmt.Errorf("%w: %s", errUnknownTool, name)
+	}
+}
+
+func writeToolDefinitions() []toolDef {
+	obj := map[string]any{"type": "object"}
+	props := func(m map[string]any, required ...string) map[string]any {
+		out := map[string]any{"type": "object", "properties": m}
+		if len(required) > 0 {
+			out["required"] = required
+		}
+		return out
+	}
+	str := func(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
+	_ = obj
+	return []toolDef{
+		{Name: "workflow_run", Description: "写：通过运行中的宿主执行项目 workflow（等价 POST /v1/project/run）。", InputSchema: props(map[string]any{"dir": str("项目目录（可选）"), "workflow": str("workflow id（可选；多个时必须指定）")})},
+		{Name: "run_list", Description: "读：宿主运行历史（GET /v1/runs）。", InputSchema: props(map[string]any{})},
+		{Name: "run_get", Description: "读：单个 run 状态 / pendingDecision（GET /v1/runs/{id}）。", InputSchema: props(map[string]any{"id": str("run id")}, "id")},
+		{Name: "run_answer", Description: "写：回答等待中的 workflow decision 节点（POST /v1/runs/{id}/answer）。", InputSchema: props(map[string]any{"run": str("run id（或 id）"), "id": str("run id 别名"), "node": str("decision 节点 id"), "answer": str("回答文本")}, "node")},
+		{Name: "twc_plan", Description: "读/写：调用 TWC planner（POST /v1/twc/plan）；apply=true 才写回项目。", InputSchema: props(map[string]any{"provider": str("可选 planner provider"), "intent": str("意图"), "workflow": str("目标 workflow id"), "dir": str("目标项目目录"), "apply": map[string]any{"type": "boolean"}, "maxAttempts": map[string]any{"type": "integer"}}, "intent")},
+		{Name: "twc_apply", Description: "写：同 twc_plan 并强制 apply=true（候选校验通过后写回项目）。", InputSchema: props(map[string]any{"provider": str("可选 planner provider"), "intent": str("意图"), "workflow": str("目标 workflow id"), "dir": str("目标项目目录"), "maxAttempts": map[string]any{"type": "integer"}}, "intent")},
+		{Name: "plugin_install", Description: "写：安装本地 python/exec/wasm 插件 zip（POST /v1/plugins/install）。", InputSchema: props(map[string]any{"path": str("本地 zip 文件路径")}, "path")},
+		{Name: "plugin_uninstall", Description: "写：卸载插件（DELETE /v1/plugins/{id}）。", InputSchema: props(map[string]any{"id": str("插件节点 id（name@version）")}, "id")},
+		{Name: "plugin_open", Description: "写：按需打开插件及硬依赖闭包。", InputSchema: props(map[string]any{"id": str("插件节点 id（name@version）")}, "id")},
+		{Name: "plugin_close", Description: "写：关闭插件（含依赖它的运行中插件）。", InputSchema: props(map[string]any{"id": str("插件节点 id（name@version）")}, "id")},
+	}
+}

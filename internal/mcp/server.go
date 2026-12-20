@@ -1,9 +1,10 @@
-// Package mcp 提供 Truss 的只读 MCP（Model Context Protocol）治理面。
+// Package mcp 提供 Truss 的 MCP（Model Context Protocol）治理面。
 //
 // 传输：MCP stdio —— 换行分隔（或直接拼接）的 JSON-RPC 2.0 消息，stdin 进、stdout 出；
 // stdout 只写协议消息，诊断信息写 stderr（由调用方负责）。
-// 能力：initialize / ping / tools/list / tools/call；工具全部只读（不修改项目、清单、安装状态）。
-// 边界：MCP 只做工具层，不做编排者；不暴露写操作 / 插件工具 / 多会话协议（M30 后再接）。
+// 能力：initialize / ping / tools/list / tools/call；默认只读工具 + round 检查点写；
+// 显式 -allow-write 时再暴露具名写工具（workflow_run / run_answer / twc_plan·apply / plugin lifecycle），
+// 这些工具通过运行中的宿主 HTTP 执行，不暴露任意文件写或 shell。
 //
 // 本文件（server.go）：JSON-RPC 2.0 传输与 MCP 方法分发。
 //
@@ -22,8 +23,10 @@ import (
 
 // Config 是 MCP server 的只读配置。
 type Config struct {
-	Version string
-	DataDir string // 默认 .truss，用于 status / logs 读取
+	Version    string
+	DataDir    string // 默认 .truss，用于 status / logs 读取
+	Addr       string // 运行中宿主地址（写工具使用；默认 127.0.0.1:7777）
+	AllowWrite bool   // 显式授权后才暴露写工具
 }
 
 type server struct {
@@ -62,6 +65,9 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, cfg Config) error {
 	}
 	if cfg.DataDir == "" {
 		cfg.DataDir = ".truss"
+	}
+	if cfg.Addr == "" {
+		cfg.Addr = "127.0.0.1:7777"
 	}
 	s := &server{cfg: cfg}
 	sc := bufio.NewScanner(in)
@@ -132,7 +138,7 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 	case "ping":
 		return map[string]any{}, nil
 	case "tools/list":
-		return map[string]any{"tools": toolDefinitions()}, nil
+		return map[string]any{"tools": toolDefinitions(s.cfg.AllowWrite)}, nil
 	case "tools/call":
 		var p struct {
 			Name      string          `json:"name"`

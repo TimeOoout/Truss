@@ -40,9 +40,9 @@ type toolDef struct {
 	InputSchema map[string]any `json:"inputSchema"`
 }
 
-func toolDefinitions() []toolDef {
+func toolDefinitions(allowWrite bool) []toolDef {
 	manifestArray := map[string]any{"type": "array", "items": map[string]any{"type": "object"}}
-	return []toolDef{
+	defs := []toolDef{
 		{Name: "project_check", Description: "只读：对 TWC 项目做确定性检查（project check）。参数 dir 为空时从当前目录向上找 truss.project/。",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{
 				"dir": map[string]any{"type": "string", "description": "项目目录或 truss.project 目录（可选）"},
@@ -68,6 +68,10 @@ func toolDefinitions() []toolDef {
 				"lines": map[string]any{"type": "integer", "minimum": 1, "maximum": mcpMaxLogLines},
 			}}},
 	}
+	if allowWrite {
+		defs = append(defs, writeToolDefinitions()...)
+	}
+	return defs
 }
 
 func (s *server) callTool(ctx context.Context, name string, raw json.RawMessage) (any, error) {
@@ -96,8 +100,22 @@ func (s *server) callTool(ctx context.Context, name string, raw json.RawMessage)
 	case "round_renew":
 		return roundRenewTool(raw)
 	default:
+		if isWriteTool(name) {
+			if !s.cfg.AllowWrite {
+				return nil, fmt.Errorf("MCP 写工具 %s 未启用：启动 truss mcp 时加 -allow-write", name)
+			}
+			return s.writeTool(ctx, name, raw)
+		}
 		return nil, fmt.Errorf("%w: %s", errUnknownTool, name)
 	}
+}
+
+func isWriteTool(name string) bool {
+	switch name {
+	case "workflow_run", "run_list", "run_get", "run_answer", "twc_plan", "twc_apply", "plugin_install", "plugin_uninstall", "plugin_open", "plugin_close":
+		return true
+	}
+	return false
 }
 
 func decodeStrict(raw json.RawMessage, v any) error {

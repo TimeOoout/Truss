@@ -39,7 +39,7 @@ jobs:
       - name: workspace check
         run: go run ./cmd/truss workspace check .
       - name: round + Python workflow self-check (M30)
-        run: go run ./plugins/dev-workflow/scripts/roundselfcheck
+        run: go run ./plugins/timeooout-dev-workflow/scripts/roundselfcheck
 
   dco:
     name: DCO sign-off

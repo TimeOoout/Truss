@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the local Truss distribution bundle (binary + licenses + embedded templates).
 
-Usage: python plugins/dev-workflow/scripts/build_template_dist.py [version]
+Usage: python plugins/timeooout-dev-workflow/scripts/build_template_dist.py [version]
 Requires bin/truss.exe already built for the version. Outputs dist/<version>/ and dist/<version>.zip.
 dist/ is gitignored: this script is the reproducible source of the bundle layout.
 """

@@ -1,4 +1,4 @@
-# Truss 中文文档站 — 由 plugins/site-workflow/build_site.py 从 git 跟踪的 ROADMAP.md、
+# Truss 中文文档站 — 由 plugins/timeooout-site-workflow/build_site.py 从 git 跟踪的 ROADMAP.md、
 # .codereview/、.devnote/ 与 docs/ 生成。GitHub Pages 构建部署见
 # .github/workflows/pages.yml。
 site_name: Truss
@@ -50,7 +50,7 @@ plugins:
 # Adds tracked ROADMAP.md, .codereview/, .devnote/ and docs/ content as
 # in-memory files. Those originals are never copied into .site-src/.
 hooks:
-  - plugins/site-workflow/site_sources.py
+  - plugins/timeooout-site-workflow/site_sources.py
 
 markdown_extensions:
   - attr_list

@@ -10,7 +10,7 @@ The public site is built from files that are *tracked by git* only:
 
 The original documents are NOT copied into ``.site-src/``.  This script only
 writes the generated landing pages, archive metadata and ``.pages`` navigation;
-the MkDocs hook in ``plugins/site-workflow/site_sources.py`` then adds the
+the MkDocs hook in ``plugins/timeooout-site-workflow/site_sources.py`` then adds the
 tracked originals as virtual pages while the site is rendered.
 
 Runtime/local directories such as ``.debug/``, ``runs/`` and ``.truss/`` are
@@ -20,7 +20,7 @@ stay useful without exposing runtime artifacts.
 
 Run from the repository root (with the docs requirements installed)::
 
-    python plugins/site-workflow/build_site.py
+    python plugins/timeooout-site-workflow/build_site.py
     mkdocs build --strict
 
 The generated ``.site-src/`` directory is disposable and ignored by git.

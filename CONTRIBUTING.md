@@ -40,16 +40,16 @@ validate locally:
 ```powershell
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements-docs.txt
-.venv\Scripts\python.exe plugins\site-workflow\build_site.py
+.venv\Scripts\python.exe plugins\timeooout-site-workflow\build_site.py
 .venv\Scripts\python.exe -m mkdocs build --strict
-.venv\Scripts\python.exe plugins\site-workflow\check_site.py
+.venv\Scripts\python.exe plugins\timeooout-site-workflow\check_site.py
 .venv\Scripts\python.exe -m mkdocs serve   # local preview after generation
 ```
 
 页面会话也可以通过已安装的 `site-workflow` 插件跑同一组检查：启动 Truss 宿主后执行
 `truss run -workflow page .`，该流依次运行
 `project-check → doc-sync → site-build → site-check`。插件的构建与安装说明见
-`plugins/site-workflow/README.md`。
+`plugins/timeooout-site-workflow/README.md`。
 
 On Linux/macOS use `.venv/bin/python` and the same arguments. The
 `.github/workflows/pages.yml` workflow runs the same generation/build/validation steps
@@ -57,8 +57,8 @@ and deploys the `site/` artifact with `actions/upload-pages-artifact` +
 `actions/deploy-pages`. The repository's **Settings → Pages → Build and deployment →
 Source** must be **GitHub Actions**.
 
-`plugins/site-workflow/build_site.py` only writes the generated landing pages and `.pages`
+`plugins/timeooout-site-workflow/build_site.py` only writes the generated landing pages and `.pages`
 navigation metadata into `.site-src/`. The original `ROADMAP.md`, `.codereview/`,
 `.devnote/` and `docs/` files stay in place and are added to MkDocs as virtual
-pages by the `plugins/site-workflow/site_sources.py` hook — they are never copied into the docs
+pages by the `plugins/timeooout-site-workflow/site_sources.py` hook — they are never copied into the docs
 directory.

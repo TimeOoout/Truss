@@ -1,6 +1,6 @@
 // 本文件（main.go）：CI/本地自举检查 —— 在 Truss 仓库上跑 M30 round start → Python workflow → round finish。
 //
-// round start 之后调用 plugins/dev-workflow/scripts/repo_workflow_selfcheck.py（build Python 插件→临时宿主 install→truss run .），
+// round start 之后调用 plugins/timeooout-dev-workflow/scripts/repo_workflow_selfcheck.py（build Python 插件→临时宿主 install→truss run .），
 // 成功才 finish outcome=ok；任何 workflow 失败都会以 outcome=failed 留下 round 记录并返回非 0。
 // 需要 python（可用 TRUSS_PYTHON 指定）和 go；state 写入 gitignored .truss/rounds.json 与 runs/。
 //
@@ -42,7 +42,7 @@ func main() {
 		summary = "round selfcheck: repo workflow selfcheck failed: " + verr.Error()
 	}
 	fin, err := round.FinishWithHandoff(".", start.Round.ID, outcome, summary, start.Round.FencingToken, round.Handoff{
-		Artifacts: []string{"plugins/dev-workflow/scripts/repo_workflow_selfcheck.py"},
+		Artifacts: []string{"plugins/timeooout-dev-workflow/scripts/repo_workflow_selfcheck.py"},
 		Next:      "review workflow nodes results in run.json",
 	})
 	if err != nil {

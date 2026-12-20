@@ -19,7 +19,7 @@
 
 - 确定性步骤优先用 builtin（`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync` / `fix` / `consolidate` / `cr` / `cr-fix`）；需要业务动作时才用 `plugin` + `tool`。不要写不存在的 builtin；当前没有通用 `shell`/LLM 节点，需要时先提出并实现。
 - **既没有可用 builtin、也没有现有插件工具时**：不要删掉步骤、退回 LLM 手工反复执行，或编造一个不存在的 builtin/工具名。先读插件编写文档并自己写一个最小插件，再把它接进 workflow：
-  - 入口：`README.md` 的「写一个插件」、`docs/sdk-capabilities.md`、`docs/manifest.md`；Python 示例见 `plugins/dev-workflow/`（`plugin.json` + `plugin.py`）；
+  - 入口：`README.md` 的「写一个插件」、`docs/sdk-capabilities.md`、`docs/manifest.md`；Python 示例见 `plugins/timeooout-dev-workflow/`（`plugin.json` + `plugin.py`）；
   - 写 `plugin.json` 与入口（Python 固定 `plugin.py`；Go 用 `sdk.Serve`），声明所需 `tools` 与最小 `capabilities`；
   - 构建并安装：`truss build --target=python|wasm|exec [源目录]`（Go 编译用 `--go`），按宿主安装流程装入并把插件加入项目 `project.json` 的 `plugins`；
   - 在 workflow 里新增 `plugin` + `tool` 节点，先 `truss project check .` 再 `truss run -workflow <id> .` 验证。

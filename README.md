@@ -28,7 +28,7 @@
 - **三种 SDK 执行模式**：Go exec、Go wasm（wazero wasip1，stdio NDJSON 能力桥）、Python（标准库 SDK、
   自动下载/托管解释器、每插件 venv 依赖自检）；
 - **开发流程模板**：`truss project init`（内置 `dev-workflow` / `minimal`，也支持外部目录模板）；
-- **MCP 治理面**：`truss mcp`（project_check / check / repair dry-run / status / logs，以及 M30 round_start / round_finish / twc_context）。
+- **MCP 治理面**：`truss mcp`（project_check / check / repair dry-run / status / logs，以及 M30 round_start / round_finish / round_state / round_renew / twc_context）。
 - **agent hook 与中途决策**：`truss hook`（session-start / pre-tool / post-tool 的 opt-in 防绕过 hook）与 workflow `decision` 节点（agent/human 暂停决策，`truss twc answer`）；见 [docs/agent-hooks.md](docs/agent-hooks.md)。
 - **独立演示模板**：`templates/demo-web/`（不内嵌令牌，手动填 token 仅存 sessionStorage）。
 
@@ -213,7 +213,7 @@ Signed-off-by: Your Real Name <you@example.com>
 验收通过后的新周期按 MINOR+1 开始；详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.5.0-alpha** M14 收口周期：M12/M13/M15 推迟到 v2+；M14 完成（agent hook + workflow decision）后进入 feature freeze 与对外 release 收口。
+当前为 **v2.5.0-alpha**：M14 已完成（MCP 10 tools、`truss hook` 含 Claude Code adapter、workflow `decision` 节点），进入对外 release 收口；M12/M13/M15 推迟到 v2+。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 许可与社区

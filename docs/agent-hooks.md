@@ -28,6 +28,28 @@ echo '{"event":"session-start","dir":"."}' | truss hook
 
 宿主适配器（例如 Claude Code / 自定义 CLI 包装）只需把宿主的会话事件映射到 `session-start` / `pre-tool` / `post-tool`，把 `decision:"block"` 当作拒绝编辑即可；Truss 本身不做会话编排。
 
+### Claude Code adapter
+
+`--host claude-code`（或 stdin 带 `hook_event_name` 时自动识别）输出 Claude Code hooks 的 `hookSpecificOutput` 形状：`SessionStart` / `UserPromptSubmit` 注入 `additionalContext`，`PreToolUse` 编辑类工具在无活动 round 时返回 `permissionDecision:"deny"`，`PostToolUse` 返回提醒 context。示例 `.claude/settings.json`（命令路径按本机 `truss` 可执行文件调整）：
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {"hooks": [{"type": "command", "command": "E:/path/to/truss.exe hook --host claude-code"}]}
+    ],
+    "PreToolUse": [
+      {"matcher": "Write|Edit|MultiEdit|NotebookEdit", "hooks": [{"type": "command", "command": "E:/path/to/truss.exe hook --host claude-code"}]}
+    ],
+    "PostToolUse": [
+      {"matcher": "Write|Edit|MultiEdit|NotebookEdit", "hooks": [{"type": "command", "command": "E:/path/to/truss.exe hook --host claude-code"}]}
+    ]
+  }
+}
+```
+
+Claude Code 会把 hook 的 stdin JSON 原样传给命令；Truss 读取其中的 `cwd`、`hook_event_name`、`tool_name`。`--event` 显式事件仍可用于自定义包装脚本。
+
 ## workflow decision 节点
 
 WorkflowDAG 节点新增可选 `decision` 字段，用于长任务中途让 agent 或人做决策：

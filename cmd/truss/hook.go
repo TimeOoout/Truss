@@ -20,10 +20,13 @@ import (
 )
 
 type hookEvent struct {
-	Event string `json:"event"`
-	Cwd   string `json:"cwd,omitempty"`
-	Dir   string `json:"dir,omitempty"`
-	Tool  string `json:"tool,omitempty"`
+	Event         string `json:"event"`
+	Host          string `json:"host,omitempty"`
+	HookEventName string `json:"hook_event_name,omitempty"`
+	Cwd           string `json:"cwd,omitempty"`
+	Dir           string `json:"dir,omitempty"`
+	Tool          string `json:"tool,omitempty"`
+	ToolName      string `json:"tool_name,omitempty"`
 }
 
 type hookResult struct {
@@ -85,7 +88,7 @@ func hookDecision(event hookEvent) hookResult {
 		return res
 	}
 	switch strings.ToLower(strings.TrimSpace(event.Event)) {
-	case "session-start", "userpromptsubmit", "user-prompt-submit":
+	case "session-start", "sessionstart", "userpromptsubmit", "user-prompt-submit":
 		files, _ := project.ListWorkflowFiles(pjDir)
 		ids := make([]string, 0, len(files))
 		for _, wf := range files {
@@ -122,6 +125,7 @@ func runHook(args []string) int {
 	fs.SetOutput(os.Stderr)
 	eventName := fs.String("event", "", "事件：session-start / pre-tool / post-tool / stop")
 	dir := fs.String("dir", "", "项目目录（默认 stdin.cwd 或当前目录）")
+	host := fs.String("host", "", "宿主适配：generic / claude-code（默认从 hook_event_name 自动判断）")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -138,18 +142,75 @@ func runHook(args []string) int {
 	if *eventName != "" {
 		ev.Event = *eventName
 	}
+	if ev.Event == "" {
+		ev.Event = ev.HookEventName
+	}
+	if ev.Tool == "" {
+		ev.Tool = ev.ToolName
+	}
 	if *dir != "" {
 		ev.Dir = *dir
+	}
+	selectedHost := strings.TrimSpace(*host)
+	if selectedHost == "" {
+		selectedHost = strings.TrimSpace(ev.Host)
+	}
+	if selectedHost == "" && strings.TrimSpace(ev.HookEventName) != "" {
+		selectedHost = "claude-code"
 	}
 	if strings.TrimSpace(ev.Event) == "" {
 		fmt.Fprintln(os.Stderr, "用法: truss hook --event session-start|pre-tool|post-tool [--dir 项目目录]；也可从 stdin 读 {event,dir,cwd,tool}")
 		return 2
 	}
 	res := hookDecision(ev)
-	raw, _ := json.Marshal(res)
-	fmt.Println(string(raw))
-	if res.Decision == "block" {
-		return 2
+	raw, code := hookOutput(selectedHost, res)
+	fmt.Println(raw)
+	return code
+}
+
+// hookOutput 把内部结果转成宿主可消费的 JSON；generic 用 decision/exit code，claude-code 用
+// Claude Code hooks 的 hookSpecificOutput 形状（PreToolUse deny 通过 JSON，而不是 exit 2）。
+func hookOutput(host string, res hookResult) (string, int) {
+	if host == "claude-code" {
+		event := strings.ToLower(res.Event)
+		hookName := res.Event
+		switch event {
+		case "sessionstart":
+			hookName = "SessionStart"
+		case "userpromptsubmit", "user-prompt-submit":
+			hookName = "UserPromptSubmit"
+		case "pretooluse":
+			hookName = "PreToolUse"
+		case "posttooluse":
+			hookName = "PostToolUse"
+		}
+		if event == "pretooluse" && res.Decision == "block" {
+			out := map[string]any{"hookSpecificOutput": map[string]any{
+				"hookEventName": hookName, "permissionDecision": "deny", "permissionDecisionReason": res.Message,
+			}}
+			raw, _ := json.Marshal(out)
+			return string(raw), 0
+		}
+		if event == "sessionstart" || event == "userpromptsubmit" {
+			out := map[string]any{"hookSpecificOutput": map[string]any{
+				"hookEventName": hookName, "additionalContext": res.Context,
+			}}
+			raw, _ := json.Marshal(out)
+			return string(raw), 0
+		}
+		if event == "posttooluse" && res.Message != "" {
+			out := map[string]any{"hookSpecificOutput": map[string]any{
+				"hookEventName": hookName, "additionalContext": res.Message,
+			}}
+			raw, _ := json.Marshal(out)
+			return string(raw), 0
+		}
+		return "{}", 0
 	}
-	return 0
+	raw, _ := json.Marshal(res)
+	code := 0
+	if res.Decision == "block" {
+		code = 2
+	}
+	return string(raw), code
 }

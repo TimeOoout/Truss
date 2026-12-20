@@ -48,3 +48,17 @@ func TestHookSessionStartContextAndEditGuard(t *testing.T) {
 		t.Fatalf("有 active round 时应允许编辑: %+v", allowed)
 	}
 }
+
+func TestHookClaudeCodeOutputShape(t *testing.T) {
+	root := writeHookProject(t)
+	start := hookDecision(hookEvent{Event: "SessionStart", Dir: root})
+	out, code := hookOutput("claude-code", start)
+	if code != 0 || !strings.Contains(out, `"hookEventName":"SessionStart"`) || !strings.Contains(out, `"additionalContext"`) {
+		t.Fatalf("Claude SessionStart 输出不对: code=%d out=%s", code, out)
+	}
+	blocked := hookDecision(hookEvent{Event: "PreToolUse", Dir: root, Tool: "Edit"})
+	out, code = hookOutput("claude-code", blocked)
+	if code != 0 || !strings.Contains(out, `"permissionDecision":"deny"`) {
+		t.Fatalf("Claude PreToolUse 应返回 deny JSON: code=%d out=%s", code, out)
+	}
+}

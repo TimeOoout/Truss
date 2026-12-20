@@ -74,6 +74,15 @@ type FinishResult struct {
 
 func statePath(projectDir string) string { return filepath.Join(projectDir, ".truss", "rounds.json") }
 
+// ReadState 读取项目的 round 检查点状态（只读；未 start 过时返回零值状态）。
+func ReadState(dir string) (State, error) {
+	root, err := projectRoot(dir)
+	if err != nil {
+		return State{}, err
+	}
+	return load(root)
+}
+
 func load(projectDir string) (State, error) {
 	raw, err := os.ReadFile(statePath(projectDir))
 	if os.IsNotExist(err) {

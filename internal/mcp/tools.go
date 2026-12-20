@@ -61,6 +61,8 @@ func toolDefinitions() []toolDef {
 		{Name: "twc_context", Description: "只读：返回 workflow 节点的最小 context pack（brief/acceptance/upstream/nodeSpec），不创建 round；workflow 省略时仅在唯一 workflow 时自动选择，多个必须指定。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"node": map[string]any{"type": "string"}, "workflow": map[string]any{"type": "string", "description": "workflow id（可选）"}, "dir": map[string]any{"type": "string"}}, "required": []string{"node"}}},
 		{Name: "round_start", Description: "开始一轮 M30 检查点：校验 workflow 节点存在，写项目级 stateVersion 并返回 nodeSpec/context（活跃 round 唯一）；可选 workflow 选择。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"node": map[string]any{"type": "string", "description": "所选 workflow 的节点 id"}, "workflow": map[string]any{"type": "string", "description": "workflow id（可选；省略时仅在唯一 workflow 时自动选择，多个必须指定）"}, "dir": map[string]any{"type": "string", "description": "项目目录（可选）"}}, "required": []string{"node"}}},
 		{Name: "round_finish", Description: "结束当前 M30 round：校验 round id/fencingToken/stateVersion，跑 project.CheckProjectDir 门禁，写 handoff 并递增 stateVersion。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"round": map[string]any{"type": "string"}, "fencing": map[string]any{"type": "integer"}, "outcome": map[string]any{"type": "string", "enum": []string{"ok", "failed"}}, "summary": map[string]any{"type": "string"}, "artifacts": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}, "next": map[string]any{"type": "string"}, "openQuestions": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}, "dir": map[string]any{"type": "string"}}, "required": []string{"round", "fencing"}}},
+		{Name: "round_state", Description: "只读：读取项目的 round 检查点状态（stateVersion / round / last）。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"dir": map[string]any{"type": "string", "description": "项目目录（可选）"}}}},
+		{Name: "round_renew", Description: "续租当前 round 的 lease（round id + fencingToken，延长 1 小时）。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"round": map[string]any{"type": "string"}, "fencing": map[string]any{"type": "integer"}, "dir": map[string]any{"type": "string"}}, "required": []string{"round", "fencing"}}},
 		{Name: "logs", Description: "只读：返回最近一个日志会话的事件（events.jsonl 的末尾 N 条）。",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{
 				"lines": map[string]any{"type": "integer", "minimum": 1, "maximum": mcpMaxLogLines},
@@ -89,6 +91,10 @@ func (s *server) callTool(ctx context.Context, name string, raw json.RawMessage)
 		return roundStartTool(raw)
 	case "round_finish":
 		return roundFinishTool(raw)
+	case "round_state":
+		return roundStateTool(raw)
+	case "round_renew":
+		return roundRenewTool(raw)
 	default:
 		return nil, fmt.Errorf("%w: %s", errUnknownTool, name)
 	}
@@ -347,6 +353,34 @@ func roundFinishTool(raw json.RawMessage) (any, error) {
 		args.Dir = "."
 	}
 	return round.FinishWithHandoff(args.Dir, args.Round, args.Outcome, args.Summary, args.Fencing, round.Handoff{Artifacts: args.Artifacts, Next: args.Next, OpenQuestions: args.OpenQuestions})
+}
+
+func roundStateTool(raw json.RawMessage) (any, error) {
+	var args struct {
+		Dir string `json:"dir"`
+	}
+	if err := decodeStrict(raw, &args); err != nil {
+		return nil, fmt.Errorf("参数不合法: %w", err)
+	}
+	if strings.TrimSpace(args.Dir) == "" {
+		args.Dir = "."
+	}
+	return round.ReadState(args.Dir)
+}
+
+func roundRenewTool(raw json.RawMessage) (any, error) {
+	var args struct {
+		Round   string `json:"round"`
+		Fencing uint64 `json:"fencing"`
+		Dir     string `json:"dir"`
+	}
+	if err := decodeStrict(raw, &args); err != nil {
+		return nil, fmt.Errorf("参数不合法: %w", err)
+	}
+	if strings.TrimSpace(args.Dir) == "" {
+		args.Dir = "."
+	}
+	return round.Renew(args.Dir, args.Round, args.Fencing)
 }
 
 func twcContextTool(raw json.RawMessage) (any, error) {

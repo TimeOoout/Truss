@@ -48,6 +48,16 @@ func TestMCPRoundTools(t *testing.T) {
 	if st.Round.ID == "" {
 		t.Fatal("start 未写 round id")
 	}
+	stateRaw, _ := json.Marshal(map[string]any{"dir": root})
+	if got, err := roundStateTool(stateRaw); err != nil {
+		t.Fatalf("round_state: %v", err)
+	} else if got == nil {
+		t.Fatal("round_state 应返回状态")
+	}
+	renewRaw, _ := json.Marshal(map[string]any{"round": st.Round.ID, "fencing": st.Round.FencingToken, "dir": root})
+	if _, err := roundRenewTool(renewRaw); err != nil {
+		t.Fatalf("round_renew: %v", err)
+	}
 	finRaw, _ := json.Marshal(map[string]any{"round": st.Round.ID, "fencing": st.Round.FencingToken, "outcome": "ok", "dir": root})
 	if _, err := roundFinishTool(finRaw); err != nil {
 		t.Fatalf("round_finish: %v", err)

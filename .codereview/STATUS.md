@@ -8,7 +8,7 @@
 - 新政策未闭合阻塞项（P0–P2 / 契约违背）：**0**
 - P3 backlog：**22** 项 → [BACKLOG.md](BACKLOG.md)
 - 总账：221 条（fixed 167 / partial 29 / deferred 12 / accepted 7 / open 4 / wontfix 1 / recorded 1）
-- 读取单条：`python truss-plugins/timeooout-dev-workflow/scripts/cr_ledger.py show CR-220`
+- 读取单条：`python truss-plugins/timeooout-cr-ledger/cr_ledger.py show CR-220`
 - 按编号搜索：`grep -rn 'CR-220' .codereview`
 
 ## 冷热分层读法

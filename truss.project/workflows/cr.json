@@ -1,0 +1,34 @@
+{
+  "schemaVersion": "twc/v1",
+  "nodes": [
+    {
+      "id": "project-check",
+      "builtin": "project-check"
+    },
+    {
+      "id": "cr-render",
+      "plugin": "github.com/timeooout/cr-ledger",
+      "tool": "render",
+      "after": [
+        "project-check"
+      ],
+      "timeoutSeconds": 120
+    },
+    {
+      "id": "cr-check",
+      "plugin": "github.com/timeooout/cr-ledger",
+      "tool": "check",
+      "after": [
+        "cr-render"
+      ],
+      "timeoutSeconds": 120
+    },
+    {
+      "id": "doc-sync",
+      "builtin": "doc-sync",
+      "after": [
+        "cr-check"
+      ]
+    }
+  ]
+}

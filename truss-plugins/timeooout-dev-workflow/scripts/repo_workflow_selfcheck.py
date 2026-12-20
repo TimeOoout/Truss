@@ -68,7 +68,11 @@ def main():
     if True:
         # 1. build the Python plugins declared by truss.project/project.json
         zip_paths = []
-        for dirname in ("timeooout-dev-workflow", "timeooout-site-workflow"):
+        for dirname in (
+            "timeooout-dev-workflow",
+            "timeooout-site-workflow",
+            "timeooout-cr-ledger",
+        ):
             source = ROOT / "truss-plugins" / dirname
             b = subprocess.run([str(exe), "build", "-target", "python", "-out", str(out), str(source)],
                                cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -119,6 +123,18 @@ def main():
             if r.stdout.count('"status": "ok"') < 5:
                 raise SystemExit("not all 5 workflow nodes reported ok")
             print("PYTHON WORKFLOW SELF-CHECK OK")
+            # 5. the dedicated CR flow uses the same isolated host and the new cr-ledger plugin
+            cr = subprocess.run([str(exe), "run", "-addr", f"127.0.0.1:{port}", "-data", str(data), "-workflow", "cr", "."],
+                                cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+            print(cr.stdout[-8000:]); print(cr.stderr[-2000:], file=sys.stderr)
+            if cr.returncode != 0:
+                raise SystemExit("truss run -workflow cr . failed")
+            for node in ["project-check", "cr-render", "cr-check", "doc-sync"]:
+                if ('"id": "%s"' % node) not in cr.stdout:
+                    raise SystemExit("cr workflow output missing node " + node)
+            if cr.stdout.count('"status": "ok"') < 4:
+                raise SystemExit("not all 4 CR workflow nodes reported ok")
+            print("CR WORKFLOW SELF-CHECK OK")
         finally:
             if host.poll() is None:
                 host.terminate()

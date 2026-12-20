@@ -25,7 +25,7 @@
 3. **评审结束写结果**：每次 code review 结束，在对应目录（如 `.codereview/2026-12-11/`）
    写 `RESULT.md`，逐条记录「已修 / 部分 / 未处理」，未处理要写原因和归属里程碑。
    CR 编号、等级、轮次/基线、是否修、验证证据与 P3 责任轮次以 `.codereview/ledger.json` 为唯一事实源；
-   用 `cr_ledger.py render` 生成 README / ROADMAP 状态块与评审索引，`cr_ledger.py check` 接入 CI。
+   用独立 `cr` 流（`timeooout-cr-ledger` 插件）自动 render / check，生成 README / ROADMAP 状态块与评审索引；CI 也跑 check。
 4. **进度只写在本文件**：README、docs、`.devnote` 都不写"已完成/未完成"，只写"对应 Mx"。
 5. **先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 6. **安全相关修复必须写 `.debug`**：不只写"改了什么"，要写"问题是什么、为什么原来的检查失效"。
@@ -344,7 +344,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
-| 2026-12-20 | 旧 `.codereview/bugs/` 标为只读历史快照：新增 `bugs/README.md` 说明当前状态以 ledger 为准，站点导航改名「历史台账（只读）」；旧账不参与 render/check；`site-workflow 1.2.1` |
+| 2026-12-20 | CR 自动化拆为独立插件 `truss-plugins/timeooout-cr-ledger`（`cr-ledger@1.0.0`：render/check/show）和独立 `cr` 流；`site-workflow` 回退到 1.1.0，撤销为 CR 页加的导航/标签/`bugs` 特判；旧 `.codereview/bugs/` 只读说明改名 `ARCHIVE.md`，不参与 render/check |
 | 2026-12-20 | CR 台账改造（devnote 0076）：新增 `.codereview/ledger.json`（12 轮 / 221 条 findings：等级、是否修、证据、责任轮次）；`cr_ledger.py render/check/show` 生成 README/ROADMAP/评审索引/热层 STATUS/P3 BACKLOG，CI 加 check；历史归档保留 legacy，新政策从下一轮生效 |
 | 2026-12-20 | 修复 DCO 检查在新分支/tag 推送时误查整个历史的问题：首次推送只检查 `PUSH_AFTER` 这一个提交（历史未签提交不追溯）；主分支和 PR 范围不变 |
 | 2026-12-20 | 第十二轮 CR（CR-220～229）验收通过并闭合：`v2.4.0-beta.1 → v2.4.0-beta`；见 `.codereview/2026-12-20-02/01-acceptance-1.md`；CR-210～219 复验同时通过 |

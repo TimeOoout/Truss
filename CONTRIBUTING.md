@@ -71,12 +71,14 @@ fixed state, verification evidence and P3 owner. Do not hand-edit the
 `CR-LEDGER` blocks in `README.md`, `ROADMAP.md` or `.codereview/README.md`, nor
 `.codereview/STATUS.md` and `.codereview/BACKLOG.md`.
 
-After changing the ledger, render and validate the views:
+After changing the ledger, render and validate the views. The dedicated CR
+workflow runs the plugin tools automatically: `truss run -workflow cr .`.
+For a direct local invocation:
 
 ```powershell
-.venv\Scripts\python.exe truss-plugins\timeooout-dev-workflow\scripts\cr_ledger.py render
-.venv\Scripts\python.exe truss-plugins\timeooout-dev-workflow\scripts\cr_ledger.py check
-.venv\Scripts\python.exe truss-plugins\timeooout-dev-workflow\scripts\cr_ledger.py show CR-220
+.venv\Scripts\python.exe truss-plugins\timeooout-cr-ledger\cr_ledger.py render
+.venv\Scripts\python.exe truss-plugins\timeooout-cr-ledger\cr_ledger.py check
+.venv\Scripts\python.exe truss-plugins\timeooout-cr-ledger\cr_ledger.py show CR-220
 ```
 
 CI runs `cr_ledger.py check`; the default developer workflow's `doc-sync` also

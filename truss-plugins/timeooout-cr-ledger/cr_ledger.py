@@ -7,9 +7,12 @@ script writes only the marked generated blocks in README.md, ROADMAP.md and
 files.  Historical review bodies stay untouched and are looked up on demand.
 
 Usage:
-    python truss-plugins/timeooout-dev-workflow/scripts/cr_ledger.py render
-    python truss-plugins/timeooout-dev-workflow/scripts/cr_ledger.py check
-    python truss-plugins/timeooout-dev-workflow/scripts/cr_ledger.py show CR-220
+    python truss-plugins/timeooout-cr-ledger/cr_ledger.py render
+    python truss-plugins/timeooout-cr-ledger/cr_ledger.py check
+    python truss-plugins/timeooout-cr-ledger/cr_ledger.py show CR-220
+
+The ``cr`` workflow runs the render and check tools through the installed
+``cr-ledger`` plugin; this file is also directly runnable for local queries.
 
 ``check`` exits non-zero if the ledger is invalid, its generated views are
 stale, or the CR archive and ledger disagree about round directories.
@@ -19,16 +22,28 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from collections import Counter
 from pathlib import Path
 
-ROOT = next(
-    parent
-    for parent in Path(__file__).resolve().parents
-    if (parent / "truss.project").is_dir() and (parent / ".codereview").is_dir()
-)
+
+def _find_root() -> Path:
+    """Support direct runs, installed plugins, and a host-injected project root."""
+    candidates: list[Path] = []
+    env_root = os.environ.get("TRUSS_PROJECT_ROOT", "").strip()
+    if env_root:
+        candidates.append(Path(env_root))
+    candidates.extend(Path(__file__).resolve().parents)
+    candidates.append(Path.cwd())
+    for candidate in candidates:
+        if (candidate / "truss.project").is_dir() and (candidate / ".codereview").is_dir():
+            return candidate
+    raise SystemExit("cannot find the Truss repository root (truss.project + .codereview)")
+
+
+ROOT = _find_root()
 CR = ROOT / ".codereview"
 LEDGER = CR / "ledger.json"
 STATUS = CR / "STATUS.md"
@@ -182,7 +197,7 @@ def render_status(ledger: dict) -> str:
         f"- 总账：{len(ledger['findings'])} 条（fixed {counts['fixed']} / partial {counts['partial']} / "
         f"deferred {counts['deferred']} / accepted {counts['accepted']} / open {counts['open']} / "
         f"wontfix {counts['wontfix']} / recorded {counts['recorded']}）",
-        "- 读取单条：`python truss-plugins/timeooout-dev-workflow/scripts/cr_ledger.py show CR-220`",
+        "- 读取单条：`python truss-plugins/timeooout-cr-ledger/cr_ledger.py show CR-220`",
         "- 按编号搜索：`grep -rn 'CR-220' .codereview`",
         "",
         "## 冷热分层读法",

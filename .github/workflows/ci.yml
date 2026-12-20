@@ -42,7 +42,7 @@ jobs:
       - name: project check
         run: go run ./cmd/truss project check .
       - name: CR ledger check
-        run: python truss-plugins/timeooout-dev-workflow/scripts/cr_ledger.py check
+        run: python truss-plugins/timeooout-cr-ledger/cr_ledger.py check
       - name: workspace check
         run: go run ./cmd/truss workspace check .
       - name: round + Python workflow self-check (M30)

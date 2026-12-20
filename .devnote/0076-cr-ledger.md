@@ -17,7 +17,7 @@ CR 状态原先分散在 `.codereview/bugs/*.md`、每轮 `RESULT.md` / acceptan
 ## 决策
 
 - `.codereview/ledger.json` 为唯一事实源：`project` 状态、`rounds`（日期、主题、基线、入口、验收状态）、`findings`（编号、等级、所属轮、是否修、验证证据、P3 责任轮次）。从现有归档一次性迁移 12 轮 / 221 条（CR-001～110、CR-119～229；111～118 为撤销预留空号），旧轮标记 `legacy: true`，归档正文不重写。
-- `truss-plugins/timeooout-dev-workflow/scripts/cr_ledger.py render` 生成：README、ROADMAP 的 `CR-LEDGER` 标记块，`.codereview/README.md` 的评审索引，以及热层 `.codereview/STATUS.md` 和 `.codereview/BACKLOG.md`。`check` 校验 ledger、归档目录、引用证据、生成结果和策略；CI 执行 `check`。
+- `truss-plugins/timeooout-cr-ledger/cr_ledger.py render` 生成：README、ROADMAP 的 `CR-LEDGER` 标记块，`.codereview/README.md` 的评审索引，以及热层 `.codereview/STATUS.md` 和 `.codereview/BACKLOG.md`。`check` 校验 ledger、归档目录、引用证据、生成结果和策略；CI 执行 `check`。
 - **冷热分层**：热层是 `STATUS.md`（<1 屏）与当前轮 `RESULT.md` / 最新 acceptance；历史正文默认不读入上下文。按编号查询用 `cr_ledger.py show CR-2xx`（返回单条台账 + 证据路径 + grep 提示）或 `grep -rn 'CR-2xx' .codereview`。浏览器/人类仍可查看完整归档。
 - **P3 政策**：自 `policy.enforceFromRound`（下一轮）起，新闭合轮次中 P0–P2 或违反已承诺契约的 finding 必须修复；未修 P3 必须登记 `ownerRound` 才能带账关闭，并进入 `BACKLOG.md`。历史归档按 legacy 不追溯重分类。
 
@@ -27,3 +27,12 @@ CR 状态原先分散在 `.codereview/bugs/*.md`、每轮 `RESULT.md` / acceptan
 - 默认上下文路径从整轮评审正文缩短为 `STATUS.md` + 当前 RESULT / acceptance；需要细节时按编号读取。
 - `bugs/` 旧台账保留为历史快照，不再作为当前状态来源；后续新发现只写入 `ledger.json`。
 - 迁移数据来自旧台账 / RESULT / acceptance；历史缺失的等级保留 `null` 或原 `severityLabel`，旧状态保留 `statusText` 以便追溯。
+
+## 2026-12-20 拆分：CR 自动化独立成插件与流
+
+最初把 CR 台账放在 `dev-workflow/scripts/` 并改了 `site-workflow` 的导航/校验，这混用了页面会话与主会话的职责。按用户要求拆回：
+
+- 新插件 `truss-plugins/timeooout-cr-ledger/`（`github.com/timeooout/cr-ledger@1.0.0`）提供 `render` / `check` / `show` tools，脚本随插件打包。
+- 新工作流 `truss.project/workflows/cr.json`：`project-check → cr-render → cr-check → doc-sync`；改 ledger 后运行 `truss run -workflow cr .`。
+- `timeooout-site-workflow` 恢复为 1.1.0，不再知道 CR 状态页或 `bugs` 只读说明。
+- 旧 `.codereview/bugs/README.md` 改名为 `ARCHIVE.md`，避免旧站点生成器把它识别成一轮 review；旧账仍是只读快照。

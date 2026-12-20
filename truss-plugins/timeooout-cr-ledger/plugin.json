@@ -1,0 +1,44 @@
+{
+  "name": "cr-ledger",
+  "version": "1.0.0",
+  "publisher": "github.com/timeooout",
+  "tools": [
+    {
+      "name": "render",
+      "description": "Regenerate ledger-derived CR status blocks and hot-layer views",
+      "inputSchema": {
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "check",
+      "description": "Validate the CR ledger, archive references and generated views",
+      "inputSchema": {
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "show",
+      "description": "Show one CR from the ledger and its evidence paths",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "CR id, for example CR-220"
+          }
+        },
+        "required": ["id"]
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    }
+  ]
+}

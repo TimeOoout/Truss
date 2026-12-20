@@ -748,9 +748,7 @@ def collect_archive_data(
         {
             source.split("/")[1]
             for source in tracked
-            if source.startswith(".codereview/")
-            and len(source.split("/")) >= 3
-            and source.split("/")[1] != "bugs"
+            if source.startswith(".codereview/") and len(source.split("/")) >= 3
         },
         reverse=True,
     )
@@ -948,12 +946,7 @@ def build_site_source(out: Path, revision: str | None = None) -> dict:
         posixpath.basename(item["url"].rstrip("/")) + ".md" for item in devnotes
     ]
     emit_pages(out, "devnotes", {"title": "开发笔记", "nav": devnote_nav})
-    review_nav = [
-        "index.md",
-        {"评审说明": "guide.md"},
-        {"CR 当前状态": "STATUS.md"},
-        {"P3 Backlog": "BACKLOG.md"},
-    ]
+    review_nav = ["index.md", {"评审说明": "guide.md"}]
     for item in reviews:
         review_nav.append(item["ref"])
         folder = f"codereview/{item['ref']}"
@@ -972,7 +965,7 @@ def build_site_source(out: Path, revision: str | None = None) -> dict:
         folder_title = f"第 {round_match.group(1)} 轮" if round_match else item["ref"]
         emit_pages(out, folder, {"title": folder_title, "nav": nav})
     review_nav.extend(
-        [{"历史台账（只读）": "bugs"}, {"审计记录 — 2026-12-17": "audit-2026-12-17.md"}]
+        [{"缺陷台账": "bugs"}, {"审计记录 — 2026-12-17": "audit-2026-12-17.md"}]
     )
     emit_pages(out, "codereview", {"title": "代码评审", "nav": review_nav})
     bug_files = sorted(
@@ -981,10 +974,7 @@ def build_site_source(out: Path, revision: str | None = None) -> dict:
         if source.startswith(".codereview/bugs/")
     )
     if bug_files:
-        bug_files.sort(key=natural_key)
-        if "README.md" in bug_files:
-            bug_files = ["README.md"] + [name for name in bug_files if name != "README.md"]
-        emit_pages(out, "codereview/bugs", {"title": "历史台账（只读）", "nav": bug_files})
+        emit_pages(out, "codereview/bugs", {"title": "缺陷台账", "nav": bug_files})
     emit_pages(
         out,
         "docs",

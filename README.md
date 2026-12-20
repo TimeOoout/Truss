@@ -132,6 +132,7 @@ sdk/                   Go SDK（exec/wasm）与 sdk/python/truss_sdk.py
 templates/             内嵌演示模板（demo-web）与模板源码
 tests/e2e/             手工端到端冒烟脚本
 truss-plugins/timeooout-site-workflow/ 文档站构建/校验 Python 插件（含 MkDocs hook）
+truss-plugins/timeooout-cr-ledger/    CR 台账 render/check/show Python 插件（cr 流）
 truss-plugins/timeooout-dev-workflow/  仓库开发工作流 Python 插件；scripts/ 放自检与分发辅助脚本
 docs/                  规格与专题文档
 .devnote/              决策与理由（为什么这么选）

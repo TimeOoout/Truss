@@ -4,9 +4,9 @@
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
-- 当前版本：**v2.5.0-alpha**
+- 当前版本：**v2.5.1-alpha**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**alpha**（M14 已完成；v2.5.0-alpha 进入对外 release 收口（feature freeze）；M12/M13/M15 推迟到 v2+；M10/M25/M11 已完成）
+- 发布阶段：**alpha**（M14 已完成；对外 release 收口中：M31 单 exe 项目起步架构已定（0078，未实现，暂不动代码）；M12/M13/M15 推迟到 v2+；基线 411 pass / 12,587,520 B）
 - 最后核对：2026-12-20
 - 验收基线：`go test ./...` 411 个 pass（329 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 12,587,520 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 <!-- END CR-LEDGER:ROADMAP-TOP -->
@@ -241,6 +241,7 @@ ACL 区分不了「框架」和「插件」——两者的权限完全一样。
 | M13 | 组件包 | 推迟到 v2+ | 包级 `pack.json`（含 summary/explanation）；统一生命周期；包内总线 |
 | M14 | MCP 接入（治理面先行） | **已完成** | 只读 stdio 工具先暴露：`project check` / `check` / `repair`(dry-run) / `status` / `logs`，以及多会话的 `context` / `state` / `handoff` / `lease`；写操作与插件工具暴露后续单独授权；MCP 只做工具层，不做编排者（0019）。**已落地**：5 个只读治理工具（`truss mcp`）；多会话工具待 M30 **2026-12-20 收口决定**：M14 为对外 release 前最后一个里程碑；增加 agent host hook（`truss hook`）使 agent 先走 Truss workflow/round，并增加 workflow `decision` 字段（agent/human 中途决策，可暂停等待）；M14 完成后 feature freeze，进入对外 release 收口；M12/M13/M15 推迟到 v2+（0077）。**已落地（2026-12-20）**：`truss hook --event session-start|pre-tool|post-tool`（opt-in；session-start 注入 workflow 约定，pre-tool 编辑工具要求活动 round，post-tool 提醒 truss run）；workflow `decision` 字段（P-026；run waiting/pendingDecision；POST /v1/runs/{id}/answer 与 `truss twc answer`）；测试覆盖。**M14 剩余**：真实宿主 adapter 接入与 MCP 收尾。 **已完成（2026-12-20）**：MCP 10 tools（新增 round_state / round_renew，覆盖 state/lease）；`truss hook` 规范化事件与 Claude Code adapter（SessionStart/UserPromptSubmit 注入、PreToolUse 编辑 guard、PostToolUse 提醒）；workflow decision 节点（agent/human 暂停、pendingDecision、POST /v1/runs/{id}/answer、truss twc answer）；docs/agent-hooks + tests；M14 闭合，进入 release 收口。 **MCP 写工具补齐（2026-12-20）**：`truss mcp -allow-write` 显式启用 10 个写工具：workflow_run / run_list / run_get / run_answer / twc_plan / twc_apply / plugin_install / plugin_uninstall / plugin_open / plugin_close；通过宿主 HTTP + admin.token 执行；默认仍只读。文档 docs/mcp.md，测试覆盖。 **CLI 插件运维（2026-12-20）**：`truss plugin install <zip|目录>...`（目录展开 *.zip，bundle 顺序安装）、`plugin list/status`、`plugin open/close/uninstall`；经宿主 HTTP + admin.token；README 示例。 **宿主观测 CLI（2026-12-20）**：`truss status`（/healthz + 插件状态）、`truss logs -lines N`、`truss run list` / `truss run get <id>`（含 pendingDecision）；支持 -json；README 示例。 **HTTP→CLI 全覆盖（2026-12-20）**：新增 `truss check` / `truss repair`（manifest JSON 文件/stdin）、`truss plugin manifest`、`truss api` 通用客户端（原生覆盖 capability/plugin call/bus/build 等插件/低级 HTTP 端点）；docs/cli.md 对照表。 |
 | M15 | 文件访问审计 | 推迟到 v2+ | 只做留痕（ETW），不做实时阻断；需要管理员权限，默认关闭 |
+| M31 | 单 exe 项目起步（release 收口） | 未开始 | `truss new <dir> --template <id|dir>`：starter 包（`starter.json` + `files/`，内嵌或本地）生成完整项目树（`truss.project/` + `truss.workspace/` + 源码脚手架 + `.gitignore`），写后校验并在失败时回滚；`project init` 保持契约-only。starter/bundle 与工具链边界：不内嵌 Go/Python 工具链；`minimal` 完全离线可 `project-check`，`go-service` 需要 Go（PATH/托管）。第一方插件 zip 以 `go:embed` bundle 可选安装（`plugin install --builtin`，不自动装/不自动启动）。只动文档，实现见后续切片（0078）。 |
 
 ### v3 —— TWC L2 / L2.5（概率规划）
 
@@ -344,6 +345,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-20 | PATCH+1（仅决策文档）：`v2.5.0-alpha → v2.5.1-alpha`；新增 M31 单 exe 项目起步架构（`truss new` + starter 包 + 自描述 workspace + 可选内嵌 bundle，0078）；未改代码，待实现；基线不变 411 pass / 12,587,520 B |
 | 2026-12-20 | CLI 补齐全部 HTTP 能力入口：`truss check` / `truss repair` / `plugin manifest` / `truss api` 通用客户端（插件令牌端点）；docs/cli.md 对照表；基线 411 pass / 12,587,520 B |
 | 2026-12-20 | CLI 宿主观测补齐：`truss status`、`truss logs`、`truss run list/get`（含 -json；run 状态可见 pendingDecision）；README 示例；基线 410 pass / 12,572,160 B |
 | 2026-12-20 | CLI 补齐插件运维：`truss plugin install`（zip/目录 bundle 安装）、`plugin list/status/open/close/uninstall`（宿主 HTTP + admin.token）；README 示例；基线 409 pass / 12,538,368 B |

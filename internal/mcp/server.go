@@ -132,13 +132,20 @@ func (s *server) handle(ctx context.Context, method string, params json.RawMessa
 		}
 		return map[string]any{
 			"protocolVersion": ver,
-			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
-			"serverInfo":      map[string]any{"name": "truss", "version": s.cfg.Version},
+			"capabilities": map[string]any{
+				"tools":     map[string]any{"listChanged": false},
+				"resources": map[string]any{"listChanged": false, "subscribe": false},
+			},
+			"serverInfo": map[string]any{"name": "truss", "version": s.cfg.Version},
 		}, nil
 	case "ping":
 		return map[string]any{}, nil
 	case "tools/list":
 		return map[string]any{"tools": toolDefinitions(s.cfg.AllowWrite)}, nil
+	case "resources/list":
+		return resourcesList(), nil
+	case "resources/read":
+		return resourcesRead(params)
 	case "tools/call":
 		var p struct {
 			Name      string          `json:"name"`

@@ -52,7 +52,7 @@ truss workspace check my-ws
 
 1. `truss new project` 生成 `AGENTS.md`；把这个文件（以及 `ROADMAP.md`）交给 agent 即可开始。
 2. agent 按 `AGENTS.md` 走：`truss twc context` → `truss twc round start` → 工作 → `truss run -workflow <id> .` → `round finish`。
-3. 校验/构建失败带 `ruleId` / `path`：查 `truss explain <RULE-ID>`（后续版本）或 MCP resource；当前先读错误消息与 docs。写插件前读 `truss docs plugin`（后续）与 `docs/manifest.md` / `docs/sdk-capabilities.md`。
+3. 校验/构建失败带 `ruleId` / `path`：查 `truss explain <RULE-ID>` 或 MCP resource `truss://rule/<ID>`。写插件前读 `truss docs plugin`（也支持 `truss docs workflow|schema|quickstart`）；MCP resources 同样按需提供这些文档内容。
 4. 需要 `devnote` / `cr` / `release` 流程时先 `truss workflow add <id>`。其中的 `decision(agent|human)` 节点会暂停 run：用 `truss twc answer -run <run-id> -node <node> -answer "<文本>"` 或 `POST /v1/runs/{id}/answer` 回答（等待时从另一终端/客户端操作）。
 5. 需要防 agent 绕过 round 时配置 `docs/agent-hooks.md` 的 `truss hook --host claude-code`；需要 MCP 写工具时 `truss mcp -allow-write`。
 

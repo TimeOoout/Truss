@@ -31,6 +31,7 @@
 - **MCP 治理面**：`truss mcp`（project_check / check / repair dry-run / status / logs，以及 M30 round_start / round_finish / round_state / round_renew / twc_context）。
 - **MCP 写工具（显式授权）**：`truss mcp -allow-write -addr 127.0.0.1:7777 -data .truss` 启用 workflow_run / run_list / run_get / run_answer / twc_plan / twc_apply / plugin_install / plugin_uninstall / plugin_open / plugin_close。
 - **agent hook 与中途决策**：`truss hook`（session-start / pre-tool / post-tool 的 opt-in 防绕过 hook）与 workflow `decision` 节点（agent/human 暂停决策，`truss twc answer`）；见 [docs/agent-hooks.md](docs/agent-hooks.md)。
+- **按需契约/文档**：`truss explain <RULE-ID>` 查规则、`truss docs <topic>` 查专题（plugin/workflow/schema/quickstart…）；MCP 同源 resources。
 - **独立演示模板**：`templates/demo-web/`（不内嵌令牌，手动填 token 仅存 sessionStorage）。
 
 能力详情与限制：[docs/sdk-capabilities.md](docs/sdk-capabilities.md)、[docs/project-templates.md](docs/project-templates.md)、
@@ -153,6 +154,7 @@ internal/logging/      会话日志与崩溃现场
 internal/build/        编译、AST 能力扫描、打包（exec/wasm/python）
 internal/toolchain/    Go / Python 工具链下载与解压
 internal/pluginconfig/ 插件有效配置合并（默认 < 工作区 < 项目）
+internal/contractdocs/ 内嵌 docs 专题 / 规则查询（truss docs / explain、MCP resources）
 internal/mcp/          MCP 治理面（stdio JSON-RPC；含 round_start/round_finish/twc_context）
 twc/project/           TWC 内核：项目规格 / WorkflowDAG 契约 + project check / 激活检查
 twc/workspace/         TWC 内核：WorkspaceSpec + workspace check + 默认工作区 / runs

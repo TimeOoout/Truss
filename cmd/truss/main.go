@@ -53,6 +53,12 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "roadmap" {
 		os.Exit(runRoadmap(os.Args[2:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "docs" {
+		os.Exit(runDocs(os.Args[2:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "explain" {
+		os.Exit(runExplain(os.Args[2:]))
+	}
 	if len(os.Args) > 1 && os.Args[1] == "build" {
 		os.Exit(runBuild(os.Args[2:]))
 	}

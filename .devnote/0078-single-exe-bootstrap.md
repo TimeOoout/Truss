@@ -38,15 +38,24 @@
 
 ## 决策
 
-### 1. `project init` 与新入口分离
+### 1. `project init`、`truss new workspace` 与 `truss new project`
 
 - `truss project init` 保持现状：只写 `truss.project/` 的 TWC 契约。其 `dev-workflow` 是 Go 专属示例，不作为新用户默认路径。
-- 新增 **`truss new <dir>`** 作为对外项目起步入口：
-  1. 从 exe 内嵌 starter 或本地 starter 目录/zip 读取**语言无关骨架**，不执行模板脚本；
-  2. 写入 `truss.project/`、`truss.workspace/workspace.json`、`ROADMAP.md`、`.devnote/`、`.codereview/`、`.gitignore`、短 `AGENTS.md`；
-  3. 只写一个合同要求的**最小 workflow**（`workflows/default.json`，节点 `project-check`）；其它内建 workflow 全部可选，不默认复制；
-  4. 写后校验 project/workspace/ROADMAP 结构，失败回滚；拒绝覆盖非空目录（除非显式 `--force`）；
-  5. 不启动宿主、不安装插件、不创建 `.truss/`；打印下一步命令。
+- `truss new` **必须显式区分子命令**，不再用 `truss new <dir>` 猜是 workspace 还是 project：
+  - **`truss new workspace <dir>`**：创建 workspace 骨架 `truss.workspace/workspace.json`（name/description，projects 为空）、`shared/` 占位；不创建 `truss.project/`，不生成语言源码。打印下一步如何 `truss new project`。
+  - **`truss new project <dir> [--template <id|dir|zip>] [--workflow <id>...]`**：创建完整语言无关项目骨架（`truss.project/`、`truss.workspace/` 仅按需、`ROADMAP.md`、`.devnote/`、`.codereview/`、`.gitignore`、短 `AGENTS.md`）。
+    - 从目标目录向上查找已有 `truss.workspace/`：有则把项目（id/path）登记进该 workspace 的 `workspace.json.projects`（校验 workspace，失败回滚）；
+    - 没有则在该项目根创建**同址单项目 workspace**（`truss.workspace/workspace.json` 自引用），让单 exe 一步即可开始一个自描述项目；
+    - 模板带的 `truss.workspace/` 仅在无已有 workspace 时写入；已有 workspace 时只合并登记，不覆盖 workspace 配置。
+  - 两者都拒绝覆盖非空目标（除非显式 `--force`）、不启动宿主、不安装插件、不创建 `.truss/`、不执行模板脚本。
+  - `truss new` 缺子命令/参数时打印帮助并退出 2；不隐式当成 project。
+- `truss new project` 只写一个合同要求的最小 workflow（`workflows/default.json`，节点 `project-check`）；其它内建 workflow 可选，不默认复制；写后做 project/workspace/ROADMAP 结构校验，失败回滚。
+
+### 1.1 help / list（统一命令目录）
+
+- `truss help`（以及 `truss --help`）列出全部顶层命令与一句用途；`truss help <command>` / `truss <command> --help` 显示参数与示例。**裸 `truss` 仍然启动宿主**，不改成 help。
+- 选择型命令提供 `--list`：`truss new project --list` 列出内嵌 starter 与本地 starter/template；`truss new workspace --list` 列出可选 workspace 骨架（首版一个标准骨架）；`truss workflow list` 列出项目已启用 workflow，`--available` 列出 exe 内可选的内建 workflow 目录。
+- help/list 文本由单一命令注册表生成，测试保证每个顶层子命令都出现在 `truss help` 中，避免 help 与实现/README 漂移。
 
 ### 2. ROADMAP.md = 全项目唯一事实来源（SSOT）
 
@@ -85,7 +94,7 @@
 
 ### 5. Template 导出 / 导入（含插件源码）
 
-采用单一模板格式 `truss-template/v1`（zip 或目录），与内嵌 starter 同构；`truss new --template <id|dir|zip>` 与 `truss template import` 共用同一校验/落盘实现。
+采用单一模板格式 `truss-template/v1`（zip 或目录），与内嵌 starter 同构；`truss new project --template <id|dir|zip>` 与 `truss template import` 共用同一校验/落盘实现。
 
 ```text
 template.json           # 元信息与文件/插件声明
@@ -117,7 +126,7 @@ template.json:
   - 自动/按项目根 `truss.template.json` 声明收集 plugin 源码：项目引用的 plugin（`project.json.plugins` 的 ref）应在模板中声明 `path`（例如 `truss-plugins/timeooout-dev-workflow`）；找不到源码时 export 报错并列出缺失 ref（不静默导出残缺模板）；
   - **排除**：`.truss/`、`runs/`、`.git/`、`.cache/`、二进制/构建输出、admin token/secret 等运行态/敏感文件（明确 deny-list，无法 override）；
   - export 不编译插件；源码原样打包，`template.json` 记 ref/path/版本；zip 条目只用相对安全路径（无绝对路径/`..`/symlink）。
-- **`truss template import <archive|dir> <target-dir>`**（等价于 `truss new --template <archive|dir> <target-dir>`，只是入口不同）：
+- **`truss template import <archive|dir> <target-dir>`**（等价于 `truss new project --template <archive|dir> <target-dir>`，只是入口不同）：
   - 先读 `template.json` 并校验 schema/path；拒绝 zip-slip、symlink、超限、未知/不支持版本；
   - 写 `files/` 到目标目录（空目录或显式 `--force`），替换 `{{name}}` 为项目名；**不执行任何脚本、不自动 build/install 插件**；
   - 写后跑 `project check` + `workspace check` + ROADMAP 结构校验；失败回滚本次写入；
@@ -132,15 +141,20 @@ template.json:
 ## 新环境最小路径
 
 ```text
-truss.exe new my-app                 # 离线：语言无关骨架 + ROADMAP.md + default 最小 workflow
+truss.exe new project my-app         # 离线：语言无关骨架 + ROADMAP.md + default 最小 workflow
 cd my-app
 truss.exe project check .            # 离线
+truss.exe help                       # 全部命令一览
+truss.exe new project --list         # starter 列表
 truss.exe                            # 前台启动宿主
-truss.exe workflow list              # 可选内建 workflow 目录（devnote/cr/release...，实现时提供）
+truss.exe workflow list --available  # 可选内建 workflow 目录
 truss.exe workflow add cr            # 可选：复制进项目
 truss.exe run -workflow default .    # builtin project-check 即可运行
 truss.exe template export . -o my-app.truss-template.zip   # 导出含配置/workflow/ROADMAP/plugin 源码
 truss.exe template import my-app.truss-template.zip other-copy
+# 独立 workspace：
+truss.exe new workspace my-ws
+truss.exe new project my-ws/app
 ```
 
 ## 备选方案
@@ -156,7 +170,7 @@ truss.exe template import my-app.truss-template.zip other-copy
 
 ## 影响 / 实施顺序（后续单独提交，本 devnote 不改代码）
 
-1. **ROADMAP 模板/结构校验 + 语言无关 starter + `truss new`**（最小 default workflow、workspace、AGENTS、离线校验、失败回滚）。
+1. **ROADMAP 模板/结构校验 + 语言无关 starter + `truss new workspace|project` + `truss help` / `--list`**（最小 default workflow、workspace、AGENTS、离线校验、失败回滚）。
 2. **可选 workflow 目录**：内嵌 `devnote`/`cr`/`release` 等 JSON + `truss workflow list/add`（或 `new --workflow`）；不自动装。
 3. **规则目录**：`truss explain` / `truss docs` / MCP resources；从现有 docs/rules 生成，CI 防漂移；AGENTS 生成短协议。
 4. **template export/import**：`template.json` + files + plugin sources；zip 安全检查、`{{name}}`、写后校验/回滚、排除 runtime/secrets。

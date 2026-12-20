@@ -339,6 +339,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-20 | `repo_workflow_selfcheck.py` 构建并安装 `project.json` 声明的 `dev-workflow` 与 `site-workflow` 两个插件，修复 page 流接入后的 CI workflow self-check 缺插件失败 |
 | 2026-12-20 | 新增并安装 `site-workflow` Python 插件：`site-build`（`tools/build_site.py` → `mkdocs build --strict`）、`site-check`（`tools/check_site.py`）；接入 `page` 流，project-check → doc-sync → site-build → site-check 经宿主全节点通过（run `20261220-061957-e9e0`） |
 | 2026-12-20 | M11 Windows Python 托管默认切换：Windows/amd64 从 python.org embeddable（无 pip/venv）改为 python-build-standalone 20250409 x86_64-pc-windows-msvc install_only（SHA 5ac66ae4…），与 Linux 同源；Windows 真机 E2E（下载→解压→pip/venv→本地 wheel）通过；sdk-capabilities 同步；基线 389 pass / 12,427,264 B |
 | 2026-12-20 | docs/sdk-capabilities.md 同步最新能力：v2.3.2-alpha；配额按 run/open 重置保留 openHandles；pip/uv 依赖自动安装与原子 venv；Linux amd64/arm64 standalone 归档与 Ubuntu CI E2E；Windows embeddable 无 pip/venv 及回退口径 |

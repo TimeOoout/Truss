@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CI self-dogfood: build/install the Python dev-workflow plugin and run `truss run .`.
+"""CI self-dogfood: build/install the repository Python plugins and run `truss run .`.
 
 Requires `go` on PATH (CI setup-go) and bin/truss(.exe) built, or it will build it.
 Uses a temporary data dir, free localhost port and temporary build output; cleans up the host process.
@@ -62,15 +62,18 @@ def main():
     data.mkdir(parents=True, exist_ok=True)
     out.mkdir(parents=True, exist_ok=True)
     if True:
-        # 1. build Python plugin
-        b = subprocess.run([str(exe), "build", "-target", "python", "-out", str(out), str(ROOT / "plugins" / "dev-workflow")],
-                           cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        print(b.stdout.strip()); print(b.stderr.strip(), file=sys.stderr)
-        if b.returncode != 0:
-            raise SystemExit("truss build --target=python failed")
-        zip_path = out / "dev-workflow-python.zip"
-        if not zip_path.exists():
-            raise SystemExit("dev-workflow-python.zip not found: " + str(zip_path))
+        # 1. build the Python plugins declared by truss.project/project.json
+        zip_paths = []
+        for name in ("dev-workflow", "site-workflow"):
+            b = subprocess.run([str(exe), "build", "-target", "python", "-out", str(out), str(ROOT / "plugins" / name)],
+                               cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+            print(b.stdout.strip()); print(b.stderr.strip(), file=sys.stderr)
+            if b.returncode != 0:
+                raise SystemExit("truss build --target=python failed for " + name)
+            zip_path = out / (name + "-python.zip")
+            if not zip_path.exists():
+                raise SystemExit(name + "-python.zip not found: " + str(zip_path))
+            zip_paths.append(zip_path)
         # 2. start host with isolated data + port
         port = free_port()
         host = subprocess.Popen([str(exe), "-addr", f"127.0.0.1:{port}", "-data", str(data)], cwd=ROOT,
@@ -92,12 +95,13 @@ def main():
                 host.terminate()
                 raise SystemExit("host not ready")
             token = token_path.read_text(encoding="utf-8").strip()
-            # 3. install plugin zip
-            zip_bytes = zip_path.read_bytes()
-            st, body = http_json(f"http://127.0.0.1:{port}/v1/plugins/install", token=token, data=zip_bytes, content_type="application/zip")
-            print("install:", st, body[:300])
-            if st != 200:
-                raise SystemExit("install failed")
+            # 3. install every project plugin zip
+            for zip_path in zip_paths:
+                zip_bytes = zip_path.read_bytes()
+                st, body = http_json(f"http://127.0.0.1:{port}/v1/plugins/install", token=token, data=zip_bytes, content_type="application/zip")
+                print("install " + zip_path.name + ":", st, body[:300])
+                if st != 200:
+                    raise SystemExit("install failed for " + zip_path.name)
             # 4. run repo workflow through host
             r = subprocess.run([str(exe), "run", "-addr", f"127.0.0.1:{port}", "-data", str(data), "."],
                                cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)

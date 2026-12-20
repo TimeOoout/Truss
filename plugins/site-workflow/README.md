@@ -1,9 +1,11 @@
 # site-workflow Python 插件
 
-页面会话的文档站构建与校验工具，把原来手工执行的三步包成两个插件工具：
+页面会话的文档站构建与校验工具，把原来手工执行的三步包成两个插件工具。
+构建脚本、校验脚本和 MkDocs hook 都随插件源码一起打包：
 
-- `site-build`：运行 `tools/build_site.py`，然后 `mkdocs build --strict`；
-- `site-check`：运行 `tools/check_site.py`。
+- `site-build`：运行插件自带的 `build_site.py`，然后 `mkdocs build --strict`；
+- `site-check`：运行插件自带的 `check_site.py`。
+- `site_sources.py`：仓库 `mkdocs.yml` 的 hook 入口，用于原地读取源文档页。
 
 两个工具在项目根执行命令，优先使用根目录 `.venv` 下的 Python；也可以用环境变量
 `TRUSS_SITE_PYTHON` 指定带 MkDocs 依赖的解释器。`truss.project/workflows/page.json`
@@ -18,10 +20,11 @@ truss build --target=python --out .truss/.temp plugins/site-workflow
 ```
 
 启动 Truss 宿主后，把生成的 `.truss/.temp/site-workflow-python.zip` 以管理员令牌
-POST 到宿主 `/v1/plugins/install`（与 `tools/repo_workflow_selfcheck.py` 的安装步骤相同）。
-当前仓库本地已经装入 `.truss` 注册表，列表应显示 `site-workflow 1.0.0`。
+POST 到宿主 `/v1/plugins/install`（与
+`plugins/dev-workflow/scripts/repo_workflow_selfcheck.py` 的安装步骤相同）。
+当前仓库本地已经装入 `.truss` 注册表，列表应显示 `site-workflow 1.1.0`。
 项目 `truss.project/project.json` 的 `plugins` 需声明
-`github.com/timeooout/site-workflow@1.0.0`，然后运行：
+`github.com/timeooout/site-workflow@1.1.0`，然后运行：
 
 ```powershell
 truss project check .

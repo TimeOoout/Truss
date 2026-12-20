@@ -15,7 +15,11 @@ import tempfile
 import time
 import urllib.request
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
+ROOT = next(
+    parent
+    for parent in pathlib.Path(__file__).resolve().parents
+    if (parent / "truss.project").is_dir()
+)
 
 
 def exe_name():

@@ -339,6 +339,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-20 | 清空 `tools/`：站点生成/校验/MkDocs hook 移入 `plugins/site-workflow/` 并随插件打包（`site-workflow 1.1.0`）；仓库 selfcheck 与分发包脚本移入 `plugins/dev-workflow/scripts/`；CI 与文档路径同步 |
 | 2026-12-20 | **v2.4.0-alpha（MINOR+1，破坏性布局）**：移除 workflow.dag.json 兼容（仅 workflows/<id>.json；未指定仅在唯一时自动选）；runs 拆为 runs/rounds/<round-id> 与 runs/workflows/<run-id>；模板/项目/文档/测试同步；devnote 0074 |
 | 2026-12-20 | `repo_workflow_selfcheck.py` 构建并安装 `project.json` 声明的 `dev-workflow` 与 `site-workflow` 两个插件，修复 page 流接入后的 CI workflow self-check 缺插件失败 |
 | 2026-12-20 | 新增并安装 `site-workflow` Python 插件：`site-build`（`tools/build_site.py` → `mkdocs build --strict`）、`site-check`（`tools/check_site.py`）；接入 `page` 流，project-check → doc-sync → site-build → site-check 经宿主全节点通过（run `20261220-061957-e9e0`） |

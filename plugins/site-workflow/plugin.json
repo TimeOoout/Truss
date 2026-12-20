@@ -1,11 +1,11 @@
 {
   "name": "site-workflow",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "github.com/timeooout",
   "tools": [
     {
       "name": "site-build",
-      "description": "Generate the MkDocs sources with tools/build_site.py and build the site with strict mode",
+      "description": "Generate the MkDocs sources with the bundled build_site.py and build the site with strict mode",
       "inputSchema": {
         "type": "object"
       },
@@ -15,7 +15,7 @@
     },
     {
       "name": "site-check",
-      "description": "Validate the built documentation site with tools/check_site.py",
+      "description": "Validate the built documentation site with the bundled check_site.py",
       "inputSchema": {
         "type": "object"
       },

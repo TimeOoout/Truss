@@ -1,9 +1,10 @@
 """MkDocs hook: add tracked source documents as virtual pages.
 
-``tools/build_site.py`` only generates the landing pages, archive metadata and
-``.pages`` navigation in ``.site-src/``.  This hook runs before awesome-pages
-and adds the original ``ROADMAP.md``, ``.codereview/``, ``.devnote/`` and
-``docs/`` files as in-memory :class:`mkdocs.structure.files.File` objects.
+``build_site.py`` (bundled with this plugin) only generates the landing pages,
+archive metadata and ``.pages`` navigation in ``.site-src/``.  This hook runs
+before awesome-pages and adds the original ``ROADMAP.md``, ``.codereview/``,
+``.devnote/`` and ``docs/`` files as in-memory
+:class:`mkdocs.structure.files.File` objects.
 
 The originals are read directly from their repository paths on every build;
 they are never copied into the docs directory.  Links are rewritten in memory
@@ -17,9 +18,9 @@ from pathlib import Path
 
 from mkdocs.structure.files import File
 
-TOOLS_DIR = Path(__file__).resolve().parent
-if str(TOOLS_DIR) not in sys.path:
-    sys.path.insert(0, str(TOOLS_DIR))
+PLUGIN_DIR = Path(__file__).resolve().parent
+if str(PLUGIN_DIR) not in sys.path:
+    sys.path.insert(0, str(PLUGIN_DIR))
 
 import build_site  # noqa: E402
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the local Truss distribution bundle (binary + licenses + embedded templates).
 
-Usage: python tools/build_template_dist.py [version]
+Usage: python plugins/dev-workflow/scripts/build_template_dist.py [version]
 Requires bin/truss.exe already built for the version. Outputs dist/<version>/ and dist/<version>.zip.
 dist/ is gitignored: this script is the reproducible source of the bundle layout.
 """
@@ -9,7 +9,11 @@ import pathlib
 import shutil
 import zipfile
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
+ROOT = next(
+    parent
+    for parent in pathlib.Path(__file__).resolve().parents
+    if (parent / "truss.project").is_dir()
+)
 V = __import__("sys").argv[1] if len(__import__("sys").argv) > 1 else "v2.1.1-alpha"
 out = ROOT / "dist" / V
 shutil.rmtree(out, ignore_errors=True)  # permission leftovers are overwritten below

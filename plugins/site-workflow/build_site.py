@@ -10,8 +10,8 @@ The public site is built from files that are *tracked by git* only:
 
 The original documents are NOT copied into ``.site-src/``.  This script only
 writes the generated landing pages, archive metadata and ``.pages`` navigation;
-the MkDocs hook in ``tools/site_sources.py`` then adds the tracked originals as
-virtual pages while the site is rendered.
+the MkDocs hook in ``plugins/site-workflow/site_sources.py`` then adds the
+tracked originals as virtual pages while the site is rendered.
 
 Runtime/local directories such as ``.debug/``, ``runs/`` and ``.truss/`` are
 never read, copied, or linked as site pages. Source-code references in the
@@ -20,7 +20,7 @@ stay useful without exposing runtime artifacts.
 
 Run from the repository root (with the docs requirements installed)::
 
-    python tools/build_site.py
+    python plugins/site-workflow/build_site.py
     mkdocs build --strict
 
 The generated ``.site-src/`` directory is disposable and ignored by git.
@@ -47,7 +47,24 @@ try:
 except ModuleNotFoundError:  # pragma: no cover - docs environment always has PyYAML
     yaml = None
 
-ROOT = Path(__file__).resolve().parent.parent
+def _repository_root() -> Path:
+    """Locate the repository from the source tree, installed plugin or explicit override."""
+    starts = []
+    override = os.environ.get("TRUSS_SITE_ROOT", "").strip()
+    if override:
+        starts.append(Path(override).resolve())
+    starts.extend((Path(__file__).resolve().parent, Path.cwd().resolve()))
+    for start in starts:
+        for candidate in (start, *start.parents):
+            if (
+                (candidate / "truss.project").is_dir()
+                and (candidate / "mkdocs.yml").is_file()
+            ):
+                return candidate
+    raise RuntimeError("cannot locate the Truss repository root for the documentation site")
+
+
+ROOT = _repository_root()
 DEFAULT_OUT = ROOT / ".site-src"
 REPO_URL = "https://github.com/TimeOoout/Truss"
 REPO_BLOB = REPO_URL + "/blob/"

@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 from truss_sdk import Plugin, Tool, serve
 
@@ -40,6 +41,7 @@ def site_python(root):
 
 def run(args, root):
     env = dict(os.environ)
+    env["TRUSS_SITE_ROOT"] = root
     env["PYTHONUTF8"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
     try:
@@ -85,10 +87,11 @@ def run_steps(root, steps):
 def site_build(_data):
     root = find_root()
     python = site_python(root)
+    plugin_dir = Path(__file__).resolve().parent
     steps = run_steps(
         root,
         [
-            ("generate", [python, "tools/build_site.py"]),
+            ("generate", [python, str(plugin_dir / "build_site.py")]),
             ("mkdocs-strict", [python, "-m", "mkdocs", "build", "--strict"]),
         ],
     )
@@ -98,7 +101,8 @@ def site_build(_data):
 def site_check(_data):
     root = find_root()
     python = site_python(root)
-    return checked(run([python, "tools/check_site.py"], root), "site check")
+    script = Path(__file__).resolve().with_name("check_site.py")
+    return checked(run([python, str(script)], root), "site check")
 
 
 serve(

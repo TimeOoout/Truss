@@ -3,9 +3,9 @@
 > **本文件是进度的唯一事实来源。** 任何"做到哪了"的问题，答案只在这里。
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
-- 当前版本：**v2.4.0-beta.1**
+- 当前版本：**v2.4.0-beta**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**beta.1**（新一轮 CR 进行中，评审基线 `154599e`，待评审归档 `.codereview/2026-12-20/`；覆盖 v2.4.0 破坏性布局、多 workflow、runs 命名空间、truss-plugins/ 前缀、page/site-workflow 与 AGENTS 约定；M10/M25/M11 已完成，v2.0.0 尚未发布）
+- 发布阶段：**beta**（第十二轮 CR 验收通过并闭合，`v2.4.0-beta.1 → v2.4.0-beta`；M10/M25/M11 已完成，M21/M14 进行中；v2.0.0 尚未发布）
 - 最后核对：2026-12-20
 - 验收基线：`go test ./...` 402 个 pass（320 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 12,441,088 B（约 11.84 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 
@@ -339,6 +339,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-20 | 第十二轮 CR（CR-220～229）验收通过并闭合：`v2.4.0-beta.1 → v2.4.0-beta`；见 `.codereview/2026-12-20-02/01-acceptance-1.md`；CR-210～219 复验同时通过 |
 | 2026-12-20 | 修复第十二轮 CR（CR-220～229）：planner 首 workflow 默认目标、demo workflow 留空自动、runs 清理竞态/注释/guard、`${project.root}` 每 run 传入 site 插件、planner workflowId 一致、P-023、激活兜底 path、Windows Python E2E 进 CI、gofmt/race 扩展、分发包脚本版本/可执行名、README 状态；基线 402 pass / 12,441,088 B |
 | 2026-12-20 | runs 缓存治理：`ProjectSpec.runsCacheMaxBytes`（仓库设 256MiB）；workflow run 保存后 / round start 后按命名空间从旧到新清理、保留活动目录；`twc/workspace.CleanRunCache` + 测试；旧顶层 runs 34 个混合目录归档到 `runs/archive/legacy-20261220/`；阈值变化见 P-025；基线 401 pass / 12,439,552 B |
 | 2026-12-20 | 修复第十一轮 CR（CR-210～219，RESULT 已归档）：demo 页 workflow 选择框；TRUSS_PROJECT_ROOT 注入 + site-workflow find_root；planner Request/Candidate workflow id并写回命名 workflow；help、P-023/P-024、CheckActivation path、runs 注释、docs 状态、模板校验均修；补 7 类回归测试；基线 399 pass / 12,431,360 B |

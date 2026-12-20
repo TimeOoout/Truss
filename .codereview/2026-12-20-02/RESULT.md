@@ -21,3 +21,8 @@
 - `go vet ./...` 通过；gofmt clean（含 `truss-plugins`）
 - 构建 `12,441,088 B`（v2.4.0-beta.1）
 - 待独立会话复验；本轮不自行宣告验收通过。
+
+## 最终验收（通过）
+
+- [01-acceptance-1.md](01-acceptance-1.md)：第十二轮修复验收通过，基线 `7a882c6`；CR-220～229 闭合。
+- 版本 `v2.4.0-beta.1 → v2.4.0-beta`。

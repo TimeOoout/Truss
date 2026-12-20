@@ -10,11 +10,11 @@ from truss_sdk import Plugin, Tool, serve
 RUN_TIMEOUT_SECONDS = 900
 
 
-def find_root():
-    """Find the repository root from host env, then cwd, then the installed plugin path."""
-    env_root = os.environ.get("TRUSS_PROJECT_ROOT", "").strip()
-    if env_root and os.path.isdir(os.path.join(env_root, "truss.project")):
-        return os.path.abspath(env_root)
+def find_root(project_root=None):
+    """Find the repository root: per-call projectRoot, host env, cwd, then installed plugin path."""
+    for candidate in (project_root, os.environ.get("TRUSS_PROJECT_ROOT", "").strip()):
+        if candidate and os.path.isdir(os.path.join(candidate, "truss.project")):
+            return os.path.abspath(candidate)
     for start in (os.getcwd(), os.path.dirname(os.path.abspath(__file__))):
         cur = os.path.abspath(start)
         while True:
@@ -87,8 +87,12 @@ def run_steps(root, steps):
     return results
 
 
-def site_build(_data):
-    root = find_root()
+def _project_root(data):
+    return find_root(data.get("projectRoot") if isinstance(data, dict) else None)
+
+
+def site_build(data):
+    root = _project_root(data)
     python = site_python(root)
     plugin_dir = Path(__file__).resolve().parent
     steps = run_steps(
@@ -101,8 +105,8 @@ def site_build(_data):
     return {"ok": True, "steps": steps}
 
 
-def site_check(_data):
-    root = find_root()
+def site_check(data):
+    root = _project_root(data)
     python = site_python(root)
     script = Path(__file__).resolve().with_name("check_site.py")
     return checked(run([python, str(script)], root), "site check")

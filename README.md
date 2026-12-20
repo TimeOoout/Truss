@@ -204,7 +204,7 @@ Signed-off-by: Your Real Name <you@example.com>
 
 当前 **v2.4.0-beta.1**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
 验收通过后的新周期按 MINOR+1 开始；详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
-v2 尚未发布 `v2.0.0`；M10/M11 仍有收尾项，M30 多会话检查点协议已完成（round/stateVersion/lease/fencing/context/handoff 已落地）。
+v2 尚未发布 `v2.0.0`；M10（wasm）、M11（Python SDK）、M25（dev-workflow）与 M30（多会话检查点 round/stateVersion/lease/fencing/context/handoff）均已完成；当前版本与剩余长尾只以 ROADMAP 顶部/里程碑表为准。
 
 ## 许可与社区
 

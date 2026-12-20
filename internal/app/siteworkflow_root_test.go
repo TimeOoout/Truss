@@ -25,23 +25,30 @@ func TestSiteWorkflowFindRootUsesProjectRootEnv(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(projectRoot, "truss.project"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	callRoot := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(callRoot, "truss.project"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	code := `import importlib.util, sys
 spec = importlib.util.spec_from_file_location("site_plugin", sys.argv[1])
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
-print(m.find_root())`
-	args := append(append([]string{}, pre...), "-c", code, plugin)
+print(m.find_root())
+print(m.find_root(sys.argv[2]))`
+	args := append(append([]string{}, pre...), "-c", code, plugin, callRoot)
 	cmd := exec.Command(py, args...)
 	cmd.Dir = t.TempDir() // 故意不在仓库里
 	cmd.Env = append(os.Environ(),
 		"TRUSS_PROJECT_ROOT="+projectRoot,
+		"TRUSS_TEST_CALL_ROOT="+callRoot,
 		"PYTHONPATH="+filepath.Join(repo, "sdk", "python"),
 	)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("运行 site-workflow plugin.py 失败: %v\n%s", err, out)
 	}
-	if got := strings.TrimSpace(string(out)); filepath.Clean(got) != filepath.Clean(projectRoot) {
-		t.Fatalf("find_root = %q, want TRUSS_PROJECT_ROOT %q", got, projectRoot)
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	if len(lines) != 2 || filepath.Clean(strings.TrimSpace(lines[0])) != filepath.Clean(projectRoot) || filepath.Clean(strings.TrimSpace(lines[1])) != filepath.Clean(callRoot) {
+		t.Fatalf("find_root 输出 = %q, want env %q and call %q", out, projectRoot, callRoot)
 	}
 }

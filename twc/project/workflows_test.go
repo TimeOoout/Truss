@@ -58,6 +58,16 @@ func TestSingleWorkflowAutoSelected(t *testing.T) {
 	}
 }
 
+func TestResolveWorkflowForWriteAllowsFirstWorkflow(t *testing.T) {
+	root := t.TempDir()
+	pj := filepath.Join(root, "truss.project")
+	writeFile(t, filepath.Join(pj, "project.json"), `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
+	wf, err := ResolveWorkflowForWrite(pj, "")
+	if err != nil || wf.ID != "default" || wf.Path != "workflows/default.json" {
+		t.Fatalf("空项目 planner 写回目标应为 default: %+v %v", wf, err)
+	}
+}
+
 func TestLegacyWorkflowFileNoLongerAccepted(t *testing.T) {
 	root := t.TempDir()
 	pj := filepath.Join(root, "truss.project")

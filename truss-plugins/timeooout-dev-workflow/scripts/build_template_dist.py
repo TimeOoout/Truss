@@ -2,11 +2,14 @@
 """Build the local Truss distribution bundle (binary + licenses + embedded templates).
 
 Usage: python truss-plugins/timeooout-dev-workflow/scripts/build_template_dist.py [version]
-Requires bin/truss.exe already built for the version. Outputs dist/<version>/ and dist/<version>.zip.
+Requires bin/truss(.exe) already built for the version. Version defaults to ROADMAP's current version.
 dist/ is gitignored: this script is the reproducible source of the bundle layout.
 """
+import os
 import pathlib
+import re
 import shutil
+import sys
 import zipfile
 
 ROOT = next(
@@ -14,11 +17,19 @@ ROOT = next(
     for parent in pathlib.Path(__file__).resolve().parents
     if (parent / "truss.project").is_dir()
 )
-V = __import__("sys").argv[1] if len(__import__("sys").argv) > 1 else "v2.1.1-alpha"
+if len(sys.argv) > 1:
+    V = sys.argv[1]
+else:
+    roadmap = (ROOT / "ROADMAP.md").read_text(encoding="utf-8")
+    m = re.search(r"^- 当前版本：\*\*([^*]+)\*\*", roadmap, re.M)
+    if not m:
+        raise SystemExit("cannot read current version from ROADMAP.md; pass [version] explicitly")
+    V = m.group(1).strip()
 out = ROOT / "dist" / V
 shutil.rmtree(out, ignore_errors=True)  # permission leftovers are overwritten below
 (out / "templates").mkdir(parents=True, exist_ok=True)
-shutil.copy2(ROOT / "bin" / "truss.exe", out / "truss.exe")
+exe_name = "truss.exe" if os.name == "nt" else "truss"
+shutil.copy2(ROOT / "bin" / exe_name, out / exe_name)
 for name in ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]:
     shutil.copy2(ROOT / name, out / name)
 if (ROOT / "LICENSES").is_dir():

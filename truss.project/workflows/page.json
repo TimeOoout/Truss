@@ -16,6 +16,9 @@
       "id": "site-build",
       "plugin": "github.com/timeooout/site-workflow",
       "tool": "site-build",
+      "inputs": {
+        "projectRoot": "${project.root}"
+      },
       "after": [
         "doc-sync"
       ],
@@ -25,6 +28,9 @@
       "id": "site-check",
       "plugin": "github.com/timeooout/site-workflow",
       "tool": "site-check",
+      "inputs": {
+        "projectRoot": "${project.root}"
+      },
       "after": [
         "site-build"
       ],

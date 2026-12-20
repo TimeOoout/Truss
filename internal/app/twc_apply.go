@@ -88,7 +88,7 @@ func (s *stack) applyTWCCandidate(dir string, c planner.Candidate) (map[string]a
 	projPath := filepath.Join(pjDir, "project.json")
 	wfID := strings.TrimSpace(c.WorkflowID)
 	if wfID == "" {
-		wf, rerr := project.ResolveWorkflow(pjDir, "")
+		wf, rerr := project.ResolveWorkflowForWrite(pjDir, "")
 		if rerr != nil {
 			return nil, rerr
 		}

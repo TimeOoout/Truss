@@ -119,7 +119,7 @@ func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, e
 		var out json.RawMessage
 		var stepErr error
 		env.Steps = res.Steps
-		in, inputErr := buildInput(n, outputs)
+		in, inputErr := buildInput(n, outputs, env.ProjectRoot)
 		if inputErr != nil {
 			stepErr = inputErr
 		} else if res.RunDir != "" {
@@ -176,13 +176,22 @@ func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, e
 	return res, nil
 }
 
-// buildInput 把节点的 inputs 映射组装成 JSON 对象；值形如 ${id.output} 的整段替换为上游输出。
-func buildInput(n project.WorkflowNode, outputs map[string]json.RawMessage) (json.RawMessage, error) {
+// buildInput 把节点的 inputs 映射组装成 JSON 对象；值形如 ${id.output} 的整段替换为上游输出，
+// ${project.root} 替换为本次 run 的项目根（宿主路径，供页面等工具按项目定位）。
+func buildInput(n project.WorkflowNode, outputs map[string]json.RawMessage, projectRoot string) (json.RawMessage, error) {
 	if len(n.Inputs) == 0 {
 		return json.RawMessage("{}"), nil
 	}
 	m := make(map[string]json.RawMessage, len(n.Inputs))
 	for k, v := range n.Inputs {
+		if v == "${project.root}" {
+			b, err := json.Marshal(projectRoot)
+			if err != nil {
+				return nil, err
+			}
+			m[k] = b
+			continue
+		}
 		if strings.HasPrefix(v, "${") && strings.HasSuffix(v, "}") {
 			inner := strings.TrimSuffix(strings.TrimPrefix(v, "${"), "}")
 			if !strings.HasSuffix(inner, ".output") {

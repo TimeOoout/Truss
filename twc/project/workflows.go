@@ -99,6 +99,23 @@ func ResolveWorkflow(projectDir, requested string) (WorkflowFile, error) {
 	return WorkflowFile{}, fmt.Errorf("存在多个 workflow（%s），请用 workflow 参数指定", strings.Join(ids, ", "))
 }
 
+// ResolveWorkflowForWrite 用于 planner 写回：零个 workflow 时默认目标是 workflows/default.json；
+// 其余规则同 ResolveWorkflow（多个且未指定仍报错）。
+func ResolveWorkflowForWrite(projectDir, requested string) (WorkflowFile, error) {
+	files, vs := ListWorkflowFiles(projectDir)
+	if len(vs) > 0 {
+		return WorkflowFile{}, fmt.Errorf("workflow 定义非法: %v", vs)
+	}
+	requested = strings.TrimSpace(requested)
+	if requested != "" {
+		return ResolveWorkflow(projectDir, requested)
+	}
+	if len(files) == 0 {
+		return WorkflowFile{ID: "default", Path: "workflows/default.json"}, nil
+	}
+	return ResolveWorkflow(projectDir, "")
+}
+
 // ReadWorkflow 读取选中的 workflow 原文。
 func ReadWorkflow(projectDir, requested string) (WorkflowFile, []byte, error) {
 	wf, err := ResolveWorkflow(projectDir, requested)

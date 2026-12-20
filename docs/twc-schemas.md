@@ -163,7 +163,7 @@ truss workspace check -json [目录]  # 工作区 Report JSON
 ## 6. 尚未覆盖 / 运行时未消费
 
 - **`project check` 不检查插件是否已安装、tool 是否存在**；激活期用 `project activate` 做安装/版本/硬依赖闭包检查（P-018，tool 存在性仍未查）。
-- **`inputs` 绑定表达式 `project check` 不校验**：`"${read.output}"` 只作为字符串保存，运行时由 `twc/workflow` 的 buildInput 解析（格式错误会在运行该节点时报错）。
+- **`inputs` 绑定表达式 `project check` 不校验**：`"${read.output}"` 只作为字符串保存，运行时由 `twc/workflow` 的 buildInput 解析（格式错误会在运行该节点时报错）。 另有宿主内置 `${project.root}`（当前 run 的项目根，字符串）供插件按本次项目定位。
 - **builtin 任务已实现**（`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`，见 `internal/app/workflow.go`）；其中 `doc-sync` 只跑 `go test ./internal/repocheck`，不改写文档。
 - **`failurePolicy: retry`、节点 `slots`、项目 `workspace` 槽位：仅 schema/校验，运行时不消费**（工作流只看节点 `onFailure` 的 abort/skip，不按 slots 限制 `run:` 子目录）；归 M25。
 - **运行目录与逻辑根**：`twc/workflow` 引擎创建 `runs/workflows/<run-id>/{input,shared,output,tmp}`；`workspace:` / `project:` / `run:` 已接能力网关（SDK 统一发 `fs.read/write`，宿主按 path 前缀判 `workspace.read/write`、`project.read/write`、`run.read/write`）；`permissions` 白名单已生效（项目优先于工作区；显式 `[]` = 全拒绝）；并发多 run 各用独立 runId/目录/记录，并发期间 `project:`/`run:` 根 fail closed。

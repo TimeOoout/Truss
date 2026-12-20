@@ -53,8 +53,9 @@ func (s *stack) planTWC(ctx context.Context, provider string, req planner.Reques
 		if err := json.Unmarshal(raw, &resp); err != nil {
 			return last, lastVs, fmt.Errorf("planner 响应不是合法 JSON: %w", err)
 		}
-		if resp.Candidate.WorkflowID == "" && strings.TrimSpace(req.Workflow) != "" {
-			resp.Candidate.WorkflowID = strings.TrimSpace(req.Workflow)
+		if rw := strings.TrimSpace(req.Workflow); rw != "" {
+			// 请求明确指定目标时以请求为准，防止 provider 把候选写到别的 workflow。
+			resp.Candidate.WorkflowID = rw
 		}
 		last = resp
 		lastVs = s.validateTWCCandidateFull(resp.Candidate)
@@ -98,7 +99,7 @@ func validateTWCCandidate(c planner.Candidate) []project.Violation {
 	}
 	rel, rerr := project.WorkflowRelPath(wfID)
 	if rerr != nil {
-		return []project.Violation{{RuleID: "P-020", Severity: project.SeverityError, Path: "planner", Message: rerr.Error()}}
+		return []project.Violation{{RuleID: "P-023", Severity: project.SeverityError, Path: "planner", Message: rerr.Error()}}
 	}
 	if err := os.WriteFile(filepath.Join(pj, filepath.FromSlash(rel)), c.Workflow, 0o644); err != nil {
 		return []project.Violation{{RuleID: "P-000", Severity: project.SeverityError, Path: "planner", Message: err.Error()}}
@@ -150,7 +151,7 @@ func (s *stack) planTWCHTTP(ctx context.Context, provider string, req planner.Re
 		}
 		if target != "" {
 			if pjDir, ferr := project.FindProjectRoot(target); ferr == nil {
-				wf, rerr := project.ResolveWorkflow(pjDir, "")
+				wf, rerr := project.ResolveWorkflowForWrite(pjDir, "")
 				if rerr != nil {
 					return nil, rerr
 				}

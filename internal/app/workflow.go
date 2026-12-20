@@ -135,7 +135,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	defer s.unregisterRun(runID)
 	rec := RunRecord{RunID: runID, ProjectRoot: filepath.Dir(pjDir), Status: "running", StartedAt: time.Now().UTC()}
 	_ = s.saveRun(rec)
-	if spec.RunsCacheMaxBytes > 0 {
+	if spec.RunsCacheMaxBytes > 0 && s.runsRoot() != "" {
 		preserve := map[string]bool{}
 		s.runStateMu.Lock()
 		for id := range s.activeRuns {

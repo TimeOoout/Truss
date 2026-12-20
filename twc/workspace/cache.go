@@ -56,10 +56,11 @@ func CleanRunCache(dir string, maxBytes int64, preserve map[string]bool) (remove
 		}
 		return list[i].mod.Before(list[j].mod)
 	})
+	cutoff := time.Now().Add(-5 * time.Minute)
 	for total > maxBytes {
 		picked := -1
 		for i, c := range list {
-			if preserve[c.name] {
+			if preserve[c.name] || c.mod.After(cutoff) {
 				continue
 			}
 			picked = i

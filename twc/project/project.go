@@ -86,7 +86,7 @@ type ProjectSpec struct {
 	FailurePolicy string               `json:"failurePolicy,omitempty"` // abort / skip / retry
 	Workspace     WorkspaceSlots       `json:"workspace,omitempty"`
 	TWC           *TWCConfig           `json:"twc,omitempty"`
-	// RunsCacheMaxBytes 是 runs/{workflows,rounds} 缓存总字节上限；0 表示不自动清理。
+	// RunsCacheMaxBytes 是 runs/workflows 与 runs/rounds 各自的缓存字节上限（分别计算）；0 表示不自动清理。
 	RunsCacheMaxBytes int64 `json:"runsCacheMaxBytes,omitempty"`
 }
 

@@ -74,7 +74,7 @@ func CheckActivationAt(spec *ProjectSpec, dag *WorkflowDAG, installed []*manifes
 				continue
 			}
 			if _, ok := spec.Plugins[n.Plugin]; !ok {
-				path := fmt.Sprintf("workflow.json#nodes[%d].plugin", i)
+				path := fmt.Sprintf("workflows#nodes[%d].plugin", i)
 				if strings.TrimSpace(workflowPath) != "" {
 					path = fmt.Sprintf("%s#nodes[%d].plugin", workflowPath, i)
 				}

@@ -11,6 +11,24 @@
       "after": [
         "project-check"
       ]
+    },
+    {
+      "id": "site-build",
+      "plugin": "github.com/timeooout/site-workflow",
+      "tool": "site-build",
+      "after": [
+        "doc-sync"
+      ],
+      "timeoutSeconds": 300
+    },
+    {
+      "id": "site-check",
+      "plugin": "github.com/timeooout/site-workflow",
+      "tool": "site-check",
+      "after": [
+        "site-build"
+      ],
+      "timeoutSeconds": 120
     }
   ]
 }

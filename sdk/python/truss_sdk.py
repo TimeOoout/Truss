@@ -95,6 +95,11 @@ def _capability(capability, args):
     return _host_request("/v1/capability", {"capability": capability, "args": args})
 
 
+def request_permission(capability, reason):
+    """向宿主申请一个已被 manifest 声明但被 allowlist 拦截的能力；返回 approval dict。"""
+    return _host_request("/v1/permissions/request", {"capability": capability, "reason": reason})
+
+
 def read_file(path):
     """读逻辑根文件（与 Go SDK 一样统一发 fs.read；宿主按 path 前缀判根能力）。返回 bytes。"""
     data = _capability("fs.read", {"path": path})

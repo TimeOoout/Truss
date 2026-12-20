@@ -50,6 +50,7 @@ truss.workspace/
 | `twc` | object | 否 | `{planner}`：TWC planner provider（插件短名或 `publisher/name`），覆盖工作区 `twc.planner`（P-020） |
 | `failurePolicy` | string | 否 | `abort`（默认）/ `skip` / `retry` |
 | `runsCacheMaxBytes` | int64 | 否 | runs 缓存容量上限（字节）；`0`/省略 = 不自动清理。每次新 workflow run / round start 时清理对应命名空间里最旧的目录，活动 run/round 不删。 |
+| `approvals` | object | 否 | M32 运行时权限申请策略：`{enabled: bool, approver: "agent"|"human"}`；默认关闭。approver 省略按 human 处理。启用后插件只能申请已声明但被 allowlist 拦截的能力。 |
 | `workspace` | object | 否 | `{read: [...], write: [...]}`，槽位只能是 input/shared/output/tmp |
 
 ### 2.2 WorkflowDAG（`workflows/<id>.json`）
@@ -148,6 +149,7 @@ decision 节点：`actor` 只能是 `agent` / `human`，`prompt` 必填；`optio
 | `P-024` | error | workflow id 重复 |
 | `P-025` | error | ProjectSpec `runsCacheMaxBytes` 为负数 |
 | `P-026` | error | decision 节点字段非法，或与 builtin/plugin/tool 混用 |
+| `P-027` | error | ProjectSpec `approvals.approver` 只能是 agent / human |
 
 ## 5. 用法
 

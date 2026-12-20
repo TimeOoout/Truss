@@ -80,6 +80,9 @@ type Policy struct {
 
 	// allowlist 是项目/工作区的 permissions 白名单；nil 表示没有配置（不额外限制）。
 	allowlist map[Name]bool
+
+	// approvals 是 M32 运行时权限审批管理器；nil 表示未启用。
+	approvals *ApprovalManager
 }
 
 // PolicyOption 是可选的策略配置。
@@ -100,6 +103,11 @@ func WithAllowlist(caps []string) PolicyOption {
 		}
 		p.allowlist = m // 非 nil 空切片 = 全拒绝
 	}
+}
+
+// WithApprovals 接入 M32 运行时审批 grants（只绕过 allowlist，不能绕过 manifest 声明）。
+func WithApprovals(m *ApprovalManager) PolicyOption {
+	return func(p *Policy) { p.approvals = m }
 }
 
 // NewPolicy 从一批清单构建策略。
@@ -123,10 +131,15 @@ func (p *Policy) Allow(plugin string, c Name) error {
 	if !p.declared[plugin][c] {
 		return fmt.Errorf("%w: 插件 %q 未声明 %q", ErrDenied, plugin, c)
 	}
-	if p.allowlist != nil && !p.allowlist[c] {
+	if p.allowlist != nil && !p.allowlist[c] && !(p.approvals != nil && p.approvals.Allow(plugin, string(c))) {
 		return fmt.Errorf("%w: 能力 %q 不在当前项目/工作区 permissions 白名单内", ErrDenied, c)
 	}
 	return nil
+}
+
+// Declared 表示插件 manifest 是否声明了某能力（审批申请只能针对已声明能力）。
+func (p *Policy) Declared(plugin string, c Name) bool {
+	return p.declared[plugin][c]
 }
 
 // Host 执行能力调用。

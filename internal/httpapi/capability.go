@@ -29,6 +29,8 @@ type CapabilityHost interface {
 
 type CapabilityDeps struct {
 	Host CapabilityHost
+	// Approvals 是 M32 运行时权限申请/审批管理器（可选；nil 时相关端点 503）。
+	Approvals *capability.ApprovalManager
 	// Token 是管理员令牌（<data>/admin.token），供 install/uninstall/open/close/project-run/build 等管理端点使用；
 	// 能力端点的身份来自插件令牌（Plugins/PluginsFn），不是这个字段。
 	Token string

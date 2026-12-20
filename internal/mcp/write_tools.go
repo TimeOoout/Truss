@@ -200,6 +200,34 @@ func (s *server) writeTool(ctx context.Context, name string, raw json.RawMessage
 			return nil, fmt.Errorf("读取插件包失败: %w", err)
 		}
 		return s.hostDo(ctx, http.MethodPost, "/v1/plugins/install", rawZip, "application/zip", false)
+	case "approval_list":
+		var args struct {
+			Status string `json:"status"`
+		}
+		if err := decodeStrict(raw, &args); err != nil {
+			return nil, fmt.Errorf("参数不合法: %w", err)
+		}
+		path := "/v1/approvals"
+		if strings.TrimSpace(args.Status) != "" {
+			path += "?status=" + url.QueryEscape(strings.TrimSpace(args.Status))
+		}
+		return s.hostDo(ctx, http.MethodGet, path, nil, "", false)
+	case "approval_answer":
+		var args struct {
+			ID       string `json:"id"`
+			Decision string `json:"decision"`
+			Scope    string `json:"scope"`
+			By       string `json:"by"`
+			Reason   string `json:"reason"`
+		}
+		if err := decodeStrict(raw, &args); err != nil {
+			return nil, fmt.Errorf("参数不合法: %w", err)
+		}
+		if strings.TrimSpace(args.ID) == "" || strings.TrimSpace(args.Decision) == "" {
+			return nil, fmt.Errorf("approval_answer 需要 id 与 decision（approve / deny）")
+		}
+		body, _ := writeJSONBody(map[string]any{"decision": args.Decision, "scope": args.Scope, "by": args.By, "reason": args.Reason})
+		return s.hostDo(ctx, http.MethodPost, "/v1/approvals/"+url.PathEscape(args.ID)+"/decision", body, "application/json", false)
 	default:
 		return nil, fmt.Errorf("%w: %s", errUnknownTool, name)
 	}
@@ -227,5 +255,7 @@ func writeToolDefinitions() []toolDef {
 		{Name: "plugin_uninstall", Description: "写：卸载插件（DELETE /v1/plugins/{id}）。", InputSchema: props(map[string]any{"id": str("插件节点 id（name@version）")}, "id")},
 		{Name: "plugin_open", Description: "写：按需打开插件及硬依赖闭包。", InputSchema: props(map[string]any{"id": str("插件节点 id（name@version）")}, "id")},
 		{Name: "plugin_close", Description: "写：关闭插件（含依赖它的运行中插件）。", InputSchema: props(map[string]any{"id": str("插件节点 id（name@version）")}, "id")},
+		{Name: "approval_list", Description: "读：列出运行时权限审批（默认全部；status=pending 过滤）。", InputSchema: props(map[string]any{"status": str("可选状态过滤")})},
+		{Name: "approval_answer", Description: "写：审批一个 pending 权限申请（POST /v1/approvals/{id}/decision）。", InputSchema: props(map[string]any{"id": str("approval id"), "decision": str("approve / deny"), "scope": str("once / run"), "by": str("agent / human"), "reason": str("可选理由")}, "id", "decision")},
 	}
 }

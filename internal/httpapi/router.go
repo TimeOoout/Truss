@@ -249,6 +249,12 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	mux.HandleFunc("GET /v1/runs/{id}", handleRunGet(deps.getRun))
 	mux.HandleFunc("POST /v1/runs/{id}/answer", handleRunAnswer(deps.answerRun, deps.capability.Token, deps.capability.Insecure))
 
+	// M32: 插件运行时权限申请（插件令牌）与 admin 审批端点。
+	mux.HandleFunc("POST /v1/permissions/request", handlePermissionRequest(deps.capability))
+	mux.HandleFunc("GET /v1/approvals", handleApprovalList(deps.capability.Approvals, deps.capability.Token, deps.capability.Insecure))
+	mux.HandleFunc("GET /v1/approvals/{id}", handleApprovalGet(deps.capability.Approvals, deps.capability.Token, deps.capability.Insecure))
+	mux.HandleFunc("POST /v1/approvals/{id}/decision", handleApprovalDecision(deps.capability.Approvals, deps.capability.Token, deps.capability.Insecure, deps.capability.Log))
+
 	// 能力调用：SDK 开发的插件的文件操作都从这里过，宿主负责鉴权与记录。
 	mux.HandleFunc("POST /v1/capability", handleCapability(deps.capability))
 

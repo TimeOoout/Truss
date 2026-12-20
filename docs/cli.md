@@ -17,6 +17,8 @@
 | `GET /v1/runs` / `GET /v1/runs/{id}` | `truss run list` / `truss run get <run-id>` |
 | `POST /v1/runs/{id}/answer` | `truss twc answer -run <id> -node <id> -answer <文本>` |
 | `POST /v1/twc/plan` | `truss twc plan ...` |
+| `POST /v1/permissions/request` | 插件 SDK `RequestPermission` / `request_permission`（插件令牌；无 CLI 申请入口） |
+| `GET /v1/approvals`、`GET /v1/approvals/{id}`、`POST /v1/approvals/{id}/decision` | `truss approval list|show|approve|deny`（`-scope once|run -by human|agent`） |
 | `POST /v1/build` | `truss build ...`（本地构建；需要宿主内构建时用 `truss api POST /v1/build -body @req.json`） |
 | `POST /v1/capability` / `/v1/plugin/call` / `/v1/bus/publish` / `/v1/bus/subscribe` | `truss api` 通用客户端（插件令牌用 `-token` 或 `-header`） |
 

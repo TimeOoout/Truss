@@ -1,7 +1,7 @@
 # 0079 · 插件运行时权限申请与 agent/human 审批通道
 
 - 日期：2026-12-20
-- 状态：已定（架构；尚未实现）
+- 状态：已落地（2026-12-20 第一版核心：Host 请求/审批 manager、HTTP/CLI/MCP、Go exec/Python SDK；wasm 桥与 GUI 面板待后续）
 - 对应里程碑：M32（release 收口 / 权限审批）
 - 版本：仍 `v2.5.1-alpha`（只改决策文档）
 

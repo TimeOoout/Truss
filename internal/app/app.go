@@ -32,6 +32,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/internal/logging"
 	"github.com/TimeOoout/truss/internal/manifest"
@@ -166,6 +167,15 @@ func Run(ctx context.Context, cfg Config) error {
 	st.ws = wsSpec
 	st.proj = projSpec
 	st.projectRoot = projRoot
+	approvalEnabled := false
+	approver := "human"
+	if projSpec != nil && projSpec.Approvals != nil {
+		approvalEnabled = projSpec.Approvals.Enabled
+		if projSpec.Approvals.Approver != "" {
+			approver = projSpec.Approvals.Approver
+		}
+	}
+	st.approvals = capability.NewApprovalManager(approvalEnabled, approver, 10*time.Minute)
 	st.idleTimeout = cfg.IdleTimeout
 	if err := st.load(ctx); err != nil {
 		return err
@@ -184,6 +194,7 @@ func Run(ctx context.Context, cfg Config) error {
 		CallPlugin:   st.callPlugin,
 		BusPublish:   st.busPublish,
 		BusSubscribe: st.busSubscribe,
+		Approvals:    st.approvals,
 	}
 	st.capDeps = capDeps
 

@@ -57,6 +57,9 @@ type stack struct {
 	ws   *workspace.Workspace
 	proj *project.ProjectSpec
 
+	// approvals 是 M32 运行时权限申请/审批管理器（跨 stack reload 保留）。
+	approvals *capability.ApprovalManager
+
 	// newRuntime 可注入的运行时工厂：测试用它替换真实子进程（集成测试需要）。
 	newRuntime func(*manifest.Manifest) (runtime.Runtime, error)
 
@@ -301,7 +304,9 @@ func (s *stack) load(ctx context.Context) error {
 		}
 		return d, nil
 	}
-	host := capability.NewHost(capability.NewPolicy(manifests, capability.WithAllowlist(effectiveAllowlist(s.ws, s.proj))), dataRoot,
+	host := capability.NewHost(capability.NewPolicy(manifests,
+		capability.WithAllowlist(effectiveAllowlist(s.ws, s.proj)),
+		capability.WithApprovals(s.approvals)), dataRoot,
 		capability.WithWorkspaceRoot(s.workspaceShared),
 		capability.WithProjectRoot(s.projectRoot))
 
@@ -456,4 +461,12 @@ func (p hostProxy) List(plugin, path string) ([]os.DirEntry, error) {
 
 func (p hostProxy) OpenFile(plugin, path, mode string) (*capability.OpenedFile, error) {
 	return p.st.hostNow().OpenFile(plugin, path, mode)
+}
+
+func (p hostProxy) RequestApproval(plugin, capabilityName, reason string) (capability.Approval, error) {
+	h := p.st.hostNow()
+	if h == nil {
+		return capability.Approval{}, fmt.Errorf("能力网关未就绪")
+	}
+	return h.RequestApproval(plugin, capabilityName, reason)
 }

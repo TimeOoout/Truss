@@ -87,7 +87,14 @@ type ProjectSpec struct {
 	Workspace     WorkspaceSlots       `json:"workspace,omitempty"`
 	TWC           *TWCConfig           `json:"twc,omitempty"`
 	// RunsCacheMaxBytes 是 runs/workflows 与 runs/rounds 各自的缓存字节上限（分别计算）；0 表示不自动清理。
-	RunsCacheMaxBytes int64 `json:"runsCacheMaxBytes,omitempty"`
+	RunsCacheMaxBytes int64           `json:"runsCacheMaxBytes,omitempty"`
+	Approvals         *ApprovalConfig `json:"approvals,omitempty"`
+}
+
+// ApprovalConfig 是 M32 运行时权限申请策略（默认关闭；approver 可为 agent / human）。
+type ApprovalConfig struct {
+	Enabled  bool   `json:"enabled"`
+	Approver string `json:"approver,omitempty"`
 }
 
 // WorkflowNode 是 WorkflowDAG 的一个节点。
@@ -234,6 +241,9 @@ func validateProjectSpec(s *ProjectSpec) []Violation {
 	}
 	if s.RunsCacheMaxBytes < 0 {
 		vs = append(vs, errV("P-025", "project.json#runsCacheMaxBytes", "runsCacheMaxBytes 不能为负数"))
+	}
+	if s.Approvals != nil && s.Approvals.Approver != "" && s.Approvals.Approver != "agent" && s.Approvals.Approver != "human" {
+		vs = append(vs, errV("P-027", "project.json#approvals.approver", "approvals.approver 只能是 agent / human"))
 	}
 	vs = append(vs, validateWorkspaceSlots(s.Workspace, "project.json#workspace")...)
 

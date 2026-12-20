@@ -59,6 +59,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "explain" {
 		os.Exit(runExplain(os.Args[2:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "approval" {
+		os.Exit(runApproval(os.Args[2:]))
+	}
 	if len(os.Args) > 1 && os.Args[1] == "build" {
 		os.Exit(runBuild(os.Args[2:]))
 	}

@@ -112,7 +112,7 @@ func (s *server) callTool(ctx context.Context, name string, raw json.RawMessage)
 
 func isWriteTool(name string) bool {
 	switch name {
-	case "workflow_run", "run_list", "run_get", "run_answer", "twc_plan", "twc_apply", "plugin_install", "plugin_uninstall", "plugin_open", "plugin_close":
+	case "workflow_run", "run_list", "run_get", "run_answer", "twc_plan", "twc_apply", "plugin_install", "plugin_uninstall", "plugin_open", "plugin_close", "approval_list", "approval_answer":
 		return true
 	}
 	return false

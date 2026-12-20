@@ -22,6 +22,7 @@ var topLevelHelp = []helpEntry{
 	{"roadmap", "roadmap check（ROADMAP.md 唯一事实来源结构校验）"},
 	{"docs", "docs <topic>（内嵌专题文档：plugin/workflow/schema/quickstart 等）"},
 	{"explain", "explain <RULE-ID>（查单条校验规则：含义、来源）"},
+	{"approval", "list/show/approve/deny 运行时权限审批（M32）"},
 	{"project", "project check / init / activate"},
 	{"workspace", "workspace check"},
 	{"run", "执行项目 workflow；run list / run get <id> 查历史"},
@@ -54,6 +55,8 @@ func helpFor(name string) (string, bool) {
 		return "用法: truss docs [topic]\n可用 topic：plugin、workflow、schema、quickstart、agent-hooks、mcp、cli、templates、architecture（无参数列主题）。", true
 	case "explain":
 		return "用法: truss explain <RULE-ID>\n例: truss explain P-017 / M-000 / W-009（读取内嵌 docs 的规则表）。", true
+	case "approval":
+		return "用法:\n  truss approval list [-status pending]\n  truss approval show <id>\n  truss approval approve|deny <id> [-scope once|run] [-by human|agent] [-reason 文本]", true
 	case "run":
 		return "用法:\n  truss run [-addr 地址] [-data 目录] [-workflow id] [项目目录]\n  truss run list [-addr 地址] [-data 目录] [-json]\n  truss run get <run-id> [-addr 地址] [-data 目录] [-json]", true
 	case "plugin":

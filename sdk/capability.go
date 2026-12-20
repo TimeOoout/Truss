@@ -132,6 +132,44 @@ func ReadFile(ctx context.Context, path string) ([]byte, error) {
 	return []byte(s), nil
 }
 
+// RequestPermission 向宿主申请一个当前 allowlist 未允许、但 manifest 已声明的能力。
+// 返回宿主登记的 approval JSON；实际授权仍需 agent/human 通过审批通道决定。
+func RequestPermission(ctx context.Context, capabilityName, reason string) (json.RawMessage, error) {
+	h, err := hostFrom(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if h.addr == "" {
+		return nil, errors.New("sdk: 未设置 TRUSS_HOST_ADDR")
+	}
+	body, err := json.Marshal(map[string]any{"capability": capabilityName, "reason": reason})
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+h.addr+"/v1/permissions/request", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Truss-Token", h.token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("sdk: 申请权限 %s 失败: %w", capabilityName, err)
+	}
+	defer resp.Body.Close()
+	var out struct {
+		Approval json.RawMessage `json:"approval"`
+		Error    string          `json:"error"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	if out.Error != "" {
+		return nil, fmt.Errorf("sdk: %s", out.Error)
+	}
+	return out.Approval, nil
+}
+
 // WriteFile 写逻辑根下的文件（缺省 plugin: 插件数据目录；workspace:/project:/run: 需要对应根能力）。
 // 能力名统一发 fs.write；具体逻辑根需要的能力由宿主的 capForRoot 按 path 前缀决定（CR-097）。
 func WriteFile(ctx context.Context, path string, data []byte) error {

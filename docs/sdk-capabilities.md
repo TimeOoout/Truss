@@ -1,6 +1,6 @@
 # SDK 能力清单
 
-> 版本：`v2.3.0-alpha`（2026-12-19）· 变更时同步 `.devnote` 与 ROADMAP
+> 版本：`v2.3.2-alpha`（2026-12-20）· 变更时同步 `.devnote` 与 ROADMAP
 
 ## 运行时矩阵
 
@@ -35,26 +35,25 @@
   - wasm Startup 已可用宿主能力（initWasmIO 在 Startup 之前，宿主 ready 循环处理 host_id）；
   - `fs.stat`/`fs.list` 通过新增 `sdk.Stat` / `sdk.List` 可用。
   - 句柄表在 `runtime.Wasm` 实例内（`map[handle]fileHandle{path, openedBy, ...}`），`openedBy` = 当前插件名；伪造、已关闭、别的插件/实例的 handle 都被明确拒绝。`fs.open` 仍经 `capability.Host` 的逻辑根/白名单/符号链接检查与 `fs.open` 审计；`ReadAt` 用已打开文件的 `ReadAt` 分块，不读整个文件。实例超时、`Stop`、崩溃退出会关闭并清空全部句柄。
-  - 宿主配额（插件不可设置）：单插件同时打开句柄 32 个；单次读取 1 MiB；单插件总读取 64 MiB、总写入 64 MiB（当前 Host 生命周期，旧 `fs.read`/`fs.write` 也计入）。超限（含 limit 超 1 MiB）返回带数字的明确错误，不静默截断。`eof` 只在 `ReadAt` 遇到 `io.EOF` 时为 true（恰好读满最后一块后需再读一次拿空块+true）。
+  - 宿主配额（插件不可设置）：单插件同时打开句柄 32 个；单次读取 1 MiB；单插件总读取 64 MiB、总写入 64 MiB（当前配额窗口；每次新 run 全量重置，每次 plugin Open 重置目标插件的读写计数，旧 `fs.read`/`fs.write` 也计入；`openHandles` 不清零）。超限（含 limit 超 1 MiB）返回带数字的明确错误，不静默截断。`eof` 只在 `ReadAt` 遇到 `io.EOF` 时为 true（恰好读满最后一块后需再读一次拿空块+true）。
 
 ## Python SDK（`sdk/python/truss_sdk.py`，仅标准库）
 
 - 入口：`Plugin(name, tools=[Tool(name, run)], startup=None)`、`serve(plugin)`
 - 能力：`config()`、`read_file`、`write_file`、`data_dir`、`stat`、`list_dir`、`call`、`publish`、`subscribe`
 - 打包：`truss build --target=python`（包含同目录 `truss_sdk.py`）；E2E 已验证 fs/stat/list/data_dir/config；
-- 依赖：manifest/plugin.json `python: {requiresPython, dependencies}` → 每插件 `<data>/.venv/<name>-<version>`（需完整 Python，embeddable 不含 venv）；启动前版本约束 + `pip check` 自检；`TRUSS_UV` 显式启用 uv；
+- 依赖：manifest/plugin.json `python: {requiresPython, dependencies}` → 每插件 `<data>/.venv/<name>-<version>`；首次 Open 时由 base Python 的 pip（或显式 `TRUSS_UV` 的 uv）**自动安装依赖**（网络包按索引/本地 wheel 按路径），启动前版本约束 + `pip check` 自检；venv 用 `.new → 正式 → .old` 原子切换；`TRUSS_UV` 显式指定真实 uv，未设置不探测 PATH 的 uv；uv 0.5.9 真机 E2E 通过；
 - `call`/事件总线 E2E 已补（`tests/e2e/e2e_python_call_bus.py`）；句柄式 FS 目前只有 Go wasip1 提供。
-- 运行时：manifest `mode=python` + 用户解释器（`TRUSS_PYTHON` > 托管 toolchain > PATH > 自动下载 Windows/amd64 3.12.10 embeddable zip）。
+- 运行时：manifest `mode=python` + 用户解释器（`TRUSS_PYTHON` > 托管 toolchain > PATH）；托管 toolchain 的 Python 3.12.10 归档覆盖 **Windows/amd64**（python.org embeddable zip，stdlib，无 pip/venv）与 **Linux/amd64、Linux/arm64**（astral-sh/python-build-standalone 20250409 `install_only` tar.gz，含 venv/pip；SHA-256 固定）。Linux standalone 已由 ubuntu CI 真实 E2E 验证（下载→解压→venv→pip 本地 wheel）；依赖插件需完整 Python（Windows embeddable 不满足时须设置 `TRUSS_PYTHON`，其他未 pin 平台回退 `TRUSS_PYTHON`/PATH `python3`）。
 
 ## 宿主能力网关（SDK 以外的底层能力）
 
 - 能力名：`fs.read`、`fs.write`、`fs.stat`、`fs.list`、`workspace.read/write`、`project.read/write`、`run.read/write`、`plugin.call`、`bus.publish`、`bus.subscribe`；
 - HTTP 能力端点 `/v1/capability`（token 身份）、`/v1/plugin/call`、`/v1/bus/publish`、`/v1/bus/subscribe`；
 - wasm 能力桥覆盖旧 `fs.read/write/stat/list`、句柄式 `fs.open/fs.read(handle)/fs.close`、`plugin.call`、`bus.publish/subscribe`；`fs.open`/`fs.close` 是 wasm wire op，不是新的 manifest 能力名（授权仍走对应逻辑根的读能力）。
-- 资源配额在 `capability.Host` 执行：单插件同时打开的 wasm 句柄 32 个；单插件总读取/写入各 64 MiB（当前 Host 生命周期，HTTP 能力端点的 `fs.read`/`fs.write` 与 wasm 桥共用同一计数）；wasm 句柄单次读取 1 MiB 由 `runtime.Wasm` 在分配前检查。超限返回明确错误，不静默截断。
+- 资源配额在 `capability.Host` 执行：单插件同时打开的 wasm 句柄 32 个；单插件总读取/写入各 64 MiB（当前配额窗口：每次 run 全量重置、每次 plugin Open 重置目标插件，HTTP 能力端点的 `fs.read`/`fs.write` 与 wasm 桥共用同一计数，`openHandles` 保留）；wasm 句柄单次读取 1 MiB 由 `runtime.Wasm` 在分配前检查。超限返回明确错误，不静默截断。自动 Open（如 `plugin.call` 的硬依赖）不单独开新窗口，属已知 P3 边界。
 
 ## Python dependencies 安全边界（CR-178）
 
 - python.dependencies 会传给 pip/uv 安装，pip 的构建钩子（setup.py / VCS / 本地路径依赖）在宿主当前用户权限下执行，绕过能力网关与 exec 的弱隔离。
 - 当前只做形状校验（拒绝空项、换行、以 - 开头的 pip 选项），不等同于把依赖当成可信数据；不要在不可信 manifest 上启用未知依赖源。后续应改为只允许可信索引的 wheel 或有审计的白名单。
-

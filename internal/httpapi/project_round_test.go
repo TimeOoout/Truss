@@ -1,0 +1,46 @@
+package httpapi
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestProjectRoundRequiresProjectToken(t *testing.T) {
+	deps := CapabilityDeps{
+		Token: "admin",
+		ProjectTokenDir: func(tok string) (string, bool) {
+			if tok == "ptok" {
+				return "/p/truss.project", true
+			}
+			return "", false
+		},
+		AuthorizeProjectRun: func(token, dir string) bool { return token == "ptok" && dir == "/p" },
+	}
+	called := false
+	h := handleProjectRound(func(ctx context.Context, action string, payload map[string]any) (any, error) {
+		called = true
+		if action != "start" {
+			t.Fatalf("action=%q", action)
+		}
+		return map[string]any{"ok": true}, nil
+	}, deps)
+	req := httptest.NewRequest(http.MethodPost, "/v1/project/round/start", strings.NewReader(`{"dir":"/p"}`))
+	req.SetPathValue("action", "start")
+	req.Header.Set("X-Truss-Token", "admin")
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+	if rr.Code != http.StatusForbidden || called {
+		t.Fatalf("admin must be forbidden: %d called=%v", rr.Code, called)
+	}
+	req = httptest.NewRequest(http.MethodPost, "/v1/project/round/start", strings.NewReader(`{"dir":"/p"}`))
+	req.SetPathValue("action", "start")
+	req.Header.Set("X-Truss-Token", "ptok")
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK || !called {
+		t.Fatalf("project token should pass: %d %s called=%v", rr.Code, rr.Body.String(), called)
+	}
+}

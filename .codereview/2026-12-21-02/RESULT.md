@@ -169,3 +169,8 @@
 - workflow old path/builtin fork 不再从 workspaceShared 生成 wsRoot；forkForProject 不复制 workspace 字段。
 - 测试 setup 从 st.workspaceShared 改为 st.dataDir=root；并发 runs 断言改用 st.findRunRoot。
 - 验证：go test ./... 449 pass（367 顶层 + 82 子测试）；go vet 通过；构建 13,225,984 B（v2.5.7-alpha）。
+
+## 后续架构进度（第十八轮：Host round API 鉴权回归）
+
+- 新增 TestProjectRoundRequiresProjectToken：admin token 访问 /v1/project/round/* 必须 403，project token + AuthorizeProjectRun 才 200 并调用 host action。
+- 全量 go test ./... 450 pass（368 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,225,984 B（v2.5.7-alpha）。

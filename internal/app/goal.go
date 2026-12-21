@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -62,23 +63,24 @@ type GoalStage struct {
 }
 
 type GoalState struct {
-	SchemaVersion string      `json:"schemaVersion"`
-	ID            string      `json:"id"`
-	Goal          string      `json:"goal"`
-	Inputs        []string    `json:"inputs,omitempty"`
-	Outputs       []string    `json:"outputs,omitempty"`
-	Acceptance    []string    `json:"acceptance,omitempty"`
-	Constraints   []string    `json:"constraints,omitempty"`
-	Budget        GoalBudget  `json:"budget"`
-	Stages        []GoalStage `json:"stages"`
-	Status        string      `json:"status"`
-	CurrentStage  int         `json:"currentStage"`
-	TotalRounds   int         `json:"totalRounds"`
-	NoProgress    int         `json:"noProgress"`
-	CreatedAt     time.Time   `json:"createdAt"`
-	UpdatedAt     time.Time   `json:"updatedAt"`
-	DeadlineAt    time.Time   `json:"deadlineAt"`
-	FinishReason  string      `json:"finishReason,omitempty"`
+	SchemaVersion  string      `json:"schemaVersion"`
+	ID             string      `json:"id"`
+	Goal           string      `json:"goal"`
+	Inputs         []string    `json:"inputs,omitempty"`
+	Outputs        []string    `json:"outputs,omitempty"`
+	Acceptance     []string    `json:"acceptance,omitempty"`
+	Constraints    []string    `json:"constraints,omitempty"`
+	Budget         GoalBudget  `json:"budget"`
+	Stages         []GoalStage `json:"stages"`
+	Status         string      `json:"status"`
+	CurrentStage   int         `json:"currentStage"`
+	TotalRounds    int         `json:"totalRounds"`
+	NoProgress     int         `json:"noProgress"`
+	ProgressDigest string      `json:"progressDigest,omitempty"`
+	CreatedAt      time.Time   `json:"createdAt"`
+	UpdatedAt      time.Time   `json:"updatedAt"`
+	DeadlineAt     time.Time   `json:"deadlineAt"`
+	FinishReason   string      `json:"finishReason,omitempty"`
 }
 
 func newGoalID() string {
@@ -159,6 +161,39 @@ func atomicWriteJSON(path string, v any) error {
 func goalSHA(raw []byte) string {
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:])
+}
+
+func goalProjectDigest(root string) string {
+	h := sha256.New()
+	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		name := d.Name()
+		if d.IsDir() {
+			if path != root && (name == ".truss" || name == ".git" || name == "runs" || name == "shared") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !d.Type().IsRegular() {
+			return nil
+		}
+		rel, rerr := filepath.Rel(root, path)
+		if rerr != nil {
+			return nil
+		}
+		raw, rerr := os.ReadFile(path)
+		if rerr != nil {
+			return nil
+		}
+		h.Write([]byte(filepath.ToSlash(rel)))
+		h.Write([]byte{0})
+		h.Write(raw)
+		h.Write([]byte{0})
+		return nil
+	})
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 func validateGoalStage(projectDir string, in GoalStageSpec) (GoalStage, error) {
@@ -297,6 +332,7 @@ func (s *stack) goalStart(pc *projectContext, payload map[string]any) (any, erro
 		g.Stages[0].Attempts = 1
 		g.TotalRounds = 1
 	}
+	g.ProgressDigest = goalProjectDigest(pc.Root)
 	if err := atomicWriteJSON(s.goalPath(pc, g.ID), g); err != nil {
 		return nil, err
 	}
@@ -399,6 +435,7 @@ func (s *stack) projectGoalCheck(ctx context.Context, pc *projectContext) (any, 
 	stage := active.Stages[active.CurrentStage]
 	workflowID := stage.WorkflowID
 	goalID := active.ID
+	beforeDigest := active.ProgressDigest
 	pc.ActMu.Unlock()
 	if workflowID == "" || workflowID == "inline" {
 		return nil, fmt.Errorf("当前 stage 使用内嵌 workflow；goal check 的 inline 执行尚未实现，请使用引用式 workflow")
@@ -422,6 +459,7 @@ func (s *stack) projectGoalCheck(ctx context.Context, pc *projectContext) (any, 
 		return nil, fmt.Errorf("goal check 完成后 stage 已变化")
 	}
 	st.RunIDs = append(st.RunIDs, runID)
+	afterDigest := goalProjectDigest(pc.Root)
 	if recErr != nil {
 		errText := "run 未产生记录"
 		if runErr != nil {
@@ -429,12 +467,18 @@ func (s *stack) projectGoalCheck(ctx context.Context, pc *projectContext) (any, 
 		}
 		st.Attempts++
 		st.LastError = errText
-		active.NoProgress++
+		if beforeDigest != "" && afterDigest == beforeDigest {
+			active.NoProgress++
+		} else {
+			active.NoProgress = 0
+		}
+		active.ProgressDigest = afterDigest
 	} else if rec.Status == "succeeded" {
 		st.Status = "succeeded"
 		st.LastError = ""
 		st.Evidence = append(st.Evidence, runID)
 		active.NoProgress = 0
+		active.ProgressDigest = afterDigest
 		// finish the stage round, then advance or complete.
 		_, ferr := round.FinishWithHandoff(pc.Root, st.RoundID, "ok", "goal stage "+st.ID+" accepted by run "+runID, st.RoundFencing, round.Handoff{Artifacts: append([]string(nil), st.Evidence...)})
 		if ferr != nil {
@@ -478,7 +522,12 @@ func (s *stack) projectGoalCheck(ctx context.Context, pc *projectContext) (any, 
 		if st.LastError == "" {
 			st.LastError = "run status=" + rec.Status
 		}
-		active.NoProgress++
+		if beforeDigest != "" && afterDigest == beforeDigest {
+			active.NoProgress++
+		} else {
+			active.NoProgress = 0
+		}
+		active.ProgressDigest = afterDigest
 	}
 	if st.Attempts > active.Budget.MaxRetriesPerRound+1 || active.NoProgress >= 2 {
 		active.Status = "blocked"

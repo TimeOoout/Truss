@@ -225,3 +225,11 @@ goal 表单
 - 新增 TestHookStopCallsGoalCheckAndAllowsDone（fake host /v1/project/goal/check 返回 done → allow）；更新基础 gate 测试断言。
 - 验证：go test ./... 462 pass（380 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,302,784 B（v2.5.7-alpha）。
 - 仍待：真实 digest 无进展（当前 noProgress 仅失败累计）、模板 dev/cr/test、嵌套 depth 校验、inline check、端到端真实案例。
+
+## 实施进度补充（0084 slice 3：真实项目 digest 无进展检测）
+
+- GoalState 新增 progressDigest（排除 .truss/.git/runs/shared 的项目树 sha256）；goal start 记录初始 digest。
+- goal check 失败（run 失败或无记录）时：比较操作前后 digest；无变化才 NoProgress++，有变化重置 0 并更新 digest；成功重置 0 并更新 digest。
+- 新增 TestGoalProjectDigestChangesAndExcludesTruss。
+- 验证：go test ./... 463 pass（381 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,306,368 B（v2.5.7-alpha）。
+- 仍待：模板 dev/cr/test、嵌套 depth<=1、inline check、完整端到端、hook 自动拉起 goal plan 等。

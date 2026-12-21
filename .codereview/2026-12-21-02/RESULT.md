@@ -192,3 +192,10 @@
 - 最终独立验收、版本发布/收口未进行。
 
 当前验证基线：go test ./... 450 pass（368 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,225,984 B（v2.5.7-alpha）；cr_ledger.py check OK（14 轮 / 305 findings / 251 fixed）。
+
+## 后续架构进度（第二十轮：twc context 也走 Host）
+
+- CLI `truss twc context` 与 `truss twc round context` 均改为 hostHTTP 调用 `/v1/project/round/context`（新增 -addr/-data）；不再本地直读 `.truss/rounds.json`。
+- 至此所有 round 命令（start/finish/renew/context）都经 Host round API + ActMu；本地 twc/round 仅作为 Host 镜像/兼容实现。
+- 验证：go test ./... 450 pass（368 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,225,472 B（v2.5.7-alpha）。
+- 剩余仍为：round 状态唯一权威迁移（当前 local + mirror）、完整 ActiveRun/ActiveRound 状态机与崩溃恢复矩阵、最终独立验收。

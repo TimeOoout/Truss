@@ -10,8 +10,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-
-	"github.com/TimeOoout/truss/twc/round"
 )
 
 func hostRoundCall(addr, dataDir, projectDir, action string, payload map[string]any) int {
@@ -45,17 +43,12 @@ func runTWCRound(args []string) int {
 		node := fs.String("node", "", "workflow 节点 id")
 		workflow := fs.String("workflow", "", "workflow id（省略时仅在唯一 workflow 时自动选择；多个必须指定）")
 		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
+		addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+		dataDir := fs.String("data", defaultDataDir(), "数据目录")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
 		}
-		ctx, err := round.ContextPackWithWorkflow(dir, *workflow, *node)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "truss twc context:", err)
-			return 1
-		}
-		raw, _ := json.MarshalIndent(ctx, "", "  ")
-		fmt.Println(string(raw))
-		return 0
+		return hostRoundCall(*addr, *dataDir, dir, "context", map[string]any{"dir": dir, "workflow": *workflow, "node": *node})
 	case "start":
 		fs := flag.NewFlagSet("truss twc round start", flag.ContinueOnError)
 		fs.SetOutput(os.Stderr)
@@ -113,15 +106,10 @@ func runTWCContext(args []string) int {
 	node := fs.String("node", "", "workflow 节点 id")
 	workflow := fs.String("workflow", "", "workflow id（省略时仅在唯一 workflow 时自动选择；多个必须指定）")
 	dir := fs.String("dir", ".", "项目目录（含 truss.project/）")
+	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	dataDir := fs.String("data", defaultDataDir(), "数据目录")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	ctx, err := round.ContextPackWithWorkflow(*dir, *workflow, *node)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "truss twc context:", err)
-		return 1
-	}
-	raw, _ := json.MarshalIndent(ctx, "", "  ")
-	fmt.Println(string(raw))
-	return 0
+	return hostRoundCall(*addr, *dataDir, *dir, "context", map[string]any{"dir": *dir, "workflow": *workflow, "node": *node})
 }

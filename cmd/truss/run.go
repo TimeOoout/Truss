@@ -39,11 +39,11 @@ func runWorkflowCLI(args []string) int {
 		fmt.Fprintln(os.Stderr, "用法: truss run [-addr 地址] [-data 目录] [-workflow id] [项目目录]\n      truss run list [-addr 地址] [-data 目录] [-json]\n      truss run get <run-id> [-addr 地址] [-data 目录] [-json]")
 		return 2
 	}
-	if *project != "" {
-		dir = *project
-	}
 	if fs.NArg() == 1 {
 		dir = fs.Arg(0)
+	}
+	if *project != "" {
+		dir = *project
 	}
 	abs, err := filepath.Abs(dir)
 	if err != nil {

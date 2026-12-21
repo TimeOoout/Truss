@@ -201,7 +201,6 @@ func splitREPLLine(line string) []string {
 	var out []string
 	var b strings.Builder
 	quote := rune(0)
-	escaped := false
 	inToken := false
 	flush := func() {
 		if inToken {
@@ -210,29 +209,7 @@ func splitREPLLine(line string) []string {
 			inToken = false
 		}
 	}
-	runes := []rune(line)
-	for i := 0; i < len(runes); i++ {
-		r := runes[i]
-		if escaped {
-			b.WriteRune(r)
-			escaped = false
-			inToken = true
-			continue
-		}
-		if r == '\\' && quote != '\'' {
-			// 仅转义空白、引号、反斜杠；保留 Windows 路径中的普通反斜杠（CR-268）。
-			if i+1 < len(runes) {
-				next := runes[i+1]
-				if next == ' ' || next == '\t' || next == '"' || next == '\'' || next == '\\' {
-					escaped = true
-					inToken = true
-					continue
-				}
-			}
-			b.WriteRune(r)
-			inToken = true
-			continue
-		}
+	for _, r := range line {
 		if quote != 0 {
 			if r == quote {
 				quote = 0
@@ -251,11 +228,9 @@ func splitREPLLine(line string) []string {
 			flush()
 			continue
 		}
+		// 反斜杠在引号外按字面保存（保护 Windows 路径/UNC/尾反斜杠）；空格请用引号包住（CR-281）。
 		b.WriteRune(r)
 		inToken = true
-	}
-	if escaped {
-		b.WriteRune('\\')
 	}
 	flush()
 	return out

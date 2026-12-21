@@ -35,6 +35,7 @@ type projectContext struct {
 	Runtime            *stack // M35：项目级 runtime stack（自己 scheduler/host/tokens/runMu）
 	RunMu              sync.Mutex
 	RuntimeStale       bool
+	RuntimeGen         uint64
 }
 
 func canonicalProjectDir(pjDir string) string {
@@ -132,13 +133,25 @@ func (s *stack) refreshProjectSpecIfChanged(pc *projectContext, spec *project.Pr
 		return
 	}
 	pc.Spec = spec
-	enabled, approver := false, "human"
-	if spec.Approvals != nil {
-		enabled = spec.Approvals.Enabled
-		if spec.Approvals.Approver != "" {
-			approver = spec.Approvals.Approver
-		}
+	pc.RuntimeGen++
+	if pc.Runtime != nil {
+		pc.RuntimeStale = true
 	}
+}
+
+func specApprovalConfig(spec *project.ProjectSpec) (bool, string) {
+	if spec != nil && spec.Approvals != nil {
+		approver := spec.Approvals.Approver
+		if approver == "" {
+			approver = "human"
+		}
+		return spec.Approvals.Enabled, approver
+	}
+	return false, "human"
+}
+
+func (s *stack) newProjectApprovalManager(pc *projectContext, spec *project.ProjectSpec) *capability.ApprovalManager {
+	enabled, approver := specApprovalConfig(spec)
 	audit := func(event string, fields map[string]any) {
 		if s.logf == nil {
 			return
@@ -150,10 +163,12 @@ func (s *stack) refreshProjectSpecIfChanged(pc *projectContext, spec *project.Pr
 		fields["projectRoot"] = pc.Root
 		s.logf(event, fields)
 	}
-	pc.Approvals = capability.NewApprovalManager(enabled, approver, 10*time.Minute, capability.WithApprovalAudit(audit))
-	if pc.Runtime != nil {
-		pc.RuntimeStale = true
-	}
+	return capability.NewApprovalManager(enabled, approver, 10*time.Minute, capability.WithApprovalAudit(audit))
+}
+
+func approvalManagerMatches(spec *project.ProjectSpec, m *capability.ApprovalManager) bool {
+	enabled, approver := specApprovalConfig(spec)
+	return m != nil && m.Enabled() == enabled && m.Approver() == approver
 }
 
 func workspaceContainsProject(ws *workspace.Workspace, wsDir, projectRoot string) bool {
@@ -197,7 +212,18 @@ func (s *stack) ensureProjectApprovals(dir string) (*capability.ApprovalManager,
 	if err != nil {
 		return nil, err
 	}
-	s.refreshProjectSpecIfChanged(ctx, spec)
+	// 仅在无 active run 时替换 ApprovalManager，避免中断正在等待的审批（CR-279）。
+	if ctx.RunMu.TryLock() {
+		s.refreshProjectSpecIfChanged(ctx, spec)
+		s.projectsMu.Lock()
+		if !approvalManagerMatches(ctx.Spec, ctx.Approvals) {
+			ctx.Approvals = s.newProjectApprovalManager(ctx, ctx.Spec)
+		}
+		mgr := ctx.Approvals
+		s.projectsMu.Unlock()
+		ctx.RunMu.Unlock()
+		return mgr, nil
+	}
 	s.projectsMu.Lock()
 	mgr := ctx.Approvals
 	s.projectsMu.Unlock()

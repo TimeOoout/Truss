@@ -632,8 +632,7 @@ func importTemplateArchive(source, abs string, force bool, customAgents []byte, 
 	backups := map[string]backupFile{}
 	if targetExisted && force {
 		for rel := range files {
-			target := filepath.Join(abs, filepath.FromSlash(rel))
-			raw, rerr := os.ReadFile(target)
+			raw, rerr := safeReadExistingFile(abs, rel)
 			if rerr == nil {
 				backups[rel] = backupFile{existed: true, data: raw}
 			} else if os.IsNotExist(rerr) {
@@ -643,11 +642,10 @@ func importTemplateArchive(source, abs string, force bool, customAgents []byte, 
 	}
 	restoreTarget := func() {
 		for rel, b := range backups {
-			target := filepath.Join(abs, filepath.FromSlash(rel))
 			if b.existed {
-				_ = os.WriteFile(target, b.data, 0o644)
+				_ = safeWriteExistingTree(abs, rel, b.data, 0o644)
 			} else {
-				_ = os.Remove(target)
+				_ = safeRemoveIfSafe(abs, rel)
 			}
 		}
 	}

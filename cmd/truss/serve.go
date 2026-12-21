@@ -4,6 +4,8 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"net/http"
@@ -162,7 +164,7 @@ func waitDaemonReady(addrPath, fallback string, timeout time.Duration) (string, 
 }
 
 func stopHost(dataDir string) int {
-	_, pidPath, _ := daemonPaths(dataDir)
+	data, pidPath, _ := daemonPaths(dataDir)
 	raw, err := os.ReadFile(pidPath)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "truss stop: 没有找到 PID 文件（先 truss serve -daemon）:", err)
@@ -173,17 +175,27 @@ func stopHost(dataDir string) int {
 		fmt.Fprintln(os.Stderr, "truss stop: PID 文件非法:", pidPath)
 		return 1
 	}
-	proc, err := os.FindProcess(pid)
+	addrRaw, err := os.ReadFile(filepath.Join(data, "truss.addr"))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "truss stop:", err)
+		fmt.Fprintln(os.Stderr, "truss stop: 缺少 truss.addr，无法确认 daemon 身份:", err)
 		return 1
 	}
-	if !processImageMatches(pid) {
-		fmt.Fprintf(os.Stderr, "truss stop: PID %d 不是当前 truss 可执行映像（PID 可能已复用或陈旧），拒绝停止\n", pid)
+	addr := strings.TrimSpace(string(addrRaw))
+	if addr == "" {
+		fmt.Fprintln(os.Stderr, "truss stop: truss.addr 为空")
 		return 1
 	}
-	if err := proc.Kill(); err != nil {
-		fmt.Fprintln(os.Stderr, "truss stop:", err)
+	body, _ := json.Marshal(map[string]int{"pid": pid})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	client := &hostHTTP{addr: addr, dataDir: data}
+	code, raw, err := client.request(ctx, http.MethodPost, "/v1/admin/stop", body, "application/json")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "truss stop: 无法连接当前 dataDir 的宿主:", err)
+		return 1
+	}
+	if code < 200 || code >= 300 {
+		fmt.Fprintln(os.Stderr, "truss stop: 宿主拒绝停止:", strings.TrimSpace(string(raw)))
 		return 1
 	}
 	_ = os.Remove(pidPath)

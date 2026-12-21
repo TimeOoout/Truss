@@ -16,10 +16,10 @@
     "version": "v2.5.6-beta.1",
     "versionName": "Where_the_expedition_starts",
     "stage": "beta.1",
-    "stageNote": "第十三轮 CR 修复验收未通过（第一次，v2.5.6-beta.1）：19 通过 / 6 部分或未通过 / 8 未修；新增 CR-263～CR-277，待返工与二次验收；M32 GUI 后移 v2+",
+    "stageNote": "第十三轮 CR 第二次修复验收未通过（v2.5.6-beta.1）：发现新 P1 CR-278 与多条 P2 回归/残余（CR-279～CR-287）；待返工与第三次验收；M32 GUI 后移 v2+",
     "checked": "2026-12-21",
-    "acceptanceBaseline": "`go test ./...` 434 个 pass（352 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,134,848 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
-    "readmeStatus": "当前为 **v2.5.6-beta.1**：第十三轮 CR 第一次修复验收未通过（19 通过 / 6 部分或未通过 / 8 未修；新增 CR-263～CR-277），待返工与二次验收；M32 GUI 后移 v2+；M12/M13/M15 推迟到 v2+。"
+    "acceptanceBaseline": "`go test ./...` 434 个 pass（352 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,144,064 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
+    "readmeStatus": "当前为 **v2.5.6-beta.1**：第十三轮 CR 第二次修复验收未通过，新增 CR-278～CR-292（1 P1/9 P2/5 P3），待返工与第三次验收；M32 GUI 后移 v2+；M12/M13/M15 推迟到 v2+。"
   },
   "rounds": [
     {
@@ -148,7 +148,7 @@
       "topic": "第十三轮：v2.5.6-beta.1 M31–M35 功能面与多项目/并发 runtime 独立评审",
       "baseline": "`0a626c7`（评审开始时工作区干净）",
       "entry": "2026-12-21-01/README.md",
-      "status": "**验收未通过（第一次）**：19 通过 / 6 部分或未通过 / 8 未修；新增 CR-263～CR-277；阻塞见 [01-acceptance-1.md](2026-12-21-01/01-acceptance-1.md)；验收后修复进行中（待第二次验收）",
+      "status": "**验收未通过（第二次）**：新增 CR-278～CR-292（1 P1/9 P2/5 P3）；原 48 条大多通过但仍有 P2 回归/残余，见 [02-acceptance-2.md](2026-12-21-01/02-acceptance-2.md)；第二次验收后修复进行中（待第三次验收）",
       "legacy": false,
       "closed": false
     }
@@ -3754,6 +3754,211 @@
       "status": "fixed",
       "fixed": true,
       "statusText": "已修（新增回归测试）"
+    },
+    {
+      "id": "CR-278",
+      "round": "2026-12-21-01",
+      "verification": "projectRuntime 以 RuntimeGen generation 重试构建：build 前记录 gen，完成后若刷新/失效已递增则丢弃并重试；Approvals 从锁内 snapshot 读取。 本地 go test/vet 与 daemon smoke 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/02-acceptance-2.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "runtime 构建期间并发 reload/spec 刷新被覆盖：旧权限/旧 token 作为 fresh runtime 生效；pc.Approvals 仍有锁外读",
+      "severity": "P1",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
+    },
+    {
+      "id": "CR-279",
+      "round": "2026-12-21-01",
+      "verification": "ensureProjectApprovals 仅在 RunMu.TryLock 成功（无 active run）时刷新 ApprovalManager；active run 保留旧 manager；run 重建时按配置同步。 本地 go test/vet 与 daemon smoke 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/02-acceptance-2.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "仅改 project.json 任意字段也会在 active run 中替换 ApprovalManager，pending 审批被孤立/丢失",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
+    },
+    {
+      "id": "CR-280",
+      "round": "2026-12-21-01",
+      "verification": "runWorkflowCLI 恢复 -project 优先；REPL \".\" 视为会话项目（注入 -project A），显式其他目录仍覆盖。 本地 go test/vet 与 daemon smoke 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/02-acceptance-2.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "REPL project use A; run . 仍跑 cwd；直接 -project 不再优先于位置参数（help 仍说优先）",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
+    },
+    {
+      "id": "CR-281",
+      "round": "2026-12-21-01",
+      "verification": "REPL 分词器去掉反斜杠转义，反斜杠全部字面保留；引号处理空格；UNC/尾反斜杠不再损坏。 本地 go test/vet 与 daemon smoke 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/02-acceptance-2.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "REPL 分词仍损坏 UNC 路径与尾反斜杠",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
+    },
+    {
+      "id": "CR-282",
+      "round": "2026-12-21-01",
+      "verification": "registerInWorkspace 对已存在且 id/path 都匹配的自条目返回现有 workspace config，支持外层 workspace child --force。 本地 go test/vet 与 daemon smoke 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/02-acceptance-2.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "--force 对已登记在外层 workspace 的 child 项目仍报重复 id/path",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
+    },
+    {
+      "id": "CR-283",
+      "round": "2026-12-21-01",
+      "verification": "workflow add 删除预先 os.MkdirAll，统一由 safeWriteExistingTree 逐组件创建并校验 symlink。 本地 go test/vet 与 daemon smoke 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/02-acceptance-2.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "workflow add 在安全检查前 MkdirAll 经 junction 在目标外创建目录",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
+    },
+    {
+      "id": "CR-284",
+      "round": "2026-12-21-01",
+      "verification": "template import backup/restore 走 safeReadExistingFile / safeWriteExistingTree / safeRemoveIfSafe，拒绝穿过 symlink/junction 回滚。 本地 go test/vet 与 daemon smoke 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/02-acceptance-2.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "template import --force 失败回滚仍穿过 symlink/junction 写目标外文件",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
+    },
+    {
+      "id": "CR-285",
+      "round": "2026-12-21-01",
+      "verification": "listenWithFallback 返回 dialListenerAddr（real bound port；unspecified 归一到 127.0.0.1）；OnReady 回传实际端口，port0 可 daemon ready。 本地 go test/vet 与 daemon smoke 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/02-acceptance-2.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "listenWithFallback 在 port 0/wildcard 下发布请求串而非真实监听地址，daemon readiness 假失败并杀子进程",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
+    },
+    {
+      "id": "CR-286",
+      "round": "2026-12-21-01",
+      "verification": "stopAll 与 stopPlugin 先 invalidateProjectRuntimes（递增 RuntimeGen/stale）再停 scheduler；generation 构建重试防旧 host。 本地 go test/vet 与 daemon smoke 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/02-acceptance-2.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "stopAll 在 Stop 后才标 stale，stopPlugin 不 invalidate；失败卸载/reload 旧 token 仍有效",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
+    },
+    {
+      "id": "CR-287",
+      "round": "2026-12-21-01",
+      "verification": "stop 改为带 admin token + PID 的 POST /v1/admin/stop，由宿主校验自己 PID 后取消内部 context 优雅退出；不再 Kill 任意 PID，复用进程不能误杀。 本地 go test/vet 与 daemon smoke 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/02-acceptance-2.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "PID 校验只比可执行映像路径：同 exe 的无关 Truss 实例会通过；check 与 Kill 间仍 TOCTOU",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
+    },
+    {
+      "id": "CR-288",
+      "round": "2026-12-21-01",
+      "verification": "未修；srcproj→copyproj 后 project.json.description、workspace.json name/description/projects[0].id 仍为 srcproj。",
+      "evidence": [
+        "2026-12-21-01/02-acceptance-2.md"
+      ],
+      "title": "模板导出收窄替换后，workspace 与 description 中的派生名称仍保留源项目名",
+      "severity": "P3",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-289",
+      "round": "2026-12-21-01",
+      "verification": "未修；restoreTarget 只处理文件 map，不删除新建目录；workspace 写失败分支不恢复 old；无 force 且 target 已存在无 backups。",
+      "evidence": [
+        "2026-12-21-01/02-acceptance-2.md"
+      ],
+      "title": "模板失败回滚仍遗留新目录；workspace.json 写入失败不恢复旧 workspace；无 --force 的既有空目标失败留文件",
+      "severity": "P3",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-290",
+      "round": "2026-12-21-01",
+      "verification": "未修；docs/mcp.md:27-28、approval.go:124-149、write_tools 206-235 与当前行为不完全一致。",
+      "evidence": [
+        "2026-12-21-01/02-acceptance-2.md"
+      ],
+      "title": "审批文档/CLI 说明仍有残余不一致（approval_list project 缺失、CLI -by 语义、MCP 仍接受并转发 by）",
+      "severity": "P3",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-291",
+      "round": "2026-12-21-01",
+      "verification": "未修；router.go:276-288 仅放行 approvals/runs；新测试断言 /v1/logs 403；runHistory 仍只读 admin.token，devnote 0081 写 run 查询/日志。",
+      "evidence": [
+        "2026-12-21-01/02-acceptance-2.md"
+      ],
+      "title": "CR-240 剩余：/v1/logs 仍对项目 token 403，truss run list/get 仍固定 admin token",
+      "severity": "P3",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-292",
+      "round": "2026-12-21-01",
+      "verification": "未修；8 个新测试未覆盖 CR-234 HTTP actor、spec refresh、stale/lifecycle、PID/addr、rollback、junction、build×reload、close 错误、claim 清理等。",
+      "evidence": [
+        "2026-12-21-01/02-acceptance-2.md"
+      ],
+      "title": "CR-277 新增测试仍只覆盖部分路径，关键回归无测试",
+      "severity": "P3",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
     }
   ]
 }

@@ -64,6 +64,8 @@ type routerDeps struct {
 
 	// planTWC 是 TWC planner 的 HTTP 入口动作（provider 显式传入）；nil → 503。
 	planTWC func(context.Context, string, planner.Request, bool, string) (any, error)
+	// stop 是 host admin 校验 pid 后请求优雅停止宿主的回调（CR-287）。
+	stop func(pid int) error
 }
 
 // WithRunLister 注入运行历史列表来源。
@@ -84,6 +86,10 @@ func WithRunAnswerer(fn func(string, string, string) error) Option {
 // WithTWCPlanner 注入 TWC planner HTTP 入口的动作。
 func WithTWCPlanner(fn func(context.Context, string, planner.Request, bool, string) (any, error)) Option {
 	return func(d *routerDeps) { d.planTWC = fn }
+}
+
+func WithStopper(fn func(pid int) error) Option {
+	return func(d *routerDeps) { d.stop = fn }
 }
 
 // WithProjectRunner 注入项目工作流执行动作。
@@ -267,6 +273,7 @@ func NewRouter(version string, opts ...Option) http.Handler {
 
 	// 带预算的修复：在校验的基础上生成修复计划并返回修好的清单。
 	mux.HandleFunc("POST /v1/repair", requireAdmin(handleRepair, deps.capability))
+	mux.HandleFunc("POST /v1/admin/stop", handleAdminStop(deps.stop, deps.capability.Token, deps.capability.Insecure))
 
 	// panic 统一只由最外层 withLogging 处理（它既回 500 又写 crash 现场）；这里不再包 recover（CR-073）。
 	// 只读 GET /v1/*（插件列表/状态/清单、日志、runs）统一要求管理员令牌（CR-182）。

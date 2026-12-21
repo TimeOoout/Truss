@@ -6,9 +6,9 @@
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
 - 当前版本：**v2.5.6-beta.1**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**beta.1**（第十三轮 CR 修复验收未通过（第一次，v2.5.6-beta.1）：19 通过 / 6 部分或未通过 / 8 未修；新增 CR-263～CR-277，待返工与二次验收；M32 GUI 后移 v2+）
+- 发布阶段：**beta.1**（第十三轮 CR 第二次修复验收未通过（v2.5.6-beta.1）：发现新 P1 CR-278 与多条 P2 回归/残余（CR-279～CR-287）；待返工与第三次验收；M32 GUI 后移 v2+）
 - 最后核对：2026-12-21
-- 验收基线：`go test ./...` 434 个 pass（352 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,134,848 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 434 个 pass（352 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,144,064 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---
@@ -349,6 +349,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-21 | 第十三轮 CR 第二次修复验收**不通过**：新增 CR-278～CR-292（1 P1 / 9 P2 / 5 P3）；runtime 构建丢并发失效、`project use`+`run .`、UNC 路径、workspace child `--force` 等回归；版本保持 `v2.5.6-beta.1`，见 `.codereview/2026-12-21-01/02-acceptance-2.md` |
 | 2026-12-21 | 第十三轮 CR 第一次修复验收**不通过**：19 通过 / 6 部分或未通过 / 8 未修；新增 CR-263～CR-277（1 P1 / 7 P2 / 7 P3）；修复轮引入 registry↔projects 锁环，CR-234 仍可绕过；版本保持 `v2.5.6-beta.1`，见 `.codereview/2026-12-21-01/01-acceptance-1.md` |
 | 2026-12-21 | 第十三轮 CR 独立评审归档：P0 无 / P1 5 / P2 18 / P3 10（CR-230～CR-262，均 open）；详见 `.codereview/2026-12-21-01/README.md`，待修复后复验 |
 | 2026-12-21 | 开启第十三轮 CR：`v2.5.6-beta.1`，基线 `0a626c7`（M31–M35 + 项目 runtime 缓存刷新）；评审归档 `.codereview/2026-12-21-01/README.md`，等待独立评审 findings |

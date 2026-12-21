@@ -107,3 +107,18 @@
 - `internal/app/projects_test.go`：root preserve 跨 fork run id。
 
 验证：go test ./... 434 pass（352 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,134,848 B（v2.5.6-beta.1）。
+
+## 第二次验收后修复批次（2026-12-21）
+
+- **CR-278**：projectRuntime 以 RuntimeGen generation 重试构建：build 前记录 gen，完成后若刷新/失效已递增则丢弃并重试；Approvals 从锁内 snapshot 读取。
+- **CR-279**：ensureProjectApprovals 仅在 RunMu.TryLock 成功（无 active run）时刷新 ApprovalManager；active run 保留旧 manager；run 重建时按配置同步。
+- **CR-280**：runWorkflowCLI 恢复 -project 优先；REPL "." 视为会话项目（注入 -project A），显式其他目录仍覆盖。
+- **CR-281**：REPL 分词器去掉反斜杠转义，反斜杠全部字面保留；引号处理空格；UNC/尾反斜杠不再损坏。
+- **CR-282**：registerInWorkspace 对已存在且 id/path 都匹配的自条目返回现有 workspace config，支持外层 workspace child --force。
+- **CR-283**：workflow add 删除预先 os.MkdirAll，统一由 safeWriteExistingTree 逐组件创建并校验 symlink。
+- **CR-284**：template import backup/restore 走 safeReadExistingFile / safeWriteExistingTree / safeRemoveIfSafe，拒绝穿过 symlink/junction 回滚。
+- **CR-285**：listenWithFallback 返回 dialListenerAddr（real bound port；unspecified 归一到 127.0.0.1）；OnReady 回传实际端口，port0 可 daemon ready。
+- **CR-286**：stopAll 与 stopPlugin 先 invalidateProjectRuntimes（递增 RuntimeGen/stale）再停 scheduler；generation 构建重试防旧 host。
+- **CR-287**：stop 改为带 admin token + PID 的 POST /v1/admin/stop，由宿主校验自己 PID 后取消内部 context 优雅退出；不再 Kill 任意 PID，复用进程不能误杀。
+
+验证：go test ./... 434 pass；go vet ./... 通过；daemon start/stop（port 0）smoke 通过；构建 13,144,064 B（v2.5.6-beta.1）。

@@ -67,6 +67,9 @@ type Config struct {
 // 返回 nil 表示正常退出（收到了取消信号）；返回 error 表示启动失败
 // 或运行期出现致命错误。
 func Run(ctx context.Context, cfg Config) error {
+	// 让我们可以响应 /v1/admin/stop 的优雅停止请求（CR-287）。
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	// 数据目录先解析：单实例锁按它来，端口回退与它无关。
 	// 默认落在 exe 同级的 .truss：全局插件服务可跨项目共享，不污染项目目录。
 	dataDir := cfg.DataDir
@@ -264,7 +267,14 @@ func Run(ctx context.Context, cfg Config) error {
 			httpapi.WithRunLister(func() (any, error) { return st.listRuns(), nil }),
 			httpapi.WithRunGetter(func(id string) (any, error) { return st.getRun(id) }),
 			httpapi.WithRunAnswerer(st.answerRun),
-			httpapi.WithTWCPlanner(st.planTWCHTTP)))),
+			httpapi.WithTWCPlanner(st.planTWCHTTP),
+			httpapi.WithStopper(func(pid int) error {
+				if pid != os.Getpid() {
+					return fmt.Errorf("pid 不匹配")
+				}
+				cancel()
+				return nil
+			})))),
 
 		// 防慢速攻击（Slowloris）：客户端只发一半请求头就挂着不动，
 		// 不设超时会让连接永久占用 goroutine。
@@ -483,6 +493,8 @@ func (s *loggedStore) stopPlugin(id string) {
 	if s.st == nil {
 		return
 	}
+	// CR-286：卸载/升级失败时旧 runtime/token 也不能继续被视为 fresh。
+	s.st.invalidateProjectRuntimes()
 	var schedulers []*scheduler.Scheduler
 	if sched := s.st.schedNow(); sched != nil {
 		schedulers = append(schedulers, sched)

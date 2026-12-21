@@ -73,7 +73,7 @@ func lockDataDir(dir string) (func(), error) {
 func listenWithFallback(addr string) (net.Listener, string, error) {
 	ln, err := net.Listen("tcp", addr)
 	if err == nil {
-		return ln, addr, nil
+		return ln, dialListenerAddr(ln), nil
 	}
 
 	host, portStr, splitErr := net.SplitHostPort(addr)
@@ -88,8 +88,18 @@ func listenWithFallback(addr string) (net.Listener, string, error) {
 	for i := 1; i <= 2; i++ {
 		cand := net.JoinHostPort(host, strconv.Itoa(port+i))
 		if l, e := net.Listen("tcp", cand); e == nil {
-			return l, cand, nil
+			return l, dialListenerAddr(l), nil
 		}
 	}
 	return nil, "", fmt.Errorf("listen %s: %w（已尝试顺延 2 个端口）", addr, err)
+}
+
+func dialListenerAddr(ln net.Listener) string {
+	if a, ok := ln.Addr().(*net.TCPAddr); ok {
+		if a.IP.IsUnspecified() {
+			return net.JoinHostPort("127.0.0.1", strconv.Itoa(a.Port))
+		}
+		return a.String()
+	}
+	return ln.Addr().String()
 }

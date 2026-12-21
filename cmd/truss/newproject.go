@@ -178,6 +178,66 @@ func safeWriteExistingTree(root, rel string, raw []byte, mode os.FileMode) error
 	return safeWriteNewFile(root, clean, raw, mode)
 }
 
+// safeReadExistingFile 逐组件 Lstat 后读取普通文件；遇到 symlink/junction 返回错误（CR-284）。
+func safeReadExistingFile(root, rel string) ([]byte, error) {
+	clean := filepath.Clean(filepath.FromSlash(rel))
+	if clean == "." || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+		return nil, fmt.Errorf("非法输出路径 %q", rel)
+	}
+	parts := strings.Split(clean, string(filepath.Separator))
+	cur := root
+	for i, part := range parts {
+		cur = filepath.Join(cur, part)
+		fi, err := os.Lstat(cur)
+		if err != nil {
+			return nil, err
+		}
+		if fi.Mode()&os.ModeSymlink != 0 {
+			return nil, fmt.Errorf("目标路径包含符号链接/junction: %s", cur)
+		}
+		last := i == len(parts)-1
+		if last {
+			if !fi.Mode().IsRegular() {
+				return nil, fmt.Errorf("目标不是普通文件: %s", cur)
+			}
+			return os.ReadFile(cur)
+		}
+		if !fi.IsDir() {
+			return nil, fmt.Errorf("目标路径不是目录: %s", cur)
+		}
+	}
+	return nil, os.ErrNotExist
+}
+
+func safeRemoveIfSafe(root, rel string) error {
+	clean := filepath.Clean(filepath.FromSlash(rel))
+	if clean == "." || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+		return fmt.Errorf("非法输出路径 %q", rel)
+	}
+	parts := strings.Split(clean, string(filepath.Separator))
+	cur := root
+	for i, part := range parts {
+		cur = filepath.Join(cur, part)
+		fi, err := os.Lstat(cur)
+		if os.IsNotExist(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if fi.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("目标路径包含符号链接/junction: %s", cur)
+		}
+		if i == len(parts)-1 {
+			return os.Remove(cur)
+		}
+		if !fi.IsDir() {
+			return fmt.Errorf("目标路径不是目录: %s", cur)
+		}
+	}
+	return nil
+}
+
 type existingWorkspace struct {
 	cfgDir string
 	root   string
@@ -222,10 +282,14 @@ func registerInWorkspace(ws *existingWorkspace, abs, id string) ([]byte, error) 
 		path = abs // 外链项目使用绝对路径（与 workspace 既有模型一致）
 	}
 	for _, p := range spec.Projects {
-		if p.ID == id {
-			return nil, fmt.Errorf("workspace 中已存在项目 id %q", id)
-		}
-		if p.Path == path {
+		if p.ID == id || p.Path == path {
+			if p.ID == id && p.Path == path {
+				// CR-282：--force 刷新已登记的 child 项目时复用自身条目。
+				return raw, nil
+			}
+			if p.ID == id {
+				return nil, fmt.Errorf("workspace 中已存在项目 id %q", id)
+			}
 			return nil, fmt.Errorf("workspace 已引用路径 %q", path)
 		}
 	}
@@ -652,10 +716,6 @@ func runWorkflowCommand(args []string) int {
 		}
 		if existed && !*force {
 			fmt.Fprintf(os.Stderr, "truss workflow add: %s 已存在（用 -force 覆盖）\n", path)
-			return 1
-		}
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			fmt.Fprintln(os.Stderr, "truss workflow add:", err)
 			return 1
 		}
 		if err := safeWriteExistingTree(filepath.Dir(pjDir), filepath.Join("truss.project", "workflows", id+".json"), raw, 0o644); err != nil {

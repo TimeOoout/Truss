@@ -557,6 +557,8 @@ func (s *stack) open(ctx context.Context, recordID string) error {
 
 // stopAll 停掉当前所有实例：升级会删旧产物目录，进程占着文件就删不掉。
 func (s *stack) stopAll(ctx context.Context) {
+	// CR-286：先把项目 runtime 全部失效并递增 generation，再停 scheduler，避免窗口内新 run 拿到已停实例。
+	s.invalidateProjectRuntimes()
 	schedulers := []*scheduler.Scheduler{}
 	if sched := s.schedNow(); sched != nil {
 		schedulers = append(schedulers, sched)
@@ -569,14 +571,6 @@ func (s *stack) stopAll(ctx context.Context) {
 	for _, sched := range schedulers {
 		_ = sched.Stop(context.WithoutCancel(ctx))
 	}
-	// CR-266：停掉全部 scheduler 后缓存 runtime 不可再视为 fresh（即使升级后续步骤失败，下一次 run 会重建）。
-	s.projectsMu.Lock()
-	for _, pc := range s.projects {
-		if pc.Runtime != nil {
-			pc.RuntimeStale = true
-		}
-	}
-	s.projectsMu.Unlock()
 }
 
 func (s *stack) stop(ctx context.Context) {

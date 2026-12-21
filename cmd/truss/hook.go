@@ -121,9 +121,9 @@ func activeRoundIn(pjDir string) *activeRound {
 			}
 		}
 	}
-	raw, err := os.ReadFile(filepath.Join(filepath.Dir(pjDir), ".truss", "rounds.json"))
+	raw, err := os.ReadFile(filepath.Join(dataDir, "projects", id, "rounds.json"))
 	if err != nil {
-		raw, err = os.ReadFile(filepath.Join(dataDir, "projects", id, "rounds.json"))
+		raw, err = os.ReadFile(filepath.Join(filepath.Dir(pjDir), ".truss", "rounds.json"))
 	}
 	if err != nil {
 		return nil

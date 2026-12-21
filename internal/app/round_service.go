@@ -120,8 +120,7 @@ func (s *stack) projectRoundAction(ctx context.Context, action string, payload m
 	return nil, fmt.Errorf("未知 round action %q", action)
 }
 
-// roundStateMirror 把 Host 权威状态镜像到 dataDir/projects/<id>/rounds.json；
-// 现阶段 .truss/rounds.json 仍由 twc/round 写入，但 Host 每次操作都会同步并可在本地缺失时恢复。
+// roundStateMirror 返回 Host 权威 round 状态路径 dataDir/projects/<id>/rounds.json。
 func (s *stack) roundStateMirror(pc *projectContext) string {
 	if pc == nil || s.dataDir == "" {
 		return ""
@@ -130,18 +129,27 @@ func (s *stack) roundStateMirror(pc *projectContext) string {
 }
 
 func (s *stack) mirrorRoundState(pc *projectContext) {
-	dst := s.roundStateMirror(pc)
-	if dst == "" {
+	auth := s.roundStateMirror(pc)
+	if auth == "" {
 		return
 	}
-	raw, err := os.ReadFile(filepath.Join(pc.Root, ".truss", "rounds.json"))
+	local := filepath.Join(pc.Root, ".truss", "rounds.json")
+	raw, err := os.ReadFile(auth)
 	if err != nil {
+		// one-time migration from legacy local state
+		raw, err = os.ReadFile(local)
+		if err != nil {
+			return
+		}
+		if os.MkdirAll(filepath.Dir(auth), 0o755) != nil {
+			return
+		}
+		_ = os.WriteFile(auth, raw, 0o644)
+	}
+	if os.MkdirAll(filepath.Dir(local), 0o755) != nil {
 		return
 	}
-	if os.MkdirAll(filepath.Dir(dst), 0o755) != nil {
-		return
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(dst), "rounds-*.tmp")
+	tmp, err := os.CreateTemp(filepath.Dir(local), "rounds-*.tmp")
 	if err != nil {
 		return
 	}
@@ -152,26 +160,26 @@ func (s *stack) mirrorRoundState(pc *projectContext) {
 		return
 	}
 	_ = tmp.Close()
-	_ = os.Rename(name, dst)
+	_ = os.Rename(name, local)
 }
 
 func (s *stack) restoreRoundMirror(pc *projectContext) {
-	dst := s.roundStateMirror(pc)
-	if dst == "" {
+	auth := s.roundStateMirror(pc)
+	if auth == "" {
 		return
 	}
 	local := filepath.Join(pc.Root, ".truss", "rounds.json")
-	if _, err := os.Stat(local); err == nil {
+	if _, err := os.Stat(auth); err == nil {
 		return
 	}
-	raw, err := os.ReadFile(dst)
+	raw, err := os.ReadFile(local)
 	if err != nil {
 		return
 	}
-	if os.MkdirAll(filepath.Dir(local), 0o755) != nil {
+	if os.MkdirAll(filepath.Dir(auth), 0o755) != nil {
 		return
 	}
-	_ = os.WriteFile(local, raw, 0o644)
+	_ = os.WriteFile(auth, raw, 0o644)
 }
 
 func (s *stack) publishActivityForRoot(root string) {

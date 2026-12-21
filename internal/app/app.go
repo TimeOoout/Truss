@@ -37,6 +37,7 @@ import (
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/registry"
 	"github.com/TimeOoout/truss/internal/scheduler"
+	"github.com/TimeOoout/truss/twc/round"
 )
 
 // Config 是进程级配置。
@@ -81,6 +82,7 @@ func Run(ctx context.Context, cfg Config) error {
 	if abs, err := filepath.Abs(dataDir); err == nil {
 		dataDir = abs
 	}
+	round.SetDataDir(dataDir)
 
 	// 单实例锁：两个进程写同一个 index.json 会互相覆盖
 	//（IDE 里跑着一个、命令行又起一个，就是这种场面）。

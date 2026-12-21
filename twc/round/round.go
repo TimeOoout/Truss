@@ -1,12 +1,14 @@
 // Package round 实现 M30：项目级 stateVersion + round start/finish 检查点（lease/fencing/context/handoff）。
 //
-// 状态文件在 <projectRoot>/.truss/rounds.json（运行时、不提交）；原子写 + baseVersion 冲突检测。
+// Host 调用 SetDataDir 后状态文件在 <dataDir>/projects/<id>/rounds.json；默认兼容 <projectRoot>/.truss/rounds.json。
+// 原子写 + baseVersion 冲突检测。
 //
 // truss: v2.2.0-alpha
 package round
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -72,7 +74,33 @@ type FinishResult struct {
 	Round Round `json:"round"`
 }
 
-func statePath(projectDir string) string { return filepath.Join(projectDir, ".truss", "rounds.json") }
+var dataDirOverride string
+
+// SetDataDir makes round state live under <dataDir>/projects/<id>/rounds.json (0082 Host authority).
+// Empty restores the legacy <project>/.truss/rounds.json path (used by compatibility tests/tools).
+func SetDataDir(dir string) { dataDirOverride = strings.TrimSpace(dir) }
+
+func roundProjectID(projectDir string) string {
+	pj := projectDir
+	if filepath.Base(filepath.Clean(pj)) != project.DirName {
+		pj = filepath.Join(pj, project.DirName)
+	}
+	if abs, err := filepath.Abs(pj); err == nil {
+		pj = abs
+	}
+	if real, err := filepath.EvalSymlinks(pj); err == nil {
+		pj = real
+	}
+	sum := sha256.Sum256([]byte(filepath.Clean(pj)))
+	return hex.EncodeToString(sum[:8])
+}
+
+func statePath(projectDir string) string {
+	if dataDirOverride != "" {
+		return filepath.Join(dataDirOverride, "projects", roundProjectID(projectDir), "rounds.json")
+	}
+	return filepath.Join(projectDir, ".truss", "rounds.json")
+}
 
 // ReadState 读取项目的 round 检查点状态（只读；未 start 过时返回零值状态）。
 func ReadState(dir string) (State, error) {

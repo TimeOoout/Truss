@@ -42,16 +42,18 @@ func TestRoundStateMirrorAndRestore(t *testing.T) {
 	}
 	st := newStack(nil, "127.0.0.1:1", nil)
 	st.dataDir = filepath.Join(root, "data")
-	st.mirrorRoundState(pc)
 	dst := st.roundStateMirror(pc)
+	// legacy local state migrates to dataDir authority.
+	st.restoreRoundMirror(pc)
 	if raw, err := os.ReadFile(dst); err != nil || string(raw) != `{"stateVersion":3}` {
-		t.Fatalf("mirror missing/wrong: %v %q", err, raw)
+		t.Fatalf("migrate missing/wrong: %v %q", err, raw)
 	}
-	if err := os.Remove(local); err != nil {
+	// authoritative dataDir state mirrors back to local compatibility path.
+	if err := os.WriteFile(dst, []byte(`{"stateVersion":4}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	st.restoreRoundMirror(pc)
-	if raw, err := os.ReadFile(local); err != nil || string(raw) != `{"stateVersion":3}` {
-		t.Fatalf("restore missing/wrong: %v %q", err, raw)
+	st.mirrorRoundState(pc)
+	if raw, err := os.ReadFile(local); err != nil || string(raw) != `{"stateVersion":4}` {
+		t.Fatalf("mirror local missing/wrong: %v %q", err, raw)
 	}
 }

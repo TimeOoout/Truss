@@ -19,8 +19,6 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
-
-	"github.com/TimeOoout/truss/twc/round"
 )
 
 func runWorkflowCLI(args []string) int {
@@ -59,8 +57,20 @@ func runWorkflowCLI(args []string) int {
 	}
 	roundID := ""
 	var fencing uint64
-	if st, rerr := round.ReadState(abs); rerr == nil && st.Round != nil && st.Round.Status == "started" {
-		roundID, fencing = st.Round.ID, st.Round.FencingToken
+	roundBody, _ := json.Marshal(map[string]string{"dir": abs})
+	if status, stRaw, rerr := (&hostHTTP{addr: *addr, dataDir: *dataDir, projectDir: abs}).request(context.Background(), http.MethodPost, "/v1/project/round/state", roundBody, "application/json"); rerr == nil && status == http.StatusOK {
+		var out struct {
+			Result struct {
+				Round *struct {
+					ID           string `json:"id"`
+					Status       string `json:"status"`
+					FencingToken uint64 `json:"fencingToken"`
+				} `json:"round"`
+			} `json:"result"`
+		}
+		if json.Unmarshal(stRaw, &out) == nil && out.Result.Round != nil && out.Result.Round.Status == "started" {
+			roundID, fencing = out.Result.Round.ID, out.Result.Round.FencingToken
+		}
 	}
 	body, _ := json.Marshal(map[string]any{"dir": abs, "workflow": *workflowID, "roundId": roundID, "fencing": fencing})
 

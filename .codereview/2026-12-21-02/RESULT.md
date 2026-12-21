@@ -199,3 +199,12 @@
 - 至此所有 round 命令（start/finish/renew/context）都经 Host round API + ActMu；本地 twc/round 仅作为 Host 镜像/兼容实现。
 - 验证：go test ./... 450 pass（368 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,225,472 B（v2.5.7-alpha）。
 - 剩余仍为：round 状态唯一权威迁移（当前 local + mirror）、完整 ActiveRun/ActiveRound 状态机与崩溃恢复矩阵、最终独立验收。
+
+## 后续架构进度（第二十一轮：round 状态 dataDir 权威）
+
+- twc/round 新增 SetDataDir(dataDir)：app.Run 启动时设置；statePath 改到 <dataDir>/projects/<id>/rounds.json（projectID 与 app 同一算法）。未设置时仍用 .truss/rounds.json 兼容测试/离线工具。
+- Host round_service 的 mirror 方向调整：dataDir rounds.json 为权威；本地 .truss/rounds.json 仅 Host 操作后的兼容镜像；dataDir 缺失且本地有 legacy state 时一次性迁移到 dataDir。
+- activity.json 优先读取 dataDir rounds.json；hook fallback 也优先 dataDir mirror再本地。
+- CLI truss run 改为通过 Host `/v1/project/round/state` 读取 active round 凭据（不再本地读 rounds.json）。
+- 测试更新 TestRoundStateMirrorAndRestore（legacy→dataDir 迁移、dataDir→local mirror）。
+- 验证：go test ./... 450 pass（368 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,228,544 B（v2.5.7-alpha）。

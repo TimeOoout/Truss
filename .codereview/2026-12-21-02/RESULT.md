@@ -215,3 +215,8 @@
 - 启动日志记录 runs.recovered 数量；内存 ActiveRun 重启自然清空。
 - 新增 TestRecoverInterruptedRuns。
 - 验证：go test ./... 451 pass（369 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,232,128 B（v2.5.7-alpha）。
+
+## 后续架构进度（第二十三轮：round dataDir path 回归）
+
+- 新增 TestSetDataDirStatePath：验证 SetDataDir 后 statePath 落在 <dataDir>/projects/<id>/rounds.json，未设置时回落 legacy .truss/rounds.json。
+- 全量 go test ./... 452 pass（370 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,232,128 B（v2.5.7-alpha）。

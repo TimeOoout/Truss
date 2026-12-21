@@ -8,7 +8,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**alpha**（M31 已完成；M32 第一版核心已落地；M33 交互 REPL + truss serve -daemon / truss stop 已完成（PATCH+1）；M12/M13/M15 推迟到 v2+）
 - 最后核对：2026-12-20
-- 验收基线：`go test ./...` 423 个 pass（341 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,012,992 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 423 个 pass（341 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,013,504 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---
@@ -347,6 +347,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-21 | 修复 M33 CI：stdin TTY 检测改用 Windows GetConsoleMode / Unix ioctl（NUL/管道不再误启 REPL）；REPL EOF 不再取消宿主 context（quit/exit 才取消）；roundselfcheck 本地通过；基线 423 pass / 13,013,504 B |
 | 2026-12-21 | M33 完成（v2.5.3-alpha）：终端宿主内置 `truss> ` REPL（复用 CLI；run/status/plugin install/quit 等）；`truss serve -daemon|-stop` 与 `truss stop`、PID/日志、Windows/Linux 脱离终端；smoke 扩展；基线 423 pass / 13,012,992 B |
 | 2026-12-21 | M32 第一版 → M33 开始；PATCH+1 `v2.5.2-alpha → v2.5.3-alpha`；新增交互 REPL 与后台宿主/停止/日志/PID 设计（0080） |
 | 2026-12-21 | Quickstart 评审修复：未知子命令报错退出 2（不再静默启动宿主）；无项目启动打印 quickstart/help 提示；`workflow add` 自动同步 ROADMAP Workflows 表且 `roadmap check` 校验二者一致；docs/quickstart 增补 `plugin install --builtin`；README 将 Release 单 exe quickstart 提为首屏路径；smoke 增 builtin fixture/docs/explain/template/workspace；explain 格式化规则行；单 exe 基线不变 420 pass / 12,988,928 B |

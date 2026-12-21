@@ -14,11 +14,6 @@ import (
 	"time"
 )
 
-func stdinIsTerminal() bool {
-	fi, err := os.Stdin.Stat()
-	return err == nil && fi.Mode()&os.ModeCharDevice != 0
-}
-
 func effectiveDataDir(dataDir string) string {
 	if strings.TrimSpace(dataDir) == "" {
 		dataDir = ".truss"
@@ -160,5 +155,4 @@ func runREPL(ctx context.Context, cancel context.CancelFunc, addr, dataDir strin
 		}
 		fmt.Print("truss> ")
 	}
-	cancel()
 }

@@ -617,35 +617,44 @@ func (s *stack) projectGoalCheck(ctx context.Context, pc *projectContext) (any, 
 			st.LastError = "round finish 失败: " + ferr.Error()
 			active.NoProgress++
 		} else if active.CurrentStage+1 < len(active.Stages) {
-			next := &active.Stages[active.CurrentStage+1]
-			if next.WorkflowID == "" || next.WorkflowID == "inline" {
-				st.LastError = "下一阶段为内嵌 workflow，自动推进尚未实现"
-				active.NoProgress++
+			// CR-333：成功推进也要消耗总轮次预算；当前阶段已成功但预算已用尽时，
+			// 不再启动下一阶段 round，直接 blocked（最后一阶段恰好用满则正常 done）。
+			if active.TotalRounds >= active.Budget.MaxRounds {
+				st.LastError = "goal 总轮次预算耗尽，无法启动下一阶段"
 				active.Status = "blocked"
-				active.FinishReason = "下一阶段不可用（内嵌 workflow 已停用）"
-			} else {
-				_, wraw, werr := project.ReadWorkflow(pc.PjDir, next.WorkflowID)
-				if werr != nil || goalSHA(wraw) != next.WorkflowSHA256 {
-					st.LastError = "下一阶段 workflow 快照与锁定 sha256 不一致，请迁移 goal"
+				active.FinishReason = "goal 总轮次预算耗尽"
+			}
+			if active.Status == "running" {
+				next := &active.Stages[active.CurrentStage+1]
+				if next.WorkflowID == "" || next.WorkflowID == "inline" {
+					st.LastError = "下一阶段为内嵌 workflow，自动推进尚未实现"
 					active.NoProgress++
 					active.Status = "blocked"
-					active.FinishReason = "下一阶段 workflow 快照不一致，需要迁移 goal"
+					active.FinishReason = "下一阶段不可用（内嵌 workflow 已停用）"
 				} else {
-					rr, rerr := s.roundStartLocked(pc, next.WorkflowID, next.RoundNode)
-					if rerr != nil {
-						st.LastError = "开始下一阶段 round 失败: " + rerr.Error()
+					_, wraw, werr := project.ReadWorkflow(pc.PjDir, next.WorkflowID)
+					if werr != nil || goalSHA(wraw) != next.WorkflowSHA256 {
+						st.LastError = "下一阶段 workflow 快照与锁定 sha256 不一致，请迁移 goal"
 						active.NoProgress++
 						active.Status = "blocked"
-						active.FinishReason = "下一阶段 round 启动失败，需要人工处理"
+						active.FinishReason = "下一阶段 workflow 快照不一致，需要迁移 goal"
 					} else {
-						active.CurrentStage++
-						next.Status = "running"
-						next.Attempts = 1
-						next.RoundID = rr.Round.ID
-						next.RoundFencing = rr.Round.FencingToken
-						next.RoundIDs = append(next.RoundIDs, rr.Round.ID)
-						active.TotalRounds++
-						active.NoProgress = 0
+						rr, rerr := s.roundStartLocked(pc, next.WorkflowID, next.RoundNode)
+						if rerr != nil {
+							st.LastError = "开始下一阶段 round 失败: " + rerr.Error()
+							active.NoProgress++
+							active.Status = "blocked"
+							active.FinishReason = "下一阶段 round 启动失败，需要人工处理"
+						} else {
+							active.CurrentStage++
+							next.Status = "running"
+							next.Attempts = 1
+							next.RoundID = rr.Round.ID
+							next.RoundFencing = rr.Round.FencingToken
+							next.RoundIDs = append(next.RoundIDs, rr.Round.ID)
+							active.TotalRounds++
+							active.NoProgress = 0
+						}
 					}
 				}
 			}

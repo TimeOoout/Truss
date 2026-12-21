@@ -18,7 +18,7 @@
     "stage": "alpha",
     "stageNote": "第十四轮 CR 验收通过；0084 方案A 实施中，第十五轮 CR-323～CR-332 已修（CR-331 P3 backlog），待独立复验",
     "checked": "2026-12-22",
-    "acceptanceBaseline": "`go test ./...` 472 个 pass（390 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,323,776 B（约 12.71 MiB）/ v2.5.7-alpha（第十五轮 CR 修复）",
+    "acceptanceBaseline": "`go test ./...` 474 个 pass（392 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,324,288 B（约 12.71 MiB）/ v2.5.7-alpha（第十五轮 CR-333 修复）",
     "readmeStatus": "当前为 **v2.5.7-alpha**：第十四轮 CR 验收通过，CR-298～CR-322 闭合（CR-322 P3 backlog）；0084 方案A（Hook 目标循环）实施中，待独立验收；B 留 v3。"
   },
   "rounds": [
@@ -168,7 +168,7 @@
       "topic": "第十五轮：0084 Goal 循环独立 CR（CR-323～CR-332）",
       "baseline": "`bd36554`",
       "entry": "2026-12-22-01/README.md",
-      "status": "CR-323～332 归档；P1/P2（CR-323～330）已修，CR-332 小问题已修，CR-331 P3 deferred；待独立复验",
+      "status": "第二轮复验：仅剩 CR-333 阻塞；已修复 CR-333 并补边界测试，待复验",
       "legacy": false,
       "closed": false
     }
@@ -4690,7 +4690,7 @@
       "status": "fixed",
       "fixed": true,
       "statusText": "已修（待复验）",
-      "verification": "TotalRounds 计入消耗的尝试：自动 start 预留首个，check 时 Attempts>1 的 retry 消耗额外的 total 配额；precheck 超预算即 blocked+清理 round；补 maxRounds=1 retry 边界测试。语义：Attempts=每阶段尝试次数(初始预留1，每失败+1，>MaxRetriesPerRound+1 blocked)；TotalRounds=已消费尝试配额。",
+      "verification": "TotalRounds 计入消耗的尝试：自动 start 预留首个，check 时 Attempts>1 的 retry 消耗额外的 total 配额；precheck 超预算即 blocked+清理 round；补 maxRounds=1 retry 边界测试。语义：Attempts=每阶段尝试次数(初始预留1，每失败+1，>MaxRetriesPerRound+1 blocked)；TotalRounds=已消费尝试配额。 成功推进阶段的上限由 CR-333 补修。",
       "evidence": [
         "2026-12-22-01/README.md"
       ]
@@ -4719,6 +4719,19 @@
       "verification": "goal 写入失败回滚 round（outcome=failed）；删除 projectGoalAction 中 check 死分支；goalContext 对 currentStage 越界返回错误提示。",
       "evidence": [
         "2026-12-22-01/README.md"
+      ]
+    },
+    {
+      "id": "CR-333",
+      "round": "2026-12-22-01",
+      "severity": "P2",
+      "title": "MaxRounds 对成功推进的阶段不生效（CR-330 剩余）",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）",
+      "verification": "成功推进下一阶段前检查 active.TotalRounds >= MaxRounds：预算已满则 blocked/总轮次预算耗尽且不启动 next round；最后阶段恰好用满仍 done。新增 TestGoalMaxRoundsBlocksSuccessfulStageAdvance（maxRounds=1 两成功阶段→blocked、stage2 无 RoundID、Round=nil）与 TestGoalMaxRoundsExactLastStageCanCompleteDone（maxRounds=2 两阶段→done totalRounds=2）。",
+      "evidence": [
+        "2026-12-22-01/02-acceptance-1.md"
       ]
     }
   ]

@@ -307,3 +307,9 @@ goal 表单
 - CR-330：TotalRounds=已消费尝试配额（start 预留1，retry 消耗1，超 MaxRounds precheck blocked）；Attempts=当前阶段尝试数（初始1，失败+1，>MaxRetriesPerRound+1 blocked）；补 maxRounds=1 边界测试。
 - CR-332：goal 写失败回滚 round；删除 check 死分支；context 越界保护。CR-331 P3 backlog。
 - 基线：go test ./... 472 pass（390 顶层+82 子测试，3 环境 skip）；go vet 通过；构建 13,323,776 B。
+
+## CR-333 补修（MaxRounds 成功推进边界）
+
+- 成功推进 next stage 前检查 active.TotalRounds >= MaxRounds：满则 blocked + FinishReason=goal 总轮次预算耗尽，不 roundStartLocked 下一阶段；最后阶段恰好用满仍正常 done。
+- 测试：TestGoalMaxRoundsBlocksSuccessfulStageAdvance、TestGoalMaxRoundsExactLastStageCanCompleteDone。
+- 基线：go test ./... 474 pass；go vet 通过；构建 13,324,288 B。

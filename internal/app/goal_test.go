@@ -362,3 +362,82 @@ func TestGoalTotalRoundsBudgetCountsRetryAttempt(t *testing.T) {
 		t.Fatalf("maxRounds=1 retry attempt should block: %#v", g)
 	}
 }
+
+func TestGoalMaxRoundsBlocksSuccessfulStageAdvance(t *testing.T) {
+	root := t.TempDir()
+	proj := filepath.Join(root, "proj")
+	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
+	for _, id := range []string{"dev", "test"} {
+		writeTestFile(t, filepath.Join(proj, "truss.project", "workflows", id+".json"),
+			`{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`)
+	}
+	data := filepath.Join(root, "data")
+	st := newStack(nil, "127.0.0.1:1", nil)
+	st.dataDir = data
+	round.SetDataDir(data)
+	defer round.SetDataDir("")
+	ctx := context.Background()
+	if _, err := st.projectGoalAction(ctx, "start", map[string]any{
+		"dir": proj, "goal": "success cap", "stages": []any{
+			map[string]any{"id": "dev", "workflow": "dev"},
+			map[string]any{"id": "test", "workflow": "test"},
+		},
+		"budget": map[string]any{"maxRounds": 1},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := st.projectGoalAction(ctx, "check", map[string]any{"dir": proj})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := raw.(*GoalState)
+	if g.Status != "blocked" || !strings.Contains(g.FinishReason, "总轮次预算耗尽") || g.CurrentStage != 0 || g.TotalRounds != 1 || g.Stages[1].RoundID != "" {
+		t.Fatalf("successful advance must respect MaxRounds=1: %#v", g)
+	}
+	if rs, rerr := round.ReadState(proj); rerr != nil || rs.Round != nil {
+		t.Fatalf("no next round should be active after budget block: %#v err=%v", rs.Round, rerr)
+	}
+}
+
+func TestGoalMaxRoundsExactLastStageCanCompleteDone(t *testing.T) {
+	root := t.TempDir()
+	proj := filepath.Join(root, "proj")
+	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
+	for _, id := range []string{"dev", "test"} {
+		writeTestFile(t, filepath.Join(proj, "truss.project", "workflows", id+".json"),
+			`{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`)
+	}
+	data := filepath.Join(root, "data")
+	st := newStack(nil, "127.0.0.1:1", nil)
+	st.dataDir = data
+	round.SetDataDir(data)
+	defer round.SetDataDir("")
+	ctx := context.Background()
+	if _, err := st.projectGoalAction(ctx, "start", map[string]any{
+		"dir": proj, "goal": "exact cap", "stages": []any{
+			map[string]any{"id": "dev", "workflow": "dev"},
+			map[string]any{"id": "test", "workflow": "test"},
+		},
+		"budget": map[string]any{"maxRounds": 2},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := st.projectGoalAction(ctx, "check", map[string]any{"dir": proj})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := raw.(*GoalState)
+	if g.Status != "running" || g.CurrentStage != 1 || g.TotalRounds != 2 || g.Stages[1].RoundID == "" {
+		t.Fatalf("maxRounds=2 should allow stage2 to start: %#v", g)
+	}
+	raw, err = st.projectGoalAction(ctx, "check", map[string]any{"dir": proj})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g = raw.(*GoalState)
+	if g.Status != "done" || g.TotalRounds != 2 || g.FinishReason != "all stages accepted" {
+		t.Fatalf("last stage completing at exact maxRounds should be done: %#v", g)
+	}
+}

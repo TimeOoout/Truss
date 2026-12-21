@@ -26,3 +26,10 @@
 - gofmt 无输出；go vet ./... 通过；go test ./... 472 pass（390 顶层 + 82 子测试，3 环境 skip）；构建 13,323,776 B（v2.5.7-alpha）。
 - 新增/更新回归：TestGoalStartRejectedWhileActiveRun、TestGoalCheckSkippedAcceptanceNodeDoesNotAdvance、TestGoalTotalRoundsBudgetCountsRetryAttempt；TestGoalStateStartStatusContextAbort 增加 activity 即时发布、abort 清 round、abort 后新 goal 可启动断言；Stop hook 宿主不可用改 allow 的断言已更新。
 - 未运行 -race（本机无 gcc），接受独立复验。
+
+## CR-333 补修
+
+- 成功推进下一阶段前检查 active.TotalRounds >= MaxRounds；已满则 blocked/FinishReason=goal 总轮次预算耗尽，不启动 next round；最后阶段恰好用满仍 done。
+- 新增 TestGoalMaxRoundsBlocksSuccessfulStageAdvance（maxRounds=1 两成功阶段→blocked、stage2 无 RoundID、Round=nil）与 TestGoalMaxRoundsExactLastStageCanCompleteDone（maxRounds=2 两阶段→done，TotalRounds=2）。
+- 基线：go test ./... 474 pass（392 顶层 + 82 子测试，3 环境 skip）；go vet 通过；gofmt 无输出；构建 13,324,288 B。
+- 待下一轮独立复验。

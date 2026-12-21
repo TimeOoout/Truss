@@ -8,7 +8,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**alpha**（第十四轮 CR 验收通过；0084 方案A 实施中，第十五轮 CR-323～CR-332 已修（CR-331 P3 backlog），待独立复验）
 - 最后核对：2026-12-22
-- 验收基线：`go test ./...` 472 个 pass（390 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,323,776 B（约 12.71 MiB）/ v2.5.7-alpha（第十五轮 CR 修复）
+- 验收基线：`go test ./...` 474 个 pass（392 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,324,288 B（约 12.71 MiB）/ v2.5.7-alpha（第十五轮 CR-333 修复）
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---

@@ -110,3 +110,25 @@ func TestGoalProjectDigestChangesAndExcludesTruss(t *testing.T) {
 		t.Fatal(".truss should be excluded from project digest")
 	}
 }
+
+func TestGoalTemplateDevStage(t *testing.T) {
+	root := t.TempDir()
+	proj := filepath.Join(root, "proj")
+	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
+	writeTestFile(t, filepath.Join(proj, "truss.project", "workflows", "default.json"),
+		`{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`)
+	data := filepath.Join(root, "data")
+	st := newStack(nil, "127.0.0.1:1", nil)
+	st.dataDir = data
+	round.SetDataDir(data)
+	defer round.SetDataDir("")
+	raw, err := st.projectGoalAction(context.Background(), "start", map[string]any{"dir": proj, "goal": "template dev", "template": "dev"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, ok := raw.(*GoalState)
+	if !ok || len(g.Stages) != 1 || g.Stages[0].ID != "dev" || g.Stages[0].WorkflowID != "default" || g.Stages[0].RoundID == "" {
+		t.Fatalf("template dev stage wrong: %#v", raw)
+	}
+}

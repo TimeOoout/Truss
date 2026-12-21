@@ -283,6 +283,8 @@ func (s *stack) goalStart(pc *projectContext, payload map[string]any) (any, erro
 		Constraints []string        `json:"constraints"`
 		Budget      *GoalBudget     `json:"budget"`
 		Stages      []GoalStageSpec `json:"stages"`
+		Template    string          `json:"template"`
+		Workflow    string          `json:"workflow"`
 	}
 	raw, _ := json.Marshal(payload)
 	if err := json.Unmarshal(raw, &req); err != nil {
@@ -290,6 +292,13 @@ func (s *stack) goalStart(pc *projectContext, payload map[string]any) (any, erro
 	}
 	if strings.TrimSpace(req.Goal) == "" {
 		return nil, fmt.Errorf("goal 不能为空")
+	}
+	if len(req.Stages) == 0 && strings.TrimSpace(req.Template) != "" {
+		stage, terr := goalTemplateStage(req.Template, req.Workflow)
+		if terr != nil {
+			return nil, terr
+		}
+		req.Stages = []GoalStageSpec{stage}
 	}
 	if len(req.Stages) == 0 {
 		return nil, fmt.Errorf("goal 至少需要一个 stage")
@@ -337,6 +346,36 @@ func (s *stack) goalStart(pc *projectContext, payload map[string]any) (any, erro
 		return nil, err
 	}
 	return g, nil
+}
+
+func goalTemplateStage(templateID, workflowOverride string) (GoalStageSpec, error) {
+	id := strings.ToLower(strings.TrimSpace(templateID))
+	wf := strings.TrimSpace(workflowOverride)
+	st := GoalStageSpec{ID: id}
+	switch id {
+	case "dev":
+		if wf == "" {
+			wf = "default"
+		}
+		st.Title = "Dev"
+		st.Instructions = "按 goal 实现变更；修改后运行 truss goal check 进行确定性验收。"
+	case "test":
+		if wf == "" {
+			wf = "default"
+		}
+		st.Title = "Test"
+		st.Instructions = "补齐/运行测试并修复失败；之后运行 truss goal check 进行确定性验收。"
+	case "cr":
+		if wf == "" {
+			wf = "cr"
+		}
+		st.Title = "CR"
+		st.Instructions = "执行确定性检查与清单式自查；A 可邀请宿主子 agent 参与独立复验，之后运行 truss goal check。"
+	default:
+		return GoalStageSpec{}, fmt.Errorf("未知 goal template %q（可选 dev/test/cr）", templateID)
+	}
+	st.Workflow = wf
+	return st, nil
 }
 
 func (s *stack) projectGoalAction(ctx context.Context, action string, payload map[string]any) (any, error) {

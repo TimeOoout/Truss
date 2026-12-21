@@ -233,3 +233,14 @@ goal 表单
 - 新增 TestGoalProjectDigestChangesAndExcludesTruss。
 - 验证：go test ./... 463 pass（381 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,306,368 B（v2.5.7-alpha）。
 - 仍待：模板 dev/cr/test、嵌套 depth<=1、inline check、完整端到端、hook 自动拉起 goal plan 等。
+
+## 实施进度补充（0084 slice 2：内置 dev/test/cr goal 模板）
+
+- goal start payload 支持 `template`（dev/test/cr）和可选 workflow override；无 stages 时生成单阶段模板：
+  - dev：workflow default，instructions 实现变更并 truss goal check；
+  - test：workflow default，instructions 补齐/运行测试并 goal check；
+  - cr：workflow cr（可 override），instructions 确定性检查+清单自查，允许宿主子 agent 参与独立复验；
+- 未知 template 报错；模板阶段仍走同一 snapshot 校验与自动 round。
+- 新增 TestGoalTemplateDevStage（template=dev → stage dev/default + auto roundId）。
+- 验证：go test ./... 464 pass（382 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,308,928 B（v2.5.7-alpha）。
+- 仍待：多阶段 dev→cr/test 组合模板、嵌套 depth<=1、inline check、完整 e2e/验收。

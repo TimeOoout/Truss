@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "policy": {
-    "enforceFromRound": "2026-12-20-03",
+    "enforceFromRound": "2026-12-21-01",
     "blockerSeverities": [
       "P0",
       "P1",
@@ -13,13 +13,13 @@
     "note": "Legacy rounds are migrated read-only. New closed rounds may not leave P0–P2 (or promised-contract findings) unfixed; P3 may close only when an ownerRound is recorded."
   },
   "project": {
-    "version": "v2.5.6-alpha",
+    "version": "v2.5.6-beta.1",
     "versionName": "Where_the_expedition_starts",
-    "stage": "alpha",
-    "stageNote": "M31/M32/M33/M34/M35 已完成（M32 GUI 后移 v2+）：多项目共享宿主 + 项目独立 runtime 并发插件 workflow；M12/M13/M15 推迟到 v2+",
-    "checked": "2026-12-20",
-    "acceptanceBaseline": "`go test ./...` 426 个 pass（344 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,082,624 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
-    "readmeStatus": "当前为 **v2.5.6-alpha**：M31/M32/M33/M34/M35 已完成（M32 GUI 后移 v2+）；M12/M13/M15 推迟到 v2+。"
+    "stage": "beta.1",
+    "stageNote": "第十三轮 CR 开始（v2.5.6-beta.1）：审核 M31–M35（quickstart/template、权限审批、REPL/daemon、多项目共享宿主、项目 runtime 并发）；M32 GUI 后移 v2+",
+    "checked": "2026-12-21",
+    "acceptanceBaseline": "`go test ./...` 426 个 pass（344 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,084,672 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
+    "readmeStatus": "当前为 **v2.5.6-beta.1**：第十三轮 CR 进行中（M31–M35 收口评审）；M32 GUI 后移 v2+；M12/M13/M15 推迟到 v2+。"
   },
   "rounds": [
     {
@@ -141,6 +141,16 @@
       "status": "**验收通过（CR-220～229 闭合，v2.4.0-beta）**，见 [01-acceptance-1.md](2026-12-20-02/01-acceptance-1.md)",
       "legacy": true,
       "closed": true
+    },
+    {
+      "id": "2026-12-21-01",
+      "date": "2026-12-21",
+      "topic": "第十三轮：v2.5.6-beta.1 M31–M35 功能面与多项目/并发 runtime 独立评审",
+      "baseline": "`0a626c7`（评审开始时工作区干净）",
+      "entry": "2026-12-21-01/README.md",
+      "status": "**进行中**：独立评审待提交（CR findings 待记录）",
+      "legacy": false,
+      "closed": false
     }
   ],
   "findings": [

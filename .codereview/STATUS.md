@@ -2,9 +2,9 @@
 
 # CR 当前状态（热层）
 
-**v2.5.6-alpha** · alpha · 最后核对 2026-12-20
+**v2.5.6-beta.1** · beta.1 · 最后核对 2026-12-21
 
-- 最新评审轮：**2026-12-20-02** — **验收通过（CR-220～229 闭合，v2.4.0-beta）**，见 [01-acceptance-1.md](2026-12-20-02/01-acceptance-1.md)
+- 最新评审轮：**2026-12-21-01** — **进行中**：独立评审待提交（CR findings 待记录）
 - 新政策未闭合阻塞项（P0–P2 / 契约违背）：**0**
 - P3 backlog：**22** 项 → [BACKLOG.md](BACKLOG.md)
 - 总账：221 条（fixed 167 / partial 29 / deferred 12 / accepted 7 / open 4 / wontfix 1 / recorded 1）

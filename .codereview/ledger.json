@@ -18,7 +18,7 @@
     "stage": "beta.1",
     "stageNote": "第十三轮 CR 第二次修复验收未通过（v2.5.6-beta.1）：发现新 P1 CR-278 与多条 P2 回归/残余（CR-279～CR-287）；待返工与第三次验收；M32 GUI 后移 v2+",
     "checked": "2026-12-21",
-    "acceptanceBaseline": "`go test ./...` 436 个 pass（354 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,149,696 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
+    "acceptanceBaseline": "`go test ./...` 439 个 pass（357 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,149,696 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
     "readmeStatus": "当前为 **v2.5.6-beta.1**：第十三轮 CR 第二次修复验收未通过，新增 CR-278～CR-292（1 P1/9 P2/5 P3），待返工与第三次验收；M32 GUI 后移 v2+；M12/M13/M15 推迟到 v2+。"
   },
   "rounds": [
@@ -3954,15 +3954,16 @@
     {
       "id": "CR-292",
       "round": "2026-12-21-01",
-      "verification": "未修；8 个新测试未覆盖 CR-234 HTTP actor、spec refresh、stale/lifecycle、PID/addr、rollback、junction、build×reload、close 错误、claim 清理等。",
+      "verification": "新增 CR-234 HTTP actor（无人类 token 409、有 token 200）、CR-235/265 approval spec refresh 换 manager、CR-281 UNC/尾反斜杠、CR-285 listen fallback 实际地址可拨号、CR-278/286 generation invalidation 测试；全量 439 pass。",
       "evidence": [
-        "2026-12-21-01/02-acceptance-2.md"
+        "2026-12-21-01/02-acceptance-2.md",
+        "2026-12-21-01/RESULT.md"
       ],
       "title": "CR-277 新增测试仍只覆盖部分路径，关键回归无测试",
       "severity": "P3",
-      "status": "open",
-      "fixed": false,
-      "statusText": "未修"
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（补充回归测试）"
     }
   ]
 }

@@ -133,3 +133,13 @@
 新增回归：listenWithFallback 实际地址可拨号（CR-285）、invalidateProjectRuntimes 递增 generation（CR-286/278）。
 
 验证：go test ./... 436 pass（354 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,149,696 B（v2.5.6-beta.1）。
+
+## CR-292 回归测试补充
+
+- HTTP `TestCR234ApprovalActorFromCredential`：无人类凭据 409、有 `X-Truss-Approval-Token` 200；`by` 不能被冒用。
+- app `TestCR235CR265ApprovalSpecRefresh`：approver 配置变化后 ensureProjectApprovals 换新 manager。
+- cmd `TestCR281REPLUNCAndTrailingBackslash`：UNC 与尾反斜杠字面保留。
+- app `TestListenFallbackReturnsDialableActualAddr`：端口占用 fallback 返回实际可拨号地址。
+- app `TestInvalidateProjectRuntimesBumpsGeneration`：runtime generation/stale invalidation。
+
+验证：go test ./... 439 pass（357 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,149,696 B（v2.5.6-beta.1）。

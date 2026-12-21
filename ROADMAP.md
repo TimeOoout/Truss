@@ -8,7 +8,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**beta.1**（第十三轮 CR 第二次修复验收未通过（v2.5.6-beta.1）：发现新 P1 CR-278 与多条 P2 回归/残余（CR-279～CR-287）；待返工与第三次验收；M32 GUI 后移 v2+）
 - 最后核对：2026-12-21
-- 验收基线：`go test ./...` 436 个 pass（354 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,149,696 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 439 个 pass（357 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,149,696 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---

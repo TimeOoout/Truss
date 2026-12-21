@@ -55,3 +55,11 @@ func TestCR257TemplateDirManifestLimit(t *testing.T) {
 		t.Fatal("oversized template.json should be rejected")
 	}
 }
+
+func TestCR281REPLUNCAndTrailingBackslash(t *testing.T) {
+	got := splitREPLLine(`run \\server\share\ -reason "a b"`)
+	want := []string{"run", `\\server\share\`, "-reason", "a b"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("UNC/trailing path split = %#v, want %#v", got, want)
+	}
+}

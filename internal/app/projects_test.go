@@ -255,6 +255,32 @@ func TestInvalidateProjectRuntimesBumpsGeneration(t *testing.T) {
 	}
 }
 
+func TestCR235CR265ApprovalSpecRefresh(t *testing.T) {
+	root := t.TempDir()
+	proj := filepath.Join(root, "p")
+	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"approvals":{"enabled":true,"approver":"agent"}}`)
+	st := newStack(nil, "127.0.0.1:1", nil)
+	st.dataDir = filepath.Join(root, "data")
+	st.workspaceShared = filepath.Join(root, "shared")
+	first, err := st.ensureProjectApprovals(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Approver() != "agent" || !first.Enabled() {
+		t.Fatalf("initial approvals wrong: %v %s", first.Enabled(), first.Approver())
+	}
+	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"changed","acceptance":["ok"],"approvals":{"enabled":true,"approver":"human"}}`)
+	second, err := st.ensureProjectApprovals(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second == first || second.Approver() != "human" {
+		t.Fatalf("approval manager should refresh on approver change: %s", second.Approver())
+	}
+}
+
 func mustProjectCtx(t *testing.T, st *stack, proj string) *projectContext {
 	t.Helper()
 	pjDir := filepath.Join(proj, "truss.project")

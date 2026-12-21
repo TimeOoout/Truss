@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/TimeOoout/truss/internal/capability"
 )
@@ -63,6 +64,34 @@ func TestCR230CapabilityRoutingIsPerRequest(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+// CR-234: 服务端 actor 由认证凭据派生，admin 自报 by 不能批准 human-only。
+func TestCR234ApprovalActorFromCredential(t *testing.T) {
+	m := capability.NewApprovalManager(true, "human", time.Minute)
+	ap, err := m.Request("p", "fs.read", "why", "run-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	deps := CapabilityDeps{Token: "admin", Approvals: m, ApprovalToken: "human-secret"}
+	h := handleApprovalDecision(deps)
+	call := func(secret string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/v1/approvals/"+ap.ID+"/decision", strings.NewReader(`{"decision":"approve","scope":"once","by":"human"}`))
+		req.SetPathValue("id", ap.ID)
+		req.Header.Set("X-Truss-Token", "admin")
+		if secret != "" {
+			req.Header.Set("X-Truss-Approval-Token", secret)
+		}
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, req)
+		return rr
+	}
+	if rr := call(""); rr.Code != http.StatusConflict {
+		t.Fatalf("admin without human token must not approve human-only: %d %s", rr.Code, rr.Body.String())
+	}
+	if rr := call("human-secret"); rr.Code != http.StatusOK {
+		t.Fatalf("human token should approve: %d %s", rr.Code, rr.Body.String())
+	}
 }
 
 // CR-240: 项目 token 不能读全局日志；runs 列表按项目 token 过滤，不会回退主列表。

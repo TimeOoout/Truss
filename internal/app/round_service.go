@@ -54,6 +54,19 @@ func (s *stack) projectRoundAction(ctx context.Context, action string, payload m
 		return nil, err
 	}
 	root := filepath.Dir(pjDir)
+	s.projectsMu.Lock()
+	var actPC *projectContext
+	for _, p := range s.projects {
+		if canonicalProjectDir(p.Root) == canonicalProjectDir(root) {
+			actPC = p
+			break
+		}
+	}
+	if actPC != nil {
+		actPC.ActMu.Lock()
+		defer actPC.ActMu.Unlock()
+	}
+	s.projectsMu.Unlock()
 	// ensure project context so activity snapshot has a project ID/token.
 	if raw, rerr := os.ReadFile(filepath.Join(pjDir, "project.json")); rerr == nil {
 		if spec, vs := project.ParseProjectSpec(raw); spec != nil {

@@ -34,6 +34,7 @@ type projectContext struct {
 	Approvals          *capability.ApprovalManager
 	Runtime            *stack // M35：项目级 runtime stack（自己 scheduler/host/tokens/runMu）
 	RunMu              sync.Mutex
+	ActMu              sync.Mutex
 	RuntimeStale       bool
 	RuntimeGen         uint64
 }

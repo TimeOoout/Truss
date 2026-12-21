@@ -294,11 +294,22 @@ func (s *stack) goalStart(pc *projectContext, payload map[string]any) (any, erro
 		return nil, fmt.Errorf("goal 不能为空")
 	}
 	if len(req.Stages) == 0 && strings.TrimSpace(req.Template) != "" {
-		stage, terr := goalTemplateStage(req.Template, req.Workflow)
-		if terr != nil {
-			return nil, terr
+		seenTpl := map[string]bool{}
+		for _, part := range strings.Split(req.Template, ",") {
+			part = strings.TrimSpace(part)
+			if part == "" {
+				continue
+			}
+			stage, terr := goalTemplateStage(part, req.Workflow)
+			if terr != nil {
+				return nil, terr
+			}
+			if seenTpl[stage.ID] {
+				return nil, fmt.Errorf("goal template 重复: %s", stage.ID)
+			}
+			seenTpl[stage.ID] = true
+			req.Stages = append(req.Stages, stage)
 		}
-		req.Stages = []GoalStageSpec{stage}
 	}
 	if len(req.Stages) == 0 {
 		return nil, fmt.Errorf("goal 至少需要一个 stage")

@@ -256,3 +256,9 @@ goal 表单
 - 新增 TestGoalCheckAdvancesAcrossTwoStageRounds：dev→test 两阶段，stage1 check 通过自动 finish stage1 round、start stage2 独立 round（RoundID 不同、TotalRounds=2），stage2 check 后 goal=done。
 - 新增 TestGoalCheckFailureNoProgressBlocks：未知 builtin 使 run 失败；连续两次项目 digest 不变 → NoProgress=2、goal=blocked、LastError 记录。
 - 验证：go test ./... 466 pass（384 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,310,464 B（v2.5.7-alpha）。
+
+## 实施进度补充（0084 slice 2：逗号分隔多阶段模板）
+
+- goal start 的 template 支持逗号分隔（如 "dev,test" 或 "dev,cr,test"），逐个生成 stage，重名报错；workflow override 仍可覆盖。
+- 新增 TestGoalTemplateMultipleStages（dev,test → 两个 stage，第一 round 自动启动）。
+- 验证：go test ./... 467 pass（385 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,310,976 B（v2.5.7-alpha）。

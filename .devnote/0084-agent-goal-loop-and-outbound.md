@@ -158,12 +158,16 @@ goal 表单
 3. **Hook Stop gate 与防循环**：接入 `stop_hook_active`、attempts/预算、进展 digest、CR 自查清单、人工 decision/审批出口；SessionStart 注入 goal context；PreToolUse 绑定当前阶段/round。
 4. **端到端案例**：用户一句 goal → 自动 round → 改代码 → 检查失败 → block 修复 → 通过 → 进入检查/CR 阶段 → 完成/预算耗尽停止；全程 run/round/evidence 可查，产出指标。
 
-## 仍待确认的问题
+## 已确认问题（2026-12-21）
 
-- A 的 CR 阶段是否允许宿主子 agent 参与（不同宿主能力不同），还是只做确定性检查 + 自查清单；
-- 自动开 round 的默认策略（自动 start 当前阶段 vs 要求 agent 自行 start）；
-- 验收定义的表达形式（引用 workflow 检查节点/内置检查命令/输出契约）；
-- 无进展判定阈值与额外时间预算默认值（总量上限已定：15 轮、每轮最多 3 次重试）；
-- 是否需要把一个 goal 的每个阶段固定为独立 round（推荐）以及失败轮次的 round 归档方式；
-- 内嵌 workflow 快照的校验入口（是否要求同时通过 `project check` 等价校验）与子 workflow 嵌套深度上限（A 先限 1 层）；
-- 后续 B 的 agent runner 支持范围与成本/凭证配置（v3 再定）。
+- **A 的 CR 阶段**：允许宿主子 agent 参与（用于独立些的审查/复核）；Truss 不假设所有宿主都有子 agent，仍保留确定性检查 + 清单式自查作为基线。
+- **自动开 round 默认策略**：**自动 start 当前阶段对应的 round**；goal 启动/推进时由 Truss 创建或复用阶段 round，不需要用户手动 `truss twc round start`。
+- **验收定义表达形式**：引用 workflow 的检查节点（确定性 builtin/插件检查节点）；agent 自述与仅口头验收不算通过。
+- **阶段与 round**：一个 goal 的每个阶段固定为一个独立 round；失败轮次的 round 正常归档，并在 round/run 状态中记录失败原因，供后续阶段和审计查看。
+- **内嵌 workflow 快照校验**：要求通过 `project check` 等价校验（project/workflow schema 与 DAG 合法性）；A 的子 workflow 嵌套深度上限为 **1 层**，禁止环。
+- **B 的 agent runner 范围/成本与凭证配置**：留到 v3 再定（当前只做 A）。
+
+## 仍待确认
+
+- **无进展判定阈值**：建议连续 2 次 Stop gate 未检测到项目 digest 变化或检查结果改善即判定 blocked/needs-human（不要等耗尽 3 次重试）；待确认。
+- **额外时间预算默认值**：总量上限已定为 15 轮、每轮最多重试 3 次；时间预算是否默认关闭（0=不启用，仅 round/retry 上限）还是给一个默认值（如 4 小时），待确认；token/成本预算同样可配置。

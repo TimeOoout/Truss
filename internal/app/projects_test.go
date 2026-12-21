@@ -148,6 +148,16 @@ func TestPluginWorkflowsAcrossProjectsCanOverlap(t *testing.T) {
 			t.Fatalf("plugin workflow run: %v", err)
 		}
 	}
+	old := mustProjectCtx(t, st, projects[0]).Runtime
+	if old == nil {
+		t.Fatal("项目 runtime 应已缓存")
+	}
+	if err := st.reload(context.Background()); err != nil {
+		t.Fatalf("reload: %v", err)
+	}
+	if fresh := mustProjectCtx(t, st, projects[0]).Runtime; fresh == nil || fresh == old {
+		t.Fatal("插件安装/卸载 reload 后项目 runtime 应重建")
+	}
 }
 
 func TestBuiltinOnlyMultiProjectConcurrentRuns(t *testing.T) {

@@ -20,6 +20,15 @@ func (s *stack) projectRuntime(ctx context.Context, pc *projectContext) (*stack,
 	if pc.Runtime != nil {
 		return pc.Runtime, nil
 	}
+	rt, err := s.buildProjectRuntime(ctx, pc)
+	if err != nil {
+		return nil, err
+	}
+	pc.Runtime = rt
+	return rt, nil
+}
+
+func (s *stack) buildProjectRuntime(ctx context.Context, pc *projectContext) (*stack, error) {
 	rt := s.forkForProject(pc)
 	rt.ownContext = pc
 	rt.capDeps = s.capDeps
@@ -35,8 +44,32 @@ func (s *stack) projectRuntime(ctx context.Context, pc *projectContext) (*stack,
 	if err := rt.load(ctx); err != nil {
 		return nil, fmt.Errorf("加载项目插件 runtime 失败: %w", err)
 	}
-	pc.Runtime = rt
 	return rt, nil
+}
+
+// refreshProjectRuntimes 在全局插件安装/卸载后重建已缓存的项目 runtime，避免旧 tokens/旧清单继续被使用。
+// 持有 projectsMu 防止新 run 拿到将被替换的 runtime；rt.runMu 等待该项目当前 run 结束。
+func (s *stack) refreshProjectRuntimes(ctx context.Context) error {
+	s.projectsMu.Lock()
+	defer s.projectsMu.Unlock()
+	for _, pc := range s.projects {
+		old := pc.Runtime
+		if old == nil {
+			continue
+		}
+		old.runMu.Lock()
+		if sched := old.schedNow(); sched != nil {
+			_ = sched.Stop(ctx)
+		}
+		rt, err := s.buildProjectRuntime(ctx, pc)
+		if err != nil {
+			old.runMu.Unlock()
+			return err
+		}
+		pc.Runtime = rt
+		old.runMu.Unlock()
+	}
+	return nil
 }
 
 // stackForPluginToken 解析插件 token 所属的 stack（项目 runtime 或主 stack）。

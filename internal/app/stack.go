@@ -422,6 +422,12 @@ func (s *stack) reload(ctx context.Context) error {
 	if err := s.load(ctx); err != nil {
 		return err
 	}
+	// M35：主栈插件清单变化后，已缓存的项目 runtime 也要重建（撤销旧 tokens/加载新清单）。
+	if s.ownContext == nil {
+		if err := s.refreshProjectRuntimes(ctx); err != nil {
+			return err
+		}
+	}
 	sched := s.schedNow()
 	if sched == nil {
 		return nil

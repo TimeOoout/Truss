@@ -113,6 +113,31 @@ truss new project --template my-app.truss-template.zip app-copy
 
 导出与导入共用 `truss-template/v1`（`template.json` + `files/`），会替换 `{{name}}`。导入做 zip 路径/符号链接/大小检查与 project/workspace 校验，失败回滚；**不执行脚本、不自动 build 或 install 插件**。模板里的插件源码需按打印提示自行 `truss build` → `truss plugin install`（需要对应语言工具链；若是第一方内建插件，可直接 `truss plugin install --builtin dev-workflow|site-workflow|cr-ledger`，无需本地 zip）。
 
+## Goal 目标循环（0084 方案 A）
+
+在运行中的 Host 上，可以给当前项目挂一个 Goal，让 Claude Code 等宿主的 Stop hook 反复验收并推进阶段（当前只做 Hook 驱动的 A；Truss 主动调用 agent 的 B 留 v3）：
+
+```bash
+# goal.json：也可以 template=dev,test 或 dev,cr,test 生成多阶段（cr 需要项目已有 cr workflow）
+cat > goal.json <<'JSON'
+{"goal":"实现 X 并让测试通过","template":"dev,test"}
+JSON
+
+truss goal start -file goal.json
+truss goal status
+truss goal context
+truss goal check
+truss goal abort -reason "手动停止"
+```
+
+- 每个 stage 是独立 round：goal start 自动 start 当前阶段 round；goal check 执行该 stage 引用的 workflow，成功后 finish round 并自动 start 下一阶段。
+- 验收以 workflow 的确定性检查节点为准（agent 口头自述不算）；验收失败是 Goal 的审计状态，`--lastError`/attempts/noProgress 会写回 goal 文件。
+- Hook：`truss hook --host claude-code` 的 SessionStart/UserPromptSubmit 注入 goal context；PreToolUse 绑定当前 stage round；Stop 在预算内自动触发 goal check：
+  - 未通过 → block + 失败摘要/下一步；
+  - done → allow + 总结；
+  - blocked / 连续 2 次无进展 / 15 轮上限 / 4 小时时间上限 → allow 并提示人工。
+- 默认预算：15 轮、每阶段 3 次重试、4 小时；`-file` 中的 budget 可覆盖。`stop_hook_active=true` 时不再 block，避免宿主无限循环。
+
 ## 更多
 
 - 全部命令：`truss help` 或 `truss help <command>`

@@ -32,6 +32,7 @@ A / B / C，每个一句优劣。
 
 | 日期 | 编号 | 标题 | 状态 | 对应里程碑 |
 |---|---|---|---|---|
+| 2026-12-22 | [0086](0086-dsh-hook-bridge.md) | DSH Hook Bridge 接入与安装命令修正 | 已定 | v2.5.8-alpha 模板与使用流程优化 |
 | 2026-12-22 | [0085](0085-builtin-workflows-and-hook-install.md) | 内置 devnote/cr 门禁与 Hook 安装 | 已定 | v2.5.8-alpha 模板与使用流程优化 |
 | 2026-12-21 | [0084](0084-agent-goal-loop-and-outbound.md) | 按 Workflow 反复驱动 Agent：Hook 目标循环（A，当前）与 Truss Outbound 编排（B，v3） | 已定（A 当前，B 留 v3） | v2 模板与使用流程优化；v3 有界编排前置设计 |
 | 2026-12-21 | [0083](0083-same-project-concurrency-draft.md) | 同项目并发 run/round（v2+ 草案） | 草案 / 可行性评估 | v2+ |

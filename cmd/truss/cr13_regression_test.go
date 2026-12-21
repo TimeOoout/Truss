@@ -33,12 +33,14 @@ func TestCR294RepeatedDaemonDoesNotRemoveAddr(t *testing.T) {
 	if err := os.WriteFile(addrPath, []byte(addr), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if code := startDaemon(addr, data, time.Minute); code == 0 {
-		t.Fatal("existing healthy daemon should refuse second start")
-	}
-	raw, err := os.ReadFile(addrPath)
-	if err != nil || strings.TrimSpace(string(raw)) != addr {
-		t.Fatalf("truss.addr was removed/changed: err=%v raw=%q", err, raw)
+	for _, requested := range []string{addr, "127.0.0.1:1"} {
+		if code := startDaemon(requested, data, time.Minute); code == 0 {
+			t.Fatal("existing healthy daemon should refuse second start")
+		}
+		raw, err := os.ReadFile(addrPath)
+		if err != nil || strings.TrimSpace(string(raw)) != addr {
+			t.Fatalf("truss.addr was removed/changed after requested %q: err=%v raw=%q", requested, err, raw)
+		}
 	}
 }
 

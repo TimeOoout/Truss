@@ -97,18 +97,26 @@ func startDaemon(addr, dataDir string, idle time.Duration) int {
 	addrPath := filepath.Join(data, "truss.addr")
 	if raw, err := os.ReadFile(pidPath); err == nil {
 		pid, _ := strconv.Atoi(strings.TrimSpace(string(raw)))
-		if hostHealthy(addr) {
-			fmt.Fprintf(os.Stderr, "truss serve -daemon: 已有宿主运行（pid=%d, addr=%s）\n", pid, addr)
+		if actual, ok := daemonAddrHealthy(addrPath); ok {
+			fmt.Fprintf(os.Stderr, "truss serve -daemon: 已有宿主运行（pid=%d, addr=%s）\n", pid, actual)
 			return 1
 		}
-		_ = os.Remove(pidPath) // 过期 PID 文件
+		// 真实地址文件可能记录 fallback 端口；PID 仍是当前 truss 也视为已有 daemon，不能清理它的文件。
+		if processImageMatches(pid) {
+			fmt.Fprintf(os.Stderr, "truss serve -daemon: 已有宿主运行（pid=%d），未删除 PID/addr 文件\n", pid)
+			return 1
+		}
+		_ = os.Remove(pidPath) // PID 已不在或已不是 truss，才视为过期
+	}
+	// 没有 PID 文件但 truss.addr 指向健康 daemon，同样不能覆盖它的 addr 文件。
+	if actual, ok := daemonAddrHealthy(addrPath); ok {
+		fmt.Fprintf(os.Stderr, "truss serve -daemon: 已有宿主运行（addr=%s）\n", actual)
+		return 1
 	}
 	if hostHealthy(addr) {
 		fmt.Fprintf(os.Stderr, "truss serve -daemon: 地址 %s 已有宿主响应\n", addr)
 		return 1
 	}
-	// CR-294：只有确认没有已有 daemon 后才清理旧 addr 文件。
-	_ = os.Remove(addrPath)
 	exe, err := os.Executable()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "truss serve -daemon:", err)
@@ -148,6 +156,18 @@ func startDaemon(addr, dataDir string, idle time.Duration) int {
 	_ = logFile.Close()
 	fmt.Printf("Truss 已在后台启动\n  pid: %d\n  addr: %s\n  log: %s\n  stop: truss stop -data %s\n", pid, actual, logPath, dataDir)
 	return 0
+}
+
+func daemonAddrHealthy(addrPath string) (string, bool) {
+	raw, err := os.ReadFile(addrPath)
+	if err != nil {
+		return "", false
+	}
+	actual := strings.TrimSpace(string(raw))
+	if actual == "" || !hostHealthy(actual) {
+		return "", false
+	}
+	return actual, true
 }
 
 func waitDaemonReady(addrPath, fallback string, timeout time.Duration) (string, bool) {

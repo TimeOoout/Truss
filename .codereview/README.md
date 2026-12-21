@@ -67,7 +67,7 @@
 | 2026-12-19-03 | 第十轮复评：CR-198～209（基线 7efeda2；runtime race 大文件、CR-207、回归测试等） | `c378197`（最终验收基线） | [2026-12-19-03/README.md](2026-12-19-03/README.md) | **验收通过（CR 闭合，`v2.3.0-beta`）**：两次验收，最终见 [02-acceptance-2.md](2026-12-19-03/02-acceptance-2.md) |
 | 2026-12-20 | 第十一轮 / v2.4.0 第一轮：多 workflow / runs 命名空间 / `truss-plugins/` 改名 / page 流与 site-workflow / M11 Python 收尾（`v2.4.0-beta.1`） | `154599e`（评审开始时工作区干净） | [2026-12-20/README.md](2026-12-20/README.md) | **验收通过**：CR-210～219 复验通过，见 [01-acceptance-1.md](2026-12-20-02/01-acceptance-1.md) |
 | 2026-12-20-02 | 第十二轮：v2.4.0 第二轮独立复验与增量评审（CR-220～229） | `52dc3e0` | [2026-12-20-02/README.md](2026-12-20-02/README.md) | **验收通过（CR-220～229 闭合，v2.4.0-beta）**，见 [01-acceptance-1.md](2026-12-20-02/01-acceptance-1.md) |
-| 2026-12-21-01 | 第十三轮：v2.5.6-beta.1 M31–M35 功能面与多项目/并发 runtime 独立评审 | `0a626c7`（评审开始时工作区干净） | [2026-12-21-01/README.md](2026-12-21-01/README.md) | **验收未通过（第三次）**：新增 CR-293～CR-297（2 P2 / 3 P3）；CR-278～291 主修复大多通过，但根 junction 逃逸与重复 daemon 删 truss.addr 仍阻断，见 [03-acceptance-3.md](2026-12-21-01/03-acceptance-3.md)；第三次验收后修复进行中（待第四次验收） |
+| 2026-12-21-01 | 第十三轮：v2.5.6-beta.1 M31–M35 功能面与多项目/并发 runtime 独立评审 | `0a626c7`（评审开始时工作区干净） | [2026-12-21-01/README.md](2026-12-21-01/README.md) | **验收未通过（第四次）**：CR-293/295/296/297 已通过；CR-294 仅修同地址路径，fallback/port0/不同 addr 的重复启动仍删除运行中 daemon 的 PID/addr，见 [04-acceptance-4.md](2026-12-21-01/04-acceptance-4.md) |
 <!-- END CR-LEDGER:CODEREVIEW-INDEX -->
 
 最近一次评审（2026-12-20，第十一轮）的快速入口：

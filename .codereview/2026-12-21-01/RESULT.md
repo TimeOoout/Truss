@@ -153,3 +153,11 @@
 - **CR-297**：新增 CR-293 root junction 拒绝、CR-294 重复 daemon 保留 addr、CR-295 短名替换回归测试，覆盖新增 P2/P3 路径。
 
 验证：go test ./... 442 pass（360 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,151,744 B（v2.5.6-beta.1）。
+
+## 第四次验收后修复（CR-294）
+
+- startDaemon 首先检查 truss.addr 指向的健康 daemon（真实地址/fallback），并检查 PID 仍是 truss；已有 daemon 时保留 PID 与 addr 文件并退出。
+- 不再在任何启动路径预先删除 truss.addr；只有 PID 已死/非 truss 时才清理 PID 文件。
+- 回归测试覆盖相同 -addr 与不同 -addr 重复启动；新地址请求不会破坏原 daemon 的 stop 文件。
+
+验证：go test ./... 442 pass（360 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,154,816 B（v2.5.6-beta.1）。

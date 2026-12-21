@@ -16,10 +16,10 @@
     "version": "v2.5.6-beta.1",
     "versionName": "Where_the_expedition_starts",
     "stage": "beta.1",
-    "stageNote": "第十三轮 CR 第三次修复验收未通过（v2.5.6-beta.1）：新增 P2 CR-293/294（root junction 写外部、重复 daemon 删 truss.addr），待返工与第四次验收；M32 GUI 后移 v2+",
+    "stageNote": "第十三轮 CR 第四次修复验收未通过（v2.5.6-beta.1）：CR-294 在 fallback/port0/不同 addr 重复启动时仍删运行中 daemon 的 PID/addr；待修与第五次验收；M32 GUI 后移 v2+",
     "checked": "2026-12-21",
-    "acceptanceBaseline": "`go test ./...` 442 个 pass（360 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,151,744 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
-    "readmeStatus": "当前为 **v2.5.6-beta.1**：第十三轮 CR 第三次修复验收未通过（新增 CR-293～CR-297：2 P2/3 P3），待返工与第四次验收；M32 GUI 后移 v2+；M12/M13/M15 推迟到 v2+。"
+    "acceptanceBaseline": "`go test ./...` 442 个 pass（360 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,154,816 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
+    "readmeStatus": "当前为 **v2.5.6-beta.1**：第十三轮 CR 第四次修复验收未通过（仅余 CR-294 的 fallback/port0/不同 addr 路径），待修与第五次验收；M32 GUI 后移 v2+；M12/M13/M15 推迟到 v2+。"
   },
   "rounds": [
     {
@@ -148,7 +148,7 @@
       "topic": "第十三轮：v2.5.6-beta.1 M31–M35 功能面与多项目/并发 runtime 独立评审",
       "baseline": "`0a626c7`（评审开始时工作区干净）",
       "entry": "2026-12-21-01/README.md",
-      "status": "**验收未通过（第三次）**：新增 CR-293～CR-297（2 P2 / 3 P3）；CR-278～291 主修复大多通过，但根 junction 逃逸与重复 daemon 删 truss.addr 仍阻断，见 [03-acceptance-3.md](2026-12-21-01/03-acceptance-3.md)；第三次验收后修复进行中（待第四次验收）",
+      "status": "**验收未通过（第四次）**：CR-293/295/296/297 已通过；CR-294 仅修同地址路径，fallback/port0/不同 addr 的重复启动仍删除运行中 daemon 的 PID/addr，见 [04-acceptance-4.md](2026-12-21-01/04-acceptance-4.md)",
       "legacy": false,
       "closed": false
     }
@@ -3982,9 +3982,9 @@
     {
       "id": "CR-294",
       "round": "2026-12-21-01",
-      "verification": "startDaemon 仅在已有 daemon/PID/地址健康检查后删除 truss.addr；重复启动不会破坏原 daemon 的 stop 地址文件。新增回归测试验证。 本地 go test/vet 通过；见 RESULT.md。",
+      "verification": "startDaemon 先读 truss.addr 判断实际健康 daemon，再检查 PID 是否仍是 truss；真实地址不同/端口 fallback 时也拒绝重复启动且不删除 PID/addr；只有 PID 确实失效才清理 PID 文件，不再预先删除 addr。回归测试覆盖相同与不同 -addr。",
       "evidence": [
-        "2026-12-21-01/03-acceptance-3.md",
+        "2026-12-21-01/04-acceptance-4.md",
         "2026-12-21-01/RESULT.md"
       ],
       "title": "重复 truss serve -daemon 在健康检查前删掉运行中 daemon 的 truss.addr，使 truss stop 永久失败",

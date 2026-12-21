@@ -6,9 +6,9 @@
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
 - 当前版本：**v2.5.6-beta.1**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**beta.1**（第十三轮 CR 第三次修复验收未通过（v2.5.6-beta.1）：新增 P2 CR-293/294（root junction 写外部、重复 daemon 删 truss.addr），待返工与第四次验收；M32 GUI 后移 v2+）
+- 发布阶段：**beta.1**（第十三轮 CR 第四次修复验收未通过（v2.5.6-beta.1）：CR-294 在 fallback/port0/不同 addr 重复启动时仍删运行中 daemon 的 PID/addr；待修与第五次验收；M32 GUI 后移 v2+）
 - 最后核对：2026-12-21
-- 验收基线：`go test ./...` 442 个 pass（360 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,151,744 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 442 个 pass（360 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,154,816 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---
@@ -349,6 +349,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-21 | 第十三轮 CR 第四次修复验收**不通过**：CR-293/295/296/297 通过；CR-294 仅修同地址重复启动，`-addr 127.0.0.1:0`/fallback/不同 addr 的重复启动仍会删运行中 daemon 的 PID 与 `truss.addr`，`truss stop` 失效；版本保持 `v2.5.6-beta.1`，见 `.codereview/2026-12-21-01/04-acceptance-4.md` |
 | 2026-12-21 | 第十三轮 CR 第三次修复验收**不通过**：新增 CR-293～CR-297（2 P2 / 3 P3）；目标根 Windows junction 绕过安全写、重复 `serve -daemon` 删除运行中 daemon 的 `truss.addr` 使 `truss stop` 失效；版本保持 `v2.5.6-beta.1`，见 `.codereview/2026-12-21-01/03-acceptance-3.md` |
 | 2026-12-21 | 第十三轮 CR 第二次修复验收**不通过**：新增 CR-278～CR-292（1 P1 / 9 P2 / 5 P3）；runtime 构建丢并发失效、`project use`+`run .`、UNC 路径、workspace child `--force` 等回归；版本保持 `v2.5.6-beta.1`，见 `.codereview/2026-12-21-01/02-acceptance-2.md` |
 | 2026-12-21 | 第十三轮 CR 第一次修复验收**不通过**：19 通过 / 6 部分或未通过 / 8 未修；新增 CR-263～CR-277（1 P1 / 7 P2 / 7 P3）；修复轮引入 registry↔projects 锁环，CR-234 仍可绕过；版本保持 `v2.5.6-beta.1`，见 `.codereview/2026-12-21-01/01-acceptance-1.md` |

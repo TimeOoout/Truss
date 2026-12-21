@@ -4,7 +4,7 @@
 
 **v2.5.6-beta.1** · beta.1 · 最后核对 2026-12-21
 
-- 最新评审轮：**2026-12-21-01** — **验收未通过（第三次）**：新增 CR-293～CR-297（2 P2 / 3 P3）；CR-278～291 主修复大多通过，但根 junction 逃逸与重复 daemon 删 truss.addr 仍阻断，见 [03-acceptance-3.md](2026-12-21-01/03-acceptance-3.md)；第三次验收后修复进行中（待第四次验收）
+- 最新评审轮：**2026-12-21-01** — **验收未通过（第四次）**：CR-293/295/296/297 已通过；CR-294 仅修同地址路径，fallback/port0/不同 addr 的重复启动仍删除运行中 daemon 的 PID/addr，见 [04-acceptance-4.md](2026-12-21-01/04-acceptance-4.md)
 - 新政策未闭合阻塞项（P0–P2 / 契约违背）：**0**
 - P3 backlog：**22** 项 → [BACKLOG.md](BACKLOG.md)
 - 总账：289 条（fixed 235 / partial 29 / deferred 12 / accepted 7 / open 4 / wontfix 1 / recorded 1）

@@ -40,6 +40,16 @@ truss plugin install --builtin cr-ledger
 
 需要 Python 的插件首次打开时仍按本机 PATH / 托管 Python 规则解析；不随 exe 打包 Python 工具链。
 
+宿主在终端启动后会显示 `truss> ` 提示符，可直接输入 `run -workflow default .`、`status`、`plugin install --builtin dev-workflow`、`help`、`quit` 等命令（与 CLI 同一套解析）；`-repl=false` 可关闭。想让宿主脱离终端：
+
+```bash
+truss serve -daemon
+truss status
+truss stop
+```
+
+后台宿主日志在 `<data>/truss.log`，PID 在 `<data>/truss.pid`（默认 data 为 `.truss`）。
+
 ### 自定义 AGENTS.md
 
 ```bash

@@ -1,0 +1,168 @@
+// 本文件（serve.go）：`truss serve`（前台/daemon）与 `truss stop` —— 后台宿主、PID 与日志（M33）。
+//
+// truss: v2.5.3-alpha
+package main
+
+import (
+	"flag"
+	"fmt"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+func hostHealthy(addr string) bool {
+	if strings.TrimSpace(addr) == "" {
+		addr = "127.0.0.1:7777"
+	}
+	client := &http.Client{Timeout: 400 * time.Millisecond}
+	resp, err := client.Get("http://" + addr + "/healthz")
+	if err != nil {
+		return false
+	}
+	resp.Body.Close()
+	return resp.StatusCode == http.StatusOK
+}
+
+func waitHostHealthy(addr string, timeout time.Duration) bool {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if hostHealthy(addr) {
+			return true
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+	return false
+}
+
+func daemonPaths(dataDir string) (data, pid, log string) {
+	data = effectiveDataDir(dataDir)
+	return data, filepath.Join(data, "truss.pid"), filepath.Join(data, "truss.log")
+}
+
+func runServe(args []string) int {
+	fs := flag.NewFlagSet("truss serve", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	addr := fs.String("addr", "127.0.0.1:7777", "HTTP 监听地址")
+	dataDir := fs.String("data", "", "数据目录（默认 .truss）")
+	idle := fs.Duration("idle-timeout", 30*time.Minute, "空闲回收阈值（0 关闭）")
+	daemon := fs.Bool("daemon", false, "脱离终端在后台启动宿主；PID/日志写入 data 目录")
+	stop := fs.Bool("stop", false, "停止由 -daemon 启动的宿主（等价 truss stop）")
+	repl := fs.Bool("repl", stdinIsTerminal(), "前台启动时提供交互 REPL（终端默认）")
+	if err := fs.Parse(args); err != nil {
+		if err == flag.ErrHelp {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fmt.Fprintln(os.Stderr, "用法: truss serve [-addr 地址] [-data 目录] [-idle-timeout 时长] [-daemon|-stop] [-repl=true|false]")
+		return 2
+	}
+	if *stop {
+		return stopHost(*dataDir)
+	}
+	if *daemon {
+		return startDaemon(*addr, *dataDir, *idle)
+	}
+	return runHost(hostOptions{Addr: *addr, DataDir: *dataDir, Idle: *idle, Repl: *repl})
+}
+
+func runStop(args []string) int {
+	fs := flag.NewFlagSet("truss stop", flag.ContinueOnError)
+	fs.SetOutput(os.Stderr)
+	dataDir := fs.String("data", ".truss", "数据目录（读取 truss.pid）")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fmt.Fprintln(os.Stderr, "用法: truss stop [-data 目录]")
+		return 2
+	}
+	return stopHost(*dataDir)
+}
+
+func startDaemon(addr, dataDir string, idle time.Duration) int {
+	data, pidPath, logPath := daemonPaths(dataDir)
+	if err := os.MkdirAll(data, 0o755); err != nil {
+		fmt.Fprintln(os.Stderr, "truss serve -daemon:", err)
+		return 1
+	}
+	if raw, err := os.ReadFile(pidPath); err == nil {
+		pid, _ := strconv.Atoi(strings.TrimSpace(string(raw)))
+		if hostHealthy(addr) {
+			fmt.Fprintf(os.Stderr, "truss serve -daemon: 已有宿主运行（pid=%d, addr=%s）\n", pid, addr)
+			return 1
+		}
+		_ = os.Remove(pidPath) // 过期 PID 文件
+	}
+	if hostHealthy(addr) {
+		fmt.Fprintf(os.Stderr, "truss serve -daemon: 地址 %s 已有宿主响应\n", addr)
+		return 1
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "truss serve -daemon:", err)
+		return 1
+	}
+	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "truss serve -daemon:", err)
+		return 1
+	}
+	args := []string{"serve", "-addr", addr, "-data", data, "-idle-timeout", idle.String(), "-repl=false"}
+	cmd := exec.Command(exe, args...)
+	cmd.Stdout = logFile
+	cmd.Stderr = logFile
+	detachProcess(cmd)
+	if err := cmd.Start(); err != nil {
+		logFile.Close()
+		fmt.Fprintln(os.Stderr, "truss serve -daemon:", err)
+		return 1
+	}
+	pid := cmd.Process.Pid
+	if err := os.WriteFile(pidPath, []byte(strconv.Itoa(pid)+"\n"), 0o644); err != nil {
+		_ = cmd.Process.Kill()
+		logFile.Close()
+		fmt.Fprintln(os.Stderr, "truss serve -daemon: 写 PID 失败:", err)
+		return 1
+	}
+	_ = cmd.Process.Release()
+	_ = logFile.Close()
+	if !waitHostHealthy(addr, 8*time.Second) {
+		fmt.Fprintf(os.Stderr, "truss serve -daemon: 宿主未在 8s 内就绪；查看日志 %s\n", logPath)
+		return 1
+	}
+	fmt.Printf("Truss 已在后台启动\n  pid: %d\n  addr: %s\n  log: %s\n  stop: truss stop -data %s\n", pid, addr, logPath, dataDir)
+	return 0
+}
+
+func stopHost(dataDir string) int {
+	_, pidPath, _ := daemonPaths(dataDir)
+	raw, err := os.ReadFile(pidPath)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "truss stop: 没有找到 PID 文件（先 truss serve -daemon）:", err)
+		return 1
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(raw)))
+	if err != nil || pid <= 0 {
+		fmt.Fprintln(os.Stderr, "truss stop: PID 文件非法:", pidPath)
+		return 1
+	}
+	proc, err := os.FindProcess(pid)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "truss stop:", err)
+		return 1
+	}
+	if err := proc.Kill(); err != nil {
+		fmt.Fprintln(os.Stderr, "truss stop:", err)
+		return 1
+	}
+	_ = os.Remove(pidPath)
+	fmt.Printf("已停止 Truss 宿主（pid=%d）\n", pid)
+	return 0
+}

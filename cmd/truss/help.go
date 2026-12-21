@@ -26,6 +26,8 @@ var topLevelHelp = []helpEntry{
 	{"project", "project check / init / activate"},
 	{"workspace", "workspace check"},
 	{"run", "执行项目 workflow；run list / run get <id> 查历史"},
+	{"serve", "启动宿主（前台/ -daemon 后台）；-stop 或 truss stop 停止"},
+	{"stop", "停止 truss serve -daemon 启动的后台宿主"},
 	{"twc", "context、round、plan、answer 等 TWC 工作流工具"},
 	{"hook", "agent 宿主 hook（session-start / pre-tool / post-tool；-host claude-code）"},
 	{"mcp", "stdio MCP 治理面（默认只读；-allow-write 启用写工具）"},
@@ -77,6 +79,10 @@ func helpFor(name string) (string, bool) {
 		return "用法: truss check [manifest.json...] [-addr 地址] [-data 目录]\n省略文件时从 stdin 读 JSON；退出码非 0 表示 ok=false。", true
 	case "repair":
 		return "用法: truss repair [-budget N] [manifest.json...] [-addr 地址] [-data 目录]", true
+	case "serve":
+		return "用法: truss serve [-addr 地址] [-data 目录] [-idle-timeout 时长] [-daemon|-stop] [-repl=true|false]\n无子命令启动宿主等价于 truss serve；终端默认启动 REPL，-daemon 脱离终端并写 data/truss.pid 与 data/truss.log。", true
+	case "stop":
+		return "用法: truss stop [-data 数据目录]\n停止 daemon 启动的宿主并清理 PID 文件。", true
 	}
 	return "", false
 }

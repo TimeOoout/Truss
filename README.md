@@ -4,12 +4,12 @@
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-online-blue?style=flat)](https://timeooout.github.io/Truss/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat)](LICENSE)
 <!-- BEGIN CR-LEDGER:README-VERSION -->
-[![Version](https://img.shields.io/badge/version-v2.5.2--alpha-orange?style=flat)](ROADMAP.md)
+[![Version](https://img.shields.io/badge/version-v2.5.3--alpha-orange?style=flat)](ROADMAP.md)
 <!-- END CR-LEDGER:README-VERSION -->
 [![Go](https://img.shields.io/badge/go-1.27%2B-00ADD8?style=flat)](go.mod)
 
 <!-- BEGIN CR-LEDGER:README-HEADER -->
-> 对应版本：v2.5.2-alpha（最后核对 2026-12-20）
+> 对应版本：v2.5.3-alpha（最后核对 2026-12-20）
 >
 > 进度、里程碑、验收基线的唯一事实来源是 [ROADMAP.md](ROADMAP.md)；本 README 只做入口。
 <!-- END CR-LEDGER:README-HEADER -->
@@ -33,6 +33,7 @@
 - **agent hook 与中途决策**：`truss hook`（session-start / pre-tool / post-tool 的 opt-in 防绕过 hook）与 workflow `decision` 节点（agent/human 暂停决策，`truss twc answer`）；见 [docs/agent-hooks.md](docs/agent-hooks.md)。
 - **按需契约/文档**：`truss explain <RULE-ID>` 查规则、`truss docs <topic>` 查专题（plugin/workflow/schema/quickstart…）；MCP 同源 resources。
 - **运行时权限审批（M32）**：`project.json.approvals` 开启后，插件可申请被 allowlist 拦截但已在 manifest 声明的能力；`truss approval list|approve|deny` / HTTP `/v1/approvals` / MCP `approval_list|approval_answer` 审批。
+- **交互 REPL 与后台宿主（M33）**：默认终端启动宿主后进入 `truss> `（`run` / `status` / `plugin install --builtin ...` / `quit` 等复用 CLI）；`truss serve -daemon` 后台宿主（PID `<data>/truss.pid`、日志 `<data>/truss.log`）与 `truss stop`。
 - **独立演示模板**：`templates/demo-web/`（不内嵌令牌，手动填 token 仅存 sessionStorage）。
 
 能力详情与限制：[docs/sdk-capabilities.md](docs/sdk-capabilities.md)、[docs/project-templates.md](docs/project-templates.md)、
@@ -258,11 +259,11 @@ Signed-off-by: Your Real Name <you@example.com>
 ## 版本与路线图
 
 <!-- BEGIN CR-LEDGER:README-CURRENT -->
-当前 **v2.5.2-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
+当前 **v2.5.3-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
 验收通过后的新周期按 MINOR+1 开始；详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.5.2-alpha**（PATCH+1）：M31 单 exe 项目起步已完成；M32 插件运行时权限申请 / agent-human 审批通道进行中；M12/M13/M15 推迟到 v2+。
+当前为 **v2.5.3-alpha**：M31 已完成；M32 第一版核心已落地（wasm/GUI 后续）；M33 交互 REPL 与后台宿主已完成；M12/M13/M15 推迟到 v2+。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 许可与社区

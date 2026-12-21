@@ -4,11 +4,11 @@
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
-- 当前版本：**v2.5.2-alpha**
+- 当前版本：**v2.5.3-alpha**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**alpha**（M31 已完成；M32 运行时权限申请/审批第一版核心已落地（Host manager、project approvals、HTTP/CLI/MCP、Go exec/Python SDK）；wasm SDK 桥/GUI 面板待后续；M12/M13/M15 推迟到 v2+）
+- 发布阶段：**alpha**（M31 已完成；M32 第一版核心已落地；M33 交互 REPL + truss serve -daemon / truss stop 已完成（PATCH+1）；M12/M13/M15 推迟到 v2+）
 - 最后核对：2026-12-20
-- 验收基线：`go test ./...` 420 个 pass（338 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 12,988,928 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 423 个 pass（341 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,012,992 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---
@@ -243,6 +243,7 @@ ACL 区分不了「框架」和「插件」——两者的权限完全一样。
 | M15 | 文件访问审计 | 推迟到 v2+ | 只做留痕（ETW），不做实时阻断；需要管理员权限，默认关闭 |
 | M31 | 单 exe 项目起步（release 收口） | **已完成** | 语言无关治理骨架：`truss new workspace|project` 显式区分（workspace 仅建 `truss.workspace`；project 建骨架并登记到上层或同址 workspace）；`truss new project` 写 `truss.project/`、自描述 `truss.workspace/`、**`ROADMAP.md` 全项目唯一事实来源**（生成+结构校验）、`.devnote/`、`.codereview/`、短 `AGENTS.md`；不生成语言源码；`truss help [cmd]` / `--help` 与选择型 `--list`（starter/workflow 目录）统一命令目录。**内建 workflow 全部可选**：仅写最小合同 `default`=project-check；`devnote`/`cr`/`release` 等语言无关目录模板通过 `truss workflow list/add` 选用（不自动安装）。**template export/import**（`truss-template/v1`）：`template.json`+`files/`，含项目配置、workflow、ROADMAP/AGENTS、plugin 源码；`export` 排除 `.truss/runs/.git/secrets`，`import`=安全解包+替换`{{name}}`+写后校验回滚，不执行脚本/不自动编译安装。agent 规则按需查询（`truss explain`/`truss docs`/MCP resources）；第一方插件可选内嵌 bundle；不改 TWC schema（0078 修订 2）。 **Quickstart**：新增 `docs/quickstart.md` + `truss quickstart [dir]`（= `new project` 默认参数 + 下一步卡片，不启动宿主/不装插件）；人类 5 分钟离线地板（new/project check → 启动宿主 → run default）、agent 路径（短 AGENTS/ROADMAP、decision pause+answer、hook/MCP）、template 往返；验收为干净目录单 exe 无网络 smoke。 **AGENTS.md**：`truss new project`/quickstart 必写项目根 `AGENTS.md`；优先级 `--agents <file>`（原样复制）> template 的 AGENTS > exe 内嵌默认模板（渲染项目名）；默认仅短协议+指针（ROADMAP 为 SSOT、twc context/round/run、ruleId→truss explain、docs plugin、decision answer、hook），不复制 schema/错误编号；校验失败在任何写入前报错。 **已落地（2026-12-20，v2.5.1-alpha）**：`truss new workspace|project`（语言无关骨架、workspace 自动登记/同址自引用、ROADMAP.md、AGENTS.md、`--agents` 优先级、devnote/cr/release 可选 workflow add）、`truss quickstart`、`truss help`/`--help` 与 `--list`、`truss workflow list|add`、`truss template export|import`（truss-template/v1，配置/workflow/ROADMAP/AGENTS/声明 plugin 源码、zip 安全检查、不执行脚本）；docs/quickstart.md；新增测试。**已落地补充**：`truss explain <RULE-ID>` / `truss docs <topic>`（内嵌 docs/，contractdocs 包）与 MCP resources（schema/guide/rule，initialize 声明 resources）；**已落地补充**：第一方内嵌 bundle（`truss-plugins/embed.go` + `cmd/truss/builtin_bundles.go`）→ `truss plugin install --builtin dev-workflow|site-workflow|cr-ledger` 现场组装标准 Python zip 并走宿主 `/v1/plugins/install`；**已完成**：`truss-plugins/timeooout-dev-workflow/scripts/single_exe_smoke.py`（仅复制 exe 到干净 temp → help/quickstart/project check/roadmap check/workspace check → 临时宿主 → run default → run list）；CI 两步（Linux/Windows）加入该 step；本地手动同流程通过。 **已落地补充**：`truss roadmap check` 结构校验（元信息/里程碑/Workflows 链接），`new project`/`template import` 写后校验。 |
 | M32 | 插件运行时权限申请与审批通道 | 进行中 | 默认拒绝、manifest 声明为上限；插件通过宿主申请被 project/workspace allowlist 拦下的已声明能力；PendingApproval pending/approved/denied/expired/consumed，TTL + 审计；HTTP `/v1/permissions/request` + `/v1/approvals*`、MCP approval_list/approval_answer、CLI truss approval、GUI 面板；scope once/run，不自动写回 project.json；workflow decision 与审批分离（0079）。 **已落地（2026-12-20，第一版核心）**：`ProjectSpec.approvals {enabled,approver}`（P-027）；`capability.ApprovalManager`（pending/approved/denied/expired/consumed、TTL、once/run、approver 约束、限流）；`Host.RequestApproval` 仅允许 manifest 已声明且被 allowlist 拦截的能力；`Policy.Allow` 消费临时 grant；HTTP `POST /v1/permissions/request` + GET/POST `/v1/approvals*`；CLI `truss approval list|show|approve|deny`；MCP `approval_list|approval_answer`；Go exec `sdk.RequestPermission`、Python `request_permission`；run 记录 `pendingApprovals`；测试。**待后续**：wasm 能力桥、GUI 待处理面板、runId 自动关联/恢复与完整审计事件。 |
+| M33 | 交互 REPL 与后台宿主 | **已完成** | 宿主无子命令且 stdin 为终端时提供 `truss> ` REPL，直接复用 CLI 函数解析并注入启动的 -addr/-data；支持 run/status/logs/plugin/workflow/approval/check/repair/api/twc/docs/explain/help/quit；`truss serve [-daemon|-stop]` 前台/脱离终端宿主，PID `<data>/truss.pid`、日志 `<data>/truss.log`，Windows detached / Unix setsid，`truss stop` 清理；不做 systemd/Windows service（0080）。 | **已落地（2026-12-21）**：默认终端宿主启动 `truss> ` REPL（run/status/logs/plugin/workflow/approval/check/repair/api/twc plan|answer/docs/explain/help/quit；复用 CLI 函数并注入启动 -addr/-data；`-repl=false` 关闭；stdin BOM 容错）；`truss serve [-daemon|-stop]` + `truss stop`；PID `<data>/truss.pid`、日志 `<data>/truss.log`；Windows detached process / Unix setsid；`single_exe_smoke.py` 增 REPL + daemon smoke；测试。
 
 ### v3 —— TWC L2 / L2.5（概率规划）
 
@@ -346,6 +347,8 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-21 | M33 完成（v2.5.3-alpha）：终端宿主内置 `truss> ` REPL（复用 CLI；run/status/plugin install/quit 等）；`truss serve -daemon|-stop` 与 `truss stop`、PID/日志、Windows/Linux 脱离终端；smoke 扩展；基线 423 pass / 13,012,992 B |
+| 2026-12-21 | M32 第一版 → M33 开始；PATCH+1 `v2.5.2-alpha → v2.5.3-alpha`；新增交互 REPL 与后台宿主/停止/日志/PID 设计（0080） |
 | 2026-12-21 | Quickstart 评审修复：未知子命令报错退出 2（不再静默启动宿主）；无项目启动打印 quickstart/help 提示；`workflow add` 自动同步 ROADMAP Workflows 表且 `roadmap check` 校验二者一致；docs/quickstart 增补 `plugin install --builtin`；README 将 Release 单 exe quickstart 提为首屏路径；smoke 增 builtin fixture/docs/explain/template/workspace；explain 格式化规则行；单 exe 基线不变 420 pass / 12,988,928 B |
 | 2026-12-20 | M32 第一版核心落地（v2.5.2-alpha）：`project.json.approvals`、capability ApprovalManager/Host.RequestApproval/Policy 临时 grant、HTTP 权限申请+审批端点、CLI truss approval、MCP approval_list/answer、Go exec/Python SDK RequestPermission、run pendingApprovals；基线 420 pass / 12,980,224 B；wasm/GUI 待后续 |
 | 2026-12-20 | M31 完成 → M32 开始；PATCH+1 `v2.5.1-alpha → v2.5.2-alpha`；按 0079 实现运行时权限申请与审批通道 |

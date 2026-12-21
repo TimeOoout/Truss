@@ -1,0 +1,164 @@
+// 本文件（repl.go）：宿主启动后的交互 REPL —— 复用同一套 CLI 函数，不重新实现业务逻辑（M33）。
+//
+// truss: v2.5.3-alpha
+package main
+
+import (
+	"bufio"
+	"context"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+func stdinIsTerminal() bool {
+	fi, err := os.Stdin.Stat()
+	return err == nil && fi.Mode()&os.ModeCharDevice != 0
+}
+
+func effectiveDataDir(dataDir string) string {
+	if strings.TrimSpace(dataDir) == "" {
+		dataDir = ".truss"
+	}
+	if abs, err := filepath.Abs(dataDir); err == nil {
+		return abs
+	}
+	return dataDir
+}
+
+func waitHostReady(addr string, timeout time.Duration) {
+	deadline := time.Now().Add(timeout)
+	client := &http.Client{Timeout: 400 * time.Millisecond}
+	for time.Now().Before(deadline) {
+		resp, err := client.Get("http://" + addr + "/healthz")
+		if err == nil {
+			resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				return
+			}
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+// hostFlagsForREPL 把宿主启动时的 -addr / -data 注入需要 http 的命令。
+// 参数顺序保持 CLI 的 flag-before-positional 约定。
+func hostFlagsForREPL(name string, args []string, addr, dataDir string) []string {
+	flags := []string{"-addr", addr, "-data", dataDir}
+	prepend := func(rest []string) []string { return append(append([]string{}, flags...), rest...) }
+	switch name {
+	case "run":
+		if len(args) > 0 && (args[0] == "list" || args[0] == "get") {
+			return append(append([]string{args[0]}, flags...), args[1:]...)
+		}
+		return prepend(args)
+	case "plugin":
+		if len(args) == 0 {
+			return args
+		}
+		return append(append([]string{args[0]}, flags...), args[1:]...)
+	case "twc":
+		if len(args) > 0 && (args[0] == "plan" || args[0] == "answer") {
+			return append(append([]string{args[0]}, flags...), args[1:]...)
+		}
+		return args
+	case "status", "logs", "approval", "check", "repair", "api":
+		return prepend(args)
+	default:
+		return args
+	}
+}
+
+func dispatchREPL(tokens []string, cancel context.CancelFunc, addr, dataDir string) int {
+	name := tokens[0]
+	args := tokens[1:]
+	switch name {
+	case "quit", "exit":
+		cancel()
+		return 0
+	case "help":
+		return runHelp(args)
+	case "status":
+		return runStatus(hostFlagsForREPL("status", args, addr, dataDir))
+	case "logs":
+		return runLogs(hostFlagsForREPL("logs", args, addr, dataDir))
+	case "run":
+		return runWorkflowCLI(hostFlagsForREPL("run", args, addr, dataDir))
+	case "plugin":
+		return runPlugin(hostFlagsForREPL("plugin", args, addr, dataDir))
+	case "workflow":
+		return runWorkflowCommand(args)
+	case "approval":
+		return runApproval(hostFlagsForREPL("approval", args, addr, dataDir))
+	case "check":
+		return runGateCLI("check", hostFlagsForREPL("check", args, addr, dataDir))
+	case "repair":
+		return runGateCLI("repair", hostFlagsForREPL("repair", args, addr, dataDir))
+	case "api":
+		return runAPI(hostFlagsForREPL("api", args, addr, dataDir))
+	case "twc":
+		return runTWC(hostFlagsForREPL("twc", args, addr, dataDir))
+	case "docs":
+		return runDocs(args)
+	case "explain":
+		return runExplain(args)
+	case "roadmap":
+		return runRoadmap(args)
+	case "new":
+		return runNew(args)
+	case "quickstart":
+		return runQuickstart(args)
+	case "template":
+		return runTemplate(args)
+	case "project":
+		return runProject(args)
+	case "workspace":
+		return runWorkspace(args)
+	case "build":
+		return runBuild(args)
+	case "mcp", "hook":
+		fmt.Fprintf(os.Stderr, "%s 需要独立 stdio，请在 REPL 外运行 `truss %s`。\n", name, name)
+		return 2
+	default:
+		fmt.Fprintf(os.Stderr, "未知命令 %q；输入 help 查看。\n", name)
+		return 2
+	}
+}
+
+func splitREPLLine(line string) []string {
+	line = strings.TrimPrefix(strings.TrimSpace(line), "\ufeff")
+	return strings.Fields(line)
+}
+
+// runREPL 在宿主启动后的终端提供 prompt 循环；quit/exit 或 EOF 会取消宿主 context。
+func runREPL(ctx context.Context, cancel context.CancelFunc, addr, dataDir string) {
+	// 宿主监听就绪后再显示提示符，避免第一条命令误报连接失败。
+	waitHostReady(addr, 15*time.Second)
+	sc := bufio.NewScanner(os.Stdin)
+	fmt.Print("truss> ")
+	for sc.Scan() {
+		tokens := splitREPLLine(sc.Text())
+		if len(tokens) == 0 {
+			fmt.Print("truss> ")
+			continue
+		}
+		if tokens[0] == "quit" || tokens[0] == "exit" {
+			cancel()
+			return
+		}
+		code := dispatchREPL(tokens, cancel, addr, dataDir)
+		if code != 0 {
+			fmt.Fprintf(os.Stderr, "(exit %d)\n", code)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		default:
+		}
+		fmt.Print("truss> ")
+	}
+	cancel()
+}

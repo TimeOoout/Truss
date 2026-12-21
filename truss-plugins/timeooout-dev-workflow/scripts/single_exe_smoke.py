@@ -110,6 +110,24 @@ def main():
                  "-workflow", "default", "."], demo, env)
             run([str(exe), "run", "list", "-addr", "127.0.0.1:%d" % port, "-data", str(data)],
                 demo, env)
+            # M33: interactive REPL in the same terminal (forced here because stdin is a pipe).
+            rport = free_port()
+            repl = subprocess.run(
+                [str(exe), "-repl=true", "-addr", "127.0.0.1:%d" % rport,
+                 "-data", str(clean / "repl-data")],
+                cwd=str(demo), env=env, input="help\nquit\n", text=True,
+                encoding="utf-8", errors="replace", stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE, timeout=30,
+            )
+            if repl.returncode != 0 or "truss>" not in repl.stdout:
+                raise SystemExit("repl smoke failed: rc=%s out=%r err=%r" % (
+                    repl.returncode, repl.stdout[-500:], repl.stderr[-500:]))
+            # M33: daemon host + stop (separate addr/data).
+            dport = free_port()
+            ddata = clean / "daemon-data"
+            run([str(exe), "serve", "-daemon", "-addr", "127.0.0.1:%d" % dport,
+                 "-data", str(ddata)], clean, env)
+            run([str(exe), "stop", "-data", str(ddata)], clean, env)
         finally:
             log.close()
             if host is not None and host.poll() is None:

@@ -11,16 +11,12 @@
 package main
 
 import (
-	"context"
 	"flag"
 	"fmt"
 	"os"
-	"os/signal"
 	"strings"
-	"syscall"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/app"
 	"github.com/TimeOoout/truss/twc/project"
 )
 
@@ -115,6 +111,12 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "repair" {
 		os.Exit(runGateCLI("repair", os.Args[2:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "serve" {
+		os.Exit(runServe(os.Args[2:]))
+	}
+	if len(os.Args) > 1 && os.Args[1] == "stop" {
+		os.Exit(runStop(os.Args[2:]))
+	}
 	// 首参不是 flag 且不在已知子命令表里：明确报错，不能悄悄启动宿主。
 	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
 		fmt.Fprintf(os.Stderr, "truss: 未知命令 %q（查看 truss help）\n", os.Args[1])
@@ -133,6 +135,7 @@ func main() {
 
 	// 空闲回收：打开的插件超过该时长未被使用就自动关闭（0 关闭）。
 	idle := flag.Duration("idle-timeout", 30*time.Minute, "打开插件的空闲回收阈值（0 关闭）")
+	repl := flag.Bool("repl", stdinIsTerminal(), "宿主启动后提供交互 REPL（终端默认；管道/后台不启用）")
 
 	// 注意默认值绑的是 127.0.0.1 而不是 0.0.0.0：
 	// 这是本地软件，只应被本机访问，不该暴露到局域网。
@@ -143,18 +146,5 @@ func main() {
 		fmt.Fprintln(os.Stderr, "  全部命令: truss help")
 	}
 
-	// 用 context 传播取消信号，而不是在 app 内部各自监听 os.Signal。
-	// 好处是所有子系统共享同一个 ctx，Ctrl+C 时能统一、有序地退出。
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	if err := app.Run(ctx, app.Config{Addr: *addr, Version: version, DataDir: *dataDir, IdleTimeout: *idle}); err != nil {
-		// 错误统一打到 stderr，并以非 0 退出码结束，
-		// 方便脚本/服务管理器判断进程是否正常退出。
-		fmt.Fprintln(os.Stderr, "truss:", err)
-		os.Exit(1)
-	}
-
-	// 正常退出（ctx 被取消）时什么都不用做：
-	// 清理工作已经由 app.Run 在返回前完成。
+	os.Exit(runHost(hostOptions{Addr: *addr, DataDir: *dataDir, Idle: *idle, Repl: *repl}))
 }

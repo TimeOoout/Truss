@@ -1,0 +1,39 @@
+// 本文件（host.go）：宿主进程启动（默认入口与 `truss serve` 共用），含可选交互 REPL（M33）。
+//
+// truss: v2.5.3-alpha
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/TimeOoout/truss/internal/app"
+)
+
+type hostOptions struct {
+	Addr    string
+	DataDir string
+	Idle    time.Duration
+	Repl    bool
+}
+
+func runHost(opts hostOptions) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if opts.Repl {
+		addr := opts.Addr
+		if addr == "" {
+			addr = "127.0.0.1:7777"
+		}
+		go runREPL(ctx, stop, addr, effectiveDataDir(opts.DataDir))
+	}
+	if err := app.Run(ctx, app.Config{Addr: opts.Addr, Version: version, DataDir: opts.DataDir, IdleTimeout: opts.Idle}); err != nil {
+		fmt.Fprintln(os.Stderr, "truss:", err)
+		return 1
+	}
+	return 0
+}

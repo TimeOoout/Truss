@@ -63,3 +63,40 @@ func TestAsyncRunParsesRoundCredentials(t *testing.T) {
 		t.Fatalf("async round creds failed: %d %s called=%v", rr.Code, rr.Body.String(), called)
 	}
 }
+
+func TestProjectGoalRouteRequiresProjectTokenAndDispatchesAction(t *testing.T) {
+	deps := CapabilityDeps{
+		Token: "admin",
+		ProjectTokenDir: func(tok string) (string, bool) {
+			if tok == "ptok" {
+				return "/p/truss.project", true
+			}
+			return "", false
+		},
+		AuthorizeProjectRun: func(token, dir string) bool { return token == "ptok" && dir == "/p" },
+	}
+	called := ""
+	h := handleProjectRound(func(ctx context.Context, action string, payload map[string]any) (any, error) {
+		called = action
+		if payload["dir"] != "/p" {
+			t.Fatalf("dir payload lost: %#v", payload)
+		}
+		return map[string]any{"active": false}, nil
+	}, deps)
+	req := httptest.NewRequest(http.MethodPost, "/v1/project/goal/status", strings.NewReader(`{"dir":"/p"}`))
+	req.SetPathValue("action", "status")
+	req.Header.Set("X-Truss-Token", "admin")
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+	if rr.Code != http.StatusForbidden || called != "" {
+		t.Fatalf("admin must be forbidden on goal route: %d called=%q", rr.Code, called)
+	}
+	req = httptest.NewRequest(http.MethodPost, "/v1/project/goal/status", strings.NewReader(`{"dir":"/p"}`))
+	req.SetPathValue("action", "status")
+	req.Header.Set("X-Truss-Token", "ptok")
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK || called != "status" {
+		t.Fatalf("project token goal route failed: %d %s called=%q", rr.Code, rr.Body.String(), called)
+	}
+}

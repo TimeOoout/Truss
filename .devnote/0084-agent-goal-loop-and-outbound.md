@@ -289,3 +289,9 @@ goal 表单
 - projectGoalCheck 在执行引用 workflow 前重新读取文件并对比 stage.WorkflowSHA256；不一致或读取失败 → stage.LastError、goal.Status=blocked、FinishReason=workflow snapshot changed，不创建 run。
 - 新增 TestGoalCheckRejectsChangedWorkflowSnapshot：start 后修改 default workflow → check 返回 blocked + sha256 提示 + RunIDs 为空。
 - 验证：go test ./... 468 pass（386 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,312,000 B。
+
+## 实施进度补充（0084 HTTP goal 路由契约测试）
+
+- 新增 TestProjectGoalRouteRequiresProjectTokenAndDispatchesAction：admin token 对 /v1/project/goal/status 403；project token 200 且 action=status、dir=/p 正确传给 goalAction。
+- 注：测试直接调用共享 handleProjectRound（goal 路由同 handler），路由表注册已由 build/集成运行覆盖。
+- 验证：go test ./... 469 pass（387 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,312,000 B。

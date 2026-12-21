@@ -143,3 +143,13 @@
 - app `TestInvalidateProjectRuntimesBumpsGeneration`：runtime generation/stale invalidation。
 
 验证：go test ./... 439 pass（357 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,149,696 B（v2.5.6-beta.1）。
+
+## 第三次验收后修复批次（2026-12-21）
+
+- **CR-293**：新增 Windows reparse-point 检测 isLinkLike，safeWriteNewFile/safeReadExistingFile/safeRemoveIfSafe 与 writeNewFiles 都检查 root 本身；junction 根目录被拒，模板遍历也使用统一检测。
+- **CR-294**：startDaemon 仅在已有 daemon/PID/地址健康检查后删除 truss.addr；重复启动不会破坏原 daemon 的 stop 地址文件。新增回归测试验证。
+- **CR-295**：模板描述名称参数化仅按开头名称边界替换，不再 strings.ReplaceAll 全场景误伤短名/workspace 单词；新增短名回归测试。
+- **CR-296**：REPL workflow list/add 在 replCurrentProject 存在时注入 -dir 当前会话项目，跟随 project use。
+- **CR-297**：新增 CR-293 root junction 拒绝、CR-294 重复 daemon 保留 addr、CR-295 短名替换回归测试，覆盖新增 P2/P3 路径。
+
+验证：go test ./... 442 pass（360 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,151,744 B（v2.5.6-beta.1）。

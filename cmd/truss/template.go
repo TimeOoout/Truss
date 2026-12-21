@@ -98,7 +98,7 @@ func collectTemplatePath(root, rel string, files map[string][]byte) error {
 	if err != nil {
 		return err
 	}
-	if info.Mode()&os.ModeSymlink != 0 {
+	if isLinkLike(info) {
 		return fmt.Errorf("模板不接受符号链接: %s", rel)
 	}
 	if !info.IsDir() {
@@ -130,7 +130,9 @@ func collectTemplatePath(root, rel string, files map[string][]byte) error {
 			}
 			return nil
 		}
-		if d.Type()&os.ModeSymlink != 0 {
+		if di, dierr := d.Info(); dierr != nil {
+			return dierr
+		} else if isLinkLike(di) {
 			return fmt.Errorf("模板不接受符号链接: %s", r)
 		}
 		if d.IsDir() {
@@ -283,8 +285,10 @@ func runTemplateExport(args []string) int {
 				if json.Unmarshal(obj["name"], &nm) == nil && nm == spec.Name {
 					obj["name"] = json.RawMessage(strconv.Quote("{{name}}"))
 					var desc string
-					if json.Unmarshal(obj["description"], &desc) == nil && strings.Contains(desc, spec.Name) {
-						obj["description"] = json.RawMessage(strconv.Quote(strings.ReplaceAll(desc, spec.Name, "{{name}}")))
+					if json.Unmarshal(obj["description"], &desc) == nil {
+						if nd := parameterizeLeadingName(desc, spec.Name); nd != desc {
+							obj["description"] = json.RawMessage(strconv.Quote(nd))
+						}
 					}
 					if out, err := json.MarshalIndent(obj, "", "  "); err == nil {
 						files["truss.project/project.json"] = append(out, '\n')
@@ -298,8 +302,10 @@ func runTemplateExport(args []string) int {
 				if s, _ := ws["name"].(string); s == spec.Name {
 					ws["name"] = "{{name}}"
 				}
-				if s, _ := ws["description"].(string); strings.Contains(s, spec.Name) {
-					ws["description"] = strings.ReplaceAll(s, spec.Name, "{{name}}")
+				if s, _ := ws["description"].(string); s != "" {
+					if nd := parameterizeLeadingName(s, spec.Name); nd != s {
+						ws["description"] = nd
+					}
 				}
 				if ps, ok := ws["projects"].([]any); ok {
 					for _, p := range ps {
@@ -350,6 +356,21 @@ func runTemplateExport(args []string) int {
 	}
 	fmt.Printf("已导出模板 %s（%d 个文件，%d 个插件源码目录）\n", outPath, len(files), len(plugins))
 	return 0
+}
+
+// parameterizeLeadingName 只替换开头、以分隔符/空白结尾的项目名，避免短名 "a" 误伤 "workspace"（CR-295）。
+func parameterizeLeadingName(text, name string) string {
+	if name == "" || !strings.HasPrefix(text, name) {
+		return text
+	}
+	if text == name {
+		return "{{name}}"
+	}
+	next, _ := utf8.DecodeRuneInString(text[len(name):])
+	if next == ' ' || next == '（' || next == '(' || next == '—' || next == ':' || next == '：' || next == '，' || next == ',' {
+		return "{{name}}" + text[len(name):]
+	}
+	return text
 }
 
 func writeTemplateZip(outPath string, manifest []byte, files map[string][]byte) error {
@@ -444,7 +465,9 @@ func loadTemplateArchive(source string) (templateManifest, map[string][]byte, er
 			if path == base {
 				return nil
 			}
-			if d.Type()&os.ModeSymlink != 0 {
+			if di, dierr := d.Info(); dierr != nil {
+				return dierr
+			} else if isLinkLike(di) {
 				return fmt.Errorf("模板不接受符号链接: %s", path)
 			}
 			if d.IsDir() {

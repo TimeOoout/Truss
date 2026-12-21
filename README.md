@@ -264,7 +264,7 @@ Signed-off-by: Your Real Name <you@example.com>
 验收通过后的新周期按 MINOR+1 开始；详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.5.6-beta.1**：第十三轮 CR 第二次修复验收未通过，新增 CR-278～CR-292（1 P1/9 P2/5 P3），待返工与第三次验收；M32 GUI 后移 v2+；M12/M13/M15 推迟到 v2+。
+当前为 **v2.5.6-beta.1**：第十三轮 CR 第三次修复验收未通过（新增 CR-293～CR-297：2 P2/3 P3），待返工与第四次验收；M32 GUI 后移 v2+；M12/M13/M15 推迟到 v2+。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 许可与社区

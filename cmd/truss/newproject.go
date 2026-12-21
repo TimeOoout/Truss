@@ -119,7 +119,7 @@ func nearestExistingDir(abs string) string {
 }
 
 func writeNewFiles(abs string, files map[string][]byte) error {
-	if fi, err := os.Lstat(abs); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+	if fi, err := os.Lstat(abs); err == nil && isLinkLike(fi) {
 		return fmt.Errorf("目标目录不能是符号链接: %s", abs)
 	}
 	for rel, raw := range files {
@@ -136,6 +136,9 @@ func writeNewFiles(abs string, files map[string][]byte) error {
 
 // safeWriteNewFile 逐组件 Lstat，拒绝目标树中的 symlink/junction 以及非普通文件（CR-242）。
 func safeWriteNewFile(root, rel string, raw []byte, mode os.FileMode) error {
+	if fi, err := os.Lstat(root); err == nil && isLinkLike(fi) {
+		return fmt.Errorf("目标根目录是符号链接/junction: %s", root)
+	}
 	parts := strings.Split(rel, string(filepath.Separator))
 	cur := root
 	for i, part := range parts {
@@ -154,7 +157,7 @@ func safeWriteNewFile(root, rel string, raw []byte, mode os.FileMode) error {
 			}
 			continue
 		}
-		if fi.Mode()&os.ModeSymlink != 0 {
+		if isLinkLike(fi) {
 			return fmt.Errorf("目标路径包含符号链接/junction: %s", cur)
 		}
 		if last {
@@ -180,6 +183,9 @@ func safeWriteExistingTree(root, rel string, raw []byte, mode os.FileMode) error
 
 // safeReadExistingFile 逐组件 Lstat 后读取普通文件；遇到 symlink/junction 返回错误（CR-284）。
 func safeReadExistingFile(root, rel string) ([]byte, error) {
+	if fi, err := os.Lstat(root); err == nil && isLinkLike(fi) {
+		return nil, fmt.Errorf("目标根目录是符号链接/junction: %s", root)
+	}
 	clean := filepath.Clean(filepath.FromSlash(rel))
 	if clean == "." || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 		return nil, fmt.Errorf("非法输出路径 %q", rel)
@@ -192,7 +198,7 @@ func safeReadExistingFile(root, rel string) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		if fi.Mode()&os.ModeSymlink != 0 {
+		if isLinkLike(fi) {
 			return nil, fmt.Errorf("目标路径包含符号链接/junction: %s", cur)
 		}
 		last := i == len(parts)-1
@@ -210,6 +216,9 @@ func safeReadExistingFile(root, rel string) ([]byte, error) {
 }
 
 func safeRemoveIfSafe(root, rel string) error {
+	if fi, err := os.Lstat(root); err == nil && isLinkLike(fi) {
+		return fmt.Errorf("目标根目录是符号链接/junction: %s", root)
+	}
 	clean := filepath.Clean(filepath.FromSlash(rel))
 	if clean == "." || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 		return fmt.Errorf("非法输出路径 %q", rel)
@@ -225,7 +234,7 @@ func safeRemoveIfSafe(root, rel string) error {
 		if err != nil {
 			return err
 		}
-		if fi.Mode()&os.ModeSymlink != 0 {
+		if isLinkLike(fi) {
 			return fmt.Errorf("目标路径包含符号链接/junction: %s", cur)
 		}
 		if i == len(parts)-1 {

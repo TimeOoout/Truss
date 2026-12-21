@@ -2,11 +2,16 @@ package main
 
 import (
 	"flag"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCR260CR268REPLQuotingAndWindowsPath(t *testing.T) {
@@ -14,6 +19,51 @@ func TestCR260CR268REPLQuotingAndWindowsPath(t *testing.T) {
 	want := []string{"run", `C:\work\proj b`, "-reason", "hello world"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("split = %#v, want %#v", got, want)
+	}
+}
+
+func TestCR294RepeatedDaemonDoesNotRemoveAddr(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+	addr := strings.TrimPrefix(srv.URL, "http://")
+	data := t.TempDir()
+	addrPath := filepath.Join(data, "truss.addr")
+	if err := os.WriteFile(addrPath, []byte(addr), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code := startDaemon(addr, data, time.Minute); code == 0 {
+		t.Fatal("existing healthy daemon should refuse second start")
+	}
+	raw, err := os.ReadFile(addrPath)
+	if err != nil || strings.TrimSpace(string(raw)) != addr {
+		t.Fatalf("truss.addr was removed/changed: err=%v raw=%q", err, raw)
+	}
+}
+
+func TestCR293RootLinkWriteRejected(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "target")
+	link := filepath.Join(root, "rootlink")
+	if err := os.Mkdir(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var err error
+	if runtime.GOOS == "windows" {
+		err = exec.Command("cmd", "/C", "mklink", "/J", link, target).Run()
+	} else {
+		err = os.Symlink(target, link)
+	}
+	if err != nil {
+		t.Skipf("cannot create link for test: %v", err)
+	}
+	defer os.Remove(link)
+	if err := writeNewFiles(link, map[string][]byte{"outside.txt": []byte("x")}); err == nil {
+		t.Fatal("root junction/symlink must be rejected")
+	}
+	if _, err := os.Stat(filepath.Join(target, "outside.txt")); err == nil {
+		t.Fatal("write escaped through root link")
 	}
 }
 
@@ -61,5 +111,14 @@ func TestCR281REPLUNCAndTrailingBackslash(t *testing.T) {
 	want := []string{"run", `\\server\share\`, "-reason", "a b"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("UNC/trailing path split = %#v, want %#v", got, want)
+	}
+}
+
+func TestCR295ShortNameDescriptionPrefix(t *testing.T) {
+	if got := parameterizeLeadingName("a workspace（由 truss new 创建）", "a"); got != "{{name}} workspace（由 truss new 创建）" {
+		t.Fatalf("short-name description = %q", got)
+	}
+	if got := parameterizeLeadingName("workspace", "a"); got != "workspace" {
+		t.Fatalf("name must not rewrite inside another word: %q", got)
 	}
 }

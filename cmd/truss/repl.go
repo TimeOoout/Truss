@@ -134,6 +134,9 @@ func dispatchREPL(tokens []string, cancel context.CancelFunc, addr, dataDir stri
 	case "plugin":
 		return runPlugin(hostFlagsForREPL("plugin", args, addr, dataDir))
 	case "workflow":
+		if replCurrentProject != "" && len(args) > 0 && (args[0] == "list" || args[0] == "add") {
+			return runWorkflowCommand(append([]string{args[0], "-dir", replCurrentProject}, args[1:]...))
+		}
 		return runWorkflowCommand(args)
 	case "approval":
 		return runApproval(hostFlagsForREPL("approval", args, addr, dataDir))

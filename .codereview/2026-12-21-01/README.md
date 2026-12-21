@@ -112,3 +112,4 @@ REPL `project use` 改进程全局 cwd 等。
 - 2026-12-21：首版，独立评审完成，记录 CR-230～CR-262（P0 无 / P1 5 / P2 18 / P3 10），全部 `open`；本轮不宣告验收通过。
 - 2026-12-21：第一次修复验收归档 [01-acceptance-1.md](01-acceptance-1.md)：**不通过**（19 通过 / 6 部分或未通过 / 8 未修；新增 CR-263～CR-277）。
 - 2026-12-21：第二次修复验收归档 [02-acceptance-2.md](02-acceptance-2.md)：**不通过**（新增 CR-278～CR-292：1 P1 / 9 P2 / 5 P3；构建并发失效、REPL/template 等仍有回归）。
+- 2026-12-21：第三次修复验收归档 [03-acceptance-3.md](03-acceptance-3.md)：**不通过**（新增 CR-293～CR-297：2 P2 / 3 P3；根 junction 写外部、重复 daemon 删 `truss.addr` 等）。

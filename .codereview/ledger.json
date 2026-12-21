@@ -16,10 +16,10 @@
     "version": "v2.5.6-beta.1",
     "versionName": "Where_the_expedition_starts",
     "stage": "beta.1",
-    "stageNote": "第十三轮 CR 第二次修复验收未通过（v2.5.6-beta.1）：发现新 P1 CR-278 与多条 P2 回归/残余（CR-279～CR-287）；待返工与第三次验收；M32 GUI 后移 v2+",
+    "stageNote": "第十三轮 CR 第三次修复验收未通过（v2.5.6-beta.1）：新增 P2 CR-293/294（root junction 写外部、重复 daemon 删 truss.addr），待返工与第四次验收；M32 GUI 后移 v2+",
     "checked": "2026-12-21",
-    "acceptanceBaseline": "`go test ./...` 439 个 pass（357 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,149,696 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
-    "readmeStatus": "当前为 **v2.5.6-beta.1**：第十三轮 CR 第二次修复验收未通过，新增 CR-278～CR-292（1 P1/9 P2/5 P3），待返工与第三次验收；M32 GUI 后移 v2+；M12/M13/M15 推迟到 v2+。"
+    "acceptanceBaseline": "`go test ./...` 442 个 pass（360 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,151,744 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
+    "readmeStatus": "当前为 **v2.5.6-beta.1**：第十三轮 CR 第三次修复验收未通过（新增 CR-293～CR-297：2 P2/3 P3），待返工与第四次验收；M32 GUI 后移 v2+；M12/M13/M15 推迟到 v2+。"
   },
   "rounds": [
     {
@@ -148,7 +148,7 @@
       "topic": "第十三轮：v2.5.6-beta.1 M31–M35 功能面与多项目/并发 runtime 独立评审",
       "baseline": "`0a626c7`（评审开始时工作区干净）",
       "entry": "2026-12-21-01/README.md",
-      "status": "**验收未通过（第二次）**：新增 CR-278～CR-292（1 P1/9 P2/5 P3）；原 48 条大多通过但仍有 P2 回归/残余，见 [02-acceptance-2.md](2026-12-21-01/02-acceptance-2.md)；第二次验收后修复进行中（待第三次验收）",
+      "status": "**验收未通过（第三次）**：新增 CR-293～CR-297（2 P2 / 3 P3）；CR-278～291 主修复大多通过，但根 junction 逃逸与重复 daemon 删 truss.addr 仍阻断，见 [03-acceptance-3.md](2026-12-21-01/03-acceptance-3.md)；第三次验收后修复进行中（待第四次验收）",
       "legacy": false,
       "closed": false
     }
@@ -3964,6 +3964,76 @@
       "status": "fixed",
       "fixed": true,
       "statusText": "已修（补充回归测试）"
+    },
+    {
+      "id": "CR-293",
+      "round": "2026-12-21-01",
+      "verification": "新增 Windows reparse-point 检测 isLinkLike，safeWriteNewFile/safeReadExistingFile/safeRemoveIfSafe 与 writeNewFiles 都检查 root 本身；junction 根目录被拒，模板遍历也使用统一检测。 本地 go test/vet 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/03-acceptance-3.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "目标根为 Windows junction 时 writeNewFiles 绕过逐组件安全写，整项目/模板写到外部目录并 exit 0",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
+    },
+    {
+      "id": "CR-294",
+      "round": "2026-12-21-01",
+      "verification": "startDaemon 仅在已有 daemon/PID/地址健康检查后删除 truss.addr；重复启动不会破坏原 daemon 的 stop 地址文件。新增回归测试验证。 本地 go test/vet 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/03-acceptance-3.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "重复 truss serve -daemon 在健康检查前删掉运行中 daemon 的 truss.addr，使 truss stop 永久失败",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
+    },
+    {
+      "id": "CR-295",
+      "round": "2026-12-21-01",
+      "verification": "模板描述名称参数化仅按开头名称边界替换，不再 strings.ReplaceAll 全场景误伤短名/workspace 单词；新增短名回归测试。 本地 go test/vet 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/03-acceptance-3.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "模板导出 description 的全局子串替换在短项目名时破坏普通单词（a workspace → b workspbce）",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
+    },
+    {
+      "id": "CR-296",
+      "round": "2026-12-21-01",
+      "verification": "REPL workflow list/add 在 replCurrentProject 存在时注入 -dir 当前会话项目，跟随 project use。 本地 go test/vet 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/03-acceptance-3.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "REPL project use 只注入 run/approval，workflow list/add 等仍从进程 cwd 查找（CR-248 残余）",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
+    },
+    {
+      "id": "CR-297",
+      "round": "2026-12-21-01",
+      "verification": "新增 CR-293 root junction 拒绝、CR-294 重复 daemon 保留 addr、CR-295 短名替换回归测试，覆盖新增 P2/P3 路径。 本地 go test/vet 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/03-acceptance-3.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "CR-292/277 回归测试仍不足：未覆盖 build×reload 并发、lifecycle、junction/rollback、root junction、重复 daemon+stop 等",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
     }
   ]
 }

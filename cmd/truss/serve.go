@@ -95,7 +95,6 @@ func startDaemon(addr, dataDir string, idle time.Duration) int {
 		return 1
 	}
 	addrPath := filepath.Join(data, "truss.addr")
-	_ = os.Remove(addrPath)
 	if raw, err := os.ReadFile(pidPath); err == nil {
 		pid, _ := strconv.Atoi(strings.TrimSpace(string(raw)))
 		if hostHealthy(addr) {
@@ -108,6 +107,8 @@ func startDaemon(addr, dataDir string, idle time.Duration) int {
 		fmt.Fprintf(os.Stderr, "truss serve -daemon: 地址 %s 已有宿主响应\n", addr)
 		return 1
 	}
+	// CR-294：只有确认没有已有 daemon 后才清理旧 addr 文件。
+	_ = os.Remove(addrPath)
 	exe, err := os.Executable()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "truss serve -daemon:", err)

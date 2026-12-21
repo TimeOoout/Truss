@@ -60,7 +60,7 @@
 
 - 宿主在内存/运行时状态保存 pending approval（带 TTL；host 重启不恢复，按拒绝处理）。
 - 暴露：
-  - HTTP（admin token）：`GET /v1/approvals?status=pending`、`POST /v1/approvals/{id}/decision` `{decision:"approve"|"deny", scope:"once"|"run", by:"agent"|"human", reason?}`；
+  - HTTP（admin token）：`GET /v1/approvals?status=pending`、`POST /v1/approvals/{id}/decision` `{decision:"approve"|"deny", scope:"once"|"run", reason?}`；actor 由宿主凭据派生（admin/project token → agent，`X-Truss-Approval-Token` → human），请求体 `by` 不再作为权限依据；
   - MCP（`-allow-write` 写工具）：`approval_list`（或复用 run_get pendingApprovals）、`approval_answer`；
   - CLI（CLI 可见时方便）：`truss approval list|show|approve|deny <id> [--scope once|run]`；
   - 活动 workflow run 的 `run.json` 增加 `pendingApprovals`（或通过 `run get` 看到），让只通过 `workflow_run` / MCP 驱动 agent 的会话也能发现；

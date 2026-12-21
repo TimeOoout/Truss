@@ -25,7 +25,7 @@ truss mcp -data .truss -addr 127.0.0.1:7777 -allow-write
 | `plugin_install` | 安装本地插件 zip：`{path}` |
 | `plugin_uninstall` / `plugin_open` / `plugin_close` | 插件生命周期（节点 id `name@version`） |
 | `approval_list` | 读：列出运行时权限审批（`status` 可选过滤） |
-| `approval_answer` | 写：审批 pending 申请：`{id, decision:"approve"|"deny", scope:"once"|"run", by:"human"|"agent", reason?}` |
+| `approval_answer` | 写：审批 pending 申请：`{id, decision:"approve"|"deny", scope:"once"|"run", reason?, project?}`；MCP 通道 actor 自动是 `agent`，不能批准 human-only 请求（`by` 不再接受） |
 
 ## 边界
 

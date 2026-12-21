@@ -12,7 +12,6 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strings"
 	"syscall"
 )
@@ -144,8 +143,9 @@ func runApprovalDecision(action string, args []string) int {
 		client.projectDir = root
 	}
 	if *by == "human" {
-		if raw, rerr := os.ReadFile(filepath.Join(*dataDir, "approval.token")); rerr == nil {
-			client.headers = map[string]string{"X-Truss-Approval-Token": strings.TrimSpace(string(raw))}
+		// CR-234：不再自动读取审批文件；人类须在独立终端显式提供环境变量作为确认通道。
+		if tok := strings.TrimSpace(os.Getenv("TRUSS_APPROVAL_TOKEN")); tok != "" {
+			client.headers = map[string]string{"X-Truss-Approval-Token": tok}
 		}
 	}
 	code, raw, err := client.request(ctx, http.MethodPost, "/v1/approvals/"+url.PathEscape(fs.Arg(0))+"/decision", body, "application/json")

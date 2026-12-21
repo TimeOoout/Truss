@@ -164,7 +164,7 @@ func addWorkflowToRoadmap(root, id string) error {
 	if updated == string(raw) {
 		return nil
 	}
-	return os.WriteFile(p, []byte(updated), 0o644)
+	return safeWriteExistingTree(root, "ROADMAP.md", []byte(updated), 0o644)
 }
 
 func runRoadmap(args []string) int {

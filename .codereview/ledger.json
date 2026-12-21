@@ -16,10 +16,10 @@
     "version": "v2.5.6-beta.1",
     "versionName": "Where_the_expedition_starts",
     "stage": "beta.1",
-    "stageNote": "第十三轮 CR 开始（v2.5.6-beta.1）：审核 M31–M35（quickstart/template、权限审批、REPL/daemon、多项目共享宿主、项目 runtime 并发）；M32 GUI 后移 v2+",
+    "stageNote": "第十三轮 CR 修复验收未通过（第一次，v2.5.6-beta.1）：19 通过 / 6 部分或未通过 / 8 未修；新增 CR-263～CR-277，待返工与二次验收；M32 GUI 后移 v2+",
     "checked": "2026-12-21",
-    "acceptanceBaseline": "`go test ./...` 426 个 pass（344 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,102,080 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
-    "readmeStatus": "当前为 **v2.5.6-beta.1**：第十三轮 CR 进行中（M31–M35 收口评审）；M32 GUI 后移 v2+；M12/M13/M15 推迟到 v2+。"
+    "acceptanceBaseline": "`go test ./...` 426 个 pass（344 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,116,416 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
+    "readmeStatus": "当前为 **v2.5.6-beta.1**：第十三轮 CR 第一次修复验收未通过（19 通过 / 6 部分或未通过 / 8 未修；新增 CR-263～CR-277），待返工与二次验收；M32 GUI 后移 v2+；M12/M13/M15 推迟到 v2+。"
   },
   "rounds": [
     {
@@ -148,7 +148,7 @@
       "topic": "第十三轮：v2.5.6-beta.1 M31–M35 功能面与多项目/并发 runtime 独立评审",
       "baseline": "`0a626c7`（评审开始时工作区干净）",
       "entry": "2026-12-21-01/README.md",
-      "status": "**待修复**：独立评审已归档 CR-230～CR-262（P1 5 / P2 18 / P3 10，均 open），见 [README.md](2026-12-21-01/README.md)",
+      "status": "**验收未通过（第一次）**：19 通过 / 6 部分或未通过 / 8 未修；新增 CR-263～CR-277；阻塞见 [01-acceptance-1.md](2026-12-21-01/01-acceptance-1.md)",
       "legacy": false,
       "closed": false
     }
@@ -3131,7 +3131,7 @@
     {
       "id": "CR-234",
       "round": "2026-12-21-01",
-      "verification": "宿主生成 approval.token；审批 actor 由 X-Truss-Approval-Token 派生，admin/project token 默认 agent，不再信任请求体 by；CLI human 通道读取 approval.token。 本地 go test/vet 通过；详见本轮 RESULT.md。",
+      "verification": "人类审批 credential 不再自动读取：CLI 仅在显式环境变量 TRUSS_APPROVAL_TOKEN 时发 X-Truss-Approval-Token；默认 agent actor 不能批准 human-only。 本地 go test/vet 通过；见 RESULT.md。",
       "evidence": [
         "2026-12-21-01/README.md",
         "2026-12-21-01/02-approvals-and-authorization.md",
@@ -3141,7 +3141,7 @@
       "severity": "P1",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待第二次验收）"
     },
     {
       "id": "CR-235",
@@ -3247,44 +3247,47 @@
     {
       "id": "CR-242",
       "round": "2026-12-21-01",
-      "verification": "未修；Windows junction 探针中 template import --force 写到 outside/project.json 并创建 outside/workflows/default.json。",
+      "verification": "writeNewFiles/workflow add/ROADMAP 改用逐组件 Lstat 的 safeWriteNewFile，拒绝目标树 symlink/junction/非普通文件。 本地 go test/vet 通过；见 RESULT.md。",
       "evidence": [
         "2026-12-21-01/04-bootstrap-and-template.md",
-        "2026-12-21-01/05-evidence.md"
+        "2026-12-21-01/05-evidence.md",
+        "2026-12-21-01/RESULT.md"
       ],
       "title": "template import --force / new project --force 与 workflow add 跟随目标已有 symlink/junction，可写出目标目录",
       "severity": "P2",
-      "status": "open",
-      "fixed": false,
-      "statusText": "未修"
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待第二次验收）"
     },
     {
       "id": "CR-243",
       "round": "2026-12-21-01",
-      "verification": "未修；实跑项目名 truss 导出后导入 demo 失败（Workflow 链接不存在 demo.project/...）；quickstart v1 导出 schemaVersion 变成 twc/{{name}}。",
+      "verification": "模板导出只参数化 project.json 的 name 字段和 ROADMAP/AGENTS 首行项目标题，不再 bytes.ReplaceAll 全局替换。 本地 go test/vet 通过；见 RESULT.md。",
       "evidence": [
         "2026-12-21-01/04-bootstrap-and-template.md",
-        "2026-12-21-01/05-evidence.md"
+        "2026-12-21-01/05-evidence.md",
+        "2026-12-21-01/RESULT.md"
       ],
       "title": "template export 全局替换项目名为 {{name}}，名称是 truss/v1 等固定文本子串时破坏 schema/命令/链接",
       "severity": "P2",
-      "status": "open",
-      "fixed": false,
-      "statusText": "未修"
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待第二次验收）"
     },
     {
       "id": "CR-244",
       "round": "2026-12-21-01",
-      "verification": "未修；实跑 quickstart app 后 new project --force app 与 template import --force t.zip app 都报 workspace 已存在项目 id app，exit 1。",
+      "verification": "findExistingWorkspace 排除目标自身的 standalone workspace，--force 不再重复登记。 本地 go test/vet 通过；见 RESULT.md。",
       "evidence": [
         "2026-12-21-01/04-bootstrap-and-template.md",
-        "2026-12-21-01/05-evidence.md"
+        "2026-12-21-01/05-evidence.md",
+        "2026-12-21-01/RESULT.md"
       ],
       "title": "--force 对已有 standalone 项目必失败：把自己所在的同址 workspace 当外层 workspace 重复登记",
       "severity": "P2",
-      "status": "open",
-      "fixed": false,
-      "statusText": "未修"
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待第二次验收）"
     },
     {
       "id": "CR-245",
@@ -3457,15 +3460,16 @@
     {
       "id": "CR-257",
       "round": "2026-12-21-01",
-      "verification": "未修；loadTemplateArchive 的目录分支直接 os.ReadFile 每个文件，无 per-file/total/manifest 上限；zip 分支有 1MiB/16MiB/128MiB 限制。",
+      "verification": "目录形态模板增加 template.json 1MiB、单文件 16MiB、总量 128MiB、10000 文件上限，并拒绝非普通文件。 本地 go test/vet 通过；见 RESULT.md。",
       "evidence": [
-        "2026-12-21-01/04-bootstrap-and-template.md"
+        "2026-12-21-01/04-bootstrap-and-template.md",
+        "2026-12-21-01/RESULT.md"
       ],
       "title": "目录形态模板没有任何大小限制（zip 分支有 1MiB/16MiB/128MiB 上限）",
       "severity": "P3",
-      "status": "open",
-      "fixed": false,
-      "statusText": "未修"
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待第二次验收）"
     },
     {
       "id": "CR-258",
@@ -3536,6 +3540,212 @@
       "status": "fixed",
       "fixed": true,
       "statusText": "已修（待复验）"
+    },
+    {
+      "id": "CR-263",
+      "round": "2026-12-21-01",
+      "verification": "projectRuntime 不再持 projectsMu 调用 build/rt.load；只在锁内检查/安装 runtime，消除 registry.mu ↔ projectsMu 锁环。 本地 go test/vet 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/01-acceptance-1.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "升级 × 项目 runtime 重建的新死锁：registry.mu → projectsMu 与 projectsMu → registry.mu 相反",
+      "severity": "P1",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待第二次验收）"
+    },
+    {
+      "id": "CR-264",
+      "round": "2026-12-21-01",
+      "verification": "pluginsNow/stackForPluginToken 跳过 RuntimeStale 项目 runtime，旧 plugin token 不再被路由。 本地 go test/vet 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/01-acceptance-1.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "reload/卸载后 RuntimeStale 项目 runtime 的旧 plugin token 仍被接受（旧 host/allowlist）",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待第二次验收）"
+    },
+    {
+      "id": "CR-265",
+      "round": "2026-12-21-01",
+      "verification": "ensureProjectApprovals 刷新 spec/Approvals 并在 projectsMu 下按值取 manager；refreshProjectSpecIfChanged 与 runtime snapshot 同锁。 本地 go test/vet 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/01-acceptance-1.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "审批 HTTP 路径不刷新 project.json spec（旧 approver/enabled 仍生效），且 ctx.Approvals 读有无锁数据竞争",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待第二次验收）"
+    },
+    {
+      "id": "CR-266",
+      "round": "2026-12-21-01",
+      "verification": "stopAll 停止全部项目 scheduler 后把 pc.RuntimeStale 标记 true；升级失败后下一 run 重建。 本地 go test/vet 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/01-acceptance-1.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "stopAll/stopPlugin 停缓存项目 scheduler 却不标 stale；升级失败后缓存仍 fresh → 后续 run 永久 ErrStopped",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待第二次验收）"
+    },
+    {
+      "id": "CR-267",
+      "round": "2026-12-21-01",
+      "verification": "REPL run list/get 不注入 -project；project use 后运行历史可用。 本地 go test/vet 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/01-acceptance-1.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "REPL project use 后 run list / run get 被注入未定义的 -project → 全部 exit 2",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待第二次验收）"
+    },
+    {
+      "id": "CR-268",
+      "round": "2026-12-21-01",
+      "verification": "REPL 反斜杠仅在空白、引号、反斜杠前作为转义，Windows 路径保留。 本地 go test/vet 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/01-acceptance-1.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "REPL 新分词器把普通 Windows 路径反斜杠当转义符删掉 → C:\\work\\proj 变 C:workproj",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待第二次验收）"
+    },
+    {
+      "id": "CR-269",
+      "round": "2026-12-21-01",
+      "verification": "REPL 仅在没有显式目录（或 .）时注入会话 -project；runWorkflowCLI 位置目录优先。 本地 go test/vet 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/01-acceptance-1.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "REPL project use A 后 run <dir B> 被注入的 -project A 覆盖，静默执行 A 的 workflow",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待第二次验收）"
+    },
+    {
+      "id": "CR-270",
+      "round": "2026-12-21-01",
+      "verification": "未修；stack.close 的 closed 只要任一 Close 成功即 true，最终仅 !closed && firstErr != nil 才返回错误；应收集并返回所有错误。",
+      "evidence": [
+        "2026-12-21-01/01-acceptance-1.md"
+      ],
+      "title": "close 在一个 scheduler 失败、另一个成功时吞掉 firstErr 返回 nil → API 误报成功",
+      "severity": "P3",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-271",
+      "round": "2026-12-21-01",
+      "verification": "docs/mcp.md、docs/cli.md、devnote 0079 同步 actor/approval token/项目参数契约，移除 by 说明。 本地 go test/vet 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/01-acceptance-1.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "CR-234 修复后 API/MCP 文档未同步：docs/mcp.md 仍教传 by（现被 decodeStrict 拒绝），未文档化 approval.token/X-Truss-Approval-Token",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待第二次验收）"
+    },
+    {
+      "id": "CR-272",
+      "round": "2026-12-21-01",
+      "verification": "approval 512 条修剪覆盖 approved（除 pending 外都可淘汰），防 approved 无界增长。 本地 go test/vet 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/01-acceptance-1.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "approval 历史 512 上限不覆盖 approved 记录，仍可在 TTL 内无界增长（每条 16KiB reason）",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待第二次验收）"
+    },
+    {
+      "id": "CR-273",
+      "round": "2026-12-21-01",
+      "verification": "decision answer 创建 claim 后任一步失败都会 defer 删除 claim。 本地 go test/vet 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/01-acceptance-1.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "decision answer 创建 .claim 后若 CreateTemp/Write/Close/Rename 失败不清理 claim，重试永久 409 直至超时",
+      "severity": "P3",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待第二次验收）"
+    },
+    {
+      "id": "CR-274",
+      "round": "2026-12-21-01",
+      "verification": "未修；RESULT.md:3,19 仍保留旧的“修复进行中/本轮 findings 均为 open”；ledger round.status 已由本次验收更新为“验收未通过”。cr_ledger check 不校验这类语义一致性。",
+      "evidence": [
+        "2026-12-21-01/01-acceptance-1.md"
+      ],
+      "title": "RESULT 开头仍写“修复进行中/本轮 findings 均为 open”，与实际修复/验收状态矛盾（本次验收已纠正 round.status）",
+      "severity": "P3",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-275",
+      "round": "2026-12-21-01",
+      "verification": "未修；cr.json 只含 project-check/render/check/doc-sync；cr_ledger.py 不读 RESULT；round.Finish 只 CheckProjectDir；cr/cr-fix 门禁仅在 default 流且 cr-fix 只查非空。",
+      "evidence": [
+        "2026-12-21-01/01-acceptance-1.md"
+      ],
+      "title": "CR workflow 没有 RESULT 门禁；缺 RESULT 时 cr-render/cr-check/doc-sync 与 round finish 全绿",
+      "severity": "P3",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-276",
+      "round": "2026-12-21-01",
+      "verification": "run_history/plugin 子命令统一用 reorderFlagsFor 支持 flag-after-positional；run get/plugin 操作不再打错默认宿主。 本地 go test/vet 通过；见 RESULT.md。",
+      "evidence": [
+        "2026-12-21-01/01-acceptance-1.md",
+        "2026-12-21-01/RESULT.md"
+      ],
+      "title": "文档化的 flag-after-positional 对 run get 与 plugin 生命周期仍失败/打错默认宿主（可误卸载）",
+      "severity": "P2",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待第二次验收）"
+    },
+    {
+      "id": "CR-277",
+      "round": "2026-12-21-01",
+      "verification": "未修；git diff 0a626c7..e6edbd8 -- *_test.go 只有 projects_test.go；路由、死锁、生命周期、approval actor、spec 刷新、decision、REPL 等无新增测试。",
+      "evidence": [
+        "2026-12-21-01/01-acceptance-1.md"
+      ],
+      "title": "25 条修复无新增回归测试：仅 projects_test.go 调整一个既有断言（+9/-2）",
+      "severity": "P3",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
     }
   ]
 }

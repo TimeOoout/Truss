@@ -141,7 +141,7 @@ func (s *stack) pluginsNow() map[string]string {
 	s.mu.RUnlock()
 	s.projectsMu.Lock()
 	for _, pc := range s.projects {
-		if pc.Runtime == nil {
+		if pc.Runtime == nil || pc.RuntimeStale {
 			continue
 		}
 		pc.Runtime.mu.RLock()
@@ -564,6 +564,14 @@ func (s *stack) stopAll(ctx context.Context) {
 	for _, sched := range schedulers {
 		_ = sched.Stop(context.WithoutCancel(ctx))
 	}
+	// CR-266：停掉全部 scheduler 后缓存 runtime 不可再视为 fresh（即使升级后续步骤失败，下一次 run 会重建）。
+	s.projectsMu.Lock()
+	for _, pc := range s.projects {
+		if pc.Runtime != nil {
+			pc.RuntimeStale = true
+		}
+	}
+	s.projectsMu.Unlock()
 }
 
 func (s *stack) stop(ctx context.Context) {

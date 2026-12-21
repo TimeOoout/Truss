@@ -16,11 +16,14 @@ import (
 // projectRuntime 为项目创建独立 runtime stack（含自己的 scheduler/host/tokens）。
 func (s *stack) projectRuntime(ctx context.Context, pc *projectContext) (*stack, error) {
 	s.projectsMu.Lock()
-	defer s.projectsMu.Unlock()
 	if pc.Runtime != nil && !pc.RuntimeStale {
-		return pc.Runtime, nil
+		rt := pc.Runtime
+		s.projectsMu.Unlock()
+		return rt, nil
 	}
-	if old := pc.Runtime; old != nil {
+	old := pc.Runtime
+	s.projectsMu.Unlock()
+	if old != nil {
 		if sched := old.schedNow(); sched != nil {
 			_ = sched.Stop(ctx)
 		}
@@ -29,13 +32,21 @@ func (s *stack) projectRuntime(ctx context.Context, pc *projectContext) (*stack,
 	if err != nil {
 		return nil, err
 	}
+	s.projectsMu.Lock()
 	pc.Runtime = rt
 	pc.RuntimeStale = false
+	s.projectsMu.Unlock()
 	return rt, nil
 }
 
 func (s *stack) buildProjectRuntime(ctx context.Context, pc *projectContext) (*stack, error) {
-	rt := s.forkForProject(pc)
+	s.projectsMu.Lock()
+	snapshot := &projectContext{
+		Root: pc.Root, PjDir: pc.PjDir, ID: pc.ID, Token: pc.Token, Spec: pc.Spec, WS: pc.WS,
+		WorkspaceConfigDir: pc.WorkspaceConfigDir, WorkspaceShared: pc.WorkspaceShared, Approvals: pc.Approvals,
+	}
+	s.projectsMu.Unlock()
+	rt := s.forkForProject(snapshot)
 	rt.ownContext = pc
 	rt.capDeps = s.capDeps
 	rt.capDeps.Host = hostProxy{rt}
@@ -71,7 +82,7 @@ func (s *stack) stackForPluginToken(token string) *stack {
 	s.projectsMu.Lock()
 	var runtimes []*stack
 	for _, pc := range s.projects {
-		if pc.Runtime != nil {
+		if pc.Runtime != nil && !pc.RuntimeStale {
 			runtimes = append(runtimes, pc.Runtime)
 		}
 	}

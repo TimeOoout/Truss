@@ -119,20 +119,63 @@ func nearestExistingDir(abs string) string {
 }
 
 func writeNewFiles(abs string, files map[string][]byte) error {
+	if fi, err := os.Lstat(abs); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("目标目录不能是符号链接: %s", abs)
+	}
 	for rel, raw := range files {
 		clean := filepath.Clean(filepath.FromSlash(rel))
 		if clean == "." || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 			return fmt.Errorf("非法输出路径 %q", rel)
 		}
-		target := filepath.Join(abs, clean)
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return err
-		}
-		if err := os.WriteFile(target, raw, 0o644); err != nil {
+		if err := safeWriteNewFile(abs, clean, raw, 0o644); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// safeWriteNewFile 逐组件 Lstat，拒绝目标树中的 symlink/junction 以及非普通文件（CR-242）。
+func safeWriteNewFile(root, rel string, raw []byte, mode os.FileMode) error {
+	parts := strings.Split(rel, string(filepath.Separator))
+	cur := root
+	for i, part := range parts {
+		cur = filepath.Join(cur, part)
+		last := i == len(parts)-1
+		fi, err := os.Lstat(cur)
+		if err != nil {
+			if !os.IsNotExist(err) {
+				return err
+			}
+			if last {
+				return os.WriteFile(cur, raw, mode)
+			}
+			if err := os.Mkdir(cur, 0o755); err != nil {
+				return err
+			}
+			continue
+		}
+		if fi.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("目标路径包含符号链接/junction: %s", cur)
+		}
+		if last {
+			if !fi.Mode().IsRegular() {
+				return fmt.Errorf("目标不是普通文件: %s", cur)
+			}
+			return os.WriteFile(cur, raw, mode)
+		}
+		if !fi.IsDir() {
+			return fmt.Errorf("目标路径不是目录: %s", cur)
+		}
+	}
+	return fmt.Errorf("非法输出路径 %q", rel)
+}
+
+func safeWriteExistingTree(root, rel string, raw []byte, mode os.FileMode) error {
+	clean := filepath.Clean(filepath.FromSlash(rel))
+	if clean == "." || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+		return fmt.Errorf("非法输出路径 %q", rel)
+	}
+	return safeWriteNewFile(root, clean, raw, mode)
 }
 
 type existingWorkspace struct {
@@ -147,7 +190,12 @@ func findExistingWorkspace(abs string) *existingWorkspace {
 	if err != nil {
 		return nil
 	}
-	return &existingWorkspace{cfgDir: cfg, root: workspace.RootDir(cfg)}
+	root := workspace.RootDir(cfg)
+	// CR-244：目标自身的 standalone workspace 不是外层 workspace，--force 不应重复登记。
+	if filepath.Clean(root) == filepath.Clean(abs) {
+		return nil
+	}
+	return &existingWorkspace{cfgDir: cfg, root: root}
 }
 
 func registerInWorkspace(ws *existingWorkspace, abs, id string) ([]byte, error) {
@@ -610,7 +658,7 @@ func runWorkflowCommand(args []string) int {
 			fmt.Fprintln(os.Stderr, "truss workflow add:", err)
 			return 1
 		}
-		if err := os.WriteFile(path, raw, 0o644); err != nil {
+		if err := safeWriteExistingTree(filepath.Dir(pjDir), filepath.Join("truss.project", "workflows", id+".json"), raw, 0o644); err != nil {
 			fmt.Fprintln(os.Stderr, "truss workflow add:", err)
 			return 1
 		}

@@ -123,6 +123,12 @@ func (s *stack) answerRun(runID, node, answer string) error {
 		return fmt.Errorf("decision 已有人回答或正在提交: %w", err)
 	}
 	_ = claim.Close()
+	published := false
+	defer func() {
+		if !published {
+			_ = os.Remove(answerPath + ".claim")
+		}
+	}()
 	tmp, err := os.CreateTemp(dir, name+".answer-*.tmp")
 	if err != nil {
 		return err
@@ -141,5 +147,6 @@ func (s *stack) answerRun(runID, node, answer string) error {
 		_ = os.Remove(tmpName)
 		return err
 	}
+	published = true
 	return nil
 }

@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -274,9 +275,27 @@ func runTemplateExport(args []string) int {
 	}
 	sort.Slice(plugins, func(i, j int) bool { return plugins[i].Ref < plugins[j].Ref })
 	// 从现有项目导出时把项目名参数化，导入可用目标目录名重新渲染。
-	for _, rel := range []string{"ROADMAP.md", "AGENTS.md", "truss.project/project.json"} {
-		if raw, ok := files[rel]; ok && spec.Name != "" && utf8.Valid(raw) {
-			files[rel] = bytes.ReplaceAll(raw, []byte(spec.Name), []byte("{{name}}"))
+	if spec.Name != "" {
+		if raw, ok := files["truss.project/project.json"]; ok && utf8.Valid(raw) {
+			var obj map[string]json.RawMessage
+			if json.Unmarshal(raw, &obj) == nil {
+				var nm string
+				if json.Unmarshal(obj["name"], &nm) == nil && nm == spec.Name {
+					obj["name"] = json.RawMessage(strconv.Quote("{{name}}"))
+					if out, err := json.MarshalIndent(obj, "", "  "); err == nil {
+						files["truss.project/project.json"] = append(out, '\n')
+					}
+				}
+			}
+		}
+		for rel, prefix := range map[string]string{"ROADMAP.md": "# ROADMAP — ", "AGENTS.md": "# AGENTS.md — "} {
+			if raw, ok := files[rel]; ok && utf8.Valid(raw) {
+				first, rest, found := strings.Cut(string(raw), "\n")
+				if found && strings.HasPrefix(first, prefix+spec.Name) {
+					first = prefix + "{{name}}" + strings.TrimPrefix(first, prefix+spec.Name)
+					files[rel] = []byte(first + "\n" + rest)
+				}
+			}
 		}
 	}
 	manifest := templateManifest{
@@ -367,7 +386,14 @@ func loadTemplateArchive(source string) (templateManifest, map[string][]byte, er
 		return nil
 	}
 	if info.IsDir() {
-		raw, err := os.ReadFile(filepath.Join(source, "template.json"))
+		manifestPath := filepath.Join(source, "template.json")
+		if st, err := os.Stat(manifestPath); err != nil || st.Size() > 1<<20 {
+			if err != nil {
+				return m, files, err
+			}
+			return m, files, fmt.Errorf("template.json 过大（最多 1MiB）")
+		}
+		raw, err := os.ReadFile(manifestPath)
 		if err != nil {
 			return m, files, err
 		}
@@ -378,6 +404,7 @@ func loadTemplateArchive(source string) (templateManifest, map[string][]byte, er
 		if st, err := os.Stat(base); err != nil || !st.IsDir() {
 			return m, files, fmt.Errorf("模板缺少 files/ 目录")
 		}
+		var total int64
 		werr := filepath.WalkDir(base, func(path string, d fs.DirEntry, werr error) error {
 			if werr != nil {
 				return werr
@@ -391,6 +418,9 @@ func loadTemplateArchive(source string) (templateManifest, map[string][]byte, er
 			if d.IsDir() {
 				return nil
 			}
+			if !d.Type().IsRegular() {
+				return fmt.Errorf("模板不接受非普通文件: %s", path)
+			}
 			rel, rerr := filepath.Rel(base, path)
 			if rerr != nil {
 				return rerr
@@ -399,9 +429,21 @@ func loadTemplateArchive(source string) (templateManifest, map[string][]byte, er
 			if rerr != nil {
 				return rerr
 			}
+			if len(files) >= 10000 {
+				return fmt.Errorf("模板文件数量超过上限 10000")
+			}
+			if fi, ierr := d.Info(); ierr != nil {
+				return ierr
+			} else if fi.Size() > 16<<20 {
+				return fmt.Errorf("模板文件过大: %s", rel)
+			}
 			raw, rerr := os.ReadFile(path)
 			if rerr != nil {
 				return rerr
+			}
+			total += int64(len(raw))
+			if total > 128<<20 {
+				return errors.New("模板总大小超过 128MiB")
 			}
 			files[rel] = raw
 			return nil

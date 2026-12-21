@@ -135,7 +135,7 @@ func (m *ApprovalManager) pruneLocked() {
 	}
 	var terminal []*Approval
 	for _, a := range m.items {
-		if a.Status == "denied" || a.Status == "expired" || a.Status == "consumed" {
+		if a.Status != "pending" {
 			terminal = append(terminal, a)
 		}
 	}

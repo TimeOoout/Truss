@@ -140,7 +140,7 @@ func runPluginManifest(args []string) int {
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(reorderFlagsFor(fs, args)); err != nil {
 		return 2
 	}
 	if fs.NArg() != 1 {
@@ -200,7 +200,7 @@ func runPluginInstall(args []string) int {
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	builtin := fs.String("builtin", "", "安装 exe 内嵌 bundle（dev-workflow / site-workflow / cr-ledger，逗号分隔；无需本地 zip）")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(reorderFlagsFor(fs, args)); err != nil {
 		return 2
 	}
 	files, err := pluginZipArgs(fs.Args())
@@ -262,7 +262,7 @@ func runPluginGet(args []string, kind string) int {
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(reorderFlagsFor(fs, args)); err != nil {
 		return 2
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -288,7 +288,7 @@ func runPluginAction(action string, args []string) int {
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(reorderFlagsFor(fs, args)); err != nil {
 		return 2
 	}
 	ids := fs.Args()

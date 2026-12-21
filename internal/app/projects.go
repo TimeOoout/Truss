@@ -197,7 +197,11 @@ func (s *stack) ensureProjectApprovals(dir string) (*capability.ApprovalManager,
 	if err != nil {
 		return nil, err
 	}
-	return ctx.Approvals, nil
+	s.refreshProjectSpecIfChanged(ctx, spec)
+	s.projectsMu.Lock()
+	mgr := ctx.Approvals
+	s.projectsMu.Unlock()
+	return mgr, nil
 }
 
 func (s *stack) projectDirForToken(token string) (string, bool) {

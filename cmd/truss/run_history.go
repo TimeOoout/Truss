@@ -24,7 +24,7 @@ func runWorkflowHistory(action string, args []string) int {
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	jsonOut := fs.Bool("json", false, "输出原始 JSON")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(reorderFlagsFor(fs, args)); err != nil {
 		return 2
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

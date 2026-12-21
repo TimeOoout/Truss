@@ -1,6 +1,6 @@
 # 第十三轮 CR RESULT（2026-12-21-01 · v2.5.6-beta.1）
 
-对应：[README.md](README.md) · 评审版本 `v2.5.6-beta.1` · 修复状态：**修复进行中（findings 待处理）**。
+对应：[README.md](README.md) · 评审版本 `v2.5.6-beta.1` · 修复状态：**第一次验收未通过，已按验收意见继续修复；待第二次验收**。
 
 本轮独立评审归档 CR-230～CR-262（P1 5 / P2 18 / P3 10，全部 open）；本文件将随修复逐条更新。
 
@@ -56,3 +56,28 @@
 | CR-262 | 已修（待复验） | runRoots 从 dataDir/projects/*/root.txt 恢复已登记(registered workspace)项目的 runs 目录，重启后历史仍可查。 |
 
 验证：go test ./... 426 pass；go vet ./... 通过；构建 13,102,080 B（v2.5.6-beta.1）。
+
+## 验收后修复批次（2026-12-21）
+
+第一次验收未通过，B1–B4 逐项处理中。
+
+| ID | 状态 | 修复 |
+|---|---|---|
+| CR-234 | 已修（待第二次验收） | 人类审批 credential 不再自动读取：CLI 仅在显式环境变量 TRUSS_APPROVAL_TOKEN 时发 X-Truss-Approval-Token；默认 agent actor 不能批准 human-only。 |
+| CR-242 | 已修（待第二次验收） | writeNewFiles/workflow add/ROADMAP 改用逐组件 Lstat 的 safeWriteNewFile，拒绝目标树 symlink/junction/非普通文件。 |
+| CR-243 | 已修（待第二次验收） | 模板导出只参数化 project.json 的 name 字段和 ROADMAP/AGENTS 首行项目标题，不再 bytes.ReplaceAll 全局替换。 |
+| CR-244 | 已修（待第二次验收） | findExistingWorkspace 排除目标自身的 standalone workspace，--force 不再重复登记。 |
+| CR-257 | 已修（待第二次验收） | 目录形态模板增加 template.json 1MiB、单文件 16MiB、总量 128MiB、10000 文件上限，并拒绝非普通文件。 |
+| CR-263 | 已修（待第二次验收） | projectRuntime 不再持 projectsMu 调用 build/rt.load；只在锁内检查/安装 runtime，消除 registry.mu ↔ projectsMu 锁环。 |
+| CR-264 | 已修（待第二次验收） | pluginsNow/stackForPluginToken 跳过 RuntimeStale 项目 runtime，旧 plugin token 不再被路由。 |
+| CR-265 | 已修（待第二次验收） | ensureProjectApprovals 刷新 spec/Approvals 并在 projectsMu 下按值取 manager；refreshProjectSpecIfChanged 与 runtime snapshot 同锁。 |
+| CR-266 | 已修（待第二次验收） | stopAll 停止全部项目 scheduler 后把 pc.RuntimeStale 标记 true；升级失败后下一 run 重建。 |
+| CR-267 | 已修（待第二次验收） | REPL run list/get 不注入 -project；project use 后运行历史可用。 |
+| CR-268 | 已修（待第二次验收） | REPL 反斜杠仅在空白、引号、反斜杠前作为转义，Windows 路径保留。 |
+| CR-269 | 已修（待第二次验收） | REPL 仅在没有显式目录（或 .）时注入会话 -project；runWorkflowCLI 位置目录优先。 |
+| CR-271 | 已修（待第二次验收） | docs/mcp.md、docs/cli.md、devnote 0079 同步 actor/approval token/项目参数契约，移除 by 说明。 |
+| CR-272 | 已修（待第二次验收） | approval 512 条修剪覆盖 approved（除 pending 外都可淘汰），防 approved 无界增长。 |
+| CR-273 | 已修（待第二次验收） | decision answer 创建 claim 后任一步失败都会 defer 删除 claim。 |
+| CR-276 | 已修（待第二次验收） | run_history/plugin 子命令统一用 reorderFlagsFor 支持 flag-after-positional；run get/plugin 操作不再打错默认宿主。 |
+
+验证：go test ./... 426 pass；go vet ./... 通过；构建 13,116,416 B（v2.5.6-beta.1）。

@@ -58,16 +58,18 @@ func waitHostReady(addr string, timeout time.Duration) {
 // 参数顺序保持 CLI 的 flag-before-positional 约定。
 func hostFlagsForREPL(name string, args []string, addr, dataDir string) []string {
 	flags := []string{"-addr", addr, "-data", dataDir}
-	if replCurrentProject != "" && (name == "run" || name == "approval") {
-		flags = append(flags, "-project", replCurrentProject)
-	}
 	prepend := func(rest []string) []string { return append(append([]string{}, flags...), rest...) }
 	switch name {
 	case "run":
 		if len(args) > 0 && (args[0] == "list" || args[0] == "get") {
 			return append(append([]string{args[0]}, flags...), args[1:]...)
 		}
-		return prepend(args)
+		runFlags := append([]string{}, flags...)
+		// CR-269：显式目录优先；仅在没有显式目录时注入会话当前项目（"." 视为会话目录）。
+		if replCurrentProject != "" && !replRunExplicitDir(args) {
+			runFlags = append(runFlags, "-project", replCurrentProject)
+		}
+		return append(runFlags, args...)
 	case "plugin":
 		if len(args) == 0 {
 			return args
@@ -82,12 +84,36 @@ func hostFlagsForREPL(name string, args []string, addr, dataDir string) []string
 		if len(args) == 0 {
 			return args
 		}
-		return append(append([]string{args[0]}, flags...), args[1:]...)
+		aFlags := append([]string{}, flags...)
+		if replCurrentProject != "" {
+			aFlags = append(aFlags, "-project", replCurrentProject)
+		}
+		return append(append([]string{args[0]}, aFlags...), args[1:]...)
 	case "status", "logs", "check", "repair", "api":
 		return prepend(args)
 	default:
 		return args
 	}
+}
+
+func replRunExplicitDir(args []string) bool {
+	valueFlags := map[string]bool{"workflow": true, "addr": true, "data": true, "project": true}
+	for i := 0; i < len(args); i++ {
+		if strings.HasPrefix(args[i], "-") {
+			name := strings.TrimLeft(args[i], "-")
+			if strings.Contains(name, "=") {
+				continue
+			}
+			if valueFlags[name] && i+1 < len(args) {
+				i++
+			}
+			continue
+		}
+		if args[i] != "." {
+			return true
+		}
+	}
+	return false
 }
 
 func dispatchREPL(tokens []string, cancel context.CancelFunc, addr, dataDir string) int {
@@ -184,7 +210,9 @@ func splitREPLLine(line string) []string {
 			inToken = false
 		}
 	}
-	for _, r := range line {
+	runes := []rune(line)
+	for i := 0; i < len(runes); i++ {
+		r := runes[i]
 		if escaped {
 			b.WriteRune(r)
 			escaped = false
@@ -192,7 +220,16 @@ func splitREPLLine(line string) []string {
 			continue
 		}
 		if r == '\\' && quote != '\'' {
-			escaped = true
+			// 仅转义空白、引号、反斜杠；保留 Windows 路径中的普通反斜杠（CR-268）。
+			if i+1 < len(runes) {
+				next := runes[i+1]
+				if next == ' ' || next == '\t' || next == '"' || next == '\'' || next == '\\' {
+					escaped = true
+					inToken = true
+					continue
+				}
+			}
+			b.WriteRune(r)
 			inToken = true
 			continue
 		}

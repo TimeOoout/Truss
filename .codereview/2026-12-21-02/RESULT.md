@@ -45,3 +45,18 @@
 - 尚未完成：删除 legacy 字段、Activity/ActiveRun/ActiveRound 宿主状态机与 Run/Round 互斥、round CLI 走宿主 API、activity.json + hook、token 方案 B 全量。
 
 验证：go test ./... 445 pass（363 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,177,344 B（v2.5.7-alpha）。
+
+## 后续架构进度（第三轮：Token 方案 B 核心）
+
+- approvals/runs GET 中间件现在只允许 project token 进入项目端点（admin 不能再以 X-Truss-Project 进入）；approval manager 解析也拒绝 admin。
+- `POST /v1/project/run` / `/v1/project/run/async` 只接受 project token，并用 AuthorizeProjectRun 校验目录/项目绑定。
+- `POST /v1/runs/{id}/answer` 支持 project token；新增 AuthorizeRunProject 校验 run 的项目归属。
+- `/v1/twc/plan` 支持 project token 绑定校验。
+- 新增 admin-only `POST /v1/admin/projects/ensure`：读取项目 spec、ensure ProjectContext、返回 project token。
+- CLI `hostHTTP.token` 在项目上下文缺失/过期时调用 ensure 重建 token，绝不回退 admin；`truss run` 也改用该路径。
+- MCP hostDo 对项目作用域使用 project token（缺失/过期自动 ensure），admin 只用于宿主级工具；workflow_run/run_* /twc_plan/approval 都传项目作用域。
+- 更新相应 HTTP/CLI/MCP 测试；新增 ensure 端点/项目 token 路径覆盖。
+
+仍未完成：Host Activity/ActiveRun/ActiveRound 状态机 + Run/Round 互斥、round CLI 走宿主 API、activity.json 快照与 hook、删除 legacy stack 字段与兼容路径、更完整测试。
+
+验证：go test ./... 445 pass（363 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,192,192 B（v2.5.7-alpha）。

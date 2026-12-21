@@ -9,6 +9,8 @@ package mcp
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -18,6 +20,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/TimeOoout/truss/twc/project"
 )
 
 func (s *server) hostDo(ctx context.Context, method, path string, body []byte, contentType string, wait bool, project ...string) (any, error) {
@@ -28,9 +32,19 @@ func (s *server) hostDo(ctx context.Context, method, path string, body []byte, c
 	if !strings.HasPrefix(addr, "http://") && !strings.HasPrefix(addr, "https://") {
 		addr = "http://" + addr
 	}
-	token, err := os.ReadFile(filepath.Join(s.cfg.DataDir, "admin.token"))
-	if err != nil {
-		return nil, fmt.Errorf("读取管理员令牌失败（先启动 truss？）: %w", err)
+	var token string
+	if len(project) > 0 && strings.TrimSpace(project[0]) != "" {
+		pt, perr := s.projectTokenForHost(ctx, project[0])
+		if perr != nil {
+			return nil, perr
+		}
+		token = pt
+	} else {
+		rawToken, rerr := os.ReadFile(filepath.Join(s.cfg.DataDir, "admin.token"))
+		if rerr != nil {
+			return nil, fmt.Errorf("读取管理员令牌失败（先启动 truss？）: %w", rerr)
+		}
+		token = strings.TrimSpace(string(rawToken))
 	}
 	var rdr io.Reader
 	if body != nil {
@@ -40,7 +54,7 @@ func (s *server) hostDo(ctx context.Context, method, path string, body []byte, c
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("X-Truss-Token", strings.TrimSpace(string(token)))
+	req.Header.Set("X-Truss-Token", strings.TrimSpace(token))
 	if len(project) > 0 && strings.TrimSpace(project[0]) != "" {
 		req.Header.Set("X-Truss-Project", strings.TrimSpace(project[0]))
 	}
@@ -115,13 +129,17 @@ func (s *server) writeTool(ctx context.Context, name string, raw json.RawMessage
 			return nil, err
 		}
 		body, _ := writeJSONBody(map[string]any{"dir": dir, "workflow": args.Workflow})
-		return s.hostDo(ctx, http.MethodPost, "/v1/project/run/async", body, "application/json", false)
+		return s.hostDo(ctx, http.MethodPost, "/v1/project/run/async", body, "application/json", false, dir)
 	case "run_list":
 		var args struct{}
 		if err := decodeStrict(raw, &args); err != nil {
 			return nil, fmt.Errorf("参数不合法: %w", err)
 		}
-		return s.hostDo(ctx, http.MethodGet, "/v1/runs", nil, "", false)
+		dir, err := resolveMCPProjectDir("")
+		if err != nil {
+			return nil, err
+		}
+		return s.hostDo(ctx, http.MethodGet, "/v1/runs", nil, "", false, dir)
 	case "run_get":
 		id, _, _, err := writeID(raw)
 		if err != nil {
@@ -130,7 +148,11 @@ func (s *server) writeTool(ctx context.Context, name string, raw json.RawMessage
 		if id == "" {
 			return nil, fmt.Errorf("run_get 需要 id")
 		}
-		return s.hostDo(ctx, http.MethodGet, "/v1/runs/"+url.PathEscape(id), nil, "", false)
+		dir, err := resolveMCPProjectDir("")
+		if err != nil {
+			return nil, err
+		}
+		return s.hostDo(ctx, http.MethodGet, "/v1/runs/"+url.PathEscape(id), nil, "", false, dir)
 	case "run_answer":
 		id, node, answer, err := writeID(raw)
 		if err != nil {
@@ -140,7 +162,11 @@ func (s *server) writeTool(ctx context.Context, name string, raw json.RawMessage
 			return nil, fmt.Errorf("run_answer 需要 run（或 id）与 node")
 		}
 		body, _ := writeJSONBody(map[string]any{"node": node, "answer": answer})
-		return s.hostDo(ctx, http.MethodPost, "/v1/runs/"+url.PathEscape(id)+"/answer", body, "application/json", false)
+		dir, err := resolveMCPProjectDir("")
+		if err != nil {
+			return nil, err
+		}
+		return s.hostDo(ctx, http.MethodPost, "/v1/runs/"+url.PathEscape(id)+"/answer", body, "application/json", false, dir)
 	case "twc_plan", "twc_apply":
 		var args struct {
 			Provider    string `json:"provider"`
@@ -169,7 +195,7 @@ func (s *server) writeTool(ctx context.Context, name string, raw json.RawMessage
 			return nil, derr
 		}
 		body, _ := writeJSONBody(map[string]any{"provider": args.Provider, "request": request, "apply": apply, "dir": dir})
-		return s.hostDo(ctx, http.MethodPost, "/v1/twc/plan", body, "application/json", true)
+		return s.hostDo(ctx, http.MethodPost, "/v1/twc/plan", body, "application/json", true, dir)
 	case "plugin_open", "plugin_close":
 		var args struct {
 			ID string `json:"id"`
@@ -262,6 +288,81 @@ func resolveMCPProjectDir(dir string) (string, error) {
 		return wd, nil
 	}
 	return filepath.Abs(dir)
+}
+
+func canonicalMCPProjectDir(pjDir string) string {
+	if abs, err := filepath.Abs(pjDir); err == nil {
+		pjDir = abs
+	}
+	if real, err := filepath.EvalSymlinks(pjDir); err == nil {
+		pjDir = real
+	}
+	return filepath.Clean(pjDir)
+}
+
+// projectTokenForHost 为 MCP 项目作用域解析 project token；缺失/过期时通过 admin ensure 重建（0082 route B）。
+func (s *server) projectTokenForHost(ctx context.Context, dir string) (string, error) {
+	pjDir, err := project.FindProjectRoot(dir)
+	if err != nil {
+		return "", err
+	}
+	pjDir = canonicalMCPProjectDir(pjDir)
+	sum := sha256.Sum256([]byte(pjDir))
+	id := hex.EncodeToString(sum[:8])
+	tf := filepath.Join(s.cfg.DataDir, "projects", id, "project.token")
+	if pi, perr := os.Stat(tf); perr == nil {
+		stale := false
+		if ai, aerr := os.Stat(filepath.Join(s.cfg.DataDir, "admin.token")); aerr == nil && ai.ModTime().After(pi.ModTime()) {
+			stale = true
+		}
+		if !stale {
+			if raw, rerr := os.ReadFile(tf); rerr == nil && strings.TrimSpace(string(raw)) != "" {
+				return strings.TrimSpace(string(raw)), nil
+			}
+		}
+	}
+	adminRaw, err := os.ReadFile(filepath.Join(s.cfg.DataDir, "admin.token"))
+	if err != nil {
+		return "", fmt.Errorf("读取管理员令牌失败（先启动 truss？）: %w", err)
+	}
+	addr := strings.TrimSpace(s.cfg.Addr)
+	if addr == "" {
+		addr = "127.0.0.1:7777"
+	}
+	if !strings.HasPrefix(addr, "http://") && !strings.HasPrefix(addr, "https://") {
+		addr = "http://" + addr
+	}
+	addr = strings.TrimRight(addr, "/")
+	body, _ := json.Marshal(map[string]string{"dir": pjDir})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, addr+"/v1/admin/projects/ensure", bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Truss-Token", strings.TrimSpace(string(adminRaw)))
+	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("ensure 项目 token 失败: %s", strings.TrimSpace(string(raw)))
+	}
+	var out struct {
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal(raw, &out); err != nil || strings.TrimSpace(out.Token) == "" {
+		return "", fmt.Errorf("ensure 项目 token 响应非法")
+	}
+	token := strings.TrimSpace(out.Token)
+	if err := os.MkdirAll(filepath.Dir(tf), 0o755); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(tf, []byte(token+"\n"), 0o600); err != nil {
+		return "", err
+	}
+	return token, nil
 }
 
 func writeToolDefinitions() []toolDef {

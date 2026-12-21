@@ -254,12 +254,12 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	mux.HandleFunc("POST /v1/project/run/async", handleProjectRunAsync(deps.runProjectAsync, deps.capability.Token, deps.capability.Insecure, deps.capability.AuthorizeProjectRun))
 
 	// TWC planner 入口（M22 后续；provider 可显式传入或按 project/workspace/env 解析；apply=true 可写回项目）。
-	mux.HandleFunc("POST /v1/twc/plan", handleTWCPlan(deps.planTWC, deps.capability.Token, deps.capability.Insecure))
+	mux.HandleFunc("POST /v1/twc/plan", handleTWCPlan(deps.planTWC, deps.capability.Token, deps.capability.Insecure, deps.capability.AuthorizeProjectRun))
 
 	// 运行历史 / 状态。
 	mux.HandleFunc("GET /v1/runs", handleRunList(deps.listRuns, deps.capability))
 	mux.HandleFunc("GET /v1/runs/{id}", handleRunGet(deps.getRun, deps.capability))
-	mux.HandleFunc("POST /v1/runs/{id}/answer", handleRunAnswer(deps.answerRun, deps.capability.Token, deps.capability.Insecure))
+	mux.HandleFunc("POST /v1/runs/{id}/answer", handleRunAnswer(deps.answerRun, deps.capability.Token, deps.capability.Insecure, deps.capability.AuthorizeRunProject))
 
 	// M32: 插件运行时权限申请（插件令牌）与 admin 审批端点。
 	mux.HandleFunc("POST /v1/permissions/request", handlePermissionRequest(deps.capability))
@@ -280,6 +280,7 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	// 带预算的修复：在校验的基础上生成修复计划并返回修好的清单。
 	mux.HandleFunc("POST /v1/repair", requireAdmin(handleRepair, deps.capability))
 	mux.HandleFunc("POST /v1/admin/stop", handleAdminStop(deps.stop, deps.capability.Token, deps.capability.Insecure))
+	mux.HandleFunc("POST /v1/admin/projects/ensure", handleAdminProjectEnsure(deps.capability.EnsureProjectToken, deps.capability.Token, deps.capability.Insecure))
 
 	// panic 统一只由最外层 withLogging 处理（它既回 500 又写 crash 现场）；这里不再包 recover（CR-073）。
 	// 只读 GET /v1/*（插件列表/状态/清单、日志、runs）统一要求管理员令牌（CR-182）。
@@ -288,13 +289,19 @@ func NewRouter(version string, opts ...Option) http.Handler {
 
 func requireAdminV1GET(next http.Handler, deps CapabilityDeps) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/") && !authorized(r, deps.Token, deps.Insecure) {
+		if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/") {
 			projectScope := strings.HasPrefix(r.URL.Path, "/v1/approvals") || strings.HasPrefix(r.URL.Path, "/v1/runs")
-			projectToken := false
-			if projectScope && deps.ProjectTokenDir != nil {
-				_, projectToken = deps.ProjectTokenDir(r.Header.Get("X-Truss-Token"))
-			}
-			if !projectToken {
+			if projectScope {
+				// 0082 token 方案 B：项目端点只认 project token，admin 不再借 X-Truss-Project 进入。
+				if deps.ProjectTokenDir == nil {
+					writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
+					return
+				}
+				if _, ok := deps.ProjectTokenDir(r.Header.Get("X-Truss-Token")); !ok {
+					writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效（项目端点需要 project token）"})
+					return
+				}
+			} else if !authorized(r, deps.Token, deps.Insecure) {
 				writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
 				return
 			}

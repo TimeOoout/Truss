@@ -20,12 +20,23 @@ func TestMCPWriteToolsRequireAllowAndCallHost(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, ".truss", "admin.token"), []byte("secret-token\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	projDir := filepath.Join(root, "proj")
+	if err := os.MkdirAll(filepath.Join(projDir, "truss.project"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(projDir, "truss.project", "project.json"), []byte(`{"schemaVersion":"twc/v1","name":"p"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	var gotPath, gotToken, gotBody string
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotPath = r.URL.Path
 		gotToken = r.Header.Get("X-Truss-Token")
 		raw, _ := io.ReadAll(r.Body)
 		gotBody = string(raw)
+		if r.URL.Path == "/v1/admin/projects/ensure" {
+			_, _ = w.Write([]byte(`{"projectId":"p","token":"ptok"}`))
+			return
+		}
 		if r.URL.Path == "/v1/project/run" {
 			_, _ = w.Write([]byte(`{"ok":true,"result":{"runId":"r1"}}`))
 			return
@@ -45,8 +56,9 @@ func TestMCPWriteToolsRequireAllowAndCallHost(t *testing.T) {
 		t.Fatalf("未授权写工具应被拒绝: %v", err)
 	}
 	s := &server{cfg: Config{DataDir: filepath.Join(root, ".truss"), Addr: strings.TrimPrefix(ts.URL, "http://"), AllowWrite: true}}
-	raw, _ := s.callTool(context.Background(), "workflow_run", json.RawMessage(`{"dir":"D:/proj","workflow":"default"}`))
-	if raw == nil || gotPath != "/v1/project/run/async" || gotToken != "secret-token" || !strings.Contains(gotBody, `"workflow":"default"`) {
+	runRaw, _ := json.Marshal(map[string]string{"dir": projDir, "workflow": "default"})
+	raw, _ := s.callTool(context.Background(), "workflow_run", json.RawMessage(runRaw))
+	if raw == nil || gotPath != "/v1/project/run/async" || gotToken != "ptok" || !strings.Contains(gotBody, `"workflow":"default"`) {
 		t.Fatalf("workflow_run 调宿主不对: path=%q token=%q body=%q", gotPath, gotToken, gotBody)
 	}
 	if _, err := s.callTool(context.Background(), "run_answer", json.RawMessage(`{"run":"r1","node":"choose","answer":"A"}`)); err != nil {

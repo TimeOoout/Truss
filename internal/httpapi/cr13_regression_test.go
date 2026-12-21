@@ -73,12 +73,21 @@ func TestCR234ApprovalActorFromCredential(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deps := CapabilityDeps{Token: "admin", Approvals: m, ApprovalToken: "human-secret"}
+	deps := CapabilityDeps{
+		Token: "admin", ApprovalToken: "human-secret",
+		ProjectTokenDir: func(tok string) (string, bool) {
+			if tok == "ptok" {
+				return "/p", true
+			}
+			return "", false
+		},
+		EnsureProjectApprovals: func(string) (*capability.ApprovalManager, error) { return m, nil },
+	}
 	h := handleApprovalDecision(deps)
 	call := func(secret string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, "/v1/approvals/"+ap.ID+"/decision", strings.NewReader(`{"decision":"approve","scope":"once","by":"human"}`))
 		req.SetPathValue("id", ap.ID)
-		req.Header.Set("X-Truss-Token", "admin")
+		req.Header.Set("X-Truss-Token", "ptok")
 		if secret != "" {
 			req.Header.Set("X-Truss-Approval-Token", secret)
 		}

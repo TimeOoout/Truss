@@ -50,25 +50,10 @@ func runWorkflowCLI(args []string) int {
 		fmt.Fprintln(os.Stderr, "truss run:", err)
 		return 1
 	}
-	rawTok, err := os.ReadFile(filepath.Join(*dataDir, "admin.token"))
+	token, err := (&hostHTTP{addr: *addr, dataDir: *dataDir, projectDir: abs}).token()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "读取管理员令牌失败（先启动 truss？）:", err)
+		fmt.Fprintln(os.Stderr, "truss run:", err)
 		return 1
-	}
-	token := strings.TrimSpace(string(rawTok))
-	if _, pjDir, perr := cliProjectContext(abs); perr == nil {
-		ptFile := projectTokenFile(*dataDir, pjDir)
-		if pi, perr := os.Stat(ptFile); perr == nil {
-			stale := false
-			if ai, aerr := os.Stat(filepath.Join(*dataDir, "admin.token")); aerr == nil && ai.ModTime().After(pi.ModTime()) {
-				stale = true
-			}
-			if !stale {
-				if pt, terr := readProjectToken(*dataDir, pjDir); terr == nil {
-					token = pt
-				}
-			}
-		}
 	}
 	body, _ := json.Marshal(map[string]string{"dir": abs, "workflow": *workflowID})
 

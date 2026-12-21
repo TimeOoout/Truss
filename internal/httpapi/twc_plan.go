@@ -16,9 +16,10 @@ import (
 	"github.com/TimeOoout/truss/twc/planner"
 )
 
-func handleTWCPlan(run func(context.Context, string, planner.Request, bool, string) (any, error), token string, insecure bool) http.HandlerFunc {
+func handleTWCPlan(run func(context.Context, string, planner.Request, bool, string) (any, error), token string, insecure bool, projectAuth ...func(token, dir string) bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !authorized(r, token, insecure) {
+		isAdmin := authorized(r, token, insecure)
+		if !isAdmin && (len(projectAuth) == 0 || projectAuth[0] == nil) {
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
 			return
 		}
@@ -38,6 +39,10 @@ func handleTWCPlan(run func(context.Context, string, planner.Request, bool, stri
 		}
 		if err := dec.Decode(&req); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "请求不是合法 JSON: " + err.Error()})
+			return
+		}
+		if !isAdmin && !projectAuth[0](r.Header.Get("X-Truss-Token"), req.Dir) {
+			writeJSON(w, http.StatusForbidden, map[string]any{"error": "项目令牌无权运行该项目的 planner"})
 			return
 		}
 		// provider 为空时由 app 按 project.twc.planner > workspace.twc.planner > TRUSS_TWC_PLANNER 解析。

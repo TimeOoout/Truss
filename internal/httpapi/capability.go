@@ -67,6 +67,9 @@ type CapabilityDeps struct {
 	ProjectTokenDir func(token string) (string, bool)
 	// AuthorizeProjectRun 判断 token 是否能运行 dir 对应的项目（非 admin 的项目 token 路径）。
 	AuthorizeProjectRun func(token, dir string) bool
+	AuthorizeRunProject func(token, id string) bool
+	// EnsureProjectToken 是宿主级（admin）为项目签发/重建 project token 的动作（0082 route B）。
+	EnsureProjectToken func(dir string) (map[string]any, error)
 	// M35/CR-240：项目 token 的只读 runs 过滤。
 	ListRunsForProject func(dir string) (any, error)
 	GetRunForProject   func(dir, id string) (any, error)

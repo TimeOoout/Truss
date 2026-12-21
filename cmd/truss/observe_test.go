@@ -31,6 +31,8 @@ func TestStatusLogsAndRunHistoryCLI(t *testing.T) {
 			_, _ = w.Write([]byte(`{"runs":[{"runId":"r1","status":"succeeded","startedAt":"2026-12-20T00:00:00Z","projectRoot":"D:/x"}]}`))
 		case r.URL.Path == "/v1/runs/r1":
 			_, _ = w.Write([]byte(`{"run":{"runId":"r1"}}`))
+		case r.URL.Path == "/v1/admin/projects/ensure":
+			_, _ = w.Write([]byte(`{"projectId":"p","token":"ptok"}`))
 		default:
 			http.NotFound(w, r)
 		}

@@ -6,12 +6,17 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/TimeOoout/truss/twc/project"
 )
@@ -59,4 +64,49 @@ func readProjectToken(dataDir, pjDir string) (string, error) {
 		return "", fmt.Errorf("项目 token 为空")
 	}
 	return tok, nil
+}
+
+// ensureCLIProjectToken 用 admin.token 调宿主级 ensure，签发/重建 project token 并落盘（0082 route B）。
+func ensureCLIProjectToken(addr, dataDir, pjDir string) (string, error) {
+	adminRaw, err := os.ReadFile(filepath.Join(dataDir, "admin.token"))
+	if err != nil {
+		return "", fmt.Errorf("读取管理员令牌失败（先启动 truss？）: %w", err)
+	}
+	body, _ := json.Marshal(map[string]string{"dir": pjDir})
+	base := strings.TrimSpace(addr)
+	if !strings.HasPrefix(base, "http://") && !strings.HasPrefix(base, "https://") {
+		base = "http://" + base
+	}
+	base = strings.TrimRight(base, "/")
+	ctxClient := &http.Client{Timeout: 15 * time.Second}
+	req, err := http.NewRequest(http.MethodPost, base+"/v1/admin/projects/ensure", bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Truss-Token", strings.TrimSpace(string(adminRaw)))
+	resp, err := ctxClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("ensure 项目 token 失败: %s", strings.TrimSpace(string(raw)))
+	}
+	var out struct {
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal(raw, &out); err != nil || strings.TrimSpace(out.Token) == "" {
+		return "", fmt.Errorf("ensure 项目 token 响应非法")
+	}
+	token := strings.TrimSpace(out.Token)
+	tf := projectTokenFile(dataDir, pjDir)
+	if err := os.MkdirAll(filepath.Dir(tf), 0o755); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(tf, []byte(token+"\n"), 0o600); err != nil {
+		return "", err
+	}
+	return token, nil
 }

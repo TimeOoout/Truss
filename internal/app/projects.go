@@ -228,6 +228,36 @@ func (s *stack) projectDirForToken(token string) (string, bool) {
 	return dir, ok
 }
 
+// ensureProjectTokenForDir 是 admin-only 的宿主级 ensure：创建/复用 ProjectContext 并返回 project token（0082 route B）。
+func (s *stack) ensureProjectTokenForDir(dir string) (map[string]any, error) {
+	start := strings.TrimSpace(dir)
+	if start == "" {
+		start = "."
+	}
+	pjDir, err := project.FindProjectRoot(start)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := os.ReadFile(filepath.Join(pjDir, "project.json"))
+	if err != nil {
+		return nil, err
+	}
+	spec, vs := project.ParseProjectSpec(raw)
+	if spec == nil {
+		return nil, fmt.Errorf("项目规格解析失败: %v", vs)
+	}
+	for _, v := range vs {
+		if v.Severity == project.SeverityError {
+			return nil, fmt.Errorf("项目规格有错误: %s %s", v.RuleID, v.Message)
+		}
+	}
+	pc, err := s.ensureProjectContext(pjDir, spec)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"projectId": pc.ID, "token": pc.Token, "root": pc.Root, "pjDir": pc.PjDir}, nil
+}
+
 // authorizeProjectRun 判断 token 是否是某个项目 token，且请求目录属于该项目。
 func (s *stack) authorizeProjectRun(token, dir string) bool {
 	canon, ok := s.projectDirForToken(token)
@@ -242,4 +272,16 @@ func (s *stack) authorizeProjectRun(token, dir string) bool {
 		return false
 	}
 	return canonicalProjectDir(pjDir) == canon
+}
+
+func (s *stack) authorizeRunProject(token, id string) bool {
+	canon, ok := s.projectDirForToken(token)
+	if !ok {
+		return false
+	}
+	rec, err := s.getRun(id)
+	if err != nil {
+		return false
+	}
+	return canonicalProjectDir(rec.ProjectRoot) == canonicalProjectDir(filepath.Dir(canon))
 }

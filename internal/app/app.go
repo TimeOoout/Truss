@@ -193,6 +193,8 @@ func Run(ctx context.Context, cfg Config) error {
 		EnsureProjectApprovals: st.ensureProjectApprovals,
 		ProjectTokenDir:        st.projectDirForToken,
 		AuthorizeProjectRun:    st.authorizeProjectRun,
+		AuthorizeRunProject:    st.authorizeRunProject,
+		EnsureProjectToken:     st.ensureProjectTokenForDir,
 		HostForToken:           st.hostForPluginToken,
 		CallPluginForToken:     st.callPluginForToken,
 		BusPublishForToken:     st.busPublishForToken,

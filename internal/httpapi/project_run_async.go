@@ -15,10 +15,7 @@ import (
 func handleProjectRunAsync(run func(context.Context, string, string) (any, error), token string, insecure bool, projectAuth func(string, string) bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		isAdmin := authorized(r, token, insecure)
-		if !isAdmin && (projectAuth == nil || !isAdmin) {
-			// project token path authorization is checked after decoding dir below.
-		}
-		if !isAdmin && projectAuth == nil {
+		if isAdmin || projectAuth == nil {
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
 			return
 		}
@@ -37,7 +34,7 @@ func handleProjectRunAsync(run func(context.Context, string, string) (any, error
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "请求不是合法 JSON: " + err.Error()})
 			return
 		}
-		if !isAdmin && !projectAuth(r.Header.Get("X-Truss-Token"), req.Dir) {
+		if !projectAuth(r.Header.Get("X-Truss-Token"), req.Dir) {
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "项目令牌无权运行该项目"})
 			return
 		}

@@ -90,9 +90,11 @@ func handleRunGet(get func(string) (any, error), scope ...CapabilityDeps) http.H
 }
 
 // handleRunAnswer 回答等待中的 decision 节点：POST /v1/runs/{id}/answer
-func handleRunAnswer(answer func(string, string, string) error, token string, insecure bool) http.HandlerFunc {
+func handleRunAnswer(answer func(string, string, string) error, token string, insecure bool, projectAuth ...func(token, id string) bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !authorized(r, token, insecure) {
+		id := r.PathValue("id")
+		isAdmin := authorized(r, token, insecure)
+		if !isAdmin && (len(projectAuth) == 0 || projectAuth[0] == nil || !projectAuth[0](r.Header.Get("X-Truss-Token"), id)) {
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
 			return
 		}
@@ -100,7 +102,6 @@ func handleRunAnswer(answer func(string, string, string) error, token string, in
 			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "运行决策回答未接入"})
 			return
 		}
-		id := r.PathValue("id")
 		var req struct {
 			Node   string `json:"node"`
 			Answer string `json:"answer"`

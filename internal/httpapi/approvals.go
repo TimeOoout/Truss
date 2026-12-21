@@ -87,22 +87,15 @@ func checkAdminRequest(r *http.Request, token string, insecure bool) bool {
 func resolveApprovalManager(deps CapabilityDeps, r *http.Request) (*capability.ApprovalManager, int, string) {
 	token := r.Header.Get("X-Truss-Token")
 	isAdmin := authorized(r, deps.Token, deps.Insecure)
-	projectDir := strings.TrimSpace(r.Header.Get("X-Truss-Project"))
-	if !isAdmin {
-		if deps.ProjectTokenDir == nil {
-			return nil, http.StatusForbidden, "令牌无效"
-		}
-		dir, ok := deps.ProjectTokenDir(token)
-		if !ok {
-			return nil, http.StatusForbidden, "令牌无效"
-		}
-		projectDir = dir // token 绑定的项目是权威来源，忽略请求头里的项目
+	if isAdmin {
+		return nil, http.StatusForbidden, "项目审批端点需要 project token"
 	}
-	if projectDir == "" {
-		if deps.Approvals == nil {
-			return nil, http.StatusBadRequest, "项目作用域审批需要 X-Truss-Project 或 project token"
-		}
-		return deps.Approvals, http.StatusOK, ""
+	if deps.ProjectTokenDir == nil {
+		return nil, http.StatusForbidden, "令牌无效"
+	}
+	projectDir, ok := deps.ProjectTokenDir(token)
+	if !ok {
+		return nil, http.StatusForbidden, "令牌无效"
 	}
 	if deps.EnsureProjectApprovals == nil {
 		return nil, http.StatusServiceUnavailable, "项目审批未接入"

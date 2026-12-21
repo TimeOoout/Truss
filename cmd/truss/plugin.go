@@ -35,21 +35,28 @@ type hostHTTP struct {
 
 func (c *hostHTTP) token() (string, error) {
 	if c.projectDir != "" {
-		if _, pjDir, err := cliProjectContext(c.projectDir); err == nil {
-			// CR-240：宿主重启会重写 admin.token；比它更旧的项目 token 视为过期，不用它。
-			ptFile := projectTokenFile(c.dataDir, pjDir)
-			if ptInfo, perr := os.Stat(ptFile); perr == nil {
-				stale := false
-				if ai, aerr := os.Stat(filepath.Join(c.dataDir, "admin.token")); aerr == nil && ai.ModTime().After(ptInfo.ModTime()) {
-					stale = true
-				}
-				if !stale {
-					if tok, err := readProjectToken(c.dataDir, pjDir); err == nil {
-						return tok, nil
-					}
-				}
+		_, pjDir, err := cliProjectContext(c.projectDir)
+		if err != nil {
+			return "", err
+		}
+		ptFile := projectTokenFile(c.dataDir, pjDir)
+		stale := false
+		if pi, perr := os.Stat(ptFile); perr != nil {
+			stale = true
+		} else if ai, aerr := os.Stat(filepath.Join(c.dataDir, "admin.token")); aerr == nil && ai.ModTime().After(pi.ModTime()) {
+			stale = true
+		}
+		if !stale {
+			if tok, terr := readProjectToken(c.dataDir, pjDir); terr == nil {
+				return tok, nil
 			}
 		}
+		// 0082 route B：项目作用域绝不回退 admin；缺失/过期时通过宿主级 ensure 重建。
+		tok, terr := ensureCLIProjectToken(c.addr, c.dataDir, pjDir)
+		if terr != nil {
+			return "", fmt.Errorf("项目 token 不可用且无法重建: %w", terr)
+		}
+		return tok, nil
 	}
 	raw, err := os.ReadFile(filepath.Join(c.dataDir, "admin.token"))
 	if err != nil {

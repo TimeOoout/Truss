@@ -40,8 +40,6 @@ func (s *stack) forkForProject(ctx *projectContext) *stack {
 	}
 	rt.dataDir = s.dataDir
 	rt.ownContext = ctx
-	rt.ws = ctx.WS
-	rt.proj = ctx.Spec
 	rt.workspaceShared = ctx.WorkspaceShared
 	if ctx.WorkspaceShared == "" && s.dataDir != "" {
 		rt.runsDir = projectRunsDir(s.dataDir, ctx.ID)

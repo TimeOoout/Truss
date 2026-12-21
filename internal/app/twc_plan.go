@@ -122,11 +122,8 @@ func validateTWCCandidate(c planner.Candidate) []project.Violation {
 // 优先级：显式参数 > project.twc.planner > workspace.twc.planner > TRUSS_TWC_PLANNER。
 func (s *stack) resolveTWCProvider(explicit string) string {
 	raw := strings.TrimSpace(explicit)
-	if raw == "" && s.proj != nil && s.proj.TWC != nil {
-		raw = strings.TrimSpace(s.proj.TWC.Planner)
-	}
-	if raw == "" && s.ws != nil && s.ws.TWC != nil {
-		raw = strings.TrimSpace(s.ws.TWC.Planner)
+	if spec := s.projectSpec(); raw == "" && spec != nil && spec.TWC != nil {
+		raw = strings.TrimSpace(spec.TWC.Planner)
 	}
 	if raw == "" {
 		raw = strings.TrimSpace(os.Getenv("TRUSS_TWC_PLANNER"))

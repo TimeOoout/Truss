@@ -72,10 +72,6 @@ type stack struct {
 	// idleTimeout 传给 scheduler 的空闲回收阈值（0 关闭）。
 	idleTimeout time.Duration
 
-	// ws/proj 是 M23 插件配置的来源（工作区默认与当前项目配置）；nil 表示没有。
-	ws   *workspace.Workspace
-	proj *project.ProjectSpec
-
 	// newRuntime 可注入的运行时工厂：测试用它替换真实子进程（集成测试需要）。
 	newRuntime func(*manifest.Manifest) (runtime.Runtime, error)
 
@@ -104,6 +100,13 @@ func (s *stack) projectRootDir() string {
 func (s *stack) approvalManager() *capability.ApprovalManager {
 	if s.ownContext != nil {
 		return s.ownContext.Approvals
+	}
+	return nil
+}
+
+func (s *stack) projectSpec() *project.ProjectSpec {
+	if s.ownContext != nil {
+		return s.ownContext.Spec
 	}
 	return nil
 }
@@ -265,7 +268,7 @@ func (s *stack) load(ctx context.Context) error {
 
 		// M23：合并插件默认 → 工作区 pluginDefaults → 项目 plugins.<id>.config，
 		// 通过 TRUSS_PLUGIN_CONFIG 交给插件（sdk.Config() 读取）。
-		cfg, cfgErr := pluginconfig.Resolve(m, s.ws, s.proj)
+		cfg, cfgErr := pluginconfig.Resolve(m, nil, s.projectSpec())
 		if cfgErr != nil {
 			return nil, cfgErr
 		}
@@ -401,7 +404,7 @@ func (s *stack) load(ctx context.Context) error {
 		return d, nil
 	}
 	host := capability.NewHost(capability.NewPolicy(manifests,
-		capability.WithAllowlist(effectiveAllowlist(s.ws, s.proj)),
+		capability.WithAllowlist(effectiveAllowlist(nil, s.projectSpec())),
 		capability.WithApprovals(s.approvalManager())), dataRoot,
 		capability.WithWorkspaceRoot(s.workspaceShared),
 		capability.WithProjectRoot(s.projectRootDir()))

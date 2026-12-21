@@ -147,3 +147,11 @@
 - 更新 twc_apply_test 的 stack 字面量使用 ownContext.
 - 剩余 legacy：stack.ws / stack.proj / workspaceShared 仍保留（测试与 workspace 兼容路径）。
 - 验证：go test ./... 449 pass；go vet 通过；构建 13,231,616 B（v2.5.7-alpha）。
+
+## 后续架构进度（第十五轮：删除 ws/proj legacy 字段）
+
+- 删除 stack.ws / stack.proj；新增 projectSpec() 从 ownContext.Spec 读取。
+- stack.load 的 pluginconfig.Resolve / effectiveAllowlist 不再传 workspace/legacy proj；twc provider 只读 project spec/env，不再读 workspace.twc（workspace 解绑）。
+- forkForProject 不再复制 ws/proj 字段；planner test 改为 ownContext.Spec。
+- 剩余 legacy：stack.workspaceShared 仍保留（测试/旧 workspace runs 兼容读取）；round 状态仍镜像到 dataDir。
+- 验证：go test ./... 449 pass；go vet 通过；构建 13,232,128 B（v2.5.7-alpha）。

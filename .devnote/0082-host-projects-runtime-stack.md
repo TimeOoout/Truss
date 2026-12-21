@@ -1,7 +1,7 @@
 # 0082 · Host / ProjectContext / RuntimeStack 目标架构与所有权重整（设计稿）
 
 - 日期：2026-12-21
-- 状态：已拍板，部分实施（2026-12-21：第一批已完成启动栈 ownership 收口/审批单一化/active runtime routing/入口修复；仍待完成 workspace 解绑、宿主 Activity/Run-Round 互斥、hook、token 方案 B 全量；当前仍单项目单 run/round + 跨项目并发，同项目并发见 0083）
+- 状态：已拍板，部分实施（2026-12-21：已做启动栈 ownership 收口/审批单一化/active runtime routing/入口修复，并把生产 workspace 解绑、项目 runs 迁到 dataDir；仍待完成宿主 Activity/Run-Round 互斥、round API、hook/activity 快照、token 方案 B 全量；当前仍单项目单 run/round + 跨项目并发，同项目并发见 0083）
 - 对应范围：M33–M35 重整；CR-298～305/309/311（宿主生命周期、项目上下文、runtime、token、审批、入口一致性）
 
 ## 背景

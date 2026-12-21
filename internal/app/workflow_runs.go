@@ -40,10 +40,30 @@ type RunRecord struct {
 }
 
 func (s *stack) runsRoot() string {
+	if s.runsDir != "" {
+		return s.runsDir
+	}
 	if s.workspaceShared == "" {
 		return ""
 	}
 	return filepath.Join(filepath.Dir(s.workspaceShared), "runs", "workflows")
+}
+
+func projectRunsDir(dataDir, projectID string) string {
+	return filepath.Join(dataDir, "projects", projectID, "runs", "workflows")
+}
+
+func ensureRunDir(root, runID string) (string, error) {
+	if !runIDPattern.MatchString(runID) {
+		return "", fmt.Errorf("非法 run id %q", runID)
+	}
+	runDir := filepath.Join(root, runID)
+	for _, sub := range []string{"input", "shared", "output", "tmp"} {
+		if err := os.MkdirAll(filepath.Join(runDir, sub), 0o755); err != nil {
+			return "", err
+		}
+	}
+	return runDir, nil
 }
 
 func (s *stack) saveRun(rec RunRecord) error {
@@ -80,17 +100,24 @@ func (s *stack) saveRun(rec RunRecord) error {
 func (s *stack) runRoots() []string {
 	var out []string
 	seen := map[string]bool{}
-	add := func(shared string) {
-		if shared == "" {
+	addRoot := func(root string) {
+		if root == "" {
 			return
 		}
-		root := filepath.Join(filepath.Dir(shared), "runs", "workflows")
 		root = filepath.Clean(root)
 		if !seen[root] {
 			seen[root] = true
 			out = append(out, root)
 		}
 	}
+	add := func(shared string) {
+		if shared == "" {
+			return
+		}
+		root := filepath.Join(filepath.Dir(shared), "runs", "workflows")
+		addRoot(root)
+	}
+	addRoot(s.runsRoot())
 	add(s.workspaceShared)
 	s.projectsMu.Lock()
 	for _, p := range s.projects {
@@ -104,6 +131,7 @@ func (s *stack) runRoots() []string {
 				if !e.IsDir() {
 					continue
 				}
+				addRoot(projectRunsDir(s.dataDir, e.Name()))
 				raw, err := os.ReadFile(filepath.Join(s.dataDir, "projects", e.Name(), "root.txt"))
 				if err != nil {
 					continue

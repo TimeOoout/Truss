@@ -70,18 +70,6 @@ func (s *stack) ensureProjectContext(pjDir string, spec *project.ProjectSpec) (*
 	}
 	root := filepath.Dir(canon)
 	id := projectIDFor(canon)
-	wsSpec := (*workspace.Workspace)(nil)
-	wsDir := ""
-	shared := s.workspaceShared
-	if dir, err := workspace.FindWorkspaceRoot(root); err == nil {
-		if rep := workspace.CheckDir(dir); rep.OK {
-			if parsed, err := loadWorkspaceSpec(dir); err == nil {
-				if workspaceContainsProject(parsed, dir, root) {
-					wsSpec, wsDir, shared = parsed, dir, workspace.SharedDir(dir)
-				}
-			}
-		}
-	}
 	enabled := false
 	approver := "human"
 	if spec.Approvals != nil {
@@ -106,8 +94,7 @@ func (s *stack) ensureProjectContext(pjDir string, spec *project.ProjectSpec) (*
 		return nil, fmt.Errorf("生成项目 token 失败: %w", err)
 	}
 	ctx := &projectContext{
-		Root: root, PjDir: canon, ID: id, Token: token, Spec: spec, WS: wsSpec,
-		WorkspaceConfigDir: wsDir, WorkspaceShared: shared,
+		Root: root, PjDir: canon, ID: id, Token: token, Spec: spec, WorkspaceShared: s.workspaceShared,
 		Approvals: capability.NewApprovalManager(enabled, approver, 10*time.Minute, capability.WithApprovalAudit(audit)),
 	}
 	if s.dataDir != "" {

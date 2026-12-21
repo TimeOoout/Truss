@@ -49,6 +49,8 @@ type stack struct {
 	activeProjectDir string
 	// ownContext 非 nil 表示这是项目级 runtime stack（M35），已固定项目上下文，不再走主栈切换。
 	ownContext *projectContext
+	// runsDir 是新所有权模型下项目 runs/workflows 的持久目录（<dataDir>/projects/<id>/runs/workflows）。
+	runsDir string
 
 	reg      *registry.Registry
 	hostAddr string

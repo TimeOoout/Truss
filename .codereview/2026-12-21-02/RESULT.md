@@ -37,3 +37,11 @@
 **仍需后续切片（未完成，不能宣称 0082 全落地）**：ProjectContext 彻底删除 legacy st.ws/st.proj/st.projectRoot/workspaceShared；workspace 与运行时完全解绑并迁移 runs 到 dataDir；Host 所有 ProjectContext lazy + Activity/ActiveRun/ActiveRound 状态落盘与 Run/Round 互斥；round CLI 走宿主 API；hook 读 activity 快照并自动拉宿主；token 方案 B（admin 不再进入项目端点、自动 ensure project token）；完整 MCP 并发/round 参数链路；契约文档/兼容性盘点。
 
 验证：go test ./... 445 pass（363 顶层 + 82 子测试，3 个环境 skip）；go vet ./... 通过；go build（v2.5.7-alpha）13,173,248 B。
+
+## 后续架构进度（第二轮）
+
+- 生产宿主 `app.Run` 已不再调用 `prepareWorkspace` / `loadActiveProject` / 创建启动项目 ws/proj/approvals；项目上下文不再读取 workspace 配置，`WS` 为空（保留旧 `workspaceShared` 仅作 legacy/test 兼容，生产为空）。
+- 新增项目 runs 持久根 `<dataDir>/projects/<id>/runs/workflows`；项目 runtime 使用 `runsDir` 和 `ensureRunDir`，run 路径/记录不再依赖 workspace。`runRoots` 扫描 dataDir 下所有项目的 runs（并保留旧 workspace 数据兼容读取）。
+- 尚未完成：删除 legacy 字段、Activity/ActiveRun/ActiveRound 宿主状态机与 Run/Round 互斥、round CLI 走宿主 API、activity.json + hook、token 方案 B 全量。
+
+验证：go test ./... 445 pass（363 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,177,344 B（v2.5.7-alpha）。

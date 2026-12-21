@@ -43,6 +43,9 @@ func (s *stack) forkForProject(ctx *projectContext) *stack {
 	rt.proj = ctx.Spec
 	rt.projectRoot = ctx.Root
 	rt.workspaceShared = ctx.WorkspaceShared
+	if ctx.WorkspaceShared == "" && s.dataDir != "" {
+		rt.runsDir = projectRunsDir(s.dataDir, ctx.ID)
+	}
 	rt.approvals = ctx.Approvals
 	rt.toolchainRoot = s.toolchainRoot
 	rt.idleTimeout = s.idleTimeout
@@ -59,7 +62,13 @@ func (s *stack) runBuiltinOnlyWorkflow(ctx context.Context, pjDir string, spec *
 	}
 	runID := workspace.NewRunID()
 	runDir := ""
-	if wsRoot != "" {
+	if rt.runsDir != "" {
+		var err error
+		runDir, err = ensureRunDir(rt.runsDir, runID)
+		if err != nil {
+			return nil, err
+		}
+	} else if wsRoot != "" {
 		var err error
 		runDir, err = workspace.NewRunDir(wsRoot, runID)
 		if err != nil {

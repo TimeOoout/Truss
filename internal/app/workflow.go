@@ -137,7 +137,12 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	}
 	runID := workspace.NewRunID()
 	runDir := ""
-	if wsRoot != "" {
+	if s.runsDir != "" {
+		runDir, err = ensureRunDir(s.runsDir, runID)
+		if err != nil {
+			return nil, err
+		}
+	} else if wsRoot != "" {
 		runDir, err = workspace.NewRunDir(wsRoot, runID)
 		if err != nil {
 			return nil, err

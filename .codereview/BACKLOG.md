@@ -2,7 +2,7 @@
 
 # P3 Backlog
 
-由 `.codereview/ledger.json` 生成；未修 P3 共 **31** 项。自 `2026-12-21-01` 起的已关闭轮次，未修 P3 必须有 `ownerRound`；历史迁移条目的空责任轮次显示为 `—`。
+由 `.codereview/ledger.json` 生成；未修 P3 共 **23** 项。自 `2026-12-21-01` 起的已关闭轮次，未修 P3 必须有 `ownerRound`；历史迁移条目的空责任轮次显示为 `—`。
 
 | CR | 等级 | 摘要 | 发现轮 | 责任轮次 | 状态 |
 |---|---|---|---|---|---|
@@ -28,12 +28,4 @@
 | CR-195 | P3 | 文档/仓库卫生（README 徽章旧版本、过期 review-status/release-notes 等） | 2026-12-19-02 | — | partial |
 | CR-196 | P3 | CI 缺 -race/staticcheck/gosec/覆盖率门槛 | 2026-12-19-02 | — | partial |
 | CR-209 | P3 | CI -race 只覆盖 4 个包（runtime/httpapi/twc 未加）；staticcheck/gosec/覆盖率未加 | 2026-12-19-03 | — | partial |
-| CR-254 | P3 | getRun 把项目全部 pending approvals 附到任意/已完成 run，root 别名还可能选错 manager | 2026-12-21-01 | — | open |
-| CR-255 | P3 | approval 审计缺请求/决定理由、部分 scope/approver，重启后无法还原审批依据 | 2026-12-21-01 | — | open |
-| CR-256 | P3 | approval 历史永不删除，wasm 申请理由绕过 HTTP 64KiB 限制，长期可累积大块内存 | 2026-12-21-01 | — | open |
 | CR-257 | P3 | 目录形态模板没有任何大小限制（zip 分支有 1MiB/16MiB/128MiB 上限） | 2026-12-21-01 | — | open |
-| CR-258 | P3 | workflow add -force 覆盖已有 workflow 后 ROADMAP 写失败不恢复原文件 | 2026-12-21-01 | — | open |
-| CR-259 | P3 | filepath.Glob 把用户路径中的 []*? 当通配符，合法目录下导出/安装找不到文件 | 2026-12-21-01 | — | open |
-| CR-260 | P3 | REPL splitREPLLine 用 strings.Fields，不支持引号/转义，带空格 answer/路径/理由被拆散 | 2026-12-21-01 | — | open |
-| CR-261 | P3 | 多项目 plugin status 按 NodeID 直接覆盖，随机 map 顺序使 /v1/plugins/status 可能误报 | 2026-12-21-01 | — | open |
-| CR-262 | P3 | runRoots 只枚举内存 projects + 主 workspace，宿主重启后未再访问项目的独立 workspace 运行历史消失 | 2026-12-21-01 | — | open |

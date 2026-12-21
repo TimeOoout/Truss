@@ -591,6 +591,17 @@ func runWorkflowCommand(args []string) int {
 		path := filepath.Join(pjDir, "workflows", id+".json")
 		_, existedErr := os.Stat(path)
 		existed := existedErr == nil
+		var oldWorkflow []byte
+		if existed {
+			oldWorkflow, _ = os.ReadFile(path)
+		}
+		restoreWorkflow := func() {
+			if existed {
+				_ = os.WriteFile(path, oldWorkflow, 0o644)
+			} else {
+				_ = os.Remove(path)
+			}
+		}
 		if existed && !*force {
 			fmt.Fprintf(os.Stderr, "truss workflow add: %s 已存在（用 -force 覆盖）\n", path)
 			return 1
@@ -604,16 +615,12 @@ func runWorkflowCommand(args []string) int {
 			return 1
 		}
 		if rep := project.CheckProjectDir(pjDir); !rep.OK {
-			if !existed {
-				_ = os.Remove(path)
-			}
+			restoreWorkflow()
 			fmt.Fprintln(os.Stderr, "truss workflow add: 加入后项目校验失败:", rep.Violations)
 			return 1
 		}
 		if err := addWorkflowToRoadmap(filepath.Dir(pjDir), id); err != nil {
-			if !existed {
-				_ = os.Remove(path)
-			}
+			restoreWorkflow()
 			fmt.Fprintln(os.Stderr, "truss workflow add: 更新 ROADMAP 失败:", err)
 			return 1
 		}

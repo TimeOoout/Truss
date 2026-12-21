@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"time"
@@ -121,6 +122,38 @@ func (s *stack) ensureProjectContext(pjDir string, spec *project.ProjectSpec) (*
 	s.projects[canon] = ctx
 	s.projectTokens[token] = canon
 	return ctx, nil
+}
+
+// refreshProjectSpecIfChanged 在项目 RunMu 持有下刷新 project.json 的 permissions/approvals 配置；缓存 runtime 标记 stale。
+func (s *stack) refreshProjectSpecIfChanged(pc *projectContext, spec *project.ProjectSpec) {
+	s.projectsMu.Lock()
+	defer s.projectsMu.Unlock()
+	if reflect.DeepEqual(pc.Spec, spec) {
+		return
+	}
+	pc.Spec = spec
+	enabled, approver := false, "human"
+	if spec.Approvals != nil {
+		enabled = spec.Approvals.Enabled
+		if spec.Approvals.Approver != "" {
+			approver = spec.Approvals.Approver
+		}
+	}
+	audit := func(event string, fields map[string]any) {
+		if s.logf == nil {
+			return
+		}
+		if fields == nil {
+			fields = map[string]any{}
+		}
+		fields["projectId"] = pc.ID
+		fields["projectRoot"] = pc.Root
+		s.logf(event, fields)
+	}
+	pc.Approvals = capability.NewApprovalManager(enabled, approver, 10*time.Minute, capability.WithApprovalAudit(audit))
+	if pc.Runtime != nil {
+		pc.RuntimeStale = true
+	}
 }
 
 func workspaceContainsProject(ws *workspace.Workspace, wsDir, projectRoot string) bool {

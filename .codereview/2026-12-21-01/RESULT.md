@@ -36,3 +36,23 @@
 | CR-253 | 已修（待复验） | builtin-only 分支调用 maintainRunsCache，共享全局 preserve 的缓存清理。 |
 
 验证：go test ./... 426 pass；go vet ./... 通过；构建 13,099,008 B（v2.5.6-beta.1）。
+
+## 第二批修复（2026-12-21）
+
+| ID | 状态 | 修复 |
+|---|---|---|
+| CR-235 | 已修（待复验） | 项目 context 增加 spec 指纹(DeepEqual)刷新：pc.RunMu 内更新 Spec/Approvals 配置并标记 RuntimeStale；下次 run 重建 runtime。 |
+| CR-239 | 已修（待复验） | MCP approval_list/approval_answer 增可选 project 参数，hostDo 透传 X-Truss-Project 到项目级 ApprovalManager。 |
+| CR-241 | 已修（待复验） | 先分配 runID/registerRun 并保存 run 记录，再 sched.Open；Startup hook 的权限申请绑定真实 runId。 |
+| CR-248 | 已修（待复验） | REPL project use 不再 os.Chdir；会话级 replCurrentProject 通过 -project 注入 run/approval，pwd 显示当前项目。 |
+| CR-251 | 已修（待复验） | template export 插件源码扫描用 ReadDir，匹配时对 publisher/名称做小写归一（空 publisher 用短名）。 |
+| CR-254 | 已修（待复验） | getRun 仅对 running/waiting run 按 RunID 过滤 pendingApprovals；项目 root 用 canonical 路径比较。 |
+| CR-255 | 已修（待复验） | ApprovalManager 审计事件统一补 reason/scope/approver/decidedBy/decisionReason/usedAt 等字段。 |
+| CR-256 | 已修（待复验） | 权限申请 reason 统一限制 16KiB；审批历史超过 512 条时按时间修剪最旧终态记录。 |
+| CR-258 | 已修（待复验） | workflow add -force 保存旧 workflow 内容；项目校验或 ROADMAP 更新失败时恢复旧文件。 |
+| CR-259 | 已修（待复验） | pluginZipArgs / template export 插件扫描改用 os.ReadDir，不再用把路径当 glob 模式的 filepath.Glob。 |
+| CR-260 | 已修（待复验） | REPL 分词支持单/双引号与反斜杠转义，带空格 answer/路径可正确传参。 |
+| CR-261 | 已修（待复验） | 多项目 plugin status 聚合按项目 root 排序，并合并 running 优先的确定性状态。 |
+| CR-262 | 已修（待复验） | runRoots 从 dataDir/projects/*/root.txt 恢复已登记(registered workspace)项目的 runs 目录，重启后历史仍可查。 |
+
+验证：go test ./... 426 pass；go vet ./... 通过；构建 13,102,080 B（v2.5.6-beta.1）。

@@ -14,9 +14,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/TimeOoout/truss/twc/workflow"
+	"github.com/TimeOoout/truss/twc/workspace"
 
 	"github.com/TimeOoout/truss/internal/capability"
 )
@@ -80,6 +82,29 @@ func (s *stack) runRoots() []string {
 		add(p.WorkspaceShared)
 	}
 	s.projectsMu.Unlock()
+	// CR-262：重启后从 dataDir/projects/<id>/root.txt 恢复已知项目的 runs 目录。
+	if s.dataDir != "" {
+		if entries, err := os.ReadDir(filepath.Join(s.dataDir, "projects")); err == nil {
+			for _, e := range entries {
+				if !e.IsDir() {
+					continue
+				}
+				raw, err := os.ReadFile(filepath.Join(s.dataDir, "projects", e.Name(), "root.txt"))
+				if err != nil {
+					continue
+				}
+				root := strings.TrimSpace(string(raw))
+				if root == "" {
+					continue
+				}
+				if wsDir, err := workspace.FindWorkspaceRoot(root); err == nil {
+					if wsSpec, err := loadWorkspaceSpec(wsDir); err == nil && workspaceContainsProject(wsSpec, wsDir, root) {
+						add(workspace.SharedDir(wsDir))
+					}
+				}
+			}
+		}
+	}
 	return out
 }
 
@@ -148,7 +173,13 @@ func (s *stack) getRun(id string) (RunRecord, error) {
 		return rec, lastErr
 	}
 	if mgr := s.approvalsForProjectRoot(rec.ProjectRoot); mgr != nil {
-		rec.PendingApprovals = mgr.List("pending")
+		if rec.Status == "running" || rec.Status == "waiting" {
+			for _, ap := range mgr.List("pending") {
+				if ap.RunID == rec.RunID {
+					rec.PendingApprovals = append(rec.PendingApprovals, ap)
+				}
+			}
+		}
 	}
 	return rec, nil
 }
@@ -170,7 +201,7 @@ func (s *stack) approvalsForProjectRoot(root string) *capability.ApprovalManager
 	s.projectsMu.Lock()
 	defer s.projectsMu.Unlock()
 	for _, p := range s.projects {
-		if filepath.Clean(p.Root) == filepath.Clean(root) {
+		if canonicalProjectDir(p.Root) == canonicalProjectDir(root) {
 			return p.Approvals
 		}
 	}

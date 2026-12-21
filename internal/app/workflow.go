@@ -90,6 +90,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 		// CR-238：所有路径（含 builtin-only）都按项目串行；跨项目由独立 runtime 并发。
 		projectCtx.RunMu.Lock()
 		defer projectCtx.RunMu.Unlock()
+		s.refreshProjectSpecIfChanged(projectCtx, spec)
 		// 无插件依赖的 workflow 用 fork runtime 并发。
 		if !workflowUsesPlugins(spec, dag) {
 			return s.runBuiltinOnlyWorkflow(ctx, pjDir, spec, dag, projectCtx)
@@ -134,17 +135,6 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	if s.workspaceShared != "" {
 		wsRoot = filepath.Dir(s.workspaceShared)
 	}
-	// 运行前按需打开项目引用的插件（含硬依赖闭包），否则 scheduler.Call 会拒绝未运行实例。
-	if sched := s.schedNow(); sched != nil {
-		for id, instID := range ids {
-			if instID == "" {
-				continue
-			}
-			if err := sched.Open(ctx, instID); err != nil {
-				return nil, fmt.Errorf("打开项目插件 %s 失败: %w", id, err)
-			}
-		}
-	}
 	runID := workspace.NewRunID()
 	runDir := ""
 	if wsRoot != "" {
@@ -162,6 +152,22 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	interactor := &hostInteractor{st: s, rec: &rec, runDir: runDir}
 	_ = s.saveRun(rec)
 	s.maintainRunsCache(spec)
+	// CR-241：先 registerRun（设置 Host runId），再 Open 插件；Startup hook 的审批申请才能绑定本次 run。
+	if sched := s.schedNow(); sched != nil {
+		for id, instID := range ids {
+			if instID == "" {
+				continue
+			}
+			if err := sched.Open(ctx, instID); err != nil {
+				fin := time.Now().UTC()
+				rec.FinishedAt = &fin
+				rec.Status = "failed"
+				rec.Error = fmt.Sprintf("打开项目插件 %s 失败: %v", id, err)
+				_ = s.saveRun(rec)
+				return nil, fmt.Errorf("打开项目插件 %s 失败: %w", id, err)
+			}
+		}
+	}
 	res, err := workflow.Run(ctx, dag, workflow.Options{
 		ProjectRoot:   filepath.Dir(pjDir),
 		WorkspaceRoot: wsRoot,

@@ -14,6 +14,9 @@ import (
 	"time"
 )
 
+// replCurrentProject 是 REPL 会话级当前项目（不改进程 cwd，见 CR-248）。
+var replCurrentProject string
+
 func effectiveDataDir(dataDir string) string {
 	if strings.TrimSpace(dataDir) == "" {
 		dataDir = defaultDataDir()
@@ -55,6 +58,9 @@ func waitHostReady(addr string, timeout time.Duration) {
 // 参数顺序保持 CLI 的 flag-before-positional 约定。
 func hostFlagsForREPL(name string, args []string, addr, dataDir string) []string {
 	flags := []string{"-addr", addr, "-data", dataDir}
+	if replCurrentProject != "" && (name == "run" || name == "approval") {
+		flags = append(flags, "-project", replCurrentProject)
+	}
 	prepend := func(rest []string) []string { return append(append([]string{}, flags...), rest...) }
 	switch name {
 	case "run":
@@ -136,10 +142,7 @@ func dispatchREPL(tokens []string, cancel context.CancelFunc, addr, dataDir stri
 				fmt.Fprintln(os.Stderr, "project use:", err)
 				return 1
 			}
-			if err := os.Chdir(root); err != nil {
-				fmt.Fprintln(os.Stderr, "project use:", err)
-				return 1
-			}
+			replCurrentProject = root
 			fmt.Println("当前项目:", root)
 			return 0
 		}
@@ -148,7 +151,9 @@ func dispatchREPL(tokens []string, cancel context.CancelFunc, addr, dataDir stri
 		if len(args) != 0 {
 			return 2
 		}
-		if wd, err := os.Getwd(); err == nil {
+		if replCurrentProject != "" {
+			fmt.Println(replCurrentProject)
+		} else if wd, err := os.Getwd(); err == nil {
 			fmt.Println(wd)
 		}
 		return 0
@@ -167,7 +172,56 @@ func dispatchREPL(tokens []string, cancel context.CancelFunc, addr, dataDir stri
 
 func splitREPLLine(line string) []string {
 	line = strings.TrimPrefix(strings.TrimSpace(line), "\ufeff")
-	return strings.Fields(line)
+	var out []string
+	var b strings.Builder
+	quote := rune(0)
+	escaped := false
+	inToken := false
+	flush := func() {
+		if inToken {
+			out = append(out, b.String())
+			b.Reset()
+			inToken = false
+		}
+	}
+	for _, r := range line {
+		if escaped {
+			b.WriteRune(r)
+			escaped = false
+			inToken = true
+			continue
+		}
+		if r == '\\' && quote != '\'' {
+			escaped = true
+			inToken = true
+			continue
+		}
+		if quote != 0 {
+			if r == quote {
+				quote = 0
+			} else {
+				b.WriteRune(r)
+			}
+			inToken = true
+			continue
+		}
+		if r == '\'' || r == '"' {
+			quote = r
+			inToken = true
+			continue
+		}
+		if r == ' ' || r == '\t' || r == '\n' || r == '\r' {
+			flush()
+			continue
+		}
+		b.WriteRune(r)
+		inToken = true
+	}
+	if escaped {
+		b.WriteRune('\\')
+	}
+	flush()
+	return out
 }
 
 // runREPL 在宿主启动后的终端提供 prompt 循环；quit/exit 或 EOF 会取消宿主 context。

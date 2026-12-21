@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -169,7 +170,10 @@ func (s *stack) statuses() []scheduler.Status {
 	addStatus := func(items []scheduler.Status) {
 		for _, st := range items {
 			if i, ok := index[st.ID]; ok {
-				out[i] = st
+				// 同插件多实例状态确定性合并：任一 running 则 running；否则 later（sorted runtime）覆盖。
+				if out[i].State != scheduler.StateRunning || st.State == scheduler.StateRunning {
+					out[i] = st
+				}
 			} else {
 				index[st.ID] = len(out)
 				out = append(out, st)
@@ -187,6 +191,7 @@ func (s *stack) statuses() []scheduler.Status {
 		}
 	}
 	s.projectsMu.Unlock()
+	sort.Slice(runtimes, func(i, j int) bool { return runtimes[i].projectRoot < runtimes[j].projectRoot })
 	for _, rt := range runtimes {
 		rt.mu.RLock()
 		rs := rt.sched

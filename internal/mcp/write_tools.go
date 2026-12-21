@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-func (s *server) hostDo(ctx context.Context, method, path string, body []byte, contentType string, wait bool) (any, error) {
+func (s *server) hostDo(ctx context.Context, method, path string, body []byte, contentType string, wait bool, project ...string) (any, error) {
 	addr := strings.TrimSpace(s.cfg.Addr)
 	if addr == "" {
 		addr = "127.0.0.1:7777"
@@ -41,6 +41,9 @@ func (s *server) hostDo(ctx context.Context, method, path string, body []byte, c
 		return nil, err
 	}
 	req.Header.Set("X-Truss-Token", strings.TrimSpace(string(token)))
+	if len(project) > 0 && strings.TrimSpace(project[0]) != "" {
+		req.Header.Set("X-Truss-Project", strings.TrimSpace(project[0]))
+	}
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
@@ -202,7 +205,8 @@ func (s *server) writeTool(ctx context.Context, name string, raw json.RawMessage
 		return s.hostDo(ctx, http.MethodPost, "/v1/plugins/install", rawZip, "application/zip", false)
 	case "approval_list":
 		var args struct {
-			Status string `json:"status"`
+			Status  string `json:"status"`
+			Project string `json:"project"`
 		}
 		if err := decodeStrict(raw, &args); err != nil {
 			return nil, fmt.Errorf("参数不合法: %w", err)
@@ -211,7 +215,7 @@ func (s *server) writeTool(ctx context.Context, name string, raw json.RawMessage
 		if strings.TrimSpace(args.Status) != "" {
 			path += "?status=" + url.QueryEscape(strings.TrimSpace(args.Status))
 		}
-		return s.hostDo(ctx, http.MethodGet, path, nil, "", false)
+		return s.hostDo(ctx, http.MethodGet, path, nil, "", false, args.Project)
 	case "approval_answer":
 		var args struct {
 			ID       string `json:"id"`
@@ -219,6 +223,7 @@ func (s *server) writeTool(ctx context.Context, name string, raw json.RawMessage
 			Scope    string `json:"scope"`
 			By       string `json:"by"`
 			Reason   string `json:"reason"`
+			Project  string `json:"project"`
 		}
 		if err := decodeStrict(raw, &args); err != nil {
 			return nil, fmt.Errorf("参数不合法: %w", err)
@@ -227,7 +232,7 @@ func (s *server) writeTool(ctx context.Context, name string, raw json.RawMessage
 			return nil, fmt.Errorf("approval_answer 需要 id 与 decision（approve / deny）")
 		}
 		body, _ := writeJSONBody(map[string]any{"decision": args.Decision, "scope": args.Scope, "by": args.By, "reason": args.Reason})
-		return s.hostDo(ctx, http.MethodPost, "/v1/approvals/"+url.PathEscape(args.ID)+"/decision", body, "application/json", false)
+		return s.hostDo(ctx, http.MethodPost, "/v1/approvals/"+url.PathEscape(args.ID)+"/decision", body, "application/json", false, args.Project)
 	default:
 		return nil, fmt.Errorf("%w: %s", errUnknownTool, name)
 	}
@@ -255,7 +260,7 @@ func writeToolDefinitions() []toolDef {
 		{Name: "plugin_uninstall", Description: "写：卸载插件（DELETE /v1/plugins/{id}）。", InputSchema: props(map[string]any{"id": str("插件节点 id（name@version）")}, "id")},
 		{Name: "plugin_open", Description: "写：按需打开插件及硬依赖闭包。", InputSchema: props(map[string]any{"id": str("插件节点 id（name@version）")}, "id")},
 		{Name: "plugin_close", Description: "写：关闭插件（含依赖它的运行中插件）。", InputSchema: props(map[string]any{"id": str("插件节点 id（name@version）")}, "id")},
-		{Name: "approval_list", Description: "读：列出运行时权限审批（默认全部；status=pending 过滤）。", InputSchema: props(map[string]any{"status": str("可选状态过滤")})},
-		{Name: "approval_answer", Description: "写：审批一个 pending 权限申请（POST /v1/approvals/{id}/decision）。", InputSchema: props(map[string]any{"id": str("approval id"), "decision": str("approve / deny"), "scope": str("once / run"), "by": str("agent / human"), "reason": str("可选理由")}, "id", "decision")},
+		{Name: "approval_list", Description: "读：列出运行时权限审批（默认全部；status=pending 过滤）。", InputSchema: props(map[string]any{"status": str("可选状态过滤"), "project": str("可选项目目录（多项目上下文）")})},
+		{Name: "approval_answer", Description: "写：审批一个 pending 权限申请（POST /v1/approvals/{id}/decision；MCP 通道 actor=agent，human-only 需人类凭据）。", InputSchema: props(map[string]any{"id": str("approval id"), "decision": str("approve / deny"), "scope": str("once / run"), "reason": str("可选理由"), "project": str("可选项目目录（多项目上下文）")}, "id", "decision")},
 	}
 }

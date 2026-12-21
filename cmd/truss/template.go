@@ -231,13 +231,26 @@ func runTemplateExport(args []string) int {
 	for ref, pref := range spec.Plugins {
 		wantKey := ref + "@" + pref.Version
 		found := ""
-		matches, _ := filepath.Glob(filepath.Join(root, "truss-plugins", "*", "plugin.json"))
-		for _, mf := range matches {
+		pluginSrcRoot := filepath.Join(root, "truss-plugins")
+		entries, _ := os.ReadDir(pluginSrcRoot)
+		for _, e := range entries {
+			if !e.IsDir() {
+				continue
+			}
+			mf := filepath.Join(pluginSrcRoot, e.Name(), "plugin.json")
+			if _, err := os.Stat(mf); err != nil {
+				continue
+			}
 			name, ver, pub, merr := readPluginManifest(mf)
 			if merr != nil {
 				continue
 			}
-			if pub+"/"+name+"@"+ver == wantKey || pub+"/"+name == ref && ver == pref.Version {
+			manifestID := strings.ToLower(strings.TrimSpace(pub))
+			if manifestID != "" {
+				manifestID += "/"
+			}
+			manifestID += name
+			if strings.EqualFold(manifestID, ref) && ver == pref.Version {
 				relDir, rerr := filepath.Rel(root, filepath.Dir(mf))
 				if rerr != nil {
 					continue

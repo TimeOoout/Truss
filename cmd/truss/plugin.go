@@ -173,12 +173,23 @@ func pluginZipArgs(args []string) ([]string, error) {
 			out = append(out, arg)
 			continue
 		}
-		matches, _ := filepath.Glob(filepath.Join(arg, "*.zip"))
-		sort.Strings(matches)
-		if len(matches) == 0 {
+		entries, rerr := os.ReadDir(arg)
+		if rerr != nil {
+			return nil, rerr
+		}
+		var names []string
+		for _, e := range entries {
+			if !e.IsDir() && strings.EqualFold(filepath.Ext(e.Name()), ".zip") {
+				names = append(names, e.Name())
+			}
+		}
+		sort.Strings(names)
+		if len(names) == 0 {
 			return nil, fmt.Errorf("目录 %s 下没有 *.zip", arg)
 		}
-		out = append(out, matches...)
+		for _, name := range names {
+			out = append(out, filepath.Join(arg, name))
+		}
 	}
 	return out, nil
 }

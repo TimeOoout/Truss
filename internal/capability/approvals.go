@@ -78,6 +78,24 @@ func (m *ApprovalManager) emit(event string, a *Approval, extra map[string]any) 
 	if a.RunID != "" {
 		fields["runId"] = a.RunID
 	}
+	if a.Reason != "" {
+		fields["reason"] = a.Reason
+	}
+	if a.Scope != "" {
+		fields["scope"] = a.Scope
+	}
+	if a.Approver != "" {
+		fields["approver"] = a.Approver
+	}
+	if a.DecidedBy != "" {
+		fields["decidedBy"] = a.DecidedBy
+	}
+	if a.DecisionReason != "" {
+		fields["decisionReason"] = a.DecisionReason
+	}
+	if a.UsedAt != nil {
+		fields["usedAt"] = a.UsedAt.UTC().Format(time.RFC3339Nano)
+	}
 	for k, v := range extra {
 		fields[k] = v
 	}
@@ -102,6 +120,31 @@ func (m *ApprovalManager) expireLocked(now time.Time) {
 			a.Status = "expired"
 			m.emit("permission.expire", a, map[string]any{"previousStatus": prev})
 		}
+	}
+	m.pruneLocked()
+}
+
+const (
+	maxApprovalReasonBytes = 16 << 10
+	maxApprovalHistory     = 512
+)
+
+func (m *ApprovalManager) pruneLocked() {
+	if len(m.items) <= maxApprovalHistory {
+		return
+	}
+	var terminal []*Approval
+	for _, a := range m.items {
+		if a.Status == "denied" || a.Status == "expired" || a.Status == "consumed" {
+			terminal = append(terminal, a)
+		}
+	}
+	sort.Slice(terminal, func(i, j int) bool { return terminal[i].RequestedAt.Before(terminal[j].RequestedAt) })
+	for _, a := range terminal {
+		if len(m.items) <= maxApprovalHistory {
+			break
+		}
+		delete(m.items, a.ID)
 	}
 }
 
@@ -130,6 +173,10 @@ func (m *ApprovalManager) Request(plugin, capabilityName, reason, runID string) 
 	if plugin == "" || capabilityName == "" {
 		return Approval{}, fmt.Errorf("plugin 与 capability 必填")
 	}
+	reason = strings.TrimSpace(reason)
+	if len(reason) > maxApprovalReasonBytes {
+		return Approval{}, fmt.Errorf("权限申请理由过长（最多 %d 字节）", maxApprovalReasonBytes)
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	now := m.now()
@@ -149,7 +196,7 @@ func (m *ApprovalManager) Request(plugin, capabilityName, reason, runID string) 
 	m.seq++
 	a := &Approval{
 		ID: fmt.Sprintf("apr-%d-%d", now.Unix(), m.seq), Plugin: plugin, Capability: capabilityName,
-		Reason: strings.TrimSpace(reason), RunID: runID, Status: "pending", Approver: m.approver,
+		Reason: reason, RunID: runID, Status: "pending", Approver: m.approver,
 		RequestedBy: plugin, RequestedAt: now, ExpiresAt: now.Add(m.ttl),
 	}
 	m.items[a.ID] = a

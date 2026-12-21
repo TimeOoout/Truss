@@ -34,6 +34,7 @@
 
 - **M34（先做）**：单宿主进程 + 全局数据/插件 + 项目 token + 显式项目上下文 + 按项目 policy/approval；一个全局 run 互斥锁保证同一时刻最多一个活动 workflow run（可连续服务不同项目）。批准/审批接口按项目 token 或 host admin + 项目选择工作。这样能先验证多项目共享宿主，不引入跨 run 根目录串写。
 - **M35（后做）**：去全局 run 锁；每次 run 分配独立 runId/上下文 token；`project:` / `run:` 根与 capability 请求按 run 解析；支持跨项目并行 run、事件/审批互不串项目；补充并发测试。
+- **M35 实现修订（2026-12-21）**：没有新增逐请求的 `X-Truss-Run-Token`，而是采用**项目级 runtime stack**：每个项目缓存自己的 scheduler/host/plugin tokens/Policy/approvals/runMu；同一插件在不同项目 runtime 中是独立实例与独立 plugin token。主 HTTP 按插件 token 路由 capability / plugin.call / bus / permission.request 到所属项目 runtime；每个项目内 run 仍串行，因此该 runtime 的唯一活动 runId 就是上下文，跨项目则并发。这样避免要求所有插件 SDK 在单进程内逐调用透传 run token，同时保持项目 permissions/approvals/runId 隔离。后续若要同一项目内并发多个 run，再引入逐 run 凭据。
 - 明确不做：系统服务注册、Windows service、跨用户共享宿主；不做进程级守护/自动重启。
 
 ## 后果

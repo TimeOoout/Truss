@@ -1,0 +1,39 @@
+# 第十四轮 CR RESULT（2026-12-21-02 · v2.5.7-alpha）
+
+对应：[README.md](README.md) · 上一验收版本 `v2.5.6-beta` → 当前 `v2.5.7-alpha`
+
+修复状态：**进行中**（按 `.devnote/0082-host-projects-runtime-stack.md` 五切片实施；待独立验收）。
+
+## 逐项状态
+
+- CR-298～CR-313：待本轮五切片实施后更新；本节仅记录初始接收状态。
+
+## 验证
+
+待完成后追加完整测试/构建记录。
+
+## 第一批实施（CR-298～CR-313，v2.5.6-beta → v2.5.7-alpha）
+
+按 `.devnote/0082-host-projects-runtime-stack.md` 开始所有权/生命周期重整，并修复第十四轮 16 条：
+
+- CR-298：active run 的 stale runtime token 保留路由；结束即不可路由。
+- CR-299：删除启动项目 approval/state 创建与 st.approvals production 注入；项目审批只走 ProjectContext；无项目作用域返回明确 400。
+- CR-300：新增 async project run 端点，MCP workflow_run 非阻塞返回 runId/当前状态。
+- CR-301：MCP 写工具统一绝对路径（空值取 cwd）。
+- CR-302：REPL EOF/扫描错误取消宿主，buffer 1MiB，打印 sc.Err。
+- CR-303：daemon 启动独占锁 + PID 归属校验，失败回收 child。
+- CR-304：admin+X-Truss-Project 也走项目过滤器；项目 token 分支不变。
+- CR-305：实例锁过期清理改 quarantine+内容比对；活锁不删。
+- CR-306：approval ID 加 manager nonce。
+- CR-307：grant check/consume 分拆，路径/根校验通过后才 consume（失败操作后续仍待细化）。
+- CR-308：run.json temp+rename 原子写。
+- CR-309：stop 等退出后删 PID/addr；连接失败自愈过期 PID。
+- CR-310：活锁错误提示 status/stop，不给删锁建议。
+- CR-311：daemon 启动子进程死立即失败并清理。
+- CR-312：run/workflow add/list 统一 flag-after-positional reorder。
+- CR-313：quickstart/workflow add 生成 devnote/CR 模板脚手架。
+- 新增回归：CR-298 active 路由、CR-304 admin project 过滤、CR-306 ID 唯一；MCP 测试更新 async 路径。
+
+**仍需后续切片（未完成，不能宣称 0082 全落地）**：ProjectContext 彻底删除 legacy st.ws/st.proj/st.projectRoot/workspaceShared；workspace 与运行时完全解绑并迁移 runs 到 dataDir；Host 所有 ProjectContext lazy + Activity/ActiveRun/ActiveRound 状态落盘与 Run/Round 互斥；round CLI 走宿主 API；hook 读 activity 快照并自动拉宿主；token 方案 B（admin 不再进入项目端点、自动 ensure project token）；完整 MCP 并发/round 参数链路；契约文档/兼容性盘点。
+
+验证：go test ./... 445 pass（363 顶层 + 82 子测试，3 个环境 skip）；go vet ./... 通过；go build（v2.5.7-alpha）13,173,248 B。

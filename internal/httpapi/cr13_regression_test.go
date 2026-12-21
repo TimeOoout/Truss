@@ -131,3 +131,24 @@ func TestCR240ProjectTokenGETScopeAndRunFilter(t *testing.T) {
 		t.Fatalf("scoped run list leaked: %d %s", rr.Code, rr.Body.String())
 	}
 }
+
+func TestCR304AdminWithProjectHeaderStillFilters(t *testing.T) {
+	deps := CapabilityDeps{
+		Token: "admin",
+		ListRunsForProject: func(dir string) (any, error) {
+			if dir != "/proj/a" {
+				t.Fatalf("dir=%q", dir)
+			}
+			return []string{"only-a"}, nil
+		},
+	}
+	h := handleRunList(func() (any, error) { return []string{"all-projects"}, nil }, deps)
+	req := httptest.NewRequest(http.MethodGet, "/v1/runs", nil)
+	req.Header.Set("X-Truss-Token", "admin")
+	req.Header.Set("X-Truss-Project", "/proj/a")
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "only-a") || strings.Contains(rr.Body.String(), "all-projects") {
+		t.Fatalf("admin project header ignored: %d %s", rr.Code, rr.Body.String())
+	}
+}

@@ -32,13 +32,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/internal/logging"
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/registry"
 	"github.com/TimeOoout/truss/internal/scheduler"
-	"github.com/TimeOoout/truss/twc/workspace"
 )
 
 // Config 是进程级配置。
@@ -133,20 +131,6 @@ func Run(ctx context.Context, cfg Config) error {
 	defer func() { _ = lg.Close() }()
 	lg.Info("app.started", map[string]any{"addr": cfg.Addr, "version": cfg.Version})
 
-	// 工作区（M20）：优先使用从当前目录向上找到的 truss.workspace/；
-	// 找不到则使用与数据目录同级的默认 workspace/（首次启动创建）。
-	wsCfgDir, wsCreated, err := prepareWorkspace(dataDir)
-	if err != nil {
-		return fmt.Errorf("准备工作区失败: %w", err)
-	}
-	lg.Info("workspace.ready", map[string]any{"config": wsCfgDir, "created": wsCreated})
-	wsShared := workspace.SharedDir(wsCfgDir)
-	wsSpec, err := loadWorkspaceSpec(wsCfgDir)
-	if err != nil {
-		return fmt.Errorf("读取工作区配置失败: %w", err)
-	}
-	projSpec, projRoot := loadActiveProject()
-
 	// 宿主令牌：插件用 X-Truss-Token 证明自己是框架启动的那个进程。
 	//
 	// 管理员令牌另外生成并落盘：安装/卸载端点需要它，而它没有别的下发渠道
@@ -188,19 +172,6 @@ func Run(ctx context.Context, cfg Config) error {
 		tcRoot = filepath.Join(dataDir, ".toolchain")
 	}
 	st.toolchainRoot = tcRoot
-	st.workspaceShared = wsShared
-	st.ws = wsSpec
-	st.proj = projSpec
-	st.projectRoot = projRoot
-	approvalEnabled := false
-	approver := "human"
-	if projSpec != nil && projSpec.Approvals != nil {
-		approvalEnabled = projSpec.Approvals.Enabled
-		if projSpec.Approvals.Approver != "" {
-			approver = projSpec.Approvals.Approver
-		}
-	}
-	st.approvals = capability.NewApprovalManager(approvalEnabled, approver, 10*time.Minute, capability.WithApprovalAudit(lg.Info))
 	st.idleTimeout = cfg.IdleTimeout
 	if err := st.load(ctx); err != nil {
 		return err
@@ -219,7 +190,6 @@ func Run(ctx context.Context, cfg Config) error {
 		CallPlugin:             st.callPlugin,
 		BusPublish:             st.busPublish,
 		BusSubscribe:           st.busSubscribe,
-		Approvals:              st.approvals,
 		EnsureProjectApprovals: st.ensureProjectApprovals,
 		ProjectTokenDir:        st.projectDirForToken,
 		AuthorizeProjectRun:    st.authorizeProjectRun,
@@ -264,6 +234,7 @@ func Run(ctx context.Context, cfg Config) error {
 			httpapi.WithPluginOpener(st.open),
 			httpapi.WithPluginCloser(st.close),
 			httpapi.WithProjectRunner(st.runProjectWorkflow),
+			httpapi.WithProjectAsyncRunner(st.startProjectWorkflowAsync),
 			httpapi.WithRunLister(func() (any, error) { return st.listRuns(), nil }),
 			httpapi.WithRunGetter(func(id string) (any, error) { return st.getRun(id) }),
 			httpapi.WithRunAnswerer(st.answerRun),

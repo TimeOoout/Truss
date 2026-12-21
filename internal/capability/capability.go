@@ -141,6 +141,22 @@ func (p *Policy) allow(plugin string, c Name, runID string) error {
 	return nil
 }
 
+func (p *Policy) checkOnly(plugin string, c Name, runID string) error {
+	if !p.declared[plugin][c] {
+		return fmt.Errorf("%w: 插件 %q 未声明 %q", ErrDenied, plugin, c)
+	}
+	if p.allowlist != nil && !p.allowlist[c] && !(p.approvals != nil && p.approvals.Check(plugin, string(c), runID)) {
+		return fmt.Errorf("%w: 能力 %q 不在当前项目/工作区 permissions 白名单内", ErrDenied, c)
+	}
+	return nil
+}
+
+func (p *Policy) consumeApproved(plugin string, c Name, runID string) {
+	if p.allowlist != nil && !p.allowlist[c] && p.approvals != nil {
+		p.approvals.Consume(plugin, string(c), runID)
+	}
+}
+
 // Declared 表示插件 manifest 是否声明了某能力（审批申请只能针对已声明能力）。
 func (p *Policy) Declared(plugin string, c Name) bool {
 	return p.declared[plugin][c]
@@ -428,7 +444,7 @@ func (h *Host) prepare(plugin, path string, op Name) (root, full string, err err
 	if err != nil {
 		return "", "", err
 	}
-	if err := h.policy.allow(plugin, req, h.currentRunID()); err != nil {
+	if err := h.policy.checkOnly(plugin, req, h.currentRunID()); err != nil {
 		return "", "", err
 	}
 	root, err = h.rootFor(plugin, rootName)
@@ -439,6 +455,8 @@ func (h *Host) prepare(plugin, path string, op Name) (root, full string, err err
 	if err != nil {
 		return "", "", err
 	}
+	// CR-307：根与路径校验通过后才消费一次性 grant，非法路径不再吃掉授权。
+	h.policy.consumeApproved(plugin, req, h.currentRunID())
 	return root, full, nil
 }
 

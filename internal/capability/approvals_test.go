@@ -105,3 +105,19 @@ func TestApprovalAuditFieldsLimitsAndActor(t *testing.T) {
 		t.Fatalf("approval history not bounded: %d", got)
 	}
 }
+
+func TestCR306ApprovalIDsUniqueAcrossManagers(t *testing.T) {
+	a := NewApprovalManager(true, "agent", time.Minute)
+	b := NewApprovalManager(true, "agent", time.Minute)
+	x, err := a.Request("p", "fs.read", "", "r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	y, err := b.Request("p", "fs.read", "", "r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if x.ID == y.ID {
+		t.Fatalf("approval IDs collide across managers: %s", x.ID)
+	}
+}

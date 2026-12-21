@@ -59,7 +59,21 @@ func (s *stack) saveRun(rec RunRecord) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, "run.json"), raw, 0o644)
+	tmp, err := os.CreateTemp(dir, "run-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if _, err := tmp.Write(raw); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	// CR-308：原子替换，轮询永远读到完整 JSON。
+	return os.Rename(tmpName, filepath.Join(dir, "run.json"))
 }
 
 // runRoots 汇总当前活动工作区与所有已登记项目的 runs/workflows 目录（M34 多项目）。

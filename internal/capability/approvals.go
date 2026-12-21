@@ -8,6 +8,8 @@
 package capability
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"sort"
 	"strings"
@@ -43,6 +45,7 @@ type ApprovalManager struct {
 	now      func() time.Time
 	items    map[string]*Approval
 	seq      uint64
+	nonce    string
 	audit    func(event string, fields map[string]any)
 }
 
@@ -64,6 +67,10 @@ func NewApprovalManager(enabled bool, approver string, ttl time.Duration, opts .
 		ttl = 10 * time.Minute
 	}
 	m := &ApprovalManager{enabled: enabled, approver: approver, ttl: ttl, now: time.Now, items: map[string]*Approval{}}
+	buf := make([]byte, 4)
+	if _, err := rand.Read(buf); err == nil {
+		m.nonce = hex.EncodeToString(buf)
+	}
 	for _, opt := range opts {
 		opt(m)
 	}
@@ -195,7 +202,7 @@ func (m *ApprovalManager) Request(plugin, capabilityName, reason, runID string) 
 	}
 	m.seq++
 	a := &Approval{
-		ID: fmt.Sprintf("apr-%d-%d", now.Unix(), m.seq), Plugin: plugin, Capability: capabilityName,
+		ID: fmt.Sprintf("apr-%d-%d-%s", now.Unix(), m.seq, m.nonce), Plugin: plugin, Capability: capabilityName,
 		Reason: reason, RunID: runID, Status: "pending", Approver: m.approver,
 		RequestedBy: plugin, RequestedAt: now, ExpiresAt: now.Add(m.ttl),
 	}
@@ -262,6 +269,14 @@ func (m *ApprovalManager) Decide(id, decision, scope, by, reason string) (Approv
 
 // Allow 在 Host 策略检查中消费/检查临时 grant；一次性 grant 消费后变为 consumed。
 func (m *ApprovalManager) Allow(plugin, capabilityName, runID string) bool {
+	if !m.Check(plugin, capabilityName, runID) {
+		return false
+	}
+	return m.Consume(plugin, capabilityName, runID)
+}
+
+// Check 只检查是否存在匹配的 approved grant，不消费（CR-307）。
+func (m *ApprovalManager) Check(plugin, capabilityName, runID string) bool {
 	if m == nil {
 		return false
 	}
@@ -276,6 +291,24 @@ func (m *ApprovalManager) Allow(plugin, capabilityName, runID string) bool {
 	sort.Strings(ids)
 	for _, id := range ids {
 		a := m.items[id]
+		if a.Status != "approved" || a.Plugin != plugin || a.Capability != capabilityName || a.RunID != runID {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
+// Consume 在路径/根校验通过后消费匹配的 grant（once）。
+func (m *ApprovalManager) Consume(plugin, capabilityName, runID string) bool {
+	if m == nil {
+		return false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	now := m.now()
+	m.expireLocked(now)
+	for _, a := range m.items {
 		if a.Status != "approved" || a.Plugin != plugin || a.Capability != capabilityName || a.RunID != runID {
 			continue
 		}

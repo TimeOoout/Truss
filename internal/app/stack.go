@@ -142,7 +142,7 @@ func (s *stack) pluginsNow() map[string]string {
 	s.mu.RUnlock()
 	s.projectsMu.Lock()
 	for _, pc := range s.projects {
-		if pc.Runtime == nil || pc.RuntimeStale {
+		if pc.Runtime == nil || (pc.RuntimeStale && !pc.Runtime.hasActiveRuns()) {
 			continue
 		}
 		pc.Runtime.mu.RLock()
@@ -153,6 +153,12 @@ func (s *stack) pluginsNow() map[string]string {
 	}
 	s.projectsMu.Unlock()
 	return out
+}
+
+func (s *stack) hasActiveRuns() bool {
+	s.runStateMu.Lock()
+	defer s.runStateMu.Unlock()
+	return len(s.activeRuns) > 0
 }
 
 func (s *stack) schedNow() *scheduler.Scheduler {

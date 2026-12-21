@@ -31,7 +31,7 @@ func runWorkflowCLI(args []string) int {
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	workflowID := fs.String("workflow", "", "要执行的 workflow id（省略时仅在唯一 workflow 时自动选择；多个必须指定）")
 	project := fs.String("project", "", "项目目录（优先于位置参数；默认 cwd）")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(reorderFlagsFor(fs, args)); err != nil {
 		return 2
 	}
 	dir := "."

@@ -13,13 +13,13 @@
     "note": "Legacy rounds are migrated read-only. New closed rounds may not leave P0–P2 (or promised-contract findings) unfixed; P3 may close only when an ownerRound is recorded."
   },
   "project": {
-    "version": "v2.5.6-beta",
+    "version": "v2.5.7-alpha",
     "versionName": "Where_the_expedition_starts",
-    "stage": "beta",
-    "stageNote": "第十三轮 CR 验收通过（v2.5.6-beta）：CR-230～CR-297 闭合；M32 GUI 后移 v2+",
+    "stage": "alpha",
+    "stageNote": "第十四轮 CR 评审完成（v2.5.6-beta）：P2 8 / P3 8；按 0082 五切片重整 Host/ProjectContext/RuntimeStack 架构",
     "checked": "2026-12-21",
-    "acceptanceBaseline": "`go test ./...` 442 个 pass（360 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,154,816 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
-    "readmeStatus": "当前为 **v2.5.6-beta**：第十三轮 CR 验收通过，CR-230～CR-297 闭合；M32 GUI 后移 v2+；M12/M13/M15 推迟到 v2+。"
+    "acceptanceBaseline": "`go test ./...` 445 个 pass（363 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,173,248 B（约 12.56 MiB）/ v2.5.7-alpha 第十四轮第一批",
+    "readmeStatus": "当前为 **v2.5.7-alpha**：第十四轮 CR（TRAE）评审完成，按 0082 五切片进行架构重整与修复；M32 GUI 后移 v2+。"
   },
   "rounds": [
     {
@@ -151,6 +151,16 @@
       "status": "**验收通过（第五次 / 最终）**：CR-230～CR-297 共 68 条本轮 finding 全部处理并验收，CR 闭合；见 [05-acceptance-5.md](2026-12-21-01/05-acceptance-5.md)",
       "legacy": false,
       "closed": true
+    },
+    {
+      "id": "2026-12-21-02",
+      "date": "2026-12-21",
+      "topic": "第十四轮：v2.5.6-beta 独立复验 + 增量评审（TRAE）",
+      "baseline": "`5696eb8`（v2.5.6-beta）",
+      "entry": "2026-12-21-02/README.md",
+      "status": "**第一批实施完成（待验收）**：CR-298～CR-313 按 0082 五切片实施/修复；架构重整仍待继续（workspace 解绑、宿主 Activity/Run-Round 互斥、hook、token 方案 B 全量）",
+      "legacy": false,
+      "closed": false
     }
   ],
   "findings": [
@@ -4170,6 +4180,230 @@
       "statusText": "已修（待复验）",
       "acceptanceText": "通过",
       "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
+    },
+    {
+      "id": "CR-298",
+      "round": "2026-12-21-02",
+      "severity": "P2",
+      "title": "全局插件 reload 会让正在运行的项目 run 的插件 token 立即失效",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待验收）",
+      "evidence": [
+        "2026-12-21-02/README.md",
+        "2026-12-21-02/RESULT.md"
+      ],
+      "verification": "refreshProjectRuntimes 仍递增 generation/标 stale，但 pluginsNow/stackForPluginToken 对 RuntimeStale 且 hasActiveRuns() 的 runtime 保留 token 路由；active run 结束才不可路由。 本地 go test/vet 通过；见 RESULT.md。"
+    },
+    {
+      "id": "CR-299",
+      "round": "2026-12-21-02",
+      "severity": "P2",
+      "title": "启动项目存在两套 ApprovalManager，审批看得到/批不到",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待验收）",
+      "evidence": [
+        "2026-12-21-02/README.md",
+        "2026-12-21-02/RESULT.md"
+      ],
+      "verification": "app.Run 不再创建启动项目 st.approvals/st.ws/st.proj 或注册启动项目；审批只由 ProjectContext 的 ApprovalManager 提供，无项目作用域的 admin 请求要求显式 X-Truss-Project；permission.request 改由项目 host 的审批管理器处理。 本地 go test/vet 通过；见 RESULT.md。"
+    },
+    {
+      "id": "CR-300",
+      "round": "2026-12-21-02",
+      "severity": "P2",
+      "title": "MCP workflow_run 同步阻塞，decision 节点无法在同一 MCP 会话里回答",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待验收）",
+      "evidence": [
+        "2026-12-21-02/README.md",
+        "2026-12-21-02/RESULT.md"
+      ],
+      "verification": "新增 POST /v1/project/run/async 与 app.startProjectWorkflowAsync：后台启动并轮询新 runId 返回 runId/当前状态/pendingDecision；MCP workflow_run 改用 async 端点，不阻塞同一 MCP 会话。 本地 go test/vet 通过；见 RESULT.md。"
+    },
+    {
+      "id": "CR-301",
+      "round": "2026-12-21-02",
+      "severity": "P2",
+      "title": "MCP 写工具透传相对 dir/project，与 MCP 进程 cwd 语义不一致",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待验收）",
+      "evidence": [
+        "2026-12-21-02/README.md",
+        "2026-12-21-02/RESULT.md"
+      ],
+      "verification": "MCP 写工具 workflow_run/twc_plan/twc_apply/approval_list/approval_answer 发送前统一 resolveMCPProjectDir：空值取 os.Getwd，相对路径 filepath.Abs。 本地 go test/vet 通过；见 RESULT.md。"
+    },
+    {
+      "id": "CR-302",
+      "round": "2026-12-21-02",
+      "severity": "P2",
+      "title": "REPL 在 EOF / 扫描错误时不取消宿主",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待验收）",
+      "evidence": [
+        "2026-12-21-02/README.md",
+        "2026-12-21-02/RESULT.md"
+      ],
+      "verification": "REPL runREPL 改为 defer cancel()；scanner 设置 64KiB..1MiB 缓冲；打印 sc.Err；EOF/扫描错误退出也取消宿主 context。 本地 go test/vet 通过；见 RESULT.md。"
+    },
+    {
+      "id": "CR-303",
+      "round": "2026-12-21-02",
+      "severity": "P2",
+      "title": "并发执行 truss serve -daemon 存在双 PID 竞态，之后 stop 无法停止宿主",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待验收）",
+      "evidence": [
+        "2026-12-21-02/README.md",
+        "2026-12-21-02/RESULT.md"
+      ],
+      "verification": "startDaemon 使用独占 daemon.start.lock 串行化并发启动（10s 超时，死 pid 锁可清）；ready 前校验 truss.pid==child.Pid 且 child 仍存活，失败回收子进程。 本地 go test/vet 通过；见 RESULT.md。"
+    },
+    {
+      "id": "CR-304",
+      "round": "2026-12-21-02",
+      "severity": "P2",
+      "title": "项目内 truss run list/get 回退 admin token 后忽略项目过滤，泄漏其他项目运行历史",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待验收）",
+      "evidence": [
+        "2026-12-21-02/README.md",
+        "2026-12-21-02/RESULT.md"
+      ],
+      "verification": "handleRunList/Get 在 admin token + X-Truss-Project 时仍走 ListRunsForProject/GetRunForProject，与项目 token 分支一致；项目上下文不再泄漏全量运行历史。 本地 go test/vet 通过；见 RESULT.md。"
+    },
+    {
+      "id": "CR-305",
+      "round": "2026-12-21-02",
+      "severity": "P2",
+      "title": "清理过期 .lock 存在检查后删除竞态，可导致两个宿主共用同一 dataDir",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待验收）",
+      "evidence": [
+        "2026-12-21-02/README.md",
+        "2026-12-21-02/RESULT.md"
+      ],
+      "verification": "lockDataDir 改用 O_EXCL 循环；过期锁先原子 rename 到 quarantine 并比对内容后才删除，内容已变化则放回并重试；避免检查后删除新锁。 本地 go test/vet 通过；见 RESULT.md。"
+    },
+    {
+      "id": "CR-306",
+      "round": "2026-12-21-02",
+      "severity": "P3",
+      "title": "审批 ID 仅 manager 内唯一，跨项目同秒可碰撞并误批",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待验收）",
+      "evidence": [
+        "2026-12-21-02/README.md",
+        "2026-12-21-02/RESULT.md"
+      ],
+      "verification": "ApprovalManager 增加 random nonce，approval ID 变为 apr-<unix>-<seq>-<nonce>，跨项目 manager 同秒不再碰撞。 本地 go test/vet 通过；见 RESULT.md。"
+    },
+    {
+      "id": "CR-307",
+      "round": "2026-12-21-02",
+      "severity": "P3",
+      "title": "一次性审批在路径/根校验前被消费，操作失败也吃掉授权",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待验收）",
+      "evidence": [
+        "2026-12-21-02/README.md",
+        "2026-12-21-02/RESULT.md"
+      ],
+      "verification": "Policy 拆分 checkOnly/consumeApproved，Host.prepare 在 rootFor/resolveIn 通过后才通过 ApprovalManager.Consume 消费 once grant；Host.Allow 保持原 consume 语义。 本地 go test/vet 通过；见 RESULT.md。"
+    },
+    {
+      "id": "CR-308",
+      "round": "2026-12-21-02",
+      "severity": "P3",
+      "title": "run.json 非原子写入，轮询可能读到半截 JSON",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待验收）",
+      "evidence": [
+        "2026-12-21-02/README.md",
+        "2026-12-21-02/RESULT.md"
+      ],
+      "verification": "saveRun 改为同目录 CreateTemp + write + Close + Rename 原子替换 run.json。 本地 go test/vet 通过；见 RESULT.md。"
+    },
+    {
+      "id": "CR-309",
+      "round": "2026-12-21-02",
+      "severity": "P3",
+      "title": "stopHost 在宿主真正退出前就返回/删文件；崩溃残留 PID 无法自愈",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待验收）",
+      "evidence": [
+        "2026-12-21-02/README.md",
+        "2026-12-21-02/RESULT.md"
+      ],
+      "verification": "stopHost HTTP 200 后等待进程映像消失（最多 5s）再删 PID/addr，超时保留文件；连接失败且 PID 已非 truss 时清理残留并报告未运行。 本地 go test/vet 通过；见 RESULT.md。"
+    },
+    {
+      "id": "CR-310",
+      "round": "2026-12-21-02",
+      "severity": "P3",
+      "title": "锁被合法进程占用时仍提示删除锁文件",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待验收）",
+      "evidence": [
+        "2026-12-21-02/README.md",
+        "2026-12-21-02/RESULT.md"
+      ],
+      "verification": "lockDataDir 对存活 PID 的锁冲突提示 truss status/stop 且明确不要删除活锁；只有确认过期才走 quarantine。 本地 go test/vet 通过；见 RESULT.md。"
+    },
+    {
+      "id": "CR-311",
+      "round": "2026-12-21-02",
+      "severity": "P3",
+      "title": "daemon 启动失败固定白等 8 秒且清理不完整",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待验收）",
+      "evidence": [
+        "2026-12-21-02/README.md",
+        "2026-12-21-02/RESULT.md"
+      ],
+      "verification": "waitDaemonReady 接收 alive 回调，子进程退出立即失败；失败分支 Kill 后 Wait、清理本子进程 PID 与 addr。 本地 go test/vet 通过；见 RESULT.md。"
+    },
+    {
+      "id": "CR-312",
+      "round": "2026-12-21-02",
+      "severity": "P3",
+      "title": "位置参数后置 flag 的支持不一致",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待验收）",
+      "evidence": [
+        "2026-12-21-02/README.md",
+        "2026-12-21-02/RESULT.md"
+      ],
+      "verification": "run CLI 与 workflow list/add 的 FlagSet.Parse 统一使用 reorderFlagsFor，支持位置参数后的 flag。 本地 go test/vet 通过；见 RESULT.md。"
+    },
+    {
+      "id": "CR-313",
+      "round": "2026-12-21-02",
+      "severity": "P3",
+      "title": "quickstart / workflow add 仍未生成 devnote / CR 模板",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待验收）",
+      "evidence": [
+        "2026-12-21-02/README.md",
+        "2026-12-21-02/RESULT.md"
+      ],
+      "verification": "quickstart 新项目和 workflow add 统一生成/补齐 .devnote/_TEMPLATE.md 与 .codereview/_TEMPLATE/{README,RESULT,acceptance}.md。 本地 go test/vet 通过；见 RESULT.md。"
     }
   ]
 }

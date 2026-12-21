@@ -9,12 +9,21 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 )
 
 func handleRunList(list func() (any, error), scope ...CapabilityDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if len(scope) > 0 && !authorized(r, scope[0].Token, scope[0].Insecure) && scope[0].ProjectTokenDir != nil {
-			if dir, ok := scope[0].ProjectTokenDir(r.Header.Get("X-Truss-Token")); ok {
+		if len(scope) > 0 {
+			dir := ""
+			if authorized(r, scope[0].Token, scope[0].Insecure) {
+				dir = strings.TrimSpace(r.Header.Get("X-Truss-Project"))
+			} else if scope[0].ProjectTokenDir != nil {
+				if d, ok := scope[0].ProjectTokenDir(r.Header.Get("X-Truss-Token")); ok {
+					dir = d
+				}
+			}
+			if dir != "" {
 				if scope[0].ListRunsForProject == nil {
 					writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "项目运行历史未接入"})
 					return
@@ -43,8 +52,16 @@ func handleRunList(list func() (any, error), scope ...CapabilityDeps) http.Handl
 
 func handleRunGet(get func(string) (any, error), scope ...CapabilityDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if len(scope) > 0 && !authorized(r, scope[0].Token, scope[0].Insecure) && scope[0].ProjectTokenDir != nil {
-			if dir, ok := scope[0].ProjectTokenDir(r.Header.Get("X-Truss-Token")); ok {
+		if len(scope) > 0 {
+			dir := ""
+			if authorized(r, scope[0].Token, scope[0].Insecure) {
+				dir = strings.TrimSpace(r.Header.Get("X-Truss-Project"))
+			} else if scope[0].ProjectTokenDir != nil {
+				if d, ok := scope[0].ProjectTokenDir(r.Header.Get("X-Truss-Token")); ok {
+					dir = d
+				}
+			}
+			if dir != "" {
 				if scope[0].GetRunForProject == nil {
 					writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "项目运行历史未接入"})
 					return

@@ -23,10 +23,6 @@ type approvalRequester interface {
 
 func handlePermissionRequest(deps CapabilityDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if deps.Approvals == nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "权限审批未接入"})
-			return
-		}
 		plugins := deps.Plugins
 		if deps.PluginsFn != nil {
 			plugins = deps.PluginsFn()
@@ -44,6 +40,10 @@ func handlePermissionRequest(deps CapabilityDeps) http.HandlerFunc {
 				return
 			}
 			host = h
+		}
+		if host == nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "权限审批未接入"})
+			return
 		}
 		requester, ok := host.(approvalRequester)
 		if !ok {
@@ -100,7 +100,7 @@ func resolveApprovalManager(deps CapabilityDeps, r *http.Request) (*capability.A
 	}
 	if projectDir == "" {
 		if deps.Approvals == nil {
-			return nil, http.StatusServiceUnavailable, "权限审批未接入"
+			return nil, http.StatusBadRequest, "项目作用域审批需要 X-Truss-Project 或 project token"
 		}
 		return deps.Approvals, http.StatusOK, ""
 	}

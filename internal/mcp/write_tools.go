@@ -110,8 +110,12 @@ func (s *server) writeTool(ctx context.Context, name string, raw json.RawMessage
 		if err := decodeStrict(raw, &args); err != nil {
 			return nil, fmt.Errorf("参数不合法: %w", err)
 		}
-		body, _ := writeJSONBody(map[string]any{"dir": args.Dir, "workflow": args.Workflow})
-		return s.hostDo(ctx, http.MethodPost, "/v1/project/run", body, "application/json", true)
+		dir, err := resolveMCPProjectDir(args.Dir)
+		if err != nil {
+			return nil, err
+		}
+		body, _ := writeJSONBody(map[string]any{"dir": dir, "workflow": args.Workflow})
+		return s.hostDo(ctx, http.MethodPost, "/v1/project/run/async", body, "application/json", false)
 	case "run_list":
 		var args struct{}
 		if err := decodeStrict(raw, &args); err != nil {
@@ -160,7 +164,11 @@ func (s *server) writeTool(ctx context.Context, name string, raw json.RawMessage
 			request["limits"] = map[string]any{"maxAttempts": args.MaxAttempts}
 		}
 		apply := args.Apply || name == "twc_apply"
-		body, _ := writeJSONBody(map[string]any{"provider": args.Provider, "request": request, "apply": apply, "dir": args.Dir})
+		dir, derr := resolveMCPProjectDir(args.Dir)
+		if derr != nil {
+			return nil, derr
+		}
+		body, _ := writeJSONBody(map[string]any{"provider": args.Provider, "request": request, "apply": apply, "dir": dir})
 		return s.hostDo(ctx, http.MethodPost, "/v1/twc/plan", body, "application/json", true)
 	case "plugin_open", "plugin_close":
 		var args struct {
@@ -215,7 +223,11 @@ func (s *server) writeTool(ctx context.Context, name string, raw json.RawMessage
 		if strings.TrimSpace(args.Status) != "" {
 			path += "?status=" + url.QueryEscape(strings.TrimSpace(args.Status))
 		}
-		return s.hostDo(ctx, http.MethodGet, path, nil, "", false, args.Project)
+		project, perr := resolveMCPProjectDir(args.Project)
+		if perr != nil {
+			return nil, perr
+		}
+		return s.hostDo(ctx, http.MethodGet, path, nil, "", false, project)
 	case "approval_answer":
 		var args struct {
 			ID       string `json:"id"`
@@ -231,10 +243,25 @@ func (s *server) writeTool(ctx context.Context, name string, raw json.RawMessage
 			return nil, fmt.Errorf("approval_answer 需要 id 与 decision（approve / deny）")
 		}
 		body, _ := writeJSONBody(map[string]any{"decision": args.Decision, "scope": args.Scope, "reason": args.Reason})
-		return s.hostDo(ctx, http.MethodPost, "/v1/approvals/"+url.PathEscape(args.ID)+"/decision", body, "application/json", false, args.Project)
+		project, perr := resolveMCPProjectDir(args.Project)
+		if perr != nil {
+			return nil, perr
+		}
+		return s.hostDo(ctx, http.MethodPost, "/v1/approvals/"+url.PathEscape(args.ID)+"/decision", body, "application/json", false, project)
 	default:
 		return nil, fmt.Errorf("%w: %s", errUnknownTool, name)
 	}
+}
+
+func resolveMCPProjectDir(dir string) (string, error) {
+	if strings.TrimSpace(dir) == "" {
+		wd, err := os.Getwd()
+		if err != nil {
+			return "", err
+		}
+		return wd, nil
+	}
+	return filepath.Abs(dir)
 }
 
 func writeToolDefinitions() []toolDef {

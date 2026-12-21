@@ -46,7 +46,7 @@ func TestMCPWriteToolsRequireAllowAndCallHost(t *testing.T) {
 	}
 	s := &server{cfg: Config{DataDir: filepath.Join(root, ".truss"), Addr: strings.TrimPrefix(ts.URL, "http://"), AllowWrite: true}}
 	raw, _ := s.callTool(context.Background(), "workflow_run", json.RawMessage(`{"dir":"D:/proj","workflow":"default"}`))
-	if raw == nil || gotPath != "/v1/project/run" || gotToken != "secret-token" || !strings.Contains(gotBody, `"workflow":"default"`) {
+	if raw == nil || gotPath != "/v1/project/run/async" || gotToken != "secret-token" || !strings.Contains(gotBody, `"workflow":"default"`) {
 		t.Fatalf("workflow_run 调宿主不对: path=%q token=%q body=%q", gotPath, gotToken, gotBody)
 	}
 	if _, err := s.callTool(context.Background(), "run_answer", json.RawMessage(`{"run":"r1","node":"choose","answer":"A"}`)); err != nil {

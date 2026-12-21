@@ -2,12 +2,12 @@
 
 # CR 当前状态（热层）
 
-**v2.5.6-beta** · beta · 最后核对 2026-12-21
+**v2.5.7-alpha** · alpha · 最后核对 2026-12-21
 
-- 最新评审轮：**2026-12-21-01** — **验收通过（第五次 / 最终）**：CR-230～CR-297 共 68 条本轮 finding 全部处理并验收，CR 闭合；见 [05-acceptance-5.md](2026-12-21-01/05-acceptance-5.md)
+- 最新评审轮：**2026-12-21-02** — **第一批实施完成（待验收）**：CR-298～CR-313 按 0082 五切片实施/修复；架构重整仍待继续（workspace 解绑、宿主 Activity/Run-Round 互斥、hook、token 方案 B 全量）
 - 新政策未闭合阻塞项（P0–P2 / 契约违背）：**0**
 - P3 backlog：**22** 项 → [BACKLOG.md](BACKLOG.md)
-- 总账：289 条（fixed 235 / partial 29 / deferred 12 / accepted 7 / open 4 / wontfix 1 / recorded 1）
+- 总账：305 条（fixed 251 / partial 29 / deferred 12 / accepted 7 / open 4 / wontfix 1 / recorded 1）
 - 读取单条：`python truss-plugins/timeooout-cr-ledger/cr_ledger.py show CR-220`
 - 按编号搜索：`grep -rn 'CR-220' .codereview`
 

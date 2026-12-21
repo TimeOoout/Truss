@@ -32,39 +32,59 @@ func lockDataDir(dir string) (func(), error) {
 
 	path := filepath.Join(dir, ".lock")
 
-	// 进程被强杀时锁会残留：先看持有者是否还活着，死了就清掉重来。
-	if b, err := os.ReadFile(path); err == nil {
-		v := strings.TrimSpace(string(b))
+	// CR-305：O_EXCL 获取；只有通过“原子移走+内容比对”确认仍是同一份过期锁才删除，
+	// 避免检查后别人建了新锁又被旧判断删掉，出现两个宿主共用一个 dataDir。
+	for attempt := 0; attempt < 5; attempt++ {
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if err == nil {
+			_, _ = fmt.Fprintf(f, "%d", os.Getpid())
+			_ = f.Close()
+			return func() { _ = os.Remove(path) }, nil
+		}
+		if !os.IsExist(err) {
+			return nil, fmt.Errorf("创建实例锁失败: %w", err)
+		}
+		raw, rerr := os.ReadFile(path)
+		if rerr != nil {
+			if os.IsNotExist(rerr) {
+				continue
+			}
+			return nil, fmt.Errorf("读取实例锁失败: %w", rerr)
+		}
+		v := strings.TrimSpace(string(raw))
+		alive := false
+		stale := false
+		pidLabel := "未知"
 		if v == "" {
-			// 空锁只有在超过 5 秒仍未写入 PID 时才视为残锁，避免删掉另一个进程刚 O_EXCL 建出的空文件（CR-202）。
-			if fi, serr := os.Stat(path); serr == nil && time.Since(fi.ModTime()) > 5*time.Second {
-				_ = os.Remove(path)
+			if fi, serr := os.Stat(path); serr == nil {
+				stale = time.Since(fi.ModTime()) > 5*time.Second
 			}
-		} else if pid, perr := strconv.Atoi(v); perr == nil && pid > 0 && !processAlive(pid) {
-			_ = os.Remove(path)
-		}
-	}
-
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-	if err != nil {
-		if os.IsExist(err) {
-			pid := "未知"
-			if b, readErr := os.ReadFile(path); readErr == nil {
-				if v := strings.TrimSpace(string(b)); v != "" {
-					pid = v
-				}
+		} else {
+			pidLabel = v
+			if pid, perr := strconv.Atoi(v); perr == nil && pid > 0 {
+				alive = processAlive(pid)
+				stale = !alive
 			}
-			return nil, fmt.Errorf(
-				"数据目录已被另一个 truss 进程占用（%s，PID=%s）；确认没有实例在跑之后，删除该锁文件再启动",
-				path, pid)
 		}
-		return nil, fmt.Errorf("创建实例锁失败: %w", err)
+		if !stale {
+			if alive {
+				return nil, fmt.Errorf("数据目录已被另一个 truss 进程占用（%s，PID=%s）；请用 truss status 查看或 truss stop 停止该实例，不要删除活锁", path, pidLabel)
+			}
+			return nil, fmt.Errorf("数据目录实例锁正在被其他启动进程持有（%s）；稍后重试", path)
+		}
+		quarantine := fmt.Sprintf("%s.stale.%d", path, time.Now().UnixNano())
+		if rerr := os.Rename(path, quarantine); rerr != nil {
+			continue
+		}
+		got, _ := os.ReadFile(quarantine)
+		if string(got) != string(raw) {
+			// 在读取与 rename 之间已有新进程写入新锁：放回并重新判断。
+			_ = os.Rename(quarantine, path)
+			continue
+		}
+		_ = os.Remove(quarantine)
 	}
-
-	_, _ = fmt.Fprintf(f, "%d", os.Getpid())
-	_ = f.Close()
-
-	return func() { _ = os.Remove(path) }, nil
+	return nil, fmt.Errorf("无法获取数据目录实例锁（%s）：并发竞争重试耗尽", path)
 }
 
 // listenWithFallback 监听 addr；端口被占用时在同一主机上顺延最多 2 个端口。

@@ -55,7 +55,8 @@ type routerDeps struct {
 	close func(context.Context, string) error
 
 	// runProject 执行项目 workflow；为 nil 时端点返回 503。
-	runProject func(context.Context, string, string) (any, error)
+	runProject      func(context.Context, string, string) (any, error)
+	runProjectAsync func(context.Context, string, string) (any, error)
 
 	// listRuns / getRun 返回工作流运行历史（可为 nil → 503）。
 	listRuns  func() (any, error)
@@ -95,6 +96,10 @@ func WithStopper(fn func(pid int) error) Option {
 // WithProjectRunner 注入项目工作流执行动作。
 func WithProjectRunner(fn func(context.Context, string, string) (any, error)) Option {
 	return func(d *routerDeps) { d.runProject = fn }
+}
+
+func WithProjectAsyncRunner(fn func(context.Context, string, string) (any, error)) Option {
+	return func(d *routerDeps) { d.runProjectAsync = fn }
 }
 
 // WithPluginCloser 注入关闭插件（连同依赖它的 running 插件）的动作。
@@ -246,6 +251,7 @@ func NewRouter(version string, opts ...Option) http.Handler {
 
 	// 执行项目工作流（M21 宿主入口）。
 	mux.HandleFunc("POST /v1/project/run", handleProjectRun(deps.runProject, deps.capability.Token, deps.capability.Insecure, deps.capability.AuthorizeProjectRun))
+	mux.HandleFunc("POST /v1/project/run/async", handleProjectRunAsync(deps.runProjectAsync, deps.capability.Token, deps.capability.Insecure, deps.capability.AuthorizeProjectRun))
 
 	// TWC planner 入口（M22 后续；provider 可显式传入或按 project/workspace/env 解析；apply=true 可写回项目）。
 	mux.HandleFunc("POST /v1/twc/plan", handleTWCPlan(deps.planTWC, deps.capability.Token, deps.capability.Insecure))

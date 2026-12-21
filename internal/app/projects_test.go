@@ -245,6 +245,21 @@ func TestListenFallbackReturnsDialableActualAddr(t *testing.T) {
 	_ = c.Close()
 }
 
+func TestCR298ActiveRuntimeStaysRoutableWhileStale(t *testing.T) {
+	st := newStack(nil, "127.0.0.1:1", nil)
+	rt := &stack{ctl: map[string]string{"tok": "p"}}
+	rt.activeRuns = map[string]runScope{"run-1": {}}
+	pc := &projectContext{Runtime: rt, RuntimeStale: true}
+	st.projects = map[string]*projectContext{"p": pc}
+	if got := st.stackForPluginToken("tok"); got != rt {
+		t.Fatalf("active run runtime token not routable while stale: %v", got)
+	}
+	rt.activeRuns = map[string]runScope{}
+	if got := st.stackForPluginToken("tok"); got != nil {
+		t.Fatalf("stale inactive runtime token should be rejected: %v", got)
+	}
+}
+
 func TestInvalidateProjectRuntimesBumpsGeneration(t *testing.T) {
 	st := newStack(nil, "127.0.0.1:1", nil)
 	pc := &projectContext{Runtime: &stack{}}

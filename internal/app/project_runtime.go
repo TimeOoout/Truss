@@ -102,7 +102,7 @@ func (s *stack) stackForPluginToken(token string) *stack {
 	s.projectsMu.Lock()
 	var runtimes []*stack
 	for _, pc := range s.projects {
-		if pc.Runtime != nil && !pc.RuntimeStale {
+		if pc.Runtime != nil && (!pc.RuntimeStale || pc.Runtime.hasActiveRuns()) {
 			runtimes = append(runtimes, pc.Runtime)
 		}
 	}

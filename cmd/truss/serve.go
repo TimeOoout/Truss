@@ -94,6 +94,12 @@ func startDaemon(addr, dataDir string, idle time.Duration) int {
 		fmt.Fprintln(os.Stderr, "truss serve -daemon:", err)
 		return 1
 	}
+	unlockStart, err := acquireDaemonStartLock(data, 10*time.Second)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "truss serve -daemon:", err)
+		return 1
+	}
+	defer unlockStart()
 	addrPath := filepath.Join(data, "truss.addr")
 	if raw, err := os.ReadFile(pidPath); err == nil {
 		pid, _ := strconv.Atoi(strings.TrimSpace(string(raw)))
@@ -144,10 +150,17 @@ func startDaemon(addr, dataDir string, idle time.Duration) int {
 		fmt.Fprintln(os.Stderr, "truss serve -daemon: 写 PID 失败:", err)
 		return 1
 	}
-	actual, ready := waitDaemonReady(addrPath, addr, 8*time.Second)
+	actual, ready := waitDaemonReady(addrPath, addr, 8*time.Second, func() bool { return processImageMatches(pid) })
+	if rawPID, rerr := os.ReadFile(pidPath); rerr != nil || strings.TrimSpace(string(rawPID)) != strconv.Itoa(pid) {
+		ready = false
+	}
 	if !ready {
 		_ = cmd.Process.Kill()
-		_ = os.Remove(pidPath)
+		_ = cmd.Wait()
+		if rawPID, rerr := os.ReadFile(pidPath); rerr == nil && strings.TrimSpace(string(rawPID)) == strconv.Itoa(pid) {
+			_ = os.Remove(pidPath)
+		}
+		_ = os.Remove(addrPath)
 		_ = logFile.Close()
 		fmt.Fprintf(os.Stderr, "truss serve -daemon: 宿主未在 8s 内就绪；查看日志 %s\n", logPath)
 		return 1
@@ -156,6 +169,32 @@ func startDaemon(addr, dataDir string, idle time.Duration) int {
 	_ = logFile.Close()
 	fmt.Printf("Truss 已在后台启动\n  pid: %d\n  addr: %s\n  log: %s\n  stop: truss stop -data %s\n", pid, actual, logPath, dataDir)
 	return 0
+}
+
+func acquireDaemonStartLock(data string, timeout time.Duration) (func(), error) {
+	path := filepath.Join(data, "daemon.start.lock")
+	deadline := time.Now().Add(timeout)
+	for {
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if err == nil {
+			_, _ = fmt.Fprintf(f, "%d\n", os.Getpid())
+			_ = f.Close()
+			return func() { _ = os.Remove(path) }, nil
+		}
+		if !os.IsExist(err) {
+			return nil, fmt.Errorf("获取 daemon 启动锁失败: %w", err)
+		}
+		if raw, rerr := os.ReadFile(path); rerr == nil {
+			if pid, perr := strconv.Atoi(strings.TrimSpace(string(raw))); perr == nil && pid > 0 && !processImageMatches(pid) {
+				_ = os.Remove(path)
+				continue
+			}
+		}
+		if time.Now().After(deadline) {
+			return nil, fmt.Errorf("另一个 truss serve 正在启动（锁 %s）", path)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 }
 
 func daemonAddrHealthy(addrPath string) (string, bool) {
@@ -170,9 +209,12 @@ func daemonAddrHealthy(addrPath string) (string, bool) {
 	return actual, true
 }
 
-func waitDaemonReady(addrPath, fallback string, timeout time.Duration) (string, bool) {
+func waitDaemonReady(addrPath, fallback string, timeout time.Duration, alive func() bool) (string, bool) {
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
+		if alive != nil && !alive() {
+			return fallback, false
+		}
 		if raw, err := os.ReadFile(addrPath); err == nil {
 			actual := strings.TrimSpace(string(raw))
 			if actual != "" && waitHostHealthy(actual, 300*time.Millisecond) {
@@ -212,11 +254,24 @@ func stopHost(dataDir string) int {
 	client := &hostHTTP{addr: addr, dataDir: data}
 	code, raw, err := client.request(ctx, http.MethodPost, "/v1/admin/stop", body, "application/json")
 	if err != nil {
+		if !processImageMatches(pid) {
+			_ = os.Remove(pidPath)
+			_ = os.Remove(filepath.Join(filepath.Dir(pidPath), "truss.addr"))
+			fmt.Printf("Truss 宿主未运行（已清理过期 PID/addr，pid=%d）\n", pid)
+			return 0
+		}
 		fmt.Fprintln(os.Stderr, "truss stop: 无法连接当前 dataDir 的宿主:", err)
 		return 1
 	}
 	if code < 200 || code >= 300 {
 		fmt.Fprintln(os.Stderr, "truss stop: 宿主拒绝停止:", strings.TrimSpace(string(raw)))
+		return 1
+	}
+	for i := 0; i < 50 && processImageMatches(pid); i++ {
+		time.Sleep(100 * time.Millisecond)
+	}
+	if processImageMatches(pid) {
+		fmt.Fprintf(os.Stderr, "truss stop: 等待宿主退出超时（pid=%d），未删除 PID/addr 文件\n", pid)
 		return 1
 	}
 	_ = os.Remove(pidPath)

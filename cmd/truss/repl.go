@@ -241,9 +241,11 @@ func splitREPLLine(line string) []string {
 
 // runREPL 在宿主启动后的终端提供 prompt 循环；quit/exit 或 EOF 会取消宿主 context。
 func runREPL(ctx context.Context, cancel context.CancelFunc, addr, dataDir string) {
+	defer cancel()
 	// 宿主监听就绪后再显示提示符，避免第一条命令误报连接失败。
 	waitHostReady(addr, 15*time.Second)
 	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 64*1024), 1<<20)
 	fmt.Print("truss> ")
 	for sc.Scan() {
 		tokens := splitREPLLine(sc.Text())
@@ -265,6 +267,9 @@ func runREPL(ctx context.Context, cancel context.CancelFunc, addr, dataDir strin
 		default:
 		}
 		fmt.Print("truss> ")
+	}
+	if err := sc.Err(); err != nil {
+		fmt.Fprintln(os.Stderr, "truss REPL: 读取输入失败:", err)
 	}
 }
 

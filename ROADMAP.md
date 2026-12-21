@@ -4,11 +4,11 @@
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
-- 当前版本：**v2.5.6-beta**
+- 当前版本：**v2.5.7-alpha**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**beta**（第十三轮 CR 验收通过（v2.5.6-beta）：CR-230～CR-297 闭合；M32 GUI 后移 v2+）
+- 发布阶段：**alpha**（第十四轮 CR 评审完成（v2.5.6-beta）：P2 8 / P3 8；按 0082 五切片重整 Host/ProjectContext/RuntimeStack 架构）
 - 最后核对：2026-12-21
-- 验收基线：`go test ./...` 442 个 pass（360 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,154,816 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 445 个 pass（363 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,173,248 B（约 12.56 MiB）/ v2.5.7-alpha 第十四轮第一批
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---

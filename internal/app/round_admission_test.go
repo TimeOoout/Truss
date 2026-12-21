@@ -57,3 +57,29 @@ func TestRoundStateMirrorAndRestore(t *testing.T) {
 		t.Fatalf("mirror local missing/wrong: %v %q", err, raw)
 	}
 }
+
+func TestRoundRunAdmissionExpiredRoundDoesNotBlock(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, ".truss")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	raw := `{"round":{"id":"r1","status":"started","fencingToken":7,"leaseExpiresAt":"` + time.Now().Add(-time.Minute).UTC().Format(time.RFC3339Nano) + `"}}`
+	if err := os.WriteFile(filepath.Join(dir, "rounds.json"), []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st := newStack(nil, "127.0.0.1:1", nil)
+	if err := st.checkRoundRunAdmission(context.Background(), root); err != nil {
+		t.Fatalf("expired round should not block direct run: %v", err)
+	}
+}
+
+func TestActiveProjectCounter(t *testing.T) {
+	st := newStack(nil, "127.0.0.1:1", nil)
+	st.activeProjects = map[string]int{canonicalProjectDir(t.TempDir()): 1}
+	for root := range st.activeProjects {
+		if !st.hasActiveRunForProject(root) {
+			t.Fatal("active project counter not detected")
+		}
+	}
+}

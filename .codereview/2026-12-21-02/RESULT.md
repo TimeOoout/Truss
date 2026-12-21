@@ -220,3 +220,9 @@
 
 - 新增 TestSetDataDirStatePath：验证 SetDataDir 后 statePath 落在 <dataDir>/projects/<id>/rounds.json，未设置时回落 legacy .truss/rounds.json。
 - 全量 go test ./... 452 pass（370 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,232,128 B（v2.5.7-alpha）。
+
+## 后续架构进度（第二十四轮：round 准入/活跃项目计数回归）
+
+- 新增 TestRoundRunAdmissionExpiredRoundDoesNotBlock：lease 过期 round 不阻塞直接 run。
+- 新增 TestActiveProjectCounter：hasActiveRunForProject 能检测 root.activeProjects 活动计数（round start/finish 的 active run 拦截基础）。
+- 验证：go test ./... 454 pass（372 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,232,128 B（v2.5.7-alpha）。

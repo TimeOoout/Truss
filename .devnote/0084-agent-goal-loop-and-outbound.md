@@ -167,7 +167,5 @@ goal 表单
 - **内嵌 workflow 快照校验**：要求通过 `project check` 等价校验（project/workflow schema 与 DAG 合法性）；A 的子 workflow 嵌套深度上限为 **1 层**，禁止环。
 - **B 的 agent runner 范围/成本与凭证配置**：留到 v3 再定（当前只做 A）。
 
-## 仍待确认
-
-- **无进展判定阈值**：建议连续 2 次 Stop gate 未检测到项目 digest 变化或检查结果改善即判定 blocked/needs-human（不要等耗尽 3 次重试）；待确认。
-- **额外时间预算默认值**：总量上限已定为 15 轮、每轮最多重试 3 次；时间预算是否默认关闭（0=不启用，仅 round/retry 上限）还是给一个默认值（如 4 小时），待确认；token/成本预算同样可配置。
+- **无进展判定阈值**：**连续 2 次** Stop gate 未检测到项目 digest 变化或检查结果未改善，即判定 blocked/needs-human（不必耗尽 3 次重试）。
+- **额外时间预算默认值**：**默认 4 小时**；goal 从开始到预算耗尽最多 4 小时，可配置覆盖；token/成本预算同样可配置。

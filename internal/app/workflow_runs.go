@@ -297,6 +297,12 @@ func (s *stack) registerRun(id, projectRoot, runDir string) {
 	}
 	root.activeRunIDs[id] = true
 	root.activeIDsMu.Unlock()
+	if s.ownContext != nil {
+		s.projectsMu.Lock()
+		gen := s.ownContext.RuntimeGen
+		s.projectsMu.Unlock()
+		s.publishActivity(s.ownContext, gen)
+	}
 }
 
 func (s *stack) unregisterRun(id string) {
@@ -308,6 +314,12 @@ func (s *stack) unregisterRun(id string) {
 	root.activeIDsMu.Lock()
 	delete(root.activeRunIDs, id)
 	root.activeIDsMu.Unlock()
+	if s.ownContext != nil {
+		s.projectsMu.Lock()
+		gen := s.ownContext.RuntimeGen
+		s.projectsMu.Unlock()
+		s.publishActivity(s.ownContext, gen)
+	}
 }
 
 func (s *stack) rootStack() *stack {

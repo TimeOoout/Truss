@@ -39,6 +39,7 @@ func (s *stack) forkForProject(ctx *projectContext) *stack {
 		rt.root = s
 	}
 	rt.dataDir = s.dataDir
+	rt.ownContext = ctx
 	rt.ws = ctx.WS
 	rt.proj = ctx.Spec
 	rt.projectRoot = ctx.Root

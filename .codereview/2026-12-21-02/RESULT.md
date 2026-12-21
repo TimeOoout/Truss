@@ -60,3 +60,11 @@
 仍未完成：Host Activity/ActiveRun/ActiveRound 状态机 + Run/Round 互斥、round CLI 走宿主 API、activity.json 快照与 hook、删除 legacy stack 字段与兼容路径、更完整测试。
 
 验证：go test ./... 445 pass（363 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,192,192 B（v2.5.7-alpha）。
+
+## 后续架构进度（第四轮：activity.json 基础）
+
+- 新增 `internal/app/activity.go`：run register/unregister 时原子写 `<dataDir>/projects/<id>/activity.json`，含 hostPID、updatedAt、projectRoot、generation、activeRunId 与从 `.truss/rounds.json` 读取的 activeRound。
+- 项目 runtime/fork 绑定 ownContext，使 register/unregisterRun 能定位项目并发布快照。
+- 尚未切 hook 读取（避免 round CLI 未写快照导致 stale）；Activity/ActiveRound 仍未迁移到 Host 状态机，Run/Round 互斥与 round API 仍待后续切片。
+
+验证：go test ./... 445 pass（363 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,197,824 B（v2.5.7-alpha）。

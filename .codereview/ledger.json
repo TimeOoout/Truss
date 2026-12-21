@@ -18,7 +18,7 @@
     "stage": "alpha",
     "stageNote": "第十四轮 CR 评审完成（v2.5.6-beta）：P2 8 / P3 8；按 0082 五切片重整 Host/ProjectContext/RuntimeStack 架构",
     "checked": "2026-12-21",
-    "acceptanceBaseline": "`go test ./...` 454 个 pass（372 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,232,640 B（约 12.56 MiB）/ v2.5.7-alpha 第十四轮第一批",
+    "acceptanceBaseline": "`go test ./...` 457 个 pass（375 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,234,688 B（约 12.62 MiB）/ v2.5.7-alpha 第十四轮",
     "readmeStatus": "当前为 **v2.5.7-alpha**：第十四轮 CR（TRAE）评审完成，按 0082 五切片进行架构重整与修复；M32 GUI 后移 v2+。"
   },
   "rounds": [
@@ -158,7 +158,7 @@
       "topic": "第十四轮：v2.5.6-beta 独立复验 + 增量评审（TRAE）",
       "baseline": "`5696eb8`（v2.5.6-beta）",
       "entry": "2026-12-21-02/README.md",
-      "status": "**第一批实施完成（待验收）**：CR-298～CR-313 按 0082 五切片实施/修复；架构重整仍待继续（workspace 解绑、宿主 Activity/Run-Round 互斥、hook、token 方案 B 全量）",
+      "status": "**独立验收不通过**：新增 CR-314～320；已修复，待复验",
       "legacy": false,
       "closed": false
     }
@@ -4404,6 +4404,104 @@
         "2026-12-21-02/RESULT.md"
       ],
       "verification": "quickstart 新项目和 workflow add 统一生成/补齐 .devnote/_TEMPLATE.md 与 .codereview/_TEMPLATE/{README,RESULT,acceptance}.md。 本地 go test/vet 通过；见 RESULT.md。"
+    },
+    {
+      "id": "CR-314",
+      "round": "2026-12-21-02",
+      "severity": "P1",
+      "title": "MCP workflow_run 全链路不可用：async 请求不解析 roundId/fencing、不注入凭据、schema 未声明",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）",
+      "verification": "async handler 解析 roundId/fencing 并注入 RoundCredentials；MCP schema 声明；workflow_async 用 context.WithoutCancel 保留凭据传递。",
+      "evidence": [
+        "2026-12-21-02/01-acceptance-1.md",
+        "2026-12-21-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-315",
+      "round": "2026-12-21-02",
+      "severity": "P1",
+      "title": "异步 run 结果不可信，可能串项目/掩盖失败，超时假成功",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）",
+      "verification": "startProjectWorkflowAsync 预留 runId + forcedRunID context；后台错误经 channel 返回；只轮询该 run 的 run.json，超时/启动错误返回错误，不再全局 diff/假成功。",
+      "evidence": [
+        "2026-12-21-02/01-acceptance-1.md",
+        "2026-12-21-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-316",
+      "round": "2026-12-21-02",
+      "severity": "P1",
+      "title": "Run/Round 互斥未原子保证，准入读兼容镜像",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）",
+      "verification": "checkRoundRunAdmission 在 dataDir 有值时只读 dataDir/projects/<id>/rounds.json；run 入口 ensure pc 后在 ActMu 下检查并 pendingRuns++；round start/finish 在 ActMu 下同时检查 activeProjects 与 pendingRuns；projectRoundAction ensure 后进行 ActMu 锁。",
+      "evidence": [
+        "2026-12-21-02/01-acceptance-1.md",
+        "2026-12-21-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-317",
+      "round": "2026-12-21-02",
+      "severity": "P2",
+      "title": "Claude Code Stop/SubagentStop 适配器不生效",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）",
+      "verification": "hookOutput Claude adapter 对 Stop/SubagentStop block 输出 {\"decision\":\"block\",\"reason\":...}；补 TestClaudeStopBlockOutput。",
+      "evidence": [
+        "2026-12-21-02/01-acceptance-1.md",
+        "2026-12-21-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-318",
+      "round": "2026-12-21-02",
+      "severity": "P2",
+      "title": "Host 非 round 唯一权威，双写镜像漂移面",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）",
+      "verification": "round SetDataDir 使 dataDir/projects/<id>/rounds.json 为唯一写入权威；.truss 只镜像；恢复方向改为 legacy→dataDir 一次性迁移；admission/activity/hook/CLI 状态读取优先 dataDir。",
+      "evidence": [
+        "2026-12-21-02/01-acceptance-1.md",
+        "2026-12-21-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-319",
+      "round": "2026-12-21-02",
+      "severity": "P3",
+      "title": "workspace 解绑不彻底 / quickstart 仍生成 truss.workspace",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）",
+      "verification": "quickstart 不再生成 truss.workspace；删除 app/workspace.go 与 workspaceContainsProject；生产运行不带 workspace root；newproject test 断言无 truss.workspace。",
+      "evidence": [
+        "2026-12-21-02/01-acceptance-1.md",
+        "2026-12-21-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-320",
+      "round": "2026-12-21-02",
+      "severity": "P3",
+      "title": "测试覆盖缺口",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）",
+      "verification": "新增 async handler roundId/fencing context contract、dataDir authority admission、Claude Stop output、CR-306 等回归；后续 continue 补并发矩阵。",
+      "evidence": [
+        "2026-12-21-02/01-acceptance-1.md",
+        "2026-12-21-02/RESULT.md"
+      ]
     }
   ]
 }

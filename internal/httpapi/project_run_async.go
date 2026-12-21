@@ -27,6 +27,8 @@ func handleProjectRunAsync(run func(context.Context, string, string) (any, error
 		var req struct {
 			Dir      string `json:"dir"`
 			Workflow string `json:"workflow"`
+			RoundID  string `json:"roundId"`
+			Fencing  uint64 `json:"fencing"`
 		}
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
 		dec.DisallowUnknownFields()
@@ -38,7 +40,8 @@ func handleProjectRunAsync(run func(context.Context, string, string) (any, error
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "项目令牌无权运行该项目"})
 			return
 		}
-		res, err := run(r.Context(), req.Dir, req.Workflow)
+		rctx := WithRoundCredentials(r.Context(), RoundCredentials{RoundID: req.RoundID, Fencing: req.Fencing})
+		res, err := run(rctx, req.Dir, req.Workflow)
 		if err != nil {
 			writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "result": res})
 			return

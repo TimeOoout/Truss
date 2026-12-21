@@ -54,19 +54,6 @@ func (s *stack) projectRoundAction(ctx context.Context, action string, payload m
 		return nil, err
 	}
 	root := filepath.Dir(pjDir)
-	s.projectsMu.Lock()
-	var actPC *projectContext
-	for _, p := range s.projects {
-		if canonicalProjectDir(p.Root) == canonicalProjectDir(root) {
-			actPC = p
-			break
-		}
-	}
-	if actPC != nil {
-		actPC.ActMu.Lock()
-		defer actPC.ActMu.Unlock()
-	}
-	s.projectsMu.Unlock()
 	// ensure project context so activity snapshot has a project ID/token.
 	var pc *projectContext
 	if raw, rerr := os.ReadFile(filepath.Join(pjDir, "project.json")); rerr == nil {
@@ -83,6 +70,8 @@ func (s *stack) projectRoundAction(ctx context.Context, action string, payload m
 		}
 	}
 	if pc != nil {
+		pc.ActMu.Lock()
+		defer pc.ActMu.Unlock()
 		s.restoreRoundMirror(pc)
 		defer s.mirrorRoundState(pc)
 	}
@@ -92,7 +81,7 @@ func (s *stack) projectRoundAction(ctx context.Context, action string, payload m
 	case "context":
 		return round.ContextPackWithWorkflow(dir, mapString(payload, "workflow"), mapString(payload, "node"))
 	case "start":
-		if s.hasActiveRunForProject(root) {
+		if s.hasActiveRunForProject(root) || (pc != nil && pc.pendingRuns > 0) {
 			return nil, fmt.Errorf("项目有活动 run，不能开始新 round")
 		}
 		res, err := round.StartWithWorkflow(dir, mapString(payload, "workflow"), mapString(payload, "node"))
@@ -101,7 +90,7 @@ func (s *stack) projectRoundAction(ctx context.Context, action string, payload m
 		}
 		return res, err
 	case "finish":
-		if s.hasActiveRunForProject(root) {
+		if s.hasActiveRunForProject(root) || (pc != nil && pc.pendingRuns > 0) {
 			return nil, fmt.Errorf("项目有活动 run，先完成/中止 run 再 finish round")
 		}
 		h := round.Handoff{Artifacts: mapStrings(payload, "artifacts"), Next: mapString(payload, "next"), OpenQuestions: mapStrings(payload, "openQuestions")}

@@ -115,3 +115,22 @@ func TestHookGuardsBashMCPAndStop(t *testing.T) {
 		t.Fatalf("Stop with active round should block: %+v", got)
 	}
 }
+
+func TestClaudeStopBlockOutput(t *testing.T) {
+	root := writeHookProject(t)
+	if err := os.MkdirAll(filepath.Join(root, ".truss"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	state := `{"round":{"id":"r1","workflow":"default","node":"check","status":"started","leaseExpiresAt":"` + time.Now().Add(time.Hour).UTC().Format(time.RFC3339) + `"}}`
+	if err := os.WriteFile(filepath.Join(root, ".truss", "rounds.json"), []byte(state), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res := hookDecision(hookEvent{Event: "Stop", Dir: root})
+	if res.Decision != "block" {
+		t.Fatalf("Stop decision should block: %+v", res)
+	}
+	out, code := hookOutput("claude-code", res)
+	if code != 0 || !strings.Contains(out, `"decision":"block"`) {
+		t.Fatalf("Claude Stop block output wrong: code=%d out=%s", code, out)
+	}
+}

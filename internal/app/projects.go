@@ -19,7 +19,6 @@ import (
 
 	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/twc/project"
-	"github.com/TimeOoout/truss/twc/workspace"
 )
 
 type projectContext struct {
@@ -32,6 +31,7 @@ type projectContext struct {
 	Runtime      *stack // M35：项目级 runtime stack（自己 scheduler/host/tokens/runMu）
 	RunMu        sync.Mutex
 	ActMu        sync.Mutex
+	pendingRuns  int
 	RuntimeStale bool
 	RuntimeGen   uint64
 }
@@ -154,20 +154,6 @@ func (s *stack) newProjectApprovalManager(pc *projectContext, spec *project.Proj
 func approvalManagerMatches(spec *project.ProjectSpec, m *capability.ApprovalManager) bool {
 	enabled, approver := specApprovalConfig(spec)
 	return m != nil && m.Enabled() == enabled && m.Approver() == approver
-}
-
-func workspaceContainsProject(ws *workspace.Workspace, wsDir, projectRoot string) bool {
-	if ws == nil {
-		return false
-	}
-	base := filepath.Dir(wsDir)
-	for _, p := range ws.Projects {
-		abs := filepath.Join(base, filepath.FromSlash(p.Path))
-		if canonicalProjectDir(abs) == canonicalProjectDir(projectRoot) {
-			return true
-		}
-	}
-	return false
 }
 
 // ensureProjectApprovals 按项目路径准备项目级 approval manager（供 HTTP 审批接口使用，不切换活动 run 上下文）。

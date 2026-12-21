@@ -44,3 +44,22 @@ func TestProjectRoundRequiresProjectToken(t *testing.T) {
 		t.Fatalf("project token should pass: %d %s called=%v", rr.Code, rr.Body.String(), called)
 	}
 }
+
+func TestAsyncRunParsesRoundCredentials(t *testing.T) {
+	called := false
+	h := handleProjectRunAsync(func(ctx context.Context, dir, workflow string) (any, error) {
+		called = true
+		cred := RoundCredentialsFromContext(ctx)
+		if cred.RoundID != "r1" || cred.Fencing != 7 {
+			t.Fatalf("round credentials lost: %+v", cred)
+		}
+		return map[string]any{"runId": "run-1"}, nil
+	}, "admin", false, func(token, dir string) bool { return token == "ptok" })
+	req := httptest.NewRequest(http.MethodPost, "/v1/project/run/async", strings.NewReader(`{"dir":"/p","workflow":"default","roundId":"r1","fencing":7}`))
+	req.Header.Set("X-Truss-Token", "ptok")
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK || !called {
+		t.Fatalf("async round creds failed: %d %s called=%v", rr.Code, rr.Body.String(), called)
+	}
+}

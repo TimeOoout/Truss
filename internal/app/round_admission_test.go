@@ -83,3 +83,31 @@ func TestActiveProjectCounter(t *testing.T) {
 		}
 	}
 }
+
+func TestRoundRunAdmissionReadsDataDirNotLocalMirror(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, ".truss"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	future := time.Now().Add(time.Hour).UTC().Format(time.RFC3339Nano)
+	raw := `{"round":{"id":"r1","status":"started","fencingToken":7,"leaseExpiresAt":"` + future + `"}}`
+	if err := os.WriteFile(filepath.Join(root, ".truss", "rounds.json"), []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st := newStack(nil, "127.0.0.1:1", nil)
+	st.dataDir = filepath.Join(root, "data")
+	if err := st.checkRoundRunAdmission(context.Background(), root); err != nil {
+		t.Fatalf("local compatibility mirror must not block when dataDir authority has no round: %v", err)
+	}
+	id := projectIDFor(filepath.Join(root, "truss.project"))
+	authDir := filepath.Join(st.dataDir, "projects", id)
+	if err := os.MkdirAll(authDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(authDir, "rounds.json"), []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.checkRoundRunAdmission(context.Background(), root); err == nil {
+		t.Fatal("dataDir authoritative active round should block")
+	}
+}

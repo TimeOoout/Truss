@@ -52,7 +52,10 @@ func (s *stack) forkForProject(ctx *projectContext) *stack {
 func (s *stack) runBuiltinOnlyWorkflow(ctx context.Context, pjDir string, spec *project.ProjectSpec, dag *project.WorkflowDAG, pc *projectContext) (any, error) {
 	rt := s.forkForProject(pc)
 	wsRoot := ""
-	runID := workspace.NewRunID()
+	runID := forcedRunIDFromContext(ctx)
+	if runID == "" {
+		runID = workspace.NewRunID()
+	}
 	runDir := ""
 	if rt.runsDir != "" {
 		var err error

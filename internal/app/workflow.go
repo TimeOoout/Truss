@@ -81,15 +81,31 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	if spec == nil || dag == nil {
 		return nil, fmt.Errorf("项目规格/工作流解析失败")
 	}
-	if err := s.checkRoundRunAdmission(ctx, filepath.Dir(pjDir)); err != nil {
+	var admissionPC *projectContext
+	if s.ownContext == nil {
+		pc, perr := s.ensureProjectContext(pjDir, spec)
+		if perr != nil {
+			return nil, fmt.Errorf("加载项目上下文失败: %w", perr)
+		}
+		pc.ActMu.Lock()
+		if err := s.checkRoundRunAdmission(ctx, filepath.Dir(pjDir)); err != nil {
+			pc.ActMu.Unlock()
+			return nil, err
+		}
+		pc.pendingRuns++
+		pc.ActMu.Unlock()
+		admissionPC = pc
+		defer func() {
+			pc.ActMu.Lock()
+			pc.pendingRuns--
+			pc.ActMu.Unlock()
+		}()
+	} else if err := s.checkRoundRunAdmission(ctx, filepath.Dir(pjDir)); err != nil {
 		return nil, err
 	}
 	projectCtx := s.ownContext
 	if projectCtx == nil {
-		projectCtx, err = s.ensureProjectContext(pjDir, spec)
-		if err != nil {
-			return nil, fmt.Errorf("加载项目上下文失败: %w", err)
-		}
+		projectCtx = admissionPC
 		// CR-238：所有路径（含 builtin-only）都按项目串行；跨项目由独立 runtime 并发。
 		projectCtx.RunMu.Lock()
 		defer projectCtx.RunMu.Unlock()
@@ -135,7 +151,10 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 		h.ResetUsage("")
 	} // 每次 run 新配额窗口（CR-199）
 	wsRoot := ""
-	runID := workspace.NewRunID()
+	runID := forcedRunIDFromContext(ctx)
+	if runID == "" {
+		runID = workspace.NewRunID()
+	}
 	runDir := ""
 	if s.runsDir != "" {
 		runDir, err = ensureRunDir(s.runsDir, runID)

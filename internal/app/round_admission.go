@@ -14,10 +14,18 @@ import (
 	"time"
 
 	"github.com/TimeOoout/truss/internal/httpapi"
+	"github.com/TimeOoout/truss/twc/project"
 )
 
 func (s *stack) checkRoundRunAdmission(ctx context.Context, projectRoot string) error {
-	raw, err := os.ReadFile(filepath.Join(projectRoot, ".truss", "rounds.json"))
+	var raw []byte
+	var err error
+	if s.dataDir != "" {
+		id := projectIDFor(filepath.Join(projectRoot, project.DirName))
+		raw, err = os.ReadFile(filepath.Join(s.dataDir, "projects", id, "rounds.json"))
+	} else {
+		raw, err = os.ReadFile(filepath.Join(projectRoot, ".truss", "rounds.json"))
+	}
 	if os.IsNotExist(err) {
 		return nil
 	}

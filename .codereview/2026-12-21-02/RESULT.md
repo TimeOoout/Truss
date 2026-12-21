@@ -233,3 +233,15 @@
 - 端到端尝试 `truss serve -daemon` + `truss run -workflow default .`：读取新的 round authority statePath、project-token ensure、run 准入链路能工作，但仓库本地 `.truss` 的已安装插件项目 executable 路径缺失（runtime 报 WinError 2，project-check executor 不存在），因此默认 workflow 未通过；这是本机 dataDir 插件产物缺失，不是代码逻辑失败，未计入验证通过项。
 - 代码与文档状态：0082 核心架构已落地（workspace/runs/round 状态 dataDir、token B、Host round API、Activity 快照、hook、周期/重启恢复、legacy 字段清理）；仍需独立验收，不能宣称验收通过。
 - goal max rounds 25 已用完，剩余为独立验收与后续少量细化矩阵（非必须在本 goal 内继续）。
+
+## 独立验收（01-acceptance-1.md）后修复 CR-314～320
+
+- CR-314：async handler 增加 roundId/fencing 字段并注入 RoundCredentials；MCP workflow_run schema 声明 roundId/fencing；workflow_async 的 context.WithoutCancel 保留凭据值。
+- CR-315：startProjectWorkflowAsync 改用 forcedRunID + 只轮询该 run.json + goroutine 错误 channel；不再全局 listRuns diff，不再返回 started:true/starting 假成功。
+- CR-316：checkRoundRunAdmission 在 dataDir 存在时只读 dataDir 权威 rounds.json；run 在 ActMu 下检查并 pendingRuns++，round start/finish 在 ActMu 下同时检查 activeProjects 与 pendingRuns；projectRoundAction 在 ensure 后加 ActMu。
+- CR-317：Claude adapter Stop/SubagentStop block 输出 decision/reason；新增回归。
+- CR-318：round dataDir 为唯一权威，.truss 为只读兼容镜像；legacy local→dataDir 仅一次性迁移；admission/activity/hook/CLI 优先 dataDir。
+- CR-319：quickstart 不再生成 truss.workspace；删除 app/workspace.go 与 workspaceContainsProject；生产运行不带 workspace root；newproject 测试断言无 truss.workspace。
+- CR-320：新增 async roundId/fencing contract、dataDir authority admission、Claude Stop 输出等回归测试。
+
+验证：gofmt/gofmt -l 无输出；go test ./... 457 pass（375 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,234,688 B（v2.5.7-alpha）。独立验收仍待复验，不宣称通过。

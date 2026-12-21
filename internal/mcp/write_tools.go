@@ -379,7 +379,7 @@ func writeToolDefinitions() []toolDef {
 	str := func(desc string) map[string]any { return map[string]any{"type": "string", "description": desc} }
 	_ = obj
 	return []toolDef{
-		{Name: "workflow_run", Description: "写：通过运行中的宿主执行项目 workflow（等价 POST /v1/project/run）。", InputSchema: props(map[string]any{"dir": str("项目目录（可选）"), "workflow": str("workflow id（可选；多个时必须指定）")})},
+		{Name: "workflow_run", Description: "写：非阻塞启动项目 workflow（POST /v1/project/run/async），返回 runId/当前状态；active round 内需传 roundId/fencing。", InputSchema: props(map[string]any{"dir": str("项目目录（可选）"), "workflow": str("workflow id（可选；多个时必须指定）"), "roundId": str("可选 active round id"), "fencing": map[string]any{"type": "integer", "description": "可选 active round fencingToken"}})},
 		{Name: "run_list", Description: "读：宿主运行历史（GET /v1/runs）。", InputSchema: props(map[string]any{})},
 		{Name: "run_get", Description: "读：单个 run 状态 / pendingDecision（GET /v1/runs/{id}）。", InputSchema: props(map[string]any{"id": str("run id")}, "id")},
 		{Name: "run_answer", Description: "写：回答等待中的 workflow decision 节点（POST /v1/runs/{id}/answer）。", InputSchema: props(map[string]any{"run": str("run id（或 id）"), "id": str("run id 别名"), "node": str("decision 节点 id"), "answer": str("回答文本")}, "node")},

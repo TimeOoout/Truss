@@ -305,6 +305,10 @@ func hookOutput(host string, res hookResult) (string, int) {
 			hookName = "PreToolUse"
 		case "posttooluse":
 			hookName = "PostToolUse"
+		case "stop":
+			hookName = "Stop"
+		case "subagentstop", "subagent-stop":
+			hookName = "SubagentStop"
 		}
 		if event == "pretooluse" && res.Decision == "block" {
 			out := map[string]any{"hookSpecificOutput": map[string]any{
@@ -324,6 +328,11 @@ func hookOutput(host string, res hookResult) (string, int) {
 			out := map[string]any{"hookSpecificOutput": map[string]any{
 				"hookEventName": hookName, "additionalContext": res.Message,
 			}}
+			raw, _ := json.Marshal(out)
+			return string(raw), 0
+		}
+		if (event == "stop" || event == "subagentstop" || event == "subagent-stop") && res.Decision == "block" {
+			out := map[string]any{"decision": "block", "reason": res.Message}
 			raw, _ := json.Marshal(out)
 			return string(raw), 0
 		}

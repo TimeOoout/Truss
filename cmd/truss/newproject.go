@@ -589,9 +589,6 @@ func runNewProjectMode(args []string, quick bool) int {
 			return 1
 		}
 		newWorkspaceJSON = wsJSON
-	} else {
-		wsJSON := newWorkspaceBytes(projName, []workspace.ProjectRef{{ID: projName, Path: "."}})
-		files["truss.workspace/workspace.json"] = wsJSON
 	}
 	parent := filepath.Dir(abs)
 	if err := os.MkdirAll(parent, 0o755); err != nil {
@@ -615,12 +612,6 @@ func runNewProjectMode(args []string, quick bool) int {
 	if rerrs := checkRoadmapDir(tmp); len(rerrs) > 0 {
 		fmt.Fprintln(os.Stderr, name+": 生成 ROADMAP 校验失败:", rerrs)
 		return 1
-	}
-	if ws == nil {
-		if rep := workspace.CheckDir(filepath.Join(tmp, "truss.workspace")); !rep.OK {
-			fmt.Fprintln(os.Stderr, name+": 生成 workspace 校验失败:", rep.Violations)
-			return 1
-		}
 	}
 	if err := commitNewDir(tmp, abs, *force, files); err != nil {
 		fmt.Fprintln(os.Stderr, name+":", err)

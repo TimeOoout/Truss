@@ -41,8 +41,8 @@ func TestNewProjectStandaloneAndCustomAgents(t *testing.T) {
 	if rep := project.CheckProjectDir(filepath.Join(dir, "truss.project")); !rep.OK {
 		t.Fatalf("new project check: %v", rep.Violations)
 	}
-	if rep := workspace.CheckDir(filepath.Join(dir, "truss.workspace")); !rep.OK {
-		t.Fatalf("new workspace check: %v", rep.Violations)
+	if _, err := os.Stat(filepath.Join(dir, "truss.workspace")); !os.IsNotExist(err) {
+		t.Fatal("standalone quickstart should not generate truss.workspace (workspace unbind)")
 	}
 	if got, _ := os.ReadFile(filepath.Join(dir, "AGENTS.md")); string(got) != custom {
 		t.Fatalf("--agents 应原样复制，got %q", got)

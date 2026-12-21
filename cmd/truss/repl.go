@@ -72,7 +72,12 @@ func hostFlagsForREPL(name string, args []string, addr, dataDir string) []string
 			return append(append([]string{args[0]}, flags...), args[1:]...)
 		}
 		return args
-	case "status", "logs", "approval", "check", "repair", "api":
+	case "approval":
+		if len(args) == 0 {
+			return args
+		}
+		return append(append([]string{args[0]}, flags...), args[1:]...)
+	case "status", "logs", "check", "repair", "api":
 		return prepend(args)
 	default:
 		return args

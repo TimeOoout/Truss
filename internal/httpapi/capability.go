@@ -36,6 +36,9 @@ type CapabilityDeps struct {
 	// Token 是管理员令牌（<data>/admin.token），供 install/uninstall/open/close/project-run/build 等管理端点使用；
 	// 能力端点的身份来自插件令牌（Plugins/PluginsFn），不是这个字段。
 	Token string
+	// ApprovalToken 是宿主生成的人类审批通道凭据（<data>/approval.token）；
+	// 携带 X-Truss-Approval-Token 的请求服务端派生 actor=human，否则为 agent（CR-234）。
+	ApprovalToken string
 
 	// Plugins 是「插件令牌 → 插件名」的映射。
 	// 能力请求的身份由令牌解析，而不是相信请求体里的自述字段。
@@ -82,21 +85,34 @@ type capabilityRequest struct {
 // handleCapability 执行插件请求的能力。
 func handleCapability(deps CapabilityDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if deps.Host == nil {
+		// 每个请求使用独立拷贝：routed Host 不能写回闭包共享的 deps（CR-230）。
+		d := deps
+		if d.Host == nil {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "能力网关未接入"})
 			return
 		}
 		// 身份由令牌解析：请求体里的 plugin 字段不可信（CR-027）。
 		// 未配置插件令牌时默认拒绝，而不是相信自述身份（CR-046）。
-		plugins := deps.Plugins
-		if deps.PluginsFn != nil {
-			plugins = deps.PluginsFn()
+		plugins := d.Plugins
+		if d.PluginsFn != nil {
+			plugins = d.PluginsFn()
 		}
-		plugin, ok := plugins[r.Header.Get("X-Truss-Token")]
-		if !deps.Insecure && (!ok || len(plugins) == 0) {
-			deps.log("capability.denied", map[string]any{"reason": "no-identity"})
+		token := r.Header.Get("X-Truss-Token")
+		plugin, ok := plugins[token]
+		if !d.Insecure && (!ok || len(plugins) == 0) {
+			d.log("capability.denied", map[string]any{"reason": "no-identity"})
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效或未配置"})
 			return
+		}
+		// token 身份与路由 Host 必须在读 body 前解析；刷新后的旧 token 不允许回退主 Host。
+		if d.HostForToken != nil {
+			h := d.HostForToken(token)
+			if h == nil {
+				d.log("capability.denied", map[string]any{"reason": "token-expired"})
+				writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌已失效"})
+				return
+			}
+			d.Host = h
 		}
 
 		// 能力请求很小（路径 + 最多几十字节内容以外）：1 MiB 足够，
@@ -111,28 +127,22 @@ func handleCapability(deps CapabilityDeps) http.HandlerFunc {
 		if plugin != "" {
 			req.Plugin = plugin
 		}
-		if deps.HostForToken != nil {
-			if h := deps.HostForToken(r.Header.Get("X-Truss-Token")); h != nil {
-				deps.Host = h
-			}
-		}
-
-		data, err := deps.exec(req)
+		data, err := d.exec(req)
 		if err != nil {
 			status := http.StatusBadGateway
 			if errors.Is(err, capability.ErrDenied) {
 				status = http.StatusForbidden
 			}
 			if status == http.StatusForbidden {
-				deps.log("capability.denied", map[string]any{"plugin": req.Plugin, "cap": req.Capability, "error": err.Error()})
+				d.log("capability.denied", map[string]any{"plugin": req.Plugin, "cap": req.Capability, "error": err.Error()})
 			} else {
-				deps.log("capability.error", map[string]any{"plugin": req.Plugin, "cap": req.Capability, "error": err.Error()})
+				d.log("capability.error", map[string]any{"plugin": req.Plugin, "cap": req.Capability, "error": err.Error()})
 			}
 			writeJSON(w, status, map[string]any{"error": err.Error()})
 			return
 		}
 
-		deps.log("capability.call", map[string]any{
+		d.log("capability.call", map[string]any{
 			"plugin": req.Plugin, "cap": req.Capability, "path": req.Args["path"],
 		})
 		writeJSON(w, http.StatusOK, map[string]any{"data": data})

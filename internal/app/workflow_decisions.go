@@ -49,6 +49,7 @@ func (a *hostInteractor) Ask(ctx context.Context, req workflow.DecisionRequest) 
 	requestPath := filepath.Join(dir, name+".request.json")
 	answerPath := filepath.Join(dir, name+".answer.json")
 	_ = os.Remove(answerPath)
+	_ = os.Remove(answerPath + ".claim")
 	rawReq, err := json.MarshalIndent(req, "", "  ")
 	if err != nil {
 		return nil, err
@@ -104,8 +105,8 @@ func (s *stack) answerRun(runID, node, answer string) error {
 	if rec.PendingDecision.NodeID != name {
 		return fmt.Errorf("run %s 等待的是节点 %q，不是 %q", runID, rec.PendingDecision.NodeID, name)
 	}
-	root := s.runsRoot()
-	if root == "" {
+	root, err := s.findRunRoot(runID)
+	if err != nil {
 		return fmt.Errorf("没有工作区，无法回答 decision")
 	}
 	dir := filepath.Join(root, runID, "decision")
@@ -116,5 +117,29 @@ func (s *stack) answerRun(runID, node, answer string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, name+".answer.json"), raw, 0o644)
+	answerPath := filepath.Join(dir, name+".answer.json")
+	claim, err := os.OpenFile(answerPath+".claim", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return fmt.Errorf("decision 已有人回答或正在提交: %w", err)
+	}
+	_ = claim.Close()
+	tmp, err := os.CreateTemp(dir, name+".answer-*.tmp")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	if _, err := tmp.Write(raw); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpName)
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmpName)
+		return err
+	}
+	if err := os.Rename(tmpName, answerPath); err != nil {
+		_ = os.Remove(tmpName)
+		return err
+	}
+	return nil
 }

@@ -7,6 +7,7 @@
 package httpapi
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -37,9 +38,12 @@ func handlePermissionRequest(deps CapabilityDeps) http.HandlerFunc {
 		}
 		host := deps.Host
 		if deps.HostForToken != nil {
-			if h := deps.HostForToken(r.Header.Get("X-Truss-Token")); h != nil {
-				host = h
+			h := deps.HostForToken(r.Header.Get("X-Truss-Token"))
+			if h == nil {
+				writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌已失效"})
+				return
 			}
+			host = h
 		}
 		requester, ok := host.(approvalRequester)
 		if !ok {
@@ -159,7 +163,12 @@ func handleApprovalDecision(deps CapabilityDeps) http.HandlerFunc {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": fmt.Sprintf("请求不是合法 JSON: %v", err)})
 			return
 		}
-		ap, err := m.Decide(r.PathValue("id"), req.Decision, req.Scope, req.By, req.Reason)
+		// actor 由宿主认证凭据派生，不采用请求体里的 by 自报身份（CR-234）。
+		actor := "agent"
+		if deps.ApprovalToken != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Truss-Approval-Token")), []byte(deps.ApprovalToken)) == 1 {
+			actor = "human"
+		}
+		ap, err := m.Decide(r.PathValue("id"), req.Decision, req.Scope, actor, req.Reason)
 		if err != nil {
 			writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error()})
 			return

@@ -153,6 +153,19 @@ func (s *stack) getRun(id string) (RunRecord, error) {
 	return rec, nil
 }
 
+// findRunRoot 找到记录 run id 的 runs/workflows 目录（支持跨项目/独立 workspace 的 decision answer）。
+func (s *stack) findRunRoot(id string) (string, error) {
+	if !runIDPattern.MatchString(id) {
+		return "", fmt.Errorf("非法 run id %q", id)
+	}
+	for _, root := range s.runRoots() {
+		if _, err := os.Stat(filepath.Join(root, id, "run.json")); err == nil {
+			return root, nil
+		}
+	}
+	return "", fmt.Errorf("未找到 run %q", id)
+}
+
 func (s *stack) approvalsForProjectRoot(root string) *capability.ApprovalManager {
 	s.projectsMu.Lock()
 	defer s.projectsMu.Unlock()
@@ -167,19 +180,49 @@ func (s *stack) approvalsForProjectRoot(root string) *capability.ApprovalManager
 // registerRun 登记一个活动运行；单 run 时 project:/run: 指向它，多 run 并发时 fail closed。
 func (s *stack) registerRun(id, projectRoot, runDir string) {
 	s.runStateMu.Lock()
-	defer s.runStateMu.Unlock()
 	if s.activeRuns == nil {
 		s.activeRuns = map[string]runScope{}
 	}
 	s.activeRuns[id] = runScope{projectRoot: projectRoot, runDir: runDir}
 	s.syncRunRootsLocked()
+	s.runStateMu.Unlock()
+	root := s.rootStack()
+	root.activeIDsMu.Lock()
+	if root.activeRunIDs == nil {
+		root.activeRunIDs = map[string]bool{}
+	}
+	root.activeRunIDs[id] = true
+	root.activeIDsMu.Unlock()
 }
 
 func (s *stack) unregisterRun(id string) {
 	s.runStateMu.Lock()
-	defer s.runStateMu.Unlock()
 	delete(s.activeRuns, id)
 	s.syncRunRootsLocked()
+	s.runStateMu.Unlock()
+	root := s.rootStack()
+	root.activeIDsMu.Lock()
+	delete(root.activeRunIDs, id)
+	root.activeIDsMu.Unlock()
+}
+
+func (s *stack) rootStack() *stack {
+	if s.root != nil {
+		return s.root
+	}
+	return s
+}
+
+// preserveRunIDs 汇总整个宿主的活动 run id（含项目 runtime/fork），供 runs 缓存清理 protect。
+func (s *stack) preserveRunIDs() map[string]bool {
+	root := s.rootStack()
+	root.activeIDsMu.Lock()
+	defer root.activeIDsMu.Unlock()
+	out := map[string]bool{}
+	for id := range root.activeRunIDs {
+		out[id] = true
+	}
+	return out
 }
 
 func (s *stack) syncRunRootsLocked() {

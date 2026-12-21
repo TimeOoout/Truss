@@ -37,6 +37,7 @@ import (
 	"github.com/TimeOoout/truss/internal/logging"
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/internal/scheduler"
 	"github.com/TimeOoout/truss/twc/workspace"
 )
 
@@ -156,6 +157,17 @@ func Run(ctx context.Context, cfg Config) error {
 		return fmt.Errorf("设置管理员令牌权限失败: %w", err)
 	}
 	lg.Info("admin.token", map[string]any{"path": adminTokenPath})
+	approvalToken, err := newToken()
+	if err != nil {
+		return fmt.Errorf("生成人类审批凭据失败: %w", err)
+	}
+	approvalTokenPath := filepath.Join(dataDir, "approval.token")
+	if err := os.WriteFile(approvalTokenPath, []byte(approvalToken), 0o600); err != nil {
+		return fmt.Errorf("写人类审批凭据失败: %w", err)
+	}
+	if err := os.Chmod(approvalTokenPath, 0o600); err != nil {
+		return fmt.Errorf("设置人类审批凭据权限失败: %w", err)
+	}
 
 	hostAddr := ln.Addr().String()
 
@@ -207,6 +219,7 @@ func Run(ctx context.Context, cfg Config) error {
 		CallPluginForToken:     st.callPluginForToken,
 		BusPublishForToken:     st.busPublishForToken,
 		BusSubscribeForToken:   st.busSubscribeForToken,
+		ApprovalToken:          approvalToken,
 	}
 	st.capDeps = capDeps
 
@@ -463,13 +476,20 @@ func (s *loggedStore) stopPlugin(id string) {
 	if s.st == nil {
 		return
 	}
-	sched := s.st.schedNow()
-	if sched == nil {
-		return
+	var schedulers []*scheduler.Scheduler
+	if sched := s.st.schedNow(); sched != nil {
+		schedulers = append(schedulers, sched)
+	}
+	for _, rt := range s.st.runtimeStacks() {
+		if rs := rt.schedNow(); rs != nil {
+			schedulers = append(schedulers, rs)
+		}
 	}
 	for _, rec := range s.reg.List() {
 		if rec.ID == id {
-			_ = sched.StopOne(context.WithoutCancel(context.Background()), manifest.NodeID(rec.Name, rec.Version))
+			for _, sched := range schedulers {
+				_ = sched.StopOne(context.WithoutCancel(context.Background()), manifest.NodeID(rec.Name, rec.Version))
+			}
 		}
 	}
 }

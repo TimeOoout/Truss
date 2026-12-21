@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 )
@@ -37,6 +38,23 @@ func runApproval(args []string) int {
 	}
 }
 
+// reorderValueFlags 允许 flag 出现在位置参数（approval id）之后；本子命令的 flag 都带值。
+func reorderValueFlags(args []string) []string {
+	var flags, pos []string
+	for i := 0; i < len(args); i++ {
+		if strings.HasPrefix(args[i], "-") && args[i] != "-" {
+			flags = append(flags, args[i])
+			if !strings.Contains(args[i], "=") && i+1 < len(args) {
+				flags = append(flags, args[i+1])
+				i++
+			}
+		} else {
+			pos = append(pos, args[i])
+		}
+	}
+	return append(flags, pos...)
+}
+
 func runApprovalList(args []string) int {
 	fs := flag.NewFlagSet("truss approval list", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
@@ -44,7 +62,7 @@ func runApprovalList(args []string) int {
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	status := fs.String("status", "", "过滤状态：pending / approved / denied / expired / consumed")
 	project := fs.String("project", "", "项目目录（省略时从 cwd 向上查找）")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(reorderValueFlags(args)); err != nil {
 		return 2
 	}
 	path := "/v1/approvals"
@@ -74,7 +92,7 @@ func runApprovalShow(args []string) int {
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	project := fs.String("project", "", "项目目录（省略时从 cwd 向上查找）")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(reorderValueFlags(args)); err != nil {
 		return 2
 	}
 	if fs.NArg() != 1 {
@@ -107,7 +125,7 @@ func runApprovalDecision(action string, args []string) int {
 	by := fs.String("by", "human", "审批者：human / agent（必须匹配项目 approvals.approver）")
 	reason := fs.String("reason", "", "审批理由")
 	project := fs.String("project", "", "项目目录（省略时从 cwd 向上查找）")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(reorderValueFlags(args)); err != nil {
 		return 2
 	}
 	if fs.NArg() != 1 {
@@ -124,6 +142,11 @@ func runApprovalDecision(action string, args []string) int {
 	client := &hostHTTP{addr: *addr, dataDir: *dataDir}
 	if root, _, cerr := cliProjectContext(*project); cerr == nil {
 		client.projectDir = root
+	}
+	if *by == "human" {
+		if raw, rerr := os.ReadFile(filepath.Join(*dataDir, "approval.token")); rerr == nil {
+			client.headers = map[string]string{"X-Truss-Approval-Token": strings.TrimSpace(string(raw))}
+		}
 	}
 	code, raw, err := client.request(ctx, http.MethodPost, "/v1/approvals/"+url.PathEscape(fs.Arg(0))+"/decision", body, "application/json")
 	if err != nil {

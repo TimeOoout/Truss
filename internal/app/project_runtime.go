@@ -17,14 +17,20 @@ import (
 func (s *stack) projectRuntime(ctx context.Context, pc *projectContext) (*stack, error) {
 	s.projectsMu.Lock()
 	defer s.projectsMu.Unlock()
-	if pc.Runtime != nil {
+	if pc.Runtime != nil && !pc.RuntimeStale {
 		return pc.Runtime, nil
+	}
+	if old := pc.Runtime; old != nil {
+		if sched := old.schedNow(); sched != nil {
+			_ = sched.Stop(ctx)
+		}
 	}
 	rt, err := s.buildProjectRuntime(ctx, pc)
 	if err != nil {
 		return nil, err
 	}
 	pc.Runtime = rt
+	pc.RuntimeStale = false
 	return rt, nil
 }
 
@@ -47,27 +53,15 @@ func (s *stack) buildProjectRuntime(ctx context.Context, pc *projectContext) (*s
 	return rt, nil
 }
 
-// refreshProjectRuntimes 在全局插件安装/卸载后重建已缓存的项目 runtime，避免旧 tokens/旧清单继续被使用。
-// 持有 projectsMu 防止新 run 拿到将被替换的 runtime；rt.runMu 等待该项目当前 run 结束。
+// refreshProjectRuntimes 在全局插件安装/卸载后标记已缓存项目 runtime 过期；
+// 不等待 active run 的 runMu，也不在锁内 Stop（CR-231/249）：下次该项目的 run 在 project RunMu 下重建。
 func (s *stack) refreshProjectRuntimes(ctx context.Context) error {
 	s.projectsMu.Lock()
 	defer s.projectsMu.Unlock()
 	for _, pc := range s.projects {
-		old := pc.Runtime
-		if old == nil {
-			continue
+		if pc.Runtime != nil {
+			pc.RuntimeStale = true
 		}
-		old.runMu.Lock()
-		if sched := old.schedNow(); sched != nil {
-			_ = sched.Stop(ctx)
-		}
-		rt, err := s.buildProjectRuntime(ctx, pc)
-		if err != nil {
-			old.runMu.Unlock()
-			return err
-		}
-		pc.Runtime = rt
-		old.runMu.Unlock()
 	}
 	return nil
 }
@@ -99,11 +93,24 @@ func (s *stack) stackForPluginToken(token string) *stack {
 	return nil
 }
 
+// runtimeStacks 返回已创建的项目 runtime 快照（供停止/回收/关闭统一生命周期使用）。
+func (s *stack) runtimeStacks() []*stack {
+	s.projectsMu.Lock()
+	defer s.projectsMu.Unlock()
+	var out []*stack
+	for _, pc := range s.projects {
+		if pc.Runtime != nil {
+			out = append(out, pc.Runtime)
+		}
+	}
+	return out
+}
+
 func (s *stack) hostForPluginToken(token string) httpapi.CapabilityHost {
 	if rt := s.stackForPluginToken(token); rt != nil {
 		return hostProxy{rt}
 	}
-	return hostProxy{s}
+	return nil
 }
 
 func (s *stack) callPluginForToken(ctx context.Context, token, caller, target, tool string, depth int, input json.RawMessage) (json.RawMessage, error) {

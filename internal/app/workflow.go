@@ -87,6 +87,9 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 		if err != nil {
 			return nil, fmt.Errorf("加载项目上下文失败: %w", err)
 		}
+		// CR-238：所有路径（含 builtin-only）都按项目串行；跨项目由独立 runtime 并发。
+		projectCtx.RunMu.Lock()
+		defer projectCtx.RunMu.Unlock()
 		// 无插件依赖的 workflow 用 fork runtime 并发。
 		if !workflowUsesPlugins(spec, dag) {
 			return s.runBuiltinOnlyWorkflow(ctx, pjDir, spec, dag, projectCtx)
@@ -158,17 +161,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	rec := RunRecord{RunID: runID, ProjectRoot: filepath.Dir(pjDir), Status: "running", StartedAt: time.Now().UTC()}
 	interactor := &hostInteractor{st: s, rec: &rec, runDir: runDir}
 	_ = s.saveRun(rec)
-	if spec.RunsCacheMaxBytes > 0 && s.runsRoot() != "" {
-		preserve := map[string]bool{}
-		s.runStateMu.Lock()
-		for id := range s.activeRuns {
-			preserve[id] = true
-		}
-		s.runStateMu.Unlock()
-		if _, _, cerr := workspace.CleanRunCache(s.runsRoot(), spec.RunsCacheMaxBytes, preserve); cerr != nil && s.logf != nil {
-			s.logf("runs.cache.cleanup.failed", map[string]any{"error": cerr.Error()})
-		}
-	}
+	s.maintainRunsCache(spec)
 	res, err := workflow.Run(ctx, dag, workflow.Options{
 		ProjectRoot:   filepath.Dir(pjDir),
 		WorkspaceRoot: wsRoot,
@@ -192,6 +185,17 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 		return res, err
 	}
 	return res, nil
+}
+
+// maintainRunsCache 在 run 启动段清理旧缓存；preserve 使用宿主级活动 run 注册表，
+// 覆盖主栈/项目 runtime/builtin fork 的全部活动 run（CR-233）。
+func (s *stack) maintainRunsCache(spec *project.ProjectSpec) {
+	if spec == nil || spec.RunsCacheMaxBytes <= 0 || s.runsRoot() == "" {
+		return
+	}
+	if _, _, cerr := workspace.CleanRunCache(s.runsRoot(), spec.RunsCacheMaxBytes, s.preserveRunIDs()); cerr != nil && s.logf != nil {
+		s.logf("runs.cache.cleanup.failed", map[string]any{"error": cerr.Error()})
+	}
 }
 
 // builtinTasks 是开发流程（dev-workflow）用的宿主内置任务（M25 的最小集合）。

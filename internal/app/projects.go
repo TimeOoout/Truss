@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/TimeOoout/truss/internal/capability"
@@ -31,6 +32,8 @@ type projectContext struct {
 	WorkspaceShared    string
 	Approvals          *capability.ApprovalManager
 	Runtime            *stack // M35：项目级 runtime stack（自己 scheduler/host/tokens/runMu）
+	RunMu              sync.Mutex
+	RuntimeStale       bool
 }
 
 func canonicalProjectDir(pjDir string) string {

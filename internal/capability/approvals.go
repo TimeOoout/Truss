@@ -166,7 +166,7 @@ func (m *ApprovalManager) Decide(id, decision, scope, by, reason string) (Approv
 	decision = strings.ToLower(strings.TrimSpace(decision))
 	by = strings.ToLower(strings.TrimSpace(by))
 	if by == "" {
-		by = m.approver
+		return Approval{}, fmt.Errorf("审批 actor 缺失（必须由宿主认证通道派生）")
 	}
 	if by != "agent" && by != "human" {
 		return Approval{}, fmt.Errorf("by 只能是 agent / human")

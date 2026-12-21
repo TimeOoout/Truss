@@ -62,6 +62,10 @@ type stack struct {
 	// 并发多个 run 时两者 fail closed（空），避免跨 run 串写。
 	runStateMu sync.Mutex
 	activeRuns map[string]runScope
+	// root 指向宿主主 stack（fork/runtime 的 run 在 root 汇总活动 run id，供 runs 缓存 preserve）。
+	root         *stack
+	activeIDsMu  sync.Mutex
+	activeRunIDs map[string]bool
 
 	// idleTimeout 传给 scheduler 的空闲回收阈值（0 关闭）。
 	idleTimeout time.Duration
@@ -458,18 +462,63 @@ func (s *stack) close(ctx context.Context, recordID string) error {
 	}
 	sched := s.schedNow()
 	if sched == nil {
+		sched = nil
+	}
+	nodeID := manifest.NodeID(name, version)
+	var firstErr error
+	closed := false
+	if sched != nil {
+		if err := sched.Close(ctx, nodeID); err != nil {
+			firstErr = err
+		} else {
+			closed = true
+		}
+	}
+	for _, rt := range s.runtimeStacks() {
+		if rt == s {
+			continue
+		}
+		if rs := rt.schedNow(); rs != nil {
+			if err := rs.Close(ctx, nodeID); err != nil {
+				if firstErr == nil {
+					firstErr = err
+				}
+			} else {
+				closed = true
+			}
+		}
+	}
+	if !closed && firstErr != nil {
+		return firstErr
+	}
+	if !closed && sched == nil {
 		return fmt.Errorf("调度器未就绪")
 	}
-	return sched.Close(ctx, manifest.NodeID(name, version))
+	return nil
 }
 
 // reapIdle 回收空闲插件并返回被停止的实例 ID。
 func (s *stack) reapIdle(ctx context.Context) []string {
-	sched := s.schedNow()
-	if sched == nil {
-		return nil
+	var out []string
+	seen := map[string]bool{}
+	schedulers := []*scheduler.Scheduler{}
+	if sched := s.schedNow(); sched != nil {
+		schedulers = append(schedulers, sched)
 	}
-	return sched.ReapIdle(ctx)
+	for _, rt := range s.runtimeStacks() {
+		if rs := rt.schedNow(); rs != nil {
+			schedulers = append(schedulers, rs)
+		}
+	}
+	for _, sched := range schedulers {
+		for _, id := range sched.ReapIdle(ctx) {
+			if !seen[id] {
+				seen[id] = true
+				out = append(out, id)
+			}
+		}
+	}
+	return out
 }
 
 // open 按需打开一个已安装插件（recordID 是安装记录 id），启动其硬依赖闭包。
@@ -498,21 +547,22 @@ func (s *stack) open(ctx context.Context, recordID string) error {
 
 // stopAll 停掉当前所有实例：升级会删旧产物目录，进程占着文件就删不掉。
 func (s *stack) stopAll(ctx context.Context) {
-	s.mu.RLock()
-	sched := s.sched
-	s.mu.RUnlock()
-	if sched != nil {
+	schedulers := []*scheduler.Scheduler{}
+	if sched := s.schedNow(); sched != nil {
+		schedulers = append(schedulers, sched)
+	}
+	for _, rt := range s.runtimeStacks() {
+		if rs := rt.schedNow(); rs != nil {
+			schedulers = append(schedulers, rs)
+		}
+	}
+	for _, sched := range schedulers {
 		_ = sched.Stop(context.WithoutCancel(ctx))
 	}
 }
 
 func (s *stack) stop(ctx context.Context) {
-	s.mu.RLock()
-	sched := s.sched
-	s.mu.RUnlock()
-	if sched != nil {
-		_ = sched.Stop(context.WithoutCancel(ctx))
-	}
+	s.stopAll(ctx)
 }
 
 // hostProxy 让 HTTP 层始终使用"当前"的能力宿主。

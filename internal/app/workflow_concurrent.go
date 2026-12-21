@@ -33,6 +33,11 @@ func workflowUsesPlugins(spec *project.ProjectSpec, dag *project.WorkflowDAG) bo
 
 func (s *stack) forkForProject(ctx *projectContext) *stack {
 	rt := newStack(s.reg, s.hostAddr, s.logf)
+	if s.root != nil {
+		rt.root = s.root
+	} else {
+		rt.root = s
+	}
 	rt.dataDir = s.dataDir
 	rt.ws = ctx.WS
 	rt.proj = ctx.Spec
@@ -69,6 +74,7 @@ func (s *stack) runBuiltinOnlyWorkflow(ctx context.Context, pjDir string, spec *
 	rec := RunRecord{RunID: runID, ProjectRoot: pc.Root, Status: "running", StartedAt: time.Now().UTC()}
 	interactor := &hostInteractor{st: rt, rec: &rec, runDir: runDir}
 	_ = rt.saveRun(rec)
+	rt.maintainRunsCache(spec)
 	res, err := workflow.Run(ctx, dag, workflow.Options{
 		ProjectRoot:   pc.Root,
 		WorkspaceRoot: wsRoot,

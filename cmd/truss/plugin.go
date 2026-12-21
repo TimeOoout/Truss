@@ -29,6 +29,8 @@ type hostHTTP struct {
 	dataDir string
 	// projectDir 非空时优先使用项目 token，并带 X-Truss-Project 选择项目上下文（M34）。
 	projectDir string
+	// headers 是请求级附加头（例如 X-Truss-Approval-Token）。
+	headers map[string]string
 }
 
 func (c *hostHTTP) token() (string, error) {
@@ -78,6 +80,9 @@ func (c *hostHTTP) request(ctx context.Context, method, path string, body []byte
 		}
 		if contentType != "" {
 			req.Header.Set("Content-Type", contentType)
+		}
+		for k, v := range c.headers {
+			req.Header.Set(k, v)
 		}
 		resp, err := client.Do(req)
 		if err != nil {

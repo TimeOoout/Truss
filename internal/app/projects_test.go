@@ -155,8 +155,15 @@ func TestPluginWorkflowsAcrossProjectsCanOverlap(t *testing.T) {
 	if err := st.reload(context.Background()); err != nil {
 		t.Fatalf("reload: %v", err)
 	}
-	if fresh := mustProjectCtx(t, st, projects[0]).Runtime; fresh == nil || fresh == old {
-		t.Fatal("插件安装/卸载 reload 后项目 runtime 应重建")
+	pc := mustProjectCtx(t, st, projects[0])
+	if !pc.RuntimeStale {
+		t.Fatal("插件安装/卸载 reload 后项目 runtime 应标记过期")
+	}
+	if _, err := st.runProjectWorkflow(context.Background(), projects[0], "default"); err != nil {
+		t.Fatalf("stale runtime 重新构建后的 run: %v", err)
+	}
+	if pc.Runtime == nil || pc.Runtime == old || pc.RuntimeStale {
+		t.Fatal("下一次 run 应重建项目 runtime")
 	}
 }
 

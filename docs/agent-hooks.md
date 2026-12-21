@@ -48,6 +48,14 @@ echo '{"event":"session-start","dir":"."}' | truss hook
 }
 ```
 
+也可以让 CLI 生成/合并这份项目设置（保留已有设置和其他 hook，重复执行幂等；默认写当前可执行文件与数据目录）：
+
+```bash
+truss hook install --host claude-code -dir . [-exe /abs/path/truss] [-data /abs/path/.truss]
+```
+
+安装会写入 `SessionStart`、`UserPromptSubmit`、`PreToolUse`、`PostToolUse`、`Stop`、`SubagentStop` 六类事件；只有在宿主实际加载 `.claude/settings.json` 后 hook 才会自动触发（普通 CLI/DSH 会话仍按 `AGENTS.md` 手动走 round）。
+
 Claude Code 会把 hook 的 stdin JSON 原样传给命令；Truss 读取其中的 `cwd`、`hook_event_name`、`tool_name`。`--event` 显式事件仍可用于自定义包装脚本。
 
 ## workflow decision 节点

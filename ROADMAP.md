@@ -4,11 +4,11 @@
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
-- 当前版本：**v2.5.7-alpha**
+- 当前版本：**v2.5.8-alpha**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**alpha**（0084 方案A 切片1–3 通过独立验收（ca3b31b）：Goal 状态/预算/自动round/Stop gate/验收节点校验，引用式 workflow，inline 明确拒绝；下一步模板与使用流程优化（不扩 inline/嵌套/并发 goal））
+- 发布阶段：**alpha**（v2.5.8-alpha 模板与使用流程优化周期：新增 devnote-check/devnote-index/cr-format builtins、devnote/cr 内置 workflow 格式门禁、hook install；0084 切片1–3 已通过独立验收）
 - 最后核对：2026-12-22
-- 验收基线：`go test ./...` 474 个 pass（392 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,324,288 B（约 12.71 MiB）/ v2.5.7-alpha（第十五轮 CR-333 修复）
+- 验收基线：`go test ./...` 478 个 pass（396 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,413,376 B（约 12.79 MiB）/ v2.5.8-alpha（模板与使用流程优化：devnote/cr 格式门禁 + hook install）
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---

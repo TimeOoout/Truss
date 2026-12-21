@@ -13,13 +13,13 @@
     "note": "Legacy rounds are migrated read-only. New closed rounds may not leave P0–P2 (or promised-contract findings) unfixed; P3 may close only when an ownerRound is recorded."
   },
   "project": {
-    "version": "v2.5.7-alpha",
+    "version": "v2.5.8-alpha",
     "versionName": "Where_the_expedition_starts",
     "stage": "alpha",
-    "stageNote": "0084 方案A 切片1–3 通过独立验收（ca3b31b）：Goal 状态/预算/自动round/Stop gate/验收节点校验，引用式 workflow，inline 明确拒绝；下一步模板与使用流程优化（不扩 inline/嵌套/并发 goal）",
+    "stageNote": "v2.5.8-alpha 模板与使用流程优化周期：新增 devnote-check/devnote-index/cr-format builtins、devnote/cr 内置 workflow 格式门禁、hook install；0084 切片1–3 已通过独立验收",
     "checked": "2026-12-22",
-    "acceptanceBaseline": "`go test ./...` 474 个 pass（392 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,324,288 B（约 12.71 MiB）/ v2.5.7-alpha（第十五轮 CR-333 修复）",
-    "readmeStatus": "当前为 **v2.5.7-alpha**：第十四轮 CR 验收通过；0084 方案A 切片1–3（Hook 目标循环，引用式 workflow）已通过独立验收，阻塞项清零；下一步做模板与使用流程优化；B 留 v3。"
+    "acceptanceBaseline": "`go test ./...` 478 个 pass（396 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,413,376 B（约 12.79 MiB）/ v2.5.8-alpha（模板与使用流程优化：devnote/cr 格式门禁 + hook install）",
+    "readmeStatus": "当前为 **v2.5.8-alpha**：0084 方案A 切片1–3 已通过独立验收；新增 devnote/cr 内置 workflow 格式门禁与 `truss hook install`；下一步模板与使用流程优化。"
   },
   "rounds": [
     {

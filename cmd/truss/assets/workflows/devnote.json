@@ -6,6 +6,8 @@
       "actor": "agent",
       "prompt": "记录本决策到 .devnote/（备选、取舍、后果），更新 ROADMAP.md 的决策索引与变更记录；完成后确认。"
     }},
-    {"id": "recheck", "after": ["write-devnote"], "builtin": "project-check"}
+    {"id": "devnote-check", "after": ["write-devnote"], "builtin": "devnote-check"},
+    {"id": "devnote-index", "after": ["devnote-check"], "builtin": "devnote-index"},
+    {"id": "recheck", "after": ["devnote-index"], "builtin": "project-check"}
   ]
 }

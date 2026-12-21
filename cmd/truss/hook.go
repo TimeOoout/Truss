@@ -7,6 +7,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"flag"
@@ -401,6 +402,9 @@ func ensureHookHost(event hookEvent) error {
 }
 
 func runHook(args []string) int {
+	if len(args) > 0 && args[0] == "install" {
+		return runHookInstall(args[1:])
+	}
 	fs := flag.NewFlagSet("truss hook", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	eventName := fs.String("event", "", "事件：session-start / pre-tool / post-tool / stop")
@@ -414,6 +418,7 @@ func runHook(args []string) int {
 	if *eventName == "" {
 		raw, _ := io.ReadAll(io.LimitReader(os.Stdin, 1<<20))
 		if len(strings.TrimSpace(string(raw))) > 0 {
+			raw = bytes.TrimPrefix(raw, []byte{0xEF, 0xBB, 0xBF})
 			if err := json.Unmarshal(raw, &ev); err != nil {
 				fmt.Fprintln(os.Stderr, "truss hook: stdin 不是合法 JSON:", err)
 				return 2

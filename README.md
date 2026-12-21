@@ -4,12 +4,12 @@
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-online-blue?style=flat)](https://timeooout.github.io/Truss/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat)](LICENSE)
 <!-- BEGIN CR-LEDGER:README-VERSION -->
-[![Version](https://img.shields.io/badge/version-v2.5.7--alpha-orange?style=flat)](ROADMAP.md)
+[![Version](https://img.shields.io/badge/version-v2.5.8--alpha-orange?style=flat)](ROADMAP.md)
 <!-- END CR-LEDGER:README-VERSION -->
 [![Go](https://img.shields.io/badge/go-1.27%2B-00ADD8?style=flat)](go.mod)
 
 <!-- BEGIN CR-LEDGER:README-HEADER -->
-> 对应版本：v2.5.7-alpha（最后核对 2026-12-22）
+> 对应版本：v2.5.8-alpha（最后核对 2026-12-22）
 >
 > 进度、里程碑、验收基线的唯一事实来源是 [ROADMAP.md](ROADMAP.md)；本 README 只做入口。
 <!-- END CR-LEDGER:README-HEADER -->
@@ -260,11 +260,11 @@ Signed-off-by: Your Real Name <you@example.com>
 ## 版本与路线图
 
 <!-- BEGIN CR-LEDGER:README-CURRENT -->
-当前 **v2.5.7-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
+当前 **v2.5.8-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
 验收通过后的新周期按 MINOR+1 开始；详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.5.7-alpha**：第十四轮 CR 验收通过；0084 方案A 切片1–3（Hook 目标循环，引用式 workflow）已通过独立验收，阻塞项清零；下一步做模板与使用流程优化；B 留 v3。
+当前为 **v2.5.8-alpha**：0084 方案A 切片1–3 已通过独立验收；新增 devnote/cr 内置 workflow 格式门禁与 `truss hook install`；下一步模板与使用流程优化。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 许可与社区

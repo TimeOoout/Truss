@@ -32,18 +32,19 @@ A / B / C，每个一句优劣。
 
 | 日期 | 编号 | 标题 | 状态 | 对应里程碑 |
 |---|---|---|---|---|
-| 2026-12-21 | [0084](0084-agent-goal-loop-and-outbound.md) | 按 Workflow 反复驱动 Agent：Hook 目标循环（A，当前）与 Truss Outbound 编排（B，v3）：goal/stage 状态、确定性验收、Stop gate、预算止损 | 已定（A 当前，B 留 v3） | v2 模板与使用流程优化 |
-| 2026-12-21 | [0083](0083-same-project-concurrency-draft.md) | 同项目并发 run/round（v2+ 草案：worktree 隔离优先） | 草案 / 不实施 | v2+ |
-| 2026-12-21 | [0082](0082-host-projects-runtime-stack.md) | Host / ProjectContext / RuntimeStack 目标架构与所有权重整 | 大部分实施（round 权威状态等余项待续） | M33–M35 重整 |
-| 2026-12-21 | [0081](0081-multi-project-host.md) | 多项目共享宿主与并发 run：全局 data/插件、项目 token/上下文/隔离、M34 串行→M35 并发 | 已落地 | M34/M35 |
-| 2026-12-21 | [0080](0080-repl-and-daemon.md) | 交互 REPL 与后台宿主：truss serve -daemon / truss stop、PID/日志、复用 CLI | 已落地 | M33 |
-| 2026-12-20 | [0079](0079-runtime-permission-approval.md) | 插件运行时权限申请与 agent/human 审批通道：PendingApproval、manifest 上限、once/run scope、HTTP/MCP/CLI/GUI | 已落地 | M32 |
-| 2026-12-20 | [0078](0078-single-exe-bootstrap.md) | 单 exe 起步：语言无关 `truss new workspace/project` + ROADMAP SSOT + 可选内建 workflow + template export/import（含插件源码）+ help/list + agent 契约目录 | 已落地 | M31 |
-| 2026-12-20 | [0077](0077-m14-closeout-hooks-decisions.md) | 收口到对外 release：M14 增加 agent hook 与 workflow decision 字段；M12/M13/M15 推迟到 v2+ | 已定（部分落地） | M14 / M21 |
-| 2026-12-20 | [0076](0076-cr-ledger.md) | CR 台账单一事实源与冷热分层：JSON ledger + render/check/show + P3 backlog | 已落地 | M25 |
+| 2026-12-22 | [0085](0085-builtin-workflows-and-hook-install.md) | 内置 devnote/cr 门禁与 Hook 安装 | 已定 | v2.5.8-alpha 模板与使用流程优化 |
+| 2026-12-21 | [0084](0084-agent-goal-loop-and-outbound.md) | 按 Workflow 反复驱动 Agent：Hook 目标循环（A，当前）与 Truss Outbound 编排（B，v3） | 已定（A 当前，B 留 v3） | v2 模板与使用流程优化；v3 有界编排前置设计 |
+| 2026-12-21 | [0083](0083-same-project-concurrency-draft.md) | 同项目并发 run/round（v2+ 草案） | 草案 / 可行性评估 | v2+ |
+| 2026-12-21 | [0082](0082-host-projects-runtime-stack.md) | Host / ProjectContext / RuntimeStack 目标架构与所有权重整（设计稿） | 已拍板 | M33–M35 重整；CR-298～305/309/311（宿主生命周期、项目上下文、runtime、token、审批、入口一致性） |
+| 2026-12-21 | [0081](0081-multi-project-host.md) | 多项目共享宿主（全局插件服务）与并发 run | 已落地 | M34（多项目共享宿主）、M35（多项目并发 run） |
+| 2026-12-21 | [0080](0080-repl-and-daemon.md) | 交互 REPL 与后台宿主（`truss serve -daemon` / `truss stop`） | 已落地 | M33（release 收口） |
+| 2026-12-20 | [0079](0079-runtime-permission-approval.md) | 插件运行时权限申请与 agent/human 审批通道 | 已落地 | M32（release 收口 / 权限审批） |
+| 2026-12-20 | [0078](0078-single-exe-bootstrap.md) | 单 exe 项目起步（release 收口）：语言无关 starter、ROADMAP SSOT、可选 workflow 与模板导入导出 | 已落地 | M31（v2 release 收口） |
+| 2026-12-20 | [0077](0077-m14-closeout-hooks-decisions.md) | 收口到对外 release：M14 范围、agent hook 与 workflow decision | 已定（部分落地） | M14 / M21 |
+| 2026-12-20 | [0076](0076-cr-ledger.md) | CR 台账单一事实源与冷热分层 | 已落地 | M25 |
 | 2026-12-20 | [0075](0075-runs-cache.md) | runs 缓存上限 runsCacheMaxBytes 与旧 runs 归档 | 已定 | M21 |
-| 2026-12-20 | [0074](0074-breaking-m4-layout.md) | v2.4.0-alpha 破坏性布局：移除 workflow.dag.json、runs 分 rounds/workflows | 已定 | M21 / M30 |
-| 2026-12-20 | [0073](0073-multi-workflow.md) | 一个 project 多条 workflow（workflow.dag.json 默认 + workflows/<id>.json） | 已定 | M21 |
+| 2026-12-20 | [0074](0074-breaking-m4-layout.md) | v2.4.0-alpha 破坏性布局：移除 workflow.dag.json、runs 命名空间 | 已定 | M21 / M30 |
+| 2026-12-20 | [0073](0073-multi-workflow.md) | 一个 project 多条 workflow | 已定 | M21 |
 | 2026-12-19 | [0072](0072-wasi-handle-fs-quota.md) | WASI 句柄式只读 FS 与资源配额 | 已落地 | M10 |
 | 2026-12-19 | [0071](0071-round-protocol-slice.md) | M30 第一片：project 级 stateVersion + round start/finish | 见正文 | — |
 | 2026-12-19 | [0070](0070-cr-127-130-131.md) | CR-127/130/131 收尾（全部剩余项闭合） | 见正文 | — |
@@ -103,18 +104,18 @@ A / B / C，每个一句优劣。
 | 2026-12-15 | [0016](0016-plugin-call.md) | `plugin.call`：协作的两种写法 | 已定 | — |
 | 2026-12-15 | [0015](0015-collaboration-runtime.md) | 多插件协作运行时与工作区 | 已定 | — |
 | 2026-12-13 | [0014](0014-reachability.md) | 防御的可达性原则 | 已定 | — |
-| 2026-12-12 | [0013](0013-M8接线方案.md) | M8 接线方案：调度器与能力网关接进 app | 已定 | M8 |
+| 2026-12-12 | [0013](0013-M8接线方案.md) | M8 接线方案：把调度器与能力网关接进 app | 已定 | M8 |
 | 2026-12-12 | [0012](0012-术语拆分.md) | 术语拆分：作者身份与运行形态 | 已定 | M8 |
 | 2026-12-12 | [0011](0011-工具链策略.md) | 工具链策略：内置哈希、失败关闭 | 已定 | M7 |
-| 2026-12-12 | [0010](0010-SDK形态与构建目标.md) | SDK 形态与构建目标 | 已定 | M7 / M10 |
-| 2026-12-12 | [0009](0009-External文件访问边界.md) | External 文件访问：隔离优先于监控 | 已定 | M6 / M15 |
+| 2026-12-12 | [0010](0010-SDK形态与构建目标.md) | SDK 形态与构建目标 | 已定 | M7 / M10 / M11 |
+| 2026-12-12 | [0009](0009-External文件访问边界.md) | External 插件的文件访问：隔离优先于监控 | 已定 | M6（隔离）/ M15（审计）/ M10（WASM 能力） |
 | 2026-12-12 | [0008](0008-文档治理.md) | 文档治理：ROADMAP 是唯一进度源 | 已定 | 跨里程碑 |
 | 2026-12-12 | [0007](0007-调度器设计.md) | 调度器：分层并发与失败回滚 | 已定 | M3 |
 | 2026-12-11 | [0006](0006-External运行时加固.md) | External 运行时的加固边界 | 已定 | M2 |
 | 2026-12-11 | [0005](0005-observed来源与可信度.md) | observed 的来源与可信度 | 已定 | M0 / M4 |
 | 2026-12-11 | [0004](0004-依赖强度与降级策略.md) | 依赖强度与降级策略：Kind 是权威 | 已定 | M0 |
 | 2026-12-10 | [0003](0003-弃用Gin改用标准库.md) | 弃用 Gin，改用标准库 net/http | 已定 | M1 |
-| 2026-12-10 | [0002](0002-共享缓存.md) | 共享缓存（内容寻址、默认开启） | 已定 | M12 |
+| 2026-12-10 | [0002](0002-共享缓存.md) | 共享缓存 | 已定 | M12 |
 | 2026-12-10 | [0001](0001-插件形态与生产链路.md) | 插件形态、UI 承载与编译链路 | 已定 | M7 / M11 / M14 |
 
 ## 什么时候不写这里

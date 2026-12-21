@@ -257,9 +257,12 @@ func builtinTasks() map[string]workflow.Builtin {
 		"fix": func(ctx context.Context, env workflow.Env) (json.RawMessage, error) {
 			return runGoFmtFix(ctx, env.ProjectRoot)
 		},
-		"consolidate": runConsolidate,
-		"cr":          runCRRecord,
-		"cr-fix":      runCRFixRecord,
+		"consolidate":   runConsolidate,
+		"cr":            runCRRecord,
+		"cr-fix":        runCRFixRecord,
+		"devnote-check": runDevnoteCheck,
+		"devnote-index": runDevnoteIndex,
+		"cr-format":     runCRFormatCheck,
 	}
 }
 

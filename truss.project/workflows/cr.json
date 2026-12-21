@@ -27,6 +27,13 @@
       "id": "doc-sync",
       "builtin": "doc-sync",
       "after": [
+        "cr-format"
+      ]
+    },
+    {
+      "id": "cr-format",
+      "builtin": "cr-format",
+      "after": [
         "cr-check"
       ]
     }

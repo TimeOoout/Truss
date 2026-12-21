@@ -33,6 +33,8 @@
 .env
 *.local.yml
 /runs/
+# 本机安装的 Claude Code hook 配置（含绝对 exe/data 路径；用 truss hook install 生成）
+/.claude/settings.json
 
 # Python 缓存
 __pycache__/

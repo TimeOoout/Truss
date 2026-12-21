@@ -32,7 +32,7 @@ A / B / C，每个一句优劣。
 
 | 日期 | 编号 | 标题 | 状态 | 对应里程碑 |
 |---|---|---|---|---|
-| 2026-12-21 | [0081](0081-multi-project-host.md) | 多项目共享宿主与并发 run：全局 data/插件、项目 token/上下文/隔离、M34 串行→M35 并发 | 已落地 | M34/M35 |
+| 2026-12-21 | [0081](0081-multi-project-host.md) | 多项目共享宿主与并发 run：全局 data/插件、项目 token/上下文/隔离、M34 串行→M35 并发 | 进行中 | M34/M35 |
 | 2026-12-21 | [0080](0080-repl-and-daemon.md) | 交互 REPL 与后台宿主：truss serve -daemon / truss stop、PID/日志、复用 CLI | 已落地 | M33 |
 | 2026-12-20 | [0079](0079-runtime-permission-approval.md) | 插件运行时权限申请与 agent/human 审批通道：PendingApproval、manifest 上限、once/run scope、HTTP/MCP/CLI/GUI | 已落地 | M32 |
 | 2026-12-20 | [0078](0078-single-exe-bootstrap.md) | 单 exe 起步：语言无关 `truss new workspace/project` + ROADMAP SSOT + 可选内建 workflow + template export/import（含插件源码）+ help/list + agent 契约目录 | 已落地 | M31 |

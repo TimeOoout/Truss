@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/TimeOoout/truss/internal/registry"
@@ -58,8 +59,46 @@ func TestMultiProjectContextsSequentialAndTokens(t *testing.T) {
 			}
 		}
 	}
-	if st.approvals != mustProjectCtx(t, st, a).Approvals {
-		t.Fatal("run a 后活动 approval manager 应属于 a")
+}
+
+func TestBuiltinOnlyMultiProjectConcurrentRuns(t *testing.T) {
+	root := t.TempDir()
+	reg, err := registry.Open(filepath.Join(root, ".truss"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := newStack(reg, "127.0.0.1:9999", nil)
+	st.dataDir = filepath.Join(root, ".truss")
+	st.workspaceShared = filepath.Join(root, "shared")
+	var projects []string
+	for _, name := range []string{"a", "b"} {
+		proj := filepath.Join(root, name)
+		writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+			`{"schemaVersion":"twc/v1","name":"`+name+`","description":"d","acceptance":["ok"]}`)
+		writeTestFile(t, filepath.Join(proj, "truss.project", "workflows", "default.json"),
+			`{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`)
+		projects = append(projects, proj)
+	}
+	var wg sync.WaitGroup
+	errs := make(chan error, len(projects))
+	for _, p := range projects {
+		p := p
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := st.runProjectWorkflow(context.Background(), p, "default")
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("concurrent builtin run: %v", err)
+		}
+	}
+	if got := len(st.listRuns()); got != 2 {
+		t.Fatalf("应记录两个并发 run，实际 %d", got)
 	}
 }
 

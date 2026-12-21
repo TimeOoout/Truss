@@ -52,9 +52,6 @@ func (s *stack) runProject(ctx context.Context, dir string) (any, error) {
 
 // runProjectWorkflow 执行项目工作流；workflowID 为空时按默认/唯一 workflow 选择。
 func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) (any, error) {
-	// M34 串行阶段：一个宿主同一时刻最多执行一个 workflow run；M35 将改为每 run 独立上下文。
-	s.runMu.Lock()
-	defer s.runMu.Unlock()
 	start := dir
 	if start == "" {
 		cwd, err := os.Getwd()
@@ -89,6 +86,12 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	if err != nil {
 		return nil, fmt.Errorf("加载项目上下文失败: %w", err)
 	}
+	// M35 第一切片：无插件依赖的 workflow 用 fork runtime 并发；插件 workflow 仍由 runMu 串行。
+	if !workflowUsesPlugins(spec, dag) {
+		return s.runBuiltinOnlyWorkflow(ctx, pjDir, spec, dag, projectCtx)
+	}
+	s.runMu.Lock()
+	defer s.runMu.Unlock()
 	s.ws = projectCtx.WS
 	s.proj = spec
 	s.projectRoot = projectCtx.Root

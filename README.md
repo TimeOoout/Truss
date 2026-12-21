@@ -264,7 +264,7 @@ Signed-off-by: Your Real Name <you@example.com>
 验收通过后的新周期按 MINOR+1 开始；详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.5.5-alpha**：M31/M32/M33 已完成；M34 多项目共享宿主（串行）已完成；M35 多项目并发 run 未开始；M12/M13/M15 推迟到 v2+。
+当前为 **v2.5.5-alpha**：M31/M32/M33 已完成；M34 多项目共享宿主（串行）已完成；M35 多项目并发 run 进行中（builtin-only 第一切片已落地）；M12/M13/M15 推迟到 v2+。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 许可与社区

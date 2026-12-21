@@ -9,7 +9,7 @@
 [![Go](https://img.shields.io/badge/go-1.27%2B-00ADD8?style=flat)](go.mod)
 
 <!-- BEGIN CR-LEDGER:README-HEADER -->
-> 对应版本：v2.5.7-alpha（最后核对 2026-12-21）
+> 对应版本：v2.5.7-alpha（最后核对 2026-12-22）
 >
 > 进度、里程碑、验收基线的唯一事实来源是 [ROADMAP.md](ROADMAP.md)；本 README 只做入口。
 <!-- END CR-LEDGER:README-HEADER -->
@@ -264,7 +264,7 @@ Signed-off-by: Your Real Name <you@example.com>
 验收通过后的新周期按 MINOR+1 开始；详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.5.7-alpha**：第十四轮 CR 验收通过，CR-298～CR-322 闭合（CR-322 P3 backlog）；0082 核心架构落地；后续做模板与使用流程优化。
+当前为 **v2.5.7-alpha**：第十四轮 CR 验收通过，CR-298～CR-322 闭合（CR-322 P3 backlog）；0084 方案A（Hook 目标循环）实施中，待独立验收；B 留 v3。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 许可与社区

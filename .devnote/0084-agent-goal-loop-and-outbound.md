@@ -1,7 +1,7 @@
 # 0084 · 按 Workflow 反复驱动 Agent：Hook 目标循环（A，当前）与 Truss Outbound 编排（B，v3）
 
 - 日期：2026-12-21
-- 状态：已定、实施中。**当前只做方案 A（Hook 目标循环）；方案 B（Truss 主动编排 Agent）留到 v3**。2026-12-21 已实现切片 1 的 Goal 状态模型与 Host API 初版（start/status/context/next/check/abort/finish）。
+- 状态：已定、实施中（切片 1/2/3 初版完成，待独立验收；B 留 v3）。**当前只做方案 A（Hook 目标循环）**。2026-12-22：Goal 状态协议 CLI/Host/MCP、自动/独立阶段 round、模板、真实 Stop→goal check→推进/失败止损、sha 快照拒绝、真实 e2e 均已落地；已知缺口：纯 inline stage 自动 round、显式 stage 子 workflow 深度校验、更多 MCP/CLI 契约测试。
 - 关联：0019（多会话检查点，Truss 不做 Agent 编排者）、0077（M14 hooks/decision 收口）、0081（多项目并发）、0082（Host/ProjectContext/RuntimeStack 所有权）、0083（同项目并发，当前不做）
 - 对应范围：v2 模板与使用流程优化；v3 有界编排前置设计
 

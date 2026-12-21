@@ -2,7 +2,7 @@
 
 # CR 当前状态（热层）
 
-**v2.5.7-alpha** · alpha · 最后核对 2026-12-21
+**v2.5.7-alpha** · alpha · 最后核对 2026-12-22
 
 - 最新评审轮：**2026-12-21-02** — **验收通过（第二轮复验，最终）**：CR-321 已修；CR-322 P3 backlog（ownerRound=template-and-usage-optimization）；CR-314～320 及 0082 核心切片通过，闭合。见 [03-acceptance-1.md](2026-12-21-02/03-acceptance-1.md)
 - 新政策未闭合阻塞项（P0–P2 / 契约违背）：**0**

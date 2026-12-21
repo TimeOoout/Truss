@@ -28,4 +28,4 @@
 | CR-195 | P3 | 文档/仓库卫生（README 徽章旧版本、过期 review-status/release-notes 等） | 2026-12-19-02 | — | partial |
 | CR-196 | P3 | CI 缺 -race/staticcheck/gosec/覆盖率门槛 | 2026-12-19-02 | — | partial |
 | CR-209 | P3 | CI -race 只覆盖 4 个包（runtime/httpapi/twc 未加）；staticcheck/gosec/覆盖率未加 | 2026-12-19-03 | — | partial |
-| CR-322 | P3 | 异步 3 秒超时后 goroutine 继续运行，重试可能产生额外 run | 2026-12-21-02 | — | deferred |
+| CR-322 | P3 | 异步 3 秒超时后 goroutine 继续运行，重试可能产生额外 run | 2026-12-21-02 | template-and-usage-optimization | deferred |

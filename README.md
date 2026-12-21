@@ -264,7 +264,7 @@ Signed-off-by: Your Real Name <you@example.com>
 验收通过后的新周期按 MINOR+1 开始；详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.5.7-alpha**：第十四轮 CR（TRAE）评审完成，按 0082 五切片进行架构重整与修复；M32 GUI 后移 v2+。
+当前为 **v2.5.7-alpha**：第十四轮 CR 验收通过，CR-298～CR-322 闭合（CR-322 P3 backlog）；0082 核心架构落地；后续做模板与使用流程优化。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 许可与社区

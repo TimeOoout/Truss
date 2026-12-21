@@ -68,7 +68,7 @@
 | 2026-12-20 | 第十一轮 / v2.4.0 第一轮：多 workflow / runs 命名空间 / `truss-plugins/` 改名 / page 流与 site-workflow / M11 Python 收尾（`v2.4.0-beta.1`） | `154599e`（评审开始时工作区干净） | [2026-12-20/README.md](2026-12-20/README.md) | **验收通过**：CR-210～219 复验通过，见 [01-acceptance-1.md](2026-12-20-02/01-acceptance-1.md) |
 | 2026-12-20-02 | 第十二轮：v2.4.0 第二轮独立复验与增量评审（CR-220～229） | `52dc3e0` | [2026-12-20-02/README.md](2026-12-20-02/README.md) | **验收通过（CR-220～229 闭合，v2.4.0-beta）**，见 [01-acceptance-1.md](2026-12-20-02/01-acceptance-1.md) |
 | 2026-12-21-01 | 第十三轮：v2.5.6-beta.1 M31–M35 功能面与多项目/并发 runtime 独立评审 | `0a626c7`（评审开始时工作区干净） | [2026-12-21-01/README.md](2026-12-21-01/README.md) | **验收通过（第五次 / 最终）**：CR-230～CR-297 共 68 条本轮 finding 全部处理并验收，CR 闭合；见 [05-acceptance-5.md](2026-12-21-01/05-acceptance-5.md) |
-| 2026-12-21-02 | 第十四轮：v2.5.6-beta 独立复验 + 增量评审（TRAE） | `5696eb8`（v2.5.6-beta） | [2026-12-21-02/README.md](2026-12-21-02/README.md) | **独立复验第二轮**：仅剩 CR-321 阻塞；已修复 CR-321（待复验），CR-322 P3 入 backlog |
+| 2026-12-21-02 | 第十四轮：v2.5.6-beta 独立复验 + 增量评审（TRAE） | `5696eb8`（v2.5.6-beta） | [2026-12-21-02/README.md](2026-12-21-02/README.md) | **验收通过（第二轮复验，最终）**：CR-321 已修；CR-322 P3 backlog（ownerRound=template-and-usage-optimization）；CR-314～320 及 0082 核心切片通过，闭合。见 [03-acceptance-1.md](2026-12-21-02/03-acceptance-1.md) |
 <!-- END CR-LEDGER:CODEREVIEW-INDEX -->
 
 最近一次评审（2026-12-20，第十一轮）的快速入口：

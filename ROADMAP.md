@@ -6,7 +6,7 @@
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
 - 当前版本：**v2.5.7-alpha**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**alpha**（第十四轮 CR 评审完成（v2.5.6-beta）：P2 8 / P3 8；按 0082 五切片重整 Host/ProjectContext/RuntimeStack 架构）
+- 发布阶段：**alpha**（第十四轮 CR 验收通过（v2.5.7-alpha）：CR-298～CR-322 闭合（CR-322 P3 backlog）；0082 五切片核心落地；模板与使用流程优化接续）
 - 最后核对：2026-12-21
 - 验收基线：`go test ./...` 458 个 pass（376 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,236,224 B（约 12.62 MiB）/ v2.5.7-alpha 第十四轮
 <!-- END CR-LEDGER:ROADMAP-TOP -->

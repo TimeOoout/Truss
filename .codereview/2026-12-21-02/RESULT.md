@@ -270,3 +270,10 @@
 - CR-322 记 deferred（P3 backlog，ownerRound 后续）。
 - 验证：go test ./... 458 pass（376 顶层 + 82 子测试，3 环境 skip）；go vet 通过；gofmt 无输出；构建 13,236,224 B（v2.5.7-alpha）。
 - 独立验收仍待复验，不宣称通过。
+
+## 最终独立验收通过（03-acceptance-1.md）
+
+- 提交 36be551 验收通过；CR-321 修复与 20 次快速 async 回归、真实案例 `/tmp/truss-case3`（quickstart 无 workspace、active round 无凭据 409、带凭据 async 200+succeeded、Claude Stop block、round finish）均通过。
+- 本轮 2026-12-21-02 闭合：CR-314～321 fixed，CR-322 P3 deferred（ownerRound=template-and-usage-optimization）；ledger policy blockers=0。
+- 版本保持 v2.5.7-alpha；后续进入模板与使用流程优化。
+- 本会话在此记录验收通过（独立验收报告为准），不再是“待复验”。

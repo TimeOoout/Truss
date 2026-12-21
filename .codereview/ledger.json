@@ -16,10 +16,10 @@
     "version": "v2.5.7-alpha",
     "versionName": "Where_the_expedition_starts",
     "stage": "alpha",
-    "stageNote": "第十四轮 CR 评审完成（v2.5.6-beta）：P2 8 / P3 8；按 0082 五切片重整 Host/ProjectContext/RuntimeStack 架构",
+    "stageNote": "第十四轮 CR 验收通过（v2.5.7-alpha）：CR-298～CR-322 闭合（CR-322 P3 backlog）；0082 五切片核心落地；模板与使用流程优化接续",
     "checked": "2026-12-21",
     "acceptanceBaseline": "`go test ./...` 458 个 pass（376 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,236,224 B（约 12.62 MiB）/ v2.5.7-alpha 第十四轮",
-    "readmeStatus": "当前为 **v2.5.7-alpha**：第十四轮 CR（TRAE）评审完成，按 0082 五切片进行架构重整与修复；M32 GUI 后移 v2+。"
+    "readmeStatus": "当前为 **v2.5.7-alpha**：第十四轮 CR 验收通过，CR-298～CR-322 闭合（CR-322 P3 backlog）；0082 核心架构落地；后续做模板与使用流程优化。"
   },
   "rounds": [
     {
@@ -158,9 +158,9 @@
       "topic": "第十四轮：v2.5.6-beta 独立复验 + 增量评审（TRAE）",
       "baseline": "`5696eb8`（v2.5.6-beta）",
       "entry": "2026-12-21-02/README.md",
-      "status": "**独立复验第二轮**：仅剩 CR-321 阻塞；已修复 CR-321（待复验），CR-322 P3 入 backlog",
+      "status": "**验收通过（第二轮复验，最终）**：CR-321 已修；CR-322 P3 backlog（ownerRound=template-and-usage-optimization）；CR-314～320 及 0082 核心切片通过，闭合。见 [03-acceptance-1.md](2026-12-21-02/03-acceptance-1.md)",
       "legacy": false,
-      "closed": false
+      "closed": true
     }
   ],
   "findings": [
@@ -4193,7 +4193,9 @@
         "2026-12-21-02/README.md",
         "2026-12-21-02/RESULT.md"
       ],
-      "verification": "refreshProjectRuntimes 仍递增 generation/标 stale，但 pluginsNow/stackForPluginToken 对 RuntimeStale 且 hasActiveRuns() 的 runtime 保留 token 路由；active run 结束才不可路由。 本地 go test/vet 通过；见 RESULT.md。"
+      "verification": "refreshProjectRuntimes 仍递增 generation/标 stale，但 pluginsNow/stackForPluginToken 对 RuntimeStale 且 hasActiveRuns() 的 runtime 保留 token 路由；active run 结束才不可路由。 本地 go test/vet 通过；见 RESULT.md。",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-299",
@@ -4207,7 +4209,9 @@
         "2026-12-21-02/README.md",
         "2026-12-21-02/RESULT.md"
       ],
-      "verification": "app.Run 不再创建启动项目 st.approvals/st.ws/st.proj 或注册启动项目；审批只由 ProjectContext 的 ApprovalManager 提供，无项目作用域的 admin 请求要求显式 X-Truss-Project；permission.request 改由项目 host 的审批管理器处理。 本地 go test/vet 通过；见 RESULT.md。"
+      "verification": "app.Run 不再创建启动项目 st.approvals/st.ws/st.proj 或注册启动项目；审批只由 ProjectContext 的 ApprovalManager 提供，无项目作用域的 admin 请求要求显式 X-Truss-Project；permission.request 改由项目 host 的审批管理器处理。 本地 go test/vet 通过；见 RESULT.md。",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-300",
@@ -4221,7 +4225,9 @@
         "2026-12-21-02/README.md",
         "2026-12-21-02/RESULT.md"
       ],
-      "verification": "新增 POST /v1/project/run/async 与 app.startProjectWorkflowAsync：后台启动并轮询新 runId 返回 runId/当前状态/pendingDecision；MCP workflow_run 改用 async 端点，不阻塞同一 MCP 会话。 本地 go test/vet 通过；见 RESULT.md。"
+      "verification": "新增 POST /v1/project/run/async 与 app.startProjectWorkflowAsync：后台启动并轮询新 runId 返回 runId/当前状态/pendingDecision；MCP workflow_run 改用 async 端点，不阻塞同一 MCP 会话。 本地 go test/vet 通过；见 RESULT.md。",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-301",
@@ -4235,7 +4241,9 @@
         "2026-12-21-02/README.md",
         "2026-12-21-02/RESULT.md"
       ],
-      "verification": "MCP 写工具 workflow_run/twc_plan/twc_apply/approval_list/approval_answer 发送前统一 resolveMCPProjectDir：空值取 os.Getwd，相对路径 filepath.Abs。 本地 go test/vet 通过；见 RESULT.md。"
+      "verification": "MCP 写工具 workflow_run/twc_plan/twc_apply/approval_list/approval_answer 发送前统一 resolveMCPProjectDir：空值取 os.Getwd，相对路径 filepath.Abs。 本地 go test/vet 通过；见 RESULT.md。",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-302",
@@ -4249,7 +4257,9 @@
         "2026-12-21-02/README.md",
         "2026-12-21-02/RESULT.md"
       ],
-      "verification": "REPL runREPL 改为 defer cancel()；scanner 设置 64KiB..1MiB 缓冲；打印 sc.Err；EOF/扫描错误退出也取消宿主 context。 本地 go test/vet 通过；见 RESULT.md。"
+      "verification": "REPL runREPL 改为 defer cancel()；scanner 设置 64KiB..1MiB 缓冲；打印 sc.Err；EOF/扫描错误退出也取消宿主 context。 本地 go test/vet 通过；见 RESULT.md。",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-303",
@@ -4263,7 +4273,9 @@
         "2026-12-21-02/README.md",
         "2026-12-21-02/RESULT.md"
       ],
-      "verification": "startDaemon 使用独占 daemon.start.lock 串行化并发启动（10s 超时，死 pid 锁可清）；ready 前校验 truss.pid==child.Pid 且 child 仍存活，失败回收子进程。 本地 go test/vet 通过；见 RESULT.md。"
+      "verification": "startDaemon 使用独占 daemon.start.lock 串行化并发启动（10s 超时，死 pid 锁可清）；ready 前校验 truss.pid==child.Pid 且 child 仍存活，失败回收子进程。 本地 go test/vet 通过；见 RESULT.md。",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-304",
@@ -4277,7 +4289,9 @@
         "2026-12-21-02/README.md",
         "2026-12-21-02/RESULT.md"
       ],
-      "verification": "handleRunList/Get 在 admin token + X-Truss-Project 时仍走 ListRunsForProject/GetRunForProject，与项目 token 分支一致；项目上下文不再泄漏全量运行历史。 本地 go test/vet 通过；见 RESULT.md。"
+      "verification": "handleRunList/Get 在 admin token + X-Truss-Project 时仍走 ListRunsForProject/GetRunForProject，与项目 token 分支一致；项目上下文不再泄漏全量运行历史。 本地 go test/vet 通过；见 RESULT.md。",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-305",
@@ -4291,7 +4305,9 @@
         "2026-12-21-02/README.md",
         "2026-12-21-02/RESULT.md"
       ],
-      "verification": "lockDataDir 改用 O_EXCL 循环；过期锁先原子 rename 到 quarantine 并比对内容后才删除，内容已变化则放回并重试；避免检查后删除新锁。 本地 go test/vet 通过；见 RESULT.md。"
+      "verification": "lockDataDir 改用 O_EXCL 循环；过期锁先原子 rename 到 quarantine 并比对内容后才删除，内容已变化则放回并重试；避免检查后删除新锁。 本地 go test/vet 通过；见 RESULT.md。",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-306",
@@ -4305,7 +4321,9 @@
         "2026-12-21-02/README.md",
         "2026-12-21-02/RESULT.md"
       ],
-      "verification": "ApprovalManager 增加 random nonce，approval ID 变为 apr-<unix>-<seq>-<nonce>，跨项目 manager 同秒不再碰撞。 本地 go test/vet 通过；见 RESULT.md。"
+      "verification": "ApprovalManager 增加 random nonce，approval ID 变为 apr-<unix>-<seq>-<nonce>，跨项目 manager 同秒不再碰撞。 本地 go test/vet 通过；见 RESULT.md。",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-307",
@@ -4319,7 +4337,9 @@
         "2026-12-21-02/README.md",
         "2026-12-21-02/RESULT.md"
       ],
-      "verification": "Policy 拆分 checkOnly/consumeApproved，Host.prepare 在 rootFor/resolveIn 通过后才通过 ApprovalManager.Consume 消费 once grant；Host.Allow 保持原 consume 语义。 本地 go test/vet 通过；见 RESULT.md。"
+      "verification": "Policy 拆分 checkOnly/consumeApproved，Host.prepare 在 rootFor/resolveIn 通过后才通过 ApprovalManager.Consume 消费 once grant；Host.Allow 保持原 consume 语义。 本地 go test/vet 通过；见 RESULT.md。",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-308",
@@ -4333,7 +4353,9 @@
         "2026-12-21-02/README.md",
         "2026-12-21-02/RESULT.md"
       ],
-      "verification": "saveRun 改为同目录 CreateTemp + write + Close + Rename 原子替换 run.json。 本地 go test/vet 通过；见 RESULT.md。"
+      "verification": "saveRun 改为同目录 CreateTemp + write + Close + Rename 原子替换 run.json。 本地 go test/vet 通过；见 RESULT.md。",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-309",
@@ -4347,7 +4369,9 @@
         "2026-12-21-02/README.md",
         "2026-12-21-02/RESULT.md"
       ],
-      "verification": "stopHost HTTP 200 后等待进程映像消失（最多 5s）再删 PID/addr，超时保留文件；连接失败且 PID 已非 truss 时清理残留并报告未运行。 本地 go test/vet 通过；见 RESULT.md。"
+      "verification": "stopHost HTTP 200 后等待进程映像消失（最多 5s）再删 PID/addr，超时保留文件；连接失败且 PID 已非 truss 时清理残留并报告未运行。 本地 go test/vet 通过；见 RESULT.md。",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-310",
@@ -4361,7 +4385,9 @@
         "2026-12-21-02/README.md",
         "2026-12-21-02/RESULT.md"
       ],
-      "verification": "lockDataDir 对存活 PID 的锁冲突提示 truss status/stop 且明确不要删除活锁；只有确认过期才走 quarantine。 本地 go test/vet 通过；见 RESULT.md。"
+      "verification": "lockDataDir 对存活 PID 的锁冲突提示 truss status/stop 且明确不要删除活锁；只有确认过期才走 quarantine。 本地 go test/vet 通过；见 RESULT.md。",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-311",
@@ -4375,7 +4401,9 @@
         "2026-12-21-02/README.md",
         "2026-12-21-02/RESULT.md"
       ],
-      "verification": "waitDaemonReady 接收 alive 回调，子进程退出立即失败；失败分支 Kill 后 Wait、清理本子进程 PID 与 addr。 本地 go test/vet 通过；见 RESULT.md。"
+      "verification": "waitDaemonReady 接收 alive 回调，子进程退出立即失败；失败分支 Kill 后 Wait、清理本子进程 PID 与 addr。 本地 go test/vet 通过；见 RESULT.md。",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-312",
@@ -4389,7 +4417,9 @@
         "2026-12-21-02/README.md",
         "2026-12-21-02/RESULT.md"
       ],
-      "verification": "run CLI 与 workflow list/add 的 FlagSet.Parse 统一使用 reorderFlagsFor，支持位置参数后的 flag。 本地 go test/vet 通过；见 RESULT.md。"
+      "verification": "run CLI 与 workflow list/add 的 FlagSet.Parse 统一使用 reorderFlagsFor，支持位置参数后的 flag。 本地 go test/vet 通过；见 RESULT.md。",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-313",
@@ -4403,7 +4433,9 @@
         "2026-12-21-02/README.md",
         "2026-12-21-02/RESULT.md"
       ],
-      "verification": "quickstart 新项目和 workflow add 统一生成/补齐 .devnote/_TEMPLATE.md 与 .codereview/_TEMPLATE/{README,RESULT,acceptance}.md。 本地 go test/vet 通过；见 RESULT.md。"
+      "verification": "quickstart 新项目和 workflow add 统一生成/补齐 .devnote/_TEMPLATE.md 与 .codereview/_TEMPLATE/{README,RESULT,acceptance}.md。 本地 go test/vet 通过；见 RESULT.md。",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-314",
@@ -4417,7 +4449,9 @@
       "evidence": [
         "2026-12-21-02/01-acceptance-1.md",
         "2026-12-21-02/RESULT.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-315",
@@ -4431,7 +4465,9 @@
       "evidence": [
         "2026-12-21-02/01-acceptance-1.md",
         "2026-12-21-02/RESULT.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-316",
@@ -4445,7 +4481,9 @@
       "evidence": [
         "2026-12-21-02/01-acceptance-1.md",
         "2026-12-21-02/RESULT.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-317",
@@ -4459,7 +4497,9 @@
       "evidence": [
         "2026-12-21-02/01-acceptance-1.md",
         "2026-12-21-02/RESULT.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-318",
@@ -4473,7 +4513,9 @@
       "evidence": [
         "2026-12-21-02/01-acceptance-1.md",
         "2026-12-21-02/RESULT.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-319",
@@ -4487,7 +4529,9 @@
       "evidence": [
         "2026-12-21-02/01-acceptance-1.md",
         "2026-12-21-02/RESULT.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-320",
@@ -4501,7 +4545,9 @@
       "evidence": [
         "2026-12-21-02/01-acceptance-1.md",
         "2026-12-21-02/RESULT.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-321",
@@ -4515,7 +4561,9 @@
       "evidence": [
         "2026-12-21-02/02-acceptance-1.md",
         "2026-12-21-02/RESULT.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     },
     {
       "id": "CR-322",
@@ -4528,7 +4576,10 @@
       "verification": "",
       "evidence": [
         "2026-12-21-02/02-acceptance-1.md"
-      ]
+      ],
+      "acceptanceText": "通过（P3 backlog 接受）",
+      "ownerRound": "template-and-usage-optimization",
+      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
     }
   ]
 }

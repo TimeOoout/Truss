@@ -261,3 +261,12 @@
 - unregisterRun 在旧 generation 的最后一个 active run 归零后立即 retire：清除 pc.Runtime 并停止旧 scheduler。
 - 测试迁移为 generation 对比断言。
 - 验证：go test ./... 457 pass；go vet 通过；构建 13,235,200 B（v2.5.7-alpha）。
+
+## 第二轮独立复验（02-acceptance-1.md）后修复
+
+- 挂载 02-acceptance-1.md；新增 CR-321 P1（async errCh nil 竞态导致快速 workflow 假失败）与 CR-322 P3 backlog（3 秒超时后后台 run 继续）。
+- CR-321 修复：workflow_async 的 errCh==nil 分支再次 getRun(runID)，命中则返回该 run 结果；超时/真实失败才返回错误。
+- 新增 TestCR321AsyncFastWorkflowReturnsRunID：active round 的 dataDir 权威状态 + 20 次毫秒级 builtin workflow async 启动，必须每次返回 runId 且 run/get 可查。
+- CR-322 记 deferred（P3 backlog，ownerRound 后续）。
+- 验证：go test ./... 458 pass（376 顶层 + 82 子测试，3 环境 skip）；go vet 通过；gofmt 无输出；构建 13,236,224 B（v2.5.7-alpha）。
+- 独立验收仍待复验，不宣称通过。

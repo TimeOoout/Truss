@@ -4,10 +4,10 @@
 
 **v2.5.7-alpha** · alpha · 最后核对 2026-12-21
 
-- 最新评审轮：**2026-12-21-02** — **独立验收不通过**：新增 CR-314～320；已修复，待复验
+- 最新评审轮：**2026-12-21-02** — **独立复验第二轮**：仅剩 CR-321 阻塞；已修复 CR-321（待复验），CR-322 P3 入 backlog
 - 新政策未闭合阻塞项（P0–P2 / 契约违背）：**0**
-- P3 backlog：**22** 项 → [BACKLOG.md](BACKLOG.md)
-- 总账：312 条（fixed 258 / partial 29 / deferred 12 / accepted 7 / open 4 / wontfix 1 / recorded 1）
+- P3 backlog：**23** 项 → [BACKLOG.md](BACKLOG.md)
+- 总账：314 条（fixed 259 / partial 29 / deferred 13 / accepted 7 / open 4 / wontfix 1 / recorded 1）
 - 读取单条：`python truss-plugins/timeooout-cr-ledger/cr_ledger.py show CR-220`
 - 按编号搜索：`grep -rn 'CR-220' .codereview`
 

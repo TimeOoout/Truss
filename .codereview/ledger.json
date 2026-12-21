@@ -18,7 +18,7 @@
     "stage": "alpha",
     "stageNote": "第十四轮 CR 评审完成（v2.5.6-beta）：P2 8 / P3 8；按 0082 五切片重整 Host/ProjectContext/RuntimeStack 架构",
     "checked": "2026-12-21",
-    "acceptanceBaseline": "`go test ./...` 457 个 pass（375 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,235,200 B（约 12.62 MiB）/ v2.5.7-alpha 第十四轮",
+    "acceptanceBaseline": "`go test ./...` 458 个 pass（376 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,236,224 B（约 12.62 MiB）/ v2.5.7-alpha 第十四轮",
     "readmeStatus": "当前为 **v2.5.7-alpha**：第十四轮 CR（TRAE）评审完成，按 0082 五切片进行架构重整与修复；M32 GUI 后移 v2+。"
   },
   "rounds": [
@@ -158,7 +158,7 @@
       "topic": "第十四轮：v2.5.6-beta 独立复验 + 增量评审（TRAE）",
       "baseline": "`5696eb8`（v2.5.6-beta）",
       "entry": "2026-12-21-02/README.md",
-      "status": "**独立验收不通过**：新增 CR-314～320；已修复，待复验",
+      "status": "**独立复验第二轮**：仅剩 CR-321 阻塞；已修复 CR-321（待复验），CR-322 P3 入 backlog",
       "legacy": false,
       "closed": false
     }
@@ -4501,6 +4501,33 @@
       "evidence": [
         "2026-12-21-02/01-acceptance-1.md",
         "2026-12-21-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-321",
+      "round": "2026-12-21-02",
+      "severity": "P1",
+      "title": "快速 workflow 的异步启动返回假失败（errCh nil 竞态）",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）",
+      "verification": "workflow_async errCh==nil 分支再次 getRun(runID)，找到则返回 run 结果；新增 TestCR321AsyncFastWorkflowReturnsRunID（20 次毫秒级 builtin + active round）。",
+      "evidence": [
+        "2026-12-21-02/02-acceptance-1.md",
+        "2026-12-21-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-322",
+      "round": "2026-12-21-02",
+      "severity": "P3",
+      "title": "异步 3 秒超时后 goroutine 继续运行，重试可能产生额外 run",
+      "status": "deferred",
+      "fixed": false,
+      "statusText": "押后（P3 backlog）：返回预分配 runId/可查询状态，而非只报超时后由后台继续",
+      "verification": "",
+      "evidence": [
+        "2026-12-21-02/02-acceptance-1.md"
       ]
     }
   ]

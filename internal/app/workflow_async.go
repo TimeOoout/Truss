@@ -36,15 +36,15 @@ func (s *stack) startProjectWorkflowAsync(ctx context.Context, dir, workflowID s
 	deadline := time.Now().Add(3 * time.Second)
 	for {
 		if rec, err := s.getRun(runID); err == nil {
-			out := map[string]any{"runId": rec.RunID, "status": rec.Status, "projectRoot": rec.ProjectRoot}
-			if rec.PendingDecision != nil {
-				out["pendingDecision"] = rec.PendingDecision
-			}
-			return out, nil
+			return asyncRunResult(rec), nil
 		}
 		select {
 		case err := <-errCh:
 			if err == nil {
+				// CR-321：fast workflow 可能先保存 run.json、再发 nil；先重新查一次再判断失败。
+				if rec, gerr := s.getRun(runID); gerr == nil {
+					return asyncRunResult(rec), nil
+				}
 				err = fmt.Errorf("工作流已结束但未找到 run %s", runID)
 			}
 			return nil, err
@@ -54,4 +54,12 @@ func (s *stack) startProjectWorkflowAsync(ctx context.Context, dir, workflowID s
 			return nil, fmt.Errorf("启动 workflow 超时（runId=%s）", runID)
 		}
 	}
+}
+
+func asyncRunResult(rec RunRecord) map[string]any {
+	out := map[string]any{"runId": rec.RunID, "status": rec.Status, "projectRoot": rec.ProjectRoot}
+	if rec.PendingDecision != nil {
+		out["pendingDecision"] = rec.PendingDecision
+	}
+	return out
 }

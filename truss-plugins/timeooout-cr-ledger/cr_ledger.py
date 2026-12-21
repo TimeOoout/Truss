@@ -386,6 +386,12 @@ def cmd_render(_args) -> int:
 def cmd_check(_args) -> int:
     ledger = load_ledger()
     errors = full_check(ledger)
+    # CR-275：最新评审轮必须有非空 RESULT.md（修复/未修记录门禁）。
+    if ledger.get("rounds"):
+        latest_id = sorted(ledger["rounds"], key=lambda r: (r.get("date", ""), r.get("id", "")))[-1]["id"]
+        result_path = ROOT / ".codereview" / latest_id / "RESULT.md"
+        if not result_path.is_file() or not read_text(result_path).strip():
+            errors.append(f"latest round {latest_id} is missing RESULT.md")
     if errors:
         for error in errors:
             print("ERROR:", error, file=sys.stderr)

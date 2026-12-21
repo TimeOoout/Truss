@@ -10,6 +10,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"sort"
@@ -465,39 +466,43 @@ func (s *stack) close(ctx context.Context, recordID string) error {
 	if !found {
 		return fmt.Errorf("未找到插件记录 %s", recordID)
 	}
-	sched := s.schedNow()
-	if sched == nil {
-		sched = nil
-	}
 	nodeID := manifest.NodeID(name, version)
-	var firstErr error
+	var errs []error
+	var notFound error
+	hadScheduler := false
 	closed := false
-	if sched != nil {
-		if err := sched.Close(ctx, nodeID); err != nil {
-			firstErr = err
+	closeOne := func(sc *scheduler.Scheduler) {
+		if sc == nil {
+			return
+		}
+		hadScheduler = true
+		if err := sc.Close(ctx, nodeID); err != nil {
+			if errors.Is(err, scheduler.ErrStopped) || strings.Contains(err.Error(), "未找到插件") {
+				notFound = err
+			} else {
+				errs = append(errs, err)
+			}
 		} else {
 			closed = true
 		}
 	}
+	closeOne(s.schedNow())
 	for _, rt := range s.runtimeStacks() {
 		if rt == s {
 			continue
 		}
 		if rs := rt.schedNow(); rs != nil {
-			if err := rs.Close(ctx, nodeID); err != nil {
-				if firstErr == nil {
-					firstErr = err
-				}
-			} else {
-				closed = true
-			}
+			closeOne(rs)
 		}
 	}
-	if !closed && firstErr != nil {
-		return firstErr
+	if len(errs) > 0 {
+		return errors.Join(errs...)
 	}
-	if !closed && sched == nil {
+	if !closed && !hadScheduler {
 		return fmt.Errorf("调度器未就绪")
+	}
+	if !closed && notFound != nil {
+		return notFound
 	}
 	return nil
 }

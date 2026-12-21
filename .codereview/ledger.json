@@ -18,7 +18,7 @@
     "stage": "beta.1",
     "stageNote": "第十三轮 CR 修复验收未通过（第一次，v2.5.6-beta.1）：19 通过 / 6 部分或未通过 / 8 未修；新增 CR-263～CR-277，待返工与二次验收；M32 GUI 后移 v2+",
     "checked": "2026-12-21",
-    "acceptanceBaseline": "`go test ./...` 426 个 pass（344 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,116,416 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
+    "acceptanceBaseline": "`go test ./...` 426 个 pass（344 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,117,952 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
     "readmeStatus": "当前为 **v2.5.6-beta.1**：第十三轮 CR 第一次修复验收未通过（19 通过 / 6 部分或未通过 / 8 未修；新增 CR-263～CR-277），待返工与二次验收；M32 GUI 后移 v2+；M12/M13/M15 推迟到 v2+。"
   },
   "rounds": [
@@ -148,7 +148,7 @@
       "topic": "第十三轮：v2.5.6-beta.1 M31–M35 功能面与多项目/并发 runtime 独立评审",
       "baseline": "`0a626c7`（评审开始时工作区干净）",
       "entry": "2026-12-21-01/README.md",
-      "status": "**验收未通过（第一次）**：19 通过 / 6 部分或未通过 / 8 未修；新增 CR-263～CR-277；阻塞见 [01-acceptance-1.md](2026-12-21-01/01-acceptance-1.md)",
+      "status": "**验收未通过（第一次）**：19 通过 / 6 部分或未通过 / 8 未修；新增 CR-263～CR-277；阻塞见 [01-acceptance-1.md](2026-12-21-01/01-acceptance-1.md)；验收后修复进行中（待第二次验收）",
       "legacy": false,
       "closed": false
     }
@@ -3642,15 +3642,16 @@
     {
       "id": "CR-270",
       "round": "2026-12-21-01",
-      "verification": "未修；stack.close 的 closed 只要任一 Close 成功即 true，最终仅 !closed && firstErr != nil 才返回错误；应收集并返回所有错误。",
+      "verification": "stack.close 收集各 scheduler 错误，忽略未找到/ErrStopped 的适用性差异，其余错误用 errors.Join 聚合返回。 本地 go test/vet 通过；见 RESULT.md。",
       "evidence": [
-        "2026-12-21-01/01-acceptance-1.md"
+        "2026-12-21-01/01-acceptance-1.md",
+        "2026-12-21-01/RESULT.md"
       ],
       "title": "close 在一个 scheduler 失败、另一个成功时吞掉 firstErr 返回 nil → API 误报成功",
       "severity": "P3",
-      "status": "open",
-      "fixed": false,
-      "statusText": "未修"
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待第二次验收）"
     },
     {
       "id": "CR-271",
@@ -3697,28 +3698,30 @@
     {
       "id": "CR-274",
       "round": "2026-12-21-01",
-      "verification": "未修；RESULT.md:3,19 仍保留旧的“修复进行中/本轮 findings 均为 open”；ledger round.status 已由本次验收更新为“验收未通过”。cr_ledger check 不校验这类语义一致性。",
+      "verification": "RESULT 顶部状态改为第一次验收未通过后继续修复；round status 追加验收后修复进度，与 ledger 计数一致。 本地 go test/vet 通过；见 RESULT.md。",
       "evidence": [
-        "2026-12-21-01/01-acceptance-1.md"
+        "2026-12-21-01/01-acceptance-1.md",
+        "2026-12-21-01/RESULT.md"
       ],
       "title": "RESULT 开头仍写“修复进行中/本轮 findings 均为 open”，与实际修复/验收状态矛盾（本次验收已纠正 round.status）",
       "severity": "P3",
-      "status": "open",
-      "fixed": false,
-      "statusText": "未修"
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待第二次验收）"
     },
     {
       "id": "CR-275",
       "round": "2026-12-21-01",
-      "verification": "未修；cr.json 只含 project-check/render/check/doc-sync；cr_ledger.py 不读 RESULT；round.Finish 只 CheckProjectDir；cr/cr-fix 门禁仅在 default 流且 cr-fix 只查非空。",
+      "verification": "cr_ledger.py check 增加最新轮次必须存在非空 RESULT.md 的结构门禁。 本地 go test/vet 通过；见 RESULT.md。",
       "evidence": [
-        "2026-12-21-01/01-acceptance-1.md"
+        "2026-12-21-01/01-acceptance-1.md",
+        "2026-12-21-01/RESULT.md"
       ],
       "title": "CR workflow 没有 RESULT 门禁；缺 RESULT 时 cr-render/cr-check/doc-sync 与 round finish 全绿",
       "severity": "P3",
-      "status": "open",
-      "fixed": false,
-      "statusText": "未修"
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待第二次验收）"
     },
     {
       "id": "CR-276",

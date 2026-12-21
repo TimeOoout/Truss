@@ -81,3 +81,11 @@
 | CR-276 | 已修（待第二次验收） | run_history/plugin 子命令统一用 reorderFlagsFor 支持 flag-after-positional；run get/plugin 操作不再打错默认宿主。 |
 
 验证：go test ./... 426 pass；go vet ./... 通过；构建 13,116,416 B（v2.5.6-beta.1）。
+
+## 验收后修复批次补充
+
+- **CR-270**：stack.close 收集各 scheduler 错误，忽略未找到/ErrStopped 的适用性差异，其余错误用 errors.Join 聚合返回。
+- **CR-274**：RESULT 顶部状态改为第一次验收未通过后继续修复；round status 追加验收后修复进度，与 ledger 计数一致。
+- **CR-275**：cr_ledger.py check 增加最新轮次必须存在非空 RESULT.md 的结构门禁。
+
+验证：go test ./... 426 pass；go vet ./... 通过；构建 13,117,952 B（v2.5.6-beta.1）。

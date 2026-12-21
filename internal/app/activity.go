@@ -44,7 +44,11 @@ func (s *stack) publishActivity(pc *projectContext, generation uint64) {
 		}
 	}
 	s.runStateMu.Unlock()
-	if rawRound, rerr := os.ReadFile(filepath.Join(pc.Root, ".truss", "rounds.json")); rerr == nil {
+	rawRound, rerr := os.ReadFile(filepath.Join(pc.Root, ".truss", "rounds.json"))
+	if rerr != nil {
+		rawRound, rerr = os.ReadFile(filepath.Join(s.dataDir, "projects", pc.ID, "rounds.json"))
+	}
+	if rerr == nil {
 		var st struct {
 			Round *activityRound `json:"round"`
 		}

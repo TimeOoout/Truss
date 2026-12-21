@@ -133,3 +133,9 @@
 - hook 解析 Claude tool_input.command：无重定向/换行的只读命令（ls/dir/pwd/cat/type/echo/rg/grep/git status/diff/log/show/branch/rev-parse）在无 active round 时放行；含重定向、换行或其他命令（含 go test 等）仍要求 active round（避免手工重放/写文件）。
 - PreToolUse/PostToolUse 统一走 guardedToolEvent，新增回归断言。
 - 验证：go test ./... 449 pass；go vet 通过；构建 13,230,592 B（v2.5.7-alpha）。
+
+## 后续架构进度（第十三轮：本地 rounds 缺失时镜像回退）
+
+- activity.json 发布读取 round 时，若 `.truss/rounds.json` 不存在则回退读取 `<dataDir>/projects/<id>/rounds.json` 镜像。
+- hook 读取 rounds 的兼容路径同样在本地缺失时回退 dataDir mirror。
+- 验证：go test ./... 449 pass；go vet 通过；构建 13,231,104 B（v2.5.7-alpha）。

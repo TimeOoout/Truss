@@ -32,6 +32,7 @@ A / B / C，每个一句优劣。
 
 | 日期 | 编号 | 标题 | 状态 | 对应里程碑 |
 |---|---|---|---|---|
+| 2026-12-21 | [0084](0084-agent-goal-loop-and-outbound.md) | 按 Workflow 反复驱动 Agent：Hook 目标循环（A，当前）与 Truss Outbound 编排（B，v3）：goal/stage 状态、确定性验收、Stop gate、预算止损 | 已定（A 当前，B 留 v3） | v2 模板与使用流程优化 |
 | 2026-12-21 | [0083](0083-same-project-concurrency-draft.md) | 同项目并发 run/round（v2+ 草案：worktree 隔离优先） | 草案 / 不实施 | v2+ |
 | 2026-12-21 | [0082](0082-host-projects-runtime-stack.md) | Host / ProjectContext / RuntimeStack 目标架构与所有权重整 | 大部分实施（round 权威状态等余项待续） | M33–M35 重整 |
 | 2026-12-21 | [0081](0081-multi-project-host.md) | 多项目共享宿主与并发 run：全局 data/插件、项目 token/上下文/隔离、M34 串行→M35 并发 | 已落地 | M34/M35 |

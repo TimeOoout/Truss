@@ -1,0 +1,169 @@
+# 0084 · 按 Workflow 反复驱动 Agent：Hook 目标循环（A，当前）与 Truss Outbound 编排（B，v3）
+
+- 日期：2026-12-21
+- 状态：已定。**当前只做方案 A（Hook 目标循环）；方案 B（Truss 主动编排 Agent）留到 v3**。
+- 关联：0019（多会话检查点，Truss 不做 Agent 编排者）、0077（M14 hooks/decision 收口）、0081（多项目并发）、0082（Host/ProjectContext/RuntimeStack 所有权）、0083（同项目并发，当前不做）
+- 对应范围：v2 模板与使用流程优化；v3 有界编排前置设计
+
+## 背景
+
+目标体验：用户只填一张简单的目标表（goal：输入、输出、验收、约束等），Truss 能按 workflow（dev / cr / test 等模板）推动 agent 一轮一轮工作，中间穿插确定性检查与 CR，直到验收通过或触发止损，最终进展可审计。
+
+现有积木：
+
+- `truss run` 执行 workflow DAG（builtin / 插件节点），run 记录落盘；
+- `twc round` 提供会话检查点（lease / fencing / stateVersion / context / handoff），`hook` 在 agent 宿主事件上做 guard；
+- `truss mcp` 提供只读/写工具面，`workflow_run` 支持异步启动（返回 runId）；
+- 单项目单 run/round 互斥（0082），跨项目并发；Core 不含 LLM（设计约束）。
+
+缺口：workflow DAG 目前是**同步一次跑完**，没有“由外部 agent 执行、分步推进”的节点语义；hook 只会检查“有没有 active round”，不会根据目标状态推进下一轮或判断该不该让 agent 停止；Truss 也不会主动调用模型/agent。
+
+因此“像长任务链 goal 一样反复调用 agent”有两种本质不同的实现，必须先分清“谁在循环调用谁”。
+
+## 方案 A：Hook 目标循环（宿主驱动当前 agent）
+
+### 基本形态
+
+**循环由 agent 宿主的 Stop/继续机制驱动，hook 负责在关键事件上返回“阻断/继续 + 下一步指令”；Truss 只维护目标与阶段状态，不主动拉起 agent。**
+
+```text
+用户填 goal 表
+   ↓
+Truss 生成/绑定 goal 状态（阶段 = workflow 节点/模板）
+   ↓
+Claude Code 等宿主里，agent 正常工作
+   · SessionStart/UserPromptSubmit hook：注入 goal、当前阶段、验收、上下文
+   · PreToolUse hook：编辑/Bash/MCP 写工具前要求 active round + 当前 goal 阶段
+   · PostToolUse hook：记录/提醒
+   · Stop hook → truss goal stop-gate：
+       阶段验收未过且未超预算 → decision:block + 失败/下一轮要求（agent 继续）
+       阶段通过且还有下一阶段 → finish 当前 round、开下一 round、注入下一阶段（block 继续）
+       全部通过 / 预算耗尽 / 需要人工 → allow，输出总结与证据
+```
+
+### Goal / Stage 状态
+
+- **Goal**：`<dataDir>/projects/<id>/goals/<goalId>.json`（由 Host 管理，原子写），字段包含：
+  - 表单：`goal`、`inputs`、`outputs`、`acceptance`（必须可机检）、`constraints`、`budget`；
+  - 流程：阶段列表（由模板或 plan 生成，每个阶段引用/内嵌 workflow，带工作说明与验收检查）；
+  - 状态：`running | waiting_human | blocked | done | failed | aborted`、当前阶段索引、各阶段 attempts、关联 roundIds/runIds/evidence；
+- **单项目单 active goal**：与单项目单 run/round 对齐；需要并行项目用不同项目根/worktree（0083）。
+- **阶段边界**：一个阶段通常对应一个 round；跨阶段通过 `twc context` / handoff 传递最小上下文，不在 goal 文件里存对话。
+- **验收**：只接受确定性检查（`project check`、workflow 的 builtin/检查节点、测试/构建命令、输出契约）；agent 自述不算通过。
+
+### Goal 嵌套 Workflow（引用式，已定）
+
+- **Goal 是容器/运行实例，Workflow 是可复用的 DAG 定义；goal 可以包含/嵌套 workflow，但 workflow 不反向包含 goal**（不把 goal 作为 DAG 节点，避免把运行态、循环/预算/停止语义和宿主 hook 语义塞进确定性的 Core 工作流引擎）。
+- 嵌套有两种形式：
+  1. **引用**：阶段声明 `workflowRef = workflows/<id>.json` + version + 内容 sha256；`goal start` 时锁定哈希，运行中 workflow 定义被改动则拒绝或要求迁移；
+  2. **内嵌快照**：模板/planner/任务专属的 workflow 可以直接内嵌在 goal 的阶段里（`inlineWorkflow`），启动时校验并冻结；不写回项目的 `workflows/`，证据记录哈希，保证复现。
+- 层级固定为：`Goal（目标/表单/预算/阶段状态） → Stage（绑定一个 workflow 或内嵌快照，通常对应一个 round） → Run/Round（执行记录/检查点）`。一个 stage 内可以继续嵌套子 workflow（A 阶段最多 1 层、禁止环；B/v3 再支持更深嵌套、分支与预算/取消向下传播）。
+- workflow 节点声明执行者（`executor: truss | agent`，默认 truss）：
+  - `truss` 节点（现有 builtin/插件）：由 Truss 在检查阶段执行；
+  - `agent` 节点：由当前 agent 在 bound round 内完成，Truss 只做准入与确定性验收；
+  一个 stage 完成 = 其 workflow 的验收/检查节点通过且输出契约满足。
+- 宿主/hook 语义只存在于 goal 层适配器，不写进 workflow schema/Core；goal/stage 契约按宿主无关设计，A（hook）与 B（outbound runner）共用。
+
+### Hook 细化规则
+
+1. **上下文注入**：`SessionStart` / `UserPromptSubmit` 输出 `truss goal context` 的精简结果（goal、当前阶段、验收、下一步命令）；不灌入历史归档。
+2. **写保护**：沿用现有 `PreToolUse` guard；有 goal 时要求存在该 goal 绑定的 active round；Bash 与 MCP 写工具继续收紧（只读命令放行）。
+3. **Stop gate（核心）**：
+   - 读取宿主传入的 `stop_hook_active` 与 Truss 的 attempts/预算，防无限循环；
+   - 阶段未完成：若 attempts < 上限且检测到**有进展**（项目文件 digest 变化或检查结果变化），`decision:block` + 失败摘要/修复要求；否则放行并标记 blocked/needs-human；
+   - 阶段已完成：先跑确定性验收；通过则 finish 当前 round、进入下一阶段（必要时自动 start round）并 block 给下一阶段；失败则按未完成处理；
+   - 全局：`done`、尝试上限、总轮次/时间预算耗尽、需要人工 decision/approval、用户 abort → allow 停止并给出总结/待办。
+4. **进展检测**：对比项目内容 digest（排除 `.truss/`；git 可用时辅以 diff），避免 agent 反复空转只消耗 token。
+5. **人工出口**：workflow decision、Runtime 审批不能自动回答；目标是 allow + 提示人类/由人工通过 CLI/MCP 回答后继续。
+6. **CR 的边界**：A 中循环发生在**同一个 agent 会话**内，无法真正获得“独立上下文/独立角色”的 CR；因此 A 的 CR 阶段只能是：
+   - 确定性检查 + 清单式二次自查（同会话，弱独立）；或
+   - 宿主提供子 agent（如手动/宿主机制）时用于审查，但 Truss 不保证；
+   真正的独立 CR 节点/多角色由 B 提供。
+
+### 上限与止损（已定数值）
+
+- **goal 总轮次上限 15 轮**：`maxRounds = 15`，每个阶段的一次执行轮次（通常对应一个 round；失败轮也计入）占用 1 轮；达到 15 轮立即停止并标记 `blocked/needs-human`；
+- **每轮最多重试 3 次**：`maxRetriesPerRound = 3`（即该轮 attempts 最多 4 次：首次执行 + 3 次重试）；重试耗尽仍未通过则本轮失败，不再自动 block；
+- 连续无进展即停、验收连续失败即停、预算/总轮次耗尽即停（时间/token 预算仍可配置，作为额外上限）；
+- 任何自动 block 都必须有可读原因和下一步命令；宿主不支持 Stop block 时退化为提示/allow，不假装强制；
+- hook 仍是 **best-effort 客户端约束**，硬门禁仍是提交/CI 证据校验（`truss verify`，后续实现）；文档需明确。
+
+### A 的能力边界（明确不做）
+
+- 不主动调用 LLM/agent（没有 outbound runner），依赖用户打开支持 hooks 的 agent 宿主；
+- 只支持当前会话内的单 agent 目标循环；不做多 agent 分工/并行分支/多角色独立 CR；
+- 无法摆脱会话上下文增长（长任务可能 30%→60% 上下文）；大任务应换新会话/分阶段或等 B；
+- 不跨宿主统一：首个适配仍以 Claude Code hooks 为主，其他宿主只退化为 AGENTS.md/MCP 软约束。
+
+## 方案 B：Truss Outbound Agent 编排（v3）
+
+### 基本形态
+
+**Truss 成为编排者：goal 表单 → workflow DAG → 逐节点调用 agent runner → 确定性验收/独立 CR → 推进或有限修复。**
+
+```text
+goal 表单
+  → 编译/选择 workflow DAG（含 agent 节点、truss 检查节点、独立 CR 节点）
+  → Truss 按拓扑逐节点：
+       agent runner（Claude Agent SDK / Claude Code headless / Codex exec / API）执行节点
+       返回结构化结果（变更、命令、结果、风险）
+       Truss 跑确定性验收 / gate / repair
+       必要时进入独立 CR 节点（独立上下文、只读权限、结构化 findings）
+       P0/P1 findings → 独立 fix 节点 → 回检查
+       通过 → 解锁下游；预算/重试耗尽 → blocked/人工
+  → 全部完成：证据归档、总结
+```
+
+### 组成
+
+- **外部执行器协议**（先把如今 `workflow_run` 的一次性执行扩展为分步）：`workflow start / next / report / complete / fail / status` 或等价 API；节点可标注 executor=`truss|agent`；
+- **Agent Runner 接口/适配器**：输入节点契约 + context pack + 预算；输出结构化 JSON；不把任何模型/供应商写进 Core；
+- **隔离**：每节点独立上下文/会话；需要并行时按 0083 走 worktree/目录隔离；插件仍受能力网关约束；CR 只读；
+- **预算与恢复**：每节点 attempts、token/时长/成本上限、幂等/lease/fencing、崩溃恢复、人工审批/decision 路由；
+- **可观测与评估**：首次过 gate 率、修复轮数、CR 发现、人工介入次数、耗时/成本；
+- **定位**：Truss 仍只售“治理/编排/证据”，不绑定模型；A 的 goal/stage/验收/证据模型与 B 共用，hook 在 B 时代只保留本地 guard 角色。
+
+### B 的前置条件
+
+- v2/v2+ 的 goal/阶段契约、确定性验收、模板（dev/cr/test）、单项目单 run/round 稳定；
+- v3 的 TWC L2/L2.5（概率规划）与 stepwise workflow 引擎；
+- Agent runner 适配与成本/失败模型、证据格式；
+- 真实需求证明（A 的单会话循环不够用：长任务上下文/独立 CR/无人值守）。
+
+## 对比与决策
+
+| 维度 | A：Hook 目标循环 | B：Truss Outbound 编排 |
+|---|---|---|
+| 谁驱动循环 | agent 宿主的 Stop/继续机制 | Truss 调 agent runner |
+| 是否主动调用模型 | 否 | 是（外部适配器，Core 无 LLM） |
+| 上下文 | 同一会话累积 | 每节点可新会话/handoff |
+| CR 独立性 | 弱（同会话自查） | 强（独立节点/角色/只读） |
+| 多 agent/并行 | 不支持 | 支持（按隔离模型渐进） |
+| 无人值守/长任务 | 不适合（需宿主打开） | 适合（有预算/恢复） |
+| 实现复杂度 | 低（复用 hook/round/run/goal 状态） | 中高（runner、协议、上下文、成本） |
+| 生效前提 | 支持 Stop hook 的宿主（如 Claude Code） | 任意能跑 runner 的环境/CI |
+| 当前定位 | **v2 模板与使用流程优化先做** | **v3 主线，当前只保留兼容设计** |
+
+**决策：**
+
+1. **当前只实现 A**：新增 goal/阶段状态机与 `goal` 服务；把 hook（SessionStart/PreToolUse/PostToolUse/Stop）升级为 goal loop 适配器；验收坚持确定性检查；先以 Claude Code 为宿主验证 dev/cr/test 模板。
+2. **B 留到 v3**：不在 v2 里引入 outbound agent runner、跨 agent 调度、并行分支；但 A 的 goal/阶段/验收/证据/结构化结果契约按“宿主无关”设计，未来 B 直接复用，hook 层只变成其中一个适配器。
+3. 不在 Core 引入 LLM；任何“agent 工作”都在外部进程/宿主完成，Truss 保持确定性状态与校验。
+4. **Goal 与 Workflow 采用引用式嵌套**：goal 可包含/引用 workflow（含内嵌快照、stage 级子 workflow），workflow 不反向包含 goal；上限固定为 **goal 15 轮、每轮最多重试 3 次**。
+
+## A 的落地切片（建议）
+
+1. **Goal 状态与协议**：`goal start/status/next/context/check/finish/abort`（CLI + Host API + MCP），单项目单 active goal；goal/stage 状态原子落盘；表单 schema 与验收定义；测试。
+2. **模板与阶段执行**：dev/cr/test 模板转化为 goal 阶段（agent 工作段 + truss 检查段），复用现有 workflow 检查节点与 `twc round`；确定性验收与证据写入。
+3. **Hook Stop gate 与防循环**：接入 `stop_hook_active`、attempts/预算、进展 digest、CR 自查清单、人工 decision/审批出口；SessionStart 注入 goal context；PreToolUse 绑定当前阶段/round。
+4. **端到端案例**：用户一句 goal → 自动 round → 改代码 → 检查失败 → block 修复 → 通过 → 进入检查/CR 阶段 → 完成/预算耗尽停止；全程 run/round/evidence 可查，产出指标。
+
+## 仍待确认的问题
+
+- A 的 CR 阶段是否允许宿主子 agent 参与（不同宿主能力不同），还是只做确定性检查 + 自查清单；
+- 自动开 round 的默认策略（自动 start 当前阶段 vs 要求 agent 自行 start）；
+- 验收定义的表达形式（引用 workflow 检查节点/内置检查命令/输出契约）；
+- 无进展判定阈值与额外时间预算默认值（总量上限已定：15 轮、每轮最多 3 次重试）；
+- 是否需要把一个 goal 的每个阶段固定为独立 round（推荐）以及失败轮次的 round 归档方式；
+- 内嵌 workflow 快照的校验入口（是否要求同时通过 `project check` 等价校验）与子 workflow 嵌套深度上限（A 先限 1 层）；
+- 后续 B 的 agent runner 支持范围与成本/凭证配置（v3 再定）。

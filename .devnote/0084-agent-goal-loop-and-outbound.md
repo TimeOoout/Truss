@@ -276,3 +276,10 @@ goal 表单
 - 恢复 project.json → 第二次 hook Stop 自动 goal check：run 20261221-160311-0f32 succeeded → evidence 记录 → round finish → goal done（totalRounds=1, attempts=2, finishReason=all stages accepted），hook allow 输出 {}。
 - 该真实案例覆盖 修改→失败→hook block→修复→通过→done 的完整 A 循环；仅 NoProgress 连续无变化场景由 app 回归测试覆盖。
 - 注意：.cache 位于仓库外部 workspace 搜索范围，quickstart 再次登记 demo；已恢复 truss.workspace/workspace.json，不计入产品改动。
+
+## 实施修复（0084 Goal check 失败应返回状态而非 HTTP 409）
+
+- 问题（e2e 暴露）：run 在写记录前被 project check 拒绝时 projectGoalCheck 返回 error；虽然 LastError/Attempts 已落盘，Hook 只显示 "goal check HTTP 409: ..."，无法给出结构化的阶段失败摘要。
+- 修复：projectGoalCheck 对已落盘的验收失败返回 active goal state,nil；HTTP 200 + result，Hook 正常读取 stage.LastError 并 block 输出失败摘要+下一步；CLI goal check 也显示状态而非退出 1。
+- 重新真实 e2e：.cache/goal-e2e-fail2 第一次 Stop → {"decision":"block","reason":"goal ... 的阶段 dev 尚未通过验收（轮次 1/15）。失败摘要：project check 失败: P-006 ... 下一步：..."}；恢复 project.json 后第二次 Stop → {} 且 goal done。workspace.json 已恢复。
+- 验证：go test ./... 467 pass；go vet 通过；构建 13,310,976 B。

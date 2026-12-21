@@ -610,9 +610,7 @@ func (s *stack) projectGoalCheck(ctx context.Context, pc *projectContext) (any, 
 		return nil, err
 	}
 	s.publishActivityForRoot(pc.Root)
-	if runErr != nil && recErr != nil {
-		return active, fmt.Errorf("goal stage check 启动失败: %w", runErr)
-	}
+	// 验收失败是 Goal 状态机可审计的结果，不是 HTTP 错误：LastError/Attempts/NoProgress 已落盘。
 	return active, nil
 }
 

@@ -51,6 +51,8 @@ type stack struct {
 	ownContext *projectContext
 	// runsDir 是新所有权模型下项目 runs/workflows 的持久目录（<dataDir>/projects/<id>/runs/workflows）。
 	runsDir string
+	// runtimeGen is the generation this runtime stack was built for (project runtimes only).
+	runtimeGen uint64
 
 	reg      *registry.Registry
 	hostAddr string
@@ -153,7 +155,7 @@ func (s *stack) pluginsNow() map[string]string {
 	s.mu.RUnlock()
 	s.projectsMu.Lock()
 	for _, pc := range s.projects {
-		if pc.Runtime == nil || (pc.RuntimeStale && !pc.Runtime.hasActiveRuns()) {
+		if pc.Runtime == nil || (pc.Runtime.runtimeGen != pc.RuntimeGen && !pc.Runtime.hasActiveRuns()) {
 			continue
 		}
 		pc.Runtime.mu.RLock()

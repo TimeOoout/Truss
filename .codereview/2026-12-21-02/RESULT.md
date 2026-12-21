@@ -252,3 +252,12 @@
 - 更新 quickstart 文档：独立项目不再生成同址 truss.workspace；仅有外部 workspace 时登记为可选清单；运行时不读取 workspace。
 - 本地尝试运行 single_exe_smoke：构建阶段复制临时 exe 被当前 Windows 沙箱 Access denied，未能本地跑完；CI Linux 预期恢复（原失败点 workspace check 已移除）。
 - go test ./... / vet / ledger check 仍通过。
+
+## Runtime generation 收尾：移除 RuntimeStale bool
+
+- 删除 projectContext.RuntimeStale；RuntimeGen 是期望 generation，stack.runtimeGen 是该 stack 构建时的 generation；Runtime.runtimeGen == RuntimeGen 即 current，不相等即 pending replacement。
+- projectRuntime 只在 current 时复用；不 current 才重建，build 成功写入 rt.runtimeGen=gen；build 中 invalidation 仍通过 RuntimeGen 对比重试。
+- pluginsNow / stackForPluginToken 的 token 路由条件改为 runtimeGen == RuntimeGen || hasActiveRuns()（active run 的旧 generation 保留路由，但已不再依赖 stale bool）。
+- unregisterRun 在旧 generation 的最后一个 active run 归零后立即 retire：清除 pc.Runtime 并停止旧 scheduler。
+- 测试迁移为 generation 对比断言。
+- 验证：go test ./... 457 pass；go vet 通过；构建 13,235,200 B（v2.5.7-alpha）。

@@ -22,18 +22,20 @@ import (
 )
 
 type projectContext struct {
-	Root         string
-	PjDir        string
-	ID           string
-	Token        string
-	Spec         *project.ProjectSpec
-	Approvals    *capability.ApprovalManager
-	Runtime      *stack // M35：项目级 runtime stack（自己 scheduler/host/tokens/runMu）
-	RunMu        sync.Mutex
-	ActMu        sync.Mutex
-	pendingRuns  int
-	RuntimeStale bool
-	RuntimeGen   uint64
+	Root        string
+	PjDir       string
+	ID          string
+	Token       string
+	Spec        *project.ProjectSpec
+	Approvals   *capability.ApprovalManager
+	Runtime     *stack // M35：项目级 runtime stack（自己 scheduler/host/tokens/runMu）
+	RunMu       sync.Mutex
+	ActMu       sync.Mutex
+	pendingRuns int
+	// RuntimeGen is the desired runtime generation; Runtime.runtimeGen is the built generation.
+	// A mismatch means pending replacement (not a stale bool); the old runtime still routes
+	// tokens only while it has active runs.
+	RuntimeGen uint64
 }
 
 func canonicalProjectDir(pjDir string) string {
@@ -119,9 +121,6 @@ func (s *stack) refreshProjectSpecIfChanged(pc *projectContext, spec *project.Pr
 	}
 	pc.Spec = spec
 	pc.RuntimeGen++
-	if pc.Runtime != nil {
-		pc.RuntimeStale = true
-	}
 }
 
 func specApprovalConfig(spec *project.ProjectSpec) (bool, string) {

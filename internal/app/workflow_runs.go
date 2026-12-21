@@ -7,6 +7,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -274,6 +275,19 @@ func (s *stack) registerRun(id, projectRoot, runDir string) {
 		gen := s.ownContext.RuntimeGen
 		s.projectsMu.Unlock()
 		s.publishActivity(s.ownContext, gen)
+		// Retire an old generation once its last active run finishes (ActiveRun count hit zero).
+		s.projectsMu.Lock()
+		var retire *stack
+		if s.ownContext.Runtime != nil && s.ownContext.Runtime.runtimeGen != s.ownContext.RuntimeGen && !s.ownContext.Runtime.hasActiveRuns() {
+			retire = s.ownContext.Runtime
+			s.ownContext.Runtime = nil
+		}
+		s.projectsMu.Unlock()
+		if retire != nil {
+			if sched := retire.schedNow(); sched != nil {
+				_ = sched.Stop(context.Background())
+			}
+		}
 	}
 }
 

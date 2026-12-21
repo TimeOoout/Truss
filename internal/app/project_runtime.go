@@ -17,7 +17,7 @@ import (
 func (s *stack) projectRuntime(ctx context.Context, pc *projectContext) (*stack, error) {
 	for {
 		s.projectsMu.Lock()
-		if pc.Runtime != nil && !pc.RuntimeStale {
+		if pc.Runtime != nil && pc.Runtime.runtimeGen == pc.RuntimeGen {
 			rt := pc.Runtime
 			s.projectsMu.Unlock()
 			return rt, nil
@@ -47,7 +47,7 @@ func (s *stack) projectRuntime(ctx context.Context, pc *projectContext) (*stack,
 			continue
 		}
 		pc.Runtime = rt
-		pc.RuntimeStale = false
+		rt.runtimeGen = gen
 		s.projectsMu.Unlock()
 		return rt, nil
 	}
@@ -90,9 +90,6 @@ func (s *stack) invalidateProjectRuntimes() {
 	defer s.projectsMu.Unlock()
 	for _, pc := range s.projects {
 		pc.RuntimeGen++
-		if pc.Runtime != nil {
-			pc.RuntimeStale = true
-		}
 	}
 }
 
@@ -101,7 +98,7 @@ func (s *stack) stackForPluginToken(token string) *stack {
 	s.projectsMu.Lock()
 	var runtimes []*stack
 	for _, pc := range s.projects {
-		if pc.Runtime != nil && (!pc.RuntimeStale || pc.Runtime.hasActiveRuns()) {
+		if pc.Runtime != nil && (pc.Runtime.runtimeGen == pc.RuntimeGen || pc.Runtime.hasActiveRuns()) {
 			runtimes = append(runtimes, pc.Runtime)
 		}
 	}

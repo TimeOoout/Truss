@@ -157,13 +157,13 @@ func TestPluginWorkflowsAcrossProjectsCanOverlap(t *testing.T) {
 		t.Fatalf("reload: %v", err)
 	}
 	pc := mustProjectCtx(t, st, projects[0])
-	if !pc.RuntimeStale {
-		t.Fatal("插件安装/卸载 reload 后项目 runtime 应标记过期")
+	if pc.Runtime != old || pc.Runtime.runtimeGen == pc.RuntimeGen {
+		t.Fatal("插件安装/卸载 reload 后项目 runtime 应成为 pending generation")
 	}
 	if _, err := st.runProjectWorkflow(context.Background(), projects[0], "default"); err != nil {
 		t.Fatalf("stale runtime 重新构建后的 run: %v", err)
 	}
-	if pc.Runtime == nil || pc.Runtime == old || pc.RuntimeStale {
+	if pc.Runtime == nil || pc.Runtime == old || pc.Runtime.runtimeGen != pc.RuntimeGen {
 		t.Fatal("下一次 run 应重建项目 runtime")
 	}
 }
@@ -249,7 +249,7 @@ func TestCR298ActiveRuntimeStaysRoutableWhileStale(t *testing.T) {
 	st := newStack(nil, "127.0.0.1:1", nil)
 	rt := &stack{ctl: map[string]string{"tok": "p"}}
 	rt.activeRuns = map[string]runScope{"run-1": {}}
-	pc := &projectContext{Runtime: rt, RuntimeStale: true}
+	pc := &projectContext{Runtime: rt, RuntimeGen: 1}
 	st.projects = map[string]*projectContext{"p": pc}
 	if got := st.stackForPluginToken("tok"); got != rt {
 		t.Fatalf("active run runtime token not routable while stale: %v", got)
@@ -265,8 +265,8 @@ func TestInvalidateProjectRuntimesBumpsGeneration(t *testing.T) {
 	pc := &projectContext{Runtime: &stack{}}
 	st.projects = map[string]*projectContext{"p": pc}
 	st.invalidateProjectRuntimes()
-	if !pc.RuntimeStale || pc.RuntimeGen != 1 {
-		t.Fatalf("invalidate: stale=%v gen=%d", pc.RuntimeStale, pc.RuntimeGen)
+	if pc.RuntimeGen != 1 || pc.Runtime.runtimeGen == pc.RuntimeGen {
+		t.Fatalf("invalidate: desired=%d runtime=%d", pc.RuntimeGen, pc.Runtime.runtimeGen)
 	}
 }
 

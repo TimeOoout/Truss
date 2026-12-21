@@ -18,8 +18,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/round"
+	"github.com/TimeOoout/truss/twc/workspace"
 )
 
 type GoalBudget struct {
@@ -322,6 +324,9 @@ func (s *stack) projectGoalAction(ctx context.Context, action string, payload ma
 	if err != nil {
 		return nil, err
 	}
+	if action == "check" {
+		return s.projectGoalCheck(ctx, pc)
+	}
 	pc.ActMu.Lock()
 	defer pc.ActMu.Unlock()
 	active, activePath, err := s.goalActive(pc)
@@ -374,6 +379,124 @@ func (s *stack) projectGoalAction(ctx context.Context, action string, payload ma
 		return active, nil
 	}
 	return nil, fmt.Errorf("未知 goal action %q", action)
+}
+
+func (s *stack) projectGoalCheck(ctx context.Context, pc *projectContext) (any, error) {
+	pc.ActMu.Lock()
+	active, _, err := s.goalActive(pc)
+	if err != nil {
+		pc.ActMu.Unlock()
+		return nil, err
+	}
+	if active == nil || active.Status != "running" {
+		pc.ActMu.Unlock()
+		return nil, fmt.Errorf("没有 running goal")
+	}
+	if active.CurrentStage < 0 || active.CurrentStage >= len(active.Stages) {
+		pc.ActMu.Unlock()
+		return nil, fmt.Errorf("goal currentStage 非法")
+	}
+	stage := active.Stages[active.CurrentStage]
+	workflowID := stage.WorkflowID
+	goalID := active.ID
+	pc.ActMu.Unlock()
+	if workflowID == "" || workflowID == "inline" {
+		return nil, fmt.Errorf("当前 stage 使用内嵌 workflow；goal check 的 inline 执行尚未实现，请使用引用式 workflow")
+	}
+	runID := workspace.NewRunID()
+	rctx := withForcedRunID(ctx, runID)
+	rctx = httpapi.WithRoundCredentials(rctx, httpapi.RoundCredentials{RoundID: stage.RoundID, Fencing: stage.RoundFencing})
+	_, runErr := s.runProjectWorkflow(rctx, pc.Root, workflowID)
+	rec, recErr := s.getRun(runID)
+	pc.ActMu.Lock()
+	defer pc.ActMu.Unlock()
+	active, path, err := s.goalActive(pc)
+	if err != nil {
+		return nil, err
+	}
+	if active == nil || active.ID != goalID {
+		return nil, fmt.Errorf("goal check 完成后 goal 已变化")
+	}
+	st := &active.Stages[active.CurrentStage]
+	if st.ID != stage.ID {
+		return nil, fmt.Errorf("goal check 完成后 stage 已变化")
+	}
+	st.RunIDs = append(st.RunIDs, runID)
+	if recErr != nil {
+		errText := "run 未产生记录"
+		if runErr != nil {
+			errText = runErr.Error()
+		}
+		st.Attempts++
+		st.LastError = errText
+		active.NoProgress++
+	} else if rec.Status == "succeeded" {
+		st.Status = "succeeded"
+		st.LastError = ""
+		st.Evidence = append(st.Evidence, runID)
+		active.NoProgress = 0
+		// finish the stage round, then advance or complete.
+		_, ferr := round.FinishWithHandoff(pc.Root, st.RoundID, "ok", "goal stage "+st.ID+" accepted by run "+runID, st.RoundFencing, round.Handoff{Artifacts: append([]string(nil), st.Evidence...)})
+		if ferr != nil {
+			st.Status = "running"
+			st.LastError = "round finish 失败: " + ferr.Error()
+			active.NoProgress++
+		} else if active.CurrentStage+1 < len(active.Stages) {
+			next := &active.Stages[active.CurrentStage+1]
+			if next.WorkflowID == "" || next.WorkflowID == "inline" {
+				st.LastError = "下一阶段为内嵌 workflow，自动推进尚未实现"
+				active.NoProgress++
+			} else {
+				_, wraw, werr := project.ReadWorkflow(pc.PjDir, next.WorkflowID)
+				if werr != nil || goalSHA(wraw) != next.WorkflowSHA256 {
+					st.LastError = "下一阶段 workflow 快照与锁定 sha256 不一致，请迁移 goal"
+					active.NoProgress++
+				} else {
+					rr, rerr := round.StartWithWorkflow(pc.Root, next.WorkflowID, next.RoundNode)
+					if rerr != nil {
+						st.LastError = "开始下一阶段 round 失败: " + rerr.Error()
+						active.NoProgress++
+					} else {
+						active.CurrentStage++
+						next.Status = "running"
+						next.Attempts = 1
+						next.RoundID = rr.Round.ID
+						next.RoundFencing = rr.Round.FencingToken
+						next.RoundIDs = append(next.RoundIDs, rr.Round.ID)
+						active.TotalRounds++
+						active.NoProgress = 0
+					}
+				}
+			}
+		} else {
+			active.Status = "done"
+			active.FinishReason = "all stages accepted"
+		}
+	} else {
+		st.Attempts++
+		st.LastError = rec.Error
+		if st.LastError == "" {
+			st.LastError = "run status=" + rec.Status
+		}
+		active.NoProgress++
+	}
+	if st.Attempts > active.Budget.MaxRetriesPerRound+1 || active.NoProgress >= 2 {
+		active.Status = "blocked"
+		active.FinishReason = "stage 重试耗尽或连续无进展"
+	}
+	if active.TotalRounds >= active.Budget.MaxRounds && active.Status == "running" {
+		active.Status = "blocked"
+		active.FinishReason = "goal 总轮次预算耗尽"
+	}
+	active.UpdatedAt = time.Now().UTC()
+	if err := atomicWriteJSON(path, active); err != nil {
+		return nil, err
+	}
+	s.publishActivityForRoot(pc.Root)
+	if runErr != nil && recErr != nil {
+		return active, fmt.Errorf("goal stage check 启动失败: %w", runErr)
+	}
+	return active, nil
 }
 
 func goalContext(g *GoalState) any {

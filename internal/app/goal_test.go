@@ -55,3 +55,34 @@ func TestGoalStateStartStatusContextAbort(t *testing.T) {
 		t.Fatalf("abort wrong: %#v", got)
 	}
 }
+
+func TestGoalCheckRunsAcceptanceAndCompletes(t *testing.T) {
+	root := t.TempDir()
+	proj := filepath.Join(root, "proj")
+	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
+	writeTestFile(t, filepath.Join(proj, "truss.project", "workflows", "default.json"),
+		`{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`)
+	data := filepath.Join(root, "data")
+	st := newStack(nil, "127.0.0.1:1", nil)
+	st.dataDir = data
+	round.SetDataDir(data)
+	defer round.SetDataDir("")
+	ctx := context.Background()
+	payload := map[string]any{
+		"dir": proj, "goal": "make it done", "stages": []any{
+			map[string]any{"id": "dev", "workflow": "default", "acceptanceNodes": []any{"check"}},
+		},
+	}
+	if _, err := st.projectGoalAction(ctx, "start", payload); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := st.projectGoalAction(ctx, "check", map[string]any{"dir": proj})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, ok := raw.(*GoalState)
+	if !ok || g.Status != "done" || g.Stages[0].Status != "succeeded" || len(g.Stages[0].Evidence) == 0 {
+		t.Fatalf("goal check should complete stage/goal: %#v", raw)
+	}
+}

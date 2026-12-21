@@ -8,7 +8,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**alpha**（第十四轮 CR 验收通过（v2.5.7-alpha）：CR-298～CR-322 闭合（CR-322 P3 backlog）；0082 五切片核心落地；模板与使用流程优化接续）
 - 最后核对：2026-12-21
-- 验收基线：`go test ./...` 460 个 pass（378 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,288,960 B（约 12.67 MiB）/ v2.5.7-alpha（0084 slice 1）
+- 验收基线：`go test ./...` 461 个 pass（379 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,298,688 B（约 12.68 MiB）/ v2.5.7-alpha（0084 slice 1/2）
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---

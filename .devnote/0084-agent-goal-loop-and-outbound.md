@@ -204,3 +204,12 @@ goal 表单
 - 新增 TestHookGoalContextAndStopGate（上下文注入、未完成 block、耗尽 allow）。
 - 尚未：check 真正执行验收并推进 stage、自动 finish/start round、stop_hook_active 防递归、真正 digest 进展检测。
 - 验证：go test ./... 460 pass（378 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,288,960 B（v2.5.7-alpha）。
+
+## 实施进度补充（0084 slice 2：goal check 真正执行验收并推进）
+
+- `goal check` 在释放 ActMu 后以 forced runId + stage 的 RoundCredentials 调 runProjectWorkflow 执行引用 workflow（inline 暂不支持），随后重新加锁更新 goal。
+- run 成功：stage=succeeded、Evidence=runId、finish 当前 round；若有下一阶段，校验其 workflow sha256 与锁定值一致后自动 StartWithWorkflow 下一阶段 round，CurrentStage++、TotalRounds++、Attempts=1；无下一阶段则 goal=done。
+- run 失败/无记录：stage.Attempts++、LastError、NoProgress++；attempts 超过 MaxRetriesPerRound+1、NoProgress>=2 或 TotalRounds>=MaxRounds → goal=blocked + FinishReason。
+- 新增 TestGoalCheckRunsAcceptanceAndCompletes：start→check 执行 builtin project-check→stage succeeded+evidence→goal done。
+- 验证：go test ./... 461 pass（379 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,298,688 B（v2.5.7-alpha）。
+- 仍未：inline workflow check、模板 dev/cr/test、stop_hook_active/真实 digest、Hook 自动调用 goal check、嵌套 depth<=1、更多端到端回归。

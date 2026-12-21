@@ -245,8 +245,8 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	mux.HandleFunc("POST /v1/twc/plan", handleTWCPlan(deps.planTWC, deps.capability.Token, deps.capability.Insecure))
 
 	// 运行历史 / 状态。
-	mux.HandleFunc("GET /v1/runs", handleRunList(deps.listRuns))
-	mux.HandleFunc("GET /v1/runs/{id}", handleRunGet(deps.getRun))
+	mux.HandleFunc("GET /v1/runs", handleRunList(deps.listRuns, deps.capability))
+	mux.HandleFunc("GET /v1/runs/{id}", handleRunGet(deps.getRun, deps.capability))
 	mux.HandleFunc("POST /v1/runs/{id}/answer", handleRunAnswer(deps.answerRun, deps.capability.Token, deps.capability.Insecure))
 
 	// M32: 插件运行时权限申请（插件令牌）与 admin 审批端点。
@@ -276,8 +276,15 @@ func NewRouter(version string, opts ...Option) http.Handler {
 func requireAdminV1GET(next http.Handler, deps CapabilityDeps) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/") && !authorized(r, deps.Token, deps.Insecure) {
-			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
-			return
+			projectScope := strings.HasPrefix(r.URL.Path, "/v1/approvals") || strings.HasPrefix(r.URL.Path, "/v1/runs")
+			projectToken := false
+			if projectScope && deps.ProjectTokenDir != nil {
+				_, projectToken = deps.ProjectTokenDir(r.Header.Get("X-Truss-Token"))
+			}
+			if !projectToken {
+				writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
+				return
+			}
 		}
 		next.ServeHTTP(w, r)
 	})

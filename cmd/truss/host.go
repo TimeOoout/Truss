@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -24,14 +25,19 @@ type hostOptions struct {
 func runHost(opts hostOptions) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if opts.Repl {
-		addr := opts.Addr
-		if addr == "" {
-			addr = "127.0.0.1:7777"
+	dataDir := effectiveDataDir(opts.DataDir)
+	addrReady := make(chan string, 1)
+	onReady := func(actual string) {
+		select {
+		case addrReady <- actual:
+		default:
 		}
-		go runREPL(ctx, stop, addr, effectiveDataDir(opts.DataDir))
+		_ = os.WriteFile(filepath.Join(dataDir, "truss.addr"), []byte(actual+"\n"), 0o644)
 	}
-	if err := app.Run(ctx, app.Config{Addr: opts.Addr, Version: version, DataDir: opts.DataDir, IdleTimeout: opts.Idle}); err != nil {
+	if opts.Repl {
+		go runREPLReady(ctx, stop, opts.Addr, addrReady, dataDir)
+	}
+	if err := app.Run(ctx, app.Config{Addr: opts.Addr, Version: version, DataDir: opts.DataDir, IdleTimeout: opts.Idle, OnReady: onReady}); err != nil {
 		fmt.Fprintln(os.Stderr, "truss:", err)
 		return 1
 	}

@@ -18,7 +18,7 @@
     "stage": "beta.1",
     "stageNote": "第十三轮 CR 修复验收未通过（第一次，v2.5.6-beta.1）：19 通过 / 6 部分或未通过 / 8 未修；新增 CR-263～CR-277，待返工与二次验收；M32 GUI 后移 v2+",
     "checked": "2026-12-21",
-    "acceptanceBaseline": "`go test ./...` 426 个 pass（344 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,117,952 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
+    "acceptanceBaseline": "`go test ./...` 426 个 pass（344 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,134,848 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
     "readmeStatus": "当前为 **v2.5.6-beta.1**：第十三轮 CR 第一次修复验收未通过（19 通过 / 6 部分或未通过 / 8 未修；新增 CR-263～CR-277），待返工与二次验收；M32 GUI 后移 v2+；M12/M13/M15 推迟到 v2+。"
   },
   "rounds": [
@@ -3219,15 +3219,16 @@
     {
       "id": "CR-240",
       "round": "2026-12-21-01",
-      "verification": "未修；requireAdminV1GET 对全部 GET /v1 只认 admin，项目 token 到不了项目感知 handler；hostHTTP 任意 403 回退 admin，truss run 始终读 admin.token。",
+      "verification": "GET 中间件允许项目 token 访问 approvals/runs；runs list/get 按项目过滤。hostHTTP 不再 403 自动回退 admin，项目 token 比 admin.token 旧则视为过期；run CLI 使用新鲜项目 token 或 admin。 本地 go test/vet 通过；见 RESULT.md。",
       "evidence": [
-        "2026-12-21-01/02-approvals-and-authorization.md"
+        "2026-12-21-01/02-approvals-and-authorization.md",
+        "2026-12-21-01/RESULT.md"
       ],
       "title": "全局 GET 中间件只认 admin token：项目 token 的 approvals/runs/logs 读路径不可达，CLI 403 回退 admin 掩盖",
       "severity": "P2",
-      "status": "open",
-      "fixed": false,
-      "statusText": "未修"
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
     },
     {
       "id": "CR-241",
@@ -3307,29 +3308,31 @@
     {
       "id": "CR-246",
       "round": "2026-12-21-01",
-      "verification": "未修；临时安全探针把无关 powershell Start-Sleep PID 写入临时 truss.pid，stop 返回 0 且该进程被终止。",
+      "verification": "truss stop 在 Kill 前校验 PID 可执行映像（Windows QueryFullProcessImageName / Unix /proc/<pid>/exe 与本 exe 比对），不匹配拒绝停止；清理 truss.addr。 本地 go test/vet 通过；见 RESULT.md。",
       "evidence": [
         "2026-12-21-01/03-repl-cli-daemon.md",
-        "2026-12-21-01/05-evidence.md"
+        "2026-12-21-01/05-evidence.md",
+        "2026-12-21-01/RESULT.md"
       ],
       "title": "truss stop 直接 Kill truss.pid 里未校验的 PID，陈旧文件或 PID 复用会终止无关进程",
       "severity": "P2",
-      "status": "open",
-      "fixed": false,
-      "statusText": "未修"
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
     },
     {
       "id": "CR-247",
       "round": "2026-12-21-01",
-      "verification": "未修；app.Run 的 fallback addr 只写日志，runHost 的 REPL 和 startDaemon 仍用原 addr 等待/注入，启动失败分支不终止子进程也不删 PID。",
+      "verification": "app.Config.OnReady 回传真实监听 addr；runHost 写 truss.addr 并让 REPL 等 OnReady 地址；daemon 父进程轮询 truss.addr+health，失败杀子进程并清 PID。 本地 go test/vet 通过；见 RESULT.md。",
       "evidence": [
-        "2026-12-21-01/03-repl-cli-daemon.md"
+        "2026-12-21-01/03-repl-cli-daemon.md",
+        "2026-12-21-01/RESULT.md"
       ],
       "title": "listenWithFallback 的实际端口不回流 REPL/daemon readiness：REPL 连错地址，daemon 假失败并遗留子进程",
       "severity": "P2",
-      "status": "open",
-      "fixed": false,
-      "statusText": "未修"
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
     },
     {
       "id": "CR-248",
@@ -3362,16 +3365,17 @@
     {
       "id": "CR-250",
       "round": "2026-12-21-01",
-      "verification": "未修；已有目标探针报“已回滚”却残留新模板文件而 workspace.json 未登记其项目。",
+      "verification": "template import --force 在 commit 前快照将被覆盖的文件；commit/workspace 写入或校验失败时恢复旧内容并移除新增文件。 本地 go test/vet 通过；见 RESULT.md。",
       "evidence": [
         "2026-12-21-01/04-bootstrap-and-template.md",
-        "2026-12-21-01/05-evidence.md"
+        "2026-12-21-01/05-evidence.md",
+        "2026-12-21-01/RESULT.md"
       ],
       "title": "template import --force 后置 workspace 校验失败只回滚 workspace.json，目标已覆盖/新增文件不回滚却报“已回滚”",
       "severity": "P2",
-      "status": "open",
-      "fixed": false,
-      "statusText": "未修"
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
     },
     {
       "id": "CR-251",

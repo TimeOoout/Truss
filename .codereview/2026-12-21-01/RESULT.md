@@ -89,3 +89,12 @@
 - **CR-275**：cr_ledger.py check 增加最新轮次必须存在非空 RESULT.md 的结构门禁。
 
 验证：go test ./... 426 pass；go vet ./... 通过；构建 13,117,952 B（v2.5.6-beta.1）。
+
+## 剩余 P2 清零批次
+
+- **CR-240**：GET 中间件允许项目 token 访问 approvals/runs；runs list/get 按项目过滤。hostHTTP 不再 403 自动回退 admin，项目 token 比 admin.token 旧则视为过期；run CLI 使用新鲜项目 token 或 admin。
+- **CR-246**：truss stop 在 Kill 前校验 PID 可执行映像（Windows QueryFullProcessImageName / Unix /proc/<pid>/exe 与本 exe 比对），不匹配拒绝停止；清理 truss.addr。
+- **CR-247**：app.Config.OnReady 回传真实监听 addr；runHost 写 truss.addr 并让 REPL 等 OnReady 地址；daemon 父进程轮询 truss.addr+health，失败杀子进程并清 PID。
+- **CR-250**：template import --force 在 commit 前快照将被覆盖的文件；commit/workspace 写入或校验失败时恢复旧内容并移除新增文件。
+
+验证：go test ./... 426 pass；go vet ./... 通过；构建 13,134,848 B（v2.5.6-beta.1）。

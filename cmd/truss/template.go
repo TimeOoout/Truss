@@ -625,13 +625,45 @@ func importTemplateArchive(source, abs string, force bool, customAgents []byte, 
 			return fmt.Errorf("模板 workspace 校验失败: %v", rep.Violations)
 		}
 	}
+	type backupFile struct {
+		existed bool
+		data    []byte
+	}
+	backups := map[string]backupFile{}
+	if targetExisted && force {
+		for rel := range files {
+			target := filepath.Join(abs, filepath.FromSlash(rel))
+			raw, rerr := os.ReadFile(target)
+			if rerr == nil {
+				backups[rel] = backupFile{existed: true, data: raw}
+			} else if os.IsNotExist(rerr) {
+				backups[rel] = backupFile{}
+			}
+		}
+	}
+	restoreTarget := func() {
+		for rel, b := range backups {
+			target := filepath.Join(abs, filepath.FromSlash(rel))
+			if b.existed {
+				_ = os.WriteFile(target, b.data, 0o644)
+			} else {
+				_ = os.Remove(target)
+			}
+		}
+	}
 	if err := commitNewDir(tmp, abs, force, files); err != nil {
+		if targetExisted && force {
+			restoreTarget()
+		}
 		return err
 	}
 	if ws != nil {
 		cfgPath := filepath.Join(ws.cfgDir, "workspace.json")
 		old, _ := os.ReadFile(cfgPath)
 		if err := os.WriteFile(cfgPath, newWorkspaceJSON, 0o644); err != nil {
+			if targetExisted && force {
+				restoreTarget()
+			}
 			if !targetExisted {
 				_ = os.RemoveAll(abs)
 			}
@@ -639,6 +671,9 @@ func importTemplateArchive(source, abs string, force bool, customAgents []byte, 
 		}
 		if rep := workspace.CheckDir(ws.cfgDir); !rep.OK {
 			_ = os.WriteFile(cfgPath, old, 0o644)
+			if targetExisted && force {
+				restoreTarget()
+			}
 			if !targetExisted {
 				_ = os.RemoveAll(abs)
 			}

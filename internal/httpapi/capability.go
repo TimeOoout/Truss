@@ -67,6 +67,9 @@ type CapabilityDeps struct {
 	ProjectTokenDir func(token string) (string, bool)
 	// AuthorizeProjectRun 判断 token 是否能运行 dir 对应的项目（非 admin 的项目 token 路径）。
 	AuthorizeProjectRun func(token, dir string) bool
+	// M35/CR-240：项目 token 的只读 runs 过滤。
+	ListRunsForProject func(dir string) (any, error)
+	GetRunForProject   func(dir, id string) (any, error)
 	// M35：按插件 token 路由到项目独立 runtime 的 plugin.call / bus 回调。
 	CallPluginForToken   func(ctx context.Context, token, caller, target, tool string, depth int, input json.RawMessage) (json.RawMessage, error)
 	BusPublishForToken   func(ctx context.Context, token, caller, topic string, data json.RawMessage) error

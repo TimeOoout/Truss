@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/workflow"
 	"github.com/TimeOoout/truss/twc/workspace"
 
@@ -147,6 +148,36 @@ func (s *stack) listRuns() []RunRecord {
 		return out[i].StartedAt.After(out[j].StartedAt)
 	})
 	return out
+}
+
+func projectRootFromTokenDir(dir string) string {
+	dir = filepath.Clean(dir)
+	if filepath.Base(dir) == project.DirName {
+		dir = filepath.Dir(dir)
+	}
+	return canonicalProjectDir(dir)
+}
+
+func (s *stack) listRunsForProject(dir string) (any, error) {
+	want := projectRootFromTokenDir(dir)
+	out := []RunRecord{}
+	for _, rec := range s.listRuns() {
+		if canonicalProjectDir(rec.ProjectRoot) == want {
+			out = append(out, rec)
+		}
+	}
+	return out, nil
+}
+
+func (s *stack) getRunForProject(dir, id string) (any, error) {
+	rec, err := s.getRun(id)
+	if err != nil {
+		return nil, err
+	}
+	if canonicalProjectDir(rec.ProjectRoot) != projectRootFromTokenDir(dir) {
+		return nil, fmt.Errorf("未找到 run %q", id)
+	}
+	return rec, nil
 }
 
 // getRun 读取一个运行记录；id 必须是安全 slug（防路径穿越）。

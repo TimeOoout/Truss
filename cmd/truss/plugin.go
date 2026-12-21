@@ -36,8 +36,18 @@ type hostHTTP struct {
 func (c *hostHTTP) token() (string, error) {
 	if c.projectDir != "" {
 		if _, pjDir, err := cliProjectContext(c.projectDir); err == nil {
-			if tok, err := readProjectToken(c.dataDir, pjDir); err == nil {
-				return tok, nil
+			// CR-240：宿主重启会重写 admin.token；比它更旧的项目 token 视为过期，不用它。
+			ptFile := projectTokenFile(c.dataDir, pjDir)
+			if ptInfo, perr := os.Stat(ptFile); perr == nil {
+				stale := false
+				if ai, aerr := os.Stat(filepath.Join(c.dataDir, "admin.token")); aerr == nil && ai.ModTime().After(ptInfo.ModTime()) {
+					stale = true
+				}
+				if !stale {
+					if tok, err := readProjectToken(c.dataDir, pjDir); err == nil {
+						return tok, nil
+					}
+				}
 			}
 		}
 	}
@@ -54,12 +64,6 @@ func (c *hostHTTP) request(ctx context.Context, method, path string, body []byte
 		return 0, nil, err
 	}
 	tokens := []string{tok}
-	// 宿主重启会轮换 token；旧项目 token 403 时回退到 admin token（由宿主重新登记项目并刷新 token）。
-	if raw, aerr := os.ReadFile(filepath.Join(c.dataDir, "admin.token")); aerr == nil {
-		if admin := strings.TrimSpace(string(raw)); admin != "" && admin != tok {
-			tokens = append(tokens, admin)
-		}
-	}
 	base := strings.TrimSpace(c.addr)
 	if !strings.HasPrefix(base, "http://") && !strings.HasPrefix(base, "https://") {
 		base = "http://" + base

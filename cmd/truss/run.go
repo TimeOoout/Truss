@@ -56,6 +56,20 @@ func runWorkflowCLI(args []string) int {
 		return 1
 	}
 	token := strings.TrimSpace(string(rawTok))
+	if _, pjDir, perr := cliProjectContext(abs); perr == nil {
+		ptFile := projectTokenFile(*dataDir, pjDir)
+		if pi, perr := os.Stat(ptFile); perr == nil {
+			stale := false
+			if ai, aerr := os.Stat(filepath.Join(*dataDir, "admin.token")); aerr == nil && ai.ModTime().After(pi.ModTime()) {
+				stale = true
+			}
+			if !stale {
+				if pt, terr := readProjectToken(*dataDir, pjDir); terr == nil {
+					token = pt
+				}
+			}
+		}
+	}
 	body, _ := json.Marshal(map[string]string{"dir": abs, "workflow": *workflowID})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

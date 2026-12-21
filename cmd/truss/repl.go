@@ -289,3 +289,17 @@ func runREPL(ctx context.Context, cancel context.CancelFunc, addr, dataDir strin
 		fmt.Print("truss> ")
 	}
 }
+
+// runREPLReady 等 app.OnReady 回传真实监听地址（端口占用 fallback 时不能再用 opts.Addr）。
+func runREPLReady(ctx context.Context, cancel context.CancelFunc, fallback string, ready <-chan string, dataDir string) {
+	addr := fallback
+	if addr == "" {
+		addr = "127.0.0.1:7777"
+	}
+	select {
+	case actual := <-ready:
+		addr = actual
+	case <-time.After(15 * time.Second):
+	}
+	runREPL(ctx, cancel, addr, dataDir)
+}

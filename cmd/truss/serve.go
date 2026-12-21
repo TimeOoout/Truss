@@ -92,6 +92,8 @@ func startDaemon(addr, dataDir string, idle time.Duration) int {
 		fmt.Fprintln(os.Stderr, "truss serve -daemon:", err)
 		return 1
 	}
+	addrPath := filepath.Join(data, "truss.addr")
+	_ = os.Remove(addrPath)
 	if raw, err := os.ReadFile(pidPath); err == nil {
 		pid, _ := strconv.Atoi(strings.TrimSpace(string(raw)))
 		if hostHealthy(addr) {
@@ -131,14 +133,32 @@ func startDaemon(addr, dataDir string, idle time.Duration) int {
 		fmt.Fprintln(os.Stderr, "truss serve -daemon: 写 PID 失败:", err)
 		return 1
 	}
-	_ = cmd.Process.Release()
-	_ = logFile.Close()
-	if !waitHostHealthy(addr, 8*time.Second) {
+	actual, ready := waitDaemonReady(addrPath, addr, 8*time.Second)
+	if !ready {
+		_ = cmd.Process.Kill()
+		_ = os.Remove(pidPath)
+		_ = logFile.Close()
 		fmt.Fprintf(os.Stderr, "truss serve -daemon: 宿主未在 8s 内就绪；查看日志 %s\n", logPath)
 		return 1
 	}
-	fmt.Printf("Truss 已在后台启动\n  pid: %d\n  addr: %s\n  log: %s\n  stop: truss stop -data %s\n", pid, addr, logPath, dataDir)
+	_ = cmd.Process.Release()
+	_ = logFile.Close()
+	fmt.Printf("Truss 已在后台启动\n  pid: %d\n  addr: %s\n  log: %s\n  stop: truss stop -data %s\n", pid, actual, logPath, dataDir)
 	return 0
+}
+
+func waitDaemonReady(addrPath, fallback string, timeout time.Duration) (string, bool) {
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		if raw, err := os.ReadFile(addrPath); err == nil {
+			actual := strings.TrimSpace(string(raw))
+			if actual != "" && waitHostHealthy(actual, 300*time.Millisecond) {
+				return actual, true
+			}
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+	return fallback, false
 }
 
 func stopHost(dataDir string) int {
@@ -158,11 +178,16 @@ func stopHost(dataDir string) int {
 		fmt.Fprintln(os.Stderr, "truss stop:", err)
 		return 1
 	}
+	if !processImageMatches(pid) {
+		fmt.Fprintf(os.Stderr, "truss stop: PID %d 不是当前 truss 可执行映像（PID 可能已复用或陈旧），拒绝停止\n", pid)
+		return 1
+	}
 	if err := proc.Kill(); err != nil {
 		fmt.Fprintln(os.Stderr, "truss stop:", err)
 		return 1
 	}
 	_ = os.Remove(pidPath)
+	_ = os.Remove(filepath.Join(filepath.Dir(pidPath), "truss.addr"))
 	fmt.Printf("已停止 Truss 宿主（pid=%d）\n", pid)
 	return 0
 }

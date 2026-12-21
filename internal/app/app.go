@@ -58,6 +58,8 @@ type Config struct {
 
 	// IdleTimeout 是打开插件的空闲回收阈值；0 关闭。
 	IdleTimeout time.Duration
+	// OnReady 在监听地址确定后调用（真实 addr 可能因端口占用 fallback；CR-247）。
+	OnReady func(addr string)
 }
 
 // Run 启动框架，阻塞直到 ctx 被取消或发生不可恢复的错误。
@@ -94,6 +96,9 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	if addr != cfg.Addr {
 		slog.Warn("端口被占用，已自动顺延", "want", cfg.Addr, "actual", addr)
+	}
+	if cfg.OnReady != nil {
+		cfg.OnReady(addr)
 	}
 
 	// 打开注册表。失败就直接返回：数据目录不可用是配置问题，
@@ -220,6 +225,8 @@ func Run(ctx context.Context, cfg Config) error {
 		BusPublishForToken:     st.busPublishForToken,
 		BusSubscribeForToken:   st.busSubscribeForToken,
 		ApprovalToken:          approvalToken,
+		ListRunsForProject:     st.listRunsForProject,
+		GetRunForProject:       st.getRunForProject,
 	}
 	st.capDeps = capDeps
 

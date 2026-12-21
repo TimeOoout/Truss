@@ -186,3 +186,12 @@ goal 表单
 - 更新 MCP tool count 断言：read-only 12 / allow-write 25。
 - 验证：go test ./... 459 pass；go vet 通过；构建 13,279,744 B（v2.5.7-alpha）。
 - 仍待：goal action 结果结构化测试、Hook Stop gate、自动 stage round/模板（下一轮）。
+
+## 实施进度补充（0084 slice 2：自动 start 阶段 round）
+
+- GoalStage 增加 roundId/roundFencing/roundNode 与可选起始 node；GoalStageSpec 可显式 node，缺省取 workflow 的第一个节点并校验存在。
+- goal start 在写入 Goal 之前用 twc/round.StartWithWorkflow(pc.Root, workflow, node) 自动开始第一阶段 round，记录 RoundID/Fencing/Attempts=1；失败则 goal start 失败。
+- goal context 返回 roundId/roundFencing/roundNode，供 hook/agent 衔接。
+- goal_test 更新：断言 start 后阶段已有 roundId、fencing、node=check。
+- 验证：go test ./... 459 pass；go vet 通过；构建 13,283,328 B（v2.5.7-alpha）。
+- 仍未完成：阶段验收真正执行与自动推进/归档、hook Stop gate、模板化 dev/cr/test、嵌套 depth 校验、MCP/端到端回归。

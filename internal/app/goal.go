@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/round"
 )
 
 type GoalBudget struct {
@@ -35,6 +36,7 @@ type GoalStageSpec struct {
 	WorkflowSHA256  string          `json:"workflowSha256,omitempty"`
 	InlineWorkflow  json.RawMessage `json:"inlineWorkflow,omitempty"`
 	AcceptanceNodes []string        `json:"acceptanceNodes,omitempty"`
+	Node            string          `json:"node,omitempty"`
 }
 
 type GoalStage struct {
@@ -46,6 +48,9 @@ type GoalStage struct {
 	WorkflowSHA256  string          `json:"workflowSha256"`
 	InlineWorkflow  json.RawMessage `json:"inlineWorkflow,omitempty"`
 	AcceptanceNodes []string        `json:"acceptanceNodes"`
+	RoundID         string          `json:"roundId,omitempty"`
+	RoundFencing    uint64          `json:"roundFencing,omitempty"`
+	RoundNode       string          `json:"roundNode,omitempty"`
 	Status          string          `json:"status"`
 	Attempts        int             `json:"attempts"`
 	RoundIDs        []string        `json:"roundIds,omitempty"`
@@ -204,6 +209,14 @@ func validateGoalStage(projectDir string, in GoalStageSpec) (GoalStage, error) {
 		}
 		st.AcceptanceNodes = append(st.AcceptanceNodes, n)
 	}
+	node := strings.TrimSpace(in.Node)
+	if node == "" && len(dag.Nodes) > 0 {
+		node = dag.Nodes[0].ID
+	}
+	if node != "" && !nodes[node] {
+		return st, fmt.Errorf("stage %s 的起始节点 %q 不在 workflow 中", st.ID, node)
+	}
+	st.RoundNode = node
 	if len(st.AcceptanceNodes) == 0 {
 		for _, n := range dag.Nodes {
 			if n.Builtin != "" {
@@ -271,6 +284,17 @@ func (s *stack) goalStart(pc *projectContext, payload map[string]any) (any, erro
 		g.Stages = append(g.Stages, st)
 	}
 	g.Stages[0].Status = "running"
+	if node := g.Stages[0].RoundNode; node != "" {
+		rr, rerr := round.StartWithWorkflow(pc.Root, g.Stages[0].WorkflowID, node)
+		if rerr != nil {
+			return nil, fmt.Errorf("自动开始阶段 round 失败: %w", rerr)
+		}
+		g.Stages[0].RoundID = rr.Round.ID
+		g.Stages[0].RoundFencing = rr.Round.FencingToken
+		g.Stages[0].RoundIDs = append(g.Stages[0].RoundIDs, rr.Round.ID)
+		g.Stages[0].Attempts = 1
+		g.TotalRounds = 1
+	}
 	if err := atomicWriteJSON(s.goalPath(pc, g.ID), g); err != nil {
 		return nil, err
 	}
@@ -362,5 +386,6 @@ func goalContext(g *GoalState) any {
 		"currentStage": g.CurrentStage, "stageId": st.ID, "stageTitle": st.Title,
 		"instructions": st.Instructions, "acceptanceNodes": st.AcceptanceNodes,
 		"budget": g.Budget, "totalRounds": g.TotalRounds, "noProgress": g.NoProgress,
+		"roundId": st.RoundID, "roundFencing": st.RoundFencing, "roundNode": st.RoundNode,
 	}
 }

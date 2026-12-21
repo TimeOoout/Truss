@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/TimeOoout/truss/twc/round"
 )
 
 func TestGoalStateStartStatusContextAbort(t *testing.T) {
@@ -17,6 +19,8 @@ func TestGoalStateStartStatusContextAbort(t *testing.T) {
 	data := filepath.Join(root, "data")
 	st := newStack(nil, "127.0.0.1:1", nil)
 	st.dataDir = data
+	round.SetDataDir(data)
+	defer round.SetDataDir("")
 	ctx := context.Background()
 	payload := map[string]any{
 		"dir": proj, "goal": "make it done", "stages": []any{
@@ -30,6 +34,9 @@ func TestGoalStateStartStatusContextAbort(t *testing.T) {
 	g, ok := raw.(*GoalState)
 	if !ok || g.Status != "running" || len(g.Stages) != 1 || g.Budget.MaxRounds != 15 || g.Budget.TimeBudgetMinutes != 240 {
 		t.Fatalf("unexpected goal: %#v", raw)
+	}
+	if g.Stages[0].RoundID == "" || g.Stages[0].RoundFencing == 0 || g.Stages[0].RoundNode != "check" {
+		t.Fatalf("stage should auto-start round: %#v", g.Stages[0])
 	}
 	if _, err := os.Stat(st.goalPath(&projectContext{ID: projectIDFor(filepath.Join(proj, "truss.project"))}, g.ID)); err != nil {
 		t.Fatalf("goal file not persisted: %v", err)

@@ -45,11 +45,11 @@ func TestMCPWriteToolsRequireAllowAndCallHost(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	if got := toolDefinitions(false); len(got) != 10 {
-		t.Fatalf("read-only tools=%d, want 10", len(got))
+	if got := toolDefinitions(false); len(got) != 12 {
+		t.Fatalf("read-only tools=%d, want 12", len(got))
 	}
-	if got := toolDefinitions(true); len(got) != 22 {
-		t.Fatalf("allow-write tools=%d, want 22", len(got))
+	if got := toolDefinitions(true); len(got) != 25 {
+		t.Fatalf("allow-write tools=%d, want 25", len(got))
 	}
 	ro := &server{cfg: Config{DataDir: filepath.Join(root, ".truss")}}
 	if _, err := ro.callTool(context.Background(), "workflow_run", json.RawMessage(`{}`)); err == nil || !strings.Contains(err.Error(), "-allow-write") {

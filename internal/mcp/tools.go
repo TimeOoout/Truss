@@ -63,6 +63,8 @@ func toolDefinitions(allowWrite bool) []toolDef {
 		{Name: "round_finish", Description: "结束当前 M30 round：校验 round id/fencingToken/stateVersion，跑 project.CheckProjectDir 门禁，写 handoff 并递增 stateVersion。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"round": map[string]any{"type": "string"}, "fencing": map[string]any{"type": "integer"}, "outcome": map[string]any{"type": "string", "enum": []string{"ok", "failed"}}, "summary": map[string]any{"type": "string"}, "artifacts": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}, "next": map[string]any{"type": "string"}, "openQuestions": map[string]any{"type": "array", "items": map[string]any{"type": "string"}}, "dir": map[string]any{"type": "string"}}, "required": []string{"round", "fencing"}}},
 		{Name: "round_state", Description: "只读：读取项目的 round 检查点状态（stateVersion / round / last）。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"dir": map[string]any{"type": "string", "description": "项目目录（可选）"}}}},
 		{Name: "round_renew", Description: "续租当前 round 的 lease（round id + fencingToken，延长 1 小时）。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"round": map[string]any{"type": "string"}, "fencing": map[string]any{"type": "integer"}, "dir": map[string]any{"type": "string"}}, "required": []string{"round", "fencing"}}},
+		{Name: "goal_status", Description: "只读：读取项目当前 goal 状态（Host 持有；无 active goal 返回 active:false）。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"dir": map[string]any{"type": "string", "description": "项目目录（可选）"}}}},
+		{Name: "goal_context", Description: "只读：读取当前 goal/stage 的上下文（目标、当前阶段、验收节点、预算用量）。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"dir": map[string]any{"type": "string", "description": "项目目录（可选）"}}}},
 		{Name: "logs", Description: "只读：返回最近一个日志会话的事件（events.jsonl 的末尾 N 条）。",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{
 				"lines": map[string]any{"type": "integer", "minimum": 1, "maximum": mcpMaxLogLines},
@@ -99,6 +101,10 @@ func (s *server) callTool(ctx context.Context, name string, raw json.RawMessage)
 		return roundStateTool(raw)
 	case "round_renew":
 		return roundRenewTool(raw)
+	case "goal_status":
+		return s.goalReadTool(ctx, "status", raw)
+	case "goal_context":
+		return s.goalReadTool(ctx, "context", raw)
 	default:
 		if isWriteTool(name) {
 			if !s.cfg.AllowWrite {
@@ -112,7 +118,7 @@ func (s *server) callTool(ctx context.Context, name string, raw json.RawMessage)
 
 func isWriteTool(name string) bool {
 	switch name {
-	case "workflow_run", "run_list", "run_get", "run_answer", "twc_plan", "twc_apply", "plugin_install", "plugin_uninstall", "plugin_open", "plugin_close", "approval_list", "approval_answer":
+	case "workflow_run", "run_list", "run_get", "run_answer", "twc_plan", "twc_apply", "plugin_install", "plugin_uninstall", "plugin_open", "plugin_close", "approval_list", "approval_answer", "goal_action":
 		return true
 	}
 	return false

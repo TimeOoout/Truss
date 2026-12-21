@@ -276,6 +276,32 @@ func (s *server) writeTool(ctx context.Context, name string, raw json.RawMessage
 			return nil, perr
 		}
 		return s.hostDo(ctx, http.MethodPost, "/v1/approvals/"+url.PathEscape(args.ID)+"/decision", body, "application/json", false, project)
+	case "goal_action":
+		var args struct {
+			Action  string         `json:"action"`
+			Dir     string         `json:"dir"`
+			Payload map[string]any `json:"payload"`
+		}
+		if err := decodeStrict(raw, &args); err != nil {
+			return nil, fmt.Errorf("参数不合法: %w", err)
+		}
+		args.Action = strings.TrimSpace(args.Action)
+		switch args.Action {
+		case "start", "status", "context", "next", "check", "finish", "abort":
+		default:
+			return nil, fmt.Errorf("goal_action 不支持 action %q", args.Action)
+		}
+		dir, derr := resolveMCPProjectDir(args.Dir)
+		if derr != nil {
+			return nil, derr
+		}
+		payload := args.Payload
+		if payload == nil {
+			payload = map[string]any{}
+		}
+		payload["dir"] = dir
+		body, _ := writeJSONBody(payload)
+		return s.hostDo(ctx, http.MethodPost, "/v1/project/goal/"+args.Action, body, "application/json", false, dir)
 	default:
 		return nil, fmt.Errorf("%w: %s", errUnknownTool, name)
 	}
@@ -391,5 +417,6 @@ func writeToolDefinitions() []toolDef {
 		{Name: "plugin_close", Description: "写：关闭插件（含依赖它的运行中插件）。", InputSchema: props(map[string]any{"id": str("插件节点 id（name@version）")}, "id")},
 		{Name: "approval_list", Description: "读：列出运行时权限审批（默认全部；status=pending 过滤）。", InputSchema: props(map[string]any{"status": str("可选状态过滤"), "project": str("可选项目目录（多项目上下文）")})},
 		{Name: "approval_answer", Description: "写：审批一个 pending 权限申请（POST /v1/approvals/{id}/decision；MCP 通道 actor=agent，human-only 需人类凭据）。", InputSchema: props(map[string]any{"id": str("approval id"), "decision": str("approve / deny"), "scope": str("once / run"), "reason": str("可选理由"), "project": str("可选项目目录（多项目上下文）")}, "id", "decision")},
+		{Name: "goal_action", Description: "写：Goal Host API（start/status/context/next/check/finish/abort），payload 为完整 JSON 参数（dir 由 MCP cwd 解析）。", InputSchema: props(map[string]any{"action": str("start/status/context/next/check/finish/abort"), "dir": str("项目目录（可选）"), "payload": map[string]any{"type": "object", "description": "goal 参数，例如 start 的 goal/stages/budget"}}, "action")},
 	}
 }

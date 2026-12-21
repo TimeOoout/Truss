@@ -178,3 +178,11 @@ goal 表单
 - 新增 CLI `truss goal start -file <goal.json>|status|context|next|check|finish|abort`（hostHTTP + project token ensure）。
 - 新增 TestGoalStateStartStatusContextAbort 覆盖 start/status/context/abort、持久化、单 active goal 拒绝与默认预算。
 - 待下次切片：MCP goal tools；模板化 dev/cr/test stages；自动 start 阶段 round；check 真正执行确定性验收节点并写证据；hook Stop gate/预算/进展 digest；嵌套 depth<=1 校验与引用 sha 迁移拒绝；更多回归。
+
+## 实施进度补充（0084 slice 1：MCP goal tools）
+
+- 新增只读 MCP 工具 `goal_status`、`goal_context`（Host `/v1/project/goal/{status,context}` 客户端，路径经 resolveMCPProjectDir）。
+- 新增写 MCP 工具 `goal_action`（start/status/context/next/check/finish/abort，payload map + dir 自动 Abs），受 `-allow-write` 约束。
+- 更新 MCP tool count 断言：read-only 12 / allow-write 25。
+- 验证：go test ./... 459 pass；go vet 通过；构建 13,279,744 B（v2.5.7-alpha）。
+- 仍待：goal action 结果结构化测试、Hook Stop gate、自动 stage round/模板（下一轮）。

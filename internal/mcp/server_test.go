@@ -61,8 +61,8 @@ func TestInitializeListAndNotifications(t *testing.T) {
 	var list struct {
 		Tools []toolDef `json:"tools"`
 	}
-	if err := json.Unmarshal(resps[1].Result, &list); err != nil || len(list.Tools) != 10 {
-		t.Fatalf("tools/list 应有 10 个工具: %s (%v)", resps[1].Result, err)
+	if err := json.Unmarshal(resps[1].Result, &list); err != nil || len(list.Tools) != 12 {
+		t.Fatalf("tools/list 应有 12 个工具: %s (%v)", resps[1].Result, err)
 	}
 	names := map[string]bool{}
 	for _, tl := range list.Tools {

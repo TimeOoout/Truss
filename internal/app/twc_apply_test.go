@@ -19,7 +19,7 @@ func TestApplyTWCCandidateWritesAndBacksUp(t *testing.T) {
 	pj := filepath.Join(root, project.DirName)
 	writeTestFile(t, filepath.Join(pj, "project.json"), `{"schemaVersion":"twc/v1","name":"old","description":"old","acceptance":["ok"]}`)
 	writeTestFile(t, filepath.Join(pj, "workflows/default.json"), `{"schemaVersion":"twc/v1","nodes":[{"id":"old","builtin":"project-check"}]}`)
-	s := &stack{projectRoot: root}
+	s := &stack{ownContext: &projectContext{Root: root}}
 	c := planner.Candidate{
 		Project:  jsonRaw(`{"schemaVersion":"twc/v1","name":"new","description":"new desc","acceptance":["ok"]}`),
 		Workflow: jsonRaw(`{"schemaVersion":"twc/v1","nodes":[{"id":"new","builtin":"project-check"}]}`),
@@ -50,7 +50,7 @@ func TestApplyTWCCandidateRejectsInvalidWithoutWrite(t *testing.T) {
 	old := `{"schemaVersion":"twc/v1","name":"old","description":"old","acceptance":["ok"]}`
 	writeTestFile(t, filepath.Join(pj, "project.json"), old)
 	writeTestFile(t, filepath.Join(pj, "workflows/default.json"), `{"schemaVersion":"twc/v1","nodes":[{"id":"x","builtin":"project-check"}]}`)
-	s := &stack{projectRoot: root}
+	s := &stack{ownContext: &projectContext{Root: root}}
 	_, err := s.applyTWCCandidate("", planner.Candidate{
 		Project:  jsonRaw(`{"schemaVersion":"bad"}`),
 		Workflow: jsonRaw(`{"schemaVersion":"twc/v1","nodes":[]}`),
@@ -69,7 +69,7 @@ func TestApplyTWCCandidateUpdatesUniqueNonDefaultWorkflow(t *testing.T) {
 	pj := filepath.Join(root, project.DirName)
 	writeTestFile(t, filepath.Join(pj, "project.json"), `{"schemaVersion":"twc/v1","name":"old","description":"old","acceptance":["ok"]}`)
 	writeTestFile(t, filepath.Join(pj, "workflows/page.json"), `{"schemaVersion":"twc/v1","nodes":[{"id":"old","builtin":"project-check"}]}`)
-	s := &stack{projectRoot: root}
+	s := &stack{ownContext: &projectContext{Root: root}}
 	c := planner.Candidate{
 		Project:  jsonRaw(`{"schemaVersion":"twc/v1","name":"new","description":"new desc","acceptance":["ok"]}`),
 		Workflow: jsonRaw(`{"schemaVersion":"twc/v1","nodes":[{"id":"new","builtin":"project-check"}]}`),

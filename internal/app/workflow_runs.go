@@ -278,7 +278,7 @@ func (s *stack) approvalsForProjectRoot(root string) *capability.ApprovalManager
 			return p.Approvals
 		}
 	}
-	return s.approvals
+	return nil
 }
 
 // registerRun 登记一个活动运行；单 run 时 project:/run: 指向它，多 run 并发时 fail closed。
@@ -374,7 +374,7 @@ func (s *stack) applyRunRootsLocked(h *capability.Host) {
 	}
 	switch len(s.activeRuns) {
 	case 0:
-		h.SetProjectRoot(s.projectRoot)
+		h.SetProjectRoot(s.projectRootDir())
 		h.SetRunRoot("")
 		h.SetRunID("")
 	case 1:

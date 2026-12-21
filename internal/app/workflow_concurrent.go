@@ -42,12 +42,10 @@ func (s *stack) forkForProject(ctx *projectContext) *stack {
 	rt.ownContext = ctx
 	rt.ws = ctx.WS
 	rt.proj = ctx.Spec
-	rt.projectRoot = ctx.Root
 	rt.workspaceShared = ctx.WorkspaceShared
 	if ctx.WorkspaceShared == "" && s.dataDir != "" {
 		rt.runsDir = projectRunsDir(s.dataDir, ctx.ID)
 	}
-	rt.approvals = ctx.Approvals
 	rt.toolchainRoot = s.toolchainRoot
 	rt.idleTimeout = s.idleTimeout
 	rt.newRuntime = s.newRuntime
@@ -79,7 +77,7 @@ func (s *stack) runBuiltinOnlyWorkflow(ctx context.Context, pjDir string, spec *
 	rt.registerRun(runID, pc.Root, runDir)
 	defer func() {
 		rt.unregisterRun(runID)
-		rt.approvals.RevokeRun(runID)
+		pc.Approvals.RevokeRun(runID)
 	}()
 	rec := RunRecord{RunID: runID, ProjectRoot: pc.Root, Status: "running", StartedAt: time.Now().UTC()}
 	interactor := &hostInteractor{st: rt, rec: &rec, runDir: runDir}

@@ -139,3 +139,11 @@
 - activity.json 发布读取 round 时，若 `.truss/rounds.json` 不存在则回退读取 `<dataDir>/projects/<id>/rounds.json` 镜像。
 - hook 读取 rounds 的兼容路径同样在本地缺失时回退 dataDir mirror。
 - 验证：go test ./... 449 pass；go vet 通过；构建 13,231,104 B（v2.5.7-alpha）。
+
+## 后续架构进度（第十四轮：删除 projectRoot/approvals legacy 字段）
+
+- 删除 stack.projectRoot 与 stack.approvals 字段；新增 projectRootDir()/approvalManager() 从 ownContext 取项目根与审批管理器。
+- stack.load 的插件 env/allowlist/Approvals、workflow old path、workflow_concurrent、twc_plan/apply、run host roots、status sort 全部改走 ProjectContext 派生 helper。
+- 更新 twc_apply_test 的 stack 字面量使用 ownContext.
+- 剩余 legacy：stack.ws / stack.proj / workspaceShared 仍保留（测试与 workspace 兼容路径）。
+- 验证：go test ./... 449 pass；go vet 通过；构建 13,231,616 B（v2.5.7-alpha）。

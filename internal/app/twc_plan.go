@@ -147,7 +147,7 @@ func (s *stack) planTWCHTTP(ctx context.Context, provider string, req planner.Re
 	if strings.TrimSpace(req.Workflow) == "" {
 		target := strings.TrimSpace(dir)
 		if target == "" {
-			target = s.projectRoot
+			target = s.projectRootDir()
 		}
 		if target != "" {
 			if pjDir, ferr := project.FindProjectRoot(target); ferr == nil {

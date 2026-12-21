@@ -28,7 +28,7 @@ type savedProjectFile struct {
 func (s *stack) applyTWCCandidate(dir string, c planner.Candidate) (map[string]any, error) {
 	root := strings.TrimSpace(dir)
 	if root == "" {
-		root = s.projectRoot
+		root = s.projectRootDir()
 	}
 	if strings.TrimSpace(root) == "" {
 		return nil, fmt.Errorf("写回需要 dir（项目目录），且宿主没有启动项目根")

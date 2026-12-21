@@ -59,9 +59,6 @@ type stack struct {
 	// workspaceShared 是 workspace: 逻辑根的物理根（工作区共享区）；空表示未配置。
 	workspaceShared string
 
-	// projectRoot 是 project: 逻辑根的物理根（当前活跃项目根）；空表示未配置。
-	projectRoot string
-
 	// runStateMu 保护 activeRuns。单个活动 run 时 project:/run: 指向它；
 	// 并发多个 run 时两者 fail closed（空），避免跨 run 串写。
 	runStateMu sync.Mutex
@@ -79,9 +76,6 @@ type stack struct {
 	ws   *workspace.Workspace
 	proj *project.ProjectSpec
 
-	// approvals 是 M32 运行时权限申请/审批管理器（跨 stack reload 保留）。
-	approvals *capability.ApprovalManager
-
 	// newRuntime 可注入的运行时工厂：测试用它替换真实子进程（集成测试需要）。
 	newRuntime func(*manifest.Manifest) (runtime.Runtime, error)
 
@@ -98,6 +92,20 @@ type stack struct {
 
 	// capDeps 是能力网关的依赖集合；wasm stdio 桥复用 ExecForPlugin。
 	capDeps httpapi.CapabilityDeps
+}
+
+func (s *stack) projectRootDir() string {
+	if s.ownContext != nil {
+		return s.ownContext.Root
+	}
+	return ""
+}
+
+func (s *stack) approvalManager() *capability.ApprovalManager {
+	if s.ownContext != nil {
+		return s.ownContext.Approvals
+	}
+	return nil
 }
 
 // runScope 是一个活动工作流运行的目录作用域。
@@ -201,7 +209,7 @@ func (s *stack) statuses() []scheduler.Status {
 		}
 	}
 	s.projectsMu.Unlock()
-	sort.Slice(runtimes, func(i, j int) bool { return runtimes[i].projectRoot < runtimes[j].projectRoot })
+	sort.Slice(runtimes, func(i, j int) bool { return runtimes[i].projectRootDir() < runtimes[j].projectRootDir() })
 	for _, rt := range runtimes {
 		rt.mu.RLock()
 		rs := rt.sched
@@ -275,7 +283,7 @@ func (s *stack) load(ctx context.Context) error {
 				"TRUSS_HOST_ADDR="+s.hostAddr,
 				"TRUSS_HOST_TOKEN="+pt,
 				"TRUSS_PLUGIN_CONFIG="+string(cfg),
-				"TRUSS_PROJECT_ROOT="+s.projectRoot,
+				"TRUSS_PROJECT_ROOT="+s.projectRootDir(),
 			),
 		}
 		if m.Declared.Mode == manifest.ModePython {
@@ -305,7 +313,7 @@ func (s *stack) load(ctx context.Context) error {
 					"TRUSS_PLUGIN_NAME=" + m.Declared.Name,
 					"TRUSS_PLUGIN_VERSION=" + m.Declared.Version,
 					"TRUSS_PLUGIN_DATA=" + dirs[name],
-					"TRUSS_PROJECT_ROOT=" + s.projectRoot,
+					"TRUSS_PROJECT_ROOT=" + s.projectRootDir(),
 				},
 				OpenFile: func(_ context.Context, path, mode string) (runtime.WasmFile, error) {
 					f, err := s.capDeps.OpenFileForPlugin(name, path, mode)
@@ -394,9 +402,9 @@ func (s *stack) load(ctx context.Context) error {
 	}
 	host := capability.NewHost(capability.NewPolicy(manifests,
 		capability.WithAllowlist(effectiveAllowlist(s.ws, s.proj)),
-		capability.WithApprovals(s.approvals)), dataRoot,
+		capability.WithApprovals(s.approvalManager())), dataRoot,
 		capability.WithWorkspaceRoot(s.workspaceShared),
-		capability.WithProjectRoot(s.projectRoot))
+		capability.WithProjectRoot(s.projectRootDir()))
 
 	// 新栈构建成功，先原子替换指针（避免窗口内 open/close 拿到已停止的旧调度器），再停旧栈。
 	s.mu.Lock()

@@ -18,7 +18,7 @@
     "stage": "alpha",
     "stageNote": "v2.5.8-alpha 模板与使用流程优化周期：新增 devnote-check/devnote-index/cr-format builtins、devnote/cr 内置 workflow 格式门禁、hook install；0084 切片1–3 已通过独立验收",
     "checked": "2026-12-22",
-    "acceptanceBaseline": "`go test ./...` 478 个 pass（396 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,413,376 B（约 12.79 MiB）/ v2.5.8-alpha（模板与使用流程优化：devnote/cr 格式门禁 + hook install）",
+    "acceptanceBaseline": "`go test ./...` 478 个 pass（396 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,413,888 B（约 12.79 MiB）/ v2.5.8-alpha（模板与使用流程优化：devnote/cr 格式门禁 + hook install）",
     "readmeStatus": "当前为 **v2.5.8-alpha**：0084 方案A 切片1–3 已通过独立验收；新增 devnote/cr 内置 workflow 格式门禁与 `truss hook install`；下一步模板与使用流程优化。"
   },
   "rounds": [

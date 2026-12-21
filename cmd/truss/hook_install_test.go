@@ -28,6 +28,9 @@ func TestInstallClaudeHooksMergesAndIdempotent(t *testing.T) {
 	if settings["theme"] != "dark" || !strings.Contains(string(raw), "my-custom-hook") || !strings.Contains(string(raw), "hook --host claude-code") {
 		t.Fatalf("existing settings or hook missing: %s", raw)
 	}
+	if strings.Contains(string(raw), `\"/opt/truss\" hook`) {
+		t.Fatalf("simple hook path must not be quoted (PowerShell parsing): %s", raw)
+	}
 	hooks := settings["hooks"].(map[string]any)
 	for _, ev := range []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SubagentStop"} {
 		if _, ok := hooks[ev]; !ok {

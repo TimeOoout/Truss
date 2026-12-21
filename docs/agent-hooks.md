@@ -58,6 +58,21 @@ truss hook install --host claude-code -dir . [-exe /abs/path/truss] [-data /abs/
 
 Claude Code 会把 hook 的 stdin JSON 原样传给命令；Truss 读取其中的 `cwd`、`hook_event_name`、`tool_name`。`--event` 显式事件仍可用于自定义包装脚本。
 
+### DeepSeek Harness（DSH）通过 hook bridge 使用
+
+DSH 不直接读 `.claude/settings.json`，但官方实验包 `@deepseek-ai/dsh-hooks-claude-code`（+ peer `@deepseek-ai/dsh-hook-protocol`）可以把这份 Claude Code hooks 配置桥接到 DSH 的 `tools/pre-execute` / `post-execute` / `agent/turn-stopping` 等扩展点。Desktop 安装默认不带这两个实验包，需要在当前 profile 安装并以一个包含以下行的本地 bundle 插入 bridge（`configPath` 指向本项目的 `.claude/settings.json`）：
+
+```yaml
+- insert:
+    - id: hooks-claude-code-truss
+      name: '@deepseek-ai/dsh-hooks-claude-code'
+      config:
+        configPath: E:/path/to/Truss/.claude/settings.json
+        projectDir: E:/path/to/Truss
+```
+
+安装后在 `list_plugins` 中确认 `include:hooks-claude-code-truss` 的 `fiberPhase=active`；hook 配置在 bridge 加载时读取。DSH 工具名是小写 `write`/`edit`/`apply_patch`，matcher 需要包含这些名字（`truss hook install` 已同时写入 Claude Code 与 DSH 的编辑工具名）。在 Windows 上 bridge 用 PowerShell 执行 hook 命令，无空格路径不能加 `"..."` 引号（新版 `truss hook install` 已按需引用）。
+
 ## workflow decision 节点
 
 WorkflowDAG 节点新增可选 `decision` 字段，用于长任务中途让 agent 或人做决策：

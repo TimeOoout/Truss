@@ -25,3 +25,7 @@ B：新增 builtin 检查与 `truss hook install`，确定性生成/合并 `.cla
 - 新增 devnote 必须按完整模板；旧 devnote 不批量改写，避免无意义的大规模文档 churn。
 - 安装 hook 会修改项目 `.claude/settings.json`（合并而非覆盖，重复安装幂等）；不改变当前 DSH 会话行为，Claude Code 会话才会实际触发 hook。
 - 后续新增 builtin 时应在 builtinTasks 与 workflow 资产/测试同步登记。
+
+## 补充：DSH 自带 hook bridge（2026-12-22）
+
+DSH 有官方实验桥 `@deepseek-ai/dsh-hooks-claude-code` / `@deepseek-ai/dsh-hook-protocol`（0.3.0-rc.4，Desktop 默认不随安装依赖携带）。要让 hook 对本 agent 生效，需在当前 profile 安装这两个包并插入配置了 `configPath` 的 bridge 行；本次已通过本地 bundle `@local/dsh-truss-claude-hooks` 安装并确认 `include:hooks-claude-code-truss` 为 active。DSH 工具名为小写 `write`/`edit`/`apply_patch`，因此 matcher 也包含它们；Windows bridge 以 PowerShell 执行命令，无空格路径不能带引号，`truss hook install` 已改为按需引用并会更新旧命令。

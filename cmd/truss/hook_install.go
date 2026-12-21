@@ -24,7 +24,16 @@ type claudeHookGroup struct {
 }
 
 func hookCommand(exe, dataDir string) string {
-	return fmt.Sprintf("%q hook --host claude-code --data %q", filepath.ToSlash(exe), filepath.ToSlash(dataDir))
+	// 路径没有空白时不加引号：PowerShell 会把 `"exe" hook ...` 解析成意外 token，
+	// 而 DSH 的 Claude Code hook bridge 在 Windows 上用 PowerShell 执行命令。
+	quote := func(s string) string {
+		s = filepath.ToSlash(s)
+		if strings.ContainsAny(s, " \t\"'") {
+			return `"` + strings.ReplaceAll(s, `"`, `\"`) + `"`
+		}
+		return s
+	}
+	return fmt.Sprintf("%s hook --host claude-code --data %s", quote(exe), quote(dataDir))
 }
 
 func installClaudeHooks(projectDir, exe, dataDir string) (string, int, error) {
@@ -69,6 +78,10 @@ func installClaudeHooks(projectDir, exe, dataDir string) (string, int, error) {
 				c, _ := h["command"].(string)
 				if strings.Contains(c, "hook --host claude-code") {
 					found = true
+					if c != cmd {
+						h["command"] = cmd
+						added++
+					}
 				}
 			}
 		}

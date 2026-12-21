@@ -8,7 +8,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**alpha**（v2.5.8-alpha 模板与使用流程优化周期：新增 devnote-check/devnote-index/cr-format builtins、devnote/cr 内置 workflow 格式门禁、hook install；0084 切片1–3 已通过独立验收）
 - 最后核对：2026-12-22
-- 验收基线：`go test ./...` 478 个 pass（396 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,413,376 B（约 12.79 MiB）/ v2.5.8-alpha（模板与使用流程优化：devnote/cr 格式门禁 + hook install）
+- 验收基线：`go test ./...` 478 个 pass（396 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,413,888 B（约 12.79 MiB）/ v2.5.8-alpha（模板与使用流程优化：devnote/cr 格式门禁 + hook install）
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---

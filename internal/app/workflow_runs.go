@@ -14,14 +14,11 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
-	"strings"
 	"time"
 
+	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/workflow"
-	"github.com/TimeOoout/truss/twc/workspace"
-
-	"github.com/TimeOoout/truss/internal/capability"
 )
 
 var runIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
@@ -43,10 +40,7 @@ func (s *stack) runsRoot() string {
 	if s.runsDir != "" {
 		return s.runsDir
 	}
-	if s.workspaceShared == "" {
-		return ""
-	}
-	return filepath.Join(filepath.Dir(s.workspaceShared), "runs", "workflows")
+	return ""
 }
 
 func projectRunsDir(dataDir, projectID string) string {
@@ -110,21 +104,8 @@ func (s *stack) runRoots() []string {
 			out = append(out, root)
 		}
 	}
-	add := func(shared string) {
-		if shared == "" {
-			return
-		}
-		root := filepath.Join(filepath.Dir(shared), "runs", "workflows")
-		addRoot(root)
-	}
 	addRoot(s.runsRoot())
-	add(s.workspaceShared)
-	s.projectsMu.Lock()
-	for _, p := range s.projects {
-		add(p.WorkspaceShared)
-	}
-	s.projectsMu.Unlock()
-	// CR-262：重启后从 dataDir/projects/<id>/root.txt 恢复已知项目的 runs 目录。
+	// 扫描 dataDir/projects/<id>/runs/workflows（自描述项目目录，不依赖 workspace）。
 	if s.dataDir != "" {
 		if entries, err := os.ReadDir(filepath.Join(s.dataDir, "projects")); err == nil {
 			for _, e := range entries {
@@ -132,19 +113,6 @@ func (s *stack) runRoots() []string {
 					continue
 				}
 				addRoot(projectRunsDir(s.dataDir, e.Name()))
-				raw, err := os.ReadFile(filepath.Join(s.dataDir, "projects", e.Name(), "root.txt"))
-				if err != nil {
-					continue
-				}
-				root := strings.TrimSpace(string(raw))
-				if root == "" {
-					continue
-				}
-				if wsDir, err := workspace.FindWorkspaceRoot(root); err == nil {
-					if wsSpec, err := loadWorkspaceSpec(wsDir); err == nil && workspaceContainsProject(wsSpec, wsDir, root) {
-						add(workspace.SharedDir(wsDir))
-					}
-				}
 			}
 		}
 	}

@@ -161,3 +161,11 @@
 - ensureHookHost 返回错误：自动 startDaemon 返回非 0 或启动后仍不健康时返回明确错误（包含 addr/data 及手动 `truss serve -daemon` 命令）。
 - runHook 在自动启动失败时把错误附加到 hook message；工具事件即使原先 allow 也转 block，确保 fail-closed；session-start 保留可解析 JSON 并给出错误说明。
 - 验证：go test ./... 449 pass；go vet 通过；构建 13,232,640 B（v2.5.7-alpha）。
+
+## 后续架构进度（第十七轮：删除 workspaceShared 与 workspace 兼容读取）
+
+- 删除 stack.workspaceShared 与 projectContext.WS / WorkspaceConfigDir / WorkspaceShared 字段。
+- stack.load 不再传 workspace root（WithWorkspaceRoot("")），runsRoot 不再从 workspaceShared 推断；runRoots 只扫描 dataDir/projects/<id>/runs/workflows，移除旧 root.txt→workspace→shared 兼容路径。
+- workflow old path/builtin fork 不再从 workspaceShared 生成 wsRoot；forkForProject 不复制 workspace 字段。
+- 测试 setup 从 st.workspaceShared 改为 st.dataDir=root；并发 runs 断言改用 st.findRunRoot。
+- 验证：go test ./... 449 pass（367 顶层 + 82 子测试）；go vet 通过；构建 13,225,984 B（v2.5.7-alpha）。

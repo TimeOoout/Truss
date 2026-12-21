@@ -135,9 +135,6 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 		h.ResetUsage("")
 	} // 每次 run 新配额窗口（CR-199）
 	wsRoot := ""
-	if s.workspaceShared != "" {
-		wsRoot = filepath.Dir(s.workspaceShared)
-	}
 	runID := workspace.NewRunID()
 	runDir := ""
 	if s.runsDir != "" {

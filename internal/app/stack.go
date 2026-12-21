@@ -56,9 +56,6 @@ type stack struct {
 	hostAddr string
 	logf     func(event string, fields map[string]any)
 
-	// workspaceShared 是 workspace: 逻辑根的物理根（工作区共享区）；空表示未配置。
-	workspaceShared string
-
 	// runStateMu 保护 activeRuns。单个活动 run 时 project:/run: 指向它；
 	// 并发多个 run 时两者 fail closed（空），避免跨 run 串写。
 	runStateMu sync.Mutex
@@ -406,7 +403,7 @@ func (s *stack) load(ctx context.Context) error {
 	host := capability.NewHost(capability.NewPolicy(manifests,
 		capability.WithAllowlist(effectiveAllowlist(nil, s.projectSpec())),
 		capability.WithApprovals(s.approvalManager())), dataRoot,
-		capability.WithWorkspaceRoot(s.workspaceShared),
+		capability.WithWorkspaceRoot(""),
 		capability.WithProjectRoot(s.projectRootDir()))
 
 	// 新栈构建成功，先原子替换指针（避免窗口内 open/close 拿到已停止的旧调度器），再停旧栈。

@@ -12,7 +12,7 @@ import (
 
 func TestDecisionPauseAnswerRoundTrip(t *testing.T) {
 	root := t.TempDir()
-	s := &stack{workspaceShared: filepath.Join(root, "shared")}
+	s := &stack{runsDir: filepath.Join(root, "shared", "runs", "workflows")}
 	rec := RunRecord{RunID: "run-ask", Status: "running", StartedAt: time.Now()}
 	if err := s.saveRun(rec); err != nil {
 		t.Fatal(err)

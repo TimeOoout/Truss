@@ -23,7 +23,7 @@ func TestMultiProjectContextsSequentialAndTokens(t *testing.T) {
 	}
 	st := newStack(reg, "127.0.0.1:9999", nil)
 	st.dataDir = filepath.Join(root, ".truss")
-	st.workspaceShared = filepath.Join(root, "shared")
+	st.dataDir = root
 	makeProject := func(name, approver string) string {
 		proj := filepath.Join(root, name)
 		writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
@@ -108,7 +108,7 @@ func TestPluginWorkflowsAcrossProjectsCanOverlap(t *testing.T) {
 	st.newRuntime = func(*manifest.Manifest) (runtime.Runtime, error) {
 		return &blockingRuntime{name: "itest", entered: entered, release: release}, nil
 	}
-	st.workspaceShared = filepath.Join(root, "shared")
+	st.dataDir = root
 	var projects []string
 	for _, name := range []string{"a", "b"} {
 		proj := filepath.Join(root, name)
@@ -176,7 +176,7 @@ func TestBuiltinOnlyMultiProjectConcurrentRuns(t *testing.T) {
 	}
 	st := newStack(reg, "127.0.0.1:9999", nil)
 	st.dataDir = filepath.Join(root, ".truss")
-	st.workspaceShared = filepath.Join(root, "shared")
+	st.dataDir = root
 	var projects []string
 	for _, name := range []string{"a", "b"} {
 		proj := filepath.Join(root, name)
@@ -277,7 +277,7 @@ func TestCR235CR265ApprovalSpecRefresh(t *testing.T) {
 		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"approvals":{"enabled":true,"approver":"agent"}}`)
 	st := newStack(nil, "127.0.0.1:1", nil)
 	st.dataDir = filepath.Join(root, "data")
-	st.workspaceShared = filepath.Join(root, "shared")
+	st.dataDir = root
 	first, err := st.ensureProjectApprovals(proj)
 	if err != nil {
 		t.Fatal(err)

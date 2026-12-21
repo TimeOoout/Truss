@@ -38,7 +38,7 @@ func TestRunProjectBuiltinOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := newStack(reg, "127.0.0.1:9999", nil)
-	st.workspaceShared = filepath.Join(root, "shared")
+	st.dataDir = root
 
 	proj := filepath.Join(root, "proj")
 	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
@@ -132,7 +132,7 @@ func TestRunProjectPluginNode(t *testing.T) {
 	rt := &callRuntime{}
 	st := newStack(reg, "127.0.0.1:9999", nil)
 	st.newRuntime = func(*manifest.Manifest) (runtime.Runtime, error) { return rt, nil }
-	st.workspaceShared = filepath.Join(root, "shared")
+	st.dataDir = root
 	if err := st.load(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +173,7 @@ func TestRunProjectConcurrentRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := newStack(reg, "127.0.0.1:9999", nil)
-	st.workspaceShared = filepath.Join(root, "shared")
+	st.dataDir = root
 	proj := filepath.Join(root, "proj")
 	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
 		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
@@ -203,7 +203,11 @@ func TestRunProjectConcurrentRuns(t *testing.T) {
 		if r.Status != "succeeded" {
 			t.Fatalf("运行状态应为 succeeded: %+v", r)
 		}
-		if _, err := os.Stat(filepath.Join(root, "runs", "workflows", r.RunID, "run.json")); err != nil {
+		runRoot, err := st.findRunRoot(r.RunID)
+		if err != nil {
+			t.Fatalf("缺少运行记录目录: %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(runRoot, r.RunID, "run.json")); err != nil {
 			t.Fatalf("缺少运行记录文件: %v", err)
 		}
 	}
@@ -241,7 +245,7 @@ func TestRunProjectPublisherlessPlugin(t *testing.T) {
 	rt := &callRuntime{}
 	st := newStack(reg, "127.0.0.1:9999", nil)
 	st.newRuntime = func(*manifest.Manifest) (runtime.Runtime, error) { return rt, nil }
-	st.workspaceShared = filepath.Join(root, "shared")
+	st.dataDir = root
 	if err := st.load(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +278,7 @@ func TestLoadReappliesActiveRunRoots(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := newStack(reg, "127.0.0.1:9999", nil)
-	st.workspaceShared = filepath.Join(root, "shared")
+	st.dataDir = root
 	ctx := context.Background()
 	if err := st.load(ctx); err != nil {
 		t.Fatal(err)

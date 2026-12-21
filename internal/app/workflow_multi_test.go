@@ -17,7 +17,7 @@ func TestRunProjectSelectsNamedWorkflow(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := newStack(reg, "127.0.0.1:9999", nil)
-	st.workspaceShared = filepath.Join(root, "shared")
+	st.dataDir = root
 	proj := filepath.Join(root, "proj")
 	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
 		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)

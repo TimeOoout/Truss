@@ -9,7 +9,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"time"
 
 	"github.com/TimeOoout/truss/twc/project"
@@ -40,8 +39,7 @@ func (s *stack) forkForProject(ctx *projectContext) *stack {
 	}
 	rt.dataDir = s.dataDir
 	rt.ownContext = ctx
-	rt.workspaceShared = ctx.WorkspaceShared
-	if ctx.WorkspaceShared == "" && s.dataDir != "" {
+	if s.dataDir != "" {
 		rt.runsDir = projectRunsDir(s.dataDir, ctx.ID)
 	}
 	rt.toolchainRoot = s.toolchainRoot
@@ -54,9 +52,6 @@ func (s *stack) forkForProject(ctx *projectContext) *stack {
 func (s *stack) runBuiltinOnlyWorkflow(ctx context.Context, pjDir string, spec *project.ProjectSpec, dag *project.WorkflowDAG, pc *projectContext) (any, error) {
 	rt := s.forkForProject(pc)
 	wsRoot := ""
-	if rt.workspaceShared != "" {
-		wsRoot = filepath.Dir(rt.workspaceShared)
-	}
 	runID := workspace.NewRunID()
 	runDir := ""
 	if rt.runsDir != "" {

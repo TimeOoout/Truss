@@ -56,8 +56,7 @@ func (s *stack) projectRuntime(ctx context.Context, pc *projectContext) (*stack,
 func (s *stack) buildProjectRuntime(ctx context.Context, pc *projectContext) (*stack, error) {
 	s.projectsMu.Lock()
 	snapshot := &projectContext{
-		Root: pc.Root, PjDir: pc.PjDir, ID: pc.ID, Token: pc.Token, Spec: pc.Spec, WS: pc.WS,
-		WorkspaceConfigDir: pc.WorkspaceConfigDir, WorkspaceShared: pc.WorkspaceShared, Approvals: pc.Approvals,
+		Root: pc.Root, PjDir: pc.PjDir, ID: pc.ID, Token: pc.Token, Spec: pc.Spec, Approvals: pc.Approvals,
 	}
 	s.projectsMu.Unlock()
 	rt := s.forkForProject(snapshot)

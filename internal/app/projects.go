@@ -23,20 +23,17 @@ import (
 )
 
 type projectContext struct {
-	Root               string
-	PjDir              string
-	ID                 string
-	Token              string
-	Spec               *project.ProjectSpec
-	WS                 *workspace.Workspace
-	WorkspaceConfigDir string
-	WorkspaceShared    string
-	Approvals          *capability.ApprovalManager
-	Runtime            *stack // M35：项目级 runtime stack（自己 scheduler/host/tokens/runMu）
-	RunMu              sync.Mutex
-	ActMu              sync.Mutex
-	RuntimeStale       bool
-	RuntimeGen         uint64
+	Root         string
+	PjDir        string
+	ID           string
+	Token        string
+	Spec         *project.ProjectSpec
+	Approvals    *capability.ApprovalManager
+	Runtime      *stack // M35：项目级 runtime stack（自己 scheduler/host/tokens/runMu）
+	RunMu        sync.Mutex
+	ActMu        sync.Mutex
+	RuntimeStale bool
+	RuntimeGen   uint64
 }
 
 func canonicalProjectDir(pjDir string) string {
@@ -95,7 +92,7 @@ func (s *stack) ensureProjectContext(pjDir string, spec *project.ProjectSpec) (*
 		return nil, fmt.Errorf("生成项目 token 失败: %w", err)
 	}
 	ctx := &projectContext{
-		Root: root, PjDir: canon, ID: id, Token: token, Spec: spec, WorkspaceShared: s.workspaceShared,
+		Root: root, PjDir: canon, ID: id, Token: token, Spec: spec,
 		Approvals: capability.NewApprovalManager(enabled, approver, 10*time.Minute, capability.WithApprovalAudit(audit)),
 	}
 	if s.dataDir != "" {

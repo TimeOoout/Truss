@@ -262,3 +262,10 @@ goal 表单
 - goal start 的 template 支持逗号分隔（如 "dev,test" 或 "dev,cr,test"），逐个生成 stage，重名报错；workflow override 仍可覆盖。
 - 新增 TestGoalTemplateMultipleStages（dev,test → 两个 stage，第一 round 自动启动）。
 - 验证：go test ./... 467 pass（385 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,310,976 B（v2.5.7-alpha）。
+
+## 实施验证（0084 真实 e2e，2026-12-22）
+
+- 在 .cache/goal-e2e-case 用真实 bin/truss.exe 跑通：quickstart demo → serve -daemon（127.0.0.1:51837）→ goal start -file（template=dev）→ 自动 stage round（20261221T160220-4bc427b6, fencing=1, node=project-check）→ hook --host claude-code --event stop → hook 调 goal check 执行 default workflow → run 20261221-160220-e680 succeeded → stage succeeded/evidence=[runId] → round finish → goal status=done（finishReason=all stages accepted, totalRounds=1）。
+- 验证 goal 文件落盘 <dataDir>/projects/8f59bc8f3a927d0c/goals/20261221-160220-0a0c18a7.json，run.json 存在、evidence 可查；Stop allow 后 Claude adapter 输出 {} exit 0。
+- 同时修复 `truss goal start -file` 接受 UTF-8 BOM（Windows PowerShell 写文件常见）。
+- 该案例覆盖 goal→auto round→确定性检查→done；尚未覆盖“修改→失败→修复→block/再次验收”的完整失败重试真实案例（已由 app 回归测试覆盖逻辑）。

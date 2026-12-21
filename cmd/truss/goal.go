@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"flag"
@@ -43,6 +44,7 @@ func runGoal(args []string) int {
 			fmt.Fprintln(os.Stderr, "truss goal start:", err)
 			return 1
 		}
+		raw = bytes.TrimPrefix(raw, []byte{0xEF, 0xBB, 0xBF})
 		if err := json.Unmarshal(raw, &payload); err != nil {
 			fmt.Fprintln(os.Stderr, "truss goal start: JSON 非法:", err)
 			return 1

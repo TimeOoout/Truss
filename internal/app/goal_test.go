@@ -132,3 +132,85 @@ func TestGoalTemplateDevStage(t *testing.T) {
 		t.Fatalf("template dev stage wrong: %#v", raw)
 	}
 }
+
+func TestGoalCheckAdvancesAcrossTwoStageRounds(t *testing.T) {
+	root := t.TempDir()
+	proj := filepath.Join(root, "proj")
+	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
+	for _, id := range []string{"dev", "test"} {
+		writeTestFile(t, filepath.Join(proj, "truss.project", "workflows", id+".json"),
+			`{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`)
+	}
+	data := filepath.Join(root, "data")
+	st := newStack(nil, "127.0.0.1:1", nil)
+	st.dataDir = data
+	round.SetDataDir(data)
+	defer round.SetDataDir("")
+	ctx := context.Background()
+	payload := map[string]any{
+		"dir": proj, "goal": "two stages", "stages": []any{
+			map[string]any{"id": "dev", "workflow": "dev"},
+			map[string]any{"id": "test", "workflow": "test"},
+		},
+	}
+	startRaw, err := st.projectGoalAction(ctx, "start", payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g0 := startRaw.(*GoalState)
+	if len(g0.Stages) != 2 || g0.Stages[0].RoundID == "" || g0.Stages[1].RoundID != "" {
+		t.Fatalf("initial stage rounds wrong: %#v", g0)
+	}
+	first, err := st.projectGoalAction(ctx, "check", map[string]any{"dir": proj})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g1 := first.(*GoalState)
+	if g1.CurrentStage != 1 || g1.Stages[0].Status != "succeeded" || g1.Stages[1].Status != "running" || g1.Stages[1].RoundID == "" || g1.Stages[0].RoundID == g1.Stages[1].RoundID || g1.TotalRounds != 2 {
+		t.Fatalf("advance to stage 2 wrong: %#v", g1)
+	}
+	second, err := st.projectGoalAction(ctx, "check", map[string]any{"dir": proj})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g2 := second.(*GoalState)
+	if g2.Status != "done" || g2.Stages[1].Status != "succeeded" {
+		t.Fatalf("two-stage goal should be done: %#v", g2)
+	}
+}
+
+func TestGoalCheckFailureNoProgressBlocks(t *testing.T) {
+	root := t.TempDir()
+	proj := filepath.Join(root, "proj")
+	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
+	writeTestFile(t, filepath.Join(proj, "truss.project", "workflows", "default.json"),
+		`{"schemaVersion":"twc/v1","nodes":[{"id":"fail","builtin":"no-such-builtin"}]}`)
+	data := filepath.Join(root, "data")
+	st := newStack(nil, "127.0.0.1:1", nil)
+	st.dataDir = data
+	round.SetDataDir(data)
+	defer round.SetDataDir("")
+	ctx := context.Background()
+	payload := map[string]any{"dir": proj, "goal": "fail goal", "stages": []any{map[string]any{"id": "dev", "workflow": "default"}}}
+	if _, err := st.projectGoalAction(ctx, "start", payload); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := st.projectGoalAction(ctx, "check", map[string]any{"dir": proj})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := raw.(*GoalState)
+	if g.NoProgress != 1 || g.Stages[0].LastError == "" {
+		t.Fatalf("first failure should count noProgress=1: %#v", g)
+	}
+	raw, err = st.projectGoalAction(ctx, "check", map[string]any{"dir": proj})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g = raw.(*GoalState)
+	if g.Status != "blocked" || g.NoProgress < 2 {
+		t.Fatalf("second no-progress failure should block goal: %#v", g)
+	}
+}

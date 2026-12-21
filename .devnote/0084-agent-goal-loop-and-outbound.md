@@ -250,3 +250,9 @@ goal 表单
 - projectGoalCheck 在 stage.WorkflowID==inline 时不再直接报未实现：解析内嵌 RawMessage 的 WorkflowDAG，读取/解析项目 spec，调用 runBuiltinOnlyWorkflow（forced runId + RoundCredentials context）执行内置节点；插件节点不在该路径支持范围。
 - 限制：inline stage 的自动 round start 仍依赖 round.StartWithWorkflow 项目 workflow id，尚不能为纯 inline 自动建 round；因此该路径目前只是后续 inline 支持的运行基础，未宣称 inline goal 可用。
 - 验证：go test ./... 464 pass（382 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,310,464 B（v2.5.7-alpha）。
+
+## 实施进度补充（0084 多阶段/失败回归）
+
+- 新增 TestGoalCheckAdvancesAcrossTwoStageRounds：dev→test 两阶段，stage1 check 通过自动 finish stage1 round、start stage2 独立 round（RoundID 不同、TotalRounds=2），stage2 check 后 goal=done。
+- 新增 TestGoalCheckFailureNoProgressBlocks：未知 builtin 使 run 失败；连续两次项目 digest 不变 → NoProgress=2、goal=blocked、LastError 记录。
+- 验证：go test ./... 466 pass（384 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,310,464 B（v2.5.7-alpha）。

@@ -83,3 +83,29 @@ func TestHookReadsHostActivitySnapshot(t *testing.T) {
 		t.Fatalf("activity snapshot active round should allow: %+v", allowed)
 	}
 }
+
+func TestHookGuardsBashMCPAndStop(t *testing.T) {
+	root := writeHookProject(t)
+	for _, tool := range []string{"Bash", "mcp__truss__workflow_run", "mcp__truss__twc_apply"} {
+		got := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: tool})
+		if got.Decision != "block" {
+			t.Fatalf("%s without round should block: %+v", tool, got)
+		}
+	}
+	if got := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Read"}); got.Decision != "allow" {
+		t.Fatalf("Read should allow: %+v", got)
+	}
+	if err := os.MkdirAll(filepath.Join(root, ".truss"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	state := `{"round":{"id":"r1","workflow":"default","node":"check","status":"started","leaseExpiresAt":"` + time.Now().Add(time.Hour).UTC().Format(time.RFC3339) + `"}}`
+	if err := os.WriteFile(filepath.Join(root, ".truss", "rounds.json"), []byte(state), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Bash"}); got.Decision != "allow" {
+		t.Fatalf("Bash with active round should allow: %+v", got)
+	}
+	if got := hookDecision(hookEvent{Event: "Stop", Dir: root}); got.Decision != "block" {
+		t.Fatalf("Stop with active round should block: %+v", got)
+	}
+}

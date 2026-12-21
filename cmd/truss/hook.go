@@ -20,13 +20,32 @@ import (
 )
 
 type hookEvent struct {
-	Event         string `json:"event"`
-	Host          string `json:"host,omitempty"`
-	HookEventName string `json:"hook_event_name,omitempty"`
-	Cwd           string `json:"cwd,omitempty"`
-	Dir           string `json:"dir,omitempty"`
-	Tool          string `json:"tool,omitempty"`
-	ToolName      string `json:"tool_name,omitempty"`
+	Event         string          `json:"event"`
+	Host          string          `json:"host,omitempty"`
+	HookEventName string          `json:"hook_event_name,omitempty"`
+	Cwd           string          `json:"cwd,omitempty"`
+	Dir           string          `json:"dir,omitempty"`
+	Tool          string          `json:"tool,omitempty"`
+	ToolName      string          `json:"tool_name,omitempty"`
+	ToolInput     json.RawMessage `json:"tool_input,omitempty"`
+}
+
+func isGuardedWriteTool(tool string) bool {
+	if isEditTool(tool) {
+		return true
+	}
+	t := strings.ToLower(strings.TrimSpace(tool))
+	if t == "bash" || t == "shell" {
+		return true
+	}
+	if strings.Contains(t, "mcp__") {
+		for _, name := range []string{"workflow_run", "run_answer", "twc_apply", "approval_answer", "plugin_install", "plugin_uninstall"} {
+			if strings.Contains(t, name) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 type hookResult struct {
@@ -124,15 +143,20 @@ func hookDecision(event hookEvent) hookResult {
 		}
 		res.Context = b.String()
 	case "pre-tool", "pretooluse":
-		if isEditTool(event.Tool) {
+		if isGuardedWriteTool(event.Tool) {
 			if activeRoundIn(pjDir) == nil {
 				res.Decision = "block"
 				res.Message = "编辑前先走 Truss 检查点：运行 `truss twc context -workflow <id> -node <节点>` 并 `truss twc round start -workflow <id> -node <节点>`，然后按该 workflow 执行（truss hook: no active round）。"
 			}
 		}
 	case "post-tool", "posttooluse":
-		if isEditTool(event.Tool) {
+		if isGuardedWriteTool(event.Tool) {
 			res.Message = "修改后请用 `truss run -workflow <id> .` 验证；不要把已编排的检查手工重放一遍。"
+		}
+	case "stop", "subagentstop", "subagent-stop":
+		if r := activeRoundIn(pjDir); r != nil {
+			res.Decision = "block"
+			res.Message = fmt.Sprintf("active round %s 尚未 finish；先完成 truss run 并用 `truss twc round finish` 收口后再停止。", r.ID)
 		}
 	}
 	return res

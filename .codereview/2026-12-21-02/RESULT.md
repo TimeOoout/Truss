@@ -97,3 +97,13 @@
 - 注意：round CLI 现在已经走 Host API 并发布 activity 快照；hook 自动拉起宿主尚未实现（缺失/失效时仍只回退读取）。
 
 验证：go test ./... 447 pass（365 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,220,864 B（v2.5.7-alpha）。
+
+## 后续架构进度（第八轮：hook 覆盖收紧）
+
+- PreToolUse 现在把 Bash/Shell 及 MCP 写工具（workflow_run/run_answer/twc_apply/approval_answer/plugin_install/plugin_uninstall）纳入需 active round 的写操作；只读工具继续放行。
+- 新增 Stop/SubagentStop 事件：仍有 active round 时返回 block 并提示先 `truss twc round finish`。
+- hookEvent 保留 tool_input 供后续解析 Bash 命令/文件路径。
+- 新增 `TestHookGuardsBashMCPAndStop`。
+- 仍未完成 hook 自动拉起宿主、Stop 绑定 run 完成检查、命令级精细解析。
+
+验证：go test ./... 448 pass（366 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,221,888 B（v2.5.7-alpha）。

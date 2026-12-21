@@ -81,6 +81,9 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	if spec == nil || dag == nil {
 		return nil, fmt.Errorf("项目规格/工作流解析失败")
 	}
+	if err := s.checkRoundRunAdmission(ctx, filepath.Dir(pjDir)); err != nil {
+		return nil, err
+	}
 	projectCtx := s.ownContext
 	if projectCtx == nil {
 		projectCtx, err = s.ensureProjectContext(pjDir, spec)

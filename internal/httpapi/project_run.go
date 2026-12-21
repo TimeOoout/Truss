@@ -13,6 +13,22 @@ import (
 	"time"
 )
 
+type roundCredKey struct{}
+
+type RoundCredentials struct {
+	RoundID string
+	Fencing uint64
+}
+
+func WithRoundCredentials(ctx context.Context, c RoundCredentials) context.Context {
+	return context.WithValue(ctx, roundCredKey{}, c)
+}
+
+func RoundCredentialsFromContext(ctx context.Context) RoundCredentials {
+	c, _ := ctx.Value(roundCredKey{}).(RoundCredentials)
+	return c
+}
+
 func handleProjectRun(run func(context.Context, string, string) (any, error), token string, insecure bool, projectAuth ...func(token, dir string) bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		isAdmin := authorized(r, token, insecure)
@@ -29,6 +45,8 @@ func handleProjectRun(run func(context.Context, string, string) (any, error), to
 		var req struct {
 			Dir      string `json:"dir"`
 			Workflow string `json:"workflow"`
+			RoundID  string `json:"roundId"`
+			Fencing  uint64 `json:"fencing"`
 		}
 		body := http.MaxBytesReader(w, r.Body, maxBody)
 		dec := json.NewDecoder(body)
@@ -41,7 +59,8 @@ func handleProjectRun(run func(context.Context, string, string) (any, error), to
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "项目令牌无权运行该项目"})
 			return
 		}
-		res, err := run(r.Context(), req.Dir, req.Workflow)
+		rctx := WithRoundCredentials(r.Context(), RoundCredentials{RoundID: req.RoundID, Fencing: req.Fencing})
+		res, err := run(rctx, req.Dir, req.Workflow)
 		if err != nil {
 			writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "result": res})
 			return

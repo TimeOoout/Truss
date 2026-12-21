@@ -120,6 +120,8 @@ func (s *server) writeTool(ctx context.Context, name string, raw json.RawMessage
 		var args struct {
 			Dir      string `json:"dir"`
 			Workflow string `json:"workflow"`
+			RoundID  string `json:"roundId"`
+			Fencing  uint64 `json:"fencing"`
 		}
 		if err := decodeStrict(raw, &args); err != nil {
 			return nil, fmt.Errorf("参数不合法: %w", err)
@@ -128,7 +130,7 @@ func (s *server) writeTool(ctx context.Context, name string, raw json.RawMessage
 		if err != nil {
 			return nil, err
 		}
-		body, _ := writeJSONBody(map[string]any{"dir": dir, "workflow": args.Workflow})
+		body, _ := writeJSONBody(map[string]any{"dir": dir, "workflow": args.Workflow, "roundId": args.RoundID, "fencing": args.Fencing})
 		return s.hostDo(ctx, http.MethodPost, "/v1/project/run/async", body, "application/json", false, dir)
 	case "run_list":
 		var args struct{}

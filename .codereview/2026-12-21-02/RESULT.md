@@ -68,3 +68,13 @@
 - 尚未切 hook 读取（避免 round CLI 未写快照导致 stale）；Activity/ActiveRound 仍未迁移到 Host 状态机，Run/Round 互斥与 round API 仍待后续切片。
 
 验证：go test ./... 445 pass（363 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,197,824 B（v2.5.7-alpha）。
+
+## 后续架构进度（第五轮：run 的 round 凭据准入）
+
+- HTTP `/v1/project/run` 支持 `roundId` 与 `fencing` 字段并放入请求 context（httpapi.RoundCredentialsFromContext）。
+- app run 准入检查读取项目 `.truss/rounds.json`：有未过期 started round 时，run 必须携带匹配的 roundId+fencing，否则明确拒绝；过期 round 不阻塞直接 run。
+- CLI `truss run` 自动读取当前项目 active round 并附带 roundId/fencing；MCP workflow_run 支持 roundId/fencing 参数并传给 async 请求。
+- 新增 `TestRoundRunAdmissionRequiresMatchingCredentials`。
+- 注意：round start/finish 本身仍走本地 twc/round，尚未由 Host Activity/ActMu 权威持有，round CLI 走宿主 API 与 ActiveRun 拒绝 round 操作仍待后续切片。
+
+验证：go test ./... 446 pass（364 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,202,432 B（v2.5.7-alpha）。

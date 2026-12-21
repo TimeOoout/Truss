@@ -19,6 +19,8 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+
+	"github.com/TimeOoout/truss/twc/round"
 )
 
 func runWorkflowCLI(args []string) int {
@@ -55,7 +57,12 @@ func runWorkflowCLI(args []string) int {
 		fmt.Fprintln(os.Stderr, "truss run:", err)
 		return 1
 	}
-	body, _ := json.Marshal(map[string]string{"dir": abs, "workflow": *workflowID})
+	roundID := ""
+	var fencing uint64
+	if st, rerr := round.ReadState(abs); rerr == nil && st.Round != nil && st.Round.Status == "started" {
+		roundID, fencing = st.Round.ID, st.Round.FencingToken
+	}
+	body, _ := json.Marshal(map[string]any{"dir": abs, "workflow": *workflowID, "roundId": roundID, "fencing": fencing})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

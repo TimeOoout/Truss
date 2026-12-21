@@ -2,7 +2,7 @@
 
 // 本文件（pathlink_unix.go）：判断路径项是否为符号链接。
 //
-// truss: v2.5.6-beta.1
+// truss: v2.5.6-beta
 package main
 
 import "os"

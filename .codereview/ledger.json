@@ -13,13 +13,13 @@
     "note": "Legacy rounds are migrated read-only. New closed rounds may not leave P0–P2 (or promised-contract findings) unfixed; P3 may close only when an ownerRound is recorded."
   },
   "project": {
-    "version": "v2.5.6-beta.1",
+    "version": "v2.5.6-beta",
     "versionName": "Where_the_expedition_starts",
-    "stage": "beta.1",
-    "stageNote": "第十三轮 CR 第四次修复验收未通过（v2.5.6-beta.1）：CR-294 在 fallback/port0/不同 addr 重复启动时仍删运行中 daemon 的 PID/addr；待修与第五次验收；M32 GUI 后移 v2+",
+    "stage": "beta",
+    "stageNote": "第十三轮 CR 验收通过（v2.5.6-beta）：CR-230～CR-297 闭合；M32 GUI 后移 v2+",
     "checked": "2026-12-21",
     "acceptanceBaseline": "`go test ./...` 442 个 pass（360 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,154,816 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
-    "readmeStatus": "当前为 **v2.5.6-beta.1**：第十三轮 CR 第四次修复验收未通过（仅余 CR-294 的 fallback/port0/不同 addr 路径），待修与第五次验收；M32 GUI 后移 v2+；M12/M13/M15 推迟到 v2+。"
+    "readmeStatus": "当前为 **v2.5.6-beta**：第十三轮 CR 验收通过，CR-230～CR-297 闭合；M32 GUI 后移 v2+；M12/M13/M15 推迟到 v2+。"
   },
   "rounds": [
     {
@@ -148,9 +148,9 @@
       "topic": "第十三轮：v2.5.6-beta.1 M31–M35 功能面与多项目/并发 runtime 独立评审",
       "baseline": "`0a626c7`（评审开始时工作区干净）",
       "entry": "2026-12-21-01/README.md",
-      "status": "**验收未通过（第四次）**：CR-293/295/296/297 已通过；CR-294 仅修同地址路径，fallback/port0/不同 addr 的重复启动仍删除运行中 daemon 的 PID/addr，见 [04-acceptance-4.md](2026-12-21-01/04-acceptance-4.md)",
+      "status": "**验收通过（第五次 / 最终）**：CR-230～CR-297 共 68 条本轮 finding 全部处理并验收，CR 闭合；见 [05-acceptance-5.md](2026-12-21-01/05-acceptance-5.md)",
       "legacy": false,
-      "closed": false
+      "closed": true
     }
   ],
   "findings": [
@@ -3081,7 +3081,9 @@
       "severity": "P1",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-231",
@@ -3096,7 +3098,9 @@
       "severity": "P1",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-232",
@@ -3111,7 +3115,9 @@
       "severity": "P1",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-233",
@@ -3126,7 +3132,9 @@
       "severity": "P1",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-234",
@@ -3141,7 +3149,9 @@
       "severity": "P1",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待第二次验收）"
+      "statusText": "已修（待第二次验收）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-235",
@@ -3156,7 +3166,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-236",
@@ -3170,7 +3182,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-237",
@@ -3185,7 +3199,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-238",
@@ -3200,7 +3216,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-239",
@@ -3214,7 +3232,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-240",
@@ -3228,7 +3248,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-241",
@@ -3243,7 +3265,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-242",
@@ -3258,7 +3282,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待第二次验收）"
+      "statusText": "已修（待第二次验收）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-243",
@@ -3273,7 +3299,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待第二次验收）"
+      "statusText": "已修（待第二次验收）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-244",
@@ -3288,7 +3316,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待第二次验收）"
+      "statusText": "已修（待第二次验收）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-245",
@@ -3303,7 +3333,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-246",
@@ -3318,7 +3350,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-247",
@@ -3332,7 +3366,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-248",
@@ -3346,7 +3382,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-249",
@@ -3360,7 +3398,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-250",
@@ -3375,7 +3415,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-251",
@@ -3389,7 +3431,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-252",
@@ -3403,7 +3447,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-253",
@@ -3417,7 +3463,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-254",
@@ -3431,7 +3479,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-255",
@@ -3445,7 +3495,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-256",
@@ -3459,7 +3511,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-257",
@@ -3473,7 +3527,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待第二次验收）"
+      "statusText": "已修（待第二次验收）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-258",
@@ -3487,7 +3543,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-259",
@@ -3501,7 +3559,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-260",
@@ -3515,7 +3575,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-261",
@@ -3529,7 +3591,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-262",
@@ -3543,7 +3607,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-263",
@@ -3557,7 +3623,9 @@
       "severity": "P1",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待第二次验收）"
+      "statusText": "已修（待第二次验收）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-264",
@@ -3571,7 +3639,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待第二次验收）"
+      "statusText": "已修（待第二次验收）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-265",
@@ -3585,7 +3655,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待第二次验收）"
+      "statusText": "已修（待第二次验收）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-266",
@@ -3599,7 +3671,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待第二次验收）"
+      "statusText": "已修（待第二次验收）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-267",
@@ -3613,7 +3687,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待第二次验收）"
+      "statusText": "已修（待第二次验收）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-268",
@@ -3627,7 +3703,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待第二次验收）"
+      "statusText": "已修（待第二次验收）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-269",
@@ -3641,7 +3719,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待第二次验收）"
+      "statusText": "已修（待第二次验收）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-270",
@@ -3655,7 +3735,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待第二次验收）"
+      "statusText": "已修（待第二次验收）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-271",
@@ -3669,7 +3751,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待第二次验收）"
+      "statusText": "已修（待第二次验收）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-272",
@@ -3683,7 +3767,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待第二次验收）"
+      "statusText": "已修（待第二次验收）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-273",
@@ -3697,7 +3783,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待第二次验收）"
+      "statusText": "已修（待第二次验收）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-274",
@@ -3711,7 +3799,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待第二次验收）"
+      "statusText": "已修（待第二次验收）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-275",
@@ -3725,7 +3815,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待第二次验收）"
+      "statusText": "已修（待第二次验收）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-276",
@@ -3739,7 +3831,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待第二次验收）"
+      "statusText": "已修（待第二次验收）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-277",
@@ -3753,7 +3847,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（新增回归测试）"
+      "statusText": "已修（新增回归测试）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-278",
@@ -3767,7 +3863,9 @@
       "severity": "P1",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-279",
@@ -3781,7 +3879,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-280",
@@ -3795,7 +3895,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-281",
@@ -3809,7 +3911,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-282",
@@ -3823,7 +3927,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-283",
@@ -3837,7 +3943,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-284",
@@ -3851,7 +3959,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-285",
@@ -3865,7 +3975,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-286",
@@ -3879,7 +3991,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-287",
@@ -3893,7 +4007,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-288",
@@ -3907,7 +4023,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-289",
@@ -3921,7 +4039,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-290",
@@ -3935,7 +4055,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-291",
@@ -3949,7 +4071,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-292",
@@ -3963,7 +4087,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（补充回归测试）"
+      "statusText": "已修（补充回归测试）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-293",
@@ -3977,7 +4103,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-294",
@@ -3991,7 +4119,9 @@
       "severity": "P2",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-295",
@@ -4005,7 +4135,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-296",
@@ -4019,7 +4151,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     },
     {
       "id": "CR-297",
@@ -4033,7 +4167,9 @@
       "severity": "P3",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待复验）"
+      "statusText": "已修（待复验）",
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-21-01/05-acceptance-5.md"
     }
   ]
 }

@@ -2,7 +2,7 @@
 
 // 本文件（pathlink_windows.go）：判断路径项是否为 symlink/junction 等重解析点（CR-293）。
 //
-// truss: v2.5.6-beta.1
+// truss: v2.5.6-beta
 package main
 
 import (

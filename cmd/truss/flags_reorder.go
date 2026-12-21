@@ -1,6 +1,6 @@
 // 本文件（flags_reorder.go）：让 Go flag.FlagSet 支持 flags 出现在位置参数之后（CR-276）。
 //
-// truss: v2.5.6-beta.1
+// truss: v2.5.6-beta
 package main
 
 import (

@@ -1,6 +1,6 @@
 // 本文件（stop.go）：POST /v1/admin/stop — admin token + PID 校验的优雅停止请求（CR-287）。
 //
-// truss: v2.5.6-beta.1
+// truss: v2.5.6-beta
 package httpapi
 
 import (

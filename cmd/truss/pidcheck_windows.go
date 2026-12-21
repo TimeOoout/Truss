@@ -2,7 +2,7 @@
 
 // 本文件（pidcheck_windows.go）：停止 daemon 前校验 PID 的可执行映像仍是当前 truss.exe（CR-246）。
 //
-// truss: v2.5.6-beta.1
+// truss: v2.5.6-beta
 package main
 
 import (

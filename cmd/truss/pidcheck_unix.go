@@ -2,7 +2,7 @@
 
 // 本文件（pidcheck_unix.go）：停止 daemon 前校验 PID 可执行映像仍是当前 truss（CR-246）。
 //
-// truss: v2.5.6-beta.1
+// truss: v2.5.6-beta
 package main
 
 import (

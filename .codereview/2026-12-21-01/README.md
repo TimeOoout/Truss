@@ -114,3 +114,4 @@ REPL `project use` 改进程全局 cwd 等。
 - 2026-12-21：第二次修复验收归档 [02-acceptance-2.md](02-acceptance-2.md)：**不通过**（新增 CR-278～CR-292：1 P1 / 9 P2 / 5 P3；构建并发失效、REPL/template 等仍有回归）。
 - 2026-12-21：第三次修复验收归档 [03-acceptance-3.md](03-acceptance-3.md)：**不通过**（新增 CR-293～CR-297：2 P2 / 3 P3；根 junction 写外部、重复 daemon 删 `truss.addr` 等）。
 - 2026-12-21：第四次修复验收归档 [04-acceptance-4.md](04-acceptance-4.md)：**不通过**（CR-293/295/296/297 通过；CR-294 在同址重复启动之外的 fallback/port0/不同 addr 路径仍删运行中 daemon 的 PID/addr）。
+- 2026-12-21：第五次修复验收归档 [05-acceptance-5.md](05-acceptance-5.md)：**通过**。第十三轮 CR（CR-230～CR-297，共 68 条）闭合，版本 `v2.5.6-beta.1 → v2.5.6-beta`。

@@ -226,3 +226,10 @@
 - 新增 TestRoundRunAdmissionExpiredRoundDoesNotBlock：lease 过期 round 不阻塞直接 run。
 - 新增 TestActiveProjectCounter：hasActiveRunForProject 能检测 root.activeProjects 活动计数（round start/finish 的 active run 拦截基础）。
 - 验证：go test ./... 454 pass（372 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,232,128 B（v2.5.7-alpha）。
+
+## 第二十五轮：收口验证与已知未完成
+
+- 重新确认代码提交 3a9d02e（累计 454 pass / 3 skip，go vet/ledger check 通过，构建 13,232,128 B）。
+- 端到端尝试 `truss serve -daemon` + `truss run -workflow default .`：读取新的 round authority statePath、project-token ensure、run 准入链路能工作，但仓库本地 `.truss` 的已安装插件项目 executable 路径缺失（runtime 报 WinError 2，project-check executor 不存在），因此默认 workflow 未通过；这是本机 dataDir 插件产物缺失，不是代码逻辑失败，未计入验证通过项。
+- 代码与文档状态：0082 核心架构已落地（workspace/runs/round 状态 dataDir、token B、Host round API、Activity 快照、hook、周期/重启恢复、legacy 字段清理）；仍需独立验收，不能宣称验收通过。
+- goal max rounds 25 已用完，剩余为独立验收与后续少量细化矩阵（非必须在本 goal 内继续）。

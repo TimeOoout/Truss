@@ -58,6 +58,7 @@ type routerDeps struct {
 	runProject      func(context.Context, string, string) (any, error)
 	runProjectAsync func(context.Context, string, string) (any, error)
 	roundAction     func(context.Context, string, map[string]any) (any, error)
+	goalAction      func(context.Context, string, map[string]any) (any, error)
 
 	// listRuns / getRun 返回工作流运行历史（可为 nil → 503）。
 	listRuns  func() (any, error)
@@ -105,6 +106,10 @@ func WithProjectAsyncRunner(fn func(context.Context, string, string) (any, error
 
 func WithProjectRoundAction(fn func(context.Context, string, map[string]any) (any, error)) Option {
 	return func(d *routerDeps) { d.roundAction = fn }
+}
+
+func WithProjectGoalAction(fn func(context.Context, string, map[string]any) (any, error)) Option {
+	return func(d *routerDeps) { d.goalAction = fn }
 }
 
 // WithPluginCloser 注入关闭插件（连同依赖它的 running 插件）的动作。
@@ -258,6 +263,7 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	mux.HandleFunc("POST /v1/project/run", handleProjectRun(deps.runProject, deps.capability.Token, deps.capability.Insecure, deps.capability.AuthorizeProjectRun))
 	mux.HandleFunc("POST /v1/project/run/async", handleProjectRunAsync(deps.runProjectAsync, deps.capability.Token, deps.capability.Insecure, deps.capability.AuthorizeProjectRun))
 	mux.HandleFunc("POST /v1/project/round/{action}", handleProjectRound(deps.roundAction, deps.capability))
+	mux.HandleFunc("POST /v1/project/goal/{action}", handleProjectRound(deps.goalAction, deps.capability))
 
 	// TWC planner 入口（M22 后续；provider 可显式传入或按 project/workspace/env 解析；apply=true 可写回项目）。
 	mux.HandleFunc("POST /v1/twc/plan", handleTWCPlan(deps.planTWC, deps.capability.Token, deps.capability.Insecure, deps.capability.AuthorizeProjectRun))

@@ -1,7 +1,7 @@
 # 0084 · 按 Workflow 反复驱动 Agent：Hook 目标循环（A，当前）与 Truss Outbound 编排（B，v3）
 
 - 日期：2026-12-21
-- 状态：已定。**当前只做方案 A（Hook 目标循环）；方案 B（Truss 主动编排 Agent）留到 v3**。
+- 状态：已定、实施中。**当前只做方案 A（Hook 目标循环）；方案 B（Truss 主动编排 Agent）留到 v3**。2026-12-21 已实现切片 1 的 Goal 状态模型与 Host API 初版（start/status/context/next/check/abort/finish）。
 - 关联：0019（多会话检查点，Truss 不做 Agent 编排者）、0077（M14 hooks/decision 收口）、0081（多项目并发）、0082（Host/ProjectContext/RuntimeStack 所有权）、0083（同项目并发，当前不做）
 - 对应范围：v2 模板与使用流程优化；v3 有界编排前置设计
 
@@ -169,3 +169,12 @@ goal 表单
 
 - **无进展判定阈值**：**连续 2 次** Stop gate 未检测到项目 digest 变化或检查结果未改善，即判定 blocked/needs-human（不必耗尽 3 次重试）。
 - **额外时间预算默认值**：**默认 4 小时**；goal 从开始到预算耗尽最多 4 小时，可配置覆盖；token/成本预算同样可配置。
+
+## 实施进度（2026-12-21，切片 1 初版）
+
+- 新增 `internal/app/goal.go`：GoalState/GoalStage/GoalBudget 模型；`goals/<goalId>.json` 原子落盘（<dataDir>/projects/<id>/goals/）；单项目单 active goal；默认预算 maxRounds=15 / maxRetriesPerRound=3 / timeBudgetMinutes=240。
+- stage 支持引用 workflow（读取/解析并记录 sha256，可校验输入 sha）或内嵌 workflow 快照（先 project check 等价校验，再 ParseWorkflowDAG；A 深度限制留给 stage 引用嵌套的后续实现）；acceptanceNodes 默认取 builtin 节点。
+- 新增 Host service：start/status/context/next/check/abort/finish 的 app API 与 `POST /v1/project/goal/{action}`（复用 project-token-only + AuthorizeProjectRun 鉴权）。
+- 新增 CLI `truss goal start -file <goal.json>|status|context|next|check|finish|abort`（hostHTTP + project token ensure）。
+- 新增 TestGoalStateStartStatusContextAbort 覆盖 start/status/context/abort、持久化、单 active goal 拒绝与默认预算。
+- 待下次切片：MCP goal tools；模板化 dev/cr/test stages；自动 start 阶段 round；check 真正执行确定性验收节点并写证据；hook Stop gate/预算/进展 digest；嵌套 depth<=1 校验与引用 sha 迁移拒绝；更多回归。

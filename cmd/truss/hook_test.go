@@ -95,6 +95,12 @@ func TestHookGuardsBashMCPAndStop(t *testing.T) {
 	if got := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Read"}); got.Decision != "allow" {
 		t.Fatalf("Read should allow: %+v", got)
 	}
+	if got := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Bash", ToolInput: []byte(`{"command":"ls -la"}`)}); got.Decision != "allow" {
+		t.Fatalf("read-only Bash should allow without round: %+v", got)
+	}
+	if got := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Bash", ToolInput: []byte(`{"command":"echo hi > out.txt"}`)}); got.Decision != "block" {
+		t.Fatalf("Bash redirect must require round: %+v", got)
+	}
 	if err := os.MkdirAll(filepath.Join(root, ".truss"), 0o755); err != nil {
 		t.Fatal(err)
 	}

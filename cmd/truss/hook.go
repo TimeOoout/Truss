@@ -48,6 +48,32 @@ func isGuardedWriteTool(tool string) bool {
 	return false
 }
 
+func guardedToolEvent(event hookEvent) bool {
+	t := strings.ToLower(strings.TrimSpace(event.Tool))
+	if t != "bash" && t != "shell" {
+		return isGuardedWriteTool(event.Tool)
+	}
+	var in struct {
+		Command string `json:"command"`
+	}
+	if len(event.ToolInput) > 0 && json.Unmarshal(event.ToolInput, &in) == nil {
+		cmd := strings.TrimSpace(in.Command)
+		if cmd == "" {
+			return true
+		}
+		if strings.ContainsAny(cmd, ">\n") {
+			return true
+		}
+		lower := strings.ToLower(cmd)
+		for _, prefix := range []string{"ls", "dir", "pwd", "cat ", "type ", "echo ", "rg ", "grep ", "git status", "git diff", "git log", "git show", "git branch", "git rev-parse"} {
+			if lower == prefix || strings.HasPrefix(lower, prefix+" ") || strings.HasPrefix(lower, prefix) && strings.HasSuffix(prefix, " ") {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 type hookResult struct {
 	Decision string `json:"decision"` // allow / block
 	Event    string `json:"event,omitempty"`
@@ -143,14 +169,14 @@ func hookDecision(event hookEvent) hookResult {
 		}
 		res.Context = b.String()
 	case "pre-tool", "pretooluse":
-		if isGuardedWriteTool(event.Tool) {
+		if guardedToolEvent(event) {
 			if activeRoundIn(pjDir) == nil {
 				res.Decision = "block"
 				res.Message = "编辑前先走 Truss 检查点：运行 `truss twc context -workflow <id> -node <节点>` 并 `truss twc round start -workflow <id> -node <节点>`，然后按该 workflow 执行（truss hook: no active round）。"
 			}
 		}
 	case "post-tool", "posttooluse":
-		if isGuardedWriteTool(event.Tool) {
+		if guardedToolEvent(event) {
 			res.Message = "修改后请用 `truss run -workflow <id> .` 验证；不要把已编排的检查手工重放一遍。"
 		}
 	case "stop", "subagentstop", "subagent-stop":

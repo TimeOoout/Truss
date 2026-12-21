@@ -155,3 +155,9 @@
 - forkForProject 不再复制 ws/proj 字段；planner test 改为 ownContext.Spec。
 - 剩余 legacy：stack.workspaceShared 仍保留（测试/旧 workspace runs 兼容读取）；round 状态仍镜像到 dataDir。
 - 验证：go test ./... 449 pass；go vet 通过；构建 13,232,128 B（v2.5.7-alpha）。
+
+## 后续架构进度（第十六轮：hook 自动启动失败 fail-closed）
+
+- ensureHookHost 返回错误：自动 startDaemon 返回非 0 或启动后仍不健康时返回明确错误（包含 addr/data 及手动 `truss serve -daemon` 命令）。
+- runHook 在自动启动失败时把错误附加到 hook message；工具事件即使原先 allow 也转 block，确保 fail-closed；session-start 保留可解析 JSON 并给出错误说明。
+- 验证：go test ./... 449 pass；go vet 通过；构建 13,232,640 B（v2.5.7-alpha）。

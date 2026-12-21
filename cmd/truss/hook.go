@@ -192,7 +192,7 @@ func hookDecision(event hookEvent) hookResult {
 }
 
 // ensureHookHost 在 hook 找不到存活宿主时静默拉起 daemon（0082 slice 4；不污染 hook stdout JSON）。
-func ensureHookHost(event hookEvent) {
+func ensureHookHost(event hookEvent) error {
 	start := strings.TrimSpace(event.Dir)
 	if start == "" {
 		start = strings.TrimSpace(event.Cwd)
@@ -201,7 +201,7 @@ func ensureHookHost(event hookEvent) {
 		start = "."
 	}
 	if _, err := project.FindProjectRoot(start); err != nil {
-		return
+		return nil
 	}
 	dataDir := strings.TrimSpace(hookDataDir)
 	if dataDir == "" {
@@ -214,17 +214,21 @@ func ensureHookHost(event hookEvent) {
 		}
 	}
 	if hostHealthy(addr) {
-		return
+		return nil
 	}
 	oldOut, oldErr := os.Stdout, os.Stderr
 	devnull, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
 	if err != nil {
-		return
+		return err
 	}
 	os.Stdout, os.Stderr = devnull, devnull
-	_ = startDaemon(addr, dataDir, 0)
+	code := startDaemon(addr, dataDir, 0)
 	os.Stdout, os.Stderr = oldOut, oldErr
 	_ = devnull.Close()
+	if code != 0 || !hostHealthy(addr) {
+		return fmt.Errorf("宿主自动启动失败（addr=%s data=%s）；请手动运行 truss serve -daemon -data %s", addr, dataDir, dataDir)
+	}
+	return nil
 }
 
 func runHook(args []string) int {
@@ -270,8 +274,17 @@ func runHook(args []string) int {
 		fmt.Fprintln(os.Stderr, "用法: truss hook --event session-start|pre-tool|post-tool [--dir 项目目录]；也可从 stdin 读 {event,dir,cwd,tool}")
 		return 2
 	}
-	ensureHookHost(ev)
+	startErr := ensureHookHost(ev)
 	res := hookDecision(ev)
+	if startErr != nil {
+		if res.Decision != "block" && strings.Contains(strings.ToLower(ev.Event), "tool") {
+			res.Decision = "block"
+		}
+		if res.Message != "" {
+			res.Message += "；"
+		}
+		res.Message += startErr.Error()
+	}
 	raw, code := hookOutput(selectedHost, res)
 	fmt.Println(raw)
 	return code

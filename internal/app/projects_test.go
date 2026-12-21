@@ -208,6 +208,20 @@ func TestBuiltinOnlyMultiProjectConcurrentRuns(t *testing.T) {
 	}
 }
 
+func TestPreserveRunIDsAcrossFork(t *testing.T) {
+	root := newStack(nil, "127.0.0.1:1", nil)
+	fork := newStack(nil, "127.0.0.1:1", nil)
+	fork.root = root
+	fork.registerRun("run-a", "/p", "")
+	if !root.preserveRunIDs()["run-a"] {
+		t.Fatal("fork active run id should be in host preserve set")
+	}
+	fork.unregisterRun("run-a")
+	if root.preserveRunIDs()["run-a"] {
+		t.Fatal("unregistered run id should be removed")
+	}
+}
+
 func mustProjectCtx(t *testing.T, st *stack, proj string) *projectContext {
 	t.Helper()
 	pjDir := filepath.Join(proj, "truss.project")

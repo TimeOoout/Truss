@@ -2,7 +2,7 @@
 
 # P3 Backlog
 
-由 `.codereview/ledger.json` 生成；未修 P3 共 **23** 项。自 `2026-12-21-01` 起的已关闭轮次，未修 P3 必须有 `ownerRound`；历史迁移条目的空责任轮次显示为 `—`。
+由 `.codereview/ledger.json` 生成；未修 P3 共 **22** 项。自 `2026-12-21-01` 起的已关闭轮次，未修 P3 必须有 `ownerRound`；历史迁移条目的空责任轮次显示为 `—`。
 
 | CR | 等级 | 摘要 | 发现轮 | 责任轮次 | 状态 |
 |---|---|---|---|---|---|
@@ -28,4 +28,3 @@
 | CR-195 | P3 | 文档/仓库卫生（README 徽章旧版本、过期 review-status/release-notes 等） | 2026-12-19-02 | — | partial |
 | CR-196 | P3 | CI 缺 -race/staticcheck/gosec/覆盖率门槛 | 2026-12-19-02 | — | partial |
 | CR-209 | P3 | CI -race 只覆盖 4 个包（runtime/httpapi/twc 未加）；staticcheck/gosec/覆盖率未加 | 2026-12-19-03 | — | partial |
-| CR-277 | P3 | 25 条修复无新增回归测试：仅 projects_test.go 调整一个既有断言（+9/-2） | 2026-12-21-01 | — | open |

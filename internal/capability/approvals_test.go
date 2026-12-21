@@ -2,6 +2,7 @@ package capability
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -67,5 +68,40 @@ func TestApprovalManagerOnceRunAndPolicyCeiling(t *testing.T) {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("audit 缺少 %s: %s", want, joined)
 		}
+	}
+}
+
+func TestApprovalAuditFieldsLimitsAndActor(t *testing.T) {
+	var events []map[string]any
+	m := NewApprovalManager(true, "agent", time.Hour, WithApprovalAudit(func(event string, fields map[string]any) {
+		events = append(events, fields)
+	}))
+	ap, err := m.Request("p", "fs.read", "why", "run-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Decide(ap.ID, "approve", "run", "", "denyhuman"); err == nil {
+		t.Fatal("missing actor must not default to approver")
+	}
+	if _, err := m.Decide(ap.ID, "approve", "run", "agent", "because"); err != nil {
+		t.Fatal(err)
+	}
+	if len(events) < 2 || events[0]["reason"] != "why" || events[1]["decisionReason"] != "because" || events[1]["approver"] != "agent" {
+		t.Fatalf("audit fields missing: %#v", events)
+	}
+	if _, err := m.Request("p", "fs.read", strings.Repeat("x", maxApprovalReasonBytes+1), "run-2"); err == nil {
+		t.Fatal("oversized reason should be rejected")
+	}
+	for i := 0; i < maxApprovalHistory+5; i++ {
+		a, err := m.Request("p", fmt.Sprintf("cap-%d", i), "", "run-x")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := m.Decide(a.ID, "approve", "run", "agent", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := len(m.List("")); got > maxApprovalHistory {
+		t.Fatalf("approval history not bounded: %d", got)
 	}
 }

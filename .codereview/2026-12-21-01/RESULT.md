@@ -98,3 +98,12 @@
 - **CR-250**：template import --force 在 commit 前快照将被覆盖的文件；commit/workspace 写入或校验失败时恢复旧内容并移除新增文件。
 
 验证：go test ./... 426 pass；go vet ./... 通过；构建 13,134,848 B（v2.5.6-beta.1）。
+
+## 回归测试补齐（CR-277）
+
+- `internal/httpapi/cr13_regression_test.go`：CR-230 每请求 Host 路由并发；CR-240 项目 token GET 范围 + runs 过滤。
+- `cmd/truss/cr13_regression_test.go`：CR-260/268 REPL 引号与 Windows 路径；CR-267/269 项目注入；CR-276 flag-after-positional；CR-257 模板目录大小上限。
+- `internal/capability/approvals_test.go`：审计字段、actor 缺失拒绝、reason 上限、approved 修剪。
+- `internal/app/projects_test.go`：root preserve 跨 fork run id。
+
+验证：go test ./... 434 pass（352 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,134,848 B（v2.5.6-beta.1）。

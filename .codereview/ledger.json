@@ -18,7 +18,7 @@
     "stage": "beta.1",
     "stageNote": "第十三轮 CR 修复验收未通过（第一次，v2.5.6-beta.1）：19 通过 / 6 部分或未通过 / 8 未修；新增 CR-263～CR-277，待返工与二次验收；M32 GUI 后移 v2+",
     "checked": "2026-12-21",
-    "acceptanceBaseline": "`go test ./...` 426 个 pass（344 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,134,848 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
+    "acceptanceBaseline": "`go test ./...` 434 个 pass（352 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,134,848 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
     "readmeStatus": "当前为 **v2.5.6-beta.1**：第十三轮 CR 第一次修复验收未通过（19 通过 / 6 部分或未通过 / 8 未修；新增 CR-263～CR-277），待返工与二次验收；M32 GUI 后移 v2+；M12/M13/M15 推迟到 v2+。"
   },
   "rounds": [
@@ -3744,15 +3744,16 @@
     {
       "id": "CR-277",
       "round": "2026-12-21-01",
-      "verification": "未修；git diff 0a626c7..e6edbd8 -- *_test.go 只有 projects_test.go；路由、死锁、生命周期、approval actor、spec 刷新、decision、REPL 等无新增测试。",
+      "verification": "新增 8 个回归测试：HTTP capability 并发路由、项目 token GET 范围与 runs 过滤、REPL 引号/Windows 路径/项目注入、flag-after-positional、模板大小上限、approval 审计字段/actor 缺失/理由上限/approved 修剪；go test 434 pass。",
       "evidence": [
-        "2026-12-21-01/01-acceptance-1.md"
+        "2026-12-21-01/01-acceptance-1.md",
+        "2026-12-21-01/RESULT.md"
       ],
       "title": "25 条修复无新增回归测试：仅 projects_test.go 调整一个既有断言（+9/-2）",
       "severity": "P3",
-      "status": "open",
-      "fixed": false,
-      "statusText": "未修"
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（新增回归测试）"
     }
   ]
 }

@@ -16,6 +16,8 @@ truss run -workflow default .
 truss run list
 truss workflow list --available
 truss workflow add devnote
+truss plugin install --builtin dev-workflow   # exe 内嵌第一方插件，无需本地 zip
+truss plugin list
 ```
 
 `truss quickstart my-app` = 使用默认 minimal starter 执行 `truss new project my-app` 并打印下一步。也会创建：
@@ -27,6 +29,16 @@ truss workflow add devnote
 - `.devnote/`、`.codereview/`、`.gitignore`
 
 不启动宿主、不安装插件、不执行模板脚本。初始只有 `default`（builtin `project-check`）；`devnote` / `cr` / `release` 等内建 workflow 全部可选，按需 `workflow add`。
+
+宿主启动后，第一方插件可从 exe 内嵌源码离线安装：
+
+```bash
+truss plugin install --builtin dev-workflow
+truss plugin install --builtin site-workflow
+truss plugin install --builtin cr-ledger
+```
+
+需要 Python 的插件首次打开时仍按本机 PATH / 托管 Python 规则解析；不随 exe 打包 Python 工具链。
 
 ### 自定义 AGENTS.md
 
@@ -68,7 +80,7 @@ truss new project --template my-app.truss-template.zip app-copy
 # 或：truss template import my-app.truss-template.zip app-copy
 ```
 
-导出与导入共用 `truss-template/v1`（`template.json` + `files/`），会替换 `{{name}}`。导入做 zip 路径/符号链接/大小检查与 project/workspace 校验，失败回滚；**不执行脚本、不自动 build 或 install 插件**。模板里的插件源码需按打印提示自行 `truss build` → `truss plugin install`（需要对应语言工具链；或使用内嵌 bundle，后续版本）。
+导出与导入共用 `truss-template/v1`（`template.json` + `files/`），会替换 `{{name}}`。导入做 zip 路径/符号链接/大小检查与 project/workspace 校验，失败回滚；**不执行脚本、不自动 build 或 install 插件**。模板里的插件源码需按打印提示自行 `truss build` → `truss plugin install`（需要对应语言工具链；若是第一方内建插件，可直接 `truss plugin install --builtin dev-workflow|site-workflow|cr-ledger`，无需本地 zip）。
 
 ## 更多
 

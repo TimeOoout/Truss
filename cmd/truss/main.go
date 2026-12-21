@@ -16,10 +16,12 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/TimeOoout/truss/internal/app"
+	"github.com/TimeOoout/truss/twc/project"
 )
 
 // version 是构建时注入的版本号，默认 dev。
@@ -113,6 +115,11 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "repair" {
 		os.Exit(runGateCLI("repair", os.Args[2:]))
 	}
+	// 首参不是 flag 且不在已知子命令表里：明确报错，不能悄悄启动宿主。
+	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
+		fmt.Fprintf(os.Stderr, "truss: 未知命令 %q（查看 truss help）\n", os.Args[1])
+		os.Exit(2)
+	}
 
 	// 监听地址做成参数而不是写死，理由是：
 	//   - 端口冲突时不用改代码重编译（这对答辩演示很重要）；
@@ -130,6 +137,11 @@ func main() {
 	// 注意默认值绑的是 127.0.0.1 而不是 0.0.0.0：
 	// 这是本地软件，只应被本机访问，不该暴露到局域网。
 	flag.Parse()
+	if _, err := project.FindProjectRoot("."); err != nil {
+		fmt.Fprintln(os.Stderr, "提示: 当前目录没有 truss.project。")
+		fmt.Fprintln(os.Stderr, "  新项目: truss quickstart my-app   （或 truss new project my-app）")
+		fmt.Fprintln(os.Stderr, "  全部命令: truss help")
+	}
 
 	// 用 context 传播取消信号，而不是在 app 内部各自监听 os.Signal。
 	// 好处是所有子系统共享同一个 ctx，Ctrl+C 时能统一、有序地退出。

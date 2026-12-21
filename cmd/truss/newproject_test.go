@@ -83,6 +83,12 @@ func TestNewProjectRegistersIntoExistingWorkspaceAndWorkflowAdd(t *testing.T) {
 	if wfs, err := findWorkflowsForList(app); err != nil || strings.Join(wfs, ",") != "default,devnote" {
 		t.Fatalf("workflow list = %v %v", wfs, err)
 	}
+	if rerrs := checkRoadmapDir(app); len(rerrs) > 0 {
+		t.Fatalf("workflow add 后 ROADMAP 应同步并通过校验: %v", rerrs)
+	}
+	if raw, _ := os.ReadFile(filepath.Join(app, "ROADMAP.md")); !strings.Contains(string(raw), "workflows/devnote.json") {
+		t.Fatal("ROADMAP Workflows 表应包含 devnote")
+	}
 	if code := runNewProjectMode([]string{"-agents", filepath.Join(root, "missing.md"), filepath.Join(root, "bad")}, false); code == 0 {
 		t.Fatal("缺失 --agents 文件应失败")
 	}

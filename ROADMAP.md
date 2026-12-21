@@ -8,7 +8,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**alpha**（M31 已完成；M32 运行时权限申请/审批第一版核心已落地（Host manager、project approvals、HTTP/CLI/MCP、Go exec/Python SDK）；wasm SDK 桥/GUI 面板待后续；M12/M13/M15 推迟到 v2+）
 - 最后核对：2026-12-20
-- 验收基线：`go test ./...` 420 个 pass（338 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 12,980,224 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 420 个 pass（338 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 12,988,928 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---
@@ -346,6 +346,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-21 | Quickstart 评审修复：未知子命令报错退出 2（不再静默启动宿主）；无项目启动打印 quickstart/help 提示；`workflow add` 自动同步 ROADMAP Workflows 表且 `roadmap check` 校验二者一致；docs/quickstart 增补 `plugin install --builtin`；README 将 Release 单 exe quickstart 提为首屏路径；smoke 增 builtin fixture/docs/explain/template/workspace；explain 格式化规则行；单 exe 基线不变 420 pass / 12,988,928 B |
 | 2026-12-20 | M32 第一版核心落地（v2.5.2-alpha）：`project.json.approvals`、capability ApprovalManager/Host.RequestApproval/Policy 临时 grant、HTTP 权限申请+审批端点、CLI truss approval、MCP approval_list/answer、Go exec/Python SDK RequestPermission、run pendingApprovals；基线 420 pass / 12,980,224 B；wasm/GUI 待后续 |
 | 2026-12-20 | M31 完成 → M32 开始；PATCH+1 `v2.5.1-alpha → v2.5.2-alpha`；按 0079 实现运行时权限申请与审批通道 |
 | 2026-12-20 | M31 完成：新增单 exe 干净环境 smoke 脚本 + CI step（Windows/Linux）——只复制 exe、quickstart/new project、project/roadmap/workspace check、启动宿主、run default、run list；M31 标记已完成，进入 release 收口 |

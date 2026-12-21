@@ -38,7 +38,30 @@
 能力详情与限制：[docs/sdk-capabilities.md](docs/sdk-capabilities.md)、[docs/project-templates.md](docs/project-templates.md)、
 [docs/agent-hooks.md](docs/agent-hooks.md)、[docs/mcp.md](docs/mcp.md)、[docs/cli.md](docs/cli.md)、[docs/architecture.md](docs/architecture.md)。
 
-## 快速开始（Linux / Windows）
+## 快速开始（Release / 单 exe）
+
+下载 `truss` / `truss.exe` 后，不需要先 clone 仓库或安装 Go 就能创建语言无关项目：
+
+```bash
+truss help
+truss quickstart my-app
+cd my-app
+truss project check .
+truss                         # 终端 A：启动宿主，保持运行
+# 终端 B（仍在 my-app）：
+truss run -workflow default .
+truss run list
+```
+
+首次启动（当前目录没有 `truss.project`）会打印 `quickstart` / `help` 提示；未知子命令会报错退出，不会静默启动宿主。
+
+- 初始只有内置 `default`（`project-check`），零网络零插件可运行
+- `devnote` / `cr` / `release` 通过 `truss workflow list --available` / `truss workflow add <id>` 选用
+- 第一方插件可离线安装：`truss plugin install --builtin dev-workflow|site-workflow|cr-ledger`
+- agent：把项目根 `AGENTS.md` + `ROADMAP.md` 交给它；规则用 `truss explain <RULE-ID>`、文档用 `truss docs <topic>`
+- 完整步骤与模板导入导出见 [docs/quickstart.md](docs/quickstart.md)
+
+## 从源码构建（开发）
 
 需要 **Go 1.27+**（macOS 尚未验证，不在当前支持矩阵）。宿主只应监听本机回环地址。
 
@@ -57,14 +80,6 @@ go build -trimpath -ldflags "-s -w" -o bin\truss.exe .\cmd\truss
 ```
 
 打开 <http://127.0.0.1:7777/demo/>（`/` 会 302 到 `/demo/`）可以直接在页面里校验/修复清单；平台命令与更多入口见 [docs/architecture.md](docs/architecture.md)。
-
-单 exe 全新环境起步（语言无关项目骨架、ROADMAP、AGENTS 与可选内建 workflow）：见 [docs/quickstart.md](docs/quickstart.md)：
-
-```bash
-truss quickstart my-app
-cd my-app
-truss project check .
-```
 
 **第一个项目（另开一个终端，宿主保持运行）：**
 

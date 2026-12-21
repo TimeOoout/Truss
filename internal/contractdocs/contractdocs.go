@@ -115,7 +115,7 @@ func Explain(ruleID string) (string, error) {
 		for _, line := range strings.Split(text, "\n") {
 			trim := strings.TrimSpace(line)
 			if strings.HasPrefix(trim, "|") && strings.Contains(trim, needle) {
-				matches = append(matches, fmt.Sprintf("来源 docs/%s\n%s", name, trim))
+				matches = append(matches, formatRuleLine(name, trim))
 			}
 		}
 	}
@@ -123,6 +123,24 @@ func Explain(ruleID string) (string, error) {
 		return "", fmt.Errorf("未在 docs 中找到规则 %s", id)
 	}
 	return fmt.Sprintf("规则 %s\n\n%s\n", id, strings.Join(matches, "\n\n")), nil
+}
+
+func formatRuleLine(source, line string) string {
+	cells := strings.Split(strings.TrimSpace(line), "|")
+	if len(cells) >= 5 {
+		rule := strings.Trim(strings.TrimSpace(cells[1]), "`")
+		a := strings.TrimSpace(cells[2])
+		b := strings.TrimSpace(cells[3])
+		if rule != "" {
+			switch source {
+			case "twc-schemas.md":
+				return fmt.Sprintf("规则: %s\n级别: %s\n含义: %s\n来源: docs/%s", rule, a, b, source)
+			case "manifest.md":
+				return fmt.Sprintf("规则: %s\n含义: %s\n可修复: %s\n来源: docs/%s", rule, a, b, source)
+			}
+		}
+	}
+	return fmt.Sprintf("来源: docs/%s\n%s", source, line)
 }
 
 // ReadFile 读取指定 docs 文件（MCP resource 内部使用）。

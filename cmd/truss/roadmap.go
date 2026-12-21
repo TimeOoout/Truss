@@ -68,17 +68,103 @@ func checkRoadmapDir(dir string) []string {
 		if j := strings.Index(sec[len("## Workflows"):], "\n## "); j >= 0 {
 			sec = sec[:len("## Workflows")+j]
 		}
+		linked := map[string]bool{}
 		for _, m := range roadmapLinkRE.FindAllStringSubmatch(sec, -1) {
 			target := strings.TrimSpace(strings.SplitN(m[1], "#", 2)[0])
 			if target == "" || strings.Contains(target, "://") {
 				continue
 			}
+			linked[filepath.ToSlash(target)] = true
 			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(target))); err != nil {
 				errs = append(errs, "Workflow 链接不存在: "+target)
 			}
 		}
+		if pjDir, err := project.FindProjectRoot(abs); err == nil {
+			if files, _ := project.ListWorkflowFiles(pjDir); len(files) > 0 {
+				for _, wf := range files {
+					target := "truss.project/" + wf.Path
+					if !linked[target] {
+						errs = append(errs, "ROADMAP Workflows 表缺少 workflow: "+wf.ID)
+					}
+				}
+			}
+		}
 	}
 	return errs
+}
+
+func workflowDescription(id string) string {
+	switch id {
+	case "default":
+		return "project-check 契约校验"
+	case "devnote":
+		return "devnote 决策记录（decision agent）"
+	case "cr":
+		return "CR 评审 / 验收（decision agent/human）"
+	case "release":
+		return "发布文档 / 批准（decision agent/human）"
+	default:
+		return "内建 workflow"
+	}
+}
+
+// addWorkflowRowsToRoadmap 在 ROADMAP.md 的 Workflows 章节追加未列出的 workflow 行。
+func addWorkflowRowsToRoadmap(text string, ids []string) string {
+	lines := strings.Split(text, "\n")
+	start, end := -1, len(lines)
+	for i, line := range lines {
+		if strings.TrimSpace(line) == "## Workflows" {
+			start = i
+			for j := i + 1; j < len(lines); j++ {
+				if strings.HasPrefix(lines[j], "## ") {
+					end = j
+					break
+				}
+			}
+			break
+		}
+	}
+	if start < 0 {
+		return text
+	}
+	sec := strings.Join(lines[start:end], "\n")
+	var add []string
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if id == "" || strings.Contains(sec, "](truss.project/workflows/"+id+".json)") {
+			continue
+		}
+		add = append(add, fmt.Sprintf("| [%s](truss.project/workflows/%s.json) | %s |", id, id, workflowDescription(id)))
+	}
+	if len(add) == 0 {
+		return text
+	}
+	lastTable := -1
+	for i := start + 1; i < end; i++ {
+		if strings.HasPrefix(strings.TrimSpace(lines[i]), "|") {
+			lastTable = i
+		}
+	}
+	if lastTable < 0 {
+		lastTable = start + 1
+	}
+	out := append([]string{}, lines[:lastTable+1]...)
+	out = append(out, add...)
+	out = append(out, lines[lastTable+1:]...)
+	return strings.Join(out, "\n")
+}
+
+func addWorkflowToRoadmap(root, id string) error {
+	p := filepath.Join(root, "ROADMAP.md")
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		return err
+	}
+	updated := addWorkflowRowsToRoadmap(string(raw), []string{id})
+	if updated == string(raw) {
+		return nil
+	}
+	return os.WriteFile(p, []byte(updated), 0o644)
 }
 
 func runRoadmap(args []string) int {

@@ -79,10 +79,19 @@ def main():
         out = run([str(exe), "quickstart", "demo"], clean, env)
         if "下一步" not in out:
             raise SystemExit("quickstart did not print next steps")
+        run([str(exe), "docs", "quickstart"], clean, env)
+        if "规则: P-026" not in run([str(exe), "explain", "P-026"], clean, env):
+            raise SystemExit("explain did not format P-026")
+        run([str(exe), "new", "workspace", "wsdemo"], clean, env)
+        run([str(exe), "workspace", "check", "wsdemo"], clean, env)
         demo = clean / "demo"
         run([str(exe), "project", "check", "."], demo, env)
         run([str(exe), "roadmap", "check", "."], demo, env)
         run([str(exe), "workspace", "check", "."], demo, env)
+        archive = clean / "demo.truss-template.zip"
+        run([str(exe), "template", "export", "-o", str(archive), "demo"], clean, env)
+        run([str(exe), "new", "project", "--template", str(archive), "demo-copy"], clean, env)
+        run([str(exe), "project", "check", "."], clean / "demo-copy", env)
         # Only builtin default workflow (project-check) is run: no Go/Python source required.
         port = free_port()
         data = clean / "host-data"
@@ -94,6 +103,9 @@ def main():
         )
         try:
             wait_health(port)
+            run([str(exe), "plugin", "install", "--builtin", "dev-workflow",
+                 "-addr", "127.0.0.1:%d" % port, "-data", str(data)], demo, env)
+            run([str(exe), "plugin", "list", "-addr", "127.0.0.1:%d" % port, "-data", str(data)], demo, env)
             run([str(exe), "run", "-addr", "127.0.0.1:%d" % port, "-data", str(data),
                  "-workflow", "default", "."], demo, env)
             run([str(exe), "run", "list", "-addr", "127.0.0.1:%d" % port, "-data", str(data)],

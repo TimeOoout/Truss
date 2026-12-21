@@ -18,7 +18,7 @@
     "stage": "alpha",
     "stageNote": "M31 已完成；M32 运行时权限申请/审批第一版核心已落地（Host manager、project approvals、HTTP/CLI/MCP、Go exec/Python SDK）；wasm SDK 桥/GUI 面板待后续；M12/M13/M15 推迟到 v2+",
     "checked": "2026-12-20",
-    "acceptanceBaseline": "`go test ./...` 420 个 pass（338 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 12,980,224 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
+    "acceptanceBaseline": "`go test ./...` 420 个 pass（338 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 12,988,928 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
     "readmeStatus": "当前为 **v2.5.2-alpha**（PATCH+1）：M31 单 exe 项目起步已完成；M32 插件运行时权限申请 / agent-human 审批通道进行中；M12/M13/M15 推迟到 v2+。"
   },
   "rounds": [

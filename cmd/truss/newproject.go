@@ -223,10 +223,11 @@ func defaultProjectBytes(name string) []byte {
 
 func newProjectFiles(name string, extraWorkflowIDs []string, customAgents []byte, hasAgents bool) (map[string][]byte, error) {
 	date := time.Now().Format("2006-01-02")
+	roadmapText := strings.NewReplacer("{{name}}", name, "{{date}}", date).Replace(assetText("assets/ROADMAP.md.tmpl"))
 	files := map[string][]byte{
 		"truss.project/project.json":           defaultProjectBytes(name),
 		"truss.project/workflows/default.json": []byte(defaultWorkflowJSON),
-		"ROADMAP.md":                           []byte(strings.NewReplacer("{{name}}", name, "{{date}}", date).Replace(assetText("assets/ROADMAP.md.tmpl"))),
+		"ROADMAP.md":                           []byte(roadmapText),
 		".devnote/README.md":                   []byte("# devnote\n\n记录影响架构、数据模型或兼容性的决策：备选方案、取舍与后果。\n\n本项目状态唯一事实来源是 `ROADMAP.md`；此处只写理由与历史并链接 ROADMAP。\n"),
 		".codereview/README.md":                []byte("# Code Review\n\n评审与验收按轮次追加归档（README.md / RESULT.md / acceptance）。历史只追加、不覆盖；项目状态看 `ROADMAP.md`。\n"),
 		".gitignore":                           []byte(".truss/\nruns/\nshared/\n.cache/\n"),
@@ -254,6 +255,8 @@ func newProjectFiles(name string, extraWorkflowIDs []string, customAgents []byte
 		}
 		files[rel] = raw
 	}
+	roadmapText = addWorkflowRowsToRoadmap(roadmapText, extraWorkflowIDs)
+	files["ROADMAP.md"] = []byte(roadmapText)
 	return files, nil
 }
 
@@ -498,6 +501,8 @@ func runNewProjectMode(args []string, quick bool) int {
 		fmt.Printf("已创建项目 %s（%s）\n", abs, strings.Join(append([]string{"default"}, extraWF...), ", "))
 		fmt.Printf("下一步:\n  cd %s\n  truss project check .\n  truss                 # 终端 A：启动宿主\n  truss run -workflow default .   # 终端 B\n", abs)
 		fmt.Println("  truss workflow list --available   # 可选 devnote / cr / release")
+		fmt.Println("  truss plugin install --builtin dev-workflow   # 第一方内嵌插件（宿主运行时）")
+		fmt.Println("  truss docs quickstart      # 完整指南；truss explain <RULE-ID> 查规则")
 		fmt.Println("  cat AGENTS.md ROADMAP.md   # 把这套入口交给你的 agent")
 	} else {
 		fmt.Printf("已创建项目 %s（workflows: %s）\n", abs, strings.Join(append([]string{"default"}, extraWF...), ", "))
@@ -584,7 +589,9 @@ func runWorkflowCommand(args []string) int {
 			return 1
 		}
 		path := filepath.Join(pjDir, "workflows", id+".json")
-		if _, statErr := os.Stat(path); statErr == nil && !*force {
+		_, existedErr := os.Stat(path)
+		existed := existedErr == nil
+		if existed && !*force {
 			fmt.Fprintf(os.Stderr, "truss workflow add: %s 已存在（用 -force 覆盖）\n", path)
 			return 1
 		}
@@ -597,8 +604,17 @@ func runWorkflowCommand(args []string) int {
 			return 1
 		}
 		if rep := project.CheckProjectDir(pjDir); !rep.OK {
-			_ = os.Remove(path)
+			if !existed {
+				_ = os.Remove(path)
+			}
 			fmt.Fprintln(os.Stderr, "truss workflow add: 加入后项目校验失败:", rep.Violations)
+			return 1
+		}
+		if err := addWorkflowToRoadmap(filepath.Dir(pjDir), id); err != nil {
+			if !existed {
+				_ = os.Remove(path)
+			}
+			fmt.Fprintln(os.Stderr, "truss workflow add: 更新 ROADMAP 失败:", err)
 			return 1
 		}
 		fmt.Printf("已加入 workflow %s: %s\n", id, path)

@@ -221,7 +221,6 @@ func (s *server) writeTool(ctx context.Context, name string, raw json.RawMessage
 			ID       string `json:"id"`
 			Decision string `json:"decision"`
 			Scope    string `json:"scope"`
-			By       string `json:"by"`
 			Reason   string `json:"reason"`
 			Project  string `json:"project"`
 		}
@@ -231,7 +230,7 @@ func (s *server) writeTool(ctx context.Context, name string, raw json.RawMessage
 		if strings.TrimSpace(args.ID) == "" || strings.TrimSpace(args.Decision) == "" {
 			return nil, fmt.Errorf("approval_answer 需要 id 与 decision（approve / deny）")
 		}
-		body, _ := writeJSONBody(map[string]any{"decision": args.Decision, "scope": args.Scope, "by": args.By, "reason": args.Reason})
+		body, _ := writeJSONBody(map[string]any{"decision": args.Decision, "scope": args.Scope, "reason": args.Reason})
 		return s.hostDo(ctx, http.MethodPost, "/v1/approvals/"+url.PathEscape(args.ID)+"/decision", body, "application/json", false, args.Project)
 	default:
 		return nil, fmt.Errorf("%w: %s", errUnknownTool, name)

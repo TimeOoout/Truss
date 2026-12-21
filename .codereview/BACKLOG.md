@@ -2,7 +2,7 @@
 
 # P3 Backlog
 
-由 `.codereview/ledger.json` 生成；未修 P3 共 **27** 项。自 `2026-12-21-01` 起的已关闭轮次，未修 P3 必须有 `ownerRound`；历史迁移条目的空责任轮次显示为 `—`。
+由 `.codereview/ledger.json` 生成；未修 P3 共 **23** 项。自 `2026-12-21-01` 起的已关闭轮次，未修 P3 必须有 `ownerRound`；历史迁移条目的空责任轮次显示为 `—`。
 
 | CR | 等级 | 摘要 | 发现轮 | 责任轮次 | 状态 |
 |---|---|---|---|---|---|
@@ -28,8 +28,4 @@
 | CR-195 | P3 | 文档/仓库卫生（README 徽章旧版本、过期 review-status/release-notes 等） | 2026-12-19-02 | — | partial |
 | CR-196 | P3 | CI 缺 -race/staticcheck/gosec/覆盖率门槛 | 2026-12-19-02 | — | partial |
 | CR-209 | P3 | CI -race 只覆盖 4 个包（runtime/httpapi/twc 未加）；staticcheck/gosec/覆盖率未加 | 2026-12-19-03 | — | partial |
-| CR-288 | P3 | 模板导出收窄替换后，workspace 与 description 中的派生名称仍保留源项目名 | 2026-12-21-01 | — | open |
-| CR-289 | P3 | 模板失败回滚仍遗留新目录；workspace.json 写入失败不恢复旧 workspace；无 --force 的既有空目标失败留文件 | 2026-12-21-01 | — | open |
-| CR-290 | P3 | 审批文档/CLI 说明仍有残余不一致（approval_list project 缺失、CLI -by 语义、MCP 仍接受并转发 by） | 2026-12-21-01 | — | open |
-| CR-291 | P3 | CR-240 剩余：/v1/logs 仍对项目 token 403，truss run list/get 仍固定 admin token | 2026-12-21-01 | — | open |
 | CR-292 | P3 | CR-277 新增测试仍只覆盖部分路径，关键回归无测试 | 2026-12-21-01 | — | open |

@@ -18,7 +18,7 @@
     "stage": "beta.1",
     "stageNote": "第十三轮 CR 第二次修复验收未通过（v2.5.6-beta.1）：发现新 P1 CR-278 与多条 P2 回归/残余（CR-279～CR-287）；待返工与第三次验收；M32 GUI 后移 v2+",
     "checked": "2026-12-21",
-    "acceptanceBaseline": "`go test ./...` 434 个 pass（352 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,144,064 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
+    "acceptanceBaseline": "`go test ./...` 436 个 pass（354 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,149,696 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
     "readmeStatus": "当前为 **v2.5.6-beta.1**：第十三轮 CR 第二次修复验收未通过，新增 CR-278～CR-292（1 P1/9 P2/5 P3），待返工与第三次验收；M32 GUI 后移 v2+；M12/M13/M15 推迟到 v2+。"
   },
   "rounds": [
@@ -3898,54 +3898,58 @@
     {
       "id": "CR-288",
       "round": "2026-12-21-01",
-      "verification": "未修；srcproj→copyproj 后 project.json.description、workspace.json name/description/projects[0].id 仍为 srcproj。",
+      "verification": "模板导出结构化参数化 project.json description 与 workspace.json name/description/project id/path（仅当值等于源名），导入后派生名称随目标项目更新。 本地 go test/vet 通过；见 RESULT.md。",
       "evidence": [
-        "2026-12-21-01/02-acceptance-2.md"
+        "2026-12-21-01/02-acceptance-2.md",
+        "2026-12-21-01/RESULT.md"
       ],
       "title": "模板导出收窄替换后，workspace 与 description 中的派生名称仍保留源项目名",
       "severity": "P3",
-      "status": "open",
-      "fixed": false,
-      "statusText": "未修"
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
     },
     {
       "id": "CR-289",
       "round": "2026-12-21-01",
-      "verification": "未修；restoreTarget 只处理文件 map，不删除新建目录；workspace 写失败分支不恢复 old；无 force 且 target 已存在无 backups。",
+      "verification": "template import 对已有目标一律做文件备份（不只 --force）；记录新建目录并逆序清理空目录；workspace.json 写入失败恢复 old。 本地 go test/vet 通过；见 RESULT.md。",
       "evidence": [
-        "2026-12-21-01/02-acceptance-2.md"
+        "2026-12-21-01/02-acceptance-2.md",
+        "2026-12-21-01/RESULT.md"
       ],
       "title": "模板失败回滚仍遗留新目录；workspace.json 写入失败不恢复旧 workspace；无 --force 的既有空目标失败留文件",
       "severity": "P3",
-      "status": "open",
-      "fixed": false,
-      "statusText": "未修"
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
     },
     {
       "id": "CR-290",
       "round": "2026-12-21-01",
-      "verification": "未修；docs/mcp.md:27-28、approval.go:124-149、write_tools 206-235 与当前行为不完全一致。",
+      "verification": "docs/mcp approval_list 增加 project 参数；CLI help 说明 -by 控制是否附 TRUSS_APPROVAL_TOKEN；MCP approval_answer 移除 By 字段与转发，request body 不再发 by。 本地 go test/vet 通过；见 RESULT.md。",
       "evidence": [
-        "2026-12-21-01/02-acceptance-2.md"
+        "2026-12-21-01/02-acceptance-2.md",
+        "2026-12-21-01/RESULT.md"
       ],
       "title": "审批文档/CLI 说明仍有残余不一致（approval_list project 缺失、CLI -by 语义、MCP 仍接受并转发 by）",
       "severity": "P3",
-      "status": "open",
-      "fixed": false,
-      "statusText": "未修"
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
     },
     {
       "id": "CR-291",
       "round": "2026-12-21-01",
-      "verification": "未修；router.go:276-288 仅放行 approvals/runs；新测试断言 /v1/logs 403；runHistory 仍只读 admin.token，devnote 0081 写 run 查询/日志。",
+      "verification": "devnote 0081 明确 /v1/logs admin-only；truss run list/get 根据 cwd/REPL 当前项目优先使用新鲜 project token，CLI 运行历史支持项目 token。 本地 go test/vet 通过；见 RESULT.md。",
       "evidence": [
-        "2026-12-21-01/02-acceptance-2.md"
+        "2026-12-21-01/02-acceptance-2.md",
+        "2026-12-21-01/RESULT.md"
       ],
       "title": "CR-240 剩余：/v1/logs 仍对项目 token 403，truss run list/get 仍固定 admin token",
       "severity": "P3",
-      "status": "open",
-      "fixed": false,
-      "statusText": "未修"
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）"
     },
     {
       "id": "CR-292",

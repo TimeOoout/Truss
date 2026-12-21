@@ -121,7 +121,7 @@ func runApprovalDecision(action string, args []string) int {
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	scope := fs.String("scope", "once", "批准范围：once / run")
-	by := fs.String("by", "human", "审批者：human / agent（必须匹配项目 approvals.approver）")
+	by := fs.String("by", "human", "human 时附带 TRUSS_APPROVAL_TOKEN 人类确认；agent 时不带（服务端按凭据派生 actor）")
 	reason := fs.String("reason", "", "审批理由")
 	project := fs.String("project", "", "项目目录（省略时从 cwd 向上查找）")
 	if err := fs.Parse(reorderValueFlags(args)); err != nil {
@@ -135,7 +135,7 @@ func runApprovalDecision(action string, args []string) int {
 	if action == "deny" {
 		decision = "deny"
 	}
-	body, _ := json.Marshal(map[string]any{"decision": decision, "scope": *scope, "by": *by, "reason": *reason})
+	body, _ := json.Marshal(map[string]any{"decision": decision, "scope": *scope, "reason": *reason})
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	client := &hostHTTP{addr: *addr, dataDir: *dataDir}

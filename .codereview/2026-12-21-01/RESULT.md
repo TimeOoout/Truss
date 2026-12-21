@@ -122,3 +122,14 @@
 - **CR-287**：stop 改为带 admin token + PID 的 POST /v1/admin/stop，由宿主校验自己 PID 后取消内部 context 优雅退出；不再 Kill 任意 PID，复用进程不能误杀。
 
 验证：go test ./... 434 pass；go vet ./... 通过；daemon start/stop（port 0）smoke 通过；构建 13,144,064 B（v2.5.6-beta.1）。
+
+## 第二次验收后 P3 修复批次（2026-12-21）
+
+- **CR-288**：模板导出结构化参数化 project.json description 与 workspace.json name/description/project id/path（仅当值等于源名），导入后派生名称随目标项目更新。
+- **CR-289**：template import 对已有目标一律做文件备份（不只 --force）；记录新建目录并逆序清理空目录；workspace.json 写入失败恢复 old。
+- **CR-290**：docs/mcp approval_list 增加 project 参数；CLI help 说明 -by 控制是否附 TRUSS_APPROVAL_TOKEN；MCP approval_answer 移除 By 字段与转发，request body 不再发 by。
+- **CR-291**：devnote 0081 明确 /v1/logs admin-only；truss run list/get 根据 cwd/REPL 当前项目优先使用新鲜 project token，CLI 运行历史支持项目 token。
+
+新增回归：listenWithFallback 实际地址可拨号（CR-285）、invalidateProjectRuntimes 递增 generation（CR-286/278）。
+
+验证：go test ./... 436 pass（354 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,149,696 B（v2.5.6-beta.1）。

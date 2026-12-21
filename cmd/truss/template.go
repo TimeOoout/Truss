@@ -282,9 +282,41 @@ func runTemplateExport(args []string) int {
 				var nm string
 				if json.Unmarshal(obj["name"], &nm) == nil && nm == spec.Name {
 					obj["name"] = json.RawMessage(strconv.Quote("{{name}}"))
+					var desc string
+					if json.Unmarshal(obj["description"], &desc) == nil && strings.Contains(desc, spec.Name) {
+						obj["description"] = json.RawMessage(strconv.Quote(strings.ReplaceAll(desc, spec.Name, "{{name}}")))
+					}
 					if out, err := json.MarshalIndent(obj, "", "  "); err == nil {
 						files["truss.project/project.json"] = append(out, '\n')
 					}
+				}
+			}
+		}
+		if raw, ok := files["truss.workspace/workspace.json"]; ok && utf8.Valid(raw) {
+			var ws map[string]any
+			if json.Unmarshal(raw, &ws) == nil {
+				if s, _ := ws["name"].(string); s == spec.Name {
+					ws["name"] = "{{name}}"
+				}
+				if s, _ := ws["description"].(string); strings.Contains(s, spec.Name) {
+					ws["description"] = strings.ReplaceAll(s, spec.Name, "{{name}}")
+				}
+				if ps, ok := ws["projects"].([]any); ok {
+					for _, p := range ps {
+						m, _ := p.(map[string]any)
+						if m == nil {
+							continue
+						}
+						if id, _ := m["id"].(string); id == spec.Name {
+							m["id"] = "{{name}}"
+						}
+						if path, _ := m["path"].(string); path == spec.Name {
+							m["path"] = "{{name}}"
+						}
+					}
+				}
+				if out, err := json.MarshalIndent(ws, "", "  "); err == nil {
+					files["truss.workspace/workspace.json"] = append(out, '\n')
 				}
 			}
 		}
@@ -630,13 +662,29 @@ func importTemplateArchive(source, abs string, force bool, customAgents []byte, 
 		data    []byte
 	}
 	backups := map[string]backupFile{}
-	if targetExisted && force {
+	if targetExisted {
 		for rel := range files {
 			raw, rerr := safeReadExistingFile(abs, rel)
 			if rerr == nil {
 				backups[rel] = backupFile{existed: true, data: raw}
 			} else if os.IsNotExist(rerr) {
 				backups[rel] = backupFile{}
+			}
+		}
+	}
+	var createdDirs []string
+	seenDir := map[string]bool{}
+	if targetExisted {
+		for rel := range files {
+			dir := filepath.Dir(filepath.FromSlash(rel))
+			for dir != "." && dir != string(filepath.Separator) {
+				if !seenDir[dir] {
+					seenDir[dir] = true
+					if _, err := os.Lstat(filepath.Join(abs, dir)); os.IsNotExist(err) {
+						createdDirs = append(createdDirs, dir)
+					}
+				}
+				dir = filepath.Dir(dir)
 			}
 		}
 	}
@@ -648,9 +696,13 @@ func importTemplateArchive(source, abs string, force bool, customAgents []byte, 
 				_ = safeRemoveIfSafe(abs, rel)
 			}
 		}
+		sort.Slice(createdDirs, func(i, j int) bool { return len(createdDirs[i]) > len(createdDirs[j]) })
+		for _, dir := range createdDirs {
+			_ = os.Remove(filepath.Join(abs, dir))
+		}
 	}
 	if err := commitNewDir(tmp, abs, force, files); err != nil {
-		if targetExisted && force {
+		if targetExisted {
 			restoreTarget()
 		}
 		return err
@@ -659,7 +711,8 @@ func importTemplateArchive(source, abs string, force bool, customAgents []byte, 
 		cfgPath := filepath.Join(ws.cfgDir, "workspace.json")
 		old, _ := os.ReadFile(cfgPath)
 		if err := os.WriteFile(cfgPath, newWorkspaceJSON, 0o644); err != nil {
-			if targetExisted && force {
+			_ = os.WriteFile(cfgPath, old, 0o644)
+			if targetExisted {
 				restoreTarget()
 			}
 			if !targetExisted {
@@ -669,7 +722,7 @@ func importTemplateArchive(source, abs string, force bool, customAgents []byte, 
 		}
 		if rep := workspace.CheckDir(ws.cfgDir); !rep.OK {
 			_ = os.WriteFile(cfgPath, old, 0o644)
-			if targetExisted && force {
+			if targetExisted {
 				restoreTarget()
 			}
 			if !targetExisted {

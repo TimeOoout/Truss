@@ -19,7 +19,7 @@
 
 - 数据目录优先级：`-data <dir>` > `TRUSS_DATA` > `<exe 所在目录>/.truss`。所有 CLI 子命令、daemon pid/log、REPL 注入使用同一个解析结果。
 - **host admin token**（全局，host 生成）：只用于宿主级操作——安装/卸载/升级全局插件、停止/管理宿主。存放在 `<data>/admin.token`。
-- **project token**（按项目，host 生成）：标识一个已登记项目；文件位于 `<data>/projects/<project-id>/project.token`，不写入项目目录。用于该项目的 run、run 查询/日志、申请审批/审批回答。一个项目 token 不能审批另一个项目或安装全局插件。
+- **project token**（按项目，host 生成）：标识一个已登记项目；文件位于 `<data>/projects/<project-id>/project.token`，不写入项目目录。用于该项目的 run、run 查询、申请审批/审批回答。`/v1/logs` 是宿主级日志，仍只允许 admin token（CR-291 契约）。一个项目 token 不能审批另一个项目或安装全局插件。
 - 项目 id 用规范化项目根路径的稳定 hash；项目移动路径视为新项目（旧记录可手动清理，不自动迁移 token）。
 - **run / 插件能力上下文**：插件是全局共享的，但一次插件调用属于一个 project + run。能力请求与 `permission.request` 必须携带/绑定当前 run 上下文；宿主按上下文选择该项目的 allowlist，并让审批 grant 精确匹配 `runId`。第一版串行阶段由宿主单一活动 run 提供上下文；并发阶段改为每个 run 独立凭据（短生命周期 token / run context），不依赖进程 cwd 或全局 host 字段。
 

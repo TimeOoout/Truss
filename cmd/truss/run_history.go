@@ -30,6 +30,9 @@ func runWorkflowHistory(action string, args []string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	client := &hostHTTP{addr: *addr, dataDir: *dataDir}
+	if root, _, cerr := cliProjectContext(replCurrentProject); cerr == nil {
+		client.projectDir = root
+	}
 	if action == "get" {
 		if fs.NArg() != 1 {
 			fmt.Fprintln(os.Stderr, "用法: truss run get <run-id> [-addr 地址] [-data 目录]")

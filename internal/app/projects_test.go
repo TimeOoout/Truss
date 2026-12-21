@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"os"
 	"path/filepath"
 	"sync"
@@ -219,6 +220,38 @@ func TestPreserveRunIDsAcrossFork(t *testing.T) {
 	fork.unregisterRun("run-a")
 	if root.preserveRunIDs()["run-a"] {
 		t.Fatal("unregistered run id should be removed")
+	}
+}
+
+func TestListenFallbackReturnsDialableActualAddr(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Skip(err)
+	}
+	defer ln.Close()
+	occupied := ln.Addr().String()
+	gotLn, got, err := listenWithFallback(occupied)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer gotLn.Close()
+	if got == occupied {
+		t.Fatalf("fallback should return actual different addr, got occupied %s", got)
+	}
+	c, err := net.DialTimeout("tcp", got, time.Second)
+	if err != nil {
+		t.Fatalf("reported addr not dialable: %v", err)
+	}
+	_ = c.Close()
+}
+
+func TestInvalidateProjectRuntimesBumpsGeneration(t *testing.T) {
+	st := newStack(nil, "127.0.0.1:1", nil)
+	pc := &projectContext{Runtime: &stack{}}
+	st.projects = map[string]*projectContext{"p": pc}
+	st.invalidateProjectRuntimes()
+	if !pc.RuntimeStale || pc.RuntimeGen != 1 {
+		t.Fatalf("invalidate: stale=%v gen=%d", pc.RuntimeStale, pc.RuntimeGen)
 	}
 }
 

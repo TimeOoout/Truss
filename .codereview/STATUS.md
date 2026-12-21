@@ -4,7 +4,7 @@
 
 **v2.5.7-alpha** · alpha · 最后核对 2026-12-22
 
-- 最新评审轮：**2026-12-22-01** — 第二轮复验：仅剩 CR-333 阻塞；已修复 CR-333 并补边界测试，待复验
+- 最新评审轮：**2026-12-22-01** — **独立验收通过（最终）**：0084 方案A 切片1–3 通过，阻塞项清零；CR-331 P3 backlog；见 [03-acceptance-1.md](2026-12-22-01/03-acceptance-1.md)
 - 新政策未闭合阻塞项（P0–P2 / 契约违背）：**0**
 - P3 backlog：**24** 项 → [BACKLOG.md](BACKLOG.md)
 - 总账：325 条（fixed 269 / partial 29 / deferred 14 / accepted 7 / open 4 / wontfix 1 / recorded 1）

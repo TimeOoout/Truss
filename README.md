@@ -264,7 +264,7 @@ Signed-off-by: Your Real Name <you@example.com>
 验收通过后的新周期按 MINOR+1 开始；详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.5.7-alpha**：第十四轮 CR 验收通过，CR-298～CR-322 闭合（CR-322 P3 backlog）；0084 方案A（Hook 目标循环）实施中，待独立验收；B 留 v3。
+当前为 **v2.5.7-alpha**：第十四轮 CR 验收通过；0084 方案A 切片1–3（Hook 目标循环，引用式 workflow）已通过独立验收，阻塞项清零；下一步做模板与使用流程优化；B 留 v3。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 许可与社区

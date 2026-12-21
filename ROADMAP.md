@@ -6,7 +6,7 @@
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
 - 当前版本：**v2.5.7-alpha**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**alpha**（第十四轮 CR 验收通过；0084 方案A 实施中，第十五轮 CR-323～CR-332 已修（CR-331 P3 backlog），待独立复验）
+- 发布阶段：**alpha**（0084 方案A 切片1–3 通过独立验收（ca3b31b）：Goal 状态/预算/自动round/Stop gate/验收节点校验，引用式 workflow，inline 明确拒绝；下一步模板与使用流程优化（不扩 inline/嵌套/并发 goal））
 - 最后核对：2026-12-22
 - 验收基线：`go test ./...` 474 个 pass（392 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,324,288 B（约 12.71 MiB）/ v2.5.7-alpha（第十五轮 CR-333 修复）
 <!-- END CR-LEDGER:ROADMAP-TOP -->

@@ -29,4 +29,4 @@
 | CR-196 | P3 | CI 缺 -race/staticcheck/gosec/覆盖率门槛 | 2026-12-19-02 | — | partial |
 | CR-209 | P3 | CI -race 只覆盖 4 个包（runtime/httpapi/twc 未加）；staticcheck/gosec/覆盖率未加 | 2026-12-19-03 | — | partial |
 | CR-322 | P3 | 异步 3 秒超时后 goroutine 继续运行，重试可能产生额外 run | 2026-12-21-02 | template-and-usage-optimization | deferred |
-| CR-331 | P3 | goalProjectDigest 扫描不可靠：任意层级跳过 runs/shared/.git/.truss，忽略错误，全量扫描 | 2026-12-22-01 | — | deferred |
+| CR-331 | P3 | goalProjectDigest 扫描不可靠：任意层级跳过 runs/shared/.git/.truss，忽略错误，全量扫描 | 2026-12-22-01 | template-and-usage-optimization | deferred |

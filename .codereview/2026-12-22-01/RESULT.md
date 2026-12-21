@@ -33,3 +33,9 @@
 - 新增 TestGoalMaxRoundsBlocksSuccessfulStageAdvance（maxRounds=1 两成功阶段→blocked、stage2 无 RoundID、Round=nil）与 TestGoalMaxRoundsExactLastStageCanCompleteDone（maxRounds=2 两阶段→done，TotalRounds=2）。
 - 基线：go test ./... 474 pass（392 顶层 + 82 子测试，3 环境 skip）；go vet 通过；gofmt 无输出；构建 13,324,288 B。
 - 待下一轮独立复验。
+
+## 最终独立验收通过（03-acceptance-1.md）
+
+- 提交 ca3b31b 复核通过：CR-333 修复正确，边界回归与全部基线通过；0084 方案A 切片1–3 通过独立验收，阻塞项清零。
+- 第十五轮 2026-12-22-01 已闭合；CR-331 P3 保留 backlog（ownerRound=template-and-usage-optimization）。
+- 文档补充：活动 run 存在时 goal abort/finish 返回错误并保持 running，需先结束 run；后续模板与使用流程优化不扩 inline/子workflow嵌套/并发goal。

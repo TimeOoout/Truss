@@ -104,6 +104,71 @@ type activeRound struct {
 
 var hookDataDir string
 
+type hookGoal struct {
+	ID           string          `json:"id"`
+	Goal         string          `json:"goal"`
+	Status       string          `json:"status"`
+	CurrentStage int             `json:"currentStage"`
+	TotalRounds  int             `json:"totalRounds"`
+	NoProgress   int             `json:"noProgress"`
+	DeadlineAt   time.Time       `json:"deadlineAt"`
+	Budget       hookGoalBudget  `json:"budget"`
+	Stages       []hookGoalStage `json:"stages"`
+	UpdatedAt    time.Time       `json:"updatedAt"`
+}
+
+type hookGoalBudget struct {
+	MaxRounds int `json:"maxRounds"`
+}
+
+type hookGoalStage struct {
+	ID              string   `json:"id"`
+	Title           string   `json:"title"`
+	Instructions    string   `json:"instructions"`
+	Status          string   `json:"status"`
+	RoundID         string   `json:"roundId"`
+	RoundNode       string   `json:"roundNode"`
+	AcceptanceNodes []string `json:"acceptanceNodes"`
+}
+
+func activeGoalIn(pjDir string) *hookGoal {
+	dataDir := strings.TrimSpace(hookDataDir)
+	if dataDir == "" {
+		dataDir = defaultDataDir()
+	}
+	dir := filepath.Join(dataDir, "projects", CLIProjectID(pjDir), "goals")
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var latest *hookGoal
+	for _, e := range ents {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			continue
+		}
+		var g hookGoal
+		if json.Unmarshal(raw, &g) != nil || g.Status != "running" {
+			continue
+		}
+		if latest == nil || g.UpdatedAt.After(latest.UpdatedAt) {
+			cp := g
+			latest = &cp
+		}
+	}
+	return latest
+}
+
+func currentHookGoalStage(g *hookGoal) *hookGoalStage {
+	if g == nil || g.CurrentStage < 0 || g.CurrentStage >= len(g.Stages) {
+		return nil
+	}
+	return &g.Stages[g.CurrentStage]
+}
+
 func activeRoundIn(pjDir string) *activeRound {
 	dataDir := strings.TrimSpace(hookDataDir)
 	if dataDir == "" {
@@ -153,6 +218,7 @@ func hookDecision(event hookEvent) hookResult {
 	if err != nil {
 		return res
 	}
+	goal := activeGoalIn(pjDir)
 	switch strings.ToLower(strings.TrimSpace(event.Event)) {
 	case "session-start", "sessionstart", "userpromptsubmit", "user-prompt-submit":
 		files, _ := project.ListWorkflowFiles(pjDir)
@@ -170,12 +236,29 @@ func hookDecision(event hookEvent) hookResult {
 		if r := activeRoundIn(pjDir); r != nil {
 			b.WriteString(fmt.Sprintf("当前活动 round: %s（workflow=%s node=%s）", r.ID, r.Workflow, r.Node))
 		}
+		if goal != nil {
+			st := currentHookGoalStage(goal)
+			sid := "-"
+			if st != nil {
+				sid = st.ID
+			}
+			b.WriteString(fmt.Sprintf("\n[goal] %s：%s（stage=%s，预算 %d/%d 轮，noProgress=%d）", goal.ID, goal.Goal, sid, goal.TotalRounds, goal.Budget.MaxRounds, goal.NoProgress))
+			if st != nil && strings.TrimSpace(st.Instructions) != "" {
+				b.WriteString("；下一步：" + st.Instructions)
+			}
+		}
 		res.Context = b.String()
 	case "pre-tool", "pretooluse":
 		if guardedToolEvent(event) {
-			if activeRoundIn(pjDir) == nil {
+			round := activeRoundIn(pjDir)
+			if round == nil {
 				res.Decision = "block"
 				res.Message = "编辑前先走 Truss 检查点：运行 `truss twc context -workflow <id> -node <节点>` 并 `truss twc round start -workflow <id> -node <节点>`，然后按该 workflow 执行（truss hook: no active round）。"
+			} else if goal != nil {
+				if st := currentHookGoalStage(goal); st != nil && st.RoundID != "" && st.RoundID != round.ID {
+					res.Decision = "block"
+					res.Message = fmt.Sprintf("当前 round %s 不属于 goal %s 的阶段 %s（应为 %s）；运行 truss goal context 查看下一步。", round.ID, goal.ID, st.ID, st.RoundID)
+				}
 			}
 		}
 	case "post-tool", "posttooluse":
@@ -183,7 +266,27 @@ func hookDecision(event hookEvent) hookResult {
 			res.Message = "修改后请用 `truss run -workflow <id> .` 验证；不要把已编排的检查手工重放一遍。"
 		}
 	case "stop", "subagentstop", "subagent-stop":
-		if r := activeRoundIn(pjDir); r != nil {
+		if goal != nil && goal.Status == "running" {
+			expired := !goal.DeadlineAt.IsZero() && time.Now().After(goal.DeadlineAt)
+			exhausted := goal.TotalRounds >= goal.Budget.MaxRounds || goal.NoProgress >= 2 || expired
+			if exhausted {
+				reason := "预算耗尽"
+				if expired {
+					reason = "时间预算耗尽"
+				} else if goal.NoProgress >= 2 {
+					reason = "连续无进展"
+				}
+				res.Decision = "allow"
+				res.Message = fmt.Sprintf("goal %s 停止自动推进：%s（%d/%d 轮）。请人工查看 truss goal status。", goal.ID, reason, goal.TotalRounds, goal.Budget.MaxRounds)
+			} else {
+				res.Decision = "block"
+				sid := "-"
+				if st := currentHookGoalStage(goal); st != nil {
+					sid = st.ID
+				}
+				res.Message = fmt.Sprintf("goal %s 的阶段 %s 尚未验收通过；运行 truss run / truss goal check，通过后由 goal 推进下一阶段。", goal.ID, sid)
+			}
+		} else if r := activeRoundIn(pjDir); r != nil {
 			res.Decision = "block"
 			res.Message = fmt.Sprintf("active round %s 尚未 finish；先完成 truss run 并用 `truss twc round finish` 收口后再停止。", r.ID)
 		}

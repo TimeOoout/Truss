@@ -195,3 +195,12 @@ goal 表单
 - goal_test 更新：断言 start 后阶段已有 roundId、fencing、node=check。
 - 验证：go test ./... 459 pass；go vet 通过；构建 13,283,328 B（v2.5.7-alpha）。
 - 仍未完成：阶段验收真正执行与自动推进/归档、hook Stop gate、模板化 dev/cr/test、嵌套 depth 校验、MCP/端到端回归。
+
+## 实施进度补充（0084 slice 3：Hook Goal 上下文 + 基础 Stop gate）
+
+- hook 读取 dataDir/projects/<id>/goals/*.json 的 running goal，SessionStart/UserPromptSubmit 注入 goal id/stage/instructions/预算用量。
+- PreToolUse 在 goal 存在且 active round 与当前 stage.roundId 不一致时阻断。
+- Stop/SubagentStop 基础 gate：running goal 在预算内 → block 提示尚未验收通过并运行 truss run / truss goal check；TotalRounds>=MaxRounds、NoProgress>=2 或 DeadlineAt 过期 → allow 并输出预算耗尽/连续无进展原因。
+- 新增 TestHookGoalContextAndStopGate（上下文注入、未完成 block、耗尽 allow）。
+- 尚未：check 真正执行验收并推进 stage、自动 finish/start round、stop_hook_active 防递归、真正 digest 进展检测。
+- 验证：go test ./... 460 pass（378 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,288,960 B（v2.5.7-alpha）。

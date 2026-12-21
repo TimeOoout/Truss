@@ -134,3 +134,34 @@ func TestClaudeStopBlockOutput(t *testing.T) {
 		t.Fatalf("Claude Stop block output wrong: code=%d out=%s", code, out)
 	}
 }
+
+func TestHookGoalContextAndStopGate(t *testing.T) {
+	root := writeHookProject(t)
+	pjDir := filepath.Join(root, "truss.project")
+	data := t.TempDir()
+	old := hookDataDir
+	hookDataDir = data
+	defer func() { hookDataDir = old }()
+	dir := filepath.Join(data, "projects", CLIProjectID(pjDir), "goals")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	goal := `{"id":"g1","goal":"finish X","status":"running","currentStage":0,"totalRounds":1,"noProgress":0,"updatedAt":"2026-12-21T00:00:00Z","deadlineAt":"2099-01-01T00:00:00Z","budget":{"maxRounds":15},"stages":[{"id":"dev","instructions":"fix tests","status":"running","roundId":"r1"}]}`
+	if err := os.WriteFile(filepath.Join(dir, "g1.json"), []byte(goal), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	start := hookDecision(hookEvent{Event: "session-start", Dir: root})
+	if !strings.Contains(start.Context, "[goal] g1") || !strings.Contains(start.Context, "fix tests") {
+		t.Fatalf("goal context missing: %s", start.Context)
+	}
+	if got := hookDecision(hookEvent{Event: "Stop", Dir: root}); got.Decision != "block" || !strings.Contains(got.Message, "尚未验收通过") {
+		t.Fatalf("goal stop gate should block: %+v", got)
+	}
+	exhausted := strings.Replace(goal, `"totalRounds":1`, `"totalRounds":15`, 1)
+	if err := os.WriteFile(filepath.Join(dir, "g1.json"), []byte(exhausted), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := hookDecision(hookEvent{Event: "Stop", Dir: root}); got.Decision != "allow" || !strings.Contains(got.Message, "预算耗尽") {
+		t.Fatalf("exhausted goal should allow: %+v", got)
+	}
+}

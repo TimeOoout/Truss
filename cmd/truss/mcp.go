@@ -17,7 +17,7 @@ import (
 func runMCP(args []string) int {
 	fs := flag.NewFlagSet("truss mcp", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	dataDir := fs.String("data", ".truss", "数据目录（status / logs 读取用）")
+	dataDir := fs.String("data", defaultDataDir(), "数据目录（status / logs 读取用）")
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的宿主地址（MCP 写工具使用）")
 	allowWrite := fs.Bool("allow-write", false, "显式启用 MCP 写工具（workflow/answer/plan/plugin lifecycle）")
 	if err := fs.Parse(args); err != nil {

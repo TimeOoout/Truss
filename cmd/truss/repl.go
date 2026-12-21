@@ -16,12 +16,24 @@ import (
 
 func effectiveDataDir(dataDir string) string {
 	if strings.TrimSpace(dataDir) == "" {
-		dataDir = ".truss"
+		dataDir = defaultDataDir()
 	}
 	if abs, err := filepath.Abs(dataDir); err == nil {
 		return abs
 	}
 	return dataDir
+}
+
+// defaultDataDir 是全局数据目录默认值：TRUSS_DATA > exe 同级 .truss。
+// 它让单 exe 用户从任何项目目录启动都连到同一个宿主数据/插件注册表，不污染项目目录。
+func defaultDataDir() string {
+	if env := strings.TrimSpace(os.Getenv("TRUSS_DATA")); env != "" {
+		return env
+	}
+	if exe, err := os.Executable(); err == nil {
+		return filepath.Join(filepath.Dir(exe), ".truss")
+	}
+	return ".truss"
 }
 
 func waitHostReady(addr string, timeout time.Duration) {
@@ -109,7 +121,32 @@ func dispatchREPL(tokens []string, cancel context.CancelFunc, addr, dataDir stri
 	case "template":
 		return runTemplate(args)
 	case "project":
+		if len(args) > 0 && args[0] == "use" {
+			if len(args) != 2 {
+				fmt.Fprintln(os.Stderr, "用法: project use <项目目录>")
+				return 2
+			}
+			root, _, err := cliProjectContext(args[1])
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "project use:", err)
+				return 1
+			}
+			if err := os.Chdir(root); err != nil {
+				fmt.Fprintln(os.Stderr, "project use:", err)
+				return 1
+			}
+			fmt.Println("当前项目:", root)
+			return 0
+		}
 		return runProject(args)
+	case "pwd":
+		if len(args) != 0 {
+			return 2
+		}
+		if wd, err := os.Getwd(); err == nil {
+			fmt.Println(wd)
+		}
+		return 0
 	case "workspace":
 		return runWorkspace(args)
 	case "build":

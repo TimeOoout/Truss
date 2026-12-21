@@ -52,6 +52,9 @@ func (s *stack) runProject(ctx context.Context, dir string) (any, error) {
 
 // runProjectWorkflow 执行项目工作流；workflowID 为空时按默认/唯一 workflow 选择。
 func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) (any, error) {
+	// M34 串行阶段：一个宿主同一时刻最多执行一个 workflow run；M35 将改为每 run 独立上下文。
+	s.runMu.Lock()
+	defer s.runMu.Unlock()
 	start := dir
 	if start == "" {
 		cwd, err := os.Getwd()
@@ -80,6 +83,20 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	dag, _ := project.ParseWorkflowDAG(rawDag)
 	if spec == nil || dag == nil {
 		return nil, fmt.Errorf("项目规格/工作流解析失败")
+	}
+	// M34：运行目标项目时加载该项目的 workspace / permissions / approvals；不再依赖宿主启动目录。
+	projectCtx, err := s.ensureProjectContext(pjDir, spec)
+	if err != nil {
+		return nil, fmt.Errorf("加载项目上下文失败: %w", err)
+	}
+	s.ws = projectCtx.WS
+	s.proj = spec
+	s.projectRoot = projectCtx.Root
+	s.workspaceShared = projectCtx.WorkspaceShared
+	s.approvals = projectCtx.Approvals
+	s.activeProjectDir = projectCtx.PjDir
+	if err := s.load(ctx); err != nil {
+		return nil, fmt.Errorf("激活项目上下文失败: %w", err)
 	}
 	installed := []*manifest.Manifest{}
 	for _, rec := range s.reg.List() {

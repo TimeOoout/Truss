@@ -131,7 +131,7 @@ func main() {
 	// 数据目录：注册表索引与插件产物都放这里。
 	// 留空则用工作目录下的 .truss，
 	// 显式指定在演示和测试时很有用——可以一套数据一个目录，互不干扰。
-	dataDir := flag.String("data", "", "数据目录（默认是工作目录下的 .truss）")
+	dataDir := flag.String("data", defaultDataDir(), "数据目录（默认 exe 同级 .truss；TRUSS_DATA 可覆盖）")
 
 	// 空闲回收：打开的插件超过该时长未被使用就自动关闭（0 关闭）。
 	idle := flag.Duration("idle-timeout", 30*time.Minute, "打开插件的空闲回收阈值（0 关闭）")

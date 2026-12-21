@@ -23,7 +23,7 @@ func runTWCAnswer(args []string) int {
 	fs := flag.NewFlagSet("truss twc answer", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
-	dataDir := fs.String("data", ".truss", "数据目录（读取 admin.token）")
+	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	runID := fs.String("run", "", "等待中的 workflow run id")
 	node := fs.String("node", "", "decision 节点 id")
 	answer := fs.String("answer", "", "回答文本")

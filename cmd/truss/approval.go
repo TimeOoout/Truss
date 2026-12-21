@@ -41,8 +41,9 @@ func runApprovalList(args []string) int {
 	fs := flag.NewFlagSet("truss approval list", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
-	dataDir := fs.String("data", ".truss", "数据目录（读取 admin.token）")
+	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	status := fs.String("status", "", "过滤状态：pending / approved / denied / expired / consumed")
+	project := fs.String("project", "", "项目目录（省略时从 cwd 向上查找）")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -52,7 +53,11 @@ func runApprovalList(args []string) int {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	code, raw, err := (&hostHTTP{addr: *addr, dataDir: *dataDir}).request(ctx, http.MethodGet, path, nil, "")
+	client := &hostHTTP{addr: *addr, dataDir: *dataDir}
+	if root, _, cerr := cliProjectContext(*project); cerr == nil {
+		client.projectDir = root
+	}
+	code, raw, err := client.request(ctx, http.MethodGet, path, nil, "")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "truss approval list:", err)
 		return 1
@@ -67,7 +72,8 @@ func runApprovalShow(args []string) int {
 	fs := flag.NewFlagSet("truss approval show", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
-	dataDir := fs.String("data", ".truss", "数据目录（读取 admin.token）")
+	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
+	project := fs.String("project", "", "项目目录（省略时从 cwd 向上查找）")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -77,7 +83,11 @@ func runApprovalShow(args []string) int {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	code, raw, err := (&hostHTTP{addr: *addr, dataDir: *dataDir}).request(ctx, http.MethodGet, "/v1/approvals/"+url.PathEscape(fs.Arg(0)), nil, "")
+	client := &hostHTTP{addr: *addr, dataDir: *dataDir}
+	if root, _, cerr := cliProjectContext(*project); cerr == nil {
+		client.projectDir = root
+	}
+	code, raw, err := client.request(ctx, http.MethodGet, "/v1/approvals/"+url.PathEscape(fs.Arg(0)), nil, "")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "truss approval show:", err)
 		return 1
@@ -92,10 +102,11 @@ func runApprovalDecision(action string, args []string) int {
 	fs := flag.NewFlagSet("truss approval "+action, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
-	dataDir := fs.String("data", ".truss", "数据目录（读取 admin.token）")
+	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	scope := fs.String("scope", "once", "批准范围：once / run")
 	by := fs.String("by", "human", "审批者：human / agent（必须匹配项目 approvals.approver）")
 	reason := fs.String("reason", "", "审批理由")
+	project := fs.String("project", "", "项目目录（省略时从 cwd 向上查找）")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -110,7 +121,11 @@ func runApprovalDecision(action string, args []string) int {
 	body, _ := json.Marshal(map[string]any{"decision": decision, "scope": *scope, "by": *by, "reason": *reason})
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	code, raw, err := (&hostHTTP{addr: *addr, dataDir: *dataDir}).request(ctx, http.MethodPost, "/v1/approvals/"+url.PathEscape(fs.Arg(0))+"/decision", body, "application/json")
+	client := &hostHTTP{addr: *addr, dataDir: *dataDir}
+	if root, _, cerr := cliProjectContext(*project); cerr == nil {
+		client.projectDir = root
+	}
+	code, raw, err := client.request(ctx, http.MethodPost, "/v1/approvals/"+url.PathEscape(fs.Arg(0))+"/decision", body, "application/json")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "truss approval "+action+":", err)
 		return 1

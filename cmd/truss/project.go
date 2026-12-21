@@ -49,7 +49,7 @@ func usageProject() {
 func runProjectActivate(args []string) int {
 	fs := flag.NewFlagSet("truss project activate", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	dataDir := fs.String("data", ".truss", "数据目录")
+	dataDir := fs.String("data", defaultDataDir(), "数据目录")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}

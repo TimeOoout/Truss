@@ -239,7 +239,7 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	mux.HandleFunc("POST /v1/plugins/{id}/close", handleClosePlugin(deps.close, deps.capability.Token, deps.capability.Insecure))
 
 	// 执行项目工作流（M21 宿主入口）。
-	mux.HandleFunc("POST /v1/project/run", handleProjectRun(deps.runProject, deps.capability.Token, deps.capability.Insecure))
+	mux.HandleFunc("POST /v1/project/run", handleProjectRun(deps.runProject, deps.capability.Token, deps.capability.Insecure, deps.capability.AuthorizeProjectRun))
 
 	// TWC planner 入口（M22 后续；provider 可显式传入或按 project/workspace/env 解析；apply=true 可写回项目）。
 	mux.HandleFunc("POST /v1/twc/plan", handleTWCPlan(deps.planTWC, deps.capability.Token, deps.capability.Insecure))
@@ -251,9 +251,9 @@ func NewRouter(version string, opts ...Option) http.Handler {
 
 	// M32: 插件运行时权限申请（插件令牌）与 admin 审批端点。
 	mux.HandleFunc("POST /v1/permissions/request", handlePermissionRequest(deps.capability))
-	mux.HandleFunc("GET /v1/approvals", handleApprovalList(deps.capability.Approvals, deps.capability.Token, deps.capability.Insecure))
-	mux.HandleFunc("GET /v1/approvals/{id}", handleApprovalGet(deps.capability.Approvals, deps.capability.Token, deps.capability.Insecure))
-	mux.HandleFunc("POST /v1/approvals/{id}/decision", handleApprovalDecision(deps.capability.Approvals, deps.capability.Token, deps.capability.Insecure, deps.capability.Log))
+	mux.HandleFunc("GET /v1/approvals", handleApprovalList(deps.capability))
+	mux.HandleFunc("GET /v1/approvals/{id}", handleApprovalGet(deps.capability))
+	mux.HandleFunc("POST /v1/approvals/{id}/decision", handleApprovalDecision(deps.capability))
 
 	// 能力调用：SDK 开发的插件的文件操作都从这里过，宿主负责鉴权与记录。
 	mux.HandleFunc("POST /v1/capability", handleCapability(deps.capability))

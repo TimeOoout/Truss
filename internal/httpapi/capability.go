@@ -55,6 +55,13 @@ type CapabilityDeps struct {
 	// BusPublish / BusSubscribe 是 SDK 事件总线的执行钩子；为 nil 时对应端点返回 503。
 	BusPublish   func(ctx context.Context, caller, topic string, data json.RawMessage) error
 	BusSubscribe func(ctx context.Context, caller, topic string) error
+
+	// M34 多项目：按项目路径准备项目级 approval manager；nil 时只沿用 legacy deps.Approvals。
+	EnsureProjectApprovals func(dir string) (*capability.ApprovalManager, error)
+	// ProjectTokenDir 把项目 token 映射到项目根目录；nil 表示不启用项目 token。
+	ProjectTokenDir func(token string) (string, bool)
+	// AuthorizeProjectRun 判断 token 是否能运行 dir 对应的项目（非 admin 的项目 token 路径）。
+	AuthorizeProjectRun func(token, dir string) bool
 }
 
 // capabilityRequest 是插件发来的能力请求。

@@ -35,6 +35,17 @@ type stack struct {
 	// reloadMu 串行化重建：两个并发安装不能同时停旧栈、换新栈（CR-071）。
 	reloadMu sync.Mutex
 
+	// M34：多项目共享宿主。runMu 在并发阶段（M35）移除；目前保证同一时刻最多一个活动 run。
+	runMu sync.Mutex
+	// dataDir 是全局宿主数据目录（项目 token 写在 dataDir/projects/<id>/）。
+	dataDir string
+	// projectsMu 保护 projects / projectTokens。
+	projectsMu    sync.Mutex
+	projects      map[string]*projectContext
+	projectTokens map[string]string
+	// activeProjectDir 是最近一次加载到 stack 的项目 truss.project 规范化路径（测试/串行切换用）。
+	activeProjectDir string
+
 	reg      *registry.Registry
 	hostAddr string
 	logf     func(event string, fields map[string]any)

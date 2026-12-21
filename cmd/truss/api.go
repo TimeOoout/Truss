@@ -31,7 +31,7 @@ func runAPI(args []string) int {
 	fs := flag.NewFlagSet("truss api", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
-	dataDir := fs.String("data", ".truss", "数据目录（默认读取 admin.token）")
+	dataDir := fs.String("data", defaultDataDir(), "数据目录（默认读取 admin.token）")
 	token := fs.String("token", "", "覆盖 X-Truss-Token（插件端点传插件令牌；默认 admin.token）")
 	bodyArg := fs.String("body", "", "JSON 请求体或 @文件路径")
 	contentType := fs.String("content-type", "application/json", "请求 Content-Type")

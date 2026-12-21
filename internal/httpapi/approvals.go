@@ -72,28 +72,57 @@ func checkAdminRequest(r *http.Request, token string, insecure bool) bool {
 	return authorized(r, token, insecure)
 }
 
-func handleApprovalList(m *capability.ApprovalManager, token string, insecure bool) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !checkAdminRequest(r, token, insecure) {
-			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
-			return
+// resolveApprovalManager 根据项目 token 或 host admin + X-Truss-Project 选择项目级 approval manager。
+// 兼容旧的：admin token 且无项目头时使用 deps.Approvals（当前/启动项目）。
+func resolveApprovalManager(deps CapabilityDeps, r *http.Request) (*capability.ApprovalManager, int, string) {
+	token := r.Header.Get("X-Truss-Token")
+	isAdmin := authorized(r, deps.Token, deps.Insecure)
+	projectDir := strings.TrimSpace(r.Header.Get("X-Truss-Project"))
+	if !isAdmin {
+		if deps.ProjectTokenDir == nil {
+			return nil, http.StatusForbidden, "令牌无效"
 		}
+		dir, ok := deps.ProjectTokenDir(token)
+		if !ok {
+			return nil, http.StatusForbidden, "令牌无效"
+		}
+		projectDir = dir // token 绑定的项目是权威来源，忽略请求头里的项目
+	}
+	if projectDir == "" {
+		if deps.Approvals == nil {
+			return nil, http.StatusServiceUnavailable, "权限审批未接入"
+		}
+		return deps.Approvals, http.StatusOK, ""
+	}
+	if deps.EnsureProjectApprovals == nil {
+		return nil, http.StatusServiceUnavailable, "项目审批未接入"
+	}
+	m, err := deps.EnsureProjectApprovals(projectDir)
+	if err != nil {
+		return nil, http.StatusBadRequest, err.Error()
+	}
+	if m == nil {
+		return nil, http.StatusServiceUnavailable, "项目审批未接入"
+	}
+	return m, http.StatusOK, ""
+}
+
+func handleApprovalList(deps CapabilityDeps) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		m, code, msg := resolveApprovalManager(deps, r)
 		if m == nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "权限审批未接入"})
+			writeJSON(w, code, map[string]any{"error": msg})
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"approvals": m.List(r.URL.Query().Get("status"))})
 	}
 }
 
-func handleApprovalGet(m *capability.ApprovalManager, token string, insecure bool) http.HandlerFunc {
+func handleApprovalGet(deps CapabilityDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !checkAdminRequest(r, token, insecure) {
-			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
-			return
-		}
+		m, code, msg := resolveApprovalManager(deps, r)
 		if m == nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "权限审批未接入"})
+			writeJSON(w, code, map[string]any{"error": msg})
 			return
 		}
 		ap, err := m.Get(r.PathValue("id"))
@@ -105,14 +134,11 @@ func handleApprovalGet(m *capability.ApprovalManager, token string, insecure boo
 	}
 }
 
-func handleApprovalDecision(m *capability.ApprovalManager, token string, insecure bool, logf func(string, map[string]any)) http.HandlerFunc {
+func handleApprovalDecision(deps CapabilityDeps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !checkAdminRequest(r, token, insecure) {
-			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
-			return
-		}
+		m, code, msg := resolveApprovalManager(deps, r)
 		if m == nil {
-			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "权限审批未接入"})
+			writeJSON(w, code, map[string]any{"error": msg})
 			return
 		}
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))

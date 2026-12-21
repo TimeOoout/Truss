@@ -65,10 +65,14 @@ type Config struct {
 // 或运行期出现致命错误。
 func Run(ctx context.Context, cfg Config) error {
 	// 数据目录先解析：单实例锁按它来，端口回退与它无关。
-	// 默认落在工作目录下的 .truss：可见、可整体删除、不依赖 AppData 权限。
+	// 默认落在 exe 同级的 .truss：全局插件服务可跨项目共享，不污染项目目录。
 	dataDir := cfg.DataDir
 	if dataDir == "" {
-		dataDir = filepath.Join(".", ".truss")
+		if exe, err := os.Executable(); err == nil {
+			dataDir = filepath.Join(filepath.Dir(exe), ".truss")
+		} else {
+			dataDir = filepath.Join(".", ".truss")
+		}
 	}
 	if abs, err := filepath.Abs(dataDir); err == nil {
 		dataDir = abs
@@ -158,6 +162,7 @@ func Run(ctx context.Context, cfg Config) error {
 	// 清单、能力策略、令牌映射、调度器都随安装/卸载变化（CR-051），
 	// 统一交给 stack 管理；这里先加载一次。
 	st := newStack(reg, hostAddr, lg.Info)
+	st.dataDir = dataDir
 	tcRoot := os.Getenv("TRUSS_TOOLCHAIN_DIR")
 	if tcRoot == "" {
 		tcRoot = filepath.Join(dataDir, ".toolchain")
@@ -187,14 +192,17 @@ func Run(ctx context.Context, cfg Config) error {
 	store := &loggedStore{reg: reg, lg: lg, st: st}
 
 	capDeps := httpapi.CapabilityDeps{
-		Host:         hostProxy{st},
-		Token:        token,
-		PluginsFn:    st.pluginsNow,
-		Log:          lg.Info,
-		CallPlugin:   st.callPlugin,
-		BusPublish:   st.busPublish,
-		BusSubscribe: st.busSubscribe,
-		Approvals:    st.approvals,
+		Host:                   hostProxy{st},
+		Token:                  token,
+		PluginsFn:              st.pluginsNow,
+		Log:                    lg.Info,
+		CallPlugin:             st.callPlugin,
+		BusPublish:             st.busPublish,
+		BusSubscribe:           st.busSubscribe,
+		Approvals:              st.approvals,
+		EnsureProjectApprovals: st.ensureProjectApprovals,
+		ProjectTokenDir:        st.projectDirForToken,
+		AuthorizeProjectRun:    st.authorizeProjectRun,
 	}
 	st.capDeps = capDeps
 

@@ -22,7 +22,7 @@ func runWorkflowHistory(action string, args []string) int {
 	fs := flag.NewFlagSet("truss run "+action, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
-	dataDir := fs.String("data", ".truss", "数据目录（读取 admin.token）")
+	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	jsonOut := fs.Bool("json", false, "输出原始 JSON")
 	if err := fs.Parse(args); err != nil {
 		return 2

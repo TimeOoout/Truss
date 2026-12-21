@@ -28,8 +28,9 @@ func runWorkflowCLI(args []string) int {
 	fs := flag.NewFlagSet("truss run", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
-	dataDir := fs.String("data", ".truss", "数据目录（读取 admin.token）")
+	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	workflowID := fs.String("workflow", "", "要执行的 workflow id（省略时仅在唯一 workflow 时自动选择；多个必须指定）")
+	project := fs.String("project", "", "项目目录（优先于位置参数；默认 cwd）")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -40,6 +41,9 @@ func runWorkflowCLI(args []string) int {
 	}
 	if fs.NArg() == 1 {
 		dir = fs.Arg(0)
+	}
+	if *project != "" {
+		dir = *project
 	}
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -63,6 +67,9 @@ func runWorkflowCLI(args []string) int {
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Truss-Token", token)
+	if root, _, perr := cliProjectContext(dir); perr == nil {
+		req.Header.Set("X-Truss-Project", root)
+	}
 	client := &http.Client{Timeout: 0}
 	resp, err := client.Do(req)
 	if err != nil {

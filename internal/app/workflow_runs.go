@@ -59,24 +59,60 @@ func (s *stack) saveRun(rec RunRecord) error {
 	return os.WriteFile(filepath.Join(dir, "run.json"), raw, 0o644)
 }
 
-// listRuns 返回所有运行记录（按开始时间倒序）；没有运行目录时返回空切片。
+// runRoots 汇总当前活动工作区与所有已登记项目的 runs/workflows 目录（M34 多项目）。
+func (s *stack) runRoots() []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(shared string) {
+		if shared == "" {
+			return
+		}
+		root := filepath.Join(filepath.Dir(shared), "runs", "workflows")
+		root = filepath.Clean(root)
+		if !seen[root] {
+			seen[root] = true
+			out = append(out, root)
+		}
+	}
+	add(s.workspaceShared)
+	s.projectsMu.Lock()
+	for _, p := range s.projects {
+		add(p.WorkspaceShared)
+	}
+	s.projectsMu.Unlock()
+	return out
+}
+
+func (s *stack) readRunAt(root, id string) (RunRecord, error) {
+	var rec RunRecord
+	raw, err := os.ReadFile(filepath.Join(root, id, "run.json"))
+	if err != nil {
+		return rec, err
+	}
+	if err := json.Unmarshal(raw, &rec); err != nil {
+		return rec, fmt.Errorf("运行记录损坏: %w", err)
+	}
+	return rec, nil
+}
+
+// listRuns 返回所有已知项目的运行记录（按开始时间倒序）；没有运行目录时返回空切片。
 func (s *stack) listRuns() []RunRecord {
 	out := []RunRecord{}
-	root := s.runsRoot()
-	if root == "" {
-		return out
-	}
-	ents, err := os.ReadDir(root)
-	if err != nil {
-		return out
-	}
-	for _, e := range ents {
-		if !e.IsDir() || !runIDPattern.MatchString(e.Name()) {
+	seen := map[string]bool{}
+	for _, root := range s.runRoots() {
+		ents, err := os.ReadDir(root)
+		if err != nil {
 			continue
 		}
-		rec, rerr := s.getRun(e.Name())
-		if rerr == nil {
-			out = append(out, rec)
+		for _, e := range ents {
+			if !e.IsDir() || !runIDPattern.MatchString(e.Name()) || seen[e.Name()] {
+				continue
+			}
+			rec, rerr := s.readRunAt(root, e.Name())
+			if rerr == nil {
+				seen[e.Name()] = true
+				out = append(out, rec)
+			}
 		}
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -94,21 +130,38 @@ func (s *stack) getRun(id string) (RunRecord, error) {
 	if !runIDPattern.MatchString(id) {
 		return rec, fmt.Errorf("非法 run id %q", id)
 	}
-	root := s.runsRoot()
-	if root == "" {
+	roots := s.runRoots()
+	if len(roots) == 0 {
 		return rec, errors.New("没有工作区，运行历史不可用")
 	}
-	raw, err := os.ReadFile(filepath.Join(root, id, "run.json"))
-	if err != nil {
-		return rec, err
+	var lastErr error
+	found := false
+	for _, root := range roots {
+		r, err := s.readRunAt(root, id)
+		if err == nil {
+			rec, found = r, true
+			break
+		}
+		lastErr = err
 	}
-	if err := json.Unmarshal(raw, &rec); err != nil {
-		return rec, fmt.Errorf("运行记录损坏: %w", err)
+	if !found {
+		return rec, lastErr
 	}
-	if s.approvals != nil {
-		rec.PendingApprovals = s.approvals.List("pending")
+	if mgr := s.approvalsForProjectRoot(rec.ProjectRoot); mgr != nil {
+		rec.PendingApprovals = mgr.List("pending")
 	}
 	return rec, nil
+}
+
+func (s *stack) approvalsForProjectRoot(root string) *capability.ApprovalManager {
+	s.projectsMu.Lock()
+	defer s.projectsMu.Unlock()
+	for _, p := range s.projects {
+		if filepath.Clean(p.Root) == filepath.Clean(root) {
+			return p.Approvals
+		}
+	}
+	return s.approvals
 }
 
 // registerRun 登记一个活动运行；单 run 时 project:/run: 指向它，多 run 并发时 fail closed。

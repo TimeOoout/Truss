@@ -48,7 +48,7 @@ func runServe(args []string) int {
 	fs := flag.NewFlagSet("truss serve", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "127.0.0.1:7777", "HTTP 监听地址")
-	dataDir := fs.String("data", "", "数据目录（默认 .truss）")
+	dataDir := fs.String("data", defaultDataDir(), "数据目录（默认 exe 同级 .truss）")
 	idle := fs.Duration("idle-timeout", 30*time.Minute, "空闲回收阈值（0 关闭）")
 	daemon := fs.Bool("daemon", false, "脱离终端在后台启动宿主；PID/日志写入 data 目录")
 	stop := fs.Bool("stop", false, "停止由 -daemon 启动的宿主（等价 truss stop）")
@@ -75,7 +75,7 @@ func runServe(args []string) int {
 func runStop(args []string) int {
 	fs := flag.NewFlagSet("truss stop", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	dataDir := fs.String("data", ".truss", "数据目录（读取 truss.pid）")
+	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 truss.pid）")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}

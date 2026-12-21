@@ -27,9 +27,18 @@ import (
 type hostHTTP struct {
 	addr    string
 	dataDir string
+	// projectDir 非空时优先使用项目 token，并带 X-Truss-Project 选择项目上下文（M34）。
+	projectDir string
 }
 
 func (c *hostHTTP) token() (string, error) {
+	if c.projectDir != "" {
+		if _, pjDir, err := cliProjectContext(c.projectDir); err == nil {
+			if tok, err := readProjectToken(c.dataDir, pjDir); err == nil {
+				return tok, nil
+			}
+		}
+	}
 	raw, err := os.ReadFile(filepath.Join(c.dataDir, "admin.token"))
 	if err != nil {
 		return "", fmt.Errorf("读取管理员令牌失败（先启动 truss？）: %w", err)
@@ -42,30 +51,46 @@ func (c *hostHTTP) request(ctx context.Context, method, path string, body []byte
 	if err != nil {
 		return 0, nil, err
 	}
+	tokens := []string{tok}
+	// 宿主重启会轮换 token；旧项目 token 403 时回退到 admin token（由宿主重新登记项目并刷新 token）。
+	if raw, aerr := os.ReadFile(filepath.Join(c.dataDir, "admin.token")); aerr == nil {
+		if admin := strings.TrimSpace(string(raw)); admin != "" && admin != tok {
+			tokens = append(tokens, admin)
+		}
+	}
 	base := strings.TrimSpace(c.addr)
 	if !strings.HasPrefix(base, "http://") && !strings.HasPrefix(base, "https://") {
 		base = "http://" + base
 	}
-	var rdr io.Reader
-	if body != nil {
-		rdr = bytes.NewReader(body)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, base+path, rdr)
-	if err != nil {
-		return 0, nil, err
-	}
-	req.Header.Set("X-Truss-Token", tok)
-	if contentType != "" {
-		req.Header.Set("Content-Type", contentType)
-	}
 	client := &http.Client{Timeout: 90 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return 0, nil, err
+	for i, candidate := range tokens {
+		var rdr io.Reader
+		if body != nil {
+			rdr = bytes.NewReader(body)
+		}
+		req, err := http.NewRequestWithContext(ctx, method, base+path, rdr)
+		if err != nil {
+			return 0, nil, err
+		}
+		req.Header.Set("X-Truss-Token", candidate)
+		if c.projectDir != "" {
+			req.Header.Set("X-Truss-Project", c.projectDir)
+		}
+		if contentType != "" {
+			req.Header.Set("Content-Type", contentType)
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			return 0, nil, err
+		}
+		raw, rerr := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode == http.StatusForbidden && i+1 < len(tokens) {
+			continue
+		}
+		return resp.StatusCode, raw, rerr
 	}
-	defer resp.Body.Close()
-	raw, err := io.ReadAll(resp.Body)
-	return resp.StatusCode, raw, err
+	return 0, nil, fmt.Errorf("无可用的宿主令牌")
 }
 
 func printHostResponse(status int, raw []byte) bool {
@@ -109,7 +134,7 @@ func runPluginManifest(args []string) int {
 	fs := flag.NewFlagSet("truss plugin manifest", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
-	dataDir := fs.String("data", ".truss", "数据目录（读取 admin.token）")
+	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -157,7 +182,7 @@ func runPluginInstall(args []string) int {
 	fs := flag.NewFlagSet("truss plugin install", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
-	dataDir := fs.String("data", ".truss", "数据目录（读取 admin.token）")
+	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	builtin := fs.String("builtin", "", "安装 exe 内嵌 bundle（dev-workflow / site-workflow / cr-ledger，逗号分隔；无需本地 zip）")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -220,7 +245,7 @@ func runPluginGet(args []string, kind string) int {
 	fs := flag.NewFlagSet("truss plugin "+kind, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
-	dataDir := fs.String("data", ".truss", "数据目录（读取 admin.token）")
+	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -246,7 +271,7 @@ func runPluginAction(action string, args []string) int {
 	fs := flag.NewFlagSet("truss plugin "+action, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
-	dataDir := fs.String("data", ".truss", "数据目录（读取 admin.token）")
+	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}

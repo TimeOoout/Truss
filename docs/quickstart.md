@@ -48,7 +48,28 @@ truss status
 truss stop
 ```
 
-后台宿主日志在 `<data>/truss.log`，PID 在 `<data>/truss.pid`（默认 data 为 `.truss`）。
+后台宿主日志在 `<data>/truss.log`，PID 在 `<data>/truss.pid`。M34 起 data 默认是 **exe 同级的 `.truss`**（可用 `-data` / `TRUSS_DATA` 覆盖），全局插件和宿主状态不再落在用户项目里。
+
+### 多项目共享宿主（M34）
+
+一个宿主进程可以按顺序服务多个项目：全局安装的插件共享；每个 `truss run <dir>` 按目标 `project.json` 加载版本/permissions/approvals；项目 token 存在 `<data>/projects/<id>/project.token`，不写项目目录。
+
+```bash
+cd project-a && truss run -workflow default .
+cd ../project-b && truss run -workflow default .
+# 或显式选择：
+truss run --project ../project-b -workflow default .
+```
+
+REPL 会话可以切换当前项目（只影响当前终端会话）：
+
+```text
+truss> project use ../project-b
+truss> status
+truss> run -workflow default .
+```
+
+当前 M34 阶段同一时刻只执行一个活动 workflow run；多项目并发 run 是后续 M35。
 
 ### 自定义 AGENTS.md
 

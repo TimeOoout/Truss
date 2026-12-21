@@ -25,6 +25,8 @@
 
 `truss api` 用法：
 
+**M34 多项目：** 数据目录默认是 exe 同级 `.truss`（`-data` / `TRUSS_DATA` 覆盖）；一个全局宿主按 `truss run [--project <dir>]` 的项目上下文加载 `project.json` 的插件版本、permissions、approvals。CLI 自动使用 `<data>/projects/<id>/project.token`（也接受 admin token）；审批命令支持 `-project`，REPL 用 `project use <dir>` 切换会话当前项目。同一时刻一个活动 run（M35 做并发）。
+
 ```bash
 truss api [-addr 地址] [-data 目录] [-token 插件令牌] [-body '<json>' | @file] [-header 'K: V']... METHOD PATH
 # 例：插件/能力端点需要插件令牌（host 的 -insecure 模式可用管理员令牌）

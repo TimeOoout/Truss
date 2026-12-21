@@ -162,6 +162,42 @@ func hookDecision(event hookEvent) hookResult {
 	return res
 }
 
+// ensureHookHost 在 hook 找不到存活宿主时静默拉起 daemon（0082 slice 4；不污染 hook stdout JSON）。
+func ensureHookHost(event hookEvent) {
+	start := strings.TrimSpace(event.Dir)
+	if start == "" {
+		start = strings.TrimSpace(event.Cwd)
+	}
+	if start == "" {
+		start = "."
+	}
+	if _, err := project.FindProjectRoot(start); err != nil {
+		return
+	}
+	dataDir := strings.TrimSpace(hookDataDir)
+	if dataDir == "" {
+		dataDir = defaultDataDir()
+	}
+	addr := "127.0.0.1:7777"
+	if raw, err := os.ReadFile(filepath.Join(dataDir, "truss.addr")); err == nil {
+		if a := strings.TrimSpace(string(raw)); a != "" {
+			addr = a
+		}
+	}
+	if hostHealthy(addr) {
+		return
+	}
+	oldOut, oldErr := os.Stdout, os.Stderr
+	devnull, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil {
+		return
+	}
+	os.Stdout, os.Stderr = devnull, devnull
+	_ = startDaemon(addr, dataDir, 0)
+	os.Stdout, os.Stderr = oldOut, oldErr
+	_ = devnull.Close()
+}
+
 func runHook(args []string) int {
 	fs := flag.NewFlagSet("truss hook", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
@@ -205,6 +241,7 @@ func runHook(args []string) int {
 		fmt.Fprintln(os.Stderr, "用法: truss hook --event session-start|pre-tool|post-tool [--dir 项目目录]；也可从 stdin 读 {event,dir,cwd,tool}")
 		return 2
 	}
+	ensureHookHost(ev)
 	res := hookDecision(ev)
 	raw, code := hookOutput(selectedHost, res)
 	fmt.Println(raw)

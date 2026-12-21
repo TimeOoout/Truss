@@ -107,3 +107,11 @@
 - 仍未完成 hook 自动拉起宿主、Stop 绑定 run 完成检查、命令级精细解析。
 
 验证：go test ./... 448 pass（366 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,221,888 B（v2.5.7-alpha）。
+
+## 后续架构进度（第九轮：hook 自动拉起宿主）
+
+- `truss hook` 在进入 hookDecision 前对有效项目调用 ensureHookHost：读取 dataDir/truss.addr 的真实地址或默认 127.0.0.1:7777，hostHealthy 失败时静默 startDaemon（stdout/stderr 临时指向 os.DevNull，保护 hook JSON 输出），等待其 ready。
+- 真实 daemon smoke：空 dataDir + 项目调用 `truss hook --event session-start` 自动拉起 127.0.0.1:7777，随后 `truss stop` 正常退出。
+- 仍未完成：hook 拉起失败 fail-closed 的显式错误输出、默认自动创建 round、完整 Stop 绑定 run 检查；round 存储仍兼容旧 rounds.json。
+
+验证：go test ./... 448 pass（366 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,222,912 B（v2.5.7-alpha）。

@@ -30,6 +30,7 @@ type projectContext struct {
 	WorkspaceConfigDir string
 	WorkspaceShared    string
 	Approvals          *capability.ApprovalManager
+	Runtime            *stack // M35：项目级 runtime stack（自己 scheduler/host/tokens/runMu）
 }
 
 func canonicalProjectDir(pjDir string) string {

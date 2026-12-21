@@ -4,11 +4,11 @@
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
-- 当前版本：**v2.5.5-alpha**
+- 当前版本：**v2.5.6-alpha**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**alpha**（M31/M32/M33/M34 已完成（M32 GUI 后移 v2+）；M35 多项目并发 run 进行中：builtin-only fork runtime 已落地，插件 workflow 仍串行待插件上下文路由）
+- 发布阶段：**alpha**（M31/M32/M33/M34/M35 已完成（M32 GUI 后移 v2+）：多项目共享宿主 + 项目独立 runtime 并发插件 workflow；M12/M13/M15 推迟到 v2+）
 - 最后核对：2026-12-20
-- 验收基线：`go test ./...` 425 个 pass（343 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,067,264 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
+- 验收基线：`go test ./...` 426 个 pass（344 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,082,624 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---
@@ -245,7 +245,7 @@ ACL 区分不了「框架」和「插件」——两者的权限完全一样。
 | M32 | 插件运行时权限申请与审批通道 | **已完成**（GUI 面板后移 v2+） | 默认拒绝、manifest 声明为上限；插件通过宿主申请被 project/workspace allowlist 拦下的已声明能力；PendingApproval pending/approved/denied/expired/consumed，TTL + 审计；HTTP `/v1/permissions/request` + `/v1/approvals*`、MCP approval_list/approval_answer、CLI truss approval、GUI 面板；scope once/run，不自动写回 project.json；workflow decision 与审批分离（0079）。 **已落地（2026-12-20，第一版核心）**：`ProjectSpec.approvals {enabled,approver}`（P-027）；`capability.ApprovalManager`（pending/approved/denied/expired/consumed、TTL、once/run、approver 约束、限流）；`Host.RequestApproval` 仅允许 manifest 已声明且被 allowlist 拦截的能力；`Policy.Allow` 消费临时 grant；HTTP `POST /v1/permissions/request` + GET/POST `/v1/approvals*`；CLI `truss approval list|show|approve|deny`；MCP `approval_list|approval_answer`；Go exec `sdk.RequestPermission`、Python `request_permission`；run 记录 `pendingApprovals`；测试。**待后续**：wasm 能力桥、GUI 待处理面板、runId 自动关联/恢复与完整审计事件。 | **收尾（2026-12-21）**：wasm SDK `RequestPermission`（wasm `permission.request` host_id 能力桥）；approval 记录当前 workflow `runId` 并按 runId 精确匹配 grant；run 结束 `RevokeRun`；完整审计事件 `permission.request/approve/deny/expire/consume/use/revoke`（manager audit 回调 → 宿主日志）。GUI 待处理面板后移到 v2+，不阻塞 release。
 | M33 | 交互 REPL 与后台宿主 | **已完成** | 宿主无子命令且 stdin 为终端时提供 `truss> ` REPL，直接复用 CLI 函数解析并注入启动的 -addr/-data；支持 run/status/logs/plugin/workflow/approval/check/repair/api/twc/docs/explain/help/quit；`truss serve [-daemon|-stop]` 前台/脱离终端宿主，PID `<data>/truss.pid`、日志 `<data>/truss.log`，Windows detached / Unix setsid，`truss stop` 清理；不做 systemd/Windows service（0080）。 | **已落地（2026-12-21）**：默认终端宿主启动 `truss> ` REPL（run/status/logs/plugin/workflow/approval/check/repair/api/twc plan|answer/docs/explain/help/quit；复用 CLI 函数并注入启动 -addr/-data；`-repl=false` 关闭；stdin BOM 容错）；`truss serve [-daemon|-stop]` + `truss stop`；PID `<data>/truss.pid`、日志 `<data>/truss.log`；Windows detached process / Unix setsid；`single_exe_smoke.py` 增 REPL + daemon smoke；测试。
 | M34 | 多项目共享宿主（先串行） | **已完成** | 单宿主、全局数据/插件、项目 token、项目选择与 registry；默认 data 目录 exe 同级 `.truss`（`-data`/`TRUSS_DATA` 覆盖）；按项目加载 ProjectSpec/permissions/approvals/approver；一个全局 run 互斥锁串行；REPL `project use`、CLI `-project`；0081。 | **已落地（2026-12-21）**：默认 data 目录 exe 同级 `.truss`（`-data`/`TRUSS_DATA` 覆盖）；全局插件 registry + 项目上下文缓存（ProjectSpec/workspace/approval manager/project token）；`truss run --project` 从任意目录加载目标项目并按项目 permissions/approvals；审批 HTTP 按项目 token 或 admin + X-Truss-Project 选择项目 manager；CLI auto project token（403 回退 admin）；REPL `project use`（会话 chdir）；`run list/get` 汇总/查找已登记项目；全局 run 互斥锁串行（M35 再做并发）；测试/文档。
-| M35 | 多项目并发 run | 进行中 | 去全局 run 锁与共享 activeRuns；每 run 独立上下文凭据/root/审批；并发跨项目 run 互不串项目；并发测试。 | **第一切片（2026-12-21）**：builtin-only workflow 使用 fork runtime（独立 workspaceShared/approvals/run记录/runId）并发执行，不共享可变 s.ws/s.proj/s.projectRoot/s.approvals；新增多项目并发测试。**待做**：插件 workflow 仍在全局 runMu 串行，需按插件 token/run 路由 capability 上下文（SDK/宿主）后才可并发。
+| M35 | 多项目并发 run | **已完成** | 去全局 run 锁与共享 activeRuns；每 run 独立上下文凭据/root/审批；并发跨项目 run 互不串项目；并发测试。 | **第一切片（2026-12-21）**：builtin-only workflow 使用 fork runtime（独立 workspaceShared/approvals/run记录/runId）并发执行，不共享可变 s.ws/s.proj/s.projectRoot/s.approvals；新增多项目并发测试。**待做**：插件 workflow 仍在全局 runMu 串行，需按插件 token/run 路由 capability 上下文（SDK/宿主）后才可并发。 **已落地（2026-12-21）**：项目级 runtime stack（每项目独立 scheduler/host/tokens/approvals/runMu，项目内串行、跨项目并发）；主 HTTP 按插件 token 路由 Host/plugin.call/bus/capability 到所属项目 runtime；插件 workflow 并发通过阻塞 runtime 测试；builtin-only fork 保留。
 
 ### v3 —— TWC L2 / L2.5（概率规划）
 
@@ -349,6 +349,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-21 | M35 完成（v2.5.6-alpha）：项目级 runtime stack（独立 scheduler/host/tokens/approvals/runMu）；插件 token 路由 capability/plugin.call/bus/permission 到项目 runtime；跨项目插件 workflow 并发测试；基线 426 pass / 13,082,624 B |
 | 2026-12-21 | M35 第一切片：builtin-only 多项目并发 run（fork runtime、独立上下文/审批/运行记录）；插件 workflow 仍串行；测试；基线 425 pass / 13,067,264 B |
 | 2026-12-21 | M34 多项目共享宿主（串行）完成：exe 同级全局 data、项目 token/上下文/审批隔离、`run --project`、REPL `project use`、运行历史跨项目；全局 run 互斥串行；基线 424 pass / 13,060,096 B；M35 并发 run 未开始 |
 | 2026-12-21 | M33 完成 → M34 开始；PATCH+1 `v2.5.3-alpha → v2.5.5-alpha`（v2.5.4-alpha 为 M32 收尾）；新增多项目共享宿主设计 0081（全局数据/插件、项目 token、项目上下文、串行 M34 → 并发 M35） |

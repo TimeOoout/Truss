@@ -69,7 +69,7 @@ truss> status
 truss> run -workflow default .
 ```
 
-当前 M34 阶段同一时刻只执行一个活动 workflow run；多项目并发 run 是后续 M35。
+M35 起每个项目有独立 runtime（scheduler/host/tokens/approvals）；不同项目的 workflow（含插件 workflow）可并发，同一项目内 run 仍串行。插件能力按插件 token 路由到所属项目 runtime。
 
 ### 自定义 AGENTS.md
 

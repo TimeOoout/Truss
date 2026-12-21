@@ -27,7 +27,7 @@ func handlePluginCall(deps CapabilityDeps) http.HandlerFunc {
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效或未配置"})
 			return
 		}
-		if deps.CallPlugin == nil {
+		if deps.CallPlugin == nil && deps.CallPluginForToken == nil {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "plugin.call 未接入"})
 			return
 		}
@@ -59,7 +59,13 @@ func handlePluginCall(deps CapabilityDeps) http.HandlerFunc {
 		if len(input) == 0 || string(input) == "null" {
 			input = json.RawMessage("{}")
 		}
-		data, err := deps.CallPlugin(r.Context(), caller, req.Target, req.Tool, depth, input)
+		var data json.RawMessage
+		var err error
+		if deps.CallPluginForToken != nil {
+			data, err = deps.CallPluginForToken(r.Context(), r.Header.Get("X-Truss-Token"), caller, req.Target, req.Tool, depth, input)
+		} else {
+			data, err = deps.CallPlugin(r.Context(), caller, req.Target, req.Tool, depth, input)
+		}
 		if err != nil {
 			status := http.StatusBadGateway
 			if errors.Is(err, capability.ErrDenied) {

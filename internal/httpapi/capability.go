@@ -29,6 +29,8 @@ type CapabilityHost interface {
 
 type CapabilityDeps struct {
 	Host CapabilityHost
+	// M35：按插件 token 路由到项目 run runtime 的 Host（nil 时退回 Host）。
+	HostForToken func(token string) CapabilityHost
 	// Approvals 是 M32 运行时权限申请/审批管理器（可选；nil 时相关端点 503）。
 	Approvals *capability.ApprovalManager
 	// Token 是管理员令牌（<data>/admin.token），供 install/uninstall/open/close/project-run/build 等管理端点使用；
@@ -62,6 +64,10 @@ type CapabilityDeps struct {
 	ProjectTokenDir func(token string) (string, bool)
 	// AuthorizeProjectRun 判断 token 是否能运行 dir 对应的项目（非 admin 的项目 token 路径）。
 	AuthorizeProjectRun func(token, dir string) bool
+	// M35：按插件 token 路由到项目独立 runtime 的 plugin.call / bus 回调。
+	CallPluginForToken   func(ctx context.Context, token, caller, target, tool string, depth int, input json.RawMessage) (json.RawMessage, error)
+	BusPublishForToken   func(ctx context.Context, token, caller, topic string, data json.RawMessage) error
+	BusSubscribeForToken func(ctx context.Context, token, caller, topic string) error
 }
 
 // capabilityRequest 是插件发来的能力请求。
@@ -104,6 +110,11 @@ func handleCapability(deps CapabilityDeps) http.HandlerFunc {
 		// 用令牌解析出的身份覆盖自述字段。
 		if plugin != "" {
 			req.Plugin = plugin
+		}
+		if deps.HostForToken != nil {
+			if h := deps.HostForToken(r.Header.Get("X-Truss-Token")); h != nil {
+				deps.Host = h
+			}
 		}
 
 		data, err := deps.exec(req)

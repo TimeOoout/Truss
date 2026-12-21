@@ -35,7 +35,13 @@ func handlePermissionRequest(deps CapabilityDeps) http.HandlerFunc {
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效或未配置"})
 			return
 		}
-		requester, ok := deps.Host.(approvalRequester)
+		host := deps.Host
+		if deps.HostForToken != nil {
+			if h := deps.HostForToken(r.Header.Get("X-Truss-Token")); h != nil {
+				host = h
+			}
+		}
+		requester, ok := host.(approvalRequester)
 		if !ok {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "权限申请接口未接入"})
 			return

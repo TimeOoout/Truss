@@ -45,6 +45,8 @@ type stack struct {
 	projectTokens map[string]string
 	// activeProjectDir 是最近一次加载到 stack 的项目 truss.project 规范化路径（测试/串行切换用）。
 	activeProjectDir string
+	// ownContext 非 nil 表示这是项目级 runtime stack（M35），已固定项目上下文，不再走主栈切换。
+	ownContext *projectContext
 
 	reg      *registry.Registry
 	hostAddr string
@@ -126,9 +128,25 @@ func (s *stack) hostNow() *capability.Host {
 }
 
 func (s *stack) pluginsNow() map[string]string {
+	out := map[string]string{}
 	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.ctl
+	for k, v := range s.ctl {
+		out[k] = v
+	}
+	s.mu.RUnlock()
+	s.projectsMu.Lock()
+	for _, pc := range s.projects {
+		if pc.Runtime == nil {
+			continue
+		}
+		pc.Runtime.mu.RLock()
+		for k, v := range pc.Runtime.ctl {
+			out[k] = v
+		}
+		pc.Runtime.mu.RUnlock()
+	}
+	s.projectsMu.Unlock()
+	return out
 }
 
 func (s *stack) schedNow() *scheduler.Scheduler {
@@ -142,10 +160,38 @@ func (s *stack) statuses() []scheduler.Status {
 	s.mu.RLock()
 	sched := s.sched
 	s.mu.RUnlock()
-	if sched == nil {
-		return nil
+	var out []scheduler.Status
+	index := map[string]int{}
+	addStatus := func(items []scheduler.Status) {
+		for _, st := range items {
+			if i, ok := index[st.ID]; ok {
+				out[i] = st
+			} else {
+				index[st.ID] = len(out)
+				out = append(out, st)
+			}
+		}
 	}
-	return sched.Status()
+	if sched != nil {
+		addStatus(sched.Status())
+	}
+	s.projectsMu.Lock()
+	var runtimes []*stack
+	for _, pc := range s.projects {
+		if pc.Runtime != nil {
+			runtimes = append(runtimes, pc.Runtime)
+		}
+	}
+	s.projectsMu.Unlock()
+	for _, rt := range runtimes {
+		rt.mu.RLock()
+		rs := rt.sched
+		rt.mu.RUnlock()
+		if rs != nil {
+			addStatus(rs.Status())
+		}
+	}
+	return out
 }
 
 // load 按注册表重建整套运行时状态（不启动）。

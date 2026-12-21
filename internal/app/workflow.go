@@ -81,26 +81,25 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	if spec == nil || dag == nil {
 		return nil, fmt.Errorf("项目规格/工作流解析失败")
 	}
-	// M34：运行目标项目时加载该项目的 workspace / permissions / approvals；不再依赖宿主启动目录。
-	projectCtx, err := s.ensureProjectContext(pjDir, spec)
-	if err != nil {
-		return nil, fmt.Errorf("加载项目上下文失败: %w", err)
-	}
-	// M35 第一切片：无插件依赖的 workflow 用 fork runtime 并发；插件 workflow 仍由 runMu 串行。
-	if !workflowUsesPlugins(spec, dag) {
-		return s.runBuiltinOnlyWorkflow(ctx, pjDir, spec, dag, projectCtx)
+	projectCtx := s.ownContext
+	if projectCtx == nil {
+		projectCtx, err = s.ensureProjectContext(pjDir, spec)
+		if err != nil {
+			return nil, fmt.Errorf("加载项目上下文失败: %w", err)
+		}
+		// 无插件依赖的 workflow 用 fork runtime 并发。
+		if !workflowUsesPlugins(spec, dag) {
+			return s.runBuiltinOnlyWorkflow(ctx, pjDir, spec, dag, projectCtx)
+		}
+		// 有插件依赖：进入项目级 runtime（每个项目一个 scheduler/host/tokens/runMu），跨项目可并发。
+		rt, rerr := s.projectRuntime(ctx, projectCtx)
+		if rerr != nil {
+			return nil, rerr
+		}
+		return rt.runProjectWorkflow(ctx, dir, workflowID)
 	}
 	s.runMu.Lock()
 	defer s.runMu.Unlock()
-	s.ws = projectCtx.WS
-	s.proj = spec
-	s.projectRoot = projectCtx.Root
-	s.workspaceShared = projectCtx.WorkspaceShared
-	s.approvals = projectCtx.Approvals
-	s.activeProjectDir = projectCtx.PjDir
-	if err := s.load(ctx); err != nil {
-		return nil, fmt.Errorf("激活项目上下文失败: %w", err)
-	}
 	installed := []*manifest.Manifest{}
 	for _, rec := range s.reg.List() {
 		m, _, perr := manifest.Parse(rec.Manifest)

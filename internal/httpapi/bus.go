@@ -36,7 +36,7 @@ func handleBusPublish(deps CapabilityDeps) http.HandlerFunc {
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效或未配置"})
 			return
 		}
-		if deps.BusPublish == nil {
+		if deps.BusPublish == nil && deps.BusPublishForToken == nil {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "事件总线未接入"})
 			return
 		}
@@ -55,14 +55,21 @@ func handleBusPublish(deps CapabilityDeps) http.HandlerFunc {
 		if depth < 0 {
 			depth = 0
 		}
-		if err := deps.BusPublish(capability.WithCallDepth(r.Context(), depth), caller, req.Topic, req.Data); err != nil {
-			if errors.Is(err, capability.ErrDenied) {
-				deps.log("bus.publish.denied", map[string]any{"caller": caller, "topic": req.Topic, "error": err.Error()})
-				writeJSON(w, http.StatusForbidden, map[string]any{"error": err.Error()})
+		pctx := capability.WithCallDepth(r.Context(), depth)
+		var perr error
+		if deps.BusPublishForToken != nil {
+			perr = deps.BusPublishForToken(pctx, r.Header.Get("X-Truss-Token"), caller, req.Topic, req.Data)
+		} else {
+			perr = deps.BusPublish(pctx, caller, req.Topic, req.Data)
+		}
+		if perr != nil {
+			if errors.Is(perr, capability.ErrDenied) {
+				deps.log("bus.publish.denied", map[string]any{"caller": caller, "topic": req.Topic, "error": perr.Error()})
+				writeJSON(w, http.StatusForbidden, map[string]any{"error": perr.Error()})
 			} else {
 				// 能力检查通过但投递/参数失败（订阅者失败等）不是权限拒绝，不要回 403。
-				deps.log("bus.publish.error", map[string]any{"caller": caller, "topic": req.Topic, "error": err.Error()})
-				writeJSON(w, http.StatusBadGateway, map[string]any{"error": err.Error()})
+				deps.log("bus.publish.error", map[string]any{"caller": caller, "topic": req.Topic, "error": perr.Error()})
+				writeJSON(w, http.StatusBadGateway, map[string]any{"error": perr.Error()})
 			}
 			return
 		}
@@ -79,7 +86,7 @@ func handleBusSubscribe(deps CapabilityDeps) http.HandlerFunc {
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效或未配置"})
 			return
 		}
-		if deps.BusSubscribe == nil {
+		if deps.BusSubscribe == nil && deps.BusSubscribeForToken == nil {
 			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "事件总线未接入"})
 			return
 		}
@@ -93,9 +100,15 @@ func handleBusSubscribe(deps CapabilityDeps) http.HandlerFunc {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "需要 topic 与合法 JSON body"})
 			return
 		}
-		if err := deps.BusSubscribe(r.Context(), caller, req.Topic); err != nil {
-			deps.log("bus.subscribe.denied", map[string]any{"caller": caller, "topic": req.Topic, "error": err.Error()})
-			writeJSON(w, http.StatusForbidden, map[string]any{"error": err.Error()})
+		var serr error
+		if deps.BusSubscribeForToken != nil {
+			serr = deps.BusSubscribeForToken(r.Context(), r.Header.Get("X-Truss-Token"), caller, req.Topic)
+		} else {
+			serr = deps.BusSubscribe(r.Context(), caller, req.Topic)
+		}
+		if serr != nil {
+			deps.log("bus.subscribe.denied", map[string]any{"caller": caller, "topic": req.Topic, "error": serr.Error()})
+			writeJSON(w, http.StatusForbidden, map[string]any{"error": serr.Error()})
 			return
 		}
 		deps.log("bus.subscribe", map[string]any{"caller": caller, "topic": req.Topic})

@@ -203,6 +203,10 @@ func Run(ctx context.Context, cfg Config) error {
 		EnsureProjectApprovals: st.ensureProjectApprovals,
 		ProjectTokenDir:        st.projectDirForToken,
 		AuthorizeProjectRun:    st.authorizeProjectRun,
+		HostForToken:           st.hostForPluginToken,
+		CallPluginForToken:     st.callPluginForToken,
+		BusPublishForToken:     st.busPublishForToken,
+		BusSubscribeForToken:   st.busSubscribeForToken,
 	}
 	st.capDeps = capDeps
 

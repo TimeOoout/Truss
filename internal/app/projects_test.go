@@ -2,12 +2,16 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/internal/runtime"
 )
 
 func TestMultiProjectContextsSequentialAndTokens(t *testing.T) {
@@ -57,6 +61,91 @@ func TestMultiProjectContextsSequentialAndTokens(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(st.dataDir, "projects", ctx.ID, "project.token")); err != nil {
 				t.Fatalf("项目 token 文件缺失: %v", err)
 			}
+		}
+	}
+}
+
+type blockingRuntime struct {
+	name    string
+	entered chan<- string
+	release <-chan struct{}
+}
+
+func (b *blockingRuntime) Start(context.Context) error  { return nil }
+func (b *blockingRuntime) Health(context.Context) error { return nil }
+func (b *blockingRuntime) Stop(context.Context) error   { return nil }
+func (b *blockingRuntime) Call(ctx context.Context, _ string, _ json.RawMessage) (json.RawMessage, error) {
+	select {
+	case b.entered <- b.name:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	select {
+	case <-b.release:
+		return json.RawMessage(`{"ok":true}`), nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func TestPluginWorkflowsAcrossProjectsCanOverlap(t *testing.T) {
+	root := t.TempDir()
+	reg, err := registry.Open(filepath.Join(root, ".truss"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &manifest.Manifest{APIVersion: manifest.APIVersionV1, Declared: manifest.Declared{
+		Name: "itest", Version: "1.0.0", Publisher: "github.com/timeooout", Mode: manifest.ModeExec,
+		Runtime: manifest.Runtime{Command: "plugin.exe"},
+	}}
+	if _, err := reg.Install([]registry.Package{{Manifest: m, Entry: []byte("bin")}}); err != nil {
+		t.Fatal(err)
+	}
+	entered := make(chan string, 2)
+	release := make(chan struct{})
+	st := newStack(reg, "127.0.0.1:9999", nil)
+	st.newRuntime = func(*manifest.Manifest) (runtime.Runtime, error) {
+		return &blockingRuntime{name: "itest", entered: entered, release: release}, nil
+	}
+	st.workspaceShared = filepath.Join(root, "shared")
+	var projects []string
+	for _, name := range []string{"a", "b"} {
+		proj := filepath.Join(root, name)
+		writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+			`{"schemaVersion":"twc/v1","name":"`+name+`","description":"d","acceptance":["ok"],"plugins":{"github.com/timeooout/itest":{"version":"1.0.0"}}}`)
+		writeTestFile(t, filepath.Join(proj, "truss.project", "workflows", "default.json"),
+			`{"schemaVersion":"twc/v1","nodes":[{"id":"work","plugin":"github.com/timeooout/itest","tool":"Echo"}]}`)
+		projects = append(projects, proj)
+	}
+	var wg sync.WaitGroup
+	errs := make(chan error, 2)
+	for _, p := range projects {
+		p := p
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := st.runProjectWorkflow(context.Background(), p, "default")
+			errs <- err
+		}()
+	}
+	got := 0
+	deadline := time.After(2 * time.Second)
+	for got < 2 {
+		select {
+		case <-entered:
+			got++
+		case <-deadline:
+			close(release)
+			wg.Wait()
+			t.Fatalf("两个项目的插件 workflow 没有并发进入 Call（只进入 %d 个）", got)
+		}
+	}
+	close(release)
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("plugin workflow run: %v", err)
 		}
 	}
 }

@@ -41,7 +41,7 @@ func (s *stack) forkForProject(ctx *projectContext) *stack {
 	rt.approvals = ctx.Approvals
 	rt.toolchainRoot = s.toolchainRoot
 	rt.idleTimeout = s.idleTimeout
-	rt.events = s.events
+	rt.newRuntime = s.newRuntime
 	return rt
 }
 

@@ -174,3 +174,21 @@
 
 - 新增 TestProjectRoundRequiresProjectToken：admin token 访问 /v1/project/round/* 必须 403，project token + AuthorizeProjectRun 才 200 并调用 host action。
 - 全量 go test ./... 450 pass（368 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,225,984 B（v2.5.7-alpha）。
+
+## 0082 当前总状态（第十九轮）
+
+已落地：
+- Host 启动栈不再创建/注入项目 approval/ws/proj/projectRoot/workspaceShared；ProjectContext 为审批/项目状态所有者。
+- Runtime generation + active run 保留 stale runtime token 路由；active run 结束后新 run 重建。
+- 项目 runs/rounds/activity 恢复路径位于 dataDir/projects/<id>/；生产 workspace 解绑并移除旧字段/路径。
+- Token 方案 B 核心：项目端点 project-token-only，admin ensure，CLI/MCP 自动 ensure/重建。
+- Host round API + ActMu，active run 拒绝 round start/finish，run 准入需匹配 roundId+fencing。
+- activity.json 快照；hook 读取快照、自动拉起宿主、自动启动失败 fail-closed、Bash/MCP/Stop 覆盖。
+- CR-298～313 已修复（本地测试/静态检查通过，待独立验收）。
+
+明确未完成（不得宣称 0082 完成）：
+- `.truss/rounds.json` 仍是 twc/round 本地写入目标，dataDir 为镜像；Host Activity/ActiveRound 尚未成为唯一权威。
+- 完整 Run/Round 互斥状态机（尤其 active run 绑定 round finish 的细化、崩溃恢复/接管）与对应大矩阵回归未补齐。
+- 最终独立验收、版本发布/收口未进行。
+
+当前验证基线：go test ./... 450 pass（368 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,225,984 B（v2.5.7-alpha）；cr_ledger.py check OK（14 轮 / 305 findings / 251 fixed）。

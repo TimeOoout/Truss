@@ -33,7 +33,7 @@ A / B / C，每个一句优劣。
 | 日期 | 编号 | 标题 | 状态 | 对应里程碑 |
 |---|---|---|---|---|
 | 2026-12-21 | [0083](0083-same-project-concurrency-draft.md) | 同项目并发 run/round（v2+ 草案：worktree 隔离优先） | 草案 / 不实施 | v2+ |
-| 2026-12-21 | [0082](0082-host-projects-runtime-stack.md) | Host / ProjectContext / RuntimeStack 目标架构与所有权重整 | 实施中（第一批已落地，余切片待续） | M33–M35 重整 |
+| 2026-12-21 | [0082](0082-host-projects-runtime-stack.md) | Host / ProjectContext / RuntimeStack 目标架构与所有权重整 | 大部分实施（round 权威状态等余项待续） | M33–M35 重整 |
 | 2026-12-21 | [0081](0081-multi-project-host.md) | 多项目共享宿主与并发 run：全局 data/插件、项目 token/上下文/隔离、M34 串行→M35 并发 | 已落地 | M34/M35 |
 | 2026-12-21 | [0080](0080-repl-and-daemon.md) | 交互 REPL 与后台宿主：truss serve -daemon / truss stop、PID/日志、复用 CLI | 已落地 | M33 |
 | 2026-12-20 | [0079](0079-runtime-permission-approval.md) | 插件运行时权限申请与 agent/human 审批通道：PendingApproval、manifest 上限、once/run scope、HTTP/MCP/CLI/GUI | 已落地 | M32 |

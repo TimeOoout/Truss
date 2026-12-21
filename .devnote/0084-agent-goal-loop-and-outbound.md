@@ -269,3 +269,10 @@ goal 表单
 - 验证 goal 文件落盘 <dataDir>/projects/8f59bc8f3a927d0c/goals/20261221-160220-0a0c18a7.json，run.json 存在、evidence 可查；Stop allow 后 Claude adapter 输出 {} exit 0。
 - 同时修复 `truss goal start -file` 接受 UTF-8 BOM（Windows PowerShell 写文件常见）。
 - 该案例覆盖 goal→auto round→确定性检查→done；尚未覆盖“修改→失败→修复→block/再次验收”的完整失败重试真实案例（已由 app 回归测试覆盖逻辑）。
+
+## 实施验证（0084 真实 失败→修复→通过 e2e，2026-12-22）
+
+- .cache/goal-e2e-fail：quickstart demo→serve daemon(127.0.0.1:64140)→goal start template=dev（goal 20261221-160311-3ea8de3a、round 20261221T160311-2f67b8f5）→ 将 project.json acceptance 置空破坏验收 → hook Stop 自动 goal check：project check P-006 失败，HTTP 409/block 输出 decision block+reason；goal 保留 running，attempts=2、lastError 记录，runIds 含失败 run 20261221-160311-3d4f；NoProgress=0（因项目内容变化，digest 判定有工作）。
+- 恢复 project.json → 第二次 hook Stop 自动 goal check：run 20261221-160311-0f32 succeeded → evidence 记录 → round finish → goal done（totalRounds=1, attempts=2, finishReason=all stages accepted），hook allow 输出 {}。
+- 该真实案例覆盖 修改→失败→hook block→修复→通过→done 的完整 A 循环；仅 NoProgress 连续无变化场景由 app 回归测试覆盖。
+- 注意：.cache 位于仓库外部 workspace 搜索范围，quickstart 再次登记 demo；已恢复 truss.workspace/workspace.json，不计入产品改动。

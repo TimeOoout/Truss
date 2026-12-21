@@ -244,3 +244,9 @@ goal 表单
 - 新增 TestGoalTemplateDevStage（template=dev → stage dev/default + auto roundId）。
 - 验证：go test ./... 464 pass（382 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,308,928 B（v2.5.7-alpha）。
 - 仍待：多阶段 dev→cr/test 组合模板、嵌套 depth<=1、inline check、完整 e2e/验收。
+
+## 实施进度补充（0084 slice 2：inline builtin workflow check 基础）
+
+- projectGoalCheck 在 stage.WorkflowID==inline 时不再直接报未实现：解析内嵌 RawMessage 的 WorkflowDAG，读取/解析项目 spec，调用 runBuiltinOnlyWorkflow（forced runId + RoundCredentials context）执行内置节点；插件节点不在该路径支持范围。
+- 限制：inline stage 的自动 round start 仍依赖 round.StartWithWorkflow 项目 workflow id，尚不能为纯 inline 自动建 round；因此该路径目前只是后续 inline 支持的运行基础，未宣称 inline goal 可用。
+- 验证：go test ./... 464 pass（382 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,310,464 B（v2.5.7-alpha）。

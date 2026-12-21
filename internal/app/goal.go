@@ -473,16 +473,34 @@ func (s *stack) projectGoalCheck(ctx context.Context, pc *projectContext) (any, 
 	}
 	stage := active.Stages[active.CurrentStage]
 	workflowID := stage.WorkflowID
+	inlineRaw := append(json.RawMessage(nil), stage.InlineWorkflow...)
 	goalID := active.ID
 	beforeDigest := active.ProgressDigest
 	pc.ActMu.Unlock()
-	if workflowID == "" || workflowID == "inline" {
-		return nil, fmt.Errorf("当前 stage 使用内嵌 workflow；goal check 的 inline 执行尚未实现，请使用引用式 workflow")
-	}
 	runID := workspace.NewRunID()
 	rctx := withForcedRunID(ctx, runID)
 	rctx = httpapi.WithRoundCredentials(rctx, httpapi.RoundCredentials{RoundID: stage.RoundID, Fencing: stage.RoundFencing})
-	_, runErr := s.runProjectWorkflow(rctx, pc.Root, workflowID)
+	var runErr error
+	if workflowID == "inline" {
+		dag, vs := project.ParseWorkflowDAG(inlineRaw)
+		if dag == nil || len(vs) > 0 {
+			return nil, fmt.Errorf("内嵌 workflow 解析失败: %v", vs)
+		}
+		projectRaw, perr := os.ReadFile(filepath.Join(pc.PjDir, "project.json"))
+		if perr != nil {
+			return nil, perr
+		}
+		spec, _ := project.ParseProjectSpec(projectRaw)
+		if spec == nil {
+			return nil, fmt.Errorf("项目规格解析失败")
+		}
+		_, runErr = s.runBuiltinOnlyWorkflow(rctx, pc.PjDir, spec, dag, pc)
+	} else {
+		if workflowID == "" {
+			return nil, fmt.Errorf("stage 缺少 workflow")
+		}
+		_, runErr = s.runProjectWorkflow(rctx, pc.Root, workflowID)
+	}
 	rec, recErr := s.getRun(runID)
 	pc.ActMu.Lock()
 	defer pc.ActMu.Unlock()

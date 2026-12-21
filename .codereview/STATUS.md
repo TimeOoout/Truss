@@ -4,10 +4,10 @@
 
 **v2.5.6-beta.1** · beta.1 · 最后核对 2026-12-21
 
-- 最新评审轮：**2026-12-21-01** — **进行中**：独立评审待提交（CR findings 待记录）
+- 最新评审轮：**2026-12-21-01** — **待修复**：独立评审已归档 CR-230～CR-262（P1 5 / P2 18 / P3 10，均 open），见 [README.md](2026-12-21-01/README.md)
 - 新政策未闭合阻塞项（P0–P2 / 契约违背）：**0**
-- P3 backlog：**22** 项 → [BACKLOG.md](BACKLOG.md)
-- 总账：221 条（fixed 167 / partial 29 / deferred 12 / accepted 7 / open 4 / wontfix 1 / recorded 1）
+- P3 backlog：**32** 项 → [BACKLOG.md](BACKLOG.md)
+- 总账：254 条（fixed 167 / partial 29 / deferred 12 / accepted 7 / open 37 / wontfix 1 / recorded 1）
 - 读取单条：`python truss-plugins/timeooout-cr-ledger/cr_ledger.py show CR-220`
 - 按编号搜索：`grep -rn 'CR-220' .codereview`
 

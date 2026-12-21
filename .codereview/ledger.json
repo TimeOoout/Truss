@@ -18,7 +18,7 @@
     "stage": "beta.1",
     "stageNote": "第十三轮 CR 开始（v2.5.6-beta.1）：审核 M31–M35（quickstart/template、权限审批、REPL/daemon、多项目共享宿主、项目 runtime 并发）；M32 GUI 后移 v2+",
     "checked": "2026-12-21",
-    "acceptanceBaseline": "`go test ./...` 426 个 pass（344 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,084,672 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
+    "acceptanceBaseline": "`go test ./...` 426 个 pass（344 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip：Linux Python E2E、Windows Python E2E、符号链接权限）/ release 构建 13,085,696 B（约 11.91 MiB）/ 第三方 Go 依赖：wazero v1.12.0 (Apache-2.0) + golang.org/x/sys v0.44.0 (BSD-3-Clause) / 项目许可证 Apache-2.0 + DCO 1.1",
     "readmeStatus": "当前为 **v2.5.6-beta.1**：第十三轮 CR 进行中（M31–M35 收口评审）；M32 GUI 后移 v2+；M12/M13/M15 推迟到 v2+。"
   },
   "rounds": [
@@ -148,7 +148,7 @@
       "topic": "第十三轮：v2.5.6-beta.1 M31–M35 功能面与多项目/并发 runtime 独立评审",
       "baseline": "`0a626c7`（评审开始时工作区干净）",
       "entry": "2026-12-21-01/README.md",
-      "status": "**进行中**：独立评审待提交（CR findings 待记录）",
+      "status": "**待修复**：独立评审已归档 CR-230～CR-262（P1 5 / P2 18 / P3 10，均 open），见 [README.md](2026-12-21-01/README.md)",
       "legacy": false,
       "closed": false
     }
@@ -3066,6 +3066,451 @@
       "statusText": "已修",
       "acceptanceText": "通过",
       "acceptanceEvidence": "README 状态句与 ROADMAP 一致"
+    },
+    {
+      "id": "CR-230",
+      "round": "2026-12-21-01",
+      "verification": "未修；临时 overlay 双 token 各 50,000 次并发出现 7 次跨 host 返回（见 05-evidence）。",
+      "evidence": [
+        "2026-12-21-01/README.md",
+        "2026-12-21-01/01-runtime-isolation-and-concurrency.md",
+        "2026-12-21-01/05-evidence.md"
+      ],
+      "title": "handleCapability 把 routed Host 写进闭包共享的 deps，并发项目请求跨项目串路由 + data race",
+      "severity": "P1",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-231",
+      "round": "2026-12-21-01",
+      "verification": "未修；临时 overlay 证实 refresh 持 projectsMu 等 runMu 时 pluginsNow 被阻塞；decision answer 同锁链可无限互等。",
+      "evidence": [
+        "2026-12-21-01/01-runtime-isolation-and-concurrency.md",
+        "2026-12-21-01/05-evidence.md"
+      ],
+      "title": "refreshProjectRuntimes 持 projectsMu 等 old.runMu，与 active run 的 capability/answer HTTP 路径锁反转死锁",
+      "severity": "P1",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-232",
+      "round": "2026-12-21-01",
+      "verification": "未修；项目 runtime 的 scheduler 不在 stop/stopAll/reapIdle/close/stopPlugin 的遍历中，overlay 关闭后 Stop 调用为 0 且仍运行。",
+      "evidence": [
+        "2026-12-21-01/01-runtime-isolation-and-concurrency.md",
+        "2026-12-21-01/05-evidence.md"
+      ],
+      "title": "项目级 scheduler 未接入 stop/stopAll/reapIdle/close/stopPlugin，孤儿进程且 Windows 卸载升级可因文件锁失败",
+      "severity": "P1",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-233",
+      "round": "2026-12-21-01",
+      "verification": "未修；cache 清理 preserve 来自单 stack activeRuns，同 workspace 其它 runtime/fork 的 >5 分钟活动 run 不在集合内。",
+      "evidence": [
+        "2026-12-21-01/01-runtime-isolation-and-concurrency.md",
+        "2026-12-21-01/05-evidence.md"
+      ],
+      "title": "runs 缓存清理 preserve 只看当前 stack.activeRuns，可删除同 workspace 其它活动 runtime/run 目录",
+      "severity": "P1",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-234",
+      "round": "2026-12-21-01",
+      "verification": "未修；Decide 只比较调用方可控的 by，空值取 m.approver；MCP/CLI 均有可被 agent 使用的路径。",
+      "evidence": [
+        "2026-12-21-01/README.md",
+        "2026-12-21-01/02-approvals-and-authorization.md"
+      ],
+      "title": "approvals.approver 只校验调用方自报的 by，缺省/CLI 默认自动取策略角色，human-only 门禁可被 agent 满足",
+      "severity": "P1",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-235",
+      "round": "2026-12-21-01",
+      "verification": "未修；overlay 修改 permissions 为 [] 后 pc.Spec 已更新，但缓存 Runtime 的 proj.Permissions 仍为旧值且 Host.Allow 仍放行。",
+      "evidence": [
+        "2026-12-21-01/01-runtime-isolation-and-concurrency.md",
+        "2026-12-21-01/05-evidence.md"
+      ],
+      "title": "项目 context/runtime 缓存不随 project.json 变更刷新，撤销的 permissions/插件配置/approvals 仍按旧策略生效",
+      "severity": "P2",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-236",
+      "round": "2026-12-21-01",
+      "verification": "未修；token 先经 PluginsFn 校验、解码 body 后才 HostForToken；旧 token 解析 nil 时 hostForPluginToken 回退 hostProxy{s}。",
+      "evidence": [
+        "2026-12-21-01/01-runtime-isolation-and-concurrency.md"
+      ],
+      "title": "token 身份检查与 HostForToken 路由非原子，刷新后旧 token 解析失败回退主 host 按错误策略/根执行",
+      "severity": "P2",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-237",
+      "round": "2026-12-21-01",
+      "verification": "未修；overlay 在候选项目 workspace 运行 decision，answerRun 返回 nil 但只写主 runsRoot，2s 后 run 超时失败。",
+      "evidence": [
+        "2026-12-21-01/01-runtime-isolation-and-concurrency.md",
+        "2026-12-21-01/05-evidence.md"
+      ],
+      "title": "answerRun 固定写主 stack 的 runsRoot，项目独立 workspace 的 decision 回答返回 200 但等待方收不到",
+      "severity": "P2",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-238",
+      "round": "2026-12-21-01",
+      "verification": "未修；overlay 同项目并发两个 builtin-only decision workflow，两者同时 waiting（countWaitingRuns=2）。",
+      "evidence": [
+        "2026-12-21-01/01-runtime-isolation-and-concurrency.md",
+        "2026-12-21-01/05-evidence.md"
+      ],
+      "title": "builtin-only workflow 绕过项目 runMu，同项目多个 run 并发违反“同项目串行”契约",
+      "severity": "P2",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-239",
+      "round": "2026-12-21-01",
+      "verification": "未修；MCP hostDo 只发 admin token 不带 X-Truss-Project，approval 工具没有 project 参数，回退主 deps.Approvals。",
+      "evidence": [
+        "2026-12-21-01/02-approvals-and-authorization.md"
+      ],
+      "title": "MCP approval_list/approval_answer 只发 admin token 不带 X-Truss-Project，看不到也审批不了项目级 approval manager",
+      "severity": "P2",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-240",
+      "round": "2026-12-21-01",
+      "verification": "未修；requireAdminV1GET 对全部 GET /v1 只认 admin，项目 token 到不了项目感知 handler；hostHTTP 任意 403 回退 admin，truss run 始终读 admin.token。",
+      "evidence": [
+        "2026-12-21-01/02-approvals-and-authorization.md"
+      ],
+      "title": "全局 GET 中间件只认 admin token：项目 token 的 approvals/runs/logs 读路径不可达，CLI 403 回退 admin 掩盖",
+      "severity": "P2",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-241",
+      "round": "2026-12-21-01",
+      "verification": "未修；workflow 先 sched.Open 后 registerRun，Startup hook 持有 host context 可申请权限，此时 currentRunID() 为空；Allow 与 RevokeRun 都按非空实际 runId 精确匹配。",
+      "evidence": [
+        "2026-12-21-01/01-runtime-isolation-and-concurrency.md",
+        "2026-12-21-01/05-evidence.md"
+      ],
+      "title": "先 Open 插件后 registerRun：Startup hook 的权限申请绑定空 runId，run 内不匹配且 run 结束不撤销",
+      "severity": "P2",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-242",
+      "round": "2026-12-21-01",
+      "verification": "未修；Windows junction 探针中 template import --force 写到 outside/project.json 并创建 outside/workflows/default.json。",
+      "evidence": [
+        "2026-12-21-01/04-bootstrap-and-template.md",
+        "2026-12-21-01/05-evidence.md"
+      ],
+      "title": "template import --force / new project --force 与 workflow add 跟随目标已有 symlink/junction，可写出目标目录",
+      "severity": "P2",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-243",
+      "round": "2026-12-21-01",
+      "verification": "未修；实跑项目名 truss 导出后导入 demo 失败（Workflow 链接不存在 demo.project/...）；quickstart v1 导出 schemaVersion 变成 twc/{{name}}。",
+      "evidence": [
+        "2026-12-21-01/04-bootstrap-and-template.md",
+        "2026-12-21-01/05-evidence.md"
+      ],
+      "title": "template export 全局替换项目名为 {{name}}，名称是 truss/v1 等固定文本子串时破坏 schema/命令/链接",
+      "severity": "P2",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-244",
+      "round": "2026-12-21-01",
+      "verification": "未修；实跑 quickstart app 后 new project --force app 与 template import --force t.zip app 都报 workspace 已存在项目 id app，exit 1。",
+      "evidence": [
+        "2026-12-21-01/04-bootstrap-and-template.md",
+        "2026-12-21-01/05-evidence.md"
+      ],
+      "title": "--force 对已有 standalone 项目必失败：把自己所在的同址 workspace 当外层 workspace 重复登记",
+      "severity": "P2",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-245",
+      "round": "2026-12-21-01",
+      "verification": "未修；实跑 approval approve apr-1 -scope run ... exit 2（flag 停在 id）；REPL hostFlagsForREPL 对 approval prepend flags，runApproval 看到 -addr 即未知子命令。",
+      "evidence": [
+        "2026-12-21-01/03-repl-cli-daemon.md",
+        "2026-12-21-01/05-evidence.md"
+      ],
+      "title": "审批 CLI 文档化 flags-after-id 顺序必失败；REPL 把 host flags 放子命令前，全部 approval 子命令失败",
+      "severity": "P2",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-246",
+      "round": "2026-12-21-01",
+      "verification": "未修；临时安全探针把无关 powershell Start-Sleep PID 写入临时 truss.pid，stop 返回 0 且该进程被终止。",
+      "evidence": [
+        "2026-12-21-01/03-repl-cli-daemon.md",
+        "2026-12-21-01/05-evidence.md"
+      ],
+      "title": "truss stop 直接 Kill truss.pid 里未校验的 PID，陈旧文件或 PID 复用会终止无关进程",
+      "severity": "P2",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-247",
+      "round": "2026-12-21-01",
+      "verification": "未修；app.Run 的 fallback addr 只写日志，runHost 的 REPL 和 startDaemon 仍用原 addr 等待/注入，启动失败分支不终止子进程也不删 PID。",
+      "evidence": [
+        "2026-12-21-01/03-repl-cli-daemon.md"
+      ],
+      "title": "listenWithFallback 的实际端口不回流 REPL/daemon readiness：REPL 连错地址，daemon 假失败并遗留子进程",
+      "severity": "P2",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-248",
+      "round": "2026-12-21-01",
+      "verification": "未修；REPL 与宿主同进程，project use 调用 os.Chdir；runProjectWorkflow 空 dir 走 os.Getwd()，并发 HTTP 调用会被切到 REPL 当前项目。",
+      "evidence": [
+        "2026-12-21-01/03-repl-cli-daemon.md"
+      ],
+      "title": "REPL project use 用 os.Chdir 改整个宿主进程 cwd，并发 HTTP 空 dir run 会跟着切项目",
+      "severity": "P2",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-249",
+      "round": "2026-12-21-01",
+      "verification": "未修；projectRuntime 在 projectsMu 内返回 rt 后就解锁，调用方下一行才 rt.runMu.Lock；refresh 可在间隙等 unlocked runMu、Stop 旧 sched、换 pc.Runtime。",
+      "evidence": [
+        "2026-12-21-01/01-runtime-isolation-and-concurrency.md"
+      ],
+      "title": "新 run 释放 projectsMu 后才锁 runMu；刷新可先停旧 sched，run 拿旧 runtime 后 Open 失败",
+      "severity": "P2",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-250",
+      "round": "2026-12-21-01",
+      "verification": "未修；已有目标探针报“已回滚”却残留新模板文件而 workspace.json 未登记其项目。",
+      "evidence": [
+        "2026-12-21-01/04-bootstrap-and-template.md",
+        "2026-12-21-01/05-evidence.md"
+      ],
+      "title": "template import --force 后置 workspace 校验失败只回滚 workspace.json，目标已覆盖/新增文件不回滚却报“已回滚”",
+      "severity": "P2",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-251",
+      "round": "2026-12-21-01",
+      "verification": "未修；探针项目通过 project check 且插件源码存在，publisher 大小写/无 publisher 短名的合法引用仍使 template export 报找不到插件源码。",
+      "evidence": [
+        "2026-12-21-01/04-bootstrap-and-template.md"
+      ],
+      "title": "template export 插件源码匹配不归一 publisher 大小写/空 publisher 短名，合法项目导出失败",
+      "severity": "P2",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-252",
+      "round": "2026-12-21-01",
+      "verification": "未修；answerRun 先读 record 后无条件 os.WriteFile，无锁/claim；Ask 每 200ms 直接读，遇到截断/非法 JSON 立即报节点失败。",
+      "evidence": [
+        "2026-12-21-01/01-runtime-isolation-and-concurrency.md"
+      ],
+      "title": "decision answer 无串行/claim 且非原子写文件，并发可双 200、轮询可读截断 JSON 导致假失败",
+      "severity": "P2",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-253",
+      "round": "2026-12-21-01",
+      "verification": "未修；runsCacheMaxBytes 清理只在插件路径；workflowUsesPlugins=false 在到达清理前提前返回。",
+      "evidence": [
+        "2026-12-21-01/01-runtime-isolation-and-concurrency.md"
+      ],
+      "title": "builtin-only workflow 分支遗漏 runsCacheMaxBytes 清理",
+      "severity": "P3",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-254",
+      "round": "2026-12-21-01",
+      "verification": "未修；getRun 用 mgr.List(\"pending\") 整表覆盖 rec.PendingApprovals，不按 rec.RunID/status 过滤；root 只 filepath.Clean 比较。",
+      "evidence": [
+        "2026-12-21-01/01-runtime-isolation-and-concurrency.md"
+      ],
+      "title": "getRun 把项目全部 pending approvals 附到任意/已完成 run，root 别名还可能选错 manager",
+      "severity": "P3",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-255",
+      "round": "2026-12-21-01",
+      "verification": "未修；emit 只带 approval/plugin/capability/runId + 显式 extras，漏 reason/DecisionReason/部分 approver/scope；批准记录仅内存。",
+      "evidence": [
+        "2026-12-21-01/02-approvals-and-authorization.md"
+      ],
+      "title": "approval 审计缺请求/决定理由、部分 scope/approver，重启后无法还原审批依据",
+      "severity": "P3",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-256",
+      "round": "2026-12-21-01",
+      "verification": "未修；items 仅改状态不删除；pending 上限 8 不约束已终结历史；wasm 直接 Host.RequestApproval，不受 HTTP 64KiB 上限。",
+      "evidence": [
+        "2026-12-21-01/02-approvals-and-authorization.md"
+      ],
+      "title": "approval 历史永不删除，wasm 申请理由绕过 HTTP 64KiB 限制，长期可累积大块内存",
+      "severity": "P3",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-257",
+      "round": "2026-12-21-01",
+      "verification": "未修；loadTemplateArchive 的目录分支直接 os.ReadFile 每个文件，无 per-file/total/manifest 上限；zip 分支有 1MiB/16MiB/128MiB 限制。",
+      "evidence": [
+        "2026-12-21-01/04-bootstrap-and-template.md"
+      ],
+      "title": "目录形态模板没有任何大小限制（zip 分支有 1MiB/16MiB/128MiB 上限）",
+      "severity": "P3",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-258",
+      "round": "2026-12-21-01",
+      "verification": "未修；workflow add -force 覆盖 existing 后写 ROADMAP 失败，回滚分支仅 !existed 才 Remove，旧内容不恢复。",
+      "evidence": [
+        "2026-12-21-01/04-bootstrap-and-template.md"
+      ],
+      "title": "workflow add -force 覆盖已有 workflow 后 ROADMAP 写失败不恢复原文件",
+      "severity": "P3",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-259",
+      "round": "2026-12-21-01",
+      "verification": "未修；template.go 与 plugin.go 把包含用户目录的路径整体传 filepath.Glob；目录含 []*? 时无法匹配实际文件。",
+      "evidence": [
+        "2026-12-21-01/04-bootstrap-and-template.md"
+      ],
+      "title": "filepath.Glob 把用户路径中的 []*? 当通配符，合法目录下导出/安装找不到文件",
+      "severity": "P3",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-260",
+      "round": "2026-12-21-01",
+      "verification": "未修；splitREPLLine 只有 strings.TrimSpace + strings.Fields，无 quote/escape 状态。",
+      "evidence": [
+        "2026-12-21-01/03-repl-cli-daemon.md"
+      ],
+      "title": "REPL splitREPLLine 用 strings.Fields，不支持引号/转义，带空格 answer/路径/理由被拆散",
+      "severity": "P3",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-261",
+      "round": "2026-12-21-01",
+      "verification": "未修；addStatus 按 st.ID 直接覆盖先前条目，runtime 切片从随机 map 迭代产生，状态取决于遍历顺序。",
+      "evidence": [
+        "2026-12-21-01/01-runtime-isolation-and-concurrency.md"
+      ],
+      "title": "多项目 plugin status 按 NodeID 直接覆盖，随机 map 顺序使 /v1/plugins/status 可能误报",
+      "severity": "P3",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
+    },
+    {
+      "id": "CR-262",
+      "round": "2026-12-21-01",
+      "verification": "未修；runRoots 只遍历 s.workspaceShared 与内存 s.projects；启动无读取 dataDir/projects/*/root.txt 的路径，重启后其它 workspace 历史不被枚举。",
+      "evidence": [
+        "2026-12-21-01/03-repl-cli-daemon.md"
+      ],
+      "title": "runRoots 只枚举内存 projects + 主 workspace，宿主重启后未再访问项目的独立 workspace 运行历史消失",
+      "severity": "P3",
+      "status": "open",
+      "fixed": false,
+      "statusText": "未修"
     }
   ]
 }

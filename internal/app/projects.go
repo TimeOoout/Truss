@@ -61,7 +61,6 @@ func (s *stack) ensureProjectContext(pjDir string, spec *project.ProjectSpec) (*
 		s.projectTokens = map[string]string{}
 	}
 	if ctx := s.projects[canon]; ctx != nil {
-		ctx.Spec = spec
 		return ctx, nil
 	}
 	root := filepath.Dir(canon)

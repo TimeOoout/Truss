@@ -250,6 +250,8 @@ func (s *stack) load(ctx context.Context) error {
 		opts := []runtime.ExecOption{
 			runtime.WithWorkDir(pluginDirs[name], dirs[name]),
 			runtime.WithToken(pt),
+			// CI/冷缓存下 go build 类插件工具可能超过 30s；给工具调用 2 分钟预算。
+			runtime.WithTimeouts(0, 0, 2*time.Minute),
 			runtime.WithEnv(
 				"TRUSS_HOST_ADDR="+s.hostAddr,
 				"TRUSS_HOST_TOKEN="+pt,

@@ -78,3 +78,13 @@
 - 注意：round start/finish 本身仍走本地 twc/round，尚未由 Host Activity/ActMu 权威持有，round CLI 走宿主 API 与 ActiveRun 拒绝 round 操作仍待后续切片。
 
 验证：go test ./... 446 pass（364 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,202,432 B（v2.5.7-alpha）。
+
+## 后续架构进度（第六轮：Host round 服务与 CLI 切换）
+
+- 新增 `POST /v1/project/round/{action}`（仅 project token + AuthorizeProjectRun）：start/finish/renew/state/context 统一走 app `projectRoundAction`。
+- app 增加 root activeProjects 计数：active run 所在项目拒绝 round start/finish；round 操作仍复用 twc/round 状态文件，但由宿主进程内串行。
+- CLI `trwc round start/renew/finish` 已改为通过 hostHTTP 调用新端点（加入 -addr/-data），不再直接调用 round 包写状态；REPL 注入地址到 twc round 操作。
+- 文档 architecture 依赖表补 twc/round。
+- 还未完成：round 状态文件迁入 dataDir/Host ActMu 权威、active round 阻止新 run/round 的双向完整矩阵、activity.json 与 hook 切换、legacy 字段清理。
+
+验证：go test ./... 446 pass（364 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,219,840 B（v2.5.7-alpha）。

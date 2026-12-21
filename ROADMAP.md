@@ -8,7 +8,7 @@
 - 版本名：**Where_the_expedition_starts**
 - 发布阶段：**alpha**（第十四轮 CR 评审完成（v2.5.6-beta）：P2 8 / P3 8；按 0082 五切片重整 Host/ProjectContext/RuntimeStack 架构）
 - 最后核对：2026-12-21
-- 验收基线：`go test ./...` 446 个 pass（364 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,202,432 B（约 12.56 MiB）/ v2.5.7-alpha 第十四轮第一批
+- 验收基线：`go test ./...` 446 个 pass（364 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,219,840 B（约 12.56 MiB）/ v2.5.7-alpha 第十四轮第一批
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---

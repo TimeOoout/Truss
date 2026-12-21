@@ -296,6 +296,10 @@ func (s *stack) registerRun(id, projectRoot, runDir string) {
 		root.activeRunIDs = map[string]bool{}
 	}
 	root.activeRunIDs[id] = true
+	if root.activeProjects == nil {
+		root.activeProjects = map[string]int{}
+	}
+	root.activeProjects[canonicalProjectDir(projectRoot)]++
 	root.activeIDsMu.Unlock()
 	if s.ownContext != nil {
 		s.projectsMu.Lock()
@@ -307,12 +311,21 @@ func (s *stack) registerRun(id, projectRoot, runDir string) {
 
 func (s *stack) unregisterRun(id string) {
 	s.runStateMu.Lock()
+	scope := s.activeRuns[id]
 	delete(s.activeRuns, id)
 	s.syncRunRootsLocked()
 	s.runStateMu.Unlock()
 	root := s.rootStack()
 	root.activeIDsMu.Lock()
 	delete(root.activeRunIDs, id)
+	if root.activeProjects != nil {
+		key := canonicalProjectDir(scope.projectRoot)
+		if root.activeProjects[key] <= 1 {
+			delete(root.activeProjects, key)
+		} else {
+			root.activeProjects[key]--
+		}
+	}
 	root.activeIDsMu.Unlock()
 	if s.ownContext != nil {
 		s.projectsMu.Lock()
@@ -320,6 +333,13 @@ func (s *stack) unregisterRun(id string) {
 		s.projectsMu.Unlock()
 		s.publishActivity(s.ownContext, gen)
 	}
+}
+
+func (s *stack) hasActiveRunForProject(projectRoot string) bool {
+	root := s.rootStack()
+	root.activeIDsMu.Lock()
+	defer root.activeIDsMu.Unlock()
+	return root.activeProjects[canonicalProjectDir(projectRoot)] > 0
 }
 
 func (s *stack) rootStack() *stack {

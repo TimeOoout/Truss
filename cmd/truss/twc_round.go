@@ -4,13 +4,33 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
+	"net/http"
 	"os"
 
 	"github.com/TimeOoout/truss/twc/round"
 )
+
+func hostRoundCall(addr, dataDir, projectDir, action string, payload map[string]any) int {
+	body, _ := json.Marshal(payload)
+	client := &hostHTTP{addr: addr, dataDir: dataDir, projectDir: projectDir}
+	status, raw, err := client.request(context.Background(), http.MethodPost, "/v1/project/round/"+action, body, "application/json")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "truss twc round "+action+":", err)
+		return 1
+	}
+	if status < 200 || status >= 300 {
+		printHostResponse(status, raw)
+		return 1
+	}
+	if prettyPrintRaw(raw) != 0 {
+		return 1
+	}
+	return 0
+}
 
 func runTWCRound(args []string) int {
 	if len(args) == 0 {
@@ -42,34 +62,24 @@ func runTWCRound(args []string) int {
 		node := fs.String("node", "", "workflow 节点 id")
 		workflow := fs.String("workflow", "", "workflow id（省略时仅在唯一 workflow 时自动选择；多个必须指定）")
 		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
+		addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+		dataDir := fs.String("data", defaultDataDir(), "数据目录")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
 		}
-		res, err := round.StartWithWorkflow(dir, *workflow, *node)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "truss twc round start:", err)
-			return 1
-		}
-		raw, _ := json.MarshalIndent(res, "", "  ")
-		fmt.Println(string(raw))
-		return 0
+		return hostRoundCall(*addr, *dataDir, dir, "start", map[string]any{"dir": dir, "workflow": *workflow, "node": *node})
 	case "renew":
 		fs := flag.NewFlagSet("truss twc round renew", flag.ContinueOnError)
 		fs.SetOutput(os.Stderr)
 		id := fs.String("round", "", "当前 round id")
 		fencing := fs.Uint64("fencing", 0, "start 返回的 fencingToken")
 		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
+		addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+		dataDir := fs.String("data", defaultDataDir(), "数据目录")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
 		}
-		res, err := round.Renew(dir, *id, *fencing)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "truss twc round renew:", err)
-			return 1
-		}
-		raw, _ := json.MarshalIndent(res, "", "  ")
-		fmt.Println(string(raw))
-		return 0
+		return hostRoundCall(*addr, *dataDir, dir, "renew", map[string]any{"dir": dir, "round": *id, "fencing": *fencing})
 	case "finish":
 		fs := flag.NewFlagSet("truss twc round finish", flag.ContinueOnError)
 		fs.SetOutput(os.Stderr)
@@ -82,17 +92,15 @@ func runTWCRound(args []string) int {
 		fs.Func("artifact", "产物路径（可重复）", func(v string) error { artifacts = append(artifacts, v); return nil })
 		fs.Func("open-question", "未决问题（可重复）", func(v string) error { questions = append(questions, v); return nil })
 		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
+		addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+		dataDir := fs.String("data", defaultDataDir(), "数据目录")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
 		}
-		res, err := round.FinishWithHandoff(dir, *id, *outcome, *summary, *fencing, round.Handoff{Artifacts: artifacts, Next: *next, OpenQuestions: questions})
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "truss twc round finish:", err)
-			return 1
-		}
-		raw, _ := json.MarshalIndent(res, "", "  ")
-		fmt.Println(string(raw))
-		return 0
+		return hostRoundCall(*addr, *dataDir, dir, "finish", map[string]any{
+			"dir": dir, "round": *id, "outcome": *outcome, "summary": *summary, "fencing": *fencing,
+			"artifacts": artifacts, "next": *next, "openQuestions": questions,
+		})
 	default:
 		fmt.Fprintln(os.Stderr, "未知 twc round 子命令:", args[0])
 		return 2

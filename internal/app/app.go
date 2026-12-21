@@ -237,6 +237,7 @@ func Run(ctx context.Context, cfg Config) error {
 			httpapi.WithPluginCloser(st.close),
 			httpapi.WithProjectRunner(st.runProjectWorkflow),
 			httpapi.WithProjectAsyncRunner(st.startProjectWorkflowAsync),
+			httpapi.WithProjectRoundAction(st.projectRoundAction),
 			httpapi.WithRunLister(func() (any, error) { return st.listRuns(), nil }),
 			httpapi.WithRunGetter(func(id string) (any, error) { return st.getRun(id) }),
 			httpapi.WithRunAnswerer(st.answerRun),

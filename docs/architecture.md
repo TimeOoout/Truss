@@ -75,7 +75,7 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 | `twc/round` | M30 检查点协议：项目级 stateVersion + round start/finish + lease/fencing/context/handoff（.truss/rounds.json，原子写/文件锁/冲突拒绝） | twc/project, twc/workspace |
 | `internal/mcp` | MCP 治理面（stdio JSON-RPC 2.0）：只读治理工具 + round 检查点 + 可选 -allow-write 具名写工具（workflow/run/planner/plugin lifecycle）+ resources | contractdocs, gate, manifest, registry, repair, twc/project, twc/round |
 | `internal/contractdocs` | 内嵌 docs 专题与规则查询（truss docs / explain、MCP resources） | 标准库 |
-| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、工作区、插件配置、项目工作流入口、TWC planner 适配、事件总线 | bus, capability, httpapi, logging, manifest, pluginconfig, registry, runtime, scheduler, toolchain, twc/planner, twc/project, twc/workflow, twc/workspace |
+| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、工作区、插件配置、项目工作流入口、TWC planner 适配、事件总线 | bus, capability, httpapi, logging, manifest, pluginconfig, registry, runtime, scheduler, toolchain, twc/planner, twc/project, twc/round, twc/workflow, twc/workspace |
 | `sdk`（公开） | 插件作者 API：`Plugin` / `Tool` / `ReadFile` / `WriteFile` / `Call` / `Config` / `Startup` | 标准库 |
 
 **三条硬纪律**（违反即驳回，见 `CONVENTIONS.md`）：

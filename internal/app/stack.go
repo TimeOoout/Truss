@@ -67,9 +67,10 @@ type stack struct {
 	runStateMu sync.Mutex
 	activeRuns map[string]runScope
 	// root 指向宿主主 stack（fork/runtime 的 run 在 root 汇总活动 run id，供 runs 缓存 preserve）。
-	root         *stack
-	activeIDsMu  sync.Mutex
-	activeRunIDs map[string]bool
+	root           *stack
+	activeIDsMu    sync.Mutex
+	activeRunIDs   map[string]bool
+	activeProjects map[string]int
 
 	// idleTimeout 传给 scheduler 的空闲回收阈值（0 关闭）。
 	idleTimeout time.Duration

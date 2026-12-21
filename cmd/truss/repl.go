@@ -79,6 +79,10 @@ func hostFlagsForREPL(name string, args []string, addr, dataDir string) []string
 		if len(args) > 0 && (args[0] == "plan" || args[0] == "answer") {
 			return append(append([]string{args[0]}, flags...), args[1:]...)
 		}
+		if len(args) > 1 && args[0] == "round" && (args[1] == "start" || args[1] == "renew" || args[1] == "finish") {
+			out := append([]string{"round", args[1]}, flags...)
+			return append(out, args[2:]...)
+		}
 		return args
 	case "approval":
 		if len(args) == 0 {

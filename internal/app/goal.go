@@ -469,7 +469,7 @@ func (s *stack) projectGoalAction(ctx context.Context, action string, payload ma
 
 func (s *stack) projectGoalCheck(ctx context.Context, pc *projectContext) (any, error) {
 	pc.ActMu.Lock()
-	active, _, err := s.goalActive(pc)
+	active, activePath, err := s.goalActive(pc)
 	if err != nil {
 		pc.ActMu.Unlock()
 		return nil, err
@@ -485,6 +485,21 @@ func (s *stack) projectGoalCheck(ctx context.Context, pc *projectContext) (any, 
 	stage := active.Stages[active.CurrentStage]
 	workflowID := stage.WorkflowID
 	inlineRaw := append(json.RawMessage(nil), stage.InlineWorkflow...)
+	if workflowID != "" && workflowID != "inline" {
+		_, wraw, werr := project.ReadWorkflow(pc.PjDir, workflowID)
+		if werr != nil || goalSHA(wraw) != stage.WorkflowSHA256 {
+			active.Stages[active.CurrentStage].LastError = "workflow 快照与锁定 sha256 不一致，要求迁移 goal 后才能继续"
+			active.Status = "blocked"
+			active.FinishReason = "workflow snapshot changed"
+			active.UpdatedAt = time.Now().UTC()
+			if err := atomicWriteJSON(activePath, active); err != nil {
+				pc.ActMu.Unlock()
+				return nil, err
+			}
+			pc.ActMu.Unlock()
+			return active, nil
+		}
+	}
 	goalID := active.ID
 	beforeDigest := active.ProgressDigest
 	pc.ActMu.Unlock()

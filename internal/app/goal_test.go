@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/TimeOoout/truss/twc/round"
@@ -234,5 +235,33 @@ func TestGoalCheckFailureNoProgressBlocks(t *testing.T) {
 	g = raw.(*GoalState)
 	if g.Status != "blocked" || g.NoProgress < 2 {
 		t.Fatalf("second no-progress failure should block goal: %#v", g)
+	}
+}
+
+func TestGoalCheckRejectsChangedWorkflowSnapshot(t *testing.T) {
+	root := t.TempDir()
+	proj := filepath.Join(root, "proj")
+	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
+	wf := filepath.Join(proj, "truss.project", "workflows", "default.json")
+	writeTestFile(t, wf, `{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`)
+	data := filepath.Join(root, "data")
+	st := newStack(nil, "127.0.0.1:1", nil)
+	st.dataDir = data
+	round.SetDataDir(data)
+	defer round.SetDataDir("")
+	ctx := context.Background()
+	if _, err := st.projectGoalAction(ctx, "start", map[string]any{"dir": proj, "goal": "sha lock", "template": "dev"}); err != nil {
+		t.Fatal(err)
+	}
+	// Change the referenced workflow after goal start; running it would violate the locked snapshot.
+	writeTestFile(t, wf, `{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"},{"id":"other","builtin":"project-check"}]}`)
+	raw, err := st.projectGoalAction(ctx, "check", map[string]any{"dir": proj})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := raw.(*GoalState)
+	if g.Status != "blocked" || !strings.Contains(g.Stages[0].LastError, "sha256") || len(g.Stages[0].RunIDs) != 0 {
+		t.Fatalf("changed workflow should be rejected without running: %#v", g)
 	}
 }

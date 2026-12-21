@@ -283,3 +283,9 @@ goal 表单
 - 修复：projectGoalCheck 对已落盘的验收失败返回 active goal state,nil；HTTP 200 + result，Hook 正常读取 stage.LastError 并 block 输出失败摘要+下一步；CLI goal check 也显示状态而非退出 1。
 - 重新真实 e2e：.cache/goal-e2e-fail2 第一次 Stop → {"decision":"block","reason":"goal ... 的阶段 dev 尚未通过验收（轮次 1/15）。失败摘要：project check 失败: P-006 ... 下一步：..."}；恢复 project.json 后第二次 Stop → {} 且 goal done。workspace.json 已恢复。
 - 验证：go test ./... 467 pass；go vet 通过；构建 13,310,976 B。
+
+## 实施进度补充（0084 sha 快照迁移拒绝）
+
+- projectGoalCheck 在执行引用 workflow 前重新读取文件并对比 stage.WorkflowSHA256；不一致或读取失败 → stage.LastError、goal.Status=blocked、FinishReason=workflow snapshot changed，不创建 run。
+- 新增 TestGoalCheckRejectsChangedWorkflowSnapshot：start 后修改 default workflow → check 返回 blocked + sha256 提示 + RunIDs 为空。
+- 验证：go test ./... 468 pass（386 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,312,000 B。

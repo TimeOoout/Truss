@@ -208,3 +208,10 @@
 - CLI truss run 改为通过 Host `/v1/project/round/state` 读取 active round 凭据（不再本地读 rounds.json）。
 - 测试更新 TestRoundStateMirrorAndRestore（legacy→dataDir 迁移、dataDir→local mirror）。
 - 验证：go test ./... 450 pass（368 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,228,544 B（v2.5.7-alpha）。
+
+## 后续架构进度（第二十二轮：宿主重启 run 恢复）
+
+- 新增 recoverInterruptedRuns(dataDir)：app.Run 取得 dataDir 锁后扫描 <dataDir>/projects/*/runs/workflows/*/run.json，将 running/waiting 记录原子改为 failed，填 finishedAt 与“宿主重启，运行已中断（aborted on host restart）”错误。
+- 启动日志记录 runs.recovered 数量；内存 ActiveRun 重启自然清空。
+- 新增 TestRecoverInterruptedRuns。
+- 验证：go test ./... 451 pass（369 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,232,128 B（v2.5.7-alpha）。

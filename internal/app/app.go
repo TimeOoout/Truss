@@ -91,6 +91,9 @@ func Run(ctx context.Context, cfg Config) error {
 		return err
 	}
 	defer unlock()
+	if recovered := recoverInterruptedRuns(dataDir); recovered > 0 {
+		slog.Info("runs.recovered", "count", recovered)
+	}
 
 	// 端口被占用时自动顺延：本地工具不该因为"上次没退干净"就起不来。
 	ln, addr, err := listenWithFallback(cfg.Addr)

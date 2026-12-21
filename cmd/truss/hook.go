@@ -57,7 +57,25 @@ type activeRound struct {
 	Lease    time.Time `json:"leaseExpiresAt"`
 }
 
+var hookDataDir string
+
 func activeRoundIn(pjDir string) *activeRound {
+	dataDir := strings.TrimSpace(hookDataDir)
+	if dataDir == "" {
+		dataDir = defaultDataDir()
+	}
+	id := CLIProjectID(pjDir)
+	if raw, err := os.ReadFile(filepath.Join(dataDir, "projects", id, "activity.json")); err == nil {
+		var snap struct {
+			HostPID     int          `json:"hostPID"`
+			ActiveRound *activeRound `json:"activeRound"`
+		}
+		if json.Unmarshal(raw, &snap) == nil && snap.HostPID > 0 && processImageMatches(snap.HostPID) && snap.ActiveRound != nil && snap.ActiveRound.Status == "started" {
+			if snap.ActiveRound.Lease.IsZero() || time.Now().Before(snap.ActiveRound.Lease) {
+				return snap.ActiveRound
+			}
+		}
+	}
 	raw, err := os.ReadFile(filepath.Join(filepath.Dir(pjDir), ".truss", "rounds.json"))
 	if err != nil {
 		return nil
@@ -126,6 +144,7 @@ func runHook(args []string) int {
 	eventName := fs.String("event", "", "事件：session-start / pre-tool / post-tool / stop")
 	dir := fs.String("dir", "", "项目目录（默认 stdin.cwd 或当前目录）")
 	host := fs.String("host", "", "宿主适配：generic / claude-code（默认从 hook_event_name 自动判断）")
+	fs.StringVar(&hookDataDir, "data", defaultDataDir(), "Truss 数据目录")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}

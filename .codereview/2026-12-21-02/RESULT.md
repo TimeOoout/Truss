@@ -88,3 +88,12 @@
 - 还未完成：round 状态文件迁入 dataDir/Host ActMu 权威、active round 阻止新 run/round 的双向完整矩阵、activity.json 与 hook 切换、legacy 字段清理。
 
 验证：go test ./... 446 pass（364 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,219,840 B（v2.5.7-alpha）。
+
+## 后续架构进度（第七轮：hook 读取 activity 快照）
+
+- `truss hook` 的 activeRoundIn 先读 `<data>/projects/<id>/activity.json`：只有 hostPID 对应当前 truss 映像、activeRound.status=started 且 lease 未过期才信任。
+- hook 新增 `-data` 参数（默认 exe 同级 .truss），与 host 数据目录对齐；无快照/失效时回退旧 `.truss/rounds.json`（兼容过渡）。
+- 新增 `TestHookReadsHostActivitySnapshot`。
+- 注意：round CLI 现在已经走 Host API 并发布 activity 快照；hook 自动拉起宿主尚未实现（缺失/失效时仍只回退读取）。
+
+验证：go test ./... 447 pass（365 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,220,864 B（v2.5.7-alpha）。

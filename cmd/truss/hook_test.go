@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -60,5 +61,25 @@ func TestHookClaudeCodeOutputShape(t *testing.T) {
 	out, code = hookOutput("claude-code", blocked)
 	if code != 0 || !strings.Contains(out, `"permissionDecision":"deny"`) {
 		t.Fatalf("Claude PreToolUse 应返回 deny JSON: code=%d out=%s", code, out)
+	}
+}
+
+func TestHookReadsHostActivitySnapshot(t *testing.T) {
+	root := writeHookProject(t)
+	pjDir := filepath.Join(root, "truss.project")
+	data := t.TempDir()
+	old := hookDataDir
+	hookDataDir = data
+	defer func() { hookDataDir = old }()
+	dir := filepath.Join(data, "projects", CLIProjectID(pjDir))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	raw := `{"hostPID":` + strconv.Itoa(os.Getpid()) + `,"updatedAt":"2026-12-21T00:00:00Z","activeRound":{"id":"r1","workflow":"default","node":"check","status":"started","leaseExpiresAt":"` + time.Now().Add(time.Hour).UTC().Format(time.RFC3339) + `"}}`
+	if err := os.WriteFile(filepath.Join(dir, "activity.json"), []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if allowed := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Edit"}); allowed.Decision != "allow" {
+		t.Fatalf("activity snapshot active round should allow: %+v", allowed)
 	}
 }

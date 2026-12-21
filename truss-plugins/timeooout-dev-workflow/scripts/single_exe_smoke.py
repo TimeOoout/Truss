@@ -2,7 +2,7 @@
 """Release smoke: build truss, copy ONLY the exe into a clean temp dir, then bootstrap a project.
 
 Checks (no repo/templates/network needed by the copied exe):
-  help -> quickstart/new project -> project check -> roadmap check -> workspace check
+  help -> quickstart/new project -> project check -> roadmap check
   -> start host -> run -workflow default . -> run list.
 Run from anywhere; a repo checkout + Go toolchain is only needed to build the exe.
 """
@@ -87,7 +87,6 @@ def main():
         demo = clean / "demo"
         run([str(exe), "project", "check", "."], demo, env)
         run([str(exe), "roadmap", "check", "."], demo, env)
-        run([str(exe), "workspace", "check", "."], demo, env)
         archive = clean / "demo.truss-template.zip"
         run([str(exe), "template", "export", "-o", str(archive), "demo"], clean, env)
         run([str(exe), "new", "project", "--template", str(archive), "demo-copy"], clean, env)

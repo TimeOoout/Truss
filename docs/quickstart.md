@@ -23,7 +23,7 @@ truss plugin list
 `truss quickstart my-app` = 使用默认 minimal starter 执行 `truss new project my-app` 并打印下一步。也会创建：
 
 - `truss.project/`（`project.json`、`workflows/default.json`）
-- `truss.workspace/workspace.json`（独立项目时同址自引用；已有 workspace 中则登记到该 workspace）
+- 独立项目不再生成 `truss.workspace/`；已有外部 workspace 中创建的 project 仍会登记到该 workspace（可选清单语义）
 - `ROADMAP.md`：项目的**唯一事实来源**（当前目标、里程碑、workflow 索引、变更记录只在这里写）
 - `AGENTS.md`：给 agent 的短协议与指针
 - `.devnote/`、`.codereview/`、`.gitignore`
@@ -89,7 +89,7 @@ truss project check my-ws/app
 truss workspace check my-ws
 ```
 
-`truss new workspace` 只生成 `truss.workspace/workspace.json` 与 `.gitignore`；`truss new project` 在已有 workspace 中会自动登记项目，否则在项目根创建同址单项目 workspace。
+`truss new workspace` 只生成 `truss.workspace/workspace.json` 与 `.gitignore`；`truss new project` 在已有 workspace 中会自动登记项目，否则创建独立项目（不再生成同址 workspace）。workspace 仅作为可选清单，运行时与项目权限不读取它。
 
 ## Agent 路径
 

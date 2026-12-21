@@ -245,3 +245,10 @@
 - CR-320：新增 async roundId/fencing contract、dataDir authority admission、Claude Stop 输出等回归测试。
 
 验证：gofmt/gofmt -l 无输出；go test ./... 457 pass（375 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,234,688 B（v2.5.7-alpha）。独立验收仍待复验，不宣称通过。
+
+## CI smoke 修复（single_exe_smoke.py，CR-319 后续）
+
+- 移除 smoke 对 quickstart 独立项目执行 `workspace check .` 的断言（quickstart 已不再生成 truss.workspace，CR-319）。
+- 更新 quickstart 文档：独立项目不再生成同址 truss.workspace；仅有外部 workspace 时登记为可选清单；运行时不读取 workspace。
+- 本地尝试运行 single_exe_smoke：构建阶段复制临时 exe 被当前 Windows 沙箱 Access denied，未能本地跑完；CI Linux 预期恢复（原失败点 workspace check 已移除）。
+- go test ./... / vet / ledger check 仍通过。

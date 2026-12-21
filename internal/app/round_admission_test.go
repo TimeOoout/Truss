@@ -29,3 +29,29 @@ func TestRoundRunAdmissionRequiresMatchingCredentials(t *testing.T) {
 		t.Fatalf("matching credentials should allow: %v", err)
 	}
 }
+
+func TestRoundStateMirrorAndRestore(t *testing.T) {
+	root := t.TempDir()
+	pc := &projectContext{Root: root, ID: "p1"}
+	local := filepath.Join(root, ".truss", "rounds.json")
+	if err := os.MkdirAll(filepath.Dir(local), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(local, []byte(`{"stateVersion":3}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st := newStack(nil, "127.0.0.1:1", nil)
+	st.dataDir = filepath.Join(root, "data")
+	st.mirrorRoundState(pc)
+	dst := st.roundStateMirror(pc)
+	if raw, err := os.ReadFile(dst); err != nil || string(raw) != `{"stateVersion":3}` {
+		t.Fatalf("mirror missing/wrong: %v %q", err, raw)
+	}
+	if err := os.Remove(local); err != nil {
+		t.Fatal(err)
+	}
+	st.restoreRoundMirror(pc)
+	if raw, err := os.ReadFile(local); err != nil || string(raw) != `{"stateVersion":3}` {
+		t.Fatalf("restore missing/wrong: %v %q", err, raw)
+	}
+}

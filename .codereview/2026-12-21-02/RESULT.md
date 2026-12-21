@@ -120,3 +120,10 @@
 
 - ProjectContext 新增 ActMu；Host projectRoundAction 在查找项目上下文并取得 ActMu 后串行执行 start/finish/renew/state/context，避免并发 round 操作与 active run 状态判断竞态（仍复用 rounds.json 存储）。
 - 验证：go test ./... 448 pass；go vet 通过；构建 13,224,960 B（v2.5.7-alpha）。
+
+## 后续架构进度（第十一轮：round 状态镜像到 dataDir）
+
+- projectRoundAction 每次执行时：在 ActMu 下先把 dataDir 镜像恢复到本地缺失的 .truss/rounds.json，操作后把 rounds.json 原子镜像到 <dataDir>/projects/<id>/rounds.json。
+- 宿主重启或本地缓存丢失时，Host round 操作可从 dataDir 镜像恢复状态；当前 twc/round 仍写 .truss/rounds.json 作为本地缓存，正式权威迁移仍待后续。
+- 新增 TestRoundStateMirrorAndRestore。
+- 验证：go test ./... 449 pass（367 顶层 + 82 子测试，3 个环境 skip）；go vet 通过；构建 13,228,032 B（v2.5.7-alpha）。

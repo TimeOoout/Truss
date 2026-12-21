@@ -68,6 +68,7 @@ func (s *stack) projectRoundAction(ctx context.Context, action string, payload m
 	}
 	s.projectsMu.Unlock()
 	// ensure project context so activity snapshot has a project ID/token.
+	var pc *projectContext
 	if raw, rerr := os.ReadFile(filepath.Join(pjDir, "project.json")); rerr == nil {
 		if spec, vs := project.ParseProjectSpec(raw); spec != nil {
 			ok := true
@@ -77,9 +78,13 @@ func (s *stack) projectRoundAction(ctx context.Context, action string, payload m
 				}
 			}
 			if ok {
-				_, _ = s.ensureProjectContext(pjDir, spec)
+				pc, _ = s.ensureProjectContext(pjDir, spec)
 			}
 		}
+	}
+	if pc != nil {
+		s.restoreRoundMirror(pc)
+		defer s.mirrorRoundState(pc)
 	}
 	switch action {
 	case "state":
@@ -113,6 +118,60 @@ func (s *stack) projectRoundAction(ctx context.Context, action string, payload m
 		return res, err
 	}
 	return nil, fmt.Errorf("未知 round action %q", action)
+}
+
+// roundStateMirror 把 Host 权威状态镜像到 dataDir/projects/<id>/rounds.json；
+// 现阶段 .truss/rounds.json 仍由 twc/round 写入，但 Host 每次操作都会同步并可在本地缺失时恢复。
+func (s *stack) roundStateMirror(pc *projectContext) string {
+	if pc == nil || s.dataDir == "" {
+		return ""
+	}
+	return filepath.Join(s.dataDir, "projects", pc.ID, "rounds.json")
+}
+
+func (s *stack) mirrorRoundState(pc *projectContext) {
+	dst := s.roundStateMirror(pc)
+	if dst == "" {
+		return
+	}
+	raw, err := os.ReadFile(filepath.Join(pc.Root, ".truss", "rounds.json"))
+	if err != nil {
+		return
+	}
+	if os.MkdirAll(filepath.Dir(dst), 0o755) != nil {
+		return
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(dst), "rounds-*.tmp")
+	if err != nil {
+		return
+	}
+	name := tmp.Name()
+	defer os.Remove(name)
+	if _, err := tmp.Write(raw); err != nil {
+		_ = tmp.Close()
+		return
+	}
+	_ = tmp.Close()
+	_ = os.Rename(name, dst)
+}
+
+func (s *stack) restoreRoundMirror(pc *projectContext) {
+	dst := s.roundStateMirror(pc)
+	if dst == "" {
+		return
+	}
+	local := filepath.Join(pc.Root, ".truss", "rounds.json")
+	if _, err := os.Stat(local); err == nil {
+		return
+	}
+	raw, err := os.ReadFile(dst)
+	if err != nil {
+		return
+	}
+	if os.MkdirAll(filepath.Dir(local), 0o755) != nil {
+		return
+	}
+	_ = os.WriteFile(local, raw, 0o644)
 }
 
 func (s *stack) publishActivityForRoot(root string) {

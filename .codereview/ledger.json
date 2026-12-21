@@ -16,9 +16,9 @@
     "version": "v2.5.7-alpha",
     "versionName": "Where_the_expedition_starts",
     "stage": "alpha",
-    "stageNote": "第十四轮 CR 验收通过（v2.5.7-alpha）；0084 方案A Hook 目标循环实施中（切片1 Goal协议、切片2 模板/自动round/check/证据、切片3 Hook/Stop gate/digest 初版，待独立验收）",
+    "stageNote": "第十四轮 CR 验收通过；0084 方案A 实施中，第十五轮 CR-323～CR-332 已修（CR-331 P3 backlog），待独立复验",
     "checked": "2026-12-22",
-    "acceptanceBaseline": "`go test ./...` 469 个 pass（387 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,312,000 B（约 12.69 MiB）/ v2.5.7-alpha（0084 slice 1/2/3）",
+    "acceptanceBaseline": "`go test ./...` 472 个 pass（390 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,323,776 B（约 12.71 MiB）/ v2.5.7-alpha（第十五轮 CR 修复）",
     "readmeStatus": "当前为 **v2.5.7-alpha**：第十四轮 CR 验收通过，CR-298～CR-322 闭合（CR-322 P3 backlog）；0084 方案A（Hook 目标循环）实施中，待独立验收；B 留 v3。"
   },
   "rounds": [
@@ -161,6 +161,16 @@
       "status": "**验收通过（第二轮复验，最终）**：CR-321 已修；CR-322 P3 backlog（ownerRound=template-and-usage-optimization）；CR-314～320 及 0082 核心切片通过，闭合。见 [03-acceptance-1.md](2026-12-21-02/03-acceptance-1.md)",
       "legacy": false,
       "closed": true
+    },
+    {
+      "id": "2026-12-22-01",
+      "date": "2026-12-22",
+      "topic": "第十五轮：0084 Goal 循环独立 CR（CR-323～CR-332）",
+      "baseline": "`bd36554`",
+      "entry": "2026-12-22-01/README.md",
+      "status": "CR-323～332 归档；P1/P2（CR-323～330）已修，CR-332 小问题已修，CR-331 P3 deferred；待独立复验",
+      "legacy": false,
+      "closed": false
     }
   ],
   "findings": [
@@ -4580,6 +4590,136 @@
       "acceptanceText": "通过（P3 backlog 接受）",
       "ownerRound": "template-and-usage-optimization",
       "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
+    },
+    {
+      "id": "CR-323",
+      "round": "2026-12-22-01",
+      "severity": "P1",
+      "title": "Goal 绕过 Host round 服务与 Run/Round 互斥：未检查 active run/pendingRuns、未 publish activity",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）",
+      "verification": "新增 roundStartLocked/roundFinishLocked（同 Host 互斥+mirror+publishActivity）；goalStart/阶段推进/结束统一走该入口；补 active run 时 goal start 被拒 + activity 立即出现 round 测试。",
+      "evidence": [
+        "2026-12-22-01/README.md"
+      ]
+    },
+    {
+      "id": "CR-324",
+      "round": "2026-12-22-01",
+      "severity": "P1",
+      "title": "goal abort/finish/blocked 不清理 active round",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）",
+      "verification": "finish/abort 以及 check 进入 blocked 时 closeGoalStageRoundLocked 用 outcome=failed finish 当前 stage round；补 abort→round 已清理→新 goal 可启动测试。",
+      "evidence": [
+        "2026-12-22-01/README.md"
+      ]
+    },
+    {
+      "id": "CR-325",
+      "round": "2026-12-22-01",
+      "severity": "P1",
+      "title": "验收节点未参与判定，onFailure:skip 可让失败节点仍推进 goal",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）",
+      "verification": "goalAcceptanceError 检查 rec.Result.Steps 中所有 AcceptanceNodes 必须 status=ok（缺失/skipped/failed 均失败）；补 onFailure:skip 回归。",
+      "evidence": [
+        "2026-12-22-01/README.md"
+      ]
+    },
+    {
+      "id": "CR-326",
+      "round": "2026-12-22-01",
+      "severity": "P2",
+      "title": "Inline stage 不可用且 inline 执行绕过互斥",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）",
+      "verification": "validateGoalStage 对 inline workflow 明确报错拒绝；移除 goal check 的 inline runBuiltinOnlyWorkflow 绕过路径；A 仅支持引用 project workflow。",
+      "evidence": [
+        "2026-12-22-01/README.md"
+      ]
+    },
+    {
+      "id": "CR-327",
+      "round": "2026-12-22-01",
+      "severity": "P2",
+      "title": "下一阶段启动失败时状态机卡在已成功+round 已结束",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）",
+      "verification": "下一阶段不可用/sha不一致/round start 失败时直接 goal.Status=blocked 并写 FinishReason；不再重复执行已结束 round。",
+      "evidence": [
+        "2026-12-22-01/README.md"
+      ]
+    },
+    {
+      "id": "CR-328",
+      "round": "2026-12-22-01",
+      "severity": "P2",
+      "title": "并发 goal check 无 single-flight",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）",
+      "verification": "projectContext 新增 GoalMu；projectGoalAction 所有 goal 动作（含长时间 check 与 abort/finish）按项目串行单飞。",
+      "evidence": [
+        "2026-12-22-01/README.md"
+      ]
+    },
+    {
+      "id": "CR-329",
+      "round": "2026-12-22-01",
+      "severity": "P2",
+      "title": "Stop hook 把宿主不可达/HTTP 错误当验收失败并 block",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）",
+      "verification": "hookCheckGoal error 改为 allow 并提示先启动/检查宿主；更新宿主不可用回归断言。",
+      "evidence": [
+        "2026-12-22-01/README.md"
+      ]
+    },
+    {
+      "id": "CR-330",
+      "round": "2026-12-22-01",
+      "severity": "P2",
+      "title": "预算/尝试次数语义与文档不一致：TotalRounds 失败重试不增加",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）",
+      "verification": "TotalRounds 计入消耗的尝试：自动 start 预留首个，check 时 Attempts>1 的 retry 消耗额外的 total 配额；precheck 超预算即 blocked+清理 round；补 maxRounds=1 retry 边界测试。语义：Attempts=每阶段尝试次数(初始预留1，每失败+1，>MaxRetriesPerRound+1 blocked)；TotalRounds=已消费尝试配额。",
+      "evidence": [
+        "2026-12-22-01/README.md"
+      ]
+    },
+    {
+      "id": "CR-331",
+      "round": "2026-12-22-01",
+      "severity": "P3",
+      "title": "goalProjectDigest 扫描不可靠：任意层级跳过 runs/shared/.git/.truss，忽略错误，全量扫描",
+      "status": "deferred",
+      "fixed": false,
+      "statusText": "押后（P3 backlog）",
+      "verification": "押后（P3 backlog）：按根相对路径排除、记录遍历错误、限制扫描范围留后续优化",
+      "evidence": [
+        "2026-12-22-01/README.md"
+      ]
+    },
+    {
+      "id": "CR-332",
+      "round": "2026-12-22-01",
+      "severity": "P3",
+      "title": "goalStart 先 start round 再写 goal 可能留孤儿 active round；check 死代码；context 越界保护",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（待复验）",
+      "verification": "goal 写入失败回滚 round（outcome=failed）；删除 projectGoalAction 中 check 死分支；goalContext 对 currentStage 越界返回错误提示。",
+      "evidence": [
+        "2026-12-22-01/README.md"
+      ]
     }
   ]
 }

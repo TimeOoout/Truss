@@ -44,6 +44,35 @@ func mapStrings(m map[string]any, k string) []string {
 	return out
 }
 
+// roundStartLocked is the single Host round-start gate for Goal stages (caller holds pc.ActMu).
+// It enforces the same active-run/pendingRuns exclusion, mirror and activity publication as projectRoundAction.
+func (s *stack) roundStartLocked(pc *projectContext, workflow, node string) (round.StartResult, error) {
+	if s.hasActiveRunForProject(pc.Root) || pc.pendingRuns > 0 {
+		return round.StartResult{}, fmt.Errorf("项目有活动 run，不能开始新 round")
+	}
+	s.restoreRoundMirror(pc)
+	defer s.mirrorRoundState(pc)
+	res, err := round.StartWithWorkflow(pc.Root, workflow, node)
+	if err == nil {
+		s.publishActivityForRoot(pc.Root)
+	}
+	return res, err
+}
+
+// roundFinishLocked is the single Host round-finish gate for Goal stages (caller holds pc.ActMu).
+func (s *stack) roundFinishLocked(pc *projectContext, roundID, outcome, summary string, fencing uint64, h round.Handoff) (round.FinishResult, error) {
+	if s.hasActiveRunForProject(pc.Root) || pc.pendingRuns > 0 {
+		return round.FinishResult{}, fmt.Errorf("项目有活动 run，先完成/中止 run 再 finish round")
+	}
+	s.restoreRoundMirror(pc)
+	defer s.mirrorRoundState(pc)
+	res, err := round.FinishWithHandoff(pc.Root, roundID, outcome, summary, fencing, h)
+	if err == nil {
+		s.publishActivityForRoot(pc.Root)
+	}
+	return res, err
+}
+
 func (s *stack) projectRoundAction(ctx context.Context, action string, payload map[string]any) (any, error) {
 	dir := mapString(payload, "dir")
 	if dir == "" {

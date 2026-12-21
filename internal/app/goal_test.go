@@ -39,6 +39,10 @@ func TestGoalStateStartStatusContextAbort(t *testing.T) {
 	if g.Stages[0].RoundID == "" || g.Stages[0].RoundFencing == 0 || g.Stages[0].RoundNode != "check" {
 		t.Fatalf("stage should auto-start round: %#v", g.Stages[0])
 	}
+	actPath := filepath.Join(data, "projects", projectIDFor(filepath.Join(proj, "truss.project")), "activity.json")
+	if raw, aerr := os.ReadFile(actPath); aerr != nil || !strings.Contains(string(raw), g.Stages[0].RoundID) {
+		t.Fatalf("goal start should publish activity immediately: %v %s", aerr, raw)
+	}
 	if _, err := os.Stat(st.goalPath(&projectContext{ID: projectIDFor(filepath.Join(proj, "truss.project"))}, g.ID)); err != nil {
 		t.Fatalf("goal file not persisted: %v", err)
 	}
@@ -54,6 +58,14 @@ func TestGoalStateStartStatusContextAbort(t *testing.T) {
 		t.Fatal(err)
 	} else if g2, ok := got.(*GoalState); !ok || g2.Status != "aborted" {
 		t.Fatalf("abort wrong: %#v", got)
+	}
+	if rs, rerr := round.ReadState(proj); rerr != nil || rs.Round != nil {
+		t.Fatalf("abort must close active stage round: %#v err=%v", rs.Round, rerr)
+	}
+	if got, err := st.projectGoalAction(ctx, "start", payload); err != nil {
+		t.Fatalf("new goal after abort should start: %v", err)
+	} else if g3 := got.(*GoalState); g3.Status != "running" || g3.Stages[0].RoundID == "" {
+		t.Fatalf("new goal after abort wrong: %#v", got)
 	}
 }
 
@@ -263,5 +275,90 @@ func TestGoalCheckRejectsChangedWorkflowSnapshot(t *testing.T) {
 	g := raw.(*GoalState)
 	if g.Status != "blocked" || !strings.Contains(g.Stages[0].LastError, "sha256") || len(g.Stages[0].RunIDs) != 0 {
 		t.Fatalf("changed workflow should be rejected without running: %#v", g)
+	}
+}
+
+func TestGoalStartRejectedWhileActiveRun(t *testing.T) {
+	root := t.TempDir()
+	proj := filepath.Join(root, "proj")
+	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
+	writeTestFile(t, filepath.Join(proj, "truss.project", "workflows", "default.json"),
+		`{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`)
+	data := filepath.Join(root, "data")
+	st := newStack(nil, "127.0.0.1:1", nil)
+	st.dataDir = data
+	round.SetDataDir(data)
+	defer round.SetDataDir("")
+	rootStack := st.rootStack()
+	rootStack.activeIDsMu.Lock()
+	rootStack.activeProjects = map[string]int{canonicalProjectDir(proj): 1}
+	rootStack.activeIDsMu.Unlock()
+	defer func() {
+		rootStack.activeIDsMu.Lock()
+		delete(rootStack.activeProjects, canonicalProjectDir(proj))
+		rootStack.activeIDsMu.Unlock()
+	}()
+	_, err := st.projectGoalAction(context.Background(), "start", map[string]any{"dir": proj, "goal": "blocked by run", "template": "dev"})
+	if err == nil || !strings.Contains(err.Error(), "活动 run") {
+		t.Fatalf("goal start must be rejected while a run is active: %v", err)
+	}
+	if rs, rerr := round.ReadState(proj); rerr != nil || rs.Round != nil {
+		t.Fatalf("rejected goal start must not create a round: %#v err=%v", rs.Round, rerr)
+	}
+}
+
+func TestGoalCheckSkippedAcceptanceNodeDoesNotAdvance(t *testing.T) {
+	root := t.TempDir()
+	proj := filepath.Join(root, "proj")
+	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
+	writeTestFile(t, filepath.Join(proj, "truss.project", "workflows", "default.json"),
+		`{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"no-such-builtin","onFailure":"skip"}]}`)
+	data := filepath.Join(root, "data")
+	st := newStack(nil, "127.0.0.1:1", nil)
+	st.dataDir = data
+	round.SetDataDir(data)
+	defer round.SetDataDir("")
+	ctx := context.Background()
+	if _, err := st.projectGoalAction(ctx, "start", map[string]any{"dir": proj, "goal": "skip should fail", "template": "dev"}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := st.projectGoalAction(ctx, "check", map[string]any{"dir": proj})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := raw.(*GoalState)
+	if g.Status == "done" || g.Stages[0].Status == "succeeded" || !strings.Contains(g.Stages[0].LastError, "验收节点") || len(g.Stages[0].Evidence) != 0 {
+		t.Fatalf("skipped acceptance node must not pass goal: %#v", g)
+	}
+}
+
+func TestGoalTotalRoundsBudgetCountsRetryAttempt(t *testing.T) {
+	root := t.TempDir()
+	proj := filepath.Join(root, "proj")
+	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
+	writeTestFile(t, filepath.Join(proj, "truss.project", "workflows", "default.json"),
+		`{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"no-such-builtin"}]}`)
+	data := filepath.Join(root, "data")
+	st := newStack(nil, "127.0.0.1:1", nil)
+	st.dataDir = data
+	round.SetDataDir(data)
+	defer round.SetDataDir("")
+	ctx := context.Background()
+	if _, err := st.projectGoalAction(ctx, "start", map[string]any{
+		"dir": proj, "goal": "budget boundary", "template": "dev",
+		"budget": map[string]any{"maxRounds": 1},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := st.projectGoalAction(ctx, "check", map[string]any{"dir": proj})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := raw.(*GoalState)
+	if g.Status != "blocked" || !strings.Contains(g.FinishReason, "总轮次预算耗尽") || g.TotalRounds != 1 {
+		t.Fatalf("maxRounds=1 retry attempt should block: %#v", g)
 	}
 }

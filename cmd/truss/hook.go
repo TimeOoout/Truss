@@ -320,8 +320,10 @@ func hookDecision(event hookEvent) hookResult {
 			} else {
 				checked, cerr := hookCheckGoal(pjDir)
 				if cerr != nil {
-					res.Decision = "block"
-					res.Message = fmt.Sprintf("goal %s 的确定性验收检查失败：%v；请修复后重试或人工查看 truss goal status。", goal.ID, cerr)
+					// CR-329：宿主不可达/HTTP 错误是基础设施问题，不是验收失败；允许停止，
+					// 由用户先启动/修复宿主，而不是让 agent 无休止重试。
+					res.Decision = "allow"
+					res.Message = fmt.Sprintf("goal %s 的确定性验收暂时无法执行（宿主不可达或检查出错：%v）；请先启动/检查 Truss 宿主，然后运行 truss goal status 或 truss goal check。", goal.ID, cerr)
 				} else if checked.Status == "done" {
 					res.Decision = "allow"
 					res.Message = fmt.Sprintf("goal %s 全部阶段通过（%d/%d 轮）。", checked.ID, checked.TotalRounds, checked.Budget.MaxRounds)

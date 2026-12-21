@@ -31,6 +31,7 @@ type projectContext struct {
 	Runtime     *stack // M35：项目级 runtime stack（自己 scheduler/host/tokens/runMu）
 	RunMu       sync.Mutex
 	ActMu       sync.Mutex
+	GoalMu      sync.Mutex // 0084: serializes goal actions including long-running goal check (single-flight)
 	pendingRuns int
 	// RuntimeGen is the desired runtime generation; Runtime.runtimeGen is the built generation.
 	// A mismatch means pending replacement (not a stale bool); the old runtime still routes

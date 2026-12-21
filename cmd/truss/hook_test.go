@@ -156,8 +156,8 @@ func TestHookGoalContextAndStopGate(t *testing.T) {
 	if !strings.Contains(start.Context, "[goal] g1") || !strings.Contains(start.Context, "fix tests") {
 		t.Fatalf("goal context missing: %s", start.Context)
 	}
-	if got := hookDecision(hookEvent{Event: "Stop", Dir: root}); got.Decision != "block" || !strings.Contains(got.Message, "验收检查失败") {
-		t.Fatalf("goal stop gate should block: %+v", got)
+	if got := hookDecision(hookEvent{Event: "Stop", Dir: root}); got.Decision != "allow" || !strings.Contains(got.Message, "宿主不可达") {
+		t.Fatalf("host-unavailable goal stop gate should allow with guidance: %+v", got)
 	}
 	exhausted := strings.Replace(goal, `"totalRounds":1`, `"totalRounds":15`, 1)
 	if err := os.WriteFile(filepath.Join(dir, "g1.json"), []byte(exhausted), 0o644); err != nil {

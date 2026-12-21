@@ -295,3 +295,15 @@ goal 表单
 - 新增 TestProjectGoalRouteRequiresProjectTokenAndDispatchesAction：admin token 对 /v1/project/goal/status 403；project token 200 且 action=status、dir=/p 正确传给 goalAction。
 - 注：测试直接调用共享 handleProjectRound（goal 路由同 handler），路由表注册已由 build/集成运行覆盖。
 - 验证：go test ./... 469 pass（387 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,312,000 B。
+
+## 第十五轮 CR 修复（CR-323～CR-332）
+
+- CR-323/324：goal 所有 round start/finish 走 roundStartLocked/roundFinishLocked（活动 run/pending 准入、mirror、activity 发布）；abort/finish/blocked 清理当前 stage round；补 active run 拒绝/activity/abort→新 goal 测试。
+- CR-325：验收节点必须全部在 run.Result.Steps 中 status=ok；onFailure:skip 不再推进；补测试。
+- CR-326：inline stage 在 goal start 明确拒绝，删除 inline 绕过路径。
+- CR-327：下一阶段不可用/sha 不一致/start 失败直接 blocked。
+- CR-328：projectContext.GoalMu 串行化 goal actions（含长 check 与 abort/finish）。
+- CR-329：宿主不可达/HTTP 错误时 Stop 改 allow + 指引，不再假称验收失败。
+- CR-330：TotalRounds=已消费尝试配额（start 预留1，retry 消耗1，超 MaxRounds precheck blocked）；Attempts=当前阶段尝试数（初始1，失败+1，>MaxRetriesPerRound+1 blocked）；补 maxRounds=1 边界测试。
+- CR-332：goal 写失败回滚 round；删除 check 死分支；context 越界保护。CR-331 P3 backlog。
+- 基线：go test ./... 472 pass（390 顶层+82 子测试，3 环境 skip）；go vet 通过；构建 13,323,776 B。

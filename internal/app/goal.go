@@ -204,18 +204,8 @@ func validateGoalStage(projectDir string, in GoalStageSpec) (GoalStage, error) {
 	var raw []byte
 	var dag *project.WorkflowDAG
 	if len(in.InlineWorkflow) > 0 && strings.TrimSpace(string(in.InlineWorkflow)) != "" && strings.TrimSpace(string(in.InlineWorkflow)) != "null" {
-		// 内嵌快照不能逃过 project check 等价校验：先检查项目，再解析与校验 DAG。
-		if rep := project.CheckProjectDir(filepath.Join(projectDir, project.DirName)); !rep.OK {
-			return st, fmt.Errorf("内嵌 workflow 快照前 project check 失败: %v", rep.Violations)
-		}
-		raw = []byte(in.InlineWorkflow)
-		var vs []project.Violation
-		dag, vs = project.ParseWorkflowDAG(raw)
-		if dag == nil || len(vs) > 0 {
-			return st, fmt.Errorf("内嵌 workflow 快照非法: %v", vs)
-		}
-		st.InlineWorkflow = append(json.RawMessage(nil), raw...)
-		st.WorkflowID = "inline"
+		// CR-326：inline 尚无可用的 Host round 上下文/互斥路径，明确拒绝而不是半实现。
+		return st, fmt.Errorf("inline workflow stage 暂不支持（A 当前仅支持引用 project workflow）；请改用 workflow 引用")
 	} else {
 		wf, wraw, err := project.ReadWorkflow(projectDir, in.Workflow)
 		if err != nil {
@@ -342,7 +332,7 @@ func (s *stack) goalStart(pc *projectContext, payload map[string]any) (any, erro
 	}
 	g.Stages[0].Status = "running"
 	if node := g.Stages[0].RoundNode; node != "" {
-		rr, rerr := round.StartWithWorkflow(pc.Root, g.Stages[0].WorkflowID, node)
+		rr, rerr := s.roundStartLocked(pc, g.Stages[0].WorkflowID, node)
 		if rerr != nil {
 			return nil, fmt.Errorf("自动开始阶段 round 失败: %w", rerr)
 		}
@@ -354,6 +344,10 @@ func (s *stack) goalStart(pc *projectContext, payload map[string]any) (any, erro
 	}
 	g.ProgressDigest = goalProjectDigest(pc.Root)
 	if err := atomicWriteJSON(s.goalPath(pc, g.ID), g); err != nil {
+		// CR-332: 写 goal 失败时回滚已启动的 round，避免孤儿 active round。
+		if g.Stages[0].RoundID != "" {
+			_, _ = s.roundFinishLocked(pc, g.Stages[0].RoundID, "failed", "goal 创建失败回滚", g.Stages[0].RoundFencing, round.Handoff{OpenQuestions: []string{"goal write failed"}})
+		}
 		return nil, err
 	}
 	return g, nil
@@ -410,6 +404,10 @@ func (s *stack) projectGoalAction(ctx context.Context, action string, payload ma
 	if err != nil {
 		return nil, err
 	}
+	// CR-328: all Goal actions (including the long-running check that releases ActMu while
+	// executing the workflow) are single-flight per project.
+	pc.GoalMu.Lock()
+	defer pc.GoalMu.Unlock()
 	if action == "check" {
 		return s.projectGoalCheck(ctx, pc)
 	}
@@ -431,11 +429,6 @@ func (s *stack) projectGoalAction(ctx context.Context, action string, payload ma
 		return goalContext(active), nil
 	case "next":
 		return goalContext(active), nil
-	case "check":
-		if active == nil {
-			return nil, fmt.Errorf("没有 active goal")
-		}
-		return map[string]any{"goal": active.ID, "stage": active.Stages[active.CurrentStage].ID, "status": active.Stages[active.CurrentStage].Status, "acceptanceNodes": active.Stages[active.CurrentStage].AcceptanceNodes}, nil
 	case "finish", "abort":
 		if active == nil {
 			return nil, fmt.Errorf("没有 active goal")
@@ -458,6 +451,12 @@ func (s *stack) projectGoalAction(ctx context.Context, action string, payload ma
 			return nil, fmt.Errorf("goal finish outcome 只能是 done/failed/aborted")
 		}
 		active.FinishReason = mapString(payload, "reason")
+		if active.FinishReason == "" {
+			active.FinishReason = "goal " + out
+		}
+		if cerr := s.closeGoalStageRoundLocked(pc, active, active.FinishReason); cerr != nil {
+			return nil, fmt.Errorf("收口 goal 当前阶段 round 失败: %w", cerr)
+		}
 		active.UpdatedAt = time.Now().UTC()
 		if err := atomicWriteJSON(activePath, active); err != nil {
 			return nil, err
@@ -465,6 +464,27 @@ func (s *stack) projectGoalAction(ctx context.Context, action string, payload ma
 		return active, nil
 	}
 	return nil, fmt.Errorf("未知 goal action %q", action)
+}
+
+// closeGoalStageRoundLocked closes the current stage round with outcome=failed so abort/finish/blocked
+// never leave an active round behind (CR-324). Caller holds pc.ActMu and pc.GoalMu.
+func (s *stack) closeGoalStageRoundLocked(pc *projectContext, g *GoalState, summary string) error {
+	if g == nil || g.CurrentStage < 0 || g.CurrentStage >= len(g.Stages) {
+		return nil
+	}
+	st := &g.Stages[g.CurrentStage]
+	if st.RoundID == "" {
+		return nil
+	}
+	_, err := s.roundFinishLocked(pc, st.RoundID, "failed", summary, st.RoundFencing, round.Handoff{OpenQuestions: []string{summary}})
+	if err != nil {
+		if strings.Contains(err.Error(), "没有进行中的 round") || strings.Contains(err.Error(), "round id 不匹配") {
+			return nil
+		}
+		return err
+	}
+	st.Status = "stopped"
+	return nil
 }
 
 func (s *stack) projectGoalCheck(ctx context.Context, pc *projectContext) (any, error) {
@@ -484,21 +504,62 @@ func (s *stack) projectGoalCheck(ctx context.Context, pc *projectContext) (any, 
 	}
 	stage := active.Stages[active.CurrentStage]
 	workflowID := stage.WorkflowID
-	inlineRaw := append(json.RawMessage(nil), stage.InlineWorkflow...)
-	if workflowID != "" && workflowID != "inline" {
-		_, wraw, werr := project.ReadWorkflow(pc.PjDir, workflowID)
-		if werr != nil || goalSHA(wraw) != stage.WorkflowSHA256 {
-			active.Stages[active.CurrentStage].LastError = "workflow 快照与锁定 sha256 不一致，要求迁移 goal 后才能继续"
-			active.Status = "blocked"
-			active.FinishReason = "workflow snapshot changed"
-			active.UpdatedAt = time.Now().UTC()
-			if err := atomicWriteJSON(activePath, active); err != nil {
-				pc.ActMu.Unlock()
-				return nil, err
-			}
+	if workflowID == "" || workflowID == "inline" {
+		pc.ActMu.Unlock()
+		return nil, fmt.Errorf("stage %s 没有可用的引用 workflow（inline stage 已停用）", stage.ID)
+	}
+	_, wraw, werr := project.ReadWorkflow(pc.PjDir, workflowID)
+	if werr != nil || goalSHA(wraw) != stage.WorkflowSHA256 {
+		active.Stages[active.CurrentStage].LastError = "workflow 快照与锁定 sha256 不一致，要求迁移 goal 后才能继续"
+		active.Status = "blocked"
+		active.FinishReason = "workflow snapshot changed"
+		active.UpdatedAt = time.Now().UTC()
+		if err := s.closeGoalStageRoundLocked(pc, active, active.FinishReason); err != nil {
 			pc.ActMu.Unlock()
-			return active, nil
+			return nil, err
 		}
+		if err := atomicWriteJSON(activePath, active); err != nil {
+			pc.ActMu.Unlock()
+			return nil, err
+		}
+		pc.ActMu.Unlock()
+		return active, nil
+	}
+	// CR-330: TotalRounds counts consumed attempts (auto-start reserves the first one).
+	// A retry is the next attempt (stage.Attempts>1); reject once the global budget is exhausted.
+	if stage.Attempts > 1 && active.TotalRounds >= active.Budget.MaxRounds {
+		st := &active.Stages[active.CurrentStage]
+		st.LastError = "goal 总轮次预算耗尽"
+		active.Status = "blocked"
+		active.FinishReason = "goal 总轮次预算耗尽"
+		active.UpdatedAt = time.Now().UTC()
+		if err := s.closeGoalStageRoundLocked(pc, active, active.FinishReason); err != nil {
+			pc.ActMu.Unlock()
+			return nil, err
+		}
+		if err := atomicWriteJSON(activePath, active); err != nil {
+			pc.ActMu.Unlock()
+			return nil, err
+		}
+		pc.ActMu.Unlock()
+		return active, nil
+	}
+	if !active.DeadlineAt.IsZero() && time.Now().After(active.DeadlineAt) {
+		st := &active.Stages[active.CurrentStage]
+		st.LastError = "goal 时间预算耗尽"
+		active.Status = "blocked"
+		active.FinishReason = "goal 时间预算耗尽"
+		active.UpdatedAt = time.Now().UTC()
+		if err := s.closeGoalStageRoundLocked(pc, active, active.FinishReason); err != nil {
+			pc.ActMu.Unlock()
+			return nil, err
+		}
+		if err := atomicWriteJSON(activePath, active); err != nil {
+			pc.ActMu.Unlock()
+			return nil, err
+		}
+		pc.ActMu.Unlock()
+		return active, nil
 	}
 	goalID := active.ID
 	beforeDigest := active.ProgressDigest
@@ -506,27 +567,7 @@ func (s *stack) projectGoalCheck(ctx context.Context, pc *projectContext) (any, 
 	runID := workspace.NewRunID()
 	rctx := withForcedRunID(ctx, runID)
 	rctx = httpapi.WithRoundCredentials(rctx, httpapi.RoundCredentials{RoundID: stage.RoundID, Fencing: stage.RoundFencing})
-	var runErr error
-	if workflowID == "inline" {
-		dag, vs := project.ParseWorkflowDAG(inlineRaw)
-		if dag == nil || len(vs) > 0 {
-			return nil, fmt.Errorf("内嵌 workflow 解析失败: %v", vs)
-		}
-		projectRaw, perr := os.ReadFile(filepath.Join(pc.PjDir, "project.json"))
-		if perr != nil {
-			return nil, perr
-		}
-		spec, _ := project.ParseProjectSpec(projectRaw)
-		if spec == nil {
-			return nil, fmt.Errorf("项目规格解析失败")
-		}
-		_, runErr = s.runBuiltinOnlyWorkflow(rctx, pc.PjDir, spec, dag, pc)
-	} else {
-		if workflowID == "" {
-			return nil, fmt.Errorf("stage 缺少 workflow")
-		}
-		_, runErr = s.runProjectWorkflow(rctx, pc.Root, workflowID)
-	}
+	_, runErr := s.runProjectWorkflow(rctx, pc.Root, workflowID)
 	rec, recErr := s.getRun(runID)
 	pc.ActMu.Lock()
 	defer pc.ActMu.Unlock()
@@ -543,6 +584,13 @@ func (s *stack) projectGoalCheck(ctx context.Context, pc *projectContext) (any, 
 	}
 	st.RunIDs = append(st.RunIDs, runID)
 	afterDigest := goalProjectDigest(pc.Root)
+	if stage.Attempts > 1 {
+		active.TotalRounds++
+	}
+	acceptErr := ""
+	if recErr == nil && rec.Status == "succeeded" {
+		acceptErr = goalAcceptanceError(&rec, st.AcceptanceNodes)
+	}
 	if recErr != nil {
 		errText := "run 未产生记录"
 		if runErr != nil {
@@ -556,14 +604,14 @@ func (s *stack) projectGoalCheck(ctx context.Context, pc *projectContext) (any, 
 			active.NoProgress = 0
 		}
 		active.ProgressDigest = afterDigest
-	} else if rec.Status == "succeeded" {
+	} else if rec.Status == "succeeded" && acceptErr == "" {
 		st.Status = "succeeded"
 		st.LastError = ""
 		st.Evidence = append(st.Evidence, runID)
 		active.NoProgress = 0
 		active.ProgressDigest = afterDigest
 		// finish the stage round, then advance or complete.
-		_, ferr := round.FinishWithHandoff(pc.Root, st.RoundID, "ok", "goal stage "+st.ID+" accepted by run "+runID, st.RoundFencing, round.Handoff{Artifacts: append([]string(nil), st.Evidence...)})
+		_, ferr := s.roundFinishLocked(pc, st.RoundID, "ok", "goal stage "+st.ID+" accepted by run "+runID, st.RoundFencing, round.Handoff{Artifacts: append([]string(nil), st.Evidence...)})
 		if ferr != nil {
 			st.Status = "running"
 			st.LastError = "round finish 失败: " + ferr.Error()
@@ -573,16 +621,22 @@ func (s *stack) projectGoalCheck(ctx context.Context, pc *projectContext) (any, 
 			if next.WorkflowID == "" || next.WorkflowID == "inline" {
 				st.LastError = "下一阶段为内嵌 workflow，自动推进尚未实现"
 				active.NoProgress++
+				active.Status = "blocked"
+				active.FinishReason = "下一阶段不可用（内嵌 workflow 已停用）"
 			} else {
 				_, wraw, werr := project.ReadWorkflow(pc.PjDir, next.WorkflowID)
 				if werr != nil || goalSHA(wraw) != next.WorkflowSHA256 {
 					st.LastError = "下一阶段 workflow 快照与锁定 sha256 不一致，请迁移 goal"
 					active.NoProgress++
+					active.Status = "blocked"
+					active.FinishReason = "下一阶段 workflow 快照不一致，需要迁移 goal"
 				} else {
-					rr, rerr := round.StartWithWorkflow(pc.Root, next.WorkflowID, next.RoundNode)
+					rr, rerr := s.roundStartLocked(pc, next.WorkflowID, next.RoundNode)
 					if rerr != nil {
 						st.LastError = "开始下一阶段 round 失败: " + rerr.Error()
 						active.NoProgress++
+						active.Status = "blocked"
+						active.FinishReason = "下一阶段 round 启动失败，需要人工处理"
 					} else {
 						active.CurrentStage++
 						next.Status = "running"
@@ -602,7 +656,9 @@ func (s *stack) projectGoalCheck(ctx context.Context, pc *projectContext) (any, 
 	} else {
 		st.Attempts++
 		st.LastError = rec.Error
-		if st.LastError == "" {
+		if rec.Status == "succeeded" && acceptErr != "" {
+			st.LastError = acceptErr
+		} else if st.LastError == "" {
 			st.LastError = "run status=" + rec.Status
 		}
 		if beforeDigest != "" && afterDigest == beforeDigest {
@@ -616,9 +672,18 @@ func (s *stack) projectGoalCheck(ctx context.Context, pc *projectContext) (any, 
 		active.Status = "blocked"
 		active.FinishReason = "stage 重试耗尽或连续无进展"
 	}
-	if active.TotalRounds >= active.Budget.MaxRounds && active.Status == "running" {
+	if active.Status == "running" && active.TotalRounds >= active.Budget.MaxRounds && active.Stages[active.CurrentStage].Attempts > 1 {
 		active.Status = "blocked"
 		active.FinishReason = "goal 总轮次预算耗尽"
+	}
+	if active.Status == "blocked" {
+		if cerr := s.closeGoalStageRoundLocked(pc, active, active.FinishReason); cerr != nil {
+			return nil, cerr
+		}
+	} else if active.Status == "done" || active.Status == "failed" || active.Status == "aborted" {
+		if cerr := s.closeGoalStageRoundLocked(pc, active, active.FinishReason); cerr != nil {
+			return nil, cerr
+		}
 	}
 	active.UpdatedAt = time.Now().UTC()
 	if err := atomicWriteJSON(path, active); err != nil {
@@ -633,6 +698,9 @@ func goalContext(g *GoalState) any {
 	if g == nil {
 		return map[string]any{"active": false}
 	}
+	if g.CurrentStage < 0 || g.CurrentStage >= len(g.Stages) {
+		return map[string]any{"active": true, "goalId": g.ID, "status": g.Status, "error": "goal currentStage 越界，请检查 goal 文件"}
+	}
 	st := g.Stages[g.CurrentStage]
 	return map[string]any{
 		"active": true, "goalId": g.ID, "goal": g.Goal, "status": g.Status,
@@ -641,4 +709,27 @@ func goalContext(g *GoalState) any {
 		"budget": g.Budget, "totalRounds": g.TotalRounds, "noProgress": g.NoProgress,
 		"roundId": st.RoundID, "roundFencing": st.RoundFencing, "roundNode": st.RoundNode,
 	}
+}
+
+// goalAcceptanceError verifies the referenced acceptance nodes really ran ok.
+// workflow.Run may return succeeded with an onFailure:skip node recorded as skipped/failed;
+// those must not count as acceptance (CR-325).
+func goalAcceptanceError(rec *RunRecord, nodes []string) string {
+	if rec == nil || rec.Result == nil {
+		return "验收结果缺失"
+	}
+	status := map[string]string{}
+	for _, step := range rec.Result.Steps {
+		status[step.ID] = step.Status
+	}
+	for _, id := range nodes {
+		s, ok := status[id]
+		if !ok {
+			return fmt.Sprintf("验收节点 %s 未执行", id)
+		}
+		if s != "ok" {
+			return fmt.Sprintf("验收节点 %s 未通过（status=%s）", id, s)
+		}
+	}
+	return ""
 }

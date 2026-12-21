@@ -7,10 +7,12 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,14 +22,15 @@ import (
 )
 
 type hookEvent struct {
-	Event         string          `json:"event"`
-	Host          string          `json:"host,omitempty"`
-	HookEventName string          `json:"hook_event_name,omitempty"`
-	Cwd           string          `json:"cwd,omitempty"`
-	Dir           string          `json:"dir,omitempty"`
-	Tool          string          `json:"tool,omitempty"`
-	ToolName      string          `json:"tool_name,omitempty"`
-	ToolInput     json.RawMessage `json:"tool_input,omitempty"`
+	Event          string          `json:"event"`
+	Host           string          `json:"host,omitempty"`
+	HookEventName  string          `json:"hook_event_name,omitempty"`
+	Cwd            string          `json:"cwd,omitempty"`
+	Dir            string          `json:"dir,omitempty"`
+	Tool           string          `json:"tool,omitempty"`
+	ToolName       string          `json:"tool_name,omitempty"`
+	ToolInput      json.RawMessage `json:"tool_input,omitempty"`
+	StopHookActive bool            `json:"stop_hook_active,omitempty"`
 }
 
 func isGuardedWriteTool(tool string) bool {
@@ -129,6 +132,7 @@ type hookGoalStage struct {
 	RoundID         string   `json:"roundId"`
 	RoundNode       string   `json:"roundNode"`
 	AcceptanceNodes []string `json:"acceptanceNodes"`
+	LastError       string   `json:"lastError"`
 }
 
 func activeGoalIn(pjDir string) *hookGoal {
@@ -167,6 +171,36 @@ func currentHookGoalStage(g *hookGoal) *hookGoalStage {
 		return nil
 	}
 	return &g.Stages[g.CurrentStage]
+}
+
+func hookCheckGoal(pjDir string) (*hookGoal, error) {
+	dataDir := strings.TrimSpace(hookDataDir)
+	if dataDir == "" {
+		dataDir = defaultDataDir()
+	}
+	addr := "127.0.0.1:7777"
+	if raw, err := os.ReadFile(filepath.Join(dataDir, "truss.addr")); err == nil {
+		if a := strings.TrimSpace(string(raw)); a != "" {
+			addr = a
+		}
+	}
+	root := filepath.Dir(pjDir)
+	body, _ := json.Marshal(map[string]string{"dir": root})
+	client := &hostHTTP{addr: addr, dataDir: dataDir, projectDir: root}
+	status, raw, err := client.request(context.Background(), http.MethodPost, "/v1/project/goal/check", body, "application/json")
+	if err != nil {
+		return nil, err
+	}
+	if status < 200 || status >= 300 {
+		return nil, fmt.Errorf("goal check HTTP %d: %s", status, strings.TrimSpace(string(raw)))
+	}
+	var env struct {
+		Result hookGoal `json:"result"`
+	}
+	if err := json.Unmarshal(raw, &env); err != nil || env.Result.ID == "" {
+		return nil, fmt.Errorf("goal check 响应非法: %s", strings.TrimSpace(string(raw)))
+	}
+	return &env.Result, nil
 }
 
 func activeRoundIn(pjDir string) *activeRound {
@@ -267,6 +301,11 @@ func hookDecision(event hookEvent) hookResult {
 		}
 	case "stop", "subagentstop", "subagent-stop":
 		if goal != nil && goal.Status == "running" {
+			if event.StopHookActive {
+				res.Decision = "allow"
+				res.Message = fmt.Sprintf("stop_hook_active=true，goal %s 停止自动循环以避免无限重试；请人工查看 truss goal status。", goal.ID)
+				break
+			}
 			expired := !goal.DeadlineAt.IsZero() && time.Now().After(goal.DeadlineAt)
 			exhausted := goal.TotalRounds >= goal.Budget.MaxRounds || goal.NoProgress >= 2 || expired
 			if exhausted {
@@ -279,12 +318,37 @@ func hookDecision(event hookEvent) hookResult {
 				res.Decision = "allow"
 				res.Message = fmt.Sprintf("goal %s 停止自动推进：%s（%d/%d 轮）。请人工查看 truss goal status。", goal.ID, reason, goal.TotalRounds, goal.Budget.MaxRounds)
 			} else {
-				res.Decision = "block"
-				sid := "-"
-				if st := currentHookGoalStage(goal); st != nil {
-					sid = st.ID
+				checked, cerr := hookCheckGoal(pjDir)
+				if cerr != nil {
+					res.Decision = "block"
+					res.Message = fmt.Sprintf("goal %s 的确定性验收检查失败：%v；请修复后重试或人工查看 truss goal status。", goal.ID, cerr)
+				} else if checked.Status == "done" {
+					res.Decision = "allow"
+					res.Message = fmt.Sprintf("goal %s 全部阶段通过（%d/%d 轮）。", checked.ID, checked.TotalRounds, checked.Budget.MaxRounds)
+				} else if checked.Status == "blocked" || checked.Status == "failed" || checked.Status == "aborted" {
+					res.Decision = "allow"
+					res.Message = fmt.Sprintf("goal %s 已停止（%s），请人工查看 truss goal status。", checked.ID, checked.Status)
+				} else {
+					res.Decision = "block"
+					st := currentHookGoalStage(checked)
+					sid, last, instr := "-", "", ""
+					if st != nil {
+						sid, instr = st.ID, st.Instructions
+					}
+					if st != nil && st.LastError != "" {
+						last = st.LastError
+					}
+					msg := fmt.Sprintf("goal %s 的阶段 %s 尚未通过验收（轮次 %d/%d）。", checked.ID, sid, checked.TotalRounds, checked.Budget.MaxRounds)
+					if last != "" {
+						msg += "失败摘要：" + last + "。"
+					}
+					if instr != "" {
+						msg += "下一步：" + instr
+					} else {
+						msg += "请按阶段要求修复后再次停止触发验收。"
+					}
+					res.Message = msg
 				}
-				res.Message = fmt.Sprintf("goal %s 的阶段 %s 尚未验收通过；运行 truss run / truss goal check，通过后由 goal 推进下一阶段。", goal.ID, sid)
 			}
 		} else if r := activeRoundIn(pjDir); r != nil {
 			res.Decision = "block"

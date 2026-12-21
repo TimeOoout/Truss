@@ -213,3 +213,15 @@ goal 表单
 - 新增 TestGoalCheckRunsAcceptanceAndCompletes：start→check 执行 builtin project-check→stage succeeded+evidence→goal done。
 - 验证：go test ./... 461 pass（379 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,298,688 B（v2.5.7-alpha）。
 - 仍未：inline workflow check、模板 dev/cr/test、stop_hook_active/真实 digest、Hook 自动调用 goal check、嵌套 depth<=1、更多端到端回归。
+
+## 实施进度补充（0084 slice 3：Stop gate 自动调用 goal check）
+
+- hookEvent 增加 `stop_hook_active`；为 true 时 Stop 直接 allow 并提示人工查看，避免无限循环。
+- running goal 预算内 Stop 会调用 Host `/v1/project/goal/check`（hostHTTP + project token），按返回 goal 状态决定：
+  - done → allow + 全部阶段通过摘要；
+  - blocked/failed/aborted → allow + 人工查看；
+  - running → block + 当前 stage/轮次/LastError/下一步 instructions；
+  - check 失败 → block + 错误。
+- 新增 TestHookStopCallsGoalCheckAndAllowsDone（fake host /v1/project/goal/check 返回 done → allow）；更新基础 gate 测试断言。
+- 验证：go test ./... 462 pass（380 顶层 + 82 子测试，3 环境 skip）；go vet 通过；构建 13,302,784 B（v2.5.7-alpha）。
+- 仍待：真实 digest 无进展（当前 noProgress 仅失败累计）、模板 dev/cr/test、嵌套 depth 校验、inline check、端到端真实案例。

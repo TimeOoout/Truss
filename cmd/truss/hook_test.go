@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -154,7 +156,7 @@ func TestHookGoalContextAndStopGate(t *testing.T) {
 	if !strings.Contains(start.Context, "[goal] g1") || !strings.Contains(start.Context, "fix tests") {
 		t.Fatalf("goal context missing: %s", start.Context)
 	}
-	if got := hookDecision(hookEvent{Event: "Stop", Dir: root}); got.Decision != "block" || !strings.Contains(got.Message, "尚未验收通过") {
+	if got := hookDecision(hookEvent{Event: "Stop", Dir: root}); got.Decision != "block" || !strings.Contains(got.Message, "验收检查失败") {
 		t.Fatalf("goal stop gate should block: %+v", got)
 	}
 	exhausted := strings.Replace(goal, `"totalRounds":1`, `"totalRounds":15`, 1)
@@ -163,5 +165,44 @@ func TestHookGoalContextAndStopGate(t *testing.T) {
 	}
 	if got := hookDecision(hookEvent{Event: "Stop", Dir: root}); got.Decision != "allow" || !strings.Contains(got.Message, "预算耗尽") {
 		t.Fatalf("exhausted goal should allow: %+v", got)
+	}
+}
+
+func TestHookStopCallsGoalCheckAndAllowsDone(t *testing.T) {
+	root := writeHookProject(t)
+	pjDir := filepath.Join(root, "truss.project")
+	data := t.TempDir()
+	old := hookDataDir
+	hookDataDir = data
+	defer func() { hookDataDir = old }()
+	dir := filepath.Join(data, "projects", CLIProjectID(pjDir), "goals")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	goal := `{"id":"g1","goal":"finish X","status":"running","currentStage":0,"totalRounds":1,"noProgress":0,"updatedAt":"2026-12-21T00:00:00Z","deadlineAt":"2099-01-01T00:00:00Z","budget":{"maxRounds":15},"stages":[{"id":"dev","status":"running","roundId":"r1"}]}`
+	if err := os.WriteFile(filepath.Join(dir, "g1.json"), []byte(goal), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/project/goal/check" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"ok":true,"result":{"id":"g1","status":"done","totalRounds":1,"budget":{"maxRounds":15}}}`))
+	}))
+	defer ts.Close()
+	if err := os.WriteFile(filepath.Join(data, "truss.addr"), []byte(strings.TrimPrefix(ts.URL, "http://")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(data, "admin.token"), []byte("admin\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tokDir := filepath.Join(data, "projects", CLIProjectID(pjDir))
+	if err := os.WriteFile(filepath.Join(tokDir, "project.token"), []byte("ptok\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := hookDecision(hookEvent{Event: "Stop", Dir: root})
+	if got.Decision != "allow" || !strings.Contains(got.Message, "全部阶段通过") {
+		t.Fatalf("goal check done should allow: %+v", got)
 	}
 }

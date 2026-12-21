@@ -128,10 +128,14 @@ func NewPolicy(ms []*manifest.Manifest, opts ...PolicyOption) *Policy {
 
 // Allow 检查插件是否声明了某个能力，并且该能力在当前权限白名单内（如配置了白名单）。
 func (p *Policy) Allow(plugin string, c Name) error {
+	return p.allow(plugin, c, "")
+}
+
+func (p *Policy) allow(plugin string, c Name, runID string) error {
 	if !p.declared[plugin][c] {
 		return fmt.Errorf("%w: 插件 %q 未声明 %q", ErrDenied, plugin, c)
 	}
-	if p.allowlist != nil && !p.allowlist[c] && !(p.approvals != nil && p.approvals.Allow(plugin, string(c))) {
+	if p.allowlist != nil && !p.allowlist[c] && !(p.approvals != nil && p.approvals.Allow(plugin, string(c), runID)) {
 		return fmt.Errorf("%w: 能力 %q 不在当前项目/工作区 permissions 白名单内", ErrDenied, c)
 	}
 	return nil
@@ -159,6 +163,8 @@ type Host struct {
 
 	// runRoot 是当前 run: 逻辑根的物理根（runs/workflows/<run-id>/）；由工作流运行期设置。
 	runRoot string
+	// runID 是当前唯一活动 workflow run 的 id（与 runRoot 同步；并发多个 run 时为空）。
+	runID string
 
 	// quotaMu 保护按插件累计的句柄数与读写字节（生命周期 = 当前 Host）。
 	quotaMu sync.Mutex
@@ -195,6 +201,19 @@ func (h *Host) SetRunRoot(dir string) {
 	h.rootsMu.Lock()
 	h.runRoot = dir
 	h.rootsMu.Unlock()
+}
+
+// SetRunID 设置当前唯一活动 run 的 id；空字符串表示没有/并发多个 run。
+func (h *Host) SetRunID(id string) {
+	h.rootsMu.Lock()
+	h.runID = id
+	h.rootsMu.Unlock()
+}
+
+func (h *Host) currentRunID() string {
+	h.rootsMu.RLock()
+	defer h.rootsMu.RUnlock()
+	return h.runID
 }
 
 // SetProjectRoot 在运行期切换 project: 逻辑根；传空字符串表示并发运行期间不可用。
@@ -309,7 +328,9 @@ func (h *Host) releaseHandle(plugin string) {
 }
 
 // Allow 暴露策略检查（供 plugin.call 等非文件能力使用）。
-func (h *Host) Allow(plugin string, c Name) error { return h.policy.Allow(plugin, c) }
+func (h *Host) Allow(plugin string, c Name) error {
+	return h.policy.allow(plugin, c, h.currentRunID())
+}
 
 // splitRoot 拆出逻辑根前缀（plugin:/workspace:/project:/run:），缺省为 plugin:。
 func splitRoot(path string) (root, rel string) {
@@ -407,7 +428,7 @@ func (h *Host) prepare(plugin, path string, op Name) (root, full string, err err
 	if err != nil {
 		return "", "", err
 	}
-	if err := h.policy.Allow(plugin, req); err != nil {
+	if err := h.policy.allow(plugin, req, h.currentRunID()); err != nil {
 		return "", "", err
 	}
 	root, err = h.rootFor(plugin, rootName)

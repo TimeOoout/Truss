@@ -28,7 +28,7 @@
 
 - 入口：`sdk.Serve(sdk.Plugin{Tools: []sdk.Tool{{Name, Description, Run}}, Startup})`
 - 能力：`sdk.ReadFile`、`sdk.WriteFile`、`sdk.Stat`、`sdk.List`、`sdk.DataDir`、`sdk.Call`、`sdk.Publish`、`sdk.Subscribe`、`sdk.Config`（`FileInfo{Size,IsDir}`）
-- M32 运行时权限：Go SDK `sdk.RequestPermission(ctx, capability, reason)`（返回 approval JSON，需 *exec* 模式；宿主端点 `/v1/permissions/request`）；Python SDK `request_permission(capability, reason)`。仅对 manifest 已声明且被 allowlist 拦截的能力有效；审批通过前调用仍会 `ErrDenied`。
+- M32 运行时权限：Go SDK `sdk.RequestPermission(ctx, capability, reason)`（返回 approval JSON；exec 走宿主 `/v1/permissions/request`，wasm 走 `permission.request` host_id 能力桥）；Python SDK `request_permission(capability, reason)`。仅对 manifest 已声明且被 allowlist 拦截的能力有效；审批通过前调用仍会 `ErrDenied`。审批记录带当前 workflow `runId`，run 结束时自动撤销对应的 pending/approved grant；request/approve/deny/expire/consume/use/revoke 写入宿主日志事件。
 - wasip1 句柄式只读文件：`sdk.OpenFile(ctx, path, "r") (sdk.FileHandle, error)`、`h.ReadAt(ctx, offset, limit) ([]byte, bool, error)`、`h.Close(ctx) error`。wire 为 `fs.open {path,mode}→{handle}`、带 handle 的 `fs.read {handle,offset,limit}→{data(base64),eof}`、`fs.close {handle}→{ok}`；旧的不带 handle 的 `fs.read {path}` 仍是整文件字符串，`fs.write/stat/list` 不变。
 - 说明：
   - exec 通过 localhost HTTP + `X-Truss-Token`；wasm 通过 wazero + stdin/stdout NDJSON 能力桥，不 preopen 文件系统、不接网络；

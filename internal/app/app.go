@@ -175,7 +175,7 @@ func Run(ctx context.Context, cfg Config) error {
 			approver = projSpec.Approvals.Approver
 		}
 	}
-	st.approvals = capability.NewApprovalManager(approvalEnabled, approver, 10*time.Minute)
+	st.approvals = capability.NewApprovalManager(approvalEnabled, approver, 10*time.Minute, capability.WithApprovalAudit(lg.Info))
 	st.idleTimeout = cfg.IdleTimeout
 	if err := st.load(ctx); err != nil {
 		return err

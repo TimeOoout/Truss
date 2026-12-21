@@ -88,6 +88,15 @@ func ReadFile(ctx context.Context, path string) ([]byte, error) {
 	return []byte(text), nil
 }
 
+// RequestPermission 申请一个当前 allowlist 未允许、但 manifest 已声明的能力。
+// wasm 侧把 permission.request 作为 host_id 能力请求发给宿主，返回 approval JSON。
+func RequestPermission(ctx context.Context, capabilityName, reason string) (json.RawMessage, error) {
+	return wasmHostCapability("permission.request", map[string]string{
+		"capability": capabilityName,
+		"reason":     reason,
+	})
+}
+
 // WriteFile 通过宿主能力网关写逻辑根文件（统一 fs.write）。
 func WriteFile(ctx context.Context, path string, data []byte) error {
 	_ = ctx

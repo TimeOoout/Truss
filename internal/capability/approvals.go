@@ -2,8 +2,9 @@
 //
 // 策略：manifest 声明仍是上限；runtime grant 只能绕过 project/workspace allowlist。
 // 默认关闭（enabled=false）；approver 只能配置为 agent / human；授权默认一次性或运行期 TTL。
+// run 作用域带 runId；run 结束时由 stack 调用 RevokeRun 撤销；request/approve/deny/expire/consume/use/revoke 经 audit 回调留痕。
 //
-// truss: v2.5.2-alpha
+// truss: v2.5.4-alpha
 package capability
 
 import (
@@ -30,6 +31,7 @@ type Approval struct {
 	RequestedAt    time.Time  `json:"requestedAt"`
 	ExpiresAt      time.Time  `json:"expiresAt"`
 	DecisionReason string     `json:"decisionReason,omitempty"`
+	UsedAt         *time.Time `json:"usedAt,omitempty"`
 }
 
 // ApprovalManager 保存运行时 pending approvals 与临时 grants。所有方法线程安全。
@@ -41,10 +43,19 @@ type ApprovalManager struct {
 	now      func() time.Time
 	items    map[string]*Approval
 	seq      uint64
+	audit    func(event string, fields map[string]any)
+}
+
+// ApprovalOption 配置审批管理器。
+type ApprovalOption func(*ApprovalManager)
+
+// WithApprovalAudit 接入宿主审计回调（request/approve/deny/expire/consume/use/revoke）。
+func WithApprovalAudit(fn func(event string, fields map[string]any)) ApprovalOption {
+	return func(m *ApprovalManager) { m.audit = fn }
 }
 
 // NewApprovalManager 构造审批管理器；enabled=false 时任何申请都会被拒绝。
-func NewApprovalManager(enabled bool, approver string, ttl time.Duration) *ApprovalManager {
+func NewApprovalManager(enabled bool, approver string, ttl time.Duration, opts ...ApprovalOption) *ApprovalManager {
 	approver = strings.ToLower(strings.TrimSpace(approver))
 	if approver != "agent" && approver != "human" {
 		approver = "human"
@@ -52,7 +63,25 @@ func NewApprovalManager(enabled bool, approver string, ttl time.Duration) *Appro
 	if ttl <= 0 {
 		ttl = 10 * time.Minute
 	}
-	return &ApprovalManager{enabled: enabled, approver: approver, ttl: ttl, now: time.Now, items: map[string]*Approval{}}
+	m := &ApprovalManager{enabled: enabled, approver: approver, ttl: ttl, now: time.Now, items: map[string]*Approval{}}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+func (m *ApprovalManager) emit(event string, a *Approval, extra map[string]any) {
+	if m == nil || m.audit == nil || a == nil {
+		return
+	}
+	fields := map[string]any{"approval": a.ID, "plugin": a.Plugin, "capability": a.Capability}
+	if a.RunID != "" {
+		fields["runId"] = a.RunID
+	}
+	for k, v := range extra {
+		fields[k] = v
+	}
+	m.audit(event, fields)
 }
 
 // Enabled 表示项目策略是否允许运行时申请。
@@ -69,7 +98,9 @@ func (m *ApprovalManager) Approver() string {
 func (m *ApprovalManager) expireLocked(now time.Time) {
 	for _, a := range m.items {
 		if (a.Status == "pending" || a.Status == "approved") && !a.ExpiresAt.IsZero() && !now.Before(a.ExpiresAt) {
+			prev := a.Status
 			a.Status = "expired"
+			m.emit("permission.expire", a, map[string]any{"previousStatus": prev})
 		}
 	}
 }
@@ -80,16 +111,22 @@ func (m *ApprovalManager) copyLocked(a *Approval) Approval {
 		t := *a.DecidedAt
 		c.DecidedAt = &t
 	}
+	if a.UsedAt != nil {
+		t := *a.UsedAt
+		c.UsedAt = &t
+	}
 	return c
 }
 
 // Request 登记一条 pending 申请（调用方已校验 manifest 声明与 allowlist）。
-func (m *ApprovalManager) Request(plugin, capabilityName, reason string) (Approval, error) {
+// runID 为空表示非 workflow（仅 TTL）；同一插件/能力/run 的 pending 复用。
+func (m *ApprovalManager) Request(plugin, capabilityName, reason, runID string) (Approval, error) {
 	if m == nil || !m.enabled {
 		return Approval{}, fmt.Errorf("运行时权限申请未启用（project.json approvals.enabled=false）")
 	}
 	plugin = strings.TrimSpace(plugin)
 	capabilityName = strings.TrimSpace(capabilityName)
+	runID = strings.TrimSpace(runID)
 	if plugin == "" || capabilityName == "" {
 		return Approval{}, fmt.Errorf("plugin 与 capability 必填")
 	}
@@ -101,8 +138,8 @@ func (m *ApprovalManager) Request(plugin, capabilityName, reason string) (Approv
 	for _, a := range m.items {
 		if a.Status == "pending" && a.Plugin == plugin {
 			pending++
-			if a.Capability == capabilityName {
-				return m.copyLocked(a), nil // 同一插件/能力复用 pending
+			if a.Capability == capabilityName && a.RunID == runID {
+				return m.copyLocked(a), nil // 同一插件/能力/run 复用 pending
 			}
 		}
 	}
@@ -112,10 +149,11 @@ func (m *ApprovalManager) Request(plugin, capabilityName, reason string) (Approv
 	m.seq++
 	a := &Approval{
 		ID: fmt.Sprintf("apr-%d-%d", now.Unix(), m.seq), Plugin: plugin, Capability: capabilityName,
-		Reason: strings.TrimSpace(reason), Status: "pending", Approver: m.approver,
+		Reason: strings.TrimSpace(reason), RunID: runID, Status: "pending", Approver: m.approver,
 		RequestedBy: plugin, RequestedAt: now, ExpiresAt: now.Add(m.ttl),
 	}
 	m.items[a.ID] = a
+	m.emit("permission.request", a, nil)
 	return m.copyLocked(a), nil
 }
 
@@ -158,26 +196,32 @@ func (m *ApprovalManager) Decide(id, decision, scope, by, reason string) (Approv
 		a.Status = "approved"
 		a.Scope = scope
 		a.ExpiresAt = now.Add(m.ttl)
+		a.DecidedBy = by
+		a.DecisionReason = strings.TrimSpace(reason)
+		a.DecidedAt = &now
+		m.emit("permission.approve", a, map[string]any{"scope": scope, "by": by})
 	case "deny":
 		a.Status = "denied"
 		a.Scope = ""
+		a.DecidedBy = by
+		a.DecisionReason = strings.TrimSpace(reason)
+		a.DecidedAt = &now
+		m.emit("permission.deny", a, map[string]any{"by": by})
 	default:
 		return Approval{}, fmt.Errorf("decision 只能是 approve / deny")
 	}
-	a.DecidedBy = by
-	a.DecisionReason = strings.TrimSpace(reason)
-	a.DecidedAt = &now
 	return m.copyLocked(a), nil
 }
 
 // Allow 在 Host 策略检查中消费/检查临时 grant；一次性 grant 消费后变为 consumed。
-func (m *ApprovalManager) Allow(plugin, capabilityName string) bool {
+func (m *ApprovalManager) Allow(plugin, capabilityName, runID string) bool {
 	if m == nil {
 		return false
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.expireLocked(m.now())
+	now := m.now()
+	m.expireLocked(now)
 	var ids []string
 	for id := range m.items {
 		ids = append(ids, id)
@@ -185,11 +229,16 @@ func (m *ApprovalManager) Allow(plugin, capabilityName string) bool {
 	sort.Strings(ids)
 	for _, id := range ids {
 		a := m.items[id]
-		if a.Status != "approved" || a.Plugin != plugin || a.Capability != capabilityName {
+		if a.Status != "approved" || a.Plugin != plugin || a.Capability != capabilityName || a.RunID != runID {
 			continue
 		}
 		if a.Scope == "once" {
 			a.Status = "consumed"
+			a.UsedAt = &now
+			m.emit("permission.consume", a, map[string]any{"scope": "once"})
+		} else if a.Scope == "run" && a.UsedAt == nil {
+			a.UsedAt = &now
+			m.emit("permission.use", a, map[string]any{"scope": "run"})
 		}
 		return true
 	}
@@ -235,22 +284,25 @@ func (m *ApprovalManager) Get(id string) (Approval, error) {
 	return m.copyLocked(a), nil
 }
 
-// RevokeRun 在 run 结束时把该 run 相关的 pending/approved 记录置为 expired（如果带 runId）。
+// RevokeRun 在 run 结束时把该 run 相关的 pending/approved 记录置为 expired。
 func (m *ApprovalManager) RevokeRun(runID string) {
 	if m == nil || strings.TrimSpace(runID) == "" {
 		return
 	}
+	runID = strings.TrimSpace(runID)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, a := range m.items {
 		if a.RunID == runID && (a.Status == "pending" || a.Status == "approved") {
+			prev := a.Status
 			a.Status = "expired"
+			m.emit("permission.revoke", a, map[string]any{"previousStatus": prev})
 		}
 	}
 }
 
 // RequestApproval 由 Host 调用：校验 manifest 声明与静态 allowlist 后登记 pending。
-// 已被静态允许的能力无需申请；未声明能力仍直接拒绝。
+// 已被静态允许的能力无需申请；未声明能力仍直接拒绝。runId 来自 Host 当前的 run 作用域。
 func (h *Host) RequestApproval(plugin, capabilityName, reason string) (Approval, error) {
 	c := Name(strings.TrimSpace(capabilityName))
 	if !h.policy.Declared(plugin, c) {
@@ -262,5 +314,5 @@ func (h *Host) RequestApproval(plugin, capabilityName, reason string) (Approval,
 	if h.policy.approvals == nil || !h.policy.approvals.Enabled() {
 		return Approval{}, fmt.Errorf("运行时权限申请未启用（项目 approvals.enabled=false）")
 	}
-	return h.policy.approvals.Request(plugin, string(c), reason)
+	return h.policy.approvals.Request(plugin, string(c), reason, h.currentRunID())
 }

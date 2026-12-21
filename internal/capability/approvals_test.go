@@ -2,6 +2,7 @@ package capability
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -9,7 +10,10 @@ import (
 )
 
 func TestApprovalManagerOnceRunAndPolicyCeiling(t *testing.T) {
-	m := NewApprovalManager(true, "agent", time.Minute)
+	var events []string
+	m := NewApprovalManager(true, "agent", time.Minute, WithApprovalAudit(func(event string, fields map[string]any) {
+		events = append(events, event)
+	}))
 	p := NewPolicy([]*manifest.Manifest{testManifest("a", "fs.read")}, WithAllowlist([]string{}), WithApprovals(m))
 	h := NewHost(p, func(string) (string, error) { return "", nil })
 	if !errors.Is(p.Allow("a", Read), ErrDenied) {
@@ -18,9 +22,13 @@ func TestApprovalManagerOnceRunAndPolicyCeiling(t *testing.T) {
 	if _, err := h.RequestApproval("a", "fs.write", "need"); !errors.Is(err, ErrDenied) {
 		t.Fatalf("未声明能力不能申请: %v", err)
 	}
+	h.SetRunID("run-1")
 	ap, err := h.RequestApproval("a", "fs.read", "need read")
 	if err != nil || ap.Status != "pending" {
 		t.Fatalf("request: %+v %v", ap, err)
+	}
+	if ap.RunID != "run-1" {
+		t.Fatalf("approval 应带当前 runId: %+v", ap)
 	}
 	if err := p.Allow("a", Read); !errors.Is(err, ErrDenied) {
 		t.Fatal("pending 不应自动允许")
@@ -31,22 +39,33 @@ func TestApprovalManagerOnceRunAndPolicyCeiling(t *testing.T) {
 	if _, err := m.Decide(ap.ID, "approve", "once", "agent", "ok"); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
-	if err := p.Allow("a", Read); err != nil {
+	if err := h.Allow("a", Read); err != nil {
 		t.Fatalf("批准后应允许 once: %v", err)
 	}
-	if err := p.Allow("a", Read); !errors.Is(err, ErrDenied) {
+	if err := h.Allow("a", Read); !errors.Is(err, ErrDenied) {
 		t.Fatal("once 授权只能消费一次")
 	}
+	h.SetRunID("run-2")
 	ap2, _ := h.RequestApproval("a", "fs.read", "run read")
 	if _, err := m.Decide(ap2.ID, "approve", "run", "agent", ""); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 2; i++ {
-		if err := p.Allow("a", Read); err != nil {
+		if err := h.Allow("a", Read); err != nil {
 			t.Fatalf("run 授权应持续允许: %v", err)
 		}
 	}
 	if got := m.List("approved"); len(got) != 1 || got[0].Scope != "run" {
 		t.Fatalf("list approved 不对: %+v", got)
+	}
+	m.RevokeRun("run-2")
+	if got, _ := m.Get(ap2.ID); got.Status != "expired" {
+		t.Fatalf("run 结束应撤销 approval: %+v", got)
+	}
+	joined := strings.Join(events, ",")
+	for _, want := range []string{"permission.request", "permission.approve", "permission.consume", "permission.use", "permission.revoke"} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("audit 缺少 %s: %s", want, joined)
+		}
 	}
 }

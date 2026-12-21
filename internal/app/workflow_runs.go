@@ -144,14 +144,17 @@ func (s *stack) applyRunRootsLocked(h *capability.Host) {
 	case 0:
 		h.SetProjectRoot(s.projectRoot)
 		h.SetRunRoot("")
+		h.SetRunID("")
 	case 1:
-		for _, r := range s.activeRuns {
+		for id, r := range s.activeRuns {
 			h.SetProjectRoot(r.projectRoot)
 			h.SetRunRoot(r.runDir)
+			h.SetRunID(id)
 		}
 	default:
 		// 并发多个 run：run:/project: 无法无歧义归属，明确关闭，等降到 1 个再恢复。
 		h.SetProjectRoot("")
 		h.SetRunRoot("")
+		h.SetRunID("")
 	}
 }

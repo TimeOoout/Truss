@@ -64,9 +64,6 @@ func handlePermissionRequest(deps CapabilityDeps) http.HandlerFunc {
 			writeJSON(w, code, map[string]any{"error": err.Error()})
 			return
 		}
-		if deps.Log != nil {
-			deps.Log("permission.request", map[string]any{"plugin": plugin, "capability": req.Capability, "approval": ap.ID})
-		}
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "approval": ap, "data": ap})
 	}
 }
@@ -134,9 +131,6 @@ func handleApprovalDecision(m *capability.ApprovalManager, token string, insecur
 		if err != nil {
 			writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error()})
 			return
-		}
-		if logf != nil {
-			logf("permission.decision", map[string]any{"approval": ap.ID, "status": ap.Status, "scope": ap.Scope, "by": ap.DecidedBy})
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "approval": ap})
 	}

@@ -132,7 +132,10 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 		}
 	}
 	s.registerRun(runID, filepath.Dir(pjDir), runDir)
-	defer s.unregisterRun(runID)
+	defer func() {
+		s.unregisterRun(runID)
+		s.approvals.RevokeRun(runID)
+	}()
 	rec := RunRecord{RunID: runID, ProjectRoot: filepath.Dir(pjDir), Status: "running", StartedAt: time.Now().UTC()}
 	interactor := &hostInteractor{st: s, rec: &rec, runDir: runDir}
 	_ = s.saveRun(rec)

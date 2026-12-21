@@ -239,6 +239,16 @@ func (s *stack) load(ctx context.Context) error {
 				Audit: s.logf,
 				Capability: func(ctx context.Context, capName string, args map[string]string) (any, error) {
 					switch capName {
+					case "permission.request":
+						h := s.hostNow()
+						if h == nil {
+							return nil, fmt.Errorf("能力网关未就绪")
+						}
+						ap, err := h.RequestApproval(name, args["capability"], args["reason"])
+						if err != nil {
+							return nil, err
+						}
+						return ap, nil
 					case "plugin.call":
 						input := json.RawMessage(strings.TrimSpace(args["input"]))
 						if len(input) == 0 {

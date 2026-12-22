@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/TimeOoout/truss/internal/records"
+	twcround "github.com/TimeOoout/truss/twc/round"
 	"github.com/TimeOoout/truss/twc/workflow"
 )
 
@@ -157,9 +158,42 @@ func runRecordsValidate(ctx context.Context, env workflow.Env) (json.RawMessage,
 	if err := recordsValidate(env.ProjectRoot); err != nil {
 		return nil, fmt.Errorf("records-validate 失败: %w", err)
 	}
+	journals, err := validateRoundJournals(env.ProjectRoot)
+	if err != nil {
+		return nil, fmt.Errorf("records-validate journal 失败: %w", err)
+	}
 	d, _ := records.LoadDevnotes(env.ProjectRoot)
 	r, _ := records.LoadRounds(env.ProjectRoot)
-	return json.Marshal(map[string]any{"ok": true, "devnotes": len(d), "rounds": len(r)})
+	return json.Marshal(map[string]any{"ok": true, "devnotes": len(d), "rounds": len(r), "journals": journals})
+}
+
+func validateRoundJournals(root string) (int, error) {
+	ids, err := twcround.ListJournalIDs(root)
+	if err != nil {
+		return 0, err
+	}
+	for _, id := range ids {
+		j, err := twcround.ReadJournal(root, id)
+		if err != nil {
+			return 0, fmt.Errorf("%s: %w", id, err)
+		}
+		if j.RoundID != id {
+			return 0, fmt.Errorf("%s: journal roundId=%q 与文件名不一致", id, j.RoundID)
+		}
+		seenRuns := map[string]bool{}
+		for _, rid := range j.RunIDs {
+			if rid == "" || seenRuns[rid] {
+				return 0, fmt.Errorf("%s: runIds 为空或重复", id)
+			}
+			seenRuns[rid] = true
+		}
+		for _, a := range j.Actions {
+			if a.Kind == "run" && a.RunID != "" && !seenRuns[a.RunID] {
+				return 0, fmt.Errorf("%s: action 引用未登记 runId %q", id, a.RunID)
+			}
+		}
+	}
+	return len(ids), nil
 }
 
 func recordsBlock(text, start, end string, block string) (string, error) {

@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 )
 
 type JournalDecision struct {
@@ -115,6 +117,26 @@ func ValidateJournal(j Journal) error {
 		}
 	}
 	return nil
+}
+
+// ListJournalIDs returns sorted round IDs that have a journal file in the active state directory.
+func ListJournalIDs(projectDir string) ([]string, error) {
+	dir := filepath.Join(filepath.Dir(statePath(projectDir)), "rounds")
+	ents, err := os.ReadDir(dir)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(ents))
+	for _, e := range ents {
+		if !e.IsDir() && filepath.Ext(e.Name()) == ".json" {
+			ids = append(ids, strings.TrimSuffix(e.Name(), ".json"))
+		}
+	}
+	sort.Strings(ids)
+	return ids, nil
 }
 
 // AppendRunEvent records a workflow run start/finish action in the active round journal.

@@ -83,3 +83,27 @@ func ReadJournal(projectDir, roundID string) (Journal, error) {
 	}
 	return j, nil
 }
+
+// AppendRunEvent records a workflow run start/finish action in the active round journal.
+func AppendRunEvent(projectDir, runID, status string) error {
+	st, err := load(projectDir)
+	if err != nil || st.Round == nil {
+		return err
+	}
+	j, err := ReadJournal(projectDir, st.Round.ID)
+	if err != nil {
+		return err
+	}
+	found := false
+	for _, id := range j.RunIDs {
+		if id == runID {
+			found = true
+			break
+		}
+	}
+	if !found {
+		j.RunIDs = append(j.RunIDs, runID)
+	}
+	j.Actions = append(j.Actions, JournalAction{Kind: "run", RunID: runID, Status: status})
+	return writeJournal(projectDir, j)
+}

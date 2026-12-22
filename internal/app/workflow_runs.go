@@ -19,6 +19,7 @@ import (
 
 	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/round"
 	"github.com/TimeOoout/truss/twc/workflow"
 )
 
@@ -260,6 +261,7 @@ func (s *stack) registerRun(id, projectRoot, runDir string) {
 	s.activeRuns[id] = runScope{projectRoot: projectRoot, runDir: runDir}
 	s.syncRunRootsLocked()
 	s.runStateMu.Unlock()
+	_ = round.AppendRunEvent(projectRoot, id, "started")
 	root := s.rootStack()
 	root.activeIDsMu.Lock()
 	if root.activeRunIDs == nil {
@@ -298,6 +300,7 @@ func (s *stack) unregisterRun(id string) {
 	delete(s.activeRuns, id)
 	s.syncRunRootsLocked()
 	s.runStateMu.Unlock()
+	_ = round.AppendRunEvent(scope.projectRoot, id, "finished")
 	root := s.rootStack()
 	root.activeIDsMu.Lock()
 	delete(root.activeRunIDs, id)

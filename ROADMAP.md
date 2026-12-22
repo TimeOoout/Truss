@@ -531,6 +531,8 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-DECISIONS -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
+| [0089](0089-standalone-plugin-direct-call.md) | 2026-12-22 | Standalone 插件直调契约 | draft |  | — | M22 |
+| [0088](0088-workflow-io-and-round-journal.md) | 2026-12-22 | Workflow IO 字段清理与 Round 决策动作日志 | draft |  | — | M21 |
 | [0087](0087-records-contract-and-workflow-order.md) | 2026-12-22 | 记录契约与标准 Workflow 顺序 | accepted | 20261222T040108-9255f865 | — | M21 |
 | [0086](0086-dsh-hook-bridge.md) | 2026-12-22 | DSH Hook Bridge 接入与安装命令修正 | accepted |  | — | — |
 | [0085](0085-builtin-workflows-and-hook-install.md) | 2026-12-22 | 内置 devnote/cr 门禁与 Hook 安装 | accepted |  | — | — |

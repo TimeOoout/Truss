@@ -174,7 +174,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 			return nil, err
 		}
 	}
-	s.registerRun(runID, filepath.Dir(pjDir), runDir)
+	regErr := s.registerRun(runID, filepath.Dir(pjDir), runDir)
 	defer func() {
 		s.unregisterRun(runID)
 		if mgr := s.approvalManager(); mgr != nil {
@@ -182,6 +182,9 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 		}
 	}()
 	rec := RunRecord{RunID: runID, RoundID: s.activeRoundID(filepath.Dir(pjDir)), ProjectRoot: filepath.Dir(pjDir), Status: "running", StartedAt: time.Now().UTC(), Inputs: httpapi.RunInputsFromContext(ctx)}
+	if regErr != nil {
+		rec.Error = fmt.Sprintf("RoundJournal 登记 run 失败: %v", regErr)
+	}
 	interactor := &hostInteractor{st: s, rec: &rec, runDir: runDir}
 	_ = s.saveRun(rec)
 	s.maintainRunsCache(spec, filepath.Dir(pjDir))

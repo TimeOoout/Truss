@@ -576,7 +576,32 @@ func (s *Store) finishJournal(done Round, handoff Handoff, expired bool, opts Fi
 	return s.writeJournal(j)
 }
 
-// AppendRunEvent binds a run to the active round journal. On terminal status it appends one run action.
+func runActionOutcome(status string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "succeeded", "success", "finished", "ok":
+		return "ok", true
+	case "failed", "fail", "error":
+		return "failed", true
+	default:
+		return "", false
+	}
+}
+
+func addOrUpdateRunAction(j *Journal, runID, result string) bool {
+	for i := range j.Actions {
+		if j.Actions[i].Kind == "run" && j.Actions[i].Ref == runID {
+			if j.Actions[i].Result == result {
+				return false
+			}
+			j.Actions[i].Result = result
+			return true
+		}
+	}
+	j.Actions = append(j.Actions, JournalAction{ID: nextActionID(j), Kind: "run", Ref: runID, Result: result, At: nowRFC3339()})
+	return true
+}
+
+// AppendRunEvent binds a run to the active round journal. On terminal status it upserts one run action.
 func (s *Store) AppendRunEvent(runID, status string) error {
 	unlock, lerr := s.lock()
 	if lerr != nil {
@@ -601,27 +626,68 @@ func (s *Store) AppendRunEvent(runID, status string) error {
 	if !found {
 		j.RunIDs = append(j.RunIDs, runID)
 	}
-	if status != "started" {
-		result := "ok"
-		if status == "failed" || strings.Contains(strings.ToLower(status), "fail") {
-			result = "failed"
+	changed := !found
+	if result, terminal := runActionOutcome(status); terminal {
+		if addOrUpdateRunAction(&j, runID, result) {
+			changed = true
 		}
-		exists := false
-		for _, a := range j.Actions {
-			if a.Kind == "run" && a.Ref == runID {
-				exists = true
-				break
-			}
-		}
-		if !exists {
-			j.Actions = append(j.Actions, JournalAction{ID: nextActionID(&j), Kind: "run", Ref: runID, Result: result, At: nowRFC3339()})
-		}
+	}
+	if !changed {
+		return nil
 	}
 	return s.writeJournal(j)
 }
 
 // RecordRun is the idempotent run lifecycle entry point.
 func (s *Store) RecordRun(runID, status string) error { return s.AppendRunEvent(runID, status) }
+
+// ReconcileRuns adds missing active-round runIds and terminal run actions from
+// the project's persisted run records. Existing matching actions are a no-op.
+func (s *Store) ReconcileRuns(statuses map[string]string) error {
+	unlock, lerr := s.lock()
+	if lerr != nil {
+		return lerr
+	}
+	defer unlock()
+	st, err := s.State()
+	if err != nil || st.Round == nil || st.Round.Status != "started" || !time.Now().UTC().Before(st.Round.LeaseExpiresAt) {
+		return err
+	}
+	j, err := s.Journal(st.Round.ID)
+	if err != nil {
+		return err
+	}
+	ids := make([]string, 0, len(statuses))
+	for id := range statuses {
+		if id != "" {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	changed := false
+	for _, id := range ids {
+		found := false
+		for _, rid := range j.RunIDs {
+			if rid == id {
+				found = true
+				break
+			}
+		}
+		if !found {
+			j.RunIDs = append(j.RunIDs, id)
+			changed = true
+		}
+		if result, terminal := runActionOutcome(statuses[id]); terminal {
+			if addOrUpdateRunAction(&j, id, result) {
+				changed = true
+			}
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return s.writeJournal(j)
+}
 
 // AppendChecks records check-class workflow node results for the active round.
 func (s *Store) AppendChecks(runID string, checks []RunCheckInput) error {

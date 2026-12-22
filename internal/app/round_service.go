@@ -75,6 +75,9 @@ func (s *stack) roundFinishLocked(pc *projectContext, roundID, outcome, summary 
 	if err != nil {
 		return round.FinishResult{}, err
 	}
+	if err := s.reconcileRoundRuns(store); err != nil {
+		return round.FinishResult{}, fmt.Errorf("round finish reconcile 失败: %w", err)
+	}
 	res, err := store.FinishWithHandoff(roundID, outcome, summary, fencing, h)
 	if err == nil {
 		s.publishActivityForRoot(pc.Root)
@@ -153,6 +156,9 @@ func (s *stack) projectRoundAction(ctx context.Context, action string, payload m
 			}
 		}
 		opts := round.FinishOptions{Actor: mapString(payload, "actor"), Goal: mapString(payload, "goal"), Decisions: decisions}
+		if err := s.reconcileRoundRuns(store); err != nil {
+			return nil, fmt.Errorf("round finish reconcile 失败: %w", err)
+		}
 		res, err := store.FinishWithOptions(mapString(payload, "round"), mapString(payload, "outcome"), mapString(payload, "summary"), mapUint64(payload, "fencing"), h, opts)
 		if err == nil {
 			s.publishActivityForRoot(root)

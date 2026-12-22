@@ -253,7 +253,7 @@ func (s *stack) approvalsForProjectRoot(root string) *capability.ApprovalManager
 }
 
 // registerRun 登记一个活动运行；单 run 时 project:/run: 指向它，多 run 并发时 fail closed。
-func (s *stack) registerRun(id, projectRoot, runDir string) {
+func (s *stack) registerRun(id, projectRoot, runDir string) error {
 	s.runStateMu.Lock()
 	if s.activeRuns == nil {
 		s.activeRuns = map[string]runScope{}
@@ -261,7 +261,8 @@ func (s *stack) registerRun(id, projectRoot, runDir string) {
 	s.activeRuns[id] = runScope{projectRoot: projectRoot, runDir: runDir}
 	s.syncRunRootsLocked()
 	s.runStateMu.Unlock()
-	if jerr := s.recordRunEvent(projectRoot, id, "started"); jerr != nil && s.logf != nil {
+	jerr := s.recordRunEvent(projectRoot, id, "started")
+	if jerr != nil && s.logf != nil {
 		s.logf("round.journal.append_failed", map[string]any{"runId": id, "error": jerr.Error()})
 	}
 	root := s.rootStack()
@@ -294,9 +295,10 @@ func (s *stack) registerRun(id, projectRoot, runDir string) {
 			}
 		}
 	}
+	return jerr
 }
 
-func (s *stack) unregisterRun(id string) {
+func (s *stack) unregisterRun(id string) error {
 	s.runStateMu.Lock()
 	scope := s.activeRuns[id]
 	delete(s.activeRuns, id)
@@ -306,8 +308,20 @@ func (s *stack) unregisterRun(id string) {
 	if rec, rerr := s.getRun(id); rerr == nil && rec.Status == "failed" {
 		runStatus = "failed"
 	}
-	if jerr := s.recordRunEvent(scope.projectRoot, id, runStatus); jerr != nil && s.logf != nil {
-		s.logf("round.journal.append_failed", map[string]any{"runId": id, "error": jerr.Error()})
+	jerr := s.recordRunEvent(scope.projectRoot, id, runStatus)
+	if jerr != nil {
+		if rec, rerr := s.getRun(id); rerr == nil {
+			if rec.Error != "" {
+				rec.Error += "; "
+			}
+			rec.Error += fmt.Sprintf("RoundJournal 终态 action 写入失败: %v", jerr)
+			if serr := s.saveRun(rec); serr != nil && s.logf != nil {
+				s.logf("round.journal.error_record_failed", map[string]any{"runId": id, "error": serr.Error()})
+			}
+		}
+		if s.logf != nil {
+			s.logf("round.journal.append_failed", map[string]any{"runId": id, "error": jerr.Error()})
+		}
 	}
 	root := s.rootStack()
 	root.activeIDsMu.Lock()
@@ -327,6 +341,7 @@ func (s *stack) unregisterRun(id string) {
 		s.projectsMu.Unlock()
 		s.publishActivity(s.ownContext, gen)
 	}
+	return jerr
 }
 
 func (s *stack) hasActiveRunForProject(projectRoot string) bool {

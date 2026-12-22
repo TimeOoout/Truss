@@ -105,3 +105,26 @@ func (s *stack) recordRunEvent(projectRoot, runID, status string) error {
 	}
 	return store.RecordRun(runID, status)
 }
+
+// reconcileRoundRuns repairs missing terminal run actions from the project's
+// persisted run.json records before finish, after a best-effort journal write failed.
+func (s *stack) reconcileRoundRuns(store *round.Store) error {
+	st, err := store.State()
+	if err != nil {
+		return err
+	}
+	if st.Round == nil || st.Round.Status != "started" {
+		return nil
+	}
+	statuses := map[string]string{}
+	for _, rec := range s.listRuns() {
+		if rec.RoundID != st.Round.ID || rec.RunID == "" {
+			continue
+		}
+		if canonicalProjectDir(rec.ProjectRoot) != canonicalProjectDir(store.Root()) {
+			continue
+		}
+		statuses[rec.RunID] = rec.Status
+	}
+	return store.ReconcileRuns(statuses)
+}

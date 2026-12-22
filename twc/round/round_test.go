@@ -569,3 +569,74 @@ func TestFinishRollsBackJournalWhenStateWriteFails(t *testing.T) {
 		t.Fatalf("回滚后重试 finish 应成功: %v", err)
 	}
 }
+
+func TestRecordRunIsIdempotentAndUpsertsAction(t *testing.T) {
+	root := mkProject(t)
+	store := newTestStore(t, root)
+	start, err := store.Start("build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RecordRun("run-1", "started"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RecordRun("run-1", "started"); err != nil {
+		t.Fatal(err)
+	}
+	j, err := store.Journal(start.Round.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(j.RunIDs) != 1 || len(j.Actions) != 0 {
+		t.Fatalf("started 应只登记一次 runId: %+v", j)
+	}
+	if err := store.RecordRun("run-1", "succeeded"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RecordRun("run-1", "succeeded"); err != nil {
+		t.Fatal(err)
+	}
+	j, err = store.Journal(start.Round.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(j.Actions) != 1 || j.Actions[0].Kind != "run" || j.Actions[0].Ref != "run-1" || j.Actions[0].Result != "ok" {
+		t.Fatalf("终态 action 应幂等 upsert: %+v", j.Actions)
+	}
+	if err := store.RecordRun("run-1", "failed"); err != nil {
+		t.Fatal(err)
+	}
+	j, err = store.Journal(start.Round.ID)
+	if err != nil || len(j.Actions) != 1 || j.Actions[0].Result != "failed" {
+		t.Fatalf("已有 run action 应更新 result: %+v err=%v", j.Actions, err)
+	}
+}
+
+func TestReconcileRunsAddsMissingTerminalActions(t *testing.T) {
+	root := mkProject(t)
+	store := newTestStore(t, root)
+	start, err := store.Start("build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RecordRun("run-1", "started"); err != nil {
+		t.Fatal(err)
+	}
+	statuses := map[string]string{"run-1": "succeeded", "run-2": "failed"}
+	if err := store.ReconcileRuns(statuses); err != nil {
+		t.Fatal(err)
+	}
+	j, err := store.Journal(start.Round.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(j.RunIDs) != 2 || len(j.Actions) != 2 {
+		t.Fatalf("reconcile 应补 runId 与终态 action: %+v", j)
+	}
+	if err := store.ReconcileRuns(statuses); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := store.Journal(start.Round.ID); err != nil || len(again.RunIDs) != 2 || len(again.Actions) != 2 {
+		t.Fatalf("重复 reconcile 应 no-op: %+v err=%v", again, err)
+	}
+}

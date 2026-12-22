@@ -71,12 +71,15 @@ func (s *stack) runBuiltinOnlyWorkflow(ctx context.Context, pjDir string, spec *
 			return nil, err
 		}
 	}
-	rt.registerRun(runID, pc.Root, runDir)
+	regErr := rt.registerRun(runID, pc.Root, runDir)
 	defer func() {
 		rt.unregisterRun(runID)
 		pc.Approvals.RevokeRun(runID)
 	}()
 	rec := RunRecord{RunID: runID, RoundID: rt.activeRoundID(pc.Root), ProjectRoot: pc.Root, Status: "running", StartedAt: time.Now().UTC(), Inputs: httpapi.RunInputsFromContext(ctx)}
+	if regErr != nil {
+		rec.Error = fmt.Sprintf("RoundJournal 登记 run 失败: %v", regErr)
+	}
 	interactor := &hostInteractor{st: rt, rec: &rec, runDir: runDir}
 	_ = rt.saveRun(rec)
 	rt.maintainRunsCache(spec, pc.Root)

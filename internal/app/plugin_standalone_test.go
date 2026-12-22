@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/registry"
 	"github.com/TimeOoout/truss/internal/runtime"
@@ -85,5 +86,31 @@ func TestStandalonePluginCallCore(t *testing.T) {
 	}
 	if _, err := st.callStandalonePlugin(ctx, "calc", "__truss_event", json.RawMessage(`{}`)); err == nil {
 		t.Fatal("__truss_event 不应可直接调用")
+	}
+}
+
+func TestStandaloneAndWorkflowInputsSamePlugin(t *testing.T) {
+	rt := &standaloneRuntime{}
+	st, _ := standaloneTestStack(t, rt)
+	ctx := context.Background()
+	defer st.stop(ctx)
+	if _, err := st.callStandalonePlugin(ctx, "calc", "Add", json.RawMessage(`{"a":1,"b":2}`)); err != nil {
+		t.Fatal(err)
+	}
+	if rt.tool != "Add" || string(rt.input) != `{"a":1,"b":2}` {
+		t.Fatalf("standalone input 未原样传入: tool=%q input=%s", rt.tool, rt.input)
+	}
+	rt.tool, rt.input = "", nil
+	proj := filepath.Join(t.TempDir(), "proj")
+	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"plugins":{"calc":{"version":"1.2.0"}}}`)
+	writeTestFile(t, filepath.Join(proj, "truss.project", "workflows/default.json"),
+		`{"schemaVersion":"twc/v1","inputs":{"a":{"type":"number"},"b":{"type":"number"}},"nodes":[{"id":"work","plugin":"calc","tool":"Add","inputs":{"a":"${inputs.a}","b":"${inputs.b}"}}]}`)
+	inCtx := httpapi.WithRunInputs(ctx, map[string]json.RawMessage{"a": json.RawMessage(`1`), "b": json.RawMessage(`2`)})
+	if _, err := st.runProject(inCtx, proj); err != nil {
+		t.Fatalf("workflow inputs run: %v", err)
+	}
+	if rt.tool != "Add" || string(rt.input) != `{"a":1,"b":2}` {
+		t.Fatalf("workflow inputs 未映射到同插件实参: tool=%q input=%s", rt.tool, rt.input)
 	}
 }

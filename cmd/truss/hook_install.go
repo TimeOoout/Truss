@@ -15,13 +15,8 @@ import (
 	"strings"
 )
 
-type claudeHookGroup struct {
-	Matcher string `json:"matcher,omitempty"`
-	Hooks   []struct {
-		Type    string `json:"type"`
-		Command string `json:"command"`
-	} `json:"hooks"`
-}
+// claudeHookMatcher includes both Claude Code tool names and DSH's lowercase edit tool names.
+const claudeHookMatcher = "Write|Edit|MultiEdit|NotebookEdit|write|edit|apply_patch"
 
 func hookCommand(exe, dataDir string) string {
 	// 路径没有空白时不加引号：PowerShell 会把 `"exe" hook ...` 解析成意外 token，
@@ -61,8 +56,8 @@ func installClaudeHooks(projectDir, exe, dataDir string) (string, int, error) {
 	specs := []spec{
 		{"SessionStart", ""},
 		{"UserPromptSubmit", ""},
-		{"PreToolUse", "Write|Edit|MultiEdit|NotebookEdit"},
-		{"PostToolUse", "Write|Edit|MultiEdit|NotebookEdit"},
+		{"PreToolUse", claudeHookMatcher},
+		{"PostToolUse", claudeHookMatcher},
 		{"Stop", ""},
 		{"SubagentStop", ""},
 	}
@@ -78,10 +73,6 @@ func installClaudeHooks(projectDir, exe, dataDir string) (string, int, error) {
 				c, _ := h["command"].(string)
 				if strings.Contains(c, "hook --host claude-code") {
 					found = true
-					if c != cmd {
-						h["command"] = cmd
-						added++
-					}
 				}
 			}
 		}

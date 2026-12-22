@@ -37,6 +37,31 @@ func TestInstallClaudeHooksMergesAndIdempotent(t *testing.T) {
 			t.Fatalf("missing event %s in %s", ev, raw)
 		}
 	}
+	for _, ev := range []string{"PreToolUse", "PostToolUse"} {
+		found := false
+		for _, g := range hooks[ev].([]any) {
+			group := g.(map[string]any)
+			matcher, _ := group["matcher"].(string)
+			inner, _ := group["hooks"].([]any)
+			for _, h := range inner {
+				cmd, _ := h.(map[string]any)["command"].(string)
+				if strings.Contains(cmd, "hook --host claude-code") {
+					found = true
+					if matcher != claudeHookMatcher {
+						t.Fatalf("%s matcher=%q, want %q", ev, matcher, claudeHookMatcher)
+					}
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("%s has no Truss hook", ev)
+		}
+	}
+	for _, tool := range []string{"write", "edit", "apply_patch"} {
+		if !strings.Contains(claudeHookMatcher, tool) {
+			t.Fatalf("matcher missing DSH tool %q", tool)
+		}
+	}
 	if _, added, err := installClaudeHooks(dir, "/opt/truss", "/tmp/truss-data"); err != nil || added != 0 {
 		t.Fatalf("second install should be idempotent: added=%d err=%v", added, err)
 	}

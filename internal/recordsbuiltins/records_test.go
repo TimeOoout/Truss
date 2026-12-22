@@ -1,4 +1,8 @@
-package app
+// 本文件（records_test.go）：recordsbuiltins 的标准记录校验/索引重建测试。
+//
+// truss: v2.5.8-alpha
+
+package recordsbuiltins
 
 import (
 	"context"
@@ -10,6 +14,16 @@ import (
 	"github.com/TimeOoout/truss/internal/records"
 	"github.com/TimeOoout/truss/twc/workflow"
 )
+
+func writeTestFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func writeStandardProject(t *testing.T) string {
 	t.Helper()
@@ -57,7 +71,7 @@ test.
 func TestStandardRecordsValidateAndIndexBuild(t *testing.T) {
 	root := writeStandardProject(t)
 	env := workflow.Env{ProjectRoot: root}
-	tasks := builtinTasks()
+	tasks := Builtins()
 	if _, err := tasks["records-validate"](context.Background(), env); err != nil {
 		t.Fatalf("valid standard records rejected: %v", err)
 	}
@@ -84,7 +98,7 @@ func TestStandardRecordsValidateAndIndexBuild(t *testing.T) {
 func TestRecordsValidateRejectsDanglingAndInvalidValues(t *testing.T) {
 	root := writeStandardProject(t)
 	env := workflow.Env{ProjectRoot: root}
-	tasks := builtinTasks()
+	tasks := Builtins()
 	path := filepath.Join(root, ".devnote", "0088-test.md")
 	raw, _ := os.ReadFile(path)
 	bad := strings.Replace(string(raw), `"milestones":["M0"]`, `"milestones":["M404"]`, 1)
@@ -108,10 +122,25 @@ func TestRecordsValidateRejectsDanglingAndInvalidValues(t *testing.T) {
 }
 
 func TestRepositoryStandardRecordsBuiltinNamesPresent(t *testing.T) {
-	tasks := builtinTasks()
-	for _, name := range []string{"records-validate", "index-build", "cr-result"} {
+	tasks := Builtins()
+	for _, name := range []string{"records-validate", "index-build", "cr-result", "cr", "cr-fix"} {
 		if tasks[name] == nil {
 			t.Fatalf("missing builtin %s", name)
+		}
+	}
+}
+
+func TestCRRecordBuiltinsInspectLatestRound(t *testing.T) {
+	root := writeStandardProject(t)
+	env := workflow.Env{ProjectRoot: root}
+	tasks := Builtins()
+	for _, name := range []string{"cr", "cr-fix"} {
+		out, err := tasks[name](context.Background(), env)
+		if err != nil {
+			t.Fatalf("%s failed on standard CR fixture: %v", name, err)
+		}
+		if !strings.Contains(string(out), "2026-12-22-01") {
+			t.Fatalf("%s output missing latest round: %s", name, out)
 		}
 	}
 }

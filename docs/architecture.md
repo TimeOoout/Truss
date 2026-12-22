@@ -71,12 +71,13 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 | `twc/workspace` | TWC 内核：工作区配置（`truss.workspace/workspace.json`）与离线 `workspace check`（引用项目时复用 project 检查） | twc/project |
 | `internal/pluginconfig` | 合并插件有效配置：插件默认 < 工作区 pluginDefaults < 项目 `plugins.<id>.config` | manifest, twc/project, twc/workspace |
 | `internal/records` | Truss 标准记录契约：ROADMAP/devnote/CR round 解析、枚举与外键类型、内嵌标准模板 | 标准库 |
+| `internal/recordsbuiltins` | 标准记录 builtin：ROADMAP/CR 解析、records-validate、index-build、cr-result、CR record 门禁 | records, twc/round, twc/workflow |
 | `twc/workflow` | WorkflowDAG 执行引擎：拓扑顺序、`${node.output}` 绑定、builtin 钩子、运行目录 | twc/project, twc/workspace |
 | `twc/planner` | TWC 规划层契约：TwcPlan 请求/响应类型与 Planner 接口（实现是 SDK 插件） | 标准库 |
 | `twc/round` | M30 检查点协议：项目级 stateVersion + round start/finish + lease/fencing/context/handoff；`round.Store` 固定 canonical 项目根与显式 dataDir，管理 rounds.json 生命周期索引与 rounds/<roundId>.json RoundJournal（原子写/文件锁/事务回滚/冲突拒绝） | twc/project, records |
 | `internal/mcp` | MCP 治理面（stdio JSON-RPC 2.0）：只读治理工具 + round 检查点 + 可选 -allow-write 具名写工具（workflow/run/planner/plugin lifecycle）+ resources | contractdocs, gate, manifest, registry, repair, twc/project, twc/round |
 | `internal/contractdocs` | 内嵌 docs 专题与规则查询（truss docs / explain、MCP resources） | 标准库 |
-| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、工作区、插件配置、项目工作流入口、TWC planner 适配、事件总线 | bus, capability, httpapi, logging, manifest, pluginconfig, records, registry, runtime, scheduler, toolchain, twc/planner, twc/project, twc/round, twc/workflow, twc/workspace |
+| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、工作区、插件配置、项目工作流入口、TWC planner 适配、事件总线 | bus, capability, httpapi, logging, manifest, pluginconfig, recordsbuiltins, registry, runtime, scheduler, toolchain, twc/planner, twc/project, twc/round, twc/workflow, twc/workspace |
 | `sdk`（公开） | 插件作者 API：`Plugin` / `Tool` / `ReadFile` / `WriteFile` / `Call` / `Config` / `Startup` | 标准库 |
 
 **三条硬纪律**（违反即驳回，见 `CONVENTIONS.md`）：

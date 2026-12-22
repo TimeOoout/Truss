@@ -168,3 +168,13 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - 测试从只能整机验证变为可按包失败注入，回归定位更快，长会话排查成本下降；
 - 迁移过程会增加短期改动量和评审量，但切成小切片、行为保持和机器门禁可控制风险；
 - 后续 TYI、RedStoneLauncher 等多插件项目遇到宿主层需求时，直接在对应包扩展，不再继续挤压 `internal/app`。
+
+## 实施记录
+
+### 切片 1：`internal/recordsbuiltins`
+
+- 新建 `internal/recordsbuiltins`：`records.go`（records-validate / index-build / cr-result 与 ROADMAP/记录解析校验）、`cr.go`（latestCRDir / cr / cr-fix 记录门禁）、`builtins.go`（Builtins 注册表与 RunRecordsBuiltin 入口）。
+- `internal/app/records_builtins.go` 收缩为兼容薄入口；`builtinTasks()` 只保留 app 自己拥有（含 Go 工具/consolidate）的注册项，并合并 `recordsbuiltins.Builtins()`。
+- 原 `records_builtins_test.go` 的标准记录校验、索引重建、非法记录测试迁到新包，并增加 cr/cr-fix 最新轮次记录测试；app 侧 journal 集成回归保留。
+- `README` 包结构表与 `docs/architecture.md` 包依赖表已加入新包；app 的依赖表移除 records（不再直接 import）并加入 recordsbuiltins。
+- 不改协议、schema 或 dataDir 布局；app 外不得 import `internal/app`，新包直接依赖仅 `internal/records`、`twc/round`、`twc/workflow`。

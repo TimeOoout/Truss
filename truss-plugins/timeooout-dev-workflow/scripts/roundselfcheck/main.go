@@ -43,7 +43,7 @@ func main() {
 	}
 	fin, err := round.FinishWithHandoff(".", start.Round.ID, outcome, summary, start.Round.FencingToken, round.Handoff{
 		Artifacts: []string{"truss-plugins/timeooout-dev-workflow/scripts/repo_workflow_selfcheck.py"},
-		Next:      "review workflow nodes results in run.json",
+		Next:      []string{"review workflow nodes results in run.json"},
 	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "round selfcheck finish:", err)

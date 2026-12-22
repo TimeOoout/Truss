@@ -276,3 +276,34 @@ func TestFinishReadJournalFailureDoesNotOverwrite(t *testing.T) {
 		t.Fatalf("失败 finish 不应改变 round: %+v err=%v", st, err)
 	}
 }
+
+func TestRoundJournalActorGoalManualDecisionsNextArray(t *testing.T) {
+	root := mkProject(t)
+	start, err := StartWithOptions(root, "", "build", StartOptions{Actor: "agent"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := FinishWithOptions(root, start.Round.ID, "ok", "done", start.Round.FencingToken,
+		Handoff{Next: []string{"next-1", "next-2"}},
+		FinishOptions{Actor: "human", Goal: "goal text", Decisions: []DecisionInput{
+			{Source: "agent", Question: "P3 如何处理？", Choice: "进入 BACKLOG", Rationale: "不阻塞验收"},
+		}}); err != nil {
+		t.Fatal(err)
+	}
+	j, err := ReadJournal(root, start.Round.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j.Actor != "agent" || j.Goal != "goal text" {
+		t.Fatalf("actor/goal 未落 journal: actor=%q goal=%q", j.Actor, j.Goal)
+	}
+	if j.Handoff == nil || len(j.Handoff.Next) != 2 || j.Handoff.Next[0] != "next-1" || j.Handoff.Next[1] != "next-2" {
+		t.Fatalf("handoff.next[] 不对: %+v", j.Handoff)
+	}
+	if len(j.Decisions) != 1 || j.Decisions[0].ID != "D1" || j.Decisions[0].Source != "agent" || j.Decisions[0].Question != "P3 如何处理？" || j.Decisions[0].Choice != "进入 BACKLOG" || j.Decisions[0].Rationale != "不阻塞验收" || j.Decisions[0].At == "" {
+		t.Fatalf("手工 decision 不对: %+v", j.Decisions)
+	}
+	if len(j.Actions) != 2 || j.Actions[0].Kind != "decision" || j.Actions[0].Ref != "D1" || j.Actions[0].Result != "ok" {
+		t.Fatalf("手工 decision action 不对: %+v", j.Actions)
+	}
+}

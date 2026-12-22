@@ -65,13 +65,15 @@ func runTWCRound(args []string) int {
 		fs.SetOutput(os.Stderr)
 		node := fs.String("node", "", "workflow 节点 id")
 		workflow := fs.String("workflow", "", "workflow id（省略时仅在唯一 workflow 时自动选择；多个必须指定）")
+		actor := fs.String("actor", "", "round actor：human / agent / system")
+		goal := fs.String("goal", "", "本轮 goal 文本（可选）")
 		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
 		addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
 		dataDir := fs.String("data", defaultDataDir(), "数据目录")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
 		}
-		return hostRoundCall(*addr, *dataDir, dir, "start", map[string]any{"dir": dir, "workflow": *workflow, "node": *node})
+		return hostRoundCall(*addr, *dataDir, dir, "start", map[string]any{"dir": dir, "workflow": *workflow, "node": *node, "actor": *actor, "goal": *goal})
 	case "renew":
 		fs := flag.NewFlagSet("truss twc round renew", flag.ContinueOnError)
 		fs.SetOutput(os.Stderr)
@@ -91,7 +93,13 @@ func runTWCRound(args []string) int {
 		outcome := fs.String("outcome", "ok", "ok 或 failed")
 		summary := fs.String("summary", "", "本轮交接摘要")
 		fencing := fs.Uint64("fencing", 0, "start 返回的 fencingToken")
-		next := fs.String("next", "", "下一节点/下一步建议")
+		var next []string
+		fs.Func("next", "下一节点/下一步建议（可重复）", func(v string) error { next = append(next, v); return nil })
+		actor := fs.String("actor", "", "finish actor：human / agent / system")
+		goal := fs.String("goal", "", "goal 文本（仅在 start 未设置时补写）")
+		decisionsFile := fs.String("decisions-file", "", "手工 decisions JSON 数组文件")
+		var decisionRaw []string
+		fs.Func("decision-json", "手工 decision JSON 对象（可重复）", func(v string) error { decisionRaw = append(decisionRaw, v); return nil })
 		var artifacts, questions []string
 		fs.Func("artifact", "产物路径（可重复）", func(v string) error { artifacts = append(artifacts, v); return nil })
 		fs.Func("open-question", "未决问题（可重复）", func(v string) error { questions = append(questions, v); return nil })
@@ -101,9 +109,30 @@ func runTWCRound(args []string) int {
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
 		}
+		var decisions []map[string]any
+		if *decisionsFile != "" {
+			raw, err := os.ReadFile(*decisionsFile)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "truss twc round finish decisions-file:", err)
+				return 1
+			}
+			if err := json.Unmarshal(raw, &decisions); err != nil || decisions == nil {
+				fmt.Fprintln(os.Stderr, "decisions-file 必须是 JSON 数组")
+				return 2
+			}
+		}
+		for _, s := range decisionRaw {
+			var d map[string]any
+			if err := json.Unmarshal([]byte(s), &d); err != nil || d == nil {
+				fmt.Fprintln(os.Stderr, "decision-json 必须是 JSON 对象:", s)
+				return 2
+			}
+			decisions = append(decisions, d)
+		}
 		return hostRoundCall(*addr, *dataDir, dir, "finish", map[string]any{
 			"dir": dir, "round": *id, "outcome": *outcome, "summary": *summary, "fencing": *fencing,
-			"artifacts": artifacts, "next": *next, "openQuestions": questions,
+			"artifacts": artifacts, "next": next, "openQuestions": questions,
+			"actor": *actor, "goal": *goal, "decisions": decisions,
 		})
 	default:
 		fmt.Fprintln(os.Stderr, "未知 twc round 子命令:", args[0])

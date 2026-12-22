@@ -21,6 +21,8 @@ func (s *server) hostRoundTool(ctx context.Context, name string, raw json.RawMes
 		var a struct {
 			Node     string `json:"node"`
 			Workflow string `json:"workflow"`
+			Actor    string `json:"actor"`
+			Goal     string `json:"goal"`
 			Dir      string `json:"dir"`
 		}
 		if err := decodeStrict(raw, &a); err != nil {
@@ -29,17 +31,20 @@ func (s *server) hostRoundTool(ctx context.Context, name string, raw json.RawMes
 		if strings.TrimSpace(a.Dir) != "" {
 			dir = a.Dir
 		}
-		action, body = "start", map[string]any{"dir": dir, "workflow": a.Workflow, "node": a.Node}
+		action, body = "start", map[string]any{"dir": dir, "workflow": a.Workflow, "node": a.Node, "actor": a.Actor, "goal": a.Goal}
 	case "round_finish":
 		var a struct {
-			Round         string   `json:"round"`
-			Outcome       string   `json:"outcome"`
-			Summary       string   `json:"summary"`
-			Fencing       uint64   `json:"fencing"`
-			Artifacts     []string `json:"artifacts"`
-			Next          string   `json:"next"`
-			OpenQuestions []string `json:"openQuestions"`
-			Dir           string   `json:"dir"`
+			Round         string           `json:"round"`
+			Outcome       string           `json:"outcome"`
+			Summary       string           `json:"summary"`
+			Fencing       uint64           `json:"fencing"`
+			Artifacts     []string         `json:"artifacts"`
+			Next          []string         `json:"next"`
+			OpenQuestions []string         `json:"openQuestions"`
+			Actor         string           `json:"actor"`
+			Goal          string           `json:"goal"`
+			Decisions     []map[string]any `json:"decisions"`
+			Dir           string           `json:"dir"`
 		}
 		if err := decodeStrict(raw, &a); err != nil {
 			return nil, fmt.Errorf("参数不合法: %w", err)
@@ -47,7 +52,7 @@ func (s *server) hostRoundTool(ctx context.Context, name string, raw json.RawMes
 		if strings.TrimSpace(a.Dir) != "" {
 			dir = a.Dir
 		}
-		action, body = "finish", map[string]any{"dir": dir, "round": a.Round, "outcome": a.Outcome, "summary": a.Summary, "fencing": a.Fencing, "artifacts": a.Artifacts, "next": a.Next, "openQuestions": a.OpenQuestions}
+		action, body = "finish", map[string]any{"dir": dir, "round": a.Round, "outcome": a.Outcome, "summary": a.Summary, "fencing": a.Fencing, "artifacts": a.Artifacts, "next": a.Next, "openQuestions": a.OpenQuestions, "actor": a.Actor, "goal": a.Goal, "decisions": a.Decisions}
 	case "round_state":
 		var a struct {
 			Dir string `json:"dir"`

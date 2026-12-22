@@ -22,8 +22,30 @@ import (
 
 type Handoff struct {
 	Artifacts     []string `json:"artifacts,omitempty"`
-	Next          string   `json:"next,omitempty"`
+	Next          []string `json:"next,omitempty"`
 	OpenQuestions []string `json:"openQuestions,omitempty"`
+}
+
+// StartOptions carries optional journal metadata for a new round (0088).
+type StartOptions struct {
+	Actor string
+	Goal  string
+}
+
+// DecisionInput is a caller-supplied human/agent decision recorded at finish.
+type DecisionInput struct {
+	Source    string `json:"source"`
+	Question  string `json:"question"`
+	Choice    string `json:"choice"`
+	Rationale string `json:"rationale,omitempty"`
+	Actor     string `json:"actor,omitempty"`
+}
+
+// FinishOptions adds optional journal metadata and manual decisions at finish.
+type FinishOptions struct {
+	Actor     string
+	Goal      string
+	Decisions []DecisionInput
 }
 
 type Round struct {
@@ -178,9 +200,19 @@ func Start(dir, node string) (StartResult, error) {
 
 // StartWithWorkflow 以指定 workflow（空时按默认/唯一选择）开始一轮。
 func StartWithWorkflow(dir, workflow, node string) (StartResult, error) {
+	return StartWithOptions(dir, workflow, node, StartOptions{})
+}
+
+// StartWithOptions is StartWithWorkflow with optional actor/goal journal metadata.
+func StartWithOptions(dir, workflow, node string, opts StartOptions) (StartResult, error) {
 	node = strings.TrimSpace(node)
 	if node == "" {
 		return StartResult{}, fmt.Errorf("round start 需要 --node")
+	}
+	opts.Actor = strings.TrimSpace(opts.Actor)
+	opts.Goal = strings.TrimSpace(opts.Goal)
+	if opts.Actor != "" && opts.Actor != "human" && opts.Actor != "agent" && opts.Actor != "system" {
+		return StartResult{}, fmt.Errorf("round start actor 只能是 human / agent / system")
 	}
 	root, err := projectRoot(dir)
 	if err != nil {
@@ -258,7 +290,7 @@ func StartWithWorkflow(dir, workflow, node string) (StartResult, error) {
 		old.Status = "expired"
 		old.Outcome = "expired"
 		old.FinishedAt = &now
-		if err := finishJournal(root, old, Handoff{}, true); err != nil {
+		if err := finishJournal(root, old, Handoff{}, true, FinishOptions{}); err != nil {
 			return StartResult{}, fmt.Errorf("旧 round journal 过期落定失败: %w", err)
 		}
 		st.Last = &old
@@ -275,7 +307,7 @@ func StartWithWorkflow(dir, workflow, node string) (StartResult, error) {
 		return StartResult{}, err
 	}
 	ctxPack := Context{Node: node, Workflow: wf.ID, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec}
-	if err := writeJournal(root, Journal{RoundID: r.ID, Workflow: r.Workflow, Node: r.Node, BaseVersion: r.BaseVersion, StartedAt: r.StartedAt.Format(time.RFC3339)}); err != nil {
+	if err := writeJournal(root, Journal{RoundID: r.ID, Workflow: r.Workflow, Node: r.Node, Actor: opts.Actor, Goal: opts.Goal, BaseVersion: r.BaseVersion, StartedAt: r.StartedAt.Format(time.RFC3339)}); err != nil {
 		return StartResult{}, err
 	}
 	return StartResult{Round: r, Context: ctxPack}, nil
@@ -288,6 +320,11 @@ func FinishFenced(dir, roundID, outcome, summary string, fencing uint64) (Finish
 
 // FinishWithHandoff 是带结构化 handoff 的 finish：Artifacts/Next/OpenQuestions 随 round 保存。
 func FinishWithHandoff(dir, roundID, outcome, summary string, fencing uint64, handoff Handoff) (FinishResult, error) {
+	return FinishWithOptions(dir, roundID, outcome, summary, fencing, handoff, FinishOptions{})
+}
+
+// FinishWithOptions is FinishWithHandoff with optional actor/goal/manual decisions.
+func FinishWithOptions(dir, roundID, outcome, summary string, fencing uint64, handoff Handoff, opts FinishOptions) (FinishResult, error) {
 	if strings.TrimSpace(roundID) == "" {
 		return FinishResult{}, fmt.Errorf("round finish 需要 --round（round id 必填）")
 	}
@@ -329,6 +366,11 @@ func FinishWithHandoff(dir, roundID, outcome, summary string, fencing uint64, ha
 	if outcome != "ok" && outcome != "failed" {
 		return FinishResult{}, fmt.Errorf("outcome 只能是 ok 或 failed")
 	}
+	opts.Actor = strings.TrimSpace(opts.Actor)
+	opts.Goal = strings.TrimSpace(opts.Goal)
+	if opts.Actor != "" && opts.Actor != "human" && opts.Actor != "agent" && opts.Actor != "system" {
+		return FinishResult{}, fmt.Errorf("round finish actor 只能是 human / agent / system")
+	}
 	if strings.TrimSpace(summary) == "" {
 		return FinishResult{}, fmt.Errorf("round finish 需要非空 summary（outcome=%s 时必填）", outcome)
 	}
@@ -343,13 +385,13 @@ func FinishWithHandoff(dir, roundID, outcome, summary string, fencing uint64, ha
 	done.Status = "finished"
 	done.Outcome = outcome
 	done.Summary = summary
-	if len(handoff.Artifacts) > 0 || handoff.Next != "" || len(handoff.OpenQuestions) > 0 {
+	if len(handoff.Artifacts) > 0 || len(handoff.Next) > 0 || len(handoff.OpenQuestions) > 0 {
 		h := handoff
 		done.Handoff = &h
 	}
 	done.FinishedAt = &now
 	done.JournalPath = journalRelPath(done.ID)
-	j, err := buildFinishJournal(root, done, handoff, false)
+	j, err := buildFinishJournal(root, done, handoff, false, opts)
 	if err != nil {
 		return FinishResult{}, fmt.Errorf("finish journal 校验失败: %w", err)
 	}

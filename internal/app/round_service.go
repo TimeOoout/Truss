@@ -7,6 +7,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -126,7 +127,7 @@ func (s *stack) projectRoundAction(ctx context.Context, action string, payload m
 		if s.hasActiveRunForProject(root) || (pc != nil && pc.pendingRuns > 0) {
 			return nil, fmt.Errorf("项目有活动 run，不能开始新 round")
 		}
-		res, err := round.StartWithWorkflow(dir, mapString(payload, "workflow"), mapString(payload, "node"))
+		res, err := round.StartWithOptions(dir, mapString(payload, "workflow"), mapString(payload, "node"), round.StartOptions{Actor: mapString(payload, "actor"), Goal: mapString(payload, "goal")})
 		if err == nil {
 			s.publishActivityForRoot(root)
 		}
@@ -135,8 +136,16 @@ func (s *stack) projectRoundAction(ctx context.Context, action string, payload m
 		if s.hasActiveRunForProject(root) || (pc != nil && pc.pendingRuns > 0) {
 			return nil, fmt.Errorf("项目有活动 run，先完成/中止 run 再 finish round")
 		}
-		h := round.Handoff{Artifacts: mapStrings(payload, "artifacts"), Next: mapString(payload, "next"), OpenQuestions: mapStrings(payload, "openQuestions")}
-		res, err := round.FinishWithHandoff(dir, mapString(payload, "round"), mapString(payload, "outcome"), mapString(payload, "summary"), mapUint64(payload, "fencing"), h)
+		h := round.Handoff{Artifacts: mapStrings(payload, "artifacts"), Next: mapStrings(payload, "next"), OpenQuestions: mapStrings(payload, "openQuestions")}
+		var decisions []round.DecisionInput
+		if raw, ok := payload["decisions"]; ok && raw != nil {
+			b, _ := json.Marshal(raw)
+			if err := json.Unmarshal(b, &decisions); err != nil {
+				return nil, fmt.Errorf("decisions 非法: %w", err)
+			}
+		}
+		opts := round.FinishOptions{Actor: mapString(payload, "actor"), Goal: mapString(payload, "goal"), Decisions: decisions}
+		res, err := round.FinishWithOptions(dir, mapString(payload, "round"), mapString(payload, "outcome"), mapString(payload, "summary"), mapUint64(payload, "fencing"), h, opts)
 		if err == nil {
 			s.publishActivityForRoot(root)
 		}

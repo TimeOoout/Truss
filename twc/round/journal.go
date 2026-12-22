@@ -506,7 +506,7 @@ func validateJournalArtifacts(projectDir string, j Journal) error {
 }
 
 // buildFinishJournal preserves accumulated data, applies finish metadata, and validates before any write.
-func buildFinishJournal(projectDir string, done Round, handoff Handoff, expired bool) (Journal, error) {
+func buildFinishJournal(projectDir string, done Round, handoff Handoff, expired bool, opts FinishOptions) (Journal, error) {
 	j, err := ReadJournal(projectDir, done.ID)
 	if err != nil {
 		return Journal{}, fmt.Errorf("读取 journal 失败（不会覆盖已有记录）: %w", err)
@@ -522,16 +522,41 @@ func buildFinishJournal(projectDir string, done Round, handoff Handoff, expired 
 		j.Outcome = "expired"
 		j.Handoff = nil
 	} else {
+		if j.Actor == "" && opts.Actor != "" {
+			j.Actor = opts.Actor
+		}
+		if j.Goal == "" && opts.Goal != "" {
+			j.Goal = opts.Goal
+		}
 		j.Outcome = done.Outcome
 		j.Handoff = &JournalHandoff{Summary: done.Summary, OpenQuestions: append([]string(nil), handoff.OpenQuestions...)}
-		if handoff.Next != "" {
-			j.Handoff.Next = []string{handoff.Next}
+		if len(handoff.Next) > 0 {
+			j.Handoff.Next = append([]string(nil), handoff.Next...)
 		}
 		artifacts := make([]JournalArtifact, 0, len(handoff.Artifacts))
 		for _, p := range handoff.Artifacts {
 			artifacts = append(artifacts, JournalArtifact{Path: filepath.ToSlash(p), Kind: artifactKindFor(done.ID, p)})
 		}
 		j.Artifacts = artifacts
+		for _, d := range opts.Decisions {
+			source := strings.TrimSpace(d.Source)
+			if source != "human" && source != "agent" {
+				return Journal{}, fmt.Errorf("手工 decision source 只能是 human 或 agent")
+			}
+			if strings.TrimSpace(d.Question) == "" || strings.TrimSpace(d.Choice) == "" {
+				return Journal{}, fmt.Errorf("手工 decision 需要非空 question/choice")
+			}
+			actor := strings.TrimSpace(d.Actor)
+			if actor == "" {
+				actor = opts.Actor
+			}
+			if actor != "" && actor != "human" && actor != "agent" && actor != "system" {
+				return Journal{}, fmt.Errorf("手工 decision actor=%q 非法", actor)
+			}
+			id := nextDecisionID(&j)
+			j.Decisions = append(j.Decisions, JournalDecision{ID: id, Source: source, Actor: actor, Question: d.Question, Choice: d.Choice, Rationale: d.Rationale, At: at.UTC().Format(time.RFC3339)})
+			j.Actions = append(j.Actions, JournalAction{ID: nextActionID(&j), Kind: "decision", Ref: id, Result: "ok", At: at.UTC().Format(time.RFC3339)})
+		}
 		addCheck(&j, "project-check", done.ChecksPassed, done.CheckViolations, fmt.Sprintf("round finish project-check: %d violation(s)", done.CheckViolations), "", at)
 	}
 	if !expired {
@@ -546,8 +571,8 @@ func buildFinishJournal(projectDir string, done Round, handoff Handoff, expired 
 }
 
 // finishJournal preserves accumulated runIds/decisions/actions and applies finish metadata.
-func finishJournal(projectDir string, done Round, handoff Handoff, expired bool) error {
-	j, err := buildFinishJournal(projectDir, done, handoff, expired)
+func finishJournal(projectDir string, done Round, handoff Handoff, expired bool, opts FinishOptions) error {
+	j, err := buildFinishJournal(projectDir, done, handoff, expired, opts)
 	if err != nil {
 		return err
 	}

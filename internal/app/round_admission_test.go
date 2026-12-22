@@ -40,6 +40,13 @@ func TestRoundStateMirrorAndRestore(t *testing.T) {
 	if err := os.WriteFile(local, []byte(`{"stateVersion":3}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	localJournal := filepath.Join(root, ".truss", "rounds", "r1.json")
+	if err := os.MkdirAll(filepath.Dir(localJournal), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(localJournal, []byte(`{"schema":"truss.round-journal/v1"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	st := newStack(nil, "127.0.0.1:1", nil)
 	st.dataDir = filepath.Join(root, "data")
 	dst := st.roundStateMirror(pc)
@@ -47,6 +54,10 @@ func TestRoundStateMirrorAndRestore(t *testing.T) {
 	st.restoreRoundMirror(pc)
 	if raw, err := os.ReadFile(dst); err != nil || string(raw) != `{"stateVersion":3}` {
 		t.Fatalf("migrate missing/wrong: %v %q", err, raw)
+	}
+	destJournal := filepath.Join(filepath.Dir(dst), "rounds", "r1.json")
+	if raw, err := os.ReadFile(destJournal); err != nil || string(raw) != `{"schema":"truss.round-journal/v1"}` {
+		t.Fatalf("journal 未随 rounds.json 镜像迁移: %v %q", err, raw)
 	}
 	// authoritative dataDir state mirrors back to local compatibility path.
 	if err := os.WriteFile(dst, []byte(`{"stateVersion":4}`), 0o644); err != nil {

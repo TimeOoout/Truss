@@ -209,17 +209,41 @@ func (s *stack) restoreRoundMirror(pc *projectContext) {
 		return
 	}
 	local := filepath.Join(pc.Root, ".truss", "rounds.json")
-	if _, err := os.Stat(auth); err == nil {
+	if _, err := os.Stat(auth); os.IsNotExist(err) {
+		raw, rerr := os.ReadFile(local)
+		if rerr != nil {
+			return
+		}
+		if os.MkdirAll(filepath.Dir(auth), 0o755) != nil {
+			return
+		}
+		_ = os.WriteFile(auth, raw, 0o644)
+	}
+	// Legacy compatibility move: copy RoundJournal files alongside the migrated
+	// rounds.json so an active legacy round remains readable in dataDir.
+	srcDir := filepath.Join(pc.Root, ".truss", "rounds")
+	ents, rerr := os.ReadDir(srcDir)
+	if rerr != nil {
 		return
 	}
-	raw, err := os.ReadFile(local)
-	if err != nil {
+	dstDir := filepath.Join(filepath.Dir(auth), "rounds")
+	if os.MkdirAll(dstDir, 0o755) != nil {
 		return
 	}
-	if os.MkdirAll(filepath.Dir(auth), 0o755) != nil {
-		return
+	for _, e := range ents {
+		if e.IsDir() || filepath.Ext(e.Name()) != ".json" {
+			continue
+		}
+		dst := filepath.Join(dstDir, e.Name())
+		if _, serr := os.Stat(dst); serr == nil {
+			continue
+		}
+		raw, ferr := os.ReadFile(filepath.Join(srcDir, e.Name()))
+		if ferr != nil {
+			continue
+		}
+		_ = os.WriteFile(dst, raw, 0o644)
 	}
-	_ = os.WriteFile(auth, raw, 0o644)
 }
 
 func (s *stack) publishActivityForRoot(root string) {

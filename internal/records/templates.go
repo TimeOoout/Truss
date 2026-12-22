@@ -162,7 +162,7 @@ var crTemplateAcceptance = `# 验收
 `
 
 const RoundJSONTemplate = `{
-  "schema": "truss.round/v1",
+  "schema": "truss.cr-round/v1",
   "roundId": "YYYY-MM-DD-01",
   "date": "YYYY-MM-DD",
   "baseCommit": "",

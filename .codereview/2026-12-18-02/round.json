@@ -1,5 +1,5 @@
 {
-  "schema": "truss.round/v1",
+  "schema": "truss.cr-round/v1",
   "roundId": "2026-12-18-02",
   "date": "2026-12-18",
   "baseCommit": "",

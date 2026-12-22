@@ -16,7 +16,7 @@ import (
 const (
 	SchemaRoadmap = "truss.roadmap/v1"
 	SchemaDevnote = "truss.devnote/v1"
-	SchemaRound   = "truss.round/v1"
+	SchemaRound   = "truss.cr-round/v1"
 )
 
 var RequiredSections = []string{"背景", "备选方案", "决策", "后果"}

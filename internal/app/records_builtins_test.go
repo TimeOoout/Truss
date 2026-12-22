@@ -42,7 +42,7 @@ test.
 test.
 `)
 	writeTestFile(t, filepath.Join(root, ".codereview", "2026-12-22-01", "round.json"), `{
-  "schema": "truss.round/v1", "roundId": "2026-12-22-01", "date": "2026-12-22",
+  "schema": "truss.cr-round/v1", "roundId": "2026-12-22-01", "date": "2026-12-22",
   "baseCommit": "abc", "headCommit": "def", "status": "accepted",
   "reviewer": "reviewer", "verifier": "verifier", "notesFile": "README.md",
   "findings": [{"id":"CR-001","severity":"P1","title":"测试 finding","files":["x.go"],"status":"fixed","disposition":"fixed","evidence":"run-1","devnoteId":"0088","milestone":"M0"}],

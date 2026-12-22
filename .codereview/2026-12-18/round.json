@@ -1,0 +1,145 @@
+{
+  "schema": "truss.round/v1",
+  "roundId": "2026-12-18",
+  "date": "2026-12-18",
+  "baseCommit": "",
+  "headCommit": "",
+  "status": "accepted",
+  "reviewer": "independent CR",
+  "verifier": "verifier",
+  "notesFile": "README.md",
+  "findings": [
+    {
+      "id": "CR-097",
+      "severity": "P1",
+      "title": "SDK 逻辑根能力名与宿主 exec 不一致",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-098",
+      "severity": "P2",
+      "title": "ReapIdle 会停掉正在执行工具调用的插件",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-099",
+      "severity": "P2",
+      "title": "无 publisher 插件在 runProject 中永远解析不到",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-100",
+      "severity": "P2",
+      "title": "/v1/project/run 同步等待但 HTTP WriteTimeout 仅 60 秒",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（未改异步 runId 形态）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-101",
+      "severity": "P3",
+      "title": "运行中 stack.load 丢 run:/project: 根",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-102",
+      "severity": "P3",
+      "title": "retry / slots / workspace 槽位只校验不消费",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分（文档已澄清，行为留 M25）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-103",
+      "severity": "P3",
+      "title": "permissions: [] 无法表达全拒绝 & 项目 permissions 无逐元素校验",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-104",
+      "severity": "P3",
+      "title": "MCP status 会建 .plugin；单条消息无上限",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（超大消息的专项测试未补）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-105",
+      "severity": "P3",
+      "title": "build.go 文件头 `v1.0.9-rc` 无序号；repocheck 正则放过",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-106",
+      "severity": "P3",
+      "title": "capability 注释漂移 & Token 注释缺失",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-107",
+      "severity": "P3",
+      "title": "docs/twc-schemas.md §6 过期",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-108",
+      "severity": "P3",
+      "title": "测试缺口",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-109",
+      "severity": "P3",
+      "title": "project_run 忽略 JSON 解码错误；/v1/build 无请求体上限",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（build 超限测试未补）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-110",
+      "severity": "P3",
+      "title": "Open 持 openMu 跨 Start/Health，Startup 钩子 sdk.Call 自阻塞",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分（文档提醒，留后续）。",
+      "evidence": "bugs/2026-12-18.md"
+    }
+  ],
+  "acceptance": {
+    "acceptedByRole": "verifier",
+    "outcome": "accepted",
+    "evidence": "ledger acceptance",
+    "date": "2026-12-18"
+  }
+}

@@ -1,0 +1,325 @@
+{
+  "schema": "truss.round/v1",
+  "roundId": "2026-12-13-04",
+  "date": "2026-12-13",
+  "baseCommit": "",
+  "headCommit": "",
+  "status": "accepted",
+  "reviewer": "independent CR",
+  "verifier": "verifier",
+  "notesFile": "README.md",
+  "findings": [
+    {
+      "id": "CR-063",
+      "severity": "P1",
+      "title": "runtime.command 未限制路径形态：安装哈希与执行对象脱钩",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-064",
+      "severity": "P2",
+      "title": "安装时 gate.Check 的 error 抢在 RejectedError 前返回，得到 500 而非 400 + violations",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-065",
+      "severity": "P2",
+      "title": "工具链 Ensure 命中已有压缩包后直接解压，不校验内置哈希",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-066",
+      "severity": "P2",
+      "title": "全新目录下首次下载必失败（os.Create 早于 MkdirAll）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-067",
+      "severity": "P2",
+      "title": "truss build 把 observed.source 写成 build，但 pluginRefs/capabilitiesUsed/imports 全为 null：没有任何 AST 扫描",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-068",
+      "severity": "P2",
+      "title": "truss build 的 pluginMeta 缺 requiresTruss/id/metadata，且用宽松 json.Unmarshal，拼错的键被静默吞掉",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-069",
+      "severity": "P2",
+      "title": "repair 的“不可修复”口径：硬上限 400 次迭代，超过就静默停下并报 feasible:false，而接口允许 512 份清单；Optimal 因 maxOps 深度",
+      "files": [],
+      "status": "deferred",
+      "disposition": "押后 v2",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-070",
+      "severity": "P3",
+      "title": "repair 的“不可修复”口径：硬上限 400 次迭代，超过就静默停下并报 feasible:false，而接口允许 512 份清单；Optimal 因 maxOps 深度",
+      "files": [],
+      "status": "deferred",
+      "disposition": "押后 v2",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-071",
+      "severity": "P2",
+      "title": "安装/卸载后的重建：错误被吞（HTTP 仍 200）、先停旧栈无回滚、无 reload 互斥、无运行状态出口",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-072",
+      "severity": "P2",
+      "title": "exec 产物以 0644 落盘（Linux/macOS 无法启动）；升级时旧进程仍在跑却先删目录，RemoveAll 错误被丢弃",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-073",
+      "severity": "P2",
+      "title": "内层 recoverMiddleware 先吃掉 panic，外层 withLogging 的 Crash 永远看不到，crash-*.json 从不落盘",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-074",
+      "severity": "P2",
+      "title": "loadInstalled/Policy/token 映射都按插件名索引：同名不同 publisher 的两个插件共用产物目录与数据目录，其中一个运行的是另一个的二进制",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-075",
+      "severity": "P2",
+      "title": "admin.token 只出现在日志里，README/docs/-h 都没有「路径 + 用法」说明；M9 演示脚本无法按文档取得令牌",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-076",
+      "severity": "P2",
+      "title": "filteredEnv 用精确键名过滤，Windows 下小写 truss_insecure 仍被继承，SDK 读到后关闭 /call 鉴权",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-077",
+      "severity": "P3",
+      "title": "默认数据目录三处口径不一致：app.go 注释/-data help/ROADMAP 都写 %AppData%\\truss，实现是 ./.truss",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-078",
+      "severity": "P3",
+      "title": "truss build 不带参数时输出名被削成 -exec.zip / -manifest.json（Base(\".\") + Ext(\".\")）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-079",
+      "severity": "P3",
+      "title": "NewPlan 不算 stage penalty 且覆写 op.Cost；pickLookahead 的第二候选不过滤 forbidden；Op.Fixes 仍恒为空",
+      "files": [],
+      "status": "deferred",
+      "disposition": "押后 v2",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-080",
+      "severity": "P3",
+      "title": "ROADMAP 写 release 8.12 MB（实测 8,568,832 B）；docs/review-status.md 头部标 beta.4「最后核对 2026-12-13」但基线是旧 commit/177 用例",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-081",
+      "severity": "P3",
+      "title": "文档语义漂移：多版本共存、Bus 鉴权、代价模型无 stage penalty、手工 observed 写 build、缓存“运行时会收紧”、codename 按字节",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-082",
+      "severity": "P3",
+      "title": "/v1/repair 对结构错误返回 400 纯文本（check 是 200 + 结构化）；CostModel 部分字段为 0/负数时预算与总价失真",
+      "files": [],
+      "status": "deferred",
+      "disposition": "押后 v2",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-083",
+      "severity": "P3",
+      "title": "build 的 zip 条目不设 mode（0666），可执行位在包内不存在；builtAt=now + 未加 -buildvcs=false 使构建不可复现",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-084",
+      "severity": "P3",
+      "title": "manifest.Parse 的尾随检查用 dec.More()，{...}]、根 null、重复键都能过；HTTP check/repair 自建 Decoder 没有尾随检查",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-085",
+      "severity": "P3",
+      "title": "重复清单命中 M-016 后副本不再跑 Validate；同一依赖重复声明产出两条相同的 G-002/G-006",
+      "files": [],
+      "status": "wontfix",
+      "disposition": "不改（v2）",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-086",
+      "severity": "P3",
+      "title": "/v1/capability 请求体上限 64 MiB（fs 单次上限只有 16 MiB），且所有错误（含路径非法、IO 失败）一律 403",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-087",
+      "severity": "P3",
+      "title": "日志轮转失败后句柄已关闭且不再重开；Crash 文件名同秒互相覆盖",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-088",
+      "severity": "P3",
+      "title": "publisher 注释承诺「比较时统一转小写」，实现全程按原样使用：Windows 上大小写变体会落到同一数据目录，升级匹配却按大小写失败",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-089",
+      "severity": "P3",
+      "title": "build 的 wasm 分支是死代码；CLI 用 context.Background()，Ctrl+C 中断不了下载；错误前缀重复（truss build: build: ...）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-090",
+      "severity": "P2",
+      "title": "被拒绝的安装会先停掉全部运行中的插件（stopAll 位置错误）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-091",
+      "severity": "P2",
+      "title": "RESULT 虚报：CR-088 记为已修但代码未实现",
+      "files": [],
+      "status": "deferred",
+      "disposition": "记录",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-092",
+      "severity": "P3",
+      "title": "状态端点空值返回 null、ID 语义（name@version vs 安装 ID）不清晰",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-093",
+      "severity": "P3",
+      "title": "recoverMiddleware 死代码（已不再被调用）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-094",
+      "severity": "P3",
+      "title": "start 不在 reloadMu 内（启动路径与重建的并发窗口）",
+      "files": [],
+      "status": "deferred",
+      "disposition": "未修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-095",
+      "severity": "P3",
+      "title": "M-005 规格未同步（runtime.command 限定纯文件名）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-096",
+      "severity": "P3",
+      "title": "台账自身：状态口径未执行、描述与状态错标",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    }
+  ],
+  "acceptance": {
+    "acceptedByRole": "verifier",
+    "outcome": "accepted",
+    "evidence": "ledger acceptance",
+    "date": "2026-12-13"
+  }
+}

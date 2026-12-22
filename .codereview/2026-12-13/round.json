@@ -1,0 +1,172 @@
+{
+  "schema": "truss.round/v1",
+  "roundId": "2026-12-13",
+  "date": "2026-12-13",
+  "baseCommit": "",
+  "headCommit": "",
+  "status": "accepted",
+  "reviewer": "independent CR",
+  "verifier": "verifier",
+  "notesFile": "README.md",
+  "findings": [
+    {
+      "id": "CR-024",
+      "severity": "P0",
+      "title": "truss build 把 observed.source 标成 build，却没有写入 pluginRefs / capabilitiesUsed / imports",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-025",
+      "severity": "P0",
+      "title": "publisher 可以把数据目录带出注册表根目录：M-013 允许 ..//，DataDirFor 直接 filepath.Join（，已用探针确认）。",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-026",
+      "severity": "P0",
+      "title": "安装/卸载 HTTP 端点没有鉴权，且不校验 Content-Type/Origin；本机浏览器页面可以跨站 POST 一个 zip（）。",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-027",
+      "severity": "P1",
+      "title": "能力请求的 plugin 是自述字段，所有插件共用一个 token，可互相冒充",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-028",
+      "severity": "P1",
+      "title": "安装被 Gate 拒绝时返回 500，且只返回拼接字符串，丢掉结构化诊断（，已用探针确认）。",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-029",
+      "severity": "P1",
+      "title": "调度器 Stop 与进行中的 Start 存在竞态：Stop 返回后，Start 仍可能把插件置为 running（，已用探针确认）。",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-030",
+      "severity": "P1",
+      "title": "stage penalty 没有进入前瞻与最优解对照：release 插件的删边在前瞻路径里仍按 5 计，预算和论文口径都会错（，已用探针确认）。",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-031",
+      "severity": "P1",
+      "title": "插件 HTTP /call 无鉴权，本机任意进程可调用插件工具",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-032",
+      "severity": "P2",
+      "title": "exec 产物在 Unix 上不可执行；entryPath 用 basename，Start 用原始 command",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-033",
+      "severity": "P2",
+      "title": "handler panic 被内层 recover 吃掉，外层 withLogging 的 Crash 永远看不到",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-034",
+      "severity": "P1",
+      "title": "capability 无大小上限；resolve 没做 symlink 检查；HTTP body 无上限",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-035",
+      "severity": "P2",
+      "title": "README 规则数量、M-019 表格/可修复性、wasm 可用性、verified 语义",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-036",
+      "severity": "P2",
+      "title": "多包安装失败不回滚；升级不停止运行中的旧版本；索引路径未校验",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-037",
+      "severity": "P2",
+      "title": "main 注释/ROADMAP 说 AppData，app 默认 ./.truss",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-038",
+      "severity": "P2",
+      "title": "app/capability 按插件名建 map；同名不同 publisher 会撞车",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-039",
+      "severity": "P2",
+      "title": "build/toolchain 覆盖低；已有工具链不校验；env 透传",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-040",
+      "severity": "P2",
+      "title": "build 29%、httpapi 62.4%、registry 57.9%、sdk 27.8%、app 0%",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分",
+      "evidence": "bugs/2026-12-13.md"
+    }
+  ],
+  "acceptance": {
+    "acceptedByRole": "verifier",
+    "outcome": "accepted",
+    "evidence": "ledger acceptance",
+    "date": "2026-12-13"
+  }
+}

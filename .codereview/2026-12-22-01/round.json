@@ -1,0 +1,118 @@
+{
+  "schema": "truss.round/v1",
+  "roundId": "2026-12-22-01",
+  "date": "2026-12-22",
+  "baseCommit": "",
+  "headCommit": "",
+  "status": "accepted",
+  "reviewer": "independent CR",
+  "verifier": "verifier",
+  "notesFile": "README.md",
+  "findings": [
+    {
+      "id": "CR-323",
+      "severity": "P1",
+      "title": "Goal 绕过 Host round 服务与 Run/Round 互斥：未检查 active run/pendingRuns、未 publish activity",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-22-01/README.md"
+    },
+    {
+      "id": "CR-324",
+      "severity": "P1",
+      "title": "goal abort/finish/blocked 不清理 active round",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-22-01/README.md"
+    },
+    {
+      "id": "CR-325",
+      "severity": "P1",
+      "title": "验收节点未参与判定，onFailure:skip 可让失败节点仍推进 goal",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-22-01/README.md"
+    },
+    {
+      "id": "CR-326",
+      "severity": "P2",
+      "title": "Inline stage 不可用且 inline 执行绕过互斥",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-22-01/README.md"
+    },
+    {
+      "id": "CR-327",
+      "severity": "P2",
+      "title": "下一阶段启动失败时状态机卡在已成功+round 已结束",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-22-01/README.md"
+    },
+    {
+      "id": "CR-328",
+      "severity": "P2",
+      "title": "并发 goal check 无 single-flight",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-22-01/README.md"
+    },
+    {
+      "id": "CR-329",
+      "severity": "P2",
+      "title": "Stop hook 把宿主不可达/HTTP 错误当验收失败并 block",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-22-01/README.md"
+    },
+    {
+      "id": "CR-330",
+      "severity": "P2",
+      "title": "预算/尝试次数语义与文档不一致：TotalRounds 失败重试不增加",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-22-01/README.md"
+    },
+    {
+      "id": "CR-331",
+      "severity": "P3",
+      "title": "goalProjectDigest 扫描不可靠：任意层级跳过 runs/shared/.git/.truss，忽略错误，全量扫描",
+      "files": [],
+      "status": "deferred",
+      "disposition": "押后（P3 backlog）",
+      "evidence": "2026-12-22-01/README.md"
+    },
+    {
+      "id": "CR-332",
+      "severity": "P3",
+      "title": "goalStart 先 start round 再写 goal 可能留孤儿 active round；check 死代码；context 越界保护",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-22-01/README.md"
+    },
+    {
+      "id": "CR-333",
+      "severity": "P2",
+      "title": "MaxRounds 对成功推进的阶段不生效（CR-330 剩余）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-22-01/02-acceptance-1.md"
+    }
+  ],
+  "acceptance": {
+    "acceptedByRole": "verifier",
+    "outcome": "accepted",
+    "evidence": "ledger acceptance",
+    "date": "2026-12-22"
+  }
+}

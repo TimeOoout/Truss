@@ -35,3 +35,6 @@
 - `plugin.call` 的 HTTP 端到端测试、`/v1/build` 体限专项测试、MCP 超大消息/覆盖率缺口：CR-108，后续 CR。
 - `Open` 持锁跨 Start/Health 的锁范围重构：CR-110，留后续；目前只在文档提醒。
 - 自 CR 基线以来的已知未做项不变：planner 无 HTTP/CLI 入口与 provider 配置、真实写回未做；SDK 事件总线/py/wasm 未做；`-race` 未跑（Windows 当前 CGO_ENABLED=0）。
+
+补充一致性（迁移）：
+round 2026-12-18

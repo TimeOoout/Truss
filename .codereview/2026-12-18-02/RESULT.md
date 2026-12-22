@@ -49,3 +49,9 @@
 - `go test -count=1 ./...`（TRUSS_PYTHON 完整 Python 3.12.14）：**349 pass（274 顶层 + 75 子测试）+ 1 skip**。
 - release 构建：12,219,392 B（`-X main.version=v2.1.1-beta.2`）；dist/v2.1.1-alpha 沿用目录名刷新 zip 4,934,967 B（含 LICENSES；dist 被 gitignore，不进 git）。
 - 已有 `TestWasmRuntimeEcho`、`TestRunGoFmtFix`、`TestPythonVersionSatisfies` 等全通过；P1 修复未新增专门回归测试（后续轮次补）。
+
+补充一致性（迁移）：
+- CR-143
+- CR-144
+- CR-145
+- CR-146

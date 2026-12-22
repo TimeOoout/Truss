@@ -1,0 +1,244 @@
+{
+  "schema": "truss.round/v1",
+  "roundId": "2026-12-21-02",
+  "date": "2026-12-21",
+  "baseCommit": "",
+  "headCommit": "",
+  "status": "accepted",
+  "reviewer": "independent CR",
+  "verifier": "verifier",
+  "notesFile": "README.md",
+  "findings": [
+    {
+      "id": "CR-298",
+      "severity": "P2",
+      "title": "全局插件 reload 会让正在运行的项目 run 的插件 token 立即失效",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待验收）",
+      "evidence": "2026-12-21-02/README.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-299",
+      "severity": "P2",
+      "title": "启动项目存在两套 ApprovalManager，审批看得到/批不到",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待验收）",
+      "evidence": "2026-12-21-02/README.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-300",
+      "severity": "P2",
+      "title": "MCP workflow_run 同步阻塞，decision 节点无法在同一 MCP 会话里回答",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待验收）",
+      "evidence": "2026-12-21-02/README.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-301",
+      "severity": "P2",
+      "title": "MCP 写工具透传相对 dir/project，与 MCP 进程 cwd 语义不一致",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待验收）",
+      "evidence": "2026-12-21-02/README.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-302",
+      "severity": "P2",
+      "title": "REPL 在 EOF / 扫描错误时不取消宿主",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待验收）",
+      "evidence": "2026-12-21-02/README.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-303",
+      "severity": "P2",
+      "title": "并发执行 truss serve -daemon 存在双 PID 竞态，之后 stop 无法停止宿主",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待验收）",
+      "evidence": "2026-12-21-02/README.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-304",
+      "severity": "P2",
+      "title": "项目内 truss run list/get 回退 admin token 后忽略项目过滤，泄漏其他项目运行历史",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待验收）",
+      "evidence": "2026-12-21-02/README.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-305",
+      "severity": "P2",
+      "title": "清理过期 .lock 存在检查后删除竞态，可导致两个宿主共用同一 dataDir",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待验收）",
+      "evidence": "2026-12-21-02/README.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-306",
+      "severity": "P3",
+      "title": "审批 ID 仅 manager 内唯一，跨项目同秒可碰撞并误批",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待验收）",
+      "evidence": "2026-12-21-02/README.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-307",
+      "severity": "P3",
+      "title": "一次性审批在路径/根校验前被消费，操作失败也吃掉授权",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待验收）",
+      "evidence": "2026-12-21-02/README.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-308",
+      "severity": "P3",
+      "title": "run.json 非原子写入，轮询可能读到半截 JSON",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待验收）",
+      "evidence": "2026-12-21-02/README.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-309",
+      "severity": "P3",
+      "title": "stopHost 在宿主真正退出前就返回/删文件；崩溃残留 PID 无法自愈",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待验收）",
+      "evidence": "2026-12-21-02/README.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-310",
+      "severity": "P3",
+      "title": "锁被合法进程占用时仍提示删除锁文件",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待验收）",
+      "evidence": "2026-12-21-02/README.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-311",
+      "severity": "P3",
+      "title": "daemon 启动失败固定白等 8 秒且清理不完整",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待验收）",
+      "evidence": "2026-12-21-02/README.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-312",
+      "severity": "P3",
+      "title": "位置参数后置 flag 的支持不一致",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待验收）",
+      "evidence": "2026-12-21-02/README.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-313",
+      "severity": "P3",
+      "title": "quickstart / workflow add 仍未生成 devnote / CR 模板",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待验收）",
+      "evidence": "2026-12-21-02/README.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-314",
+      "severity": "P1",
+      "title": "MCP workflow_run 全链路不可用：async 请求不解析 roundId/fencing、不注入凭据、schema 未声明",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-02/01-acceptance-1.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-315",
+      "severity": "P1",
+      "title": "异步 run 结果不可信，可能串项目/掩盖失败，超时假成功",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-02/01-acceptance-1.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-316",
+      "severity": "P1",
+      "title": "Run/Round 互斥未原子保证，准入读兼容镜像",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-02/01-acceptance-1.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-317",
+      "severity": "P2",
+      "title": "Claude Code Stop/SubagentStop 适配器不生效",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-02/01-acceptance-1.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-318",
+      "severity": "P2",
+      "title": "Host 非 round 唯一权威，双写镜像漂移面",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-02/01-acceptance-1.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-319",
+      "severity": "P3",
+      "title": "workspace 解绑不彻底 / quickstart 仍生成 truss.workspace",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-02/01-acceptance-1.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-320",
+      "severity": "P3",
+      "title": "测试覆盖缺口",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-02/01-acceptance-1.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-321",
+      "severity": "P1",
+      "title": "快速 workflow 的异步启动返回假失败（errCh nil 竞态）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-02/02-acceptance-1.md; 2026-12-21-02/RESULT.md"
+    },
+    {
+      "id": "CR-322",
+      "severity": "P3",
+      "title": "异步 3 秒超时后 goroutine 继续运行，重试可能产生额外 run",
+      "files": [],
+      "status": "deferred",
+      "disposition": "押后（P3 backlog）：返回预分配 runId/可查询状态，而非只报超时后由后台继续",
+      "evidence": "2026-12-21-02/02-acceptance-1.md"
+    }
+  ],
+  "acceptance": {
+    "acceptedByRole": "verifier",
+    "outcome": "accepted",
+    "evidence": "ledger acceptance",
+    "date": "2026-12-21"
+  }
+}

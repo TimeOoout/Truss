@@ -1,0 +1,109 @@
+{
+  "schema": "truss.round/v1",
+  "roundId": "2026-12-13-02",
+  "date": "2026-12-13",
+  "baseCommit": "",
+  "headCommit": "",
+  "status": "accepted",
+  "reviewer": "independent CR",
+  "verifier": "verifier",
+  "notesFile": "README.md",
+  "findings": [
+    {
+      "id": "CR-041",
+      "severity": "P0",
+      "title": "安装/卸载端点事实上不可用（）：",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-042",
+      "severity": "P1",
+      "title": "checkReal 被 Windows junction 绕过；Stat/List 不检查；Write 先建目录、叶节点不检查",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-043",
+      "severity": "P1",
+      "title": "nil vs [] 的语义过不了 JSON（）：",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-044",
+      "severity": "P1",
+      "title": "能力端点请求体仍然无上限（）：",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-045",
+      "severity": "P2",
+      "title": "RejectedError.Error() 取 Violations[0]，可能是 warning；HTTP error 字段误导",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-046",
+      "severity": "P2",
+      "title": "三处鉴权 fail-open 默认（install token 为空放行、capability 无映射退回 body、exec 无 token 静默）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-047",
+      "severity": "P2",
+      "title": "调度器 Stop 与进行中的 Start 仍有 check-then-act 窗口（CR-029 收窄未闭合）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-048",
+      "severity": "P2",
+      "title": "三个观测字段只对 PluginRefs 做了 nil 判定，CapabilitiesUsed 缺失时不标 unverified",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-049",
+      "severity": "P2",
+      "title": "装一个合法的 wasm 插件后，框架下次启动直接退出",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-050",
+      "severity": "P3",
+      "title": "注释/文档漂移、SDK 超时缺口、鉴权实现细节与测试缺口",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分",
+      "evidence": "bugs/2026-12-13.md"
+    }
+  ],
+  "acceptance": {
+    "acceptedByRole": "verifier",
+    "outcome": "accepted",
+    "evidence": "ledger acceptance",
+    "date": "2026-12-13"
+  }
+}

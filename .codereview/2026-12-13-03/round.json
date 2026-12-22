@@ -1,0 +1,127 @@
+{
+  "schema": "truss.round/v1",
+  "roundId": "2026-12-13-03",
+  "date": "2026-12-13",
+  "baseCommit": "",
+  "headCommit": "",
+  "status": "accepted",
+  "reviewer": "independent CR",
+  "verifier": "verifier",
+  "notesFile": "README.md",
+  "findings": [
+    {
+      "id": "CR-051",
+      "severity": "P1",
+      "title": "安装/升级不激活、卸载不撤销 token（）；",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-052",
+      "severity": "P2",
+      "title": "admin.token 的 mode 可能沿用旧文件权限；无文档说明如何取得",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-053",
+      "severity": "P2",
+      "title": "TRUSS_INSECURE=1 从宿主环境透传给 SDK 插件，关闭 /call 鉴权",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-054",
+      "severity": "P2",
+      "title": "版本/规则数量/文档头仍未同步（）；",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-055",
+      "severity": "P2",
+      "title": ".. 前缀文件名误拒、Write 叶节点 symlink（）；",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-056",
+      "severity": "P2",
+      "title": "调度器 Stop 残留窗口（）；",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-057",
+      "severity": "P2",
+      "title": "内层 recoverMiddleware 先吃掉 panic，外层 withLogging 的 Crash 看不到",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-058",
+      "severity": "P2",
+      "title": "批量安装失败不回滚；升级不停止旧实例；exec 产物 0644；entryPath 与 Start 口径不一致",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-059",
+      "severity": "P2",
+      "title": "loadInstalled / Policy / token 映射按插件名，同名不同 publisher 覆盖",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-060",
+      "severity": "P2",
+      "title": "build 标 source=build 但不写 refs/caps；docs/manifest §7.3 仍写成 build 的一部分",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-061",
+      "severity": "P3",
+      "title": "SDK server 只有 ReadHeaderTimeout；httpapi/capability.go 注释仍写旧实现",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（注释漂移在 2026-12-18 CR-106 再次修正）",
+      "evidence": "bugs/2026-12-13.md"
+    },
+    {
+      "id": "CR-062",
+      "severity": "P3",
+      "title": "NewPlan 仍不计算 stage penalty；pickLookahead 的 second 候选未应用 forbidden",
+      "files": [],
+      "status": "deferred",
+      "disposition": "押后 v2",
+      "evidence": "bugs/2026-12-13.md"
+    }
+  ],
+  "acceptance": {
+    "acceptedByRole": "verifier",
+    "outcome": "accepted",
+    "evidence": "ledger acceptance",
+    "date": "2026-12-13"
+  }
+}

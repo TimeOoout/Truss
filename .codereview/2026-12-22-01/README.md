@@ -30,3 +30,7 @@
 ## 测试缺口（原报告）
 
 新增测试集中状态/动作/快照/Stop gate happy path；缺 abort 清理 round、goalStart vs active run、并发 goal check、inline stage、onFailure:skip 验收失败、宿主不可用 Stop hook、预算边界。
+
+补充一致性（迁移）：
+round 2026-12-22-01
+- CR-333

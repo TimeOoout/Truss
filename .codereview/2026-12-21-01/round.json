@@ -1,0 +1,631 @@
+{
+  "schema": "truss.round/v1",
+  "roundId": "2026-12-21-01",
+  "date": "2026-12-21",
+  "baseCommit": "",
+  "headCommit": "",
+  "status": "accepted",
+  "reviewer": "independent CR",
+  "verifier": "verifier",
+  "notesFile": "README.md",
+  "findings": [
+    {
+      "id": "CR-230",
+      "severity": "P1",
+      "title": "handleCapability 把 routed Host 写进闭包共享的 deps，并发项目请求跨项目串路由 + data race",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/README.md; 2026-12-21-01/01-runtime-isolation-and-concurrency.md; 2026-12-21-01/05-evidence.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-231",
+      "severity": "P1",
+      "title": "refreshProjectRuntimes 持 projectsMu 等 old.runMu，与 active run 的 capability/answer HTTP 路径锁反转死锁",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/01-runtime-isolation-and-concurrency.md; 2026-12-21-01/05-evidence.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-232",
+      "severity": "P1",
+      "title": "项目级 scheduler 未接入 stop/stopAll/reapIdle/close/stopPlugin，孤儿进程且 Windows 卸载升级可因文件锁失败",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/01-runtime-isolation-and-concurrency.md; 2026-12-21-01/05-evidence.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-233",
+      "severity": "P1",
+      "title": "runs 缓存清理 preserve 只看当前 stack.activeRuns，可删除同 workspace 其它活动 runtime/run 目录",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/01-runtime-isolation-and-concurrency.md; 2026-12-21-01/05-evidence.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-234",
+      "severity": "P1",
+      "title": "approvals.approver 只校验调用方自报的 by，缺省/CLI 默认自动取策略角色，human-only 门禁可被 agent 满足",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待第二次验收）",
+      "evidence": "2026-12-21-01/README.md; 2026-12-21-01/02-approvals-and-authorization.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-235",
+      "severity": "P2",
+      "title": "项目 context/runtime 缓存不随 project.json 变更刷新，撤销的 permissions/插件配置/approvals 仍按旧策略生效",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/01-runtime-isolation-and-concurrency.md; 2026-12-21-01/05-evidence.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-236",
+      "severity": "P2",
+      "title": "token 身份检查与 HostForToken 路由非原子，刷新后旧 token 解析失败回退主 host 按错误策略/根执行",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/01-runtime-isolation-and-concurrency.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-237",
+      "severity": "P2",
+      "title": "answerRun 固定写主 stack 的 runsRoot，项目独立 workspace 的 decision 回答返回 200 但等待方收不到",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/01-runtime-isolation-and-concurrency.md; 2026-12-21-01/05-evidence.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-238",
+      "severity": "P2",
+      "title": "builtin-only workflow 绕过项目 runMu，同项目多个 run 并发违反“同项目串行”契约",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/01-runtime-isolation-and-concurrency.md; 2026-12-21-01/05-evidence.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-239",
+      "severity": "P2",
+      "title": "MCP approval_list/approval_answer 只发 admin token 不带 X-Truss-Project，看不到也审批不了项目级 approval manager",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/02-approvals-and-authorization.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-240",
+      "severity": "P2",
+      "title": "全局 GET 中间件只认 admin token：项目 token 的 approvals/runs/logs 读路径不可达，CLI 403 回退 admin 掩盖",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/02-approvals-and-authorization.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-241",
+      "severity": "P2",
+      "title": "先 Open 插件后 registerRun：Startup hook 的权限申请绑定空 runId，run 内不匹配且 run 结束不撤销",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/01-runtime-isolation-and-concurrency.md; 2026-12-21-01/05-evidence.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-242",
+      "severity": "P2",
+      "title": "template import --force / new project --force 与 workflow add 跟随目标已有 symlink/junction，可写出目标目录",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待第二次验收）",
+      "evidence": "2026-12-21-01/04-bootstrap-and-template.md; 2026-12-21-01/05-evidence.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-243",
+      "severity": "P2",
+      "title": "template export 全局替换项目名为 {{name}}，名称是 truss/v1 等固定文本子串时破坏 schema/命令/链接",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待第二次验收）",
+      "evidence": "2026-12-21-01/04-bootstrap-and-template.md; 2026-12-21-01/05-evidence.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-244",
+      "severity": "P2",
+      "title": "--force 对已有 standalone 项目必失败：把自己所在的同址 workspace 当外层 workspace 重复登记",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待第二次验收）",
+      "evidence": "2026-12-21-01/04-bootstrap-and-template.md; 2026-12-21-01/05-evidence.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-245",
+      "severity": "P2",
+      "title": "审批 CLI 文档化 flags-after-id 顺序必失败；REPL 把 host flags 放子命令前，全部 approval 子命令失败",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/03-repl-cli-daemon.md; 2026-12-21-01/05-evidence.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-246",
+      "severity": "P2",
+      "title": "truss stop 直接 Kill truss.pid 里未校验的 PID，陈旧文件或 PID 复用会终止无关进程",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/03-repl-cli-daemon.md; 2026-12-21-01/05-evidence.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-247",
+      "severity": "P2",
+      "title": "listenWithFallback 的实际端口不回流 REPL/daemon readiness：REPL 连错地址，daemon 假失败并遗留子进程",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/03-repl-cli-daemon.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-248",
+      "severity": "P2",
+      "title": "REPL project use 用 os.Chdir 改整个宿主进程 cwd，并发 HTTP 空 dir run 会跟着切项目",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/03-repl-cli-daemon.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-249",
+      "severity": "P2",
+      "title": "新 run 释放 projectsMu 后才锁 runMu；刷新可先停旧 sched，run 拿旧 runtime 后 Open 失败",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/01-runtime-isolation-and-concurrency.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-250",
+      "severity": "P2",
+      "title": "template import --force 后置 workspace 校验失败只回滚 workspace.json，目标已覆盖/新增文件不回滚却报“已回滚”",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/04-bootstrap-and-template.md; 2026-12-21-01/05-evidence.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-251",
+      "severity": "P2",
+      "title": "template export 插件源码匹配不归一 publisher 大小写/空 publisher 短名，合法项目导出失败",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/04-bootstrap-and-template.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-252",
+      "severity": "P2",
+      "title": "decision answer 无串行/claim 且非原子写文件，并发可双 200、轮询可读截断 JSON 导致假失败",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/01-runtime-isolation-and-concurrency.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-253",
+      "severity": "P3",
+      "title": "builtin-only workflow 分支遗漏 runsCacheMaxBytes 清理",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/01-runtime-isolation-and-concurrency.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-254",
+      "severity": "P3",
+      "title": "getRun 把项目全部 pending approvals 附到任意/已完成 run，root 别名还可能选错 manager",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/01-runtime-isolation-and-concurrency.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-255",
+      "severity": "P3",
+      "title": "approval 审计缺请求/决定理由、部分 scope/approver，重启后无法还原审批依据",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/02-approvals-and-authorization.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-256",
+      "severity": "P3",
+      "title": "approval 历史永不删除，wasm 申请理由绕过 HTTP 64KiB 限制，长期可累积大块内存",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/02-approvals-and-authorization.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-257",
+      "severity": "P3",
+      "title": "目录形态模板没有任何大小限制（zip 分支有 1MiB/16MiB/128MiB 上限）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待第二次验收）",
+      "evidence": "2026-12-21-01/04-bootstrap-and-template.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-258",
+      "severity": "P3",
+      "title": "workflow add -force 覆盖已有 workflow 后 ROADMAP 写失败不恢复原文件",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/04-bootstrap-and-template.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-259",
+      "severity": "P3",
+      "title": "filepath.Glob 把用户路径中的 []*? 当通配符，合法目录下导出/安装找不到文件",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/04-bootstrap-and-template.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-260",
+      "severity": "P3",
+      "title": "REPL splitREPLLine 用 strings.Fields，不支持引号/转义，带空格 answer/路径/理由被拆散",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/03-repl-cli-daemon.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-261",
+      "severity": "P3",
+      "title": "多项目 plugin status 按 NodeID 直接覆盖，随机 map 顺序使 /v1/plugins/status 可能误报",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/01-runtime-isolation-and-concurrency.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-262",
+      "severity": "P3",
+      "title": "runRoots 只枚举内存 projects + 主 workspace，宿主重启后未再访问项目的独立 workspace 运行历史消失",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/03-repl-cli-daemon.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-263",
+      "severity": "P1",
+      "title": "升级 × 项目 runtime 重建的新死锁：registry.mu → projectsMu 与 projectsMu → registry.mu 相反",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待第二次验收）",
+      "evidence": "2026-12-21-01/01-acceptance-1.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-264",
+      "severity": "P2",
+      "title": "reload/卸载后 RuntimeStale 项目 runtime 的旧 plugin token 仍被接受（旧 host/allowlist）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待第二次验收）",
+      "evidence": "2026-12-21-01/01-acceptance-1.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-265",
+      "severity": "P2",
+      "title": "审批 HTTP 路径不刷新 project.json spec（旧 approver/enabled 仍生效），且 ctx.Approvals 读有无锁数据竞争",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待第二次验收）",
+      "evidence": "2026-12-21-01/01-acceptance-1.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-266",
+      "severity": "P2",
+      "title": "stopAll/stopPlugin 停缓存项目 scheduler 却不标 stale；升级失败后缓存仍 fresh → 后续 run 永久 ErrStopped",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待第二次验收）",
+      "evidence": "2026-12-21-01/01-acceptance-1.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-267",
+      "severity": "P2",
+      "title": "REPL project use 后 run list / run get 被注入未定义的 -project → 全部 exit 2",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待第二次验收）",
+      "evidence": "2026-12-21-01/01-acceptance-1.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-268",
+      "severity": "P2",
+      "title": "REPL 新分词器把普通 Windows 路径反斜杠当转义符删掉 → C:\\work\\proj 变 C:workproj",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待第二次验收）",
+      "evidence": "2026-12-21-01/01-acceptance-1.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-269",
+      "severity": "P2",
+      "title": "REPL project use A 后 run <dir B> 被注入的 -project A 覆盖，静默执行 A 的 workflow",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待第二次验收）",
+      "evidence": "2026-12-21-01/01-acceptance-1.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-270",
+      "severity": "P3",
+      "title": "close 在一个 scheduler 失败、另一个成功时吞掉 firstErr 返回 nil → API 误报成功",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待第二次验收）",
+      "evidence": "2026-12-21-01/01-acceptance-1.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-271",
+      "severity": "P3",
+      "title": "CR-234 修复后 API/MCP 文档未同步：docs/mcp.md 仍教传 by（现被 decodeStrict 拒绝），未文档化 approval.token/X-Truss-Approval-Token",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待第二次验收）",
+      "evidence": "2026-12-21-01/01-acceptance-1.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-272",
+      "severity": "P3",
+      "title": "approval 历史 512 上限不覆盖 approved 记录，仍可在 TTL 内无界增长（每条 16KiB reason）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待第二次验收）",
+      "evidence": "2026-12-21-01/01-acceptance-1.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-273",
+      "severity": "P3",
+      "title": "decision answer 创建 .claim 后若 CreateTemp/Write/Close/Rename 失败不清理 claim，重试永久 409 直至超时",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待第二次验收）",
+      "evidence": "2026-12-21-01/01-acceptance-1.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-274",
+      "severity": "P3",
+      "title": "RESULT 开头仍写“修复进行中/本轮 findings 均为 open”，与实际修复/验收状态矛盾（本次验收已纠正 round.status）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待第二次验收）",
+      "evidence": "2026-12-21-01/01-acceptance-1.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-275",
+      "severity": "P3",
+      "title": "CR workflow 没有 RESULT 门禁；缺 RESULT 时 cr-render/cr-check/doc-sync 与 round finish 全绿",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待第二次验收）",
+      "evidence": "2026-12-21-01/01-acceptance-1.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-276",
+      "severity": "P2",
+      "title": "文档化的 flag-after-positional 对 run get 与 plugin 生命周期仍失败/打错默认宿主（可误卸载）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待第二次验收）",
+      "evidence": "2026-12-21-01/01-acceptance-1.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-277",
+      "severity": "P3",
+      "title": "25 条修复无新增回归测试：仅 projects_test.go 调整一个既有断言（+9/-2）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（新增回归测试）",
+      "evidence": "2026-12-21-01/01-acceptance-1.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-278",
+      "severity": "P1",
+      "title": "runtime 构建期间并发 reload/spec 刷新被覆盖：旧权限/旧 token 作为 fresh runtime 生效；pc.Approvals 仍有锁外读",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/02-acceptance-2.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-279",
+      "severity": "P2",
+      "title": "仅改 project.json 任意字段也会在 active run 中替换 ApprovalManager，pending 审批被孤立/丢失",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/02-acceptance-2.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-280",
+      "severity": "P2",
+      "title": "REPL project use A; run . 仍跑 cwd；直接 -project 不再优先于位置参数（help 仍说优先）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/02-acceptance-2.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-281",
+      "severity": "P2",
+      "title": "REPL 分词仍损坏 UNC 路径与尾反斜杠",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/02-acceptance-2.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-282",
+      "severity": "P2",
+      "title": "--force 对已登记在外层 workspace 的 child 项目仍报重复 id/path",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/02-acceptance-2.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-283",
+      "severity": "P2",
+      "title": "workflow add 在安全检查前 MkdirAll 经 junction 在目标外创建目录",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/02-acceptance-2.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-284",
+      "severity": "P2",
+      "title": "template import --force 失败回滚仍穿过 symlink/junction 写目标外文件",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/02-acceptance-2.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-285",
+      "severity": "P2",
+      "title": "listenWithFallback 在 port 0/wildcard 下发布请求串而非真实监听地址，daemon readiness 假失败并杀子进程",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/02-acceptance-2.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-286",
+      "severity": "P2",
+      "title": "stopAll 在 Stop 后才标 stale，stopPlugin 不 invalidate；失败卸载/reload 旧 token 仍有效",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/02-acceptance-2.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-287",
+      "severity": "P2",
+      "title": "PID 校验只比可执行映像路径：同 exe 的无关 Truss 实例会通过；check 与 Kill 间仍 TOCTOU",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/02-acceptance-2.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-288",
+      "severity": "P3",
+      "title": "模板导出收窄替换后，workspace 与 description 中的派生名称仍保留源项目名",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/02-acceptance-2.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-289",
+      "severity": "P3",
+      "title": "模板失败回滚仍遗留新目录；workspace.json 写入失败不恢复旧 workspace；无 --force 的既有空目标失败留文件",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/02-acceptance-2.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-290",
+      "severity": "P3",
+      "title": "审批文档/CLI 说明仍有残余不一致（approval_list project 缺失、CLI -by 语义、MCP 仍接受并转发 by）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/02-acceptance-2.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-291",
+      "severity": "P3",
+      "title": "CR-240 剩余：/v1/logs 仍对项目 token 403，truss run list/get 仍固定 admin token",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/02-acceptance-2.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-292",
+      "severity": "P3",
+      "title": "CR-277 新增测试仍只覆盖部分路径，关键回归无测试",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（补充回归测试）",
+      "evidence": "2026-12-21-01/02-acceptance-2.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-293",
+      "severity": "P2",
+      "title": "目标根为 Windows junction 时 writeNewFiles 绕过逐组件安全写，整项目/模板写到外部目录并 exit 0",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/03-acceptance-3.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-294",
+      "severity": "P2",
+      "title": "重复 truss serve -daemon 在健康检查前删掉运行中 daemon 的 truss.addr，使 truss stop 永久失败",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/04-acceptance-4.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-295",
+      "severity": "P3",
+      "title": "模板导出 description 的全局子串替换在短项目名时破坏普通单词（a workspace → b workspbce）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/03-acceptance-3.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-296",
+      "severity": "P3",
+      "title": "REPL project use 只注入 run/approval，workflow list/add 等仍从进程 cwd 查找（CR-248 残余）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/03-acceptance-3.md; 2026-12-21-01/RESULT.md"
+    },
+    {
+      "id": "CR-297",
+      "severity": "P3",
+      "title": "CR-292/277 回归测试仍不足：未覆盖 build×reload 并发、lifecycle、junction/rollback、root junction、重复 daemon+stop 等",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待复验）",
+      "evidence": "2026-12-21-01/03-acceptance-3.md; 2026-12-21-01/RESULT.md"
+    }
+  ],
+  "acceptance": {
+    "acceptedByRole": "verifier",
+    "outcome": "accepted",
+    "evidence": "ledger acceptance",
+    "date": "2026-12-21"
+  }
+}

@@ -77,3 +77,14 @@
 
 - 按 `.devnote/0082-host-projects-runtime-stack.md` 五切片实施所有权/invariant 重整（含本报告 CR-298～305、309、311 等）。
 - 归档 `.devnote/0083-same-project-concurrency-draft.md` 作为 v2+ 草案，不在本轮实施。
+
+补充一致性（迁移）：
+- CR-314
+- CR-315
+- CR-316
+- CR-317
+- CR-318
+- CR-319
+- CR-320
+- CR-321
+- CR-322

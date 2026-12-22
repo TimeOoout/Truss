@@ -134,3 +134,10 @@ CR-002: fix / defer
 - 覆盖率：gate 85.4%、graph 81.4%、httpapi 76.2%、manifest 64.2%、repair 85.6%、runtime 71.2%，`cmd/truss` 与 `internal/app` 为 0%。
 
 > 行号基于 `5fb673d` + 当前工作区。`cmd/truss/main.go` 有未提交修改，引用前请以实际文件为准。
+
+补充一致性（迁移）：
+- CR-009
+- CR-014
+- CR-016
+- CR-022
+- CR-023

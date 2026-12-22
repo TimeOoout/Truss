@@ -1,0 +1,226 @@
+{
+  "schema": "truss.round/v1",
+  "roundId": "2026-12-11",
+  "date": "2026-12-11",
+  "baseCommit": "",
+  "headCommit": "",
+  "status": "accepted",
+  "reviewer": "independent CR",
+  "verifier": "verifier",
+  "notesFile": "README.md",
+  "findings": [
+    {
+      "id": "CR-001",
+      "severity": "P0",
+      "title": "budget: 0 表示不限预算，但 Plan.Feasible() 判成“预算为零”，修复成功后返回 feasible:false",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-002",
+      "severity": "P0",
+      "title": "Exec 第一次 Start 失败后重试，第二次 Wait 会 close 已关闭的 exited channel，直接 panic",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-003",
+      "severity": "P0",
+      "title": "重复 manifest → 200 + 空 violations；manifests:[null] → panic → 500",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-004",
+      "severity": "P3",
+      "title": "文档说 M-008/M-009/M-010/M-011/M-012/M-015 可修复；repair 实际只生成图规则/observed 候选",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-005",
+      "severity": "P3",
+      "title": "hard/soft 与 onFailure 两个事实来源；Gate 全部按 error，onFailure 只有校验、没有读取",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-006",
+      "severity": "P3",
+      "title": "/v1/check 有 unverified，/v1/repair 没有；external 插件修复结果看起来像“全查过了”",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-007",
+      "severity": "P3",
+      "title": "Health 的 healthTimeout 不是真正的请求超时",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-008",
+      "severity": "P3",
+      "title": "响应体和 stdout 没有上限",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-009",
+      "severity": "P0",
+      "title": "版本规范化在 graph 和 repair 之间不一致",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-010",
+      "severity": "P3",
+      "title": "HTTP 层没有请求超时，修复路径有 CPU 放大面",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-011",
+      "severity": "P3",
+      "title": "external 插件的信任边界没有闭合",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-012",
+      "severity": "P3",
+      "title": "observed 是自述的，Gate 却当作可信证据；G-004/5/6 可被空 observed 绕过",
+      "files": [],
+      "status": "deferred",
+      "disposition": "押后 v2",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-013",
+      "severity": "P3",
+      "title": "批量诊断缺少清单归属",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-014",
+      "severity": "P3",
+      "title": "修复计划契约有空洞",
+      "files": [],
+      "status": "deferred",
+      "disposition": "未修",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-015",
+      "severity": "P3",
+      "title": "health.type / tool 被忽略",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-016",
+      "severity": "P3",
+      "title": "M-007 的“合法 JSON Schema”名不副实",
+      "files": [],
+      "status": "deferred",
+      "disposition": "未修",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-017",
+      "severity": "P3",
+      "title": "文档和实现的漂移",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-018",
+      "severity": "P3",
+      "title": "实验统计口径有一个潜在错误",
+      "files": [],
+      "status": "deferred",
+      "disposition": "未修",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-019",
+      "severity": "P3",
+      "title": "测试缺口与覆盖率",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-020",
+      "severity": "P3",
+      "title": "仓库卫生：脚本、环境、CI",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-021",
+      "severity": "P0",
+      "title": "默认监听从 127.0.0.1 改成 0.0.0.0，注释仍写只绑本机；API 无鉴权",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-022",
+      "severity": "P3",
+      "title": "/v1/plugins 是空占位，API 表面大于实现",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "bugs/2026-12-11.md"
+    },
+    {
+      "id": "CR-023",
+      "severity": "P3",
+      "title": "manifest.Parse 在生产路径没有调用，HTTP 解码也不拒绝尾随内容",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分",
+      "evidence": "bugs/2026-12-11.md"
+    }
+  ],
+  "acceptance": {
+    "acceptedByRole": "verifier",
+    "outcome": "accepted",
+    "evidence": "ledger acceptance",
+    "date": "2026-12-11"
+  }
+}

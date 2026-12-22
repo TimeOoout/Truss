@@ -1,5 +1,15 @@
 # Truss ROADMAP
 
+```truss-meta
+{
+  "schema": "truss.roadmap/v1",
+  "updatedAt": "2026-12-22",
+  "currentVersion": "v2.5.8-alpha",
+  "latestRound": "",
+  "latestCommit": ""
+}
+```
+
 > **本文件是进度的唯一事实来源。** 任何"做到哪了"的问题，答案只在这里。
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
@@ -515,3 +525,17 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 | 2026-12-13 | 第五轮修复验收**未通过**：P1 通过；CR-088 未实现且修复记录虚报、CR-090（失败安装停掉全部插件）为新增回归；返工后重跑，见 `07-acceptance.md` |
 | 2026-12-13 | 第五轮第二次验收**通过（有条件）**：CR-090/CR-091 返工验证通过，P1/P2 闭合；余 4 条收尾条件（CR-064/077/080/093）与台账修正，见 `08-acceptance-2.md`、`09-ledger-audit.md` |
 | 2026-12-13 | 第五轮第三次验收（最终）**通过**：收尾条件落实、台账 96 条按审计更正（72/12/6/1/4/1）；版本落 `v1.0.9-beta`，第五轮 CR 闭合，下一步 M9 |
+
+## 决策索引
+
+<!-- BEGIN RECORDS:ROADMAP-DECISIONS -->
+| devnoteId | date | title | status | roundId | crIds | milestones |
+|---|---|---|---|---|---|---|
+<!-- END RECORDS:ROADMAP-DECISIONS -->
+
+## 轮次表
+
+<!-- BEGIN RECORDS:ROADMAP-ROUNDS -->
+| roundId | date | resultStatus | crIds | devnoteIds | runId/evidence | roadmapChanges |
+|---|---|---|---|---|---|---|
+<!-- END RECORDS:ROADMAP-ROUNDS -->

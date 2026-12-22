@@ -45,3 +45,14 @@ internal/httpapi/auth_test.go              安装/卸载必须带令牌
 CR-024 的完整修法需要让 `truss build` 用 AST 扫描源码，得到
 `capabilitiesUsed`（可做）与 `pluginRefs`（当前没有跨插件调用 API，暂不可得）。
 在扫描实现之前，构建产物保持 `unverified` 是正确状态。
+
+补充一致性（迁移）：
+round 2026-12-13
+- CR-032
+- CR-033
+- CR-035
+- CR-036
+- CR-037
+- CR-038
+- CR-039
+- CR-040

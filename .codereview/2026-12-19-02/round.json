@@ -1,0 +1,361 @@
+{
+  "schema": "truss.round/v1",
+  "roundId": "2026-12-19-02",
+  "date": "2026-12-19",
+  "baseCommit": "",
+  "headCommit": "",
+  "status": "accepted",
+  "reviewer": "independent CR",
+  "verifier": "verifier",
+  "notesFile": "README.md",
+  "findings": [
+    {
+      "id": "CR-160",
+      "severity": "P3",
+      "title": "token/ctl map 被 factory 在 Open 重建时无锁写（并发读写）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-161",
+      "severity": "P3",
+      "title": "Scheduler Open 与 Stop 不互斥",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-162",
+      "severity": "P3",
+      "title": "reload 先停旧栈再换指针",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-163",
+      "severity": "P3",
+      "title": "capability checkReal→WriteFile TOCTOU",
+      "files": [],
+      "status": "accepted",
+      "disposition": "接受边界",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-164",
+      "severity": "P3",
+      "title": "/v1/check /v1/repair 无鉴权、无工作量预算",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-165",
+      "severity": "P3",
+      "title": "app.go 注释声称 0600=同用户 ACL",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-166",
+      "severity": "P3",
+      "title": "app.go/localhost.go/router.go 过期注释",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-167",
+      "severity": "P3",
+      "title": "三段式文件头只校验了版本行",
+      "files": [],
+      "status": "accepted",
+      "disposition": "接受边界",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-168",
+      "severity": "P3",
+      "title": "空 .lock 永不清锁",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-169",
+      "severity": "P3",
+      "title": "端口顺延 20 个可能让客户端误连",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-170",
+      "severity": "P3",
+      "title": "capability HTTP 1MiB 与内部 16MiB 上限矛盾",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-171",
+      "severity": "P3",
+      "title": "repair 成对操作只应用一半",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-172",
+      "severity": "P3",
+      "title": "安装目录逐文件写非原子",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-173",
+      "severity": "P3",
+      "title": "stack.start 死代码、令牌非常量时间比较",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-174",
+      "severity": "P3",
+      "title": "CR 编号自指/引用密集（流程取舍）",
+      "files": [],
+      "status": "accepted",
+      "disposition": "接受",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-175",
+      "severity": "P1",
+      "title": "normalizeAddr @ 绕过回环检查把 /call 与令牌发往外部主机",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-176",
+      "severity": "P1",
+      "title": "lazyPythonRuntime Start/Call 长期持锁，Stop 无法取消",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-177",
+      "severity": "P1",
+      "title": "bus.publish 无递归/环路防护",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-178",
+      "severity": "P1",
+      "title": "python.dependencies pip 安装执行不可信 setup.py/VCS 代码",
+      "files": [],
+      "status": "accepted",
+      "disposition": "接受边界（文档）",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-179",
+      "severity": "P2",
+      "title": "build plugin.json 缺 config 字段（M23）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-180",
+      "severity": "P2",
+      "title": "AST 能力扫描只覆盖 fs.read/write；PluginRefs 未写",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-181",
+      "severity": "P2",
+      "title": "安装记录 Hash 不在启动/打开时校验",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-182",
+      "severity": "P2",
+      "title": "只读 GET 端点全部免鉴权",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-183",
+      "severity": "P2",
+      "title": "cr/cr-fix builtin 只检查非空文件，是空壳门禁",
+      "files": [],
+      "status": "accepted",
+      "disposition": "接受边界（文档）",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-184",
+      "severity": "P2",
+      "title": "twc apply symlink 守卫不覆盖 Windows junction",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-185",
+      "severity": "P2",
+      "title": "工具链下载信任 HEAD Content-Length（DoS）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-186",
+      "severity": "P2",
+      "title": "workflow 节点无默认超时",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-187",
+      "severity": "P2",
+      "title": "exec 插件继承宿主全部环境变量",
+      "files": [],
+      "status": "accepted",
+      "disposition": "接受边界（文档）",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-188",
+      "severity": "P2",
+      "title": "round lease 固定 1h 无续租",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-189",
+      "severity": "P3",
+      "title": "令牌比较非常量时间",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-190",
+      "severity": "P3",
+      "title": "capability/plugin_call 所有错误都映射 403",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-191",
+      "severity": "P3",
+      "title": "plugin.call 深度依赖客户端 header",
+      "files": [],
+      "status": "accepted",
+      "disposition": "接受边界",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-192",
+      "severity": "P3",
+      "title": "runProject 插件未安装时留空 ID、报错不明确",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-193",
+      "severity": "P3",
+      "title": "registry 批量安装 I/O 失败不回收",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-194",
+      "severity": "P3",
+      "title": "handleBuild 粘贴源码只用插件名，不同 publisher 同名覆盖",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-195",
+      "severity": "P3",
+      "title": "文档/仓库卫生（README 徽章旧版本、过期 review-status/release-notes 等）",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-196",
+      "severity": "P3",
+      "title": "CI 缺 -race/staticcheck/gosec/覆盖率门槛",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分",
+      "evidence": "2026-12-19-02/RESULT.md"
+    },
+    {
+      "id": "CR-197",
+      "severity": "P3",
+      "title": "mcp logs 工具一次性读完整 events.jsonl",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-19-02/RESULT.md"
+    }
+  ],
+  "acceptance": {
+    "acceptedByRole": "verifier",
+    "outcome": "accepted",
+    "evidence": "ledger acceptance",
+    "date": "2026-12-19"
+  }
+}

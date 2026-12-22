@@ -1,0 +1,109 @@
+{
+  "schema": "truss.round/v1",
+  "roundId": "2026-12-20-02",
+  "date": "2026-12-20",
+  "baseCommit": "",
+  "headCommit": "",
+  "status": "accepted",
+  "reviewer": "independent CR",
+  "verifier": "verifier",
+  "notesFile": "README.md",
+  "findings": [
+    {
+      "id": "CR-220",
+      "severity": "P2",
+      "title": "`twc plan`（CLI/HTTP）无法为尚无 `workflows/*.json` 的项目生成首个 workflow",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-20-02/RESULT.md; 2026-12-20-02/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-221",
+      "severity": "P2",
+      "title": "演示页 `runWorkflow` 预填 `default`，只含非 default workflow 项目无法直接运行",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-20-02/RESULT.md; 2026-12-20-02/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-222",
+      "severity": "P3",
+      "title": "runs 缓存：文档/注释矛盾、preserve 快照竞态、空 `runsRoot` 误报",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-20-02/RESULT.md; 2026-12-20-02/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-223",
+      "severity": "P3",
+      "title": "`TRUSS_PROJECT_ROOT` 是宿主启动根而非当前 run 项目根；page 流未进 CI 集成验证",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-20-02/RESULT.md; 2026-12-20-02/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-224",
+      "severity": "P3",
+      "title": "planner 非法 workflow id 用 P-020；provider 的 workflowId 与请求未约束一致",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-20-02/RESULT.md; 2026-12-20-02/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-225",
+      "severity": "P3",
+      "title": "`CheckActivation` 空 path 兜底仍是 `workflow.json#...`",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-20-02/RESULT.md; 2026-12-20-02/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-226",
+      "severity": "P3",
+      "title": "Windows Python standalone E2E 有测试但 CI 未启用",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-20-02/RESULT.md; 2026-12-20-02/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-227",
+      "severity": "P3",
+      "title": "CI gofmt 未覆盖 truss-plugins Go 脚本；race 未含 project/workspace/CLI",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-20-02/RESULT.md; 2026-12-20-02/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-228",
+      "severity": "P3",
+      "title": "`build_template_dist.py` 默认版本过期且硬编码 `bin/truss.exe`",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-20-02/RESULT.md; 2026-12-20-02/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-229",
+      "severity": "P3",
+      "title": "README 状态句仍写“M10/M11 仍有收尾项”",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-20-02/RESULT.md; 2026-12-20-02/01-acceptance-1.md"
+    }
+  ],
+  "acceptance": {
+    "acceptedByRole": "verifier",
+    "outcome": "accepted",
+    "evidence": "ledger acceptance",
+    "date": "2026-12-20"
+  }
+}

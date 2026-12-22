@@ -27,7 +27,8 @@ func parseRoadmapMilestones(text string) (map[string]bool, error) {
 	for _, l := range lines {
 		t := strings.TrimSpace(l)
 		if strings.HasPrefix(t, "## ") {
-			in = strings.TrimSpace(strings.TrimPrefix(t, "## ")) == "里程碑"
+			heading := strings.TrimSpace(strings.TrimPrefix(t, "## "))
+			in = strings.Contains(heading, "里程碑")
 			headerSeen = false
 			continue
 		}
@@ -42,7 +43,7 @@ func parseRoadmapMilestones(text string) (map[string]bool, error) {
 			headerSeen = true
 			continue
 		}
-		if strings.Contains(cols[0], "---") || strings.Contains(t, "---") {
+		if strings.Contains(cols[0], "---") || strings.Contains(t, "---") || strings.TrimSpace(cols[0]) == "编号" {
 			continue
 		}
 		id := strings.TrimSpace(cols[0])

@@ -1,0 +1,271 @@
+{
+  "schema": "truss.round/v1",
+  "roundId": "2026-12-18-02",
+  "date": "2026-12-18",
+  "baseCommit": "",
+  "headCommit": "",
+  "status": "accepted",
+  "reviewer": "independent CR",
+  "verifier": "verifier",
+  "notesFile": "README.md",
+  "findings": [
+    {
+      "id": "CR-119",
+      "severity": "P1",
+      "title": "wasm 工具内 Publish 到自己订阅的 topic 会永久死锁",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（第七轮修复）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-120",
+      "severity": "P1",
+      "title": "wasm 超时只标记失败、不能终止正在执行的模块",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（第七轮修复）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-121",
+      "severity": "P1",
+      "title": "wasm 的 stdin 写入无超时且写在 timer 之前",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（第七轮修复）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-122",
+      "severity": "P2",
+      "title": "wasm 桥接的 plugin.call / bus.* 无审计",
+      "files": [],
+      "status": "deferred",
+      "disposition": "未修（接受，归后续）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-123",
+      "severity": "P2",
+      "title": "CallDependency 不限 tool：可用保留工具 `__truss_event` 绕过 bus.publish",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（第七轮修复）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-124",
+      "severity": "P2",
+      "title": "bus.Retain 按短名保留订阅：升级后不再声明 bus.subscribe 仍会收到投递",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（第七轮修复）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-125",
+      "severity": "P2",
+      "title": "wasm plugin.call 的 depth 取自插件可伪造的 args[\"depth\"]；事件处理不设 depth",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（第七轮修复）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-126",
+      "severity": "P2",
+      "title": "wasm stdout 读行与 stderr 缓冲无上限",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分（内存/stderr 已限，stdout 行未限）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-127",
+      "severity": "P2",
+      "title": "Python venv 准备是 eager 的（stack.load 的 factory，context.Background，最长 10 分钟）",
+      "files": [],
+      "status": "deferred",
+      "disposition": "未修（接受，归后续）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-128",
+      "severity": "P2",
+      "title": "pythonEnvWithTemp 透传 os.Environ（含 TRUSS_INSECURE/TRUSS_HOST_TOKEN）给 pip/venv/uv",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（第七轮修复）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-129",
+      "severity": "P2",
+      "title": "Python 解释器解析：TRUSS_PYTHON 相对命令被拼进插件目录；不试 py -3；PATH 每名只取首个",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分（裸命令名已修）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-130",
+      "severity": "P2",
+      "title": "venv 原子切换的崩溃窗口/回滚错误忽略/在旧调度器 Stop 之前切换",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分（原子替换有，崩溃窗口未修）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-131",
+      "severity": "P2",
+      "title": "fix builtin 跟随硬链/符号链接改项目外文件；init -force 同样",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分（symlink 已跳过，硬链未修）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-132",
+      "severity": "P2",
+      "title": "非 ASCII 项目名：init 写完文件后 P-002 校验失败、残留半成品",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（第七轮修复）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-133",
+      "severity": "P2",
+      "title": "dist zip 不含 LICENSES/（wazero/x-sys 许可正文），THIRD_PARTY_NOTICES 引用它",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（第七轮修复）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-134",
+      "severity": "P3",
+      "title": "dependencies 原样写 requirements.txt：可注入 pip 选项（--no-index 等）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（第七轮修复）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-135",
+      "severity": "P3",
+      "title": "外部模板根 Join(root,spec) 无校验（../outside 可加载）；-list 不去重",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分（路径穿越已拒，未去重）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-136",
+      "severity": "P3",
+      "title": "gofmt -l 用 Output() 丢 stderr：语法错只报 exit status 2",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（第七轮修复）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-137",
+      "severity": "P3",
+      "title": "过期文档/文件头合集",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-138",
+      "severity": "P3",
+      "title": "6 个 .pyc 被 git 跟踪；.gitignore 无 __pycache__/*.pyc",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（第七轮修复）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-139",
+      "severity": "P3",
+      "title": "busPublish 任何错误都回 403 记 denied；部分投递仍继续",
+      "files": [],
+      "status": "deferred",
+      "disposition": "未修（接受，归后续）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-140",
+      "severity": "P3",
+      "title": "twc_apply 的 os.WriteFile 跟随 symlink/junction；dir 不限启动项目",
+      "files": [],
+      "status": "deferred",
+      "disposition": "未修（接受，归后续）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-141",
+      "severity": "P3",
+      "title": "测试缺口：cmd/truss 无测试；fix 测试任何错误都 Skip；模板 E2E 断言恒假",
+      "files": [],
+      "status": "deferred",
+      "disposition": "未修（接受，归后续）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-142",
+      "severity": "P3",
+      "title": "buildPython 不自动注入 sdk/python/truss_sdk.py",
+      "files": [],
+      "status": "deferred",
+      "disposition": "未修（接受，归后续）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-143",
+      "severity": "P2",
+      "title": "Wasm.Call 的 TryLock 把正常并发调用也当「重入」立即拒绝（第七轮验收新增）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（beta.3：callSem 排队 + ctx 重入标记）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-144",
+      "severity": "P3",
+      "title": "本轮修复没有任何回归测试（第七轮验收新增）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（beta.3：wasm 并发/重入/超时测试 + TestWritePipeTimeout）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-145",
+      "severity": "P3",
+      "title": "台账没有随 RESULT 更新（第七轮验收新增）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（beta.3：台账已回填）。",
+      "evidence": "bugs/2026-12-18.md"
+    },
+    {
+      "id": "CR-146",
+      "severity": "P3",
+      "title": "CR-121 残余：replyCapability 写超时后不 setFailed/shutdown（第七轮验收新增）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（beta.3：replyCapability 失败 setFailed+shutdown）。",
+      "evidence": "bugs/2026-12-18.md"
+    }
+  ],
+  "acceptance": {
+    "acceptedByRole": "verifier",
+    "outcome": "accepted",
+    "evidence": "ledger acceptance",
+    "date": "2026-12-18"
+  }
+}

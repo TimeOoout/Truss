@@ -1,0 +1,136 @@
+{
+  "schema": "truss.round/v1",
+  "roundId": "2026-12-19-01",
+  "date": "2026-12-19",
+  "baseCommit": "",
+  "headCommit": "",
+  "status": "accepted",
+  "reviewer": "independent CR",
+  "verifier": "verifier",
+  "notesFile": "README.md",
+  "findings": [
+    {
+      "id": "CR-147",
+      "severity": "P0",
+      "title": "round finish 的 fencing / round id 可被 0 与空串绕过",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "evidence": "bugs/2026-12-19.md"
+    },
+    {
+      "id": "CR-148",
+      "severity": "P0",
+      "title": "round state 无文件锁/CAS，并发 Start 都成功",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "evidence": "bugs/2026-12-19.md"
+    },
+    {
+      "id": "CR-149",
+      "severity": "P1",
+      "title": "dev-workflow 工具失败返回 ok:false，workflow/CI 自检仍报 ok",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "evidence": "bugs/2026-12-19.md"
+    },
+    {
+      "id": "CR-150",
+      "severity": "P1",
+      "title": "truss twc context 未接入 CLI dispatch",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "evidence": "bugs/2026-12-19.md"
+    },
+    {
+      "id": "CR-151",
+      "severity": "P2",
+      "title": "MCP round_finish schema 未声明 fencing/handoff",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "evidence": "bugs/2026-12-19.md"
+    },
+    {
+      "id": "CR-152",
+      "severity": "P2",
+      "title": "ContextPack 忽略损坏 state",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "evidence": "bugs/2026-12-19.md"
+    },
+    {
+      "id": "CR-153",
+      "severity": "P2",
+      "title": "repo_workflow_selfcheck 固定复用 data 目录，复跑 HTTP 400",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "evidence": "bugs/2026-12-19.md"
+    },
+    {
+      "id": "CR-154",
+      "severity": "P2",
+      "title": "demo token 移除后安全文档仍称服务端注入",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "evidence": "bugs/2026-12-19.md"
+    },
+    {
+      "id": "CR-155",
+      "severity": "P3",
+      "title": "M30/MCP 文档与文件头仍写未开始/后置/只读",
+      "files": [],
+      "status": "deferred",
+      "disposition": "部分（主要文档已修，见 RESULT.md）。",
+      "evidence": "bugs/2026-12-19.md"
+    },
+    {
+      "id": "CR-156",
+      "severity": "P3",
+      "title": "newID 忽略 crypto/rand.Read 错误",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "evidence": "bugs/2026-12-19.md"
+    },
+    {
+      "id": "CR-157",
+      "severity": "P1",
+      "title": "O_EXCL rounds.lock 无 stale-lock 恢复，崩溃后永久阻塞 round 协议",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "evidence": "bugs/2026-12-19.md"
+    },
+    {
+      "id": "CR-158",
+      "severity": "P3",
+      "title": "bugs 台账未随 RESULT 回填",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "evidence": "bugs/2026-12-19.md"
+    },
+    {
+      "id": "CR-159",
+      "severity": "P3",
+      "title": "导出的 round.Finish 永远失败，注释仍是旧契约",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修/见 2026-12-19-01/RESULT.md（CR-157 OS lock 修复）。",
+      "evidence": "bugs/2026-12-19.md"
+    }
+  ],
+  "acceptance": {
+    "acceptedByRole": "verifier",
+    "outcome": "accepted",
+    "evidence": "ledger acceptance",
+    "date": "2026-12-19"
+  }
+}

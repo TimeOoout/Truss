@@ -1,0 +1,109 @@
+{
+  "schema": "truss.round/v1",
+  "roundId": "2026-12-20",
+  "date": "2026-12-20",
+  "baseCommit": "",
+  "headCommit": "",
+  "status": "accepted",
+  "reviewer": "independent CR",
+  "verifier": "verifier",
+  "notesFile": "README.md",
+  "findings": [
+    {
+      "id": "CR-210",
+      "severity": "P2",
+      "title": "演示页「运行工作流」不带 workflow → 多 workflow 项目（含本仓库）报\"存在多个 workflow\"",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-20/RESULT.md; 2026-12-20-02/README.md"
+    },
+    {
+      "id": "CR-211",
+      "severity": "P2",
+      "title": "site-workflow `find_root()` 靠 cwd/安装路径找项目根；`-data` 在仓库外时 page 流 site-build 失败",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-20/RESULT.md; 2026-12-20-02/README.md"
+    },
+    {
+      "id": "CR-212",
+      "severity": "P2",
+      "title": "`twc plan`/`apply` 硬编码 `workflows/default.json`（Candidate 无 workflow id）→ 非 default 命名的 workflow 不被更新",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-20/RESULT.md; 2026-12-20-02/README.md"
+    },
+    {
+      "id": "CR-213",
+      "severity": "P3",
+      "title": "CLI/MCP 帮助写\"省略时 default 或唯一\"，实际无 default 回退（devnote 0074 已移除 default 特殊含义）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-20/RESULT.md; 2026-12-20-02/README.md"
+    },
+    {
+      "id": "CR-214",
+      "severity": "P3",
+      "title": "workflow id 非法/重复复用 P-020/P-021（docs 归属 planner/gap/template）；非法时同时多报 P-000\"缺少 workflow\"",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-20/RESULT.md; 2026-12-20-02/README.md"
+    },
+    {
+      "id": "CR-215",
+      "severity": "P3",
+      "title": "`CheckActivation` 诊断 path 仍是不存在的 `workflow.json#nodes[i].plugin`；多 workflow 无法区分归属",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-20/RESULT.md; 2026-12-20-02/README.md"
+    },
+    {
+      "id": "CR-216",
+      "severity": "P3",
+      "title": "三处注释仍写 `runs/<run-id>/`（实际 `runs/workflows/<run-id>/`）",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-20/RESULT.md; 2026-12-20-02/README.md"
+    },
+    {
+      "id": "CR-217",
+      "severity": "P3",
+      "title": "`docs/twc-schemas.md §6` 仍把 planner 入口/写回、事件总线/wasm/Python 列为\"后续\"；`docs/positioning.md` 仍写 M20/M21/M22/M30 尚未实现",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-20/RESULT.md; 2026-12-20-02/README.md"
+    },
+    {
+      "id": "CR-218",
+      "severity": "P3",
+      "title": "模板 workflow 校验比运行时宽：递归找 `workflows/**/*.json` 即算有、不校验 id；init 成功但 `project check` 失败",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-20/RESULT.md; 2026-12-20-02/README.md"
+    },
+    {
+      "id": "CR-219",
+      "severity": "P3",
+      "title": "测试缺口：无 ambiguous 入口、demo 页 workflow、非默认 data dir 的 page 流、apply 非 default 命名、嵌套模板 workflow 的用例",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修",
+      "evidence": "2026-12-20/RESULT.md; 2026-12-20-02/README.md"
+    }
+  ],
+  "acceptance": {
+    "acceptedByRole": "verifier",
+    "outcome": "accepted",
+    "evidence": "ledger acceptance",
+    "date": "2026-12-20"
+  }
+}

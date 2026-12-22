@@ -12,3 +12,9 @@
 - **CR-156/P3 已修**：`newID` 检查 `crypto/rand.Read` 错误并返回 error；`Start` 传播错误。
 
 验证：`go test -count=1 ./...` 362 pass（287 顶层 + 75 子测试）+ 1 skip，`go vet` 通过，build 12,311,040 B（版本 v2.2.1-beta.1）。
+
+补充一致性（迁移）：
+round 2026-12-19-01
+- CR-157
+- CR-158
+- CR-159

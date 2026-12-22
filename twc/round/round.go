@@ -33,15 +33,16 @@ type Round struct {
 	Node            string     `json:"node"`
 	Status          string     `json:"status"` // started / finished
 	Outcome         string     `json:"outcome,omitempty"`
-	Summary         string     `json:"summary,omitempty"`
+	Summary         string     `json:"-"`
 	BaseVersion     int        `json:"baseVersion"`
 	StartedAt       time.Time  `json:"startedAt"`
 	FinishedAt      *time.Time `json:"finishedAt,omitempty"`
-	ChecksPassed    bool       `json:"checksPassed,omitempty"`
-	CheckViolations int        `json:"checkViolations,omitempty"`
+	ChecksPassed    bool       `json:"-"`
+	CheckViolations int        `json:"-"`
 	FencingToken    uint64     `json:"fencingToken"`
 	LeaseExpiresAt  time.Time  `json:"leaseExpiresAt"`
-	Handoff         *Handoff   `json:"handoff,omitempty"`
+	Handoff         *Handoff   `json:"-"`
+	JournalPath     string     `json:"journalPath,omitempty"`
 }
 
 type State struct {
@@ -267,7 +268,7 @@ func StartWithWorkflow(dir, workflow, node string) (StartResult, error) {
 	if idErr != nil {
 		return StartResult{}, idErr
 	}
-	r := Round{ID: rid, Workflow: wf.ID, Node: node, Status: "started", BaseVersion: st.StateVersion, StartedAt: now, FencingToken: st.FencingCounter, LeaseExpiresAt: now.Add(time.Hour)}
+	r := Round{ID: rid, Workflow: wf.ID, Node: node, Status: "started", BaseVersion: st.StateVersion, StartedAt: now, FencingToken: st.FencingCounter, LeaseExpiresAt: now.Add(time.Hour), JournalPath: journalRelPath(rid)}
 	st.Round = &r
 	if err := save(root, st); err != nil {
 		return StartResult{}, err
@@ -344,6 +345,7 @@ func FinishWithHandoff(dir, roundID, outcome, summary string, fencing uint64, ha
 		done.Handoff = &h
 	}
 	done.FinishedAt = &now
+	done.JournalPath = journalRelPath(done.ID)
 	st.Round = nil
 	st.Last = &done
 	st.StateVersion++

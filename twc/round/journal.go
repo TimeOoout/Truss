@@ -49,6 +49,10 @@ func journalPath(projectDir, roundID string) string {
 	return filepath.Join(filepath.Dir(statePath(projectDir)), "rounds", roundID+".json")
 }
 
+func journalRelPath(roundID string) string {
+	return "rounds/" + roundID + ".json"
+}
+
 func writeJournal(projectDir string, j Journal) error {
 	j.Schema = "truss.round-journal/v1"
 	path := journalPath(projectDir, j.RoundID)

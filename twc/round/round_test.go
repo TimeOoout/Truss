@@ -53,6 +53,16 @@ func TestRoundStartFinish(t *testing.T) {
 	if fin.State.StateVersion != 1 || fin.Round.Status != "finished" || fin.Round.Outcome != "ok" {
 		t.Fatalf("finish 结果不对: %+v", fin)
 	}
+	rawState, rerr := os.ReadFile(statePath(root))
+	if rerr != nil {
+		t.Fatal(rerr)
+	}
+	if strings.Contains(string(rawState), `"summary"`) || strings.Contains(string(rawState), `"handoff"`) {
+		t.Fatalf("rounds.json 仅应保留索引字段，不应重复内容: %s", rawState)
+	}
+	if !strings.Contains(string(rawState), `"journalPath": "rounds/`+start.Round.ID+`.json"`) && !strings.Contains(string(rawState), `"journalPath":"rounds/`+start.Round.ID+`.json"`) {
+		t.Fatalf("rounds.json 缺少 journalPath: %s", rawState)
+	}
 	if _, err := FinishFenced(root, start.Round.ID, "ok", "again", start.Round.FencingToken); err == nil {
 		t.Fatal("没有 active round 时 finish 应失败")
 	}

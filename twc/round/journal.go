@@ -1,4 +1,4 @@
-// 本文件（journal.go）：0088 RoundJournal 初版（truss.round-journal/v1，dataDir projects/<id>/rounds/<roundId>.json）。
+// 本文件（journal.go）：0088 RoundJournal（truss.round-journal/v1，dataDir projects/<id>/rounds/<roundId>.json）。
 //
 // truss: v2.5.8-alpha
 
@@ -15,34 +15,64 @@ import (
 )
 
 type JournalDecision struct {
-	Node   string `json:"node"`
-	Actor  string `json:"actor,omitempty"`
-	Prompt string `json:"prompt,omitempty"`
-	Answer string `json:"answer"`
+	ID        string   `json:"id"`
+	Source    string   `json:"source"`
+	Node      string   `json:"node,omitempty"`
+	RunID     string   `json:"runId,omitempty"`
+	Actor     string   `json:"actor,omitempty"`
+	Question  string   `json:"question"`
+	Options   []string `json:"options,omitempty"`
+	Choice    string   `json:"choice"`
+	Rationale string   `json:"rationale,omitempty"`
+	At        string   `json:"at"`
 }
 
 type JournalAction struct {
+	ID     string `json:"id"`
 	Kind   string `json:"kind"`
-	RunID  string `json:"runId,omitempty"`
-	Status string `json:"status,omitempty"`
+	Ref    string `json:"ref"`
+	Result string `json:"result"`
+	At     string `json:"at"`
+}
+
+type JournalArtifact struct {
+	Path string `json:"path"`
+	Kind string `json:"kind"`
+}
+
+type JournalCheck struct {
+	ID         string `json:"id"`
+	Kind       string `json:"kind"`
+	Passed     bool   `json:"passed"`
+	Violations int    `json:"violations"`
+	Evidence   string `json:"evidence"`
+	RunID      string `json:"runId,omitempty"`
+	At         string `json:"at"`
+}
+
+type JournalHandoff struct {
+	Summary       string   `json:"summary"`
+	Next          []string `json:"next,omitempty"`
+	OpenQuestions []string `json:"openQuestions,omitempty"`
 }
 
 type Journal struct {
-	Schema        string            `json:"schema"`
-	RoundID       string            `json:"roundId"`
-	Workflow      string            `json:"workflow"`
-	Node          string            `json:"node"`
-	Status        string            `json:"status"`
-	Outcome       string            `json:"outcome,omitempty"`
-	StartedAt     string            `json:"startedAt"`
-	FinishedAt    string            `json:"finishedAt,omitempty"`
-	RunIDs        []string          `json:"runIds,omitempty"`
-	Decisions     []JournalDecision `json:"decisions,omitempty"`
-	Actions       []JournalAction   `json:"actions,omitempty"`
-	Artifacts     []string          `json:"artifacts,omitempty"`
-	Summary       string            `json:"summary,omitempty"`
-	Next          string            `json:"next,omitempty"`
-	OpenQuestions []string          `json:"openQuestions,omitempty"`
+	Schema      string            `json:"schema"`
+	RoundID     string            `json:"roundId"`
+	Workflow    string            `json:"workflow"`
+	Node        string            `json:"node"`
+	Actor       string            `json:"actor,omitempty"`
+	Goal        string            `json:"goal,omitempty"`
+	BaseVersion int               `json:"baseVersion"`
+	StartedAt   string            `json:"startedAt"`
+	FinishedAt  string            `json:"finishedAt,omitempty"`
+	Outcome     string            `json:"outcome,omitempty"`
+	RunIDs      []string          `json:"runIds"`
+	Decisions   []JournalDecision `json:"decisions"`
+	Actions     []JournalAction   `json:"actions"`
+	Artifacts   []JournalArtifact `json:"artifacts"`
+	Checks      []JournalCheck    `json:"checks"`
+	Handoff     *JournalHandoff   `json:"handoff,omitempty"`
 }
 
 func journalPath(projectDir, roundID string) string {
@@ -53,8 +83,25 @@ func journalRelPath(roundID string) string {
 	return "rounds/" + roundID + ".json"
 }
 
+func nowRFC3339() string { return time.Now().UTC().Format(time.RFC3339) }
+
 func writeJournal(projectDir string, j Journal) error {
 	j.Schema = "truss.round-journal/v1"
+	if j.RunIDs == nil {
+		j.RunIDs = []string{}
+	}
+	if j.Decisions == nil {
+		j.Decisions = []JournalDecision{}
+	}
+	if j.Actions == nil {
+		j.Actions = []JournalAction{}
+	}
+	if j.Artifacts == nil {
+		j.Artifacts = []JournalArtifact{}
+	}
+	if j.Checks == nil {
+		j.Checks = []JournalCheck{}
+	}
 	path := journalPath(projectDir, j.RoundID)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
@@ -89,13 +136,32 @@ func ReadJournal(projectDir, roundID string) (Journal, error) {
 	if err := json.Unmarshal(raw, &j); err != nil {
 		return j, err
 	}
+	normalizeJournalSlices(&j)
 	if err := ValidateJournal(j); err != nil {
 		return j, err
 	}
 	return j, nil
 }
 
-// ValidateJournal checks the minimal schema/enums required by records-validate consumers.
+func normalizeJournalSlices(j *Journal) {
+	if j.RunIDs == nil {
+		j.RunIDs = []string{}
+	}
+	if j.Decisions == nil {
+		j.Decisions = []JournalDecision{}
+	}
+	if j.Actions == nil {
+		j.Actions = []JournalAction{}
+	}
+	if j.Artifacts == nil {
+		j.Artifacts = []JournalArtifact{}
+	}
+	if j.Checks == nil {
+		j.Checks = []JournalCheck{}
+	}
+}
+
+// ValidateJournal checks schema/enums/IDs/references for journal consumers.
 func ValidateJournal(j Journal) error {
 	if j.Schema != "truss.round-journal/v1" {
 		return fmt.Errorf("journal schema=%q 非法", j.Schema)
@@ -103,22 +169,112 @@ func ValidateJournal(j Journal) error {
 	if j.RoundID == "" || j.Workflow == "" || j.Node == "" {
 		return fmt.Errorf("journal 缺少 roundId/workflow/node")
 	}
-	switch j.Status {
-	case "started", "finished", "expired":
-	default:
-		return fmt.Errorf("journal status=%q 非法", j.Status)
+	if j.BaseVersion < 0 {
+		return fmt.Errorf("journal baseVersion 不能为负")
 	}
-	if j.Status == "finished" && j.Outcome == "" {
-		return fmt.Errorf("finished journal 缺少 outcome")
+	if _, err := time.Parse(time.RFC3339, j.StartedAt); err != nil {
+		return fmt.Errorf("journal startedAt 非法: %w", err)
 	}
-	for _, d := range j.Decisions {
-		if d.Node == "" {
-			return fmt.Errorf("journal decision 缺少 node")
+	if j.Outcome != "" {
+		switch j.Outcome {
+		case "ok", "failed", "expired":
+		default:
+			return fmt.Errorf("journal outcome=%q 非法", j.Outcome)
+		}
+		if j.FinishedAt == "" {
+			return fmt.Errorf("journal outcome 存在时 finishedAt 必填")
+		}
+		if _, err := time.Parse(time.RFC3339, j.FinishedAt); err != nil {
+			return fmt.Errorf("journal finishedAt 非法: %w", err)
 		}
 	}
+	if j.Actor != "" && j.Actor != "human" && j.Actor != "agent" && j.Actor != "system" {
+		return fmt.Errorf("journal actor=%q 非法", j.Actor)
+	}
+	if j.Outcome == "ok" || j.Outcome == "failed" {
+		if j.Handoff == nil || strings.TrimSpace(j.Handoff.Summary) == "" {
+			return fmt.Errorf("journal handoff.summary 必填")
+		}
+	}
+	runSet := map[string]bool{}
+	for _, id := range j.RunIDs {
+		if id == "" || runSet[id] {
+			return fmt.Errorf("journal runIds 为空或重复")
+		}
+		runSet[id] = true
+	}
+	decSet := map[string]bool{}
+	for _, d := range j.Decisions {
+		if d.ID == "" || decSet[d.ID] {
+			return fmt.Errorf("journal decision id 为空或重复")
+		}
+		decSet[d.ID] = true
+		switch d.Source {
+		case "decision-node", "human", "agent":
+		default:
+			return fmt.Errorf("journal decision %s source=%q 非法", d.ID, d.Source)
+		}
+		if d.Question == "" || d.Choice == "" || d.At == "" {
+			return fmt.Errorf("journal decision %s 缺少 question/choice/at", d.ID)
+		}
+		if _, err := time.Parse(time.RFC3339, d.At); err != nil {
+			return fmt.Errorf("journal decision %s at 非法: %w", d.ID, err)
+		}
+		if d.Source == "decision-node" {
+			if d.Node == "" || d.RunID == "" || !runSet[d.RunID] {
+				return fmt.Errorf("journal decision-node %s 缺少 node/合法 runId", d.ID)
+			}
+		}
+	}
+	checkSet := map[string]bool{}
+	for _, c := range j.Checks {
+		if c.ID == "" || checkSet[c.ID] {
+			return fmt.Errorf("journal check id 为空或重复")
+		}
+		checkSet[c.ID] = true
+		if c.Passed && c.Violations != 0 {
+			return fmt.Errorf("journal check %s passed=true 但 violations=%d", c.ID, c.Violations)
+		}
+		if c.Evidence == "" || c.At == "" {
+			return fmt.Errorf("journal check %s 缺少 evidence/at", c.ID)
+		}
+		if c.RunID != "" && !runSet[c.RunID] {
+			return fmt.Errorf("journal check %s runId %q 未登记", c.ID, c.RunID)
+		}
+	}
+	actionSet := map[string]bool{}
+	pairSet := map[string]bool{}
 	for _, a := range j.Actions {
-		if a.Kind == "" {
-			return fmt.Errorf("journal action 缺少 kind")
+		if a.ID == "" || actionSet[a.ID] {
+			return fmt.Errorf("journal action id 为空或重复")
+		}
+		actionSet[a.ID] = true
+		key := a.Kind + ":" + a.Ref
+		if pairSet[key] {
+			return fmt.Errorf("journal action (%s,%s) 重复", a.Kind, a.Ref)
+		}
+		pairSet[key] = true
+		switch a.Kind {
+		case "run":
+			if !runSet[a.Ref] {
+				return fmt.Errorf("journal action %s 引用未登记 runId", a.ID)
+			}
+		case "decision":
+			if !decSet[a.Ref] {
+				return fmt.Errorf("journal action %s 引用未登记 decision", a.ID)
+			}
+		case "check":
+			if !checkSet[a.Ref] {
+				return fmt.Errorf("journal action %s 引用未登记 check", a.ID)
+			}
+		default:
+			return fmt.Errorf("journal action %s kind=%q 非法", a.ID, a.Kind)
+		}
+		if a.Result != "ok" && a.Result != "failed" {
+			return fmt.Errorf("journal action %s result=%q 非法", a.ID, a.Result)
+		}
+		if a.At == "" {
+			return fmt.Errorf("journal action %s 缺少 at", a.ID)
 		}
 	}
 	return nil
@@ -144,30 +300,106 @@ func ListJournalIDs(projectDir string) ([]string, error) {
 	return ids, nil
 }
 
-// finishJournal preserves the accumulated runIds/decisions/actions and applies finish metadata.
+func nextDecisionID(j *Journal) string {
+	used := map[string]bool{}
+	for _, d := range j.Decisions {
+		used[d.ID] = true
+	}
+	for i := 1; ; i++ {
+		id := fmt.Sprintf("D%d", i)
+		if !used[id] {
+			return id
+		}
+	}
+}
+
+func nextActionID(j *Journal) string {
+	used := map[string]bool{}
+	for _, a := range j.Actions {
+		used[a.ID] = true
+	}
+	for i := 1; ; i++ {
+		id := fmt.Sprintf("A%d", i)
+		if !used[id] {
+			return id
+		}
+	}
+}
+
+func nextCheckID(j *Journal) string {
+	used := map[string]bool{}
+	for _, c := range j.Checks {
+		used[c.ID] = true
+	}
+	for i := 1; ; i++ {
+		id := fmt.Sprintf("C%d", i)
+		if !used[id] {
+			return id
+		}
+	}
+}
+
+func addCheck(j *Journal, kind string, passed bool, violations int, evidence, runID string, at time.Time) string {
+	id := nextCheckID(j)
+	if evidence == "" {
+		evidence = kind
+	}
+	j.Checks = append(j.Checks, JournalCheck{ID: id, Kind: kind, Passed: passed, Violations: violations, Evidence: evidence, RunID: runID, At: at.UTC().Format(time.RFC3339)})
+	result := "failed"
+	if passed {
+		result = "ok"
+	}
+	j.Actions = append(j.Actions, JournalAction{ID: nextActionID(j), Kind: "check", Ref: id, Result: result, At: at.UTC().Format(time.RFC3339)})
+	return id
+}
+
+func artifactKindFor(roundID, path string) string {
+	p := filepath.ToSlash(path)
+	if strings.HasPrefix(p, ".devnote/") {
+		return "devnote"
+	}
+	if p == ".codereview/"+roundID+"/round.json" {
+		return "cr-round"
+	}
+	if strings.HasPrefix(p, ".codereview/"+roundID+"/") {
+		return "acceptance"
+	}
+	return "other"
+}
+
+// finishJournal preserves accumulated runIds/decisions/actions and applies finish metadata.
 func finishJournal(projectDir string, done Round, handoff Handoff, expired bool) error {
 	j, err := ReadJournal(projectDir, done.ID)
 	if err != nil {
-		j = Journal{RoundID: done.ID, Workflow: done.Workflow, Node: done.Node, StartedAt: done.StartedAt.Format(time.RFC3339)}
-	}
-	if expired {
-		j.Status = "expired"
-		j.Outcome = "expired"
-	} else {
-		j.Status = "finished"
-		j.Outcome = done.Outcome
-		j.Summary = done.Summary
-		j.Artifacts = handoff.Artifacts
-		j.Next = handoff.Next
-		j.OpenQuestions = handoff.OpenQuestions
+		j = Journal{RoundID: done.ID, Workflow: done.Workflow, Node: done.Node, BaseVersion: done.BaseVersion, StartedAt: done.StartedAt.Format(time.RFC3339), RunIDs: []string{}, Decisions: []JournalDecision{}, Actions: []JournalAction{}, Artifacts: []JournalArtifact{}, Checks: []JournalCheck{}}
 	}
 	if done.FinishedAt != nil {
-		j.FinishedAt = done.FinishedAt.Format(time.RFC3339)
+		j.FinishedAt = done.FinishedAt.UTC().Format(time.RFC3339)
+	}
+	at := time.Now().UTC()
+	if done.FinishedAt != nil {
+		at = done.FinishedAt.UTC()
+	}
+	if expired {
+		j.Outcome = "expired"
+		j.Handoff = nil
+	} else {
+		j.Outcome = done.Outcome
+		j.Handoff = &JournalHandoff{Summary: done.Summary, OpenQuestions: append([]string(nil), handoff.OpenQuestions...)}
+		if handoff.Next != "" {
+			j.Handoff.Next = []string{handoff.Next}
+		}
+		artifacts := make([]JournalArtifact, 0, len(handoff.Artifacts))
+		for _, p := range handoff.Artifacts {
+			artifacts = append(artifacts, JournalArtifact{Path: filepath.ToSlash(p), Kind: artifactKindFor(done.ID, p)})
+		}
+		j.Artifacts = artifacts
+		addCheck(&j, "project-check", done.ChecksPassed, done.CheckViolations, fmt.Sprintf("round finish project-check: %d violation(s)", done.CheckViolations), "", at)
 	}
 	return writeJournal(projectDir, j)
 }
 
-// AppendRunEvent records a workflow run start/finish action in the active round journal.
+// AppendRunEvent binds a run to the active round journal. On terminal status it appends one run action.
 func AppendRunEvent(projectDir, runID, status string) error {
 	unlock, lerr := acquireRoundLock(projectDir)
 	if lerr != nil {
@@ -192,12 +424,27 @@ func AppendRunEvent(projectDir, runID, status string) error {
 	if !found {
 		j.RunIDs = append(j.RunIDs, runID)
 	}
-	j.Actions = append(j.Actions, JournalAction{Kind: "run", RunID: runID, Status: status})
+	if status != "started" {
+		result := "ok"
+		if status == "failed" || strings.Contains(strings.ToLower(status), "fail") {
+			result = "failed"
+		}
+		exists := false
+		for _, a := range j.Actions {
+			if a.Kind == "run" && a.Ref == runID {
+				exists = true
+				break
+			}
+		}
+		if !exists {
+			j.Actions = append(j.Actions, JournalAction{ID: nextActionID(&j), Kind: "run", Ref: runID, Result: result, At: nowRFC3339()})
+		}
+	}
 	return writeJournal(projectDir, j)
 }
 
-// AppendDecision records a workflow decision answer in the active round journal.
-func AppendDecision(projectDir, node, actor, prompt, answer string) error {
+// AppendDecision records a workflow decision-node answer in the active round journal.
+func AppendDecision(projectDir, node, actor, prompt, answer, runID string, options []string) error {
 	unlock, lerr := acquireRoundLock(projectDir)
 	if lerr != nil {
 		return lerr
@@ -211,7 +458,9 @@ func AppendDecision(projectDir, node, actor, prompt, answer string) error {
 	if err != nil {
 		return err
 	}
-	j.Decisions = append(j.Decisions, JournalDecision{Node: node, Actor: actor, Prompt: prompt, Answer: answer})
-	j.Actions = append(j.Actions, JournalAction{Kind: "decision", Status: node})
+	at := nowRFC3339()
+	id := nextDecisionID(&j)
+	j.Decisions = append(j.Decisions, JournalDecision{ID: id, Source: "decision-node", Node: node, RunID: runID, Actor: actor, Question: prompt, Options: append([]string(nil), options...), Choice: answer, At: at})
+	j.Actions = append(j.Actions, JournalAction{ID: nextActionID(&j), Kind: "decision", Ref: id, Result: "ok", At: at})
 	return writeJournal(projectDir, j)
 }

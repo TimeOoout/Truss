@@ -79,7 +79,7 @@ func (a *hostInteractor) Ask(ctx context.Context, req workflow.DecisionRequest) 
 			}
 			var answer string
 			_ = json.Unmarshal(raw, &answer)
-			_ = round.AppendDecision(a.rec.ProjectRoot, req.NodeID, req.Actor, req.Prompt, answer)
+			_ = round.AppendDecision(a.rec.ProjectRoot, req.NodeID, req.Actor, req.Prompt, answer, req.RunID, req.Options)
 			return raw, nil
 		}
 		if !os.IsNotExist(rerr) {

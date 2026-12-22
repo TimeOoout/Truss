@@ -277,7 +277,7 @@ func StartWithWorkflow(dir, workflow, node string) (StartResult, error) {
 		_, _, _ = workspace.CleanRunCache(filepath.Join(root, "runs", "rounds"), proj.RunsCacheMaxBytes, map[string]bool{r.ID: true})
 	}
 	ctxPack := Context{Node: node, Workflow: wf.ID, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec}
-	_ = writeJournal(root, Journal{RoundID: r.ID, Workflow: r.Workflow, Node: r.Node, Status: "started", StartedAt: r.StartedAt.Format(time.RFC3339)})
+	_ = writeJournal(root, Journal{RoundID: r.ID, Workflow: r.Workflow, Node: r.Node, BaseVersion: r.BaseVersion, StartedAt: r.StartedAt.Format(time.RFC3339)})
 	return StartResult{Round: r, Context: ctxPack}, nil
 }
 

@@ -188,8 +188,8 @@ func validateRoundJournals(root string) (int, error) {
 			seenRuns[rid] = true
 		}
 		for _, a := range j.Actions {
-			if a.Kind == "run" && a.RunID != "" && !seenRuns[a.RunID] {
-				return 0, fmt.Errorf("%s: action 引用未登记 runId %q", id, a.RunID)
+			if a.Kind == "run" && a.Ref != "" && !seenRuns[a.Ref] {
+				return 0, fmt.Errorf("%s: action 引用未登记 runId %q", id, a.Ref)
 			}
 		}
 	}

@@ -148,3 +148,31 @@ func TestConcurrentStartOnlyOneSucceeds(t *testing.T) {
 		t.Fatalf("并发 start 应只有一个成功，实际 %d", ok)
 	}
 }
+
+func TestRoundJournalStartFinishSchema(t *testing.T) {
+	root := mkProject(t)
+	start, err := Start(root, "build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	j, err := ReadJournal(root, start.Round.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j.BaseVersion != 0 || j.StartedAt == "" || j.Outcome != "" || j.RunIDs == nil || j.Decisions == nil || j.Actions == nil || j.Artifacts == nil || j.Checks == nil {
+		t.Fatalf("初始 journal 不符合 schema: %+v", j)
+	}
+	if _, err := FinishFenced(root, start.Round.ID, "ok", "done", start.Round.FencingToken); err != nil {
+		t.Fatal(err)
+	}
+	j, err = ReadJournal(root, start.Round.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j.Outcome != "ok" || j.Handoff == nil || j.Handoff.Summary != "done" || len(j.Checks) != 1 || len(j.Actions) != 1 {
+		t.Fatalf("finish journal 不符合 schema: %+v", j)
+	}
+	if j.Checks[0].Kind != "project-check" || j.Actions[0].Kind != "check" || j.Actions[0].Ref != j.Checks[0].ID {
+		t.Fatalf("finish 自动 check/action 不正确: checks=%+v actions=%+v", j.Checks, j.Actions)
+	}
+}

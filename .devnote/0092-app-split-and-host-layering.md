@@ -218,5 +218,13 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - `Service` 显式端口：`Store`(runstore)、`Builtins`、`Inputs`、`NewRunID`、`Now`、`RegisterRun`/`UnregisterRun`、`OpenPlugin`/`CallPlugin`、`MaintainCache`、`RunWorkflow`；不持有 app stack/projectContext，不 import app/httpapi。`app` 的 `runHost(strictFinalSave)` 把 scheduler、活动 run 注册、审批撤销、journal/builtin 回调装配进去。
 - `workflow.go` 仅保留项目解析/admission/project runtime 分发与 builtin 定义；主路径和 builtin-only fork 的 run 执行共用 `runhost.Service.Run`。`workflow_async.go`、`workflow_decisions.go` 收缩为 app 薄入口；`workflow_concurrent.go` 只留 fork stack 字段装配；`workflow_journal.go` 为 runhost 兼容包装，round finish reconcile 仍留 app（属 round 生命周期）。
 - 测试：`decision_test.go` 用真实 runstore 测 decision pause/answer/错误节点；新增 `run_test.go`（fake builtin + 真 runstore：run 记录/端口调用/失败记录）与 `async_test.go`（forced run id + 异步首份 run.json）；原 app workflow/goal/concurrency 集成测试继续覆盖接线与既有行为。
-- 顺带修复 Windows 并发 reader 在 run.json 原子替换瞬间的 access denied：`runstore.readRecordAt` 对 permission 错误做 2s/5ms 重试（与既有 rename 重试对称），`TestCR321AsyncFastWorkflowReturnsRunID` 压力通过。
+- 顺带修复 Windows 并发 reader 在 run.json 原子替换瞬间的 access denied / ERROR_SHARING_VIOLATION：`runstore.readRecordAt` 在 Windows 对非 NotExist 的读错误做 2s/5ms 重试（与既有 rename 重试对称），`TestCR321AsyncFastWorkflowReturnsRunID` 压力通过。
 - `README`、`docs/architecture.md` 包表/依赖表更新（runhost 直接依赖 `runstore`、`twc/project`、`twc/round`、`twc/workflow`、`twc/workspace`；app 增加 `runhost`）。
+
+### 切片 7（第一批）：`internal/roundhost` + `internal/host`
+
+- 新建 `internal/roundhost`：`service.go` 迁出 `roundStartLocked` / `roundFinishLocked` 的 gate 逻辑与 `projectRoundAction` 的全部 action 分派（state/journal/context/start/finish/renew、handoff/decisions、reconcile 失败包装）；`admission.go` 迁出 run 准入 roundId+fencing 校验。`Service` 以 `HasActiveRun` / `PendingRuns` / `Reconcile` / `PublishActivity` 回调与 `DataDir/Root` 显式依赖装配，不依赖 app stack；app `round_service.go` 只解析项目、持 ActMu、构造 Service，`round_admission.go` 只抽取 HTTP credentials。
+- 新建 `internal/host`：`paths.go` 迁出 `canonicalProjectDir` / `projectIDFor` / `canonicalProjectRoot` / `projectRootFromTokenDir`；`activity.go` 迁出 activity 快照结构与原子发布。app `host_adapter.go` 提供兼容薄入口，`publishActivity` 只收集 activeRunID 后调用 `host.PublishActivity`。
+- 测试：新增 `host` 的项目路径/ID 与 activity 快照测试；新增 `roundhost` 的准入凭据测试与 `Service.Action` 活动 run 端口阻止/发布/state 回读测试。app 既有 round/goal/run/admission 集成测试继续通过。
+- `README`、`docs/architecture.md` 包表/依赖表更新（roundhost 直接依赖 `twc/round`，host 直接依赖 `twc/project`，app 增加 host/roundhost）。
+- **剩余（切片 7 后续批次）**：`stack.go`/`projects.go`/`project_runtime.go` 的 stack 生命周期、项目上下文/token/审批注册与 runtime 生成，以及 `app.go` 的 HTTP handler/装配收窄仍留在 app；本批不改变 schema/dataDir 布局。

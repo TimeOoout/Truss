@@ -8,8 +8,6 @@
 package app
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -38,22 +36,6 @@ type projectContext struct {
 	// A mismatch means pending replacement (not a stale bool); the old runtime still routes
 	// tokens only while it has active runs.
 	RuntimeGen uint64
-}
-
-func canonicalProjectDir(pjDir string) string {
-	abs, err := filepath.Abs(pjDir)
-	if err == nil {
-		pjDir = abs
-	}
-	if real, err := filepath.EvalSymlinks(pjDir); err == nil {
-		pjDir = real
-	}
-	return filepath.Clean(pjDir)
-}
-
-func projectIDFor(pjDir string) string {
-	sum := sha256.Sum256([]byte(canonicalProjectDir(pjDir)))
-	return hex.EncodeToString(sum[:8])
 }
 
 // ensureProjectContext 为指定项目创建/复用上下文。调用方已经解析出 pjDir/spec。
@@ -254,20 +236,6 @@ func (s *stack) authorizeProjectRun(token, dir string) bool {
 		return false
 	}
 	return canonicalProjectDir(pjDir) == canon
-}
-
-// canonicalProjectRoot resolves a caller-supplied dir against the Host cwd,
-// then canonicalizes the project root for all subsequent Store/token paths.
-func canonicalProjectRoot(dir string) (root, pjDir string, err error) {
-	if strings.TrimSpace(dir) == "" {
-		dir = "."
-	}
-	pjDir, err = project.FindProjectRoot(dir)
-	if err != nil {
-		return "", "", err
-	}
-	pjDir = canonicalProjectDir(pjDir)
-	return filepath.Dir(pjDir), pjDir, nil
 }
 
 func (s *stack) authorizeRunProject(token, id string) bool {

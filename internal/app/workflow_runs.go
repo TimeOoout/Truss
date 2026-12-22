@@ -9,11 +9,9 @@ package app
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 
 	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/internal/runstore"
-	"github.com/TimeOoout/truss/twc/project"
 )
 
 // RunRecord 是 runstore.Record 的兼容别名；字段与 JSON 格式不变。
@@ -28,14 +26,6 @@ func (s *stack) runsRoot() string { return s.runStore().Root() }
 func (s *stack) saveRun(rec RunRecord) error { return s.runStore().Save(rec) }
 
 func (s *stack) listRuns() []RunRecord { return s.runStore().List() }
-
-func projectRootFromTokenDir(dir string) string {
-	dir = filepath.Clean(dir)
-	if filepath.Base(dir) == project.DirName {
-		dir = filepath.Dir(dir)
-	}
-	return canonicalProjectDir(dir)
-}
 
 func (s *stack) listRunsForProject(dir string) (any, error) {
 	want := projectRootFromTokenDir(dir)

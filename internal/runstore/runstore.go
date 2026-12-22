@@ -169,7 +169,8 @@ func readRecordFile(path string) ([]byte, error) {
 	deadline := time.Now().Add(2 * time.Second)
 	for {
 		raw, err := os.ReadFile(path)
-		if err == nil || runtime.GOOS != "windows" || !os.IsPermission(err) || time.Now().After(deadline) {
+		// Windows replace 竞争可能返回 ERROR_SHARING_VIOLATION（os.IsPermission 不覆盖）。
+		if err == nil || runtime.GOOS != "windows" || os.IsNotExist(err) || time.Now().After(deadline) {
 			return raw, err
 		}
 		time.Sleep(5 * time.Millisecond)

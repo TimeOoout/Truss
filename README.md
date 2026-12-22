@@ -180,6 +180,8 @@ internal/runstore/      workflow run.json 持久化、列表/查找、缓存淘�
 internal/pythonenv/     Python 解释器解析、版本约束、每插件 venv/pip/uv 与懒启动 runtime
 internal/goalservice/   Goal 状态机：预算/重试/验收、goal 持久化与阶段推进服务
 internal/twcplan/       TWC planner 调用、候选校验、有限重试、apply/回滚
+internal/roundhost/      Host round action、活动 run 互斥与 run 准入适配
+internal/host/          Host 基础：项目路径/ID 规范化、activity 快照发布
 internal/contractdocs/ 内嵌 docs 专题 / 规则查询（truss docs / explain、MCP resources）
 internal/mcp/          MCP 治理面（stdio JSON-RPC；含 round_start/round_finish/twc_context）
 twc/project/           TWC 内核：项目规格 / WorkflowDAG 契约 + project check / 激活检查

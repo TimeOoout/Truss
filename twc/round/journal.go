@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -275,6 +276,21 @@ func ValidateJournal(j Journal) error {
 		}
 		if a.At == "" {
 			return fmt.Errorf("journal action %s 缺少 at", a.ID)
+		}
+	}
+	artifactSet := map[string]bool{}
+	for _, a := range j.Artifacts {
+		if a.Path == "" || artifactSet[a.Path] {
+			return fmt.Errorf("journal artifact path 为空或重复")
+		}
+		artifactSet[a.Path] = true
+		if strings.ContainsRune(a.Path, '\\') || path.IsAbs(a.Path) || path.Clean(a.Path) != a.Path || a.Path == ".." || strings.HasPrefix(a.Path, "../") {
+			return fmt.Errorf("journal artifact path=%q 必须是项目内 POSIX 相对路径", a.Path)
+		}
+		switch a.Kind {
+		case "devnote", "cr-round", "acceptance", "evidence", "other":
+		default:
+			return fmt.Errorf("journal artifact %s kind=%q 非法", a.Path, a.Kind)
 		}
 	}
 	return nil

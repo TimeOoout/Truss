@@ -172,6 +172,22 @@ func validateRoundJournals(root string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	devnotes, derr := records.LoadDevnotes(root)
+	if derr != nil {
+		return 0, derr
+	}
+	rounds, rerr := records.LoadRounds(root)
+	if rerr != nil {
+		return 0, rerr
+	}
+	devByID := map[string]records.DevnoteMeta{}
+	for _, d := range devnotes {
+		devByID[d.ID] = d
+	}
+	roundByID := map[string]records.Round{}
+	for _, r := range rounds {
+		roundByID[r.RoundID] = r
+	}
 	for _, id := range ids {
 		j, err := twcround.ReadJournal(root, id)
 		if err != nil {
@@ -190,6 +206,37 @@ func validateRoundJournals(root string) (int, error) {
 		for _, a := range j.Actions {
 			if a.Kind == "run" && a.Ref != "" && !seenRuns[a.Ref] {
 				return 0, fmt.Errorf("%s: action 引用未登记 runId %q", id, a.Ref)
+			}
+		}
+		for _, a := range j.Artifacts {
+			if _, serr := os.Stat(filepath.Join(root, filepath.FromSlash(a.Path))); serr != nil {
+				return 0, fmt.Errorf("%s: artifact %q 不存在: %w", id, a.Path, serr)
+			}
+			switch a.Kind {
+			case "devnote":
+				if !strings.HasPrefix(a.Path, ".devnote/") || !strings.HasSuffix(a.Path, ".md") {
+					return 0, fmt.Errorf("%s: devnote artifact %q 路径非法", id, a.Path)
+				}
+				base := filepath.Base(a.Path)
+				if len(base) < 4 {
+					return 0, fmt.Errorf("%s: devnote artifact %q 无编号", id, a.Path)
+				}
+				meta, ok := devByID[base[:4]]
+				if !ok || meta.RoundID != j.RoundID {
+					return 0, fmt.Errorf("%s: devnote artifact %q roundId 不匹配", id, a.Path)
+				}
+			case "cr-round":
+				want := ".codereview/" + j.RoundID + "/round.json"
+				if a.Path != want {
+					return 0, fmt.Errorf("%s: cr-round artifact %q 应为 %q", id, a.Path, want)
+				}
+				if rr, ok := roundByID[j.RoundID]; !ok || rr.RoundID != j.RoundID {
+					return 0, fmt.Errorf("%s: cr-round artifact %q 无匹配 CR round", id, a.Path)
+				}
+			case "acceptance":
+				if !strings.HasPrefix(a.Path, ".codereview/"+j.RoundID+"/") {
+					return 0, fmt.Errorf("%s: acceptance artifact %q 不在本轮 .codereview 目录", id, a.Path)
+				}
 			}
 		}
 	}

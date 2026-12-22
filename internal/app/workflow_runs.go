@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"time"
 
@@ -89,8 +90,23 @@ func (s *stack) saveRun(rec RunRecord) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	// CR-308：原子替换，轮询永远读到完整 JSON。
-	return os.Rename(tmpName, filepath.Join(dir, "run.json"))
+	// CR-308：原子替换，轮询永远读到完整 JSON。Windows 上并发 reader 可能短暂
+	// 持有目标文件句柄使 Rename 返回 access denied，此时稍后重试同一替换。
+	return renameRunRecord(tmpName, filepath.Join(dir, "run.json"))
+}
+
+func renameRunRecord(oldName, newName string) error {
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		err := os.Rename(oldName, newName)
+		if err == nil {
+			return nil
+		}
+		if runtime.GOOS != "windows" || !os.IsPermission(err) || time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 // runRoots 汇总当前活动工作区与所有已登记项目的 runs/workflows 目录（M34 多项目）。

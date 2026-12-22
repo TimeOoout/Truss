@@ -1,11 +1,11 @@
-// 本文件（twc_apply.go）：TWC planner 候选的宿主写回（apply）实现（v2.1.0-alpha）。
+// 本文件（apply.go）：TWC planner 候选的写回（apply/备份/校验失败回滚）实现。
 //
 // 只在候选已通过 L1 检查、且调用方显式 apply=true 时执行；写前把要覆盖的文件备份到系统临时目录，
 // 写后重新跑 project.CheckProjectDir；失败用备份回滚。返回备份目录供人工恢复/审阅。
 // 不做 gate.Check / activate 检查；不删除候选之外已存在的旧 gap-plugins。
 //
-// truss: v2.1.0-alpha
-package app
+// truss: v2.5.8-alpha
+package twcplan
 
 import (
 	"fmt"
@@ -24,13 +24,10 @@ type savedProjectFile struct {
 	existed bool
 }
 
-// applyTWCCandidate 把已通过 L1 的候选写入 dir 的项目（dir 为空用启动项目根）；返回写回信息。
-func (s *stack) applyTWCCandidate(dir string, c planner.Candidate) (map[string]any, error) {
-	root := strings.TrimSpace(dir)
+// Apply 把已通过验证的候选写入 dir 的项目；返回写回信息与备份目录。
+func (s *Service) Apply(root string, c planner.Candidate) (map[string]any, error) {
+	root = strings.TrimSpace(root)
 	if root == "" {
-		root = s.projectRootDir()
-	}
-	if strings.TrimSpace(root) == "" {
 		return nil, fmt.Errorf("写回需要 dir（项目目录），且宿主没有启动项目根")
 	}
 	pjDir, err := project.FindProjectRoot(root)

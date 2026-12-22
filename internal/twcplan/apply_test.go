@@ -1,10 +1,9 @@
-// 本文件（twc_apply_test.go）：TWC 候选写回（备份+写后校验+拒绝非法候选）测试（v2.1.0-alpha）。
+// 本文件（apply_test.go）：twcplan 候选写回（备份+写后校验+拒绝非法候选）独立测试。
 //
-// truss: v2.1.0-alpha
-package app
+// truss: v2.5.8-alpha
+package twcplan
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -19,12 +18,12 @@ func TestApplyTWCCandidateWritesAndBacksUp(t *testing.T) {
 	pj := filepath.Join(root, project.DirName)
 	writeTestFile(t, filepath.Join(pj, "project.json"), `{"schemaVersion":"twc/v1","name":"old","description":"old","acceptance":["ok"]}`)
 	writeTestFile(t, filepath.Join(pj, "workflows/default.json"), `{"schemaVersion":"twc/v1","nodes":[{"id":"old","builtin":"project-check"}]}`)
-	s := &stack{ownContext: &projectContext{Root: root}}
+	s := &Service{}
 	c := planner.Candidate{
 		Project:  jsonRaw(`{"schemaVersion":"twc/v1","name":"new","description":"new desc","acceptance":["ok"]}`),
 		Workflow: jsonRaw(`{"schemaVersion":"twc/v1","nodes":[{"id":"new","builtin":"project-check"}]}`),
 	}
-	info, err := s.applyTWCCandidate("", c)
+	info, err := s.Apply(root, c)
 	if err != nil {
 		t.Fatalf("applyTWCCandidate: %v", err)
 	}
@@ -50,8 +49,8 @@ func TestApplyTWCCandidateRejectsInvalidWithoutWrite(t *testing.T) {
 	old := `{"schemaVersion":"twc/v1","name":"old","description":"old","acceptance":["ok"]}`
 	writeTestFile(t, filepath.Join(pj, "project.json"), old)
 	writeTestFile(t, filepath.Join(pj, "workflows/default.json"), `{"schemaVersion":"twc/v1","nodes":[{"id":"x","builtin":"project-check"}]}`)
-	s := &stack{ownContext: &projectContext{Root: root}}
-	_, err := s.applyTWCCandidate("", planner.Candidate{
+	s := &Service{}
+	_, err := s.Apply(root, planner.Candidate{
 		Project:  jsonRaw(`{"schemaVersion":"bad"}`),
 		Workflow: jsonRaw(`{"schemaVersion":"twc/v1","nodes":[]}`),
 	})
@@ -69,12 +68,12 @@ func TestApplyTWCCandidateUpdatesUniqueNonDefaultWorkflow(t *testing.T) {
 	pj := filepath.Join(root, project.DirName)
 	writeTestFile(t, filepath.Join(pj, "project.json"), `{"schemaVersion":"twc/v1","name":"old","description":"old","acceptance":["ok"]}`)
 	writeTestFile(t, filepath.Join(pj, "workflows/page.json"), `{"schemaVersion":"twc/v1","nodes":[{"id":"old","builtin":"project-check"}]}`)
-	s := &stack{ownContext: &projectContext{Root: root}}
+	s := &Service{}
 	c := planner.Candidate{
 		Project:  jsonRaw(`{"schemaVersion":"twc/v1","name":"new","description":"new desc","acceptance":["ok"]}`),
 		Workflow: jsonRaw(`{"schemaVersion":"twc/v1","nodes":[{"id":"new","builtin":"project-check"}]}`),
 	}
-	if _, err := s.applyTWCCandidate("", c); err != nil {
+	if _, err := s.Apply(root, c); err != nil {
 		t.Fatalf("applyTWCCandidate: %v", err)
 	}
 	got, _ := os.ReadFile(filepath.Join(pj, "workflows/page.json"))
@@ -88,4 +87,12 @@ func TestApplyTWCCandidateUpdatesUniqueNonDefaultWorkflow(t *testing.T) {
 
 func jsonRaw(s string) []byte { return []byte(s) }
 
-var _ = context.Background
+func writeTestFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}

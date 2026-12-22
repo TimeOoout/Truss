@@ -203,3 +203,11 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - `internal/app/goal.go` 收缩为 action 适配：解析项目/spec、`GoalMu`/`ActMu` 锁顺序、按 action 分派、构造端口；Goal 类型保留为 goalservice 的兼容别名，JSON schema 不变。`goalProjectDigest` 等纯实现移出 app。
 - 测试：纯 `GoalProjectDigest` 与 `GoalAcceptanceError` 测到 goalservice；新增 `Service` 假 round/run 端口测试覆盖 Start→Check→done 与 maxRounds=1 成功推进前 blocked；原 app goal 集成测试保留验证端口接线与锁/HTTP 语义。
 - `README`、`docs/architecture.md` 包表/依赖表更新（goalservice 直接依赖 `runstore`、`twc/project`；app 增加 `goalservice`）。
+
+### 切片 5：`internal/twcplan`
+
+- 新建 `internal/twcplan`：`twcplan.go` 承载 planner 调用与有限重试、violations 反馈、候选 L1（临时目录 `ValidateCandidate`）与激活检查 P-018；`apply.go` 承载真实项目写回、临时备份、写后 project check、失败回滚、`ensureNoSymlinkPath`。
+- `Service` 通过显式函数端口注入 `Call(ctx, provider, raw)` 与 `InstalledManifests()`，`ErrSchedulerNotReady` 保留调度器未就绪语义；`ResolveProvider(explicit, projectPlanner)` 纯函数保留显式 > project > env 的解析顺序。不依赖 stack/Host，不 import httpapi。
+- `internal/app/twc_plan.go` 收缩为 HTTP/provider 适配：默认 workflow 选择、`httpapi.ErrProviderRequired` 映射、把 scheduler.CallByName 与 registry 清单注入 `twcplan.Service`；`applyTWCCandidate` 只补默认项目根后委托，`internal/app/twc_apply.go` 删除。
+- 测试迁移：`twc_plan_test.go` 用 fake planner `Call` 端口重试/反馈/耗尽/缺插件，新增 scheduler 未就绪及 provider 纯函数测试；`twc_apply_test.go` 改为 `Service.Apply` 独立测试备份写回/非法候选拒绝/唯一非 default workflow。
+- `README`、`docs/architecture.md` 包表/依赖表更新（twcplan 直接依赖 `capability`、`manifest`、`twc/planner`、`twc/project`；app 增加 `twcplan`）。

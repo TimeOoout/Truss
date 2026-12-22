@@ -250,12 +250,40 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - 新增 `internal/host/approval_test.go` 覆盖白名单优先级与审批 manager 配置/审计。
 - **仍留在 app**：`stack.go` 生命周期、`projects.go` 的上下文 map/token 锁与 ensure/authorize、`project_runtime.go` runtime 管理、`app.go` 的 `loggedStore`/`Run`/HTTP 组装。
 
-### 剩余工作新切片规划（7b 之后）
+### 剩余工作切片详细计划（7b 之后，按交付顺序）
 
-- **切片 8**：`internal/host` ProjectRegistry——项目上下文 map/token 锁、Ensure/Refresh/EnsureApprovals/Token/Authorize 生命周期。
-- **切片 9**：`internal/host` RuntimeLifecycle——`project_runtime.go` 的 generation 缓存、build/retire/invalidate、runtimeStacks 与 token 路由。
-- **切片 10**：`internal/host` Stack 生命周期——`stack.go` 的已安装清单加载、scheduler/host/capability 重建、start/reload/close/reapIdle/statuses。
-- **切片 11**：收尾 `app.go`——活动 run 状态注册、`loggedStore`、`Run` 进程编排与 HTTP 组装收窄到 app-only composition。
+#### 切片 9：Host RuntimeLifecycle（本轮）
+
+- **范围**：`internal/app/project_runtime.go` 的 runtime 缓存与 generation 生命周期。
+- **交付**：
+  - `internal/host/runtime.go`：泛型 `RuntimeManager[T]` + `RuntimeHooks[T]`（Valid/Stop/Build/Prepare/SetRuntimeGen）。
+  - `Hooks.Valid` 在注册表锁内比较期望/实际 generation；`Get` 在锁外 Stop 旧 runtime、Build；Build 后重新加锁校验 generation，若期间被 reload/spec invalidate 则 Stop 新 runtime 并重试（CR-278）。
+  - `Invalidate()` 在注册表锁内递增所有项目 `RuntimeGen`；`Runtimes(include)` 在锁内做 runtime 快照，保持原 `runtimeStacks`/`stackForPluginToken` 的可见性规则。
+- **app 保留**：`buildProjectRuntime`（forkForProject、scheduler/host/capability 端口装配，属于切片 10 的栈生命周期）、`hostForPluginToken`/`callPluginForToken`/`bus*ForToken` HTTP/回调适配。
+- **测试**：新增 `internal/host/runtime_test.go` 覆盖缓存命中、build 中 generation 变化重试、Invalidate 后旧 Stop/新 Build、Runtimes 过滤；既有 CR-278/CR-298 项目 runtime 测试继续通过。
+- **验收**：`projectRuntime`/`invalidateProjectRuntimes`/`runtimeStacks`/`stackForPluginToken` 不再直接持有项目注册表锁；锁顺序与原有行为不变；`go test ./...` 与 default workflow 通过。
+
+#### 切片 10：Host Stack 生命周期（计划，建议分 3 批）
+
+- **10a 构建输入与插件 runtime 装配**：迁出 `stack.load` 中从已安装清单组装 scheduler/host/capability/event/token 状态的纯构建流水线；`host.LoadInstalled` 已在前序完成。保留 app 中 `startErr/reload/close` 的跨组件锁顺序与失败回滚。
+- **10b 运行态转换**：迁出 `startErr`、`reload`、`close`、`reapIdle`、`open`、`stopAll`、`stop` 及 `statuses`/`pluginsNow` 的状态计算到 host 显式端口；app 只保留进程级入口与通知/日志适配。
+- **10c 端口收口**：为 scheduler/runtime factory/python/toolchain/bus/流程回调建立清晰端口；确认 `stack` 不再认识 project token 路由/HTTP 细节。
+- **测试**：复用 app 现有插件安装/重载/失败回滚/关闭/空闲回收测试，新增 host 状态机单测；验收为全量 `go test ./...`、default workflow、Windows/Ubuntu CI 全绿且无锁顺序改变。
+
+#### 切片 11：活动 run 状态与 run 记录协调（计划）
+
+- **范围**：`internal/app/workflow_runs.go`。
+- **交付**：把 `activeRuns`、root 的 `activeRunIDs`/`activeProjects`、`registerRun`/`unregisterRun` 的纯状态部分、`hasActiveRunForProject`、`preserveRunIDs`、`syncRunRootsLocked`/`applyRunRootsLocked` 迁到 `internal/host` 的 RunState/Registry；app 只保留 round journal/event、saveRun 错误回填、publishActivity 与审批注入回调。
+- **边界**：runStore 的 store/path 委托已在 `runstore`；不改变 active run 多实例时的 project:/run: fail-closed 语义，不改变 preserve cache 的 root 汇总语义。
+- **测试**：新增 host run state 单测（单 run/多 run fail closed、root 计数、preserve、注销回退）；原 app run 生命周期/round journal/并发测试保持。
+
+#### 切片 12：app.go 收尾与最终验收（计划）
+
+- **范围**：`internal/app/app.go` 的进程装配与 HTTP 组装。
+- **交付**：迁出 `loggedStore` 的注册表/日志装饰逻辑、`newHandler`/HTTP handler 组装与可复用启动/关闭步骤到合适的 host/httpapi 端口；`Run` 只保留 Config → 数据目录/锁 → registry/logging/token → stack → HTTP server → shutdown 的 composition 顺序。
+- **测试/验收**：新增 host store decorator/HTTP 组装测试；全量测试、default workflow、文档同步与 CI 双平台通过；最终 `internal/app` 只含 composition/入口适配，不直接持有项目/token/run map 或 scheduler 状态机实现。
+
+状态：切片 8 已交付；切片 9 本轮交付；切片 10–12 待做。
 
 ### 切片 8：Host ProjectRegistry
 
@@ -264,3 +292,10 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - 测试：新增 `internal/host/registry_test.go` 覆盖 ensure 复用、token/authorize、EnsureTokenForDir、approval spec 刷新与 manager 替换；原有 app 项目/审批/运行集成测试通过。
 - `README`、`docs/architecture.md` host 描述更新；依赖不新增（沿用 capability、twc/project）。
 - **仍留在 app**：`project_runtime.go` runtime 生命周期、`stack.go` scheduler/host/capability 生命周期、`workflow_runs.go` 活动 run 注册、`app.go` 的 `loggedStore`/HTTP/Run。
+
+### 切片 9：Host RuntimeLifecycle
+
+- `internal/host/runtime.go` 新增泛型 `RuntimeManager[T]` 与 `RuntimeHooks[T]`（Valid/Stop/Build/Prepare/SetRuntimeGen）：锁内缓存判断、锁外 Stop/Build、build 后 generation 不匹配重试、`Invalidate`、`Runtimes` 过滤快照。
+- app `project_runtime.go` 通过 `runtimeManager()` 注入 stack 的 scheduler stop/build/approval manager 端口；`projectRuntime`、`invalidateProjectRuntimes`、`runtimeStacks`、`stackForPluginToken` 改走 RuntimeManager；`buildProjectRuntime`/HTTP+token 回调仍是 app 适配。
+- 测试：新增 `internal/host/runtime_test.go`（缓存、Build 中 generation 变化重试、Invalidate 后旧 runtime Stop、Runtimes 过滤）；原有 app project runtime/CR-278/CR-298 测试继续通过。
+- 文档：`README`、`docs/architecture.md` host 描述更新；依赖不新增（runtime.go 仅标准库 context）。

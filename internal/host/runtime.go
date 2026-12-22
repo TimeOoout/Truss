@@ -1,0 +1,87 @@
+// 本文件（runtime.go）：Host 项目 runtime 的 generation 生命周期与项目 runtime 快照。
+//
+// RuntimeManager 以泛型 runtime 值 + 回调端口工作；stack 仍负责真正的 fork、capability
+// 装配与 scheduler 启动/停止，host 负责锁内的缓存判定、generation 重试和失效。
+//
+// truss: v2.5.8-alpha
+
+package host
+
+import "context"
+
+// RuntimeHooks are the caller-provided operations for one project runtime type.
+type RuntimeHooks[T any] struct {
+	// Valid reports whether cached rt matches pc.RuntimeGen (invalid/stale when false).
+	Valid func(pc *ProjectContext[T], rt T) bool
+	// Stop stops an existing runtime (must tolerate zero values).
+	Stop func(ctx context.Context, rt T)
+	// Build builds a new runtime; called without the registry lock.
+	Build func(ctx context.Context, pc *ProjectContext[T]) (T, error)
+	// Prepare runs under the registry lock before a rebuild (approval manager repair).
+	Prepare func(pc *ProjectContext[T])
+	// SetRuntimeGen stamps a built runtime with the generation it was built for.
+	SetRuntimeGen func(rt T, gen uint64)
+}
+
+// RuntimeManager binds one RuntimeHooks set to the project registry.
+type RuntimeManager[T any] struct {
+	Registry *ProjectRegistry[T]
+	Hooks    RuntimeHooks[T]
+}
+
+// Get returns the cached project runtime or builds/replaces it with the CR-278 retry loop.
+func (m *RuntimeManager[T]) Get(ctx context.Context, pc *ProjectContext[T]) (T, error) {
+	for {
+		m.Registry.Lock()
+		if m.Hooks.Valid(pc, pc.Runtime) {
+			rt := pc.Runtime
+			m.Registry.Unlock()
+			return rt, nil
+		}
+		gen := pc.RuntimeGen
+		if m.Hooks.Prepare != nil {
+			m.Hooks.Prepare(pc)
+		}
+		old := pc.Runtime
+		m.Registry.Unlock()
+		m.Hooks.Stop(ctx, old)
+		rt, err := m.Hooks.Build(ctx, pc)
+		if err != nil {
+			var zero T
+			return zero, err
+		}
+		m.Registry.Lock()
+		// CR-278：build 期间发生 reload/spec/stopAll invalidation，丢弃这次构建的旧快照并重试。
+		if pc.RuntimeGen != gen {
+			m.Registry.Unlock()
+			m.Hooks.Stop(ctx, rt)
+			continue
+		}
+		pc.Runtime = rt
+		m.Hooks.SetRuntimeGen(rt, gen)
+		m.Registry.Unlock()
+		return rt, nil
+	}
+}
+
+// Invalidate bumps every project's desired runtime generation.
+func (m *RuntimeManager[T]) Invalidate() {
+	m.Registry.Lock()
+	defer m.Registry.Unlock()
+	for _, pc := range m.Registry.ProjectsLocked() {
+		pc.RuntimeGen++
+	}
+}
+
+// Runtimes returns runtime snapshots while holding the registry lock; include filters (pc, rt).
+func (m *RuntimeManager[T]) Runtimes(include func(pc *ProjectContext[T], rt T) bool) []T {
+	m.Registry.Lock()
+	defer m.Registry.Unlock()
+	var out []T
+	for _, pc := range m.Registry.ProjectsLocked() {
+		if include(pc, pc.Runtime) {
+			out = append(out, pc.Runtime)
+		}
+	}
+	return out
+}

@@ -70,3 +70,16 @@ func writeJournal(projectDir string, j Journal) error {
 	}
 	return os.Rename(name, path)
 }
+
+// ReadJournal reads the canonical RoundJournal for a project/round (dataDir-backed when SetDataDir is active).
+func ReadJournal(projectDir, roundID string) (Journal, error) {
+	var j Journal
+	raw, err := os.ReadFile(journalPath(projectDir, roundID))
+	if err != nil {
+		return j, err
+	}
+	if err := json.Unmarshal(raw, &j); err != nil {
+		return j, err
+	}
+	return j, nil
+}

@@ -301,7 +301,11 @@ func (s *stack) unregisterRun(id string) {
 	delete(s.activeRuns, id)
 	s.syncRunRootsLocked()
 	s.runStateMu.Unlock()
-	_ = round.AppendRunEvent(scope.projectRoot, id, "finished")
+	runStatus := "finished"
+	if rec, rerr := s.getRun(id); rerr == nil && rec.Status == "failed" {
+		runStatus = "failed"
+	}
+	_ = round.AppendRunEvent(scope.projectRoot, id, runStatus)
 	root := s.rootStack()
 	root.activeIDsMu.Lock()
 	delete(root.activeRunIDs, id)

@@ -176,3 +176,24 @@ func TestRoundJournalStartFinishSchema(t *testing.T) {
 		t.Fatalf("finish 自动 check/action 不正确: checks=%+v actions=%+v", j.Checks, j.Actions)
 	}
 }
+
+func TestRoundJournalFailedRunAction(t *testing.T) {
+	root := mkProject(t)
+	start, err := Start(root, "build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := AppendRunEvent(root, "run-fail-1", "started"); err != nil {
+		t.Fatal(err)
+	}
+	if err := AppendRunEvent(root, "run-fail-1", "failed"); err != nil {
+		t.Fatal(err)
+	}
+	j, err := ReadJournal(root, start.Round.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(j.RunIDs) != 1 || j.RunIDs[0] != "run-fail-1" || len(j.Actions) != 1 || j.Actions[0].Kind != "run" || j.Actions[0].Ref != "run-fail-1" || j.Actions[0].Result != "failed" {
+		t.Fatalf("failed run action 不对: %+v", j)
+	}
+}

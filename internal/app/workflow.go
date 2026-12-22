@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/pluginconfig"
 	"github.com/TimeOoout/truss/twc/project"
@@ -201,6 +202,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 		Caller:        &stackCaller{st: s, ids: ids},
 		Interactor:    interactor,
 		Builtins:      builtinTasks(),
+		Inputs:        httpapi.RunInputsFromContext(ctx),
 	})
 	fin := time.Now().UTC()
 	rec.FinishedAt = &fin

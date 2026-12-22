@@ -31,6 +31,9 @@ func runWorkflowCLI(args []string) int {
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	workflowID := fs.String("workflow", "", "要执行的 workflow id（省略时仅在唯一 workflow 时自动选择；多个必须指定）")
 	project := fs.String("project", "", "项目目录（优先于位置参数；默认 cwd）")
+	inputsFile := fs.String("inputs-file", "", "workflow inputs JSON 对象文件（适合结构化数据）")
+	var inputRaw []string
+	fs.Func("input", "workflow input key=value（字符串，可重复）", func(v string) error { inputRaw = append(inputRaw, v); return nil })
 	if err := fs.Parse(reorderFlagsFor(fs, args)); err != nil {
 		return 2
 	}
@@ -72,7 +75,33 @@ func runWorkflowCLI(args []string) int {
 			roundID, fencing = out.Result.Round.ID, out.Result.Round.FencingToken
 		}
 	}
-	body, _ := json.Marshal(map[string]any{"dir": abs, "workflow": *workflowID, "roundId": roundID, "fencing": fencing})
+	inputs := map[string]json.RawMessage{}
+	if *inputsFile != "" {
+		raw, err := os.ReadFile(*inputsFile)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "truss run inputs-file:", err)
+			return 1
+		}
+		if err := json.Unmarshal(raw, &inputs); err != nil {
+			fmt.Fprintln(os.Stderr, "truss run inputs-file 必须是 JSON 对象:", err)
+			return 1
+		}
+	}
+	for _, kv := range inputRaw {
+		i := strings.IndexByte(kv, '=')
+		if i <= 0 {
+			fmt.Fprintln(os.Stderr, "truss run --input 需要 key=value:", kv)
+			return 2
+		}
+		key := kv[:i]
+		if _, exists := inputs[key]; exists {
+			fmt.Fprintln(os.Stderr, "truss run inputs 重复 key:", key)
+			return 2
+		}
+		val, _ := json.Marshal(kv[i+1:])
+		inputs[key] = val
+	}
+	body, _ := json.Marshal(map[string]any{"dir": abs, "workflow": *workflowID, "roundId": roundID, "fencing": fencing, "inputs": inputs})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

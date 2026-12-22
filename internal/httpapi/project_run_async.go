@@ -25,10 +25,11 @@ func handleProjectRunAsync(run func(context.Context, string, string) (any, error
 		}
 		_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
 		var req struct {
-			Dir      string `json:"dir"`
-			Workflow string `json:"workflow"`
-			RoundID  string `json:"roundId"`
-			Fencing  uint64 `json:"fencing"`
+			Dir      string                     `json:"dir"`
+			Workflow string                     `json:"workflow"`
+			RoundID  string                     `json:"roundId"`
+			Fencing  uint64                     `json:"fencing"`
+			Inputs   map[string]json.RawMessage `json:"inputs"`
 		}
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
 		dec.DisallowUnknownFields()
@@ -41,6 +42,7 @@ func handleProjectRunAsync(run func(context.Context, string, string) (any, error
 			return
 		}
 		rctx := WithRoundCredentials(r.Context(), RoundCredentials{RoundID: req.RoundID, Fencing: req.Fencing})
+		rctx = WithRunInputs(rctx, req.Inputs)
 		res, err := run(rctx, req.Dir, req.Workflow)
 		if err != nil {
 			writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "result": res})

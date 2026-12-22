@@ -6,6 +6,7 @@ package round
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 )
@@ -81,7 +82,39 @@ func ReadJournal(projectDir, roundID string) (Journal, error) {
 	if err := json.Unmarshal(raw, &j); err != nil {
 		return j, err
 	}
+	if err := ValidateJournal(j); err != nil {
+		return j, err
+	}
 	return j, nil
+}
+
+// ValidateJournal checks the minimal schema/enums required by records-validate consumers.
+func ValidateJournal(j Journal) error {
+	if j.Schema != "truss.round-journal/v1" {
+		return fmt.Errorf("journal schema=%q 非法", j.Schema)
+	}
+	if j.RoundID == "" || j.Workflow == "" || j.Node == "" {
+		return fmt.Errorf("journal 缺少 roundId/workflow/node")
+	}
+	switch j.Status {
+	case "started", "finished", "expired":
+	default:
+		return fmt.Errorf("journal status=%q 非法", j.Status)
+	}
+	if j.Status == "finished" && j.Outcome == "" {
+		return fmt.Errorf("finished journal 缺少 outcome")
+	}
+	for _, d := range j.Decisions {
+		if d.Node == "" {
+			return fmt.Errorf("journal decision 缺少 node")
+		}
+	}
+	for _, a := range j.Actions {
+		if a.Kind == "" {
+			return fmt.Errorf("journal action 缺少 kind")
+		}
+	}
+	return nil
 }
 
 // AppendRunEvent records a workflow run start/finish action in the active round journal.

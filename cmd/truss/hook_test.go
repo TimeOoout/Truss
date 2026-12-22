@@ -100,6 +100,15 @@ func TestHookGuardsBashMCPAndStop(t *testing.T) {
 	if got := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Bash", ToolInput: []byte(`{"command":"ls -la"}`)}); got.Decision != "allow" {
 		t.Fatalf("read-only Bash should allow without round: %+v", got)
 	}
+	if got := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Bash", ToolInput: []byte(`{"command":"truss plugin call x T --input a=b"}`)}); got.Decision != "allow" {
+		t.Fatalf("single standalone plugin call should allow without round: %+v", got)
+	}
+	if got := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Bash", ToolInput: []byte(`{"command":"truss plugin call x T && rm -rf x"}`)}); got.Decision != "block" {
+		t.Fatalf("combined standalone command must still require round: %+v", got)
+	}
+	if got := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "mcp__truss__plugin_call"}); got.Decision != "allow" {
+		t.Fatalf("MCP plugin_call should allow without round: %+v", got)
+	}
 	if got := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Bash", ToolInput: []byte(`{"command":"echo hi > out.txt"}`)}); got.Decision != "block" {
 		t.Fatalf("Bash redirect must require round: %+v", got)
 	}

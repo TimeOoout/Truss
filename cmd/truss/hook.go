@@ -69,6 +69,9 @@ func guardedToolEvent(event hookEvent) bool {
 			return true
 		}
 		lower := strings.ToLower(cmd)
+		if strings.HasPrefix(lower, "truss plugin call ") && !strings.ContainsAny(lower, "&|;<>`$()") {
+			return false
+		}
 		for _, prefix := range []string{"ls", "dir", "pwd", "cat ", "type ", "echo ", "rg ", "grep ", "git status", "git diff", "git log", "git show", "git branch", "git rev-parse"} {
 			if lower == prefix || strings.HasPrefix(lower, prefix+" ") || strings.HasPrefix(lower, prefix) && strings.HasSuffix(prefix, " ") {
 				return false

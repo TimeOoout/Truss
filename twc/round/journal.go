@@ -86,6 +86,11 @@ func ReadJournal(projectDir, roundID string) (Journal, error) {
 
 // AppendRunEvent records a workflow run start/finish action in the active round journal.
 func AppendRunEvent(projectDir, runID, status string) error {
+	unlock, lerr := acquireRoundLock(projectDir)
+	if lerr != nil {
+		return lerr
+	}
+	defer unlock()
 	st, err := load(projectDir)
 	if err != nil || st.Round == nil {
 		return err
@@ -110,6 +115,11 @@ func AppendRunEvent(projectDir, runID, status string) error {
 
 // AppendDecision records a workflow decision answer in the active round journal.
 func AppendDecision(projectDir, node, actor, prompt, answer string) error {
+	unlock, lerr := acquireRoundLock(projectDir)
+	if lerr != nil {
+		return lerr
+	}
+	defer unlock()
 	st, err := load(projectDir)
 	if err != nil || st.Round == nil {
 		return err

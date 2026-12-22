@@ -197,3 +197,36 @@ func TestRoundJournalFailedRunAction(t *testing.T) {
 		t.Fatalf("failed run action 不对: %+v", j)
 	}
 }
+
+func TestRoundJournalAppendChecks(t *testing.T) {
+	root := mkProject(t)
+	start, err := Start(root, "build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := AppendRunEvent(root, "run-1", "started"); err != nil {
+		t.Fatal(err)
+	}
+	if err := AppendChecks(root, "run-1", []RunCheckInput{
+		{Kind: "project-check", Passed: true, Evidence: "ok"},
+		{Kind: "test", Passed: false, Violations: 1, Evidence: "failed"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	j, err := ReadJournal(root, start.Round.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(j.Checks) != 2 || len(j.Actions) != 2 {
+		t.Fatalf("check/action 数量不对: checks=%d actions=%d", len(j.Checks), len(j.Actions))
+	}
+	if j.Checks[0].ID != "C1" || j.Checks[0].RunID != "run-1" || j.Checks[0].Kind != "project-check" || !j.Checks[0].Passed {
+		t.Fatalf("passed check 不对: %+v", j.Checks[0])
+	}
+	if j.Checks[1].ID != "C2" || j.Checks[1].Violations != 1 || j.Checks[1].Passed {
+		t.Fatalf("failed check 不对: %+v", j.Checks[1])
+	}
+	if j.Actions[0].Kind != "check" || j.Actions[0].Ref != "C1" || j.Actions[0].Result != "ok" || j.Actions[1].Ref != "C2" || j.Actions[1].Result != "failed" {
+		t.Fatalf("check actions 不对: %+v", j.Actions)
+	}
+}

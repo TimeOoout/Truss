@@ -131,3 +131,7 @@ truss plugin call <plugin> <tool> [--input key=value ...] [--inputs-file <json�
 ## 实施进度（2026-12-22）
 
 尚未开始代码实现；等待 0088 切片完成后按 app standalone 调用 → Admin HTTP → CLI → MCP → hook 放行 / 测试插件的顺序落地。
+
+### 实施进度更新（后续轮次）
+
+已实现：app 主 stack standalone 调用（name@version 解析、最高版本、tool 校验、硬依赖自动打开、plugin.standalone_call 审计、不建 run/round/journal）；管理员 HTTP POST /v1/plugins/call；CLI truss plugin call（--input/--inputs-file、自动拉起 daemon、stdout 只 data）；MCP plugin_call 写工具；hook 放行无 round 单条 truss plugin call / MCP plugin_call；HTTP handler、app 核心、hook 边界测试。待续：真实纯计算测试插件端到端、未知能力/硬依赖测试、与 0088 workflow inputs 对照、文档/ledger 收尾与独立验收。

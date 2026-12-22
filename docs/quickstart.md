@@ -158,3 +158,27 @@ truss goal abort -reason "手动停止"
 - agent hooks / decision：`docs/agent-hooks.md`
 - 项目契约 schema：`docs/twc-schemas.md`
 - 版本与当前状态只看仓库根 `ROADMAP.md`。
+
+## Workflow inputs（0088）
+
+- workflow 顶层声明 `inputs`：type ∈ `string|number|boolean|object|array`，`required` 与 `default` 互斥，default 必须匹配 type。
+- 插件节点 `inputs` 可写字面量或整值引用：`${inputs.<name>}`、`${project.root}`、`${<node>.output}`；builtin/decision 节点不能写 `inputs`。
+- CLI：`truss run -workflow <id> --input key=value --inputs-file <json> <dir>`（key 重复报错；`--input` 值为字符串）。
+- HTTP sync/async run 与 MCP `workflow_run` 均接受 `inputs` 对象；宿主 preflight 合并 default、拒绝未知 key、缺失必填（错误含名称+description）和类型不符，校验失败不启动 run；解析后的 inputs 记入 run.json。
+
+## RoundJournal（0088）
+
+- 本地 dataDir：`<dataDir>/projects/<projectID>/rounds/<roundId>.json`；`rounds.json` 只保留生命周期索引与 `journalPath`（summary/handoff/checks 等内容只在 journal）。
+- schema `truss.round-journal/v1`：结构含 `runIds/decisions/actions/artifacts/checks/handoff`，ID 由宿主分配（D/A/C 序号）。
+- 自动采集：run 启动绑定 runIds、run 终态写 run action、decision 回答写 decision + action、workflow check 类节点写 checks + action、finish 写 project-check check/action 与 handoff；lease 过期写 `outcome: expired`。
+- 查询：HTTP `POST /v1/project/round/journal`（体 `{dir, round?}`）、CLI `truss twc round journal [-round <id>]`、MCP 只读工具 `round_journal`。
+- `records-validate` 在 dataDir 存在时校验 journal：schema/枚举/ID/引用闭合、runIds ↔ run.json.roundId 双向一致、artifact 路径/kind/roundId 交叉匹配；本地 journal 不进 git，CI 只依赖 git 内记录。
+
+## Standalone 插件直调（0089）
+
+- 语义：不解析项目、不建 workflow/run/round/journal；主 stack scheduler 按 `name`（最高版本）或 `name@version` 调用已安装插件，按需打开硬依赖；仅写宿主审计 `plugin.standalone_call`。
+- HTTP：管理员 `POST /v1/plugins/call`，体 `{plugin, tool, input}`，返回 `{plugin, version, data}`。
+- CLI：`truss plugin call <plugin[@version]> <tool> [--input key=value ...] [--inputs-file <json>]`；宿主未运行时自动拉起 daemon；stdout 只输出 `data` JSON。
+- MCP：写工具 `plugin_call {plugin, tool, input}`。
+- 输入只保证是 JSON 对象，不做完整 JSON Schema 校验；工具参数结构由插件自己按 inputSchema 校验；`__truss_event` 不可直接调用。
+- hook：单条 `truss plugin call ...` 与 MCP `plugin_call` 无活动 round 时放行；带 `&&`/`||`/`;`/`|`/重定向的组合命令仍要求 round。

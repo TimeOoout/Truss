@@ -44,28 +44,25 @@ truss.workspace/
 | `name` | string | 是 | 小写字母、数字、`. _ -` |
 | `description` | string | 是 | 给 agent 理解项目的简介 |
 | `plugins` | map | 否 | 键是插件 id（`publisher/name`），值是 `{version, config}`；`config` 是插件配置 |
-| `inputs` / `outputs` | Slot[] | 否 | 槽位：`{name, type}`，type ∈ string/number/boolean/object/array/file；名字不重复 |
 | `acceptance` | string[] | 是 | 至少一条验收标准 |
 | `permissions` | string[] | 否 | 项目级能力白名单；元素非空（P-019）；**显式 `[]` = 全拒绝**（与未写不同；未写才回退工作区 `permissions`） |
 | `twc` | object | 否 | `{planner}`：TWC planner provider（插件短名或 `publisher/name`），覆盖工作区 `twc.planner`（P-020） |
 | `failurePolicy` | string | 否 | `abort`（默认）/ `skip` / `retry` |
 | `runsCacheMaxBytes` | int64 | 否 | runs 缓存容量上限（字节）；`0`/省略 = 不自动清理。每次新 workflow run / round start 时清理对应命名空间里最旧的目录，活动 run/round 不删。 |
 | `approvals` | object | 否 | M32 运行时权限申请策略：`{enabled: bool, approver: "agent"|"human"}`；默认关闭。approver 省略按 human 处理。启用后插件只能申请已声明但被 allowlist 拦截的能力。 |
-| `workspace` | object | 否 | `{read: [...], write: [...]}`，槽位只能是 input/shared/output/tmp |
 
 ### 2.2 WorkflowDAG（`workflows/<id>.json`）
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
 | `schemaVersion` | string | 是 | `twc/v1` |
+| `inputs` | map | 否 | 0088 运行输入声明：`{type: string|number|boolean|object|array, required?, default?, description?}`；required 与 default 互斥，default 必须匹配 type |
 | `nodes[].id` | string | 是 | 小写 slug，唯一 |
 | `nodes[].builtin` | string | 否 | 宿主内置任务名（dev-workflow 用，如 `project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`）；与 `plugin`+`tool` 互斥，且不参与插件声明检查 |
 | `nodes[].plugin` | string | 与 `builtin` 二选一 | 必须在本项目 `ProjectSpec.plugins` 中声明；与 `tool` 成对使用 |
 | `nodes[].tool` | string | 与 `builtin` 二选一 | 工具名（配合 `plugin`） |
 | `nodes[].after` | string[] | 否 | 依赖节点 id；不能自指、必须存在、整体无环 |
-| `nodes[].inputs` | map[string]string | 否 | 输入绑定（如 `"${read.output}"`） |
-| `nodes[].outputs` | string[] | 否 | 输出槽位名 |
-| `nodes[].slots` | object | 否 | 节点读写的工作区槽位（input/shared/output/tmp） |
+| `nodes[].inputs` | map[string]any | 否 | 仅 plugin+tool 节点的工参映射；值为任意 JSON 字面量或整值引用 `${inputs.name}` / `${project.root}` / `${<node>.output}` |
 | `nodes[].capabilities` | string[] | 否 | 节点能力声明 |
 | `nodes[].timeoutSeconds` | int | 否 | 不能为负 |
 | `nodes[].onFailure` | string | 否 | `abort` / `skip` |
@@ -169,9 +166,9 @@ truss workspace check -json [目录]  # 工作区 Report JSON
 ## 6. 尚未覆盖 / 运行时未消费
 
 - **`project check` 不检查插件是否已安装、tool 是否存在**；激活期用 `project activate` 做安装/版本/硬依赖闭包检查（P-018，tool 存在性仍未查）。
-- **`inputs` 绑定表达式 `project check` 不校验**：`"${read.output}"` 只作为字符串保存，运行时由 `twc/workflow` 的 buildInput 解析（格式错误会在运行该节点时报错）。 另有宿主内置 `${project.root}`（当前 run 的项目根，字符串）供插件按本次项目定位。
+- **0088 inputs**：顶层 `inputs` 声明与节点 `inputs` 引用由 `project check` 静态校验；运行时 preflight 合并 default、拒绝未知 key、缺失必填（错误含名称与 description）及类型不符。CLI 用 `truss run --input key=value` / `--inputs-file <json>`；HTTP/MCP 传 `inputs` 对象；解析后的 inputs 写入 run.json。仅 plugin+tool 节点可配 inputs。
 - **builtin 任务已实现**（`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`，见 `internal/app/workflow.go`）；其中 `doc-sync` 只跑 `go test ./internal/repocheck`，不改写文档。
-- **`failurePolicy: retry`、节点 `slots`、项目 `workspace` 槽位：仅 schema/校验，运行时不消费**（工作流只看节点 `onFailure` 的 abort/skip，不按 slots 限制 `run:` 子目录）；归 M25。
+- **`failurePolicy: retry` 目前仅 schema/校验**（工作流只看节点 `onFailure` 的 abort/skip）。旧 `nodes[].outputs`、`nodes[].slots`、`ProjectSpec.inputs|outputs|workspace` 已按 0088 删除（严格 JSON 遇到会报 P-000）。
 - **运行目录与逻辑根**：`twc/workflow` 引擎创建 `runs/workflows/<run-id>/{input,shared,output,tmp}`；`workspace:` / `project:` / `run:` 已接能力网关（SDK 统一发 `fs.read/write`，宿主按 path 前缀判 `workspace.read/write`、`project.read/write`、`run.read/write`）；`permissions` 白名单已生效（项目优先于工作区；显式 `[]` = 全拒绝）；并发多 run 各用独立 runId/目录/记录，并发期间 `project:`/`run:` 根 fail closed。
 - **MCP 工具已实现**：`project_check` / `check` / `repair` dry-run / `status` / `logs` 之外，还有 `twc_context` / `round_start` / `round_finish` / `twc_plan`。
 - **TWC L2 / L2.5**（澄清、候选 DAG 生成、缺口展开）与 `spec.json`：属于 v3。

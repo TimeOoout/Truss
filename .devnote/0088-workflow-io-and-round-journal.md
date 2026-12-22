@@ -313,3 +313,7 @@ run 在进入终态（succeeded/failed）后追加一条 `run` action；decision
 ## 实施进度（2026-12-22）
 
 已完成：WorkflowDAG.inputs 声明/类型/default 校验、节点 inputs 改 json.RawMessage 并支持 ${inputs.name}/JSON 字面量、CLI --input/--inputs-file、HTTP sync/async/MCP inputs 注入、run.json inputs、preflight 前移；CR round schema 改名 truss.cr-round/v1；RoundJournal 初版 start/finish 落盘、AppendRunEvent、AppendDecision。待续：journal 锁内增量更新与完整校验/查询、rounds.json 索引瘦身、checks/artifacts、删除 outputs/slots/workspace 与空目录。
+
+### 实施进度更新（后续轮次）
+
+已实现并验证：workflow inputs（声明/默认/类型/preflight、节点 JSON 字面量与 ${inputs.*} 映射、CLI/HTTP/MCP 传参、run.json inputs）；删除未消费 nodes[].outputs/slots、ProjectSpec inputs/outputs/workspace 与 round start 空目录快照；CR schema truss.cr-round/v1。RoundJournal：新 schema 字段（baseVersion/outcome/handoff/structured artifacts/checks）、D/A/C ID 分配、finish 自动 project-check check/action、run 生命周期（start 绑定 runIds、终态 run action ok/failed）、decision-node 自动写 decision+action、workflow check 类节点自动采集 checks+action、lease 过期 outcome=expired、锁内原子更新、rounds.json slim + journalPath。records-validate 在 dataDir 存在时校验 journal（schema/枚举/ID/引用闭合、runIds↔run.json.roundId 双向、artifact 路径/kind/存在/roundId 交叉）；CLI/HTTP/MCP journal 查询已接入。待续：更完整失败用例、纯计算插件端到端对照、文档/ledger 收尾与独立验收。

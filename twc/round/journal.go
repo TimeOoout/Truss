@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 )
 
 type JournalDecision struct {
@@ -137,6 +138,29 @@ func ListJournalIDs(projectDir string) ([]string, error) {
 	}
 	sort.Strings(ids)
 	return ids, nil
+}
+
+// finishJournal preserves the accumulated runIds/decisions/actions and applies finish metadata.
+func finishJournal(projectDir string, done Round, handoff Handoff, expired bool) error {
+	j, err := ReadJournal(projectDir, done.ID)
+	if err != nil {
+		j = Journal{RoundID: done.ID, Workflow: done.Workflow, Node: done.Node, StartedAt: done.StartedAt.Format(time.RFC3339)}
+	}
+	if expired {
+		j.Status = "expired"
+		j.Outcome = "expired"
+	} else {
+		j.Status = "finished"
+		j.Outcome = done.Outcome
+		j.Summary = done.Summary
+		j.Artifacts = handoff.Artifacts
+		j.Next = handoff.Next
+		j.OpenQuestions = handoff.OpenQuestions
+	}
+	if done.FinishedAt != nil {
+		j.FinishedAt = done.FinishedAt.Format(time.RFC3339)
+	}
+	return writeJournal(projectDir, j)
 }
 
 // AppendRunEvent records a workflow run start/finish action in the active round journal.

@@ -46,9 +46,9 @@ func checkKindForNode(n project.WorkflowNode) string {
 	return ""
 }
 
-func recordWorkflowChecks(projectDir, runID string, dag *project.WorkflowDAG, res workflow.Result) {
+func recordWorkflowChecks(projectDir, runID string, dag *project.WorkflowDAG, res workflow.Result) error {
 	if dag == nil || len(res.Steps) == 0 {
-		return
+		return nil
 	}
 	byID := map[string]project.WorkflowNode{}
 	for _, n := range dag.Nodes {
@@ -78,5 +78,5 @@ func recordWorkflowChecks(projectDir, runID string, dag *project.WorkflowDAG, re
 		}
 		checks = append(checks, round.RunCheckInput{Kind: kind, Passed: passed, Violations: violations, Evidence: evidence})
 	}
-	_ = round.AppendChecks(projectDir, runID, checks)
+	return round.AppendChecks(projectDir, runID, checks)
 }

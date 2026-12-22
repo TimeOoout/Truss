@@ -79,7 +79,9 @@ func (a *hostInteractor) Ask(ctx context.Context, req workflow.DecisionRequest) 
 			}
 			var answer string
 			_ = json.Unmarshal(raw, &answer)
-			_ = round.AppendDecision(a.rec.ProjectRoot, req.NodeID, req.Actor, req.Prompt, answer, req.RunID, req.Options)
+			if err := round.AppendDecision(a.rec.ProjectRoot, req.NodeID, req.Actor, req.Prompt, answer, req.RunID, req.Options); err != nil {
+				return nil, fmt.Errorf("写 RoundJournal decision 失败: %w", err)
+			}
 			return raw, nil
 		}
 		if !os.IsNotExist(rerr) {

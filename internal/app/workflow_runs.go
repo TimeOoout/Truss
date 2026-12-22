@@ -262,7 +262,9 @@ func (s *stack) registerRun(id, projectRoot, runDir string) {
 	s.activeRuns[id] = runScope{projectRoot: projectRoot, runDir: runDir}
 	s.syncRunRootsLocked()
 	s.runStateMu.Unlock()
-	_ = round.AppendRunEvent(projectRoot, id, "started")
+	if jerr := round.AppendRunEvent(projectRoot, id, "started"); jerr != nil && s.logf != nil {
+		s.logf("round.journal.append_failed", map[string]any{"runId": id, "error": jerr.Error()})
+	}
 	root := s.rootStack()
 	root.activeIDsMu.Lock()
 	if root.activeRunIDs == nil {
@@ -305,7 +307,9 @@ func (s *stack) unregisterRun(id string) {
 	if rec, rerr := s.getRun(id); rerr == nil && rec.Status == "failed" {
 		runStatus = "failed"
 	}
-	_ = round.AppendRunEvent(scope.projectRoot, id, runStatus)
+	if jerr := round.AppendRunEvent(scope.projectRoot, id, runStatus); jerr != nil && s.logf != nil {
+		s.logf("round.journal.append_failed", map[string]any{"runId": id, "error": jerr.Error()})
+	}
 	root := s.rootStack()
 	root.activeIDsMu.Lock()
 	delete(root.activeRunIDs, id)

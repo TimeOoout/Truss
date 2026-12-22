@@ -102,7 +102,12 @@ func (s *stack) runBuiltinOnlyWorkflow(ctx context.Context, pjDir string, spec *
 	if serr := rt.saveRun(rec); serr != nil && err == nil {
 		return res, fmt.Errorf("保存运行记录失败: %w", serr)
 	}
-	recordWorkflowChecks(pc.Root, runID, dag, res)
+	if jerr := recordWorkflowChecks(pc.Root, runID, dag, res); jerr != nil && err == nil {
+		err = fmt.Errorf("记录 journal checks 失败: %w", jerr)
+		rec.Status = "failed"
+		rec.Error = err.Error()
+		_ = rt.saveRun(rec)
+	}
 	if err != nil {
 		return res, err
 	}

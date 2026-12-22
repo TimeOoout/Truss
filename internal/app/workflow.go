@@ -220,7 +220,12 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	rr := res
 	rec.Result = &rr
 	_ = s.saveRun(rec)
-	recordWorkflowChecks(filepath.Dir(pjDir), runID, dag, res)
+	if jerr := recordWorkflowChecks(filepath.Dir(pjDir), runID, dag, res); jerr != nil && err == nil {
+		err = fmt.Errorf("记录 journal checks 失败: %w", jerr)
+		rec.Status = "failed"
+		rec.Error = err.Error()
+		_ = s.saveRun(rec)
+	}
 	if err != nil {
 		return res, err
 	}

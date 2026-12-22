@@ -107,3 +107,18 @@ func AppendRunEvent(projectDir, runID, status string) error {
 	j.Actions = append(j.Actions, JournalAction{Kind: "run", RunID: runID, Status: status})
 	return writeJournal(projectDir, j)
 }
+
+// AppendDecision records a workflow decision answer in the active round journal.
+func AppendDecision(projectDir, node, actor, prompt, answer string) error {
+	st, err := load(projectDir)
+	if err != nil || st.Round == nil {
+		return err
+	}
+	j, err := ReadJournal(projectDir, st.Round.ID)
+	if err != nil {
+		return err
+	}
+	j.Decisions = append(j.Decisions, JournalDecision{Node: node, Actor: actor, Prompt: prompt, Answer: answer})
+	j.Actions = append(j.Actions, JournalAction{Kind: "decision", Status: node})
+	return writeJournal(projectDir, j)
+}

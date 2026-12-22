@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TimeOoout/truss/twc/round"
 	"github.com/TimeOoout/truss/twc/workflow"
 )
 
@@ -76,6 +77,9 @@ func (a *hostInteractor) Ask(ctx context.Context, req workflow.DecisionRequest) 
 			if !json.Valid(raw) {
 				return nil, fmt.Errorf("decision 答案不是合法 JSON: %s", raw)
 			}
+			var answer string
+			_ = json.Unmarshal(raw, &answer)
+			_ = round.AppendDecision(a.rec.ProjectRoot, req.NodeID, req.Actor, req.Prompt, answer)
 			return raw, nil
 		}
 		if !os.IsNotExist(rerr) {

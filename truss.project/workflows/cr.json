@@ -1,19 +1,64 @@
 {
   "schemaVersion": "twc/v1",
   "nodes": [
-    {"id": "project-check", "builtin": "project-check"},
-    {"id": "review", "after": ["project-check"], "decision": {
-      "actor": "agent",
-      "prompt": "写 .codereview/<roundId>/round.json 的 findings[]（固定 schema）与 README 说明；不要手改 ROADMAP/索引表；完成后确认。"
-    }},
-    {"id": "records-validate", "after": ["review"], "builtin": "records-validate"},
-    {"id": "human-accept", "after": ["records-validate"], "decision": {
-      "actor": "human",
-      "prompt": "填每条 finding 的 disposition/evidence 与 round.json acceptance，落定 round.status；确认接受或退回。"
-    }},
-    {"id": "cr-result", "after": ["human-accept"], "builtin": "cr-result"},
-    {"id": "index-build", "after": ["cr-result"], "builtin": "index-build"},
-    {"id": "doc-sync", "after": ["index-build"], "builtin": "doc-sync"},
-    {"id": "recheck", "after": ["doc-sync"], "builtin": "project-check"}
+    {
+      "id": "project-check",
+      "builtin": "project-check"
+    },
+    {
+      "id": "review",
+      "after": [
+        "project-check"
+      ],
+      "decision": {
+        "actor": "agent",
+        "prompt": "写 .codereview/<roundId>/round.json 的 findings[]（固定 schema）与 README 说明；不要手改 ROADMAP/索引表；完成后确认。"
+      }
+    },
+    {
+      "id": "records-validate",
+      "after": [
+        "review"
+      ],
+      "builtin": "records-validate"
+    },
+    {
+      "id": "human-accept",
+      "after": [
+        "records-validate"
+      ],
+      "decision": {
+        "actor": "human",
+        "prompt": "填每条 finding 的 disposition/evidence 与 round.json acceptance，落定 round.status；确认接受或退回。"
+      }
+    },
+    {
+      "id": "cr-result",
+      "after": [
+        "human-accept"
+      ],
+      "builtin": "cr-result"
+    },
+    {
+      "id": "index-build",
+      "after": [
+        "cr-result"
+      ],
+      "builtin": "index-build"
+    },
+    {
+      "id": "doc-sync",
+      "after": [
+        "index-build"
+      ],
+      "builtin": "doc-sync"
+    },
+    {
+      "id": "recheck",
+      "after": [
+        "doc-sync"
+      ],
+      "builtin": "project-check"
+    }
   ]
 }

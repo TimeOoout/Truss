@@ -1,13 +1,40 @@
 {
   "schemaVersion": "twc/v1",
   "nodes": [
-    {"id": "project-check", "builtin": "project-check"},
-    {"id": "write-devnote", "after": ["project-check"], "decision": {
-      "actor": "agent",
-      "prompt": "按标准模板写 .devnote/NNNN-slug.md（truss-meta JSON + 背景/备选方案/决策/后果四节）；只写本次记录，不手改索引表；完成后确认。"
-    }},
-    {"id": "records-validate", "after": ["write-devnote"], "builtin": "records-validate"},
-    {"id": "index-build", "after": ["records-validate"], "builtin": "index-build"},
-    {"id": "recheck", "after": ["index-build"], "builtin": "project-check"}
+    {
+      "id": "project-check",
+      "builtin": "project-check"
+    },
+    {
+      "id": "write-devnote",
+      "after": [
+        "project-check"
+      ],
+      "decision": {
+        "actor": "agent",
+        "prompt": "按标准模板写 .devnote/NNNN-slug.md（truss-meta JSON + 背景/备选方案/决策/后果四节）；只写本次记录，不手改索引表；完成后确认。"
+      }
+    },
+    {
+      "id": "records-validate",
+      "after": [
+        "write-devnote"
+      ],
+      "builtin": "records-validate"
+    },
+    {
+      "id": "index-build",
+      "after": [
+        "records-validate"
+      ],
+      "builtin": "index-build"
+    },
+    {
+      "id": "recheck",
+      "after": [
+        "index-build"
+      ],
+      "builtin": "project-check"
+    }
   ]
 }

@@ -5,17 +5,6 @@
       "id": "check",
       "plugin": "github.com/timeooout/dev-workflow",
       "tool": "project-check",
-      "outputs": [
-        "check-report"
-      ],
-      "slots": {
-        "read": [
-          "input"
-        ],
-        "write": [
-          "output"
-        ]
-      },
       "onFailure": "abort"
     },
     {
@@ -25,17 +14,6 @@
       "after": [
         "check"
       ],
-      "outputs": [
-        "test-report"
-      ],
-      "slots": {
-        "read": [
-          "shared"
-        ],
-        "write": [
-          "output"
-        ]
-      },
       "timeoutSeconds": 600
     },
     {
@@ -44,18 +22,7 @@
       "tool": "go-vet",
       "after": [
         "test"
-      ],
-      "outputs": [
-        "vet-report"
-      ],
-      "slots": {
-        "read": [
-          "shared"
-        ],
-        "write": [
-          "output"
-        ]
-      }
+      ]
     },
     {
       "id": "cross-build",
@@ -63,9 +30,6 @@
       "tool": "cross-build",
       "after": [
         "vet"
-      ],
-      "outputs": [
-        "build-report"
       ],
       "timeoutSeconds": 900
     },
@@ -75,9 +39,6 @@
       "tool": "doc-sync",
       "after": [
         "cross-build"
-      ],
-      "outputs": [
-        "doc-diff"
       ]
     },
     {
@@ -85,9 +46,6 @@
       "builtin": "consolidate",
       "after": [
         "cr-fix"
-      ],
-      "outputs": [
-        "release-report"
       ]
     },
     {
@@ -95,9 +53,6 @@
       "builtin": "cr",
       "after": [
         "doc-sync"
-      ],
-      "outputs": [
-        "cr-ledger"
       ]
     },
     {
@@ -105,9 +60,6 @@
       "builtin": "cr-fix",
       "after": [
         "cr"
-      ],
-      "outputs": [
-        "fix-report"
       ]
     }
   ]

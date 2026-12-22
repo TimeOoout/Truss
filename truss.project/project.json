@@ -2,14 +2,6 @@
   "schemaVersion": "twc/v1",
   "name": "truss",
   "description": "Truss 自身的开发项目规格（TWC 自举）：用确定性检查守住工程约束，用 workflow 描述开发流程。",
-  "inputs": [
-    {"name": "requirements", "type": "string"},
-    {"name": "repository", "type": "object"}
-  ],
-  "outputs": [
-    {"name": "check-report", "type": "object"},
-    {"name": "changes", "type": "object"}
-  ],
   "acceptance": [
     "go test ./... 全部通过",
     "go vet ./... 干净",
@@ -18,12 +10,20 @@
     "文件头版本只在实质编辑文件时更新（ROADMAP §0.1）；路线/架构变更时才做文件头审计"
   ],
   "plugins": {
-    "github.com/timeooout/dev-workflow": {"version": "1.0.0"},
-    "github.com/timeooout/site-workflow": {"version": "1.1.0"},
-    "github.com/timeooout/cr-ledger": {"version": "1.0.0"}
+    "github.com/timeooout/dev-workflow": {
+      "version": "1.0.0"
+    },
+    "github.com/timeooout/site-workflow": {
+      "version": "1.1.0"
+    },
+    "github.com/timeooout/cr-ledger": {
+      "version": "1.0.0"
+    }
   },
-  "permissions": ["fs.read", "fs.write"],
+  "permissions": [
+    "fs.read",
+    "fs.write"
+  ],
   "failurePolicy": "abort",
-  "runsCacheMaxBytes": 268435456,
-  "workspace": {"read": ["input", "shared"], "write": ["output", "tmp"]}
+  "runsCacheMaxBytes": 268435456
 }

@@ -79,12 +79,9 @@ type ProjectSpec struct {
 	Name          string               `json:"name"`
 	Description   string               `json:"description"`
 	Plugins       map[string]PluginRef `json:"plugins,omitempty"`
-	Inputs        []Slot               `json:"inputs,omitempty"`
-	Outputs       []Slot               `json:"outputs,omitempty"`
 	Acceptance    []string             `json:"acceptance,omitempty"`
 	Permissions   []string             `json:"permissions,omitempty"`
 	FailurePolicy string               `json:"failurePolicy,omitempty"` // abort / skip / retry
-	Workspace     WorkspaceSlots       `json:"workspace,omitempty"`
 	TWC           *TWCConfig           `json:"twc,omitempty"`
 	// RunsCacheMaxBytes 是 runs/workflows 与 runs/rounds 各自的缓存字节上限（分别计算）；0 表示不自动清理。
 	RunsCacheMaxBytes int64           `json:"runsCacheMaxBytes,omitempty"`
@@ -106,8 +103,6 @@ type WorkflowNode struct {
 	Decision       *WorkflowDecision          `json:"decision,omitempty"` // agent/human 中途决策节点；与 builtin/plugin+tool 三选一
 	After          []string                   `json:"after,omitempty"`
 	Inputs         map[string]json.RawMessage `json:"inputs,omitempty"`
-	Outputs        []string                   `json:"outputs,omitempty"`
-	Slots          WorkspaceSlots             `json:"slots,omitempty"`
 	Capabilities   []string                   `json:"capabilities,omitempty"`
 	TimeoutSeconds int                        `json:"timeoutSeconds,omitempty"`
 	OnFailure      string                     `json:"onFailure,omitempty"` // abort / skip
@@ -221,7 +216,6 @@ func validateProjectSpec(s *ProjectSpec) []Violation {
 	if strings.TrimSpace(s.Description) == "" {
 		vs = append(vs, errV("P-003", "project.json#description", "description 必填（供 agent 理解项目）"))
 	}
-	vs = append(vs, validateSlots(s.Inputs, s.Outputs, "project.json")...)
 
 	if len(s.Acceptance) == 0 {
 		vs = append(vs, errV("P-006", "project.json#acceptance", "至少需要一条 acceptance（验收标准）"))
@@ -254,7 +248,6 @@ func validateProjectSpec(s *ProjectSpec) []Violation {
 	if s.Approvals != nil && s.Approvals.Approver != "" && s.Approvals.Approver != "agent" && s.Approvals.Approver != "human" {
 		vs = append(vs, errV("P-027", "project.json#approvals.approver", "approvals.approver 只能是 agent / human"))
 	}
-	vs = append(vs, validateWorkspaceSlots(s.Workspace, "project.json#workspace")...)
 
 	// map 遍历顺序不稳定：排序后再校验，保证诊断顺序确定。
 	ids := make([]string, 0, len(s.Plugins))
@@ -471,7 +464,6 @@ func validateWorkflowDAG(d *WorkflowDAG) []Violation {
 		if n.TimeoutSeconds < 0 {
 			vs = append(vs, errV("P-016", base+".timeoutSeconds", "timeoutSeconds 不能为负"))
 		}
-		vs = append(vs, validateWorkspaceSlots(n.Slots, base+".slots")...)
 		if n.Builtin != "" || n.Decision != nil {
 			if len(n.Inputs) > 0 {
 				vs = append(vs, errV("P-032", base+".inputs", "只有 plugin+tool 节点可以写 inputs"))

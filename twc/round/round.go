@@ -268,12 +268,6 @@ func StartWithWorkflow(dir, workflow, node string) (StartResult, error) {
 		return StartResult{}, idErr
 	}
 	r := Round{ID: rid, Workflow: wf.ID, Node: node, Status: "started", BaseVersion: st.StateVersion, StartedAt: now, FencingToken: st.FencingCounter, LeaseExpiresAt: now.Add(time.Hour)}
-	runDir := filepath.Join(root, "runs", "rounds", r.ID)
-	for _, sub := range []string{"input", "shared", "output", "tmp"} {
-		if err := os.MkdirAll(filepath.Join(runDir, sub), 0o755); err != nil {
-			return StartResult{}, fmt.Errorf("创建 round run 目录失败: %w", err)
-		}
-	}
 	st.Round = &r
 	if err := save(root, st); err != nil {
 		return StartResult{}, err
@@ -281,10 +275,7 @@ func StartWithWorkflow(dir, workflow, node string) (StartResult, error) {
 	if proj.RunsCacheMaxBytes > 0 {
 		_, _, _ = workspace.CleanRunCache(filepath.Join(root, "runs", "rounds"), proj.RunsCacheMaxBytes, map[string]bool{r.ID: true})
 	}
-	ctxPack := Context{Node: node, Workflow: wf.ID, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec, RunDir: runDir}
-	if raw, merr := json.MarshalIndent(ctxPack, "", "  "); merr == nil {
-		_ = os.WriteFile(filepath.Join(runDir, "context.json"), raw, 0o644)
-	}
+	ctxPack := Context{Node: node, Workflow: wf.ID, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec}
 	_ = writeJournal(root, Journal{RoundID: r.ID, Workflow: r.Workflow, Node: r.Node, Status: "started", StartedAt: r.StartedAt.Format(time.RFC3339)})
 	return StartResult{Round: r, Context: ctxPack}, nil
 }

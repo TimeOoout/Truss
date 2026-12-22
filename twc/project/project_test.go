@@ -22,12 +22,9 @@ const validSpec = `{
     "github.com/timeooout/reader": {"version": "1.0.0", "config": {"maxBytes": 1048576}},
     "github.com/timeooout/writer": {"version": "1.0.0"}
   },
-  "inputs": [{"name": "submission", "type": "file"}],
-  "outputs": [{"name": "report", "type": "file"}],
   "acceptance": ["报告覆盖全部题目"],
   "permissions": ["fs.read"],
-  "failurePolicy": "abort",
-  "workspace": {"read": ["input", "shared"], "write": ["output", "tmp"]}
+  "failurePolicy": "abort"
 }`
 
 const validDAG = `{
@@ -35,10 +32,9 @@ const validDAG = `{
   "inputs": {"submission": {"type": "string", "description": "submission"}},
   "nodes": [
     {"id": "read", "plugin": "github.com/timeooout/reader", "tool": "ReadNote",
-     "inputs": {"file": "${inputs.submission}"}, "outputs": ["data"],
-     "slots": {"read": ["input"], "write": ["shared"]}, "timeoutSeconds": 60, "onFailure": "abort"},
+     "inputs": {"file": "${inputs.submission}"}, "timeoutSeconds": 60, "onFailure": "abort"},
     {"id": "write", "plugin": "github.com/timeooout/writer", "tool": "Append", "after": ["read"],
-     "inputs": {"text": "${read.output}"}, "slots": {"read": ["shared"], "write": ["output"]}}
+     "inputs": {"text": "${read.output}"}}
   ]
 }`
 
@@ -79,9 +75,9 @@ func TestProjectSpecRules(t *testing.T) {
 		{"缺 description", `{"schemaVersion":"twc/v1","name":"p","acceptance":["ok"]}`, "P-003"},
 		{"缺 acceptance", `{"schemaVersion":"twc/v1","name":"p","description":"d"}`, "P-006"},
 		{"failurePolicy 非法", `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"failurePolicy":"explode"}`, "P-007"},
-		{"workspace 槽位非法", `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"workspace":{"read":["root"]}}`, "P-008"},
-		{"槽位重名", `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"inputs":[{"name":"x","type":"file"}],"outputs":[{"name":"x","type":"file"}]}`, "P-004"},
-		{"槽位类型非法", `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"inputs":[{"name":"x","type":"blob"}]}`, "P-004"},
+		{"已移除 workspace 字段", `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"workspace":{"read":["root"]}}`, "P-000"},
+		{"已移除 project outputs 字段", `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"outputs":[{"name":"x","type":"file"}]}`, "P-000"},
+		{"已移除 project inputs 字段", `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"inputs":[{"name":"x","type":"file"}]}`, "P-000"},
 		{"插件缺 version", `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"plugins":{"a/b":{}}}`, "P-005"},
 		{"未知字段", `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"extra":1}`, "P-000"},
 		{"顶层 null", `null`, "P-000"},
@@ -145,7 +141,7 @@ func TestWorkflowDAGValidAndRules(t *testing.T) {
 		{"环", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","after":["b"]},{"id":"b","plugin":"p/q","tool":"T","after":["a"]}]}`, "P-014"},
 		{"onFailure 非法", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","onFailure":"retry"}]}`, "P-015"},
 		{"超时为负", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","timeoutSeconds":-1}]}`, "P-016"},
-		{"槽位非法", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","slots":{"read":["root"]}}]}`, "P-008"},
+		{"已移除 node slots 字段", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","slots":{"read":["root"]}}]}`, "P-000"},
 		{"未知字段", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","foo":1}]}`, "P-000"},
 		{"builtin 与 plugin 混用", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","builtin":"go-test","plugin":"p/q","tool":"T"}]}`, "P-012"},
 		{"builtin 名非法", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","builtin":"Go Test"}]}`, "P-012"},

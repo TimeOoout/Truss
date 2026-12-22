@@ -1,4 +1,4 @@
-// 本文件（python_venv.go）：M11 Python 依赖自检与每插件 venv（pip/uv）。
+// 本文件（venv.go）：M11 Python 依赖自检与每插件 venv（pip/uv）。
 //
 // 声明 manifest.declared.python = {requiresPython, dependencies}：
 //   - requiresPython 用简单版本约束在启动前检查；
@@ -7,8 +7,8 @@
 //   - venv 里写 .truss-venv.json 记录 Python 版本 + requirements 哈希；一致时跳过重建但每次启动仍做 pip check；
 //   - embeddable Python 不含 venv/pip：创建失败时返回明确错误，提示用完整 Python + TRUSS_PYTHON。
 //
-// truss: v2.2.0-alpha
-package app
+// truss: v2.5.8-alpha
+package pythonenv
 
 import (
 	"context"
@@ -232,7 +232,7 @@ func venvPipCheck(ctx context.Context, base, venvPy, tmpDir string) error {
 
 // preparePythonRuntime 执行 Python 版本检查并在声明了 dependencies 时保证每插件 venv 已就绪。
 // 返回实际用于启动插件的解释器（无依赖时就是 base）。
-func (s *stack) preparePythonRuntime(ctx context.Context, name string, m *manifest.Manifest, base string) (string, error) {
+func (c Config) PrepareRuntime(ctx context.Context, name string, m *manifest.Manifest, base string) (string, error) {
 	spec := m.Declared.Python
 	constraint := ""
 	if spec != nil {
@@ -251,9 +251,9 @@ func (s *stack) preparePythonRuntime(ctx context.Context, name string, m *manife
 			return "", fmt.Errorf("python.dependencies 含非法项 %q（不允许空项、换行或 pip 选项）", dep)
 		}
 	}
-	dataRoot := "."
-	if s.reg != nil {
-		dataRoot = s.reg.Root()
+	dataRoot := c.DataRoot
+	if dataRoot == "" {
+		dataRoot = "."
 	}
 	venvDir := pythonVenvDir(dataRoot, name, m.Declared.Version)
 	// 上次在 rename(old→.old) 后崩溃：入口自愈，把 .old 恢复成正式 venv。

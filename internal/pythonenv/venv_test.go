@@ -1,9 +1,12 @@
-// 本文件（python_venv_test.go）：requiresPython 简单约束解析测试（M11）。
+// 本文件（venv_test.go）：requiresPython 简单约束、venv 路径/哈希测试（M11）。
 //
-// truss: v2.1.0-alpha
-package app
+// truss: v2.5.8-alpha
+package pythonenv
 
-import "testing"
+import (
+	"path/filepath"
+	"testing"
+)
 
 func TestPythonVersionSatisfies(t *testing.T) {
 	cases := []struct {
@@ -36,5 +39,17 @@ func TestFindUVExplicitPathOnly(t *testing.T) {
 	t.Setenv("TRUSS_UV", "")
 	if got := findUV(); got != "" {
 		t.Fatalf("未设置 TRUSS_UV 应返回空（不自动使用 PATH uv），得到 %q", got)
+	}
+}
+
+func TestPythonVenvPathAndRequirementsHash(t *testing.T) {
+	if got, want := pythonVenvDir("/data", "demo", "1.2.3"), filepath.Join("/data", ".venv", "demo-1.2.3"); got != want {
+		t.Fatalf("venv dir = %q, want %q", got, want)
+	}
+	if requirementsHash([]string{"b==2", "a==1"}) != requirementsHash([]string{"a==1", "b==2"}) {
+		t.Fatal("requirements hash should be independent of dependency order")
+	}
+	if requirementsHash([]string{"a==1"}) == requirementsHash([]string{"a==2"}) {
+		t.Fatal("requirements hash should change with dependency version")
 	}
 }

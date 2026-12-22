@@ -187,3 +187,11 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - `recordsbuiltins.validateRoundJournals` 改用 `runstore.Store.List()` 读取 run.json，不再手拼 run 目录与 JSON 解析。
 - 测试：原 `twc/workspace/cache_test.go` 与 app `recovery_test.go` 迁入新包，新增 runstore 路径安全/跨项目读写/列表查找测试；app 既有 journal/cache 集成回归保持。
 - `README` 与 `docs/architecture.md` 包表/依赖表同步：新包直接依赖 `capability`、`twc/workflow`，recordsbuiltins 增加 `runstore`；`twc/workspace` 不再拥有 runs 缓存清理。
+
+### 切片 3：`internal/pythonenv`
+
+- 新建 `internal/pythonenv`：`python.go`（`Config{ToolchainRoot,DataRoot}`、`Interpreter`）、`venv.go`（`PrepareRuntime`、版本约束、venv 路径/哈希、pip/uv 自检与依赖安装、崩溃残留 `.old`/`.new` 恢复）、`lazy.go`（`NewLazyRuntime` 懒启动 runtime）从 app 迁入。
+- `internal/app/python.go` 收缩为薄适配：按 `stack` 的 `toolchainRoot`/`reg.Root()` 组装显式 `pythonenv.Config`；`stack.go` 的 Python runtime factory 改用 `pythonenv.NewLazyRuntime`；app 不再直接依赖 `toolchain`。
+- 测试随包迁移：解释器优先级、版本约束、`TRUSS_UV` 显式路径；新增 venv 路径/requirements hash 和懒启动 runtime 独立测试。
+- 顺带修复既有 `TestCR321AsyncFastWorkflowReturnsRunID` 的 TempDir cleanup 竞态：`startProjectWorkflowAsync` 在 run.json 首次可见即返回，测试结束前需等全部后台 run 从 `activeRunIDs` unregister。
+- 同步 `README` 包结构表与 `docs/architecture.md` 包依赖表（pythonenv 直接依赖 `manifest`、`runtime`、`toolchain`；app 增加 `pythonenv` 并移除 `toolchain`）。

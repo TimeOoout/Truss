@@ -1,10 +1,10 @@
-// 本文件（python_lazy.go）：把 Python 插件 venv/pip 准备延迟到 Scheduler.Open/Start（CR-127）。
+// 本文件（lazy.go）：把 Python 插件 venv/pip 准备延迟到 Scheduler.Open/Start（CR-127）。
 //
 // 构造阶段 factory 只解析解释器返回 lazyPythonRuntime；第一次 Start 才运行 prepare（可能需要网络/十几秒）。
 // P1 修复：不再在 prepare/Start/Call/Health 全程持锁；Stop 可 cancel 准备中的 ctx 并立即返回。
 //
-// truss: v2.3.0-alpha
-package app
+// truss: v2.5.8-alpha
+package pythonenv
 
 import (
 	"context"
@@ -15,6 +15,11 @@ import (
 
 	"github.com/TimeOoout/truss/internal/runtime"
 )
+
+// NewLazyRuntime wraps a runtime whose interpreter/venv preparation should run on first Start.
+func NewLazyRuntime(name string, prepare func(context.Context) (runtime.Runtime, error)) runtime.Runtime {
+	return &lazyPythonRuntime{name: name, prepare: prepare}
+}
 
 type lazyPythonRuntime struct {
 	mu            sync.Mutex

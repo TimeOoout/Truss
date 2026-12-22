@@ -23,6 +23,7 @@ import (
 	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/pluginconfig"
+	"github.com/TimeOoout/truss/internal/pythonenv"
 	"github.com/TimeOoout/truss/internal/registry"
 	"github.com/TimeOoout/truss/internal/runtime"
 	"github.com/TimeOoout/truss/internal/scheduler"
@@ -292,20 +293,17 @@ func (s *stack) load(ctx context.Context) error {
 			// CR-127：解释器解析（含自动下载）与 venv/pip 准备都移到 Open/Start（请求 ctx，最长 10 分钟）；
 			// load 的 factory 只构造懒运行时，不做网络/磁盘重活。
 			pyOpts := append([]runtime.ExecOption{}, opts...)
-			return &lazyPythonRuntime{
-				name: name,
-				prepare: func(ctx context.Context) (runtime.Runtime, error) {
-					py, perr := s.pythonInterpreter(ctx)
-					if perr != nil {
-						return nil, perr
-					}
-					prepared, err := s.preparePythonRuntime(ctx, name, m, py)
-					if err != nil {
-						return nil, err
-					}
-					return runtime.NewPythonFromManifestWithInterpreter(m, prepared, pyOpts...)
-				},
-			}, nil
+			return pythonenv.NewLazyRuntime(name, func(ctx context.Context) (runtime.Runtime, error) {
+				py, perr := s.pythonInterpreter(ctx)
+				if perr != nil {
+					return nil, perr
+				}
+				prepared, err := s.preparePythonRuntime(ctx, name, m, py)
+				if err != nil {
+					return nil, err
+				}
+				return runtime.NewPythonFromManifestWithInterpreter(m, prepared, pyOpts...)
+			}), nil
 		}
 		if m.Declared.Mode == manifest.ModeWasm {
 			return runtime.NewWasmFromManifest(m, runtime.WasmConfig{

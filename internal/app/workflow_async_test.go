@@ -4,6 +4,7 @@ import (
 	"context"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/twc/round"
@@ -45,5 +46,14 @@ func TestCR321AsyncFastWorkflowReturnsRunID(t *testing.T) {
 		if _, err := st.getRun(runID); err != nil {
 			t.Fatalf("run %s missing: %v", runID, err)
 		}
+	}
+	// startProjectWorkflowAsync returns as soon as the first run.json is visible;
+	// wait for all background runs to unregister before TempDir cleanup removes data.
+	deadline := time.Now().Add(10 * time.Second)
+	for len(st.preserveRunIDs()) > 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("async workflow runs did not settle before test cleanup")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }

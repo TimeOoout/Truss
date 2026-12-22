@@ -359,6 +359,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-22 | CR-334～CR-345 修复：finish 前 journal 校验/读错误不覆盖/空 summary 拒绝/artifact 存在与 roundId 交叉校验/锁内原子错误传播；MCP round_* 统一走 host HTTP；start actor/goal、finish actor/goal/手工 decisions、handoff.next[]；lease 过期不绑定；runs 缓存删除降级归档；ROADMAP 索引链接；null inputs 防 panic；journal 时间/action/rounds 一致性；清理 runs/rounds 死代码与 lockfile；hook matcher 升级。自动化测试通过，待独立复验；推送因 GitHub SSH 443 超时暂留本地。 |
 | 2026-12-22 | 0088/0089 实施：workflow inputs 契约与 CLI/HTTP/MCP 传参、round.json inputs 记录；RoundJournal `truss.round-journal/v1`（dataDir 落盘、slim rounds.json+journalPath、run/decision/check 自动采集、records-validate 校验、CLI/HTTP/MCP 查询）；删除未消费 workflow/project 槽位与 round 空目录；CR round schema `truss.cr-round/v1`；standalone 插件直调 app/HTTP/CLI/MCP/hook 与测试；文档更新。独立验收尚未进行。 |
 | 2026-12-21 | 第十三轮 CR 第五次（最终）验收**通过**：CR-294 修复完成（按 `truss.addr` 实际/fallback 地址与 PID 判断已有 daemon，重复启动保留文件）；CR-230～CR-297 共 68 条全部处理，版本 `v2.5.6-beta.1 → v2.5.6-beta`，见 `.codereview/2026-12-21-01/05-acceptance-5.md` |
 | 2026-12-21 | 第十三轮 CR 第四次修复验收**不通过**：CR-293/295/296/297 通过；CR-294 仅修同地址重复启动，`-addr 127.0.0.1:0`/fallback/不同 addr 的重复启动仍会删运行中 daemon 的 PID 与 `truss.addr`，`truss stop` 失效；版本保持 `v2.5.6-beta.1`，见 `.codereview/2026-12-21-01/04-acceptance-4.md` |

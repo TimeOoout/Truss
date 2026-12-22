@@ -317,3 +317,7 @@ run 在进入终态（succeeded/failed）后追加一条 `run` action；decision
 ### 实施进度更新（后续轮次）
 
 已实现并验证：workflow inputs（声明/默认/类型/preflight、节点 JSON 字面量与 ${inputs.*} 映射、CLI/HTTP/MCP 传参、run.json inputs）；删除未消费 nodes[].outputs/slots、ProjectSpec inputs/outputs/workspace 与 round start 空目录快照；CR schema truss.cr-round/v1。RoundJournal：新 schema 字段（baseVersion/outcome/handoff/structured artifacts/checks）、D/A/C ID 分配、finish 自动 project-check check/action、run 生命周期（start 绑定 runIds、终态 run action ok/failed）、decision-node 自动写 decision+action、workflow check 类节点自动采集 checks+action、lease 过期 outcome=expired、锁内原子更新、rounds.json slim + journalPath。records-validate 在 dataDir 存在时校验 journal（schema/枚举/ID/引用闭合、runIds↔run.json.roundId 双向、artifact 路径/kind/存在/roundId 交叉）；CLI/HTTP/MCP journal 查询已接入。待续：更完整失败用例、纯计算插件端到端对照、文档/ledger 收尾与独立验收。
+
+### CR-334～CR-345 修复记录
+
+按 CR 复验修复：finish 先 ValidateJournal/读 journal 失败不覆盖/空 summary 拒绝/所有 journal 写错误向上传播/artifact 存在性与 roundId 交叉校验；MCP round_* 统一走 host HTTP；start --actor/--goal、finish 手工 decisions 与 next[]；lease 过期不绑定；runs 缓存清理后的 journal 降级校验；ROADMAP 链接 .devnote/；inputs-file null 拒绝；journal 时间/结果/rounds.json 一致性；ParseRound 强制 truss.cr-round/v1；清理 runs/rounds 死代码与锁文件；hook matcher 升级。

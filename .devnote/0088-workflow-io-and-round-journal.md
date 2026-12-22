@@ -1,7 +1,7 @@
 # 0088 Workflow IO 字段清理与 Round 决策动作日志
 
 - 日期：2026-12-22
-- 状态：草案（待实施）
+- 状态：草案（实施中）
 - 相关：0087（记录契约与标准 Workflow 顺序）、0082（Host/Round 状态归属）
 
 ```truss-meta
@@ -309,3 +309,7 @@ run 在进入终态（succeeded/failed）后追加一条 `run` action；decision
 - Round 状态不重复存内容字段，避免 `rounds.json` 与 journal 双写漂移；journal 通过 `roundId` 与 git 内 devnote/CR 记录交叉引用。
 - ROADMAP/索引/CR 台账/站点全部从 git 内结构化记录派生；本机轮次时间线从 journal 查询；任何字段可追溯到 roundId/runId/devnoteId/findingId。
 - 迁移成本为零（尚无正式发布）；需要同步删除现有 schema 校验测试与文档中关于 outputs/slots/workspace 运行时的描述，并更新 AGENTS/文档中的 workflow 输入用法。
+
+## 实施进度（2026-12-22）
+
+已完成：WorkflowDAG.inputs 声明/类型/default 校验、节点 inputs 改 json.RawMessage 并支持 ${inputs.name}/JSON 字面量、CLI --input/--inputs-file、HTTP sync/async/MCP inputs 注入、run.json inputs、preflight 前移；CR round schema 改名 truss.cr-round/v1；RoundJournal 初版 start/finish 落盘、AppendRunEvent、AppendDecision。待续：journal 锁内增量更新与完整校验/查询、rounds.json 索引瘦身、checks/artifacts、删除 outputs/slots/workspace 与空目录。

@@ -1,7 +1,7 @@
 # 0089 Standalone 插件直调契约
 
 - 日期：2026-12-22
-- 状态：草案（待实施）
+- 状态：草案（实施中·未开始代码）
 - 相关：0088（Workflow 输入契约与 RoundJournal）、0087（记录契约与标准 Workflow 顺序）、0082（Host/项目 runtime 状态归属）
 
 ```truss-meta
@@ -127,3 +127,7 @@ truss plugin call <plugin> <tool> [--input key=value ...] [--inputs-file <json�
 - 主 stack 与项目 runtime 的插件实例/内存状态/bus 隔离，文档必须明确；若需要共享状态，走项目 runtime 或显式文件（注意插件数据目录跨项目共享）；
 - standalone 调用只进宿主日志，不进 `run list` 与 RoundJournal；需要可追踪运行记录时应走 workflow；
 - 需同步更新 README、CLI/MCP/hook 文档与插件编写说明（说明 standalone 工具避免使用 `project:`/`run:` 能力）。
+
+## 实施进度（2026-12-22）
+
+尚未开始代码实现；等待 0088 切片完成后按 app standalone 调用 → Admin HTTP → CLI → MCP → hook 放行 / 测试插件的顺序落地。

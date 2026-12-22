@@ -57,6 +57,14 @@ type JournalHandoff struct {
 	OpenQuestions []string `json:"openQuestions,omitempty"`
 }
 
+// RunCheckInput is the check-class node result passed by the workflow host.
+type RunCheckInput struct {
+	Kind       string
+	Passed     bool
+	Violations int
+	Evidence   string
+}
+
 type Journal struct {
 	Schema      string            `json:"schema"`
 	RoundID     string            `json:"roundId"`
@@ -455,6 +463,31 @@ func AppendRunEvent(projectDir, runID, status string) error {
 		if !exists {
 			j.Actions = append(j.Actions, JournalAction{ID: nextActionID(&j), Kind: "run", Ref: runID, Result: result, At: nowRFC3339()})
 		}
+	}
+	return writeJournal(projectDir, j)
+}
+
+// AppendChecks records check-class workflow node results for the active round.
+func AppendChecks(projectDir, runID string, checks []RunCheckInput) error {
+	if len(checks) == 0 {
+		return nil
+	}
+	unlock, lerr := acquireRoundLock(projectDir)
+	if lerr != nil {
+		return lerr
+	}
+	defer unlock()
+	st, err := load(projectDir)
+	if err != nil || st.Round == nil {
+		return err
+	}
+	j, err := ReadJournal(projectDir, st.Round.ID)
+	if err != nil {
+		return err
+	}
+	at := time.Now().UTC()
+	for _, c := range checks {
+		addCheck(&j, c.Kind, c.Passed, c.Violations, c.Evidence, runID, at)
 	}
 	return writeJournal(projectDir, j)
 }

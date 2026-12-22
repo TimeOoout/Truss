@@ -180,7 +180,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 			mgr.RevokeRun(runID)
 		}
 	}()
-	rec := RunRecord{RunID: runID, ProjectRoot: filepath.Dir(pjDir), Status: "running", StartedAt: time.Now().UTC(), Inputs: httpapi.RunInputsFromContext(ctx)}
+	rec := RunRecord{RunID: runID, RoundID: activeRoundID(filepath.Dir(pjDir)), ProjectRoot: filepath.Dir(pjDir), Status: "running", StartedAt: time.Now().UTC(), Inputs: httpapi.RunInputsFromContext(ctx)}
 	interactor := &hostInteractor{st: s, rec: &rec, runDir: runDir}
 	_ = s.saveRun(rec)
 	s.maintainRunsCache(spec)
@@ -220,6 +220,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	rr := res
 	rec.Result = &rr
 	_ = s.saveRun(rec)
+	recordWorkflowChecks(filepath.Dir(pjDir), runID, dag, res)
 	if err != nil {
 		return res, err
 	}

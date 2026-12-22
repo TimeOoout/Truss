@@ -28,6 +28,7 @@ var runIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 // RunRecord 是一次 workflow 运行的持久化记录。
 type RunRecord struct {
 	RunID            string                     `json:"runId"`
+	RoundID          string                     `json:"roundId,omitempty"`
 	ProjectRoot      string                     `json:"projectRoot,omitempty"`
 	Status           string                     `json:"status"` // running / waiting / succeeded / failed
 	StartedAt        time.Time                  `json:"startedAt"`

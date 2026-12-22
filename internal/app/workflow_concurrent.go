@@ -76,7 +76,7 @@ func (s *stack) runBuiltinOnlyWorkflow(ctx context.Context, pjDir string, spec *
 		rt.unregisterRun(runID)
 		pc.Approvals.RevokeRun(runID)
 	}()
-	rec := RunRecord{RunID: runID, ProjectRoot: pc.Root, Status: "running", StartedAt: time.Now().UTC(), Inputs: httpapi.RunInputsFromContext(ctx)}
+	rec := RunRecord{RunID: runID, RoundID: activeRoundID(pc.Root), ProjectRoot: pc.Root, Status: "running", StartedAt: time.Now().UTC(), Inputs: httpapi.RunInputsFromContext(ctx)}
 	interactor := &hostInteractor{st: rt, rec: &rec, runDir: runDir}
 	_ = rt.saveRun(rec)
 	rt.maintainRunsCache(spec)
@@ -102,6 +102,7 @@ func (s *stack) runBuiltinOnlyWorkflow(ctx context.Context, pjDir string, spec *
 	if serr := rt.saveRun(rec); serr != nil && err == nil {
 		return res, fmt.Errorf("保存运行记录失败: %w", serr)
 	}
+	recordWorkflowChecks(pc.Root, runID, dag, res)
 	if err != nil {
 		return res, err
 	}

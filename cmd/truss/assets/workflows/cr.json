@@ -4,14 +4,16 @@
     {"id": "project-check", "builtin": "project-check"},
     {"id": "review", "after": ["project-check"], "decision": {
       "actor": "agent",
-      "prompt": "独立评审当前变更并把本轮 CR 写入 .codereview/<round>/README.md；完成后确认。"
+      "prompt": "写 .codereview/<roundId>/round.json 的 findings[]（固定 schema）与 README 说明；不要手改 ROADMAP/索引表；完成后确认。"
     }},
-    {"id": "cr-record", "after": ["review"], "builtin": "cr"},
-    {"id": "human-accept", "after": ["cr-record"], "decision": {
+    {"id": "records-validate", "after": ["review"], "builtin": "records-validate"},
+    {"id": "human-accept", "after": ["records-validate"], "decision": {
       "actor": "human",
-      "prompt": "确认 CR 验收结果：通过请写验收记录；退回请写修复记录到 RESULT.md，再回答结果。"
+      "prompt": "填每条 finding 的 disposition/evidence 与 round.json acceptance，落定 round.status；确认接受或退回。"
     }},
-    {"id": "cr-result", "after": ["human-accept"], "builtin": "cr-fix"},
-    {"id": "cr-format", "after": ["cr-result"], "builtin": "cr-format"}
+    {"id": "cr-result", "after": ["human-accept"], "builtin": "cr-result"},
+    {"id": "index-build", "after": ["cr-result"], "builtin": "index-build"},
+    {"id": "doc-sync", "after": ["index-build"], "builtin": "doc-sync"},
+    {"id": "recheck", "after": ["doc-sync"], "builtin": "project-check"}
   ]
 }

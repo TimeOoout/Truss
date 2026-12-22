@@ -173,6 +173,7 @@ internal/logging/      会话日志与崩溃现场
 internal/build/        编译、AST 能力扫描、打包（exec/wasm/python）
 internal/toolchain/    Go / Python 工具链下载与解压
 internal/pluginconfig/ 插件有效配置合并（默认 < 工作区 < 项目）
+internal/records/      标准记录契约与内嵌模板（ROADMAP / devnote / CR round）
 internal/contractdocs/ 内嵌 docs 专题 / 规则查询（truss docs / explain、MCP resources）
 internal/mcp/          MCP 治理面（stdio JSON-RPC；含 round_start/round_finish/twc_context）
 twc/project/           TWC 内核：项目规格 / WorkflowDAG 契约 + project check / 激活检查

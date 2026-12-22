@@ -4,10 +4,10 @@
     {"id": "project-check", "builtin": "project-check"},
     {"id": "write-devnote", "after": ["project-check"], "decision": {
       "actor": "agent",
-      "prompt": "记录本决策到 .devnote/（备选、取舍、后果），更新 ROADMAP.md 的决策索引与变更记录；完成后确认。"
+      "prompt": "按标准模板写 .devnote/NNNN-slug.md（truss-meta JSON + 背景/备选方案/决策/后果四节）；只写本次记录，不手改索引表；完成后确认。"
     }},
-    {"id": "devnote-check", "after": ["write-devnote"], "builtin": "devnote-check"},
-    {"id": "devnote-index", "after": ["devnote-check"], "builtin": "devnote-index"},
-    {"id": "recheck", "after": ["devnote-index"], "builtin": "project-check"}
+    {"id": "records-validate", "after": ["write-devnote"], "builtin": "records-validate"},
+    {"id": "index-build", "after": ["records-validate"], "builtin": "index-build"},
+    {"id": "recheck", "after": ["index-build"], "builtin": "project-check"}
   ]
 }

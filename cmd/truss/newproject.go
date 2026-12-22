@@ -18,11 +18,12 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/TimeOoout/truss/internal/records"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/workspace"
 )
 
-//go:embed assets/AGENTS.md.tmpl assets/ROADMAP.md.tmpl assets/workflows/*.json
+//go:embed assets/AGENTS.md.tmpl assets/workflows/*.json
 var newAssets embed.FS
 
 const defaultWorkflowJSON = `{
@@ -343,16 +344,11 @@ func defaultProjectBytes(name string) []byte {
 }
 
 func governanceTemplateFiles() map[string][]byte {
-	return map[string][]byte{
-		".devnote/_TEMPLATE.md":               []byte("# NNNN 决策标题\n\n- 日期：YYYY-MM-DD\n- 状态：草案 / 已定 / 已废弃\n\n## 背景\n\n要解决什么问题，约束是什么。\n\n## 备选方案\n\nA / B / C，各自的优劣。\n\n## 决策\n\n选了什么，以及为什么。\n\n## 后果\n\n需要接受什么代价；什么情况下重新考虑。\n"),
-		".codereview/_TEMPLATE/README.md":     []byte("# Truss Code Review · <round-id>（<version> · 独立评审）\n\n- 评审日期：\n- 评审版本：\n- 基线：\n- 来源：\n\n## 结论\n\nP0 / P1 / P2 / P3 数量与结论。\n\n## 发现\n\n- **CR-XXX [P?]** 标题\n  - 位置：\n  - 现象：\n  - 建议：\n"),
-		".codereview/_TEMPLATE/RESULT.md":     []byte("# CR RESULT（<round-id> · <version>）\n\n对应：[README.md](README.md)\n\n修复状态：**进行中**。\n\n## 逐项状态\n\n- CR-XXX：已修 / 部分 / 未修（未修写原因与归属里程碑）\n\n## 验证\n\n- `go test ./...`：\n- `go vet ./...`：\n"),
-		".codereview/_TEMPLATE/acceptance.md": []byte("# 验收（<round-id>）\n\n- 被验收提交：\n- 验收基线：\n- 方法：\n\n## 结论\n\n通过 / 不通过（暂缓闭合）。\n\n## 验证基线\n\n```text\ngofmt\n go vet\ngo test ./...\n```\n"),
-	}
+	return records.GovernanceFiles("", "")
 }
 
 func ensureGovernanceTemplates(root string) error {
-	for rel, raw := range governanceTemplateFiles() {
+	for rel, raw := range records.GovernanceFiles(filepath.Base(root), time.Now().Format("2006-01-02")) {
 		abs := filepath.Join(root, filepath.FromSlash(rel))
 		if _, err := os.Lstat(abs); err == nil {
 			continue
@@ -368,16 +364,14 @@ func ensureGovernanceTemplates(root string) error {
 
 func newProjectFiles(name string, extraWorkflowIDs []string, customAgents []byte, hasAgents bool) (map[string][]byte, error) {
 	date := time.Now().Format("2006-01-02")
-	roadmapText := strings.NewReplacer("{{name}}", name, "{{date}}", date).Replace(assetText("assets/ROADMAP.md.tmpl"))
+	roadmapText := string(records.RoadmapTemplate(name, date))
 	files := map[string][]byte{
 		"truss.project/project.json":           defaultProjectBytes(name),
 		"truss.project/workflows/default.json": []byte(defaultWorkflowJSON),
 		"ROADMAP.md":                           []byte(roadmapText),
-		".devnote/README.md":                   []byte("# devnote\n\n记录影响架构、数据模型或兼容性的决策：备选方案、取舍与后果。\n\n本项目状态唯一事实来源是 `ROADMAP.md`；此处只写理由与历史并链接 ROADMAP。\n"),
-		".codereview/README.md":                []byte("# Code Review\n\n评审与验收按轮次追加归档（README.md / RESULT.md / acceptance）。历史只追加、不覆盖；项目状态看 `ROADMAP.md`。\n"),
 		".gitignore":                           []byte(".truss/\nruns/\nshared/\n.cache/\n"),
 	}
-	for rel, raw := range governanceTemplateFiles() {
+	for rel, raw := range records.GovernanceFiles(name, date) {
 		files[rel] = raw
 	}
 	if hasAgents {

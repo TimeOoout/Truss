@@ -1,0 +1,349 @@
+// 本文件（records_builtins.go）：标准记录通用 builtin（records-validate / index-build / cr-result）。
+//
+// 记录契约见 .devnote/0087-records-contract-and-workflow-order.md；模板来自 internal/records。
+//
+// truss: v2.5.8-alpha
+
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/TimeOoout/truss/internal/records"
+	"github.com/TimeOoout/truss/twc/workflow"
+)
+
+func parseRoadmapMilestones(text string) (map[string]bool, error) {
+	out := map[string]bool{}
+	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
+	in := false
+	headerSeen := false
+	for _, l := range lines {
+		t := strings.TrimSpace(l)
+		if strings.HasPrefix(t, "## ") {
+			in = strings.TrimSpace(strings.TrimPrefix(t, "## ")) == "里程碑"
+			headerSeen = false
+			continue
+		}
+		if !in || !strings.HasPrefix(t, "|") {
+			continue
+		}
+		cols := strings.Split(strings.Trim(t, "|"), "|")
+		if len(cols) == 0 {
+			continue
+		}
+		if !headerSeen {
+			headerSeen = true
+			continue
+		}
+		if strings.Contains(cols[0], "---") || strings.Contains(t, "---") {
+			continue
+		}
+		id := strings.TrimSpace(cols[0])
+		if id != "" && id != "id" {
+			if out[id] {
+				return nil, fmt.Errorf("ROADMAP 里程碑重复: %s", id)
+			}
+			out[id] = true
+		}
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("ROADMAP 没有可解析的 ## 里程碑 表")
+	}
+	return out, nil
+}
+
+func recordsValidate(projectRoot string) error {
+	_, roadmapText, err := records.LoadRoadmap(projectRoot)
+	if err != nil {
+		return err
+	}
+	milestones, err := parseRoadmapMilestones(roadmapText)
+	if err != nil {
+		return err
+	}
+	devnotes, err := records.LoadDevnotes(projectRoot)
+	if err != nil {
+		return err
+	}
+	rounds, err := records.LoadRounds(projectRoot)
+	if err != nil {
+		return err
+	}
+	ids := map[string]bool{}
+	for _, d := range devnotes {
+		if ids[d.ID] {
+			return fmt.Errorf("devnote id 重复: %s", d.ID)
+		}
+		ids[d.ID] = true
+	}
+	findingOwner := map[string]string{}
+	for _, r := range rounds {
+		for _, f := range r.Findings {
+			if prev, ok := findingOwner[f.ID]; ok {
+				return fmt.Errorf("finding id 重复: %s（%s 与 %s）", f.ID, prev, r.RoundID)
+			}
+			findingOwner[f.ID] = r.RoundID
+		}
+	}
+	for _, d := range devnotes {
+		for _, m := range d.Milestones {
+			if !milestones[m] {
+				return fmt.Errorf("devnote %s 悬空 milestone 外键: %s", d.ID, m)
+			}
+		}
+		for _, cr := range d.CRIds {
+			if _, ok := findingOwner[cr]; !ok {
+				return fmt.Errorf("devnote %s 悬空 crId 外键: %s", d.ID, cr)
+			}
+		}
+		for _, ref := range append(append([]string{}, d.Supersedes...), d.SupersededBy...) {
+			if ref != "" && !ids[ref] {
+				return fmt.Errorf("devnote %s 悬空 supersedes/supersededBy 外键: %s", d.ID, ref)
+			}
+		}
+	}
+	for _, r := range rounds {
+		notesFile := r.NotesFile
+		if notesFile == "" {
+			notesFile = "README.md"
+		}
+		notesPath := filepath.Join(projectRoot, ".codereview", r.RoundID, filepath.FromSlash(notesFile))
+		notesRaw, err := os.ReadFile(notesPath)
+		if err != nil || strings.TrimSpace(string(notesRaw)) == "" {
+			return fmt.Errorf("round %s 缺少 notesFile %s", r.RoundID, notesFile)
+		}
+		if !strings.Contains(string(notesRaw), r.RoundID) {
+			return fmt.Errorf("round %s 的 %s 未提及 roundId（视图不一致）", r.RoundID, notesFile)
+		}
+		for _, f := range r.Findings {
+			if f.DevnoteID != "" && !ids[f.DevnoteID] {
+				return fmt.Errorf("round %s finding %s 悬空 devnoteId 外键: %s", r.RoundID, f.ID, f.DevnoteID)
+			}
+			if f.Milestone != "" && !milestones[f.Milestone] {
+				return fmt.Errorf("round %s finding %s 悬空 milestone 外键: %s", r.RoundID, f.ID, f.Milestone)
+			}
+			if !strings.Contains(string(notesRaw), f.ID) {
+				return fmt.Errorf("round %s 的 %s 缺少 finding %s（视图与 round.json 不一致）", r.RoundID, notesFile, f.ID)
+			}
+		}
+		if r.Status != "open" {
+			resultPath := filepath.Join(projectRoot, ".codereview", r.RoundID, "RESULT.md")
+			resultRaw, err := os.ReadFile(resultPath)
+			if err != nil || strings.TrimSpace(string(resultRaw)) == "" {
+				return fmt.Errorf("round %s status=%s 缺少 RESULT.md", r.RoundID, r.Status)
+			}
+			for _, f := range r.Findings {
+				if !strings.Contains(string(resultRaw), f.ID) {
+					return fmt.Errorf("round %s 的 RESULT.md 缺少 finding %s", r.RoundID, f.ID)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func runRecordsValidate(ctx context.Context, env workflow.Env) (json.RawMessage, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := recordsValidate(env.ProjectRoot); err != nil {
+		return nil, fmt.Errorf("records-validate 失败: %w", err)
+	}
+	d, _ := records.LoadDevnotes(env.ProjectRoot)
+	r, _ := records.LoadRounds(env.ProjectRoot)
+	return json.Marshal(map[string]any{"ok": true, "devnotes": len(d), "rounds": len(r)})
+}
+
+func recordsBlock(text, start, end string, block string) (string, error) {
+	i := strings.Index(text, start)
+	j := strings.Index(text, end)
+	if i < 0 || j < 0 || j < i {
+		return "", fmt.Errorf("缺少记录索引标记 %q/%q", start, end)
+	}
+	return text[:i] + start + "\n" + block + end + text[j+len(end):], nil
+}
+
+func mdList(items []string) string {
+	if len(items) == 0 {
+		return "—"
+	}
+	return strings.Join(items, ", ")
+}
+
+func escCell(s string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(s, "|", "\\|"), "\n", " ")
+}
+
+func writeIfChanged(path string, raw []byte) (bool, error) {
+	old, err := os.ReadFile(path)
+	if err == nil && string(old) == string(raw) {
+		return false, nil
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return false, err
+	}
+	if err := os.WriteFile(path, raw, 0o644); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func runIndexBuild(ctx context.Context, env workflow.Env) (json.RawMessage, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	root := env.ProjectRoot
+	devnotes, err := records.LoadDevnotes(root)
+	if err != nil {
+		return nil, err
+	}
+	rounds, err := records.LoadRounds(root)
+	if err != nil {
+		return nil, err
+	}
+	// devnote index needs filenames for links.
+	nameByID := map[string]string{}
+	ents, _ := os.ReadDir(filepath.Join(root, ".devnote"))
+	for _, e := range ents {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".md") {
+			nameByID[strings.SplitN(e.Name(), "-", 2)[0]] = e.Name()
+		}
+	}
+	sort.SliceStable(devnotes, func(i, j int) bool {
+		if devnotes[i].Date != devnotes[j].Date {
+			return devnotes[i].Date > devnotes[j].Date
+		}
+		return devnotes[i].ID > devnotes[j].ID
+	})
+	sort.SliceStable(rounds, func(i, j int) bool { return rounds[i].RoundID > rounds[j].RoundID })
+	var devRows, roundRows strings.Builder
+	for _, d := range devnotes {
+		ref := d.ID
+		if n := nameByID[d.ID]; n != "" {
+			ref = "[" + d.ID + "](" + n + ")"
+		}
+		fmt.Fprintf(&devRows, "| %s | %s | %s | %s | %s | %s | %s |\n", ref, d.Date, escCell(d.Title), d.Status, mdList([]string{d.RoundID}), mdList(d.CRIds), mdList(d.Milestones))
+	}
+	for _, r := range rounds {
+		var crs, devs []string
+		seenDev := map[string]bool{}
+		for _, f := range r.Findings {
+			crs = append(crs, f.ID)
+			if f.DevnoteID != "" && !seenDev[f.DevnoteID] {
+				seenDev[f.DevnoteID] = true
+				devs = append(devs, f.DevnoteID)
+			}
+		}
+		evidence := "—"
+		if r.Acceptance != nil && r.Acceptance.Evidence != "" {
+			evidence = r.Acceptance.Evidence
+		}
+		fmt.Fprintf(&roundRows, "| %s | %s | %s | %s | %s | %s | %s |\n", r.RoundID, r.Date, r.Status, mdList(crs), mdList(devs), escCell(evidence), "—")
+	}
+	devHeader := "| devnoteId | date | title | status | roundId | crIds | milestones |\n|---|---|---|---|---|---|---|\n"
+	roundHeader := "| roundId | date | resultStatus | crIds | devnoteIds | runId/evidence | roadmapChanges |\n|---|---|---|---|---|---|---|\n"
+	devBlock := devHeader + devRows.String()
+	roundBlock := roundHeader + roundRows.String()
+	changed := 0
+	devReadme := filepath.Join(root, ".devnote", "README.md")
+	if raw, rerr := os.ReadFile(devReadme); rerr != nil {
+		return nil, rerr
+	} else if out, e := recordsBlock(string(raw), records.DevnoteIndexStart, records.DevnoteIndexEnd, devBlock); e != nil {
+		return nil, e
+	} else if c, werr := writeIfChanged(devReadme, []byte(out)); werr != nil {
+		return nil, werr
+	} else if c {
+		changed++
+	}
+	crReadme := filepath.Join(root, ".codereview", "README.md")
+	if raw, rerr := os.ReadFile(crReadme); rerr != nil {
+		return nil, rerr
+	} else if out, e := recordsBlock(string(raw), records.RoundIndexStart, records.RoundIndexEnd, roundBlock); e != nil {
+		return nil, e
+	} else if c, werr := writeIfChanged(crReadme, []byte(out)); werr != nil {
+		return nil, werr
+	} else if c {
+		changed++
+	}
+	roadmapPath := filepath.Join(root, "ROADMAP.md")
+	raw, err := os.ReadFile(roadmapPath)
+	if err != nil {
+		return nil, err
+	}
+	roadText := string(raw)
+	meta, err := records.ParseRoadmapMeta(roadText)
+	if err != nil {
+		return nil, err
+	}
+	if len(rounds) > 0 {
+		meta.LatestRound = rounds[0].RoundID
+		if rounds[0].HeadCommit != "" {
+			meta.LatestCommit = rounds[0].HeadCommit
+		}
+		meta.UpdatedAt = rounds[0].Date
+	}
+	metaRaw, _ := json.MarshalIndent(meta, "", "  ")
+	start := strings.Index(roadText, "```truss-meta")
+	end := -1
+	if start >= 0 {
+		if rel := strings.Index(roadText[start+len("```truss-meta"):], "```"); rel >= 0 {
+			end = start + len("```truss-meta") + rel
+		}
+	}
+	if start < 0 || end < 0 {
+		return nil, fmt.Errorf("ROADMAP 缺少 truss-meta block")
+	}
+	roadText = roadText[:start] + "```truss-meta\n" + string(metaRaw) + "\n```" + roadText[end+3:]
+	if out, e := recordsBlock(roadText, records.RoadmapDecisionsStart, records.RoadmapDecisionsEnd, devBlock); e != nil {
+		return nil, e
+	} else {
+		roadText = out
+	}
+	if out, e := recordsBlock(roadText, records.RoadmapRoundsStart, records.RoadmapRoundsEnd, roundBlock); e != nil {
+		return nil, e
+	} else {
+		roadText = out
+	}
+	if c, werr := writeIfChanged(roadmapPath, []byte(roadText)); werr != nil {
+		return nil, werr
+	} else if c {
+		changed++
+	}
+	return json.Marshal(map[string]any{"ok": true, "changed": changed, "devnotes": len(devnotes), "rounds": len(rounds)})
+}
+
+func runCRResult(ctx context.Context, env workflow.Env) (json.RawMessage, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	rounds, err := records.LoadRounds(env.ProjectRoot)
+	if err != nil {
+		return nil, err
+	}
+	if len(rounds) == 0 {
+		return nil, fmt.Errorf("cr-result: 没有 CR round.json")
+	}
+	sort.SliceStable(rounds, func(i, j int) bool { return rounds[i].RoundID > rounds[j].RoundID })
+	r := rounds[0]
+	if r.Status == "open" {
+		return nil, fmt.Errorf("cr-result: 最新 round %s 仍为 open；请 human decision 写 disposition/acceptance 后把 status 落定", r.RoundID)
+	}
+	return json.Marshal(map[string]any{"ok": true, "roundId": r.RoundID, "status": r.Status, "findings": len(r.Findings)})
+}
+
+// RunRecordsBuiltin invokes a standard record builtin for integration tests/other packages.
+func RunRecordsBuiltin(name, projectRoot string) error {
+	fn := builtinTasks()[name]
+	if fn == nil {
+		return fmt.Errorf("unknown builtin %q", name)
+	}
+	_, err := fn(context.Background(), workflow.Env{ProjectRoot: projectRoot})
+	return err
+}

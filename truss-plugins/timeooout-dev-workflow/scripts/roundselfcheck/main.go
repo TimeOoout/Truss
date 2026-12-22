@@ -29,7 +29,12 @@ func runWorkflow() error {
 }
 
 func main() {
-	start, err := round.StartWithWorkflow(".", "default", "check")
+	store, err := round.OpenStore(".", filepath.Join(".", ".truss"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "round selfcheck store:", err)
+		os.Exit(1)
+	}
+	start, err := store.StartWithWorkflow("default", "check")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "round selfcheck start:", err)
 		os.Exit(1)
@@ -41,7 +46,7 @@ func main() {
 		outcome = "failed"
 		summary = "round selfcheck: repo workflow selfcheck failed: " + verr.Error()
 	}
-	fin, err := round.FinishWithHandoff(".", start.Round.ID, outcome, summary, start.Round.FencingToken, round.Handoff{
+	fin, err := store.FinishWithHandoff(start.Round.ID, outcome, summary, start.Round.FencingToken, round.Handoff{
 		Artifacts: []string{"truss-plugins/timeooout-dev-workflow/scripts/repo_workflow_selfcheck.py"},
 		Next:      []string{"review workflow nodes results in run.json"},
 	})

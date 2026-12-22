@@ -19,7 +19,6 @@ import (
 
 	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/twc/project"
-	"github.com/TimeOoout/truss/twc/round"
 	"github.com/TimeOoout/truss/twc/workflow"
 )
 
@@ -262,7 +261,7 @@ func (s *stack) registerRun(id, projectRoot, runDir string) {
 	s.activeRuns[id] = runScope{projectRoot: projectRoot, runDir: runDir}
 	s.syncRunRootsLocked()
 	s.runStateMu.Unlock()
-	if jerr := round.AppendRunEvent(projectRoot, id, "started"); jerr != nil && s.logf != nil {
+	if jerr := s.recordRunEvent(projectRoot, id, "started"); jerr != nil && s.logf != nil {
 		s.logf("round.journal.append_failed", map[string]any{"runId": id, "error": jerr.Error()})
 	}
 	root := s.rootStack()
@@ -307,7 +306,7 @@ func (s *stack) unregisterRun(id string) {
 	if rec, rerr := s.getRun(id); rerr == nil && rec.Status == "failed" {
 		runStatus = "failed"
 	}
-	if jerr := round.AppendRunEvent(scope.projectRoot, id, runStatus); jerr != nil && s.logf != nil {
+	if jerr := s.recordRunEvent(scope.projectRoot, id, runStatus); jerr != nil && s.logf != nil {
 		s.logf("round.journal.append_failed", map[string]any{"runId": id, "error": jerr.Error()})
 	}
 	root := s.rootStack()

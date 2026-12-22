@@ -28,6 +28,11 @@ func TestMCPRoundJournalUsesHostHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	sub := filepath.Join(root, "sub")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	wantRoot := filepath.Dir(canonicalMCPProjectDir(found))
 	sum := sha256.Sum256([]byte(canonicalMCPProjectDir(found)))
 	id := hex.EncodeToString(sum[:8])
 	dataDir := t.TempDir()
@@ -47,12 +52,19 @@ func TestMCPRoundJournalUsesHostHTTP(t *testing.T) {
 	}))
 	defer ts.Close()
 	s := &server{cfg: Config{Addr: ts.URL, DataDir: dataDir}}
-	got, err := s.callTool(context.Background(), "round_journal", json.RawMessage(`{"dir":"`+filepath.ToSlash(root)+`","round":"r1"}`))
+	got, err := s.callTool(context.Background(), "round_journal", json.RawMessage(`{"dir":"`+filepath.ToSlash(sub)+`","round":"r1"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if gotPath != "/v1/project/round/journal" || gotToken != "ptok" || gotBody == "" {
 		t.Fatalf("round_journal 必须走 host HTTP/project token: path=%s token=%s body=%s", gotPath, gotToken, gotBody)
+	}
+	var sent map[string]any
+	if err := json.Unmarshal([]byte(gotBody), &sent); err != nil {
+		t.Fatal(err)
+	}
+	if sent["dir"] != wantRoot {
+		t.Fatalf("MCP 应把子目录规范化为项目根: got=%v want=%s body=%s", sent["dir"], wantRoot, gotBody)
 	}
 	if m, ok := got.(map[string]any); !ok || m["schema"] != "truss.round-journal/v1" {
 		t.Fatalf("host result 未解包: %#v", got)

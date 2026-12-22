@@ -13,8 +13,14 @@ import (
 )
 
 func hostRoundCall(addr, dataDir, projectDir, action string, payload map[string]any) int {
+	root, _, err := cliProjectContext(projectDir)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "truss twc round "+action+":", err)
+		return 1
+	}
+	payload["dir"] = root
 	body, _ := json.Marshal(payload)
-	client := &hostHTTP{addr: addr, dataDir: dataDir, projectDir: projectDir}
+	client := &hostHTTP{addr: addr, dataDir: dataDir, projectDir: root}
 	status, raw, err := client.request(context.Background(), http.MethodPost, "/v1/project/round/"+action, body, "application/json")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "truss twc round "+action+":", err)

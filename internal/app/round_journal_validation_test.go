@@ -30,45 +30,51 @@ func journalProject(t *testing.T) string {
 }
 
 func TestActiveJournalRunWithEvictedRunJSONIsValidated(t *testing.T) {
-	round.SetDataDir(t.TempDir())
-	t.Cleanup(func() { round.SetDataDir("") })
 	root := journalProject(t)
-	start, err := round.Start(root, "build")
+	dataDir := t.TempDir()
+	store, err := round.OpenStore(root, dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, err := store.Start("build")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		_, _ = round.FinishFenced(root, start.Round.ID, "ok", "done", start.Round.FencingToken)
+		_, _ = store.FinishFenced(start.Round.ID, "ok", "done", start.Round.FencingToken)
 	}()
-	if err := round.AppendRunEvent(root, "run-evicted", "started"); err != nil {
+	if err := store.AppendRunEvent("run-evicted", "started"); err != nil {
 		t.Fatal(err)
 	}
-	if err := round.AppendRunEvent(root, "run-evicted", "succeeded"); err != nil {
+	if err := store.AppendRunEvent("run-evicted", "succeeded"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := validateRoundJournals(root); err != nil {
+	if _, err := validateRoundJournals(store); err != nil {
 		t.Fatalf("active journal run 已有终态 action 时，缓存淘汰 run.json 不应让 records-validate 失败: %v", err)
 	}
 }
 
 func TestMaintainRunsCachePreservesActiveJournalRuns(t *testing.T) {
-	round.SetDataDir(t.TempDir())
-	t.Cleanup(func() { round.SetDataDir("") })
 	root := journalProject(t)
-	start, err := round.Start(root, "build")
+	dataDir := t.TempDir()
+	store, err := round.OpenStore(root, dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, err := store.Start("build")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		_, _ = round.FinishFenced(root, start.Round.ID, "ok", "done", start.Round.FencingToken)
+		_, _ = store.FinishFenced(start.Round.ID, "ok", "done", start.Round.FencingToken)
 	}()
-	if err := round.AppendRunEvent(root, "run-old", "started"); err != nil {
+	if err := store.AppendRunEvent("run-old", "started"); err != nil {
 		t.Fatal(err)
 	}
-	if err := round.AppendRunEvent(root, "run-old", "succeeded"); err != nil {
+	if err := store.AppendRunEvent("run-old", "succeeded"); err != nil {
 		t.Fatal(err)
 	}
-	runsRoot := filepath.Join(round.StateDir(root), "runs", "workflows")
+	runsRoot := filepath.Join(store.StateDir(), "runs", "workflows")
 	mk := func(name string, at time.Time) {
 		t.Helper()
 		dir := filepath.Join(runsRoot, name)
@@ -87,6 +93,7 @@ func TestMaintainRunsCachePreservesActiveJournalRuns(t *testing.T) {
 	mk("run-new", now.Add(-time.Hour))
 	s := newStack(nil, "127.0.0.1:1", nil)
 	s.runsDir = runsRoot
+	s.dataDir = dataDir
 	s.maintainRunsCache(&twcproject.ProjectSpec{RunsCacheMaxBytes: 1}, root)
 	if _, err := os.Stat(filepath.Join(runsRoot, "run-old")); err != nil {
 		t.Fatalf("active journal 已登记 run 不应被缓存淘汰: %v", err)

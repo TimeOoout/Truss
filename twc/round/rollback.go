@@ -11,10 +11,10 @@ import (
 )
 
 // writeJournalForState is a test seam for failure-injection around the state/journal commit.
-var writeJournalForState = writeJournal
+var writeJournalForState = (*Store).writeJournal
 
-func snapshotState(projectDir string) ([]byte, bool, error) {
-	raw, err := os.ReadFile(statePath(projectDir))
+func (s *Store) snapshotState() ([]byte, bool, error) {
+	raw, err := os.ReadFile(s.statePath())
 	if os.IsNotExist(err) {
 		return nil, false, nil
 	}
@@ -26,8 +26,8 @@ func snapshotState(projectDir string) ([]byte, bool, error) {
 
 // restoreStateSnapshot restores the exact bytes of rounds.json (or removes it if
 // it did not exist) after a failed companion journal write.
-func restoreStateSnapshot(projectDir string, raw []byte, existed bool) error {
-	path := statePath(projectDir)
+func (s *Store) restoreStateSnapshot(raw []byte, existed bool) error {
+	path := s.statePath()
 	if !existed {
 		err := os.Remove(path)
 		if os.IsNotExist(err) {
@@ -57,12 +57,12 @@ func restoreStateSnapshot(projectDir string, raw []byte, existed bool) error {
 
 // saveRoundStateAndJournal writes state, then the validated journal; if the
 // journal write fails the previous state snapshot is restored.
-func saveRoundStateAndJournal(projectDir string, st State, j Journal, oldRaw []byte, existed bool) error {
-	if err := save(projectDir, st); err != nil {
+func (s *Store) saveStateAndJournal(st State, j Journal, oldRaw []byte, existed bool) error {
+	if err := s.saveState(st); err != nil {
 		return err
 	}
-	if err := writeJournalForState(projectDir, j); err != nil {
-		if rbErr := restoreStateSnapshot(projectDir, oldRaw, existed); rbErr != nil {
+	if err := writeJournalForState(s, j); err != nil {
+		if rbErr := s.restoreStateSnapshot(oldRaw, existed); rbErr != nil {
 			return fmt.Errorf("写 journal 失败: %w；回滚 round state 失败: %v", err, rbErr)
 		}
 		return fmt.Errorf("写 journal 失败: %w", err)

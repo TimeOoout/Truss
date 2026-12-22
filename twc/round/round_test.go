@@ -32,9 +32,19 @@ func mkProject(t *testing.T) string {
 	return root
 }
 
+func newTestStore(t *testing.T, root string) *Store {
+	t.Helper()
+	store, err := OpenStore(root, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return store
+}
+
 func TestRoundStartFinish(t *testing.T) {
 	root := mkProject(t)
-	start, err := Start(root, "build")
+	store := newTestStore(t, root)
+	start, err := store.Start("build")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,17 +54,17 @@ func TestRoundStartFinish(t *testing.T) {
 	if start.Context.RunDir != "" {
 		t.Fatalf("0088 已删除 round 空目录快照，RunDir 应为空: %q", start.Context.RunDir)
 	}
-	if _, err := Start(root, "other"); err == nil {
+	if _, err := store.Start("other"); err == nil {
 		t.Fatal("已有 active round 时再次 start 应失败")
 	}
-	fin, err := FinishFenced(root, start.Round.ID, "ok", "done", start.Round.FencingToken)
+	fin, err := store.FinishFenced(start.Round.ID, "ok", "done", start.Round.FencingToken)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if fin.State.StateVersion != 1 || fin.Round.Status != "finished" || fin.Round.Outcome != "ok" {
 		t.Fatalf("finish 结果不对: %+v", fin)
 	}
-	rawState, rerr := os.ReadFile(statePath(root))
+	rawState, rerr := os.ReadFile(store.statePath())
 	if rerr != nil {
 		t.Fatal(rerr)
 	}
@@ -64,78 +74,82 @@ func TestRoundStartFinish(t *testing.T) {
 	if !strings.Contains(string(rawState), `"journalPath": "rounds/`+start.Round.ID+`.json"`) && !strings.Contains(string(rawState), `"journalPath":"rounds/`+start.Round.ID+`.json"`) {
 		t.Fatalf("rounds.json 缺少 journalPath: %s", rawState)
 	}
-	if _, err := FinishFenced(root, start.Round.ID, "ok", "again", start.Round.FencingToken); err == nil {
+	if _, err := store.FinishFenced(start.Round.ID, "ok", "again", start.Round.FencingToken); err == nil {
 		t.Fatal("没有 active round 时 finish 应失败")
 	}
 }
 
 func TestRoundFinishRequiresStartAndVersion(t *testing.T) {
 	root := mkProject(t)
-	if _, err := FinishFenced(root, "", "ok", "", 1); err == nil || !strings.Contains(err.Error(), "round id 必填") {
+	store := newTestStore(t, root)
+	if _, err := store.FinishFenced("", "ok", "", 1); err == nil || !strings.Contains(err.Error(), "round id 必填") {
 		t.Fatalf("未 start 的 finish 应失败: %v", err)
 	}
-	start, err := Start(root, "build")
+	start, err := store.Start("build")
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, _ := load(root)
+	st, _ := store.State()
 	st.StateVersion = 5
 	st.Round.BaseVersion = 0
-	if err := save(root, st); err != nil {
+	if err := store.saveState(st); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := FinishFenced(root, start.Round.ID, "ok", "", start.Round.FencingToken); err == nil || !strings.Contains(err.Error(), "stateVersion 冲突") {
+	if _, err := store.FinishFenced(start.Round.ID, "ok", "", start.Round.FencingToken); err == nil || !strings.Contains(err.Error(), "stateVersion 冲突") {
 		t.Fatalf("stateVersion 冲突应拒绝 finish: %v", err)
 	}
 }
 
 func TestRoundRejectsUnknownNode(t *testing.T) {
 	root := mkProject(t)
-	if _, err := Start(root, "missing"); err == nil {
+	store := newTestStore(t, root)
+	if _, err := store.Start("missing"); err == nil {
 		t.Fatal("未知 workflow 节点应被拒绝")
 	}
 }
 
 func TestRoundFencingAndLeaseExpiry(t *testing.T) {
 	root := mkProject(t)
-	a, err := Start(root, "build")
+	store := newTestStore(t, root)
+	a, err := store.Start("build")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if a.Round.FencingToken != 1 {
 		t.Fatalf("首次 fencingToken=%d, want 1", a.Round.FencingToken)
 	}
-	if _, err := FinishFenced(root, a.Round.ID, "ok", "", 99); err == nil {
+	if _, err := store.FinishFenced(a.Round.ID, "ok", "", 99); err == nil {
 		t.Fatal("错误 fencingToken 应拒绝")
 	}
 	// 把当前 lease 改过期，Start 应允许接管且 token 递增。
-	st, _ := load(root)
+	st, _ := store.State()
 	st.Round.LeaseExpiresAt = time.Now().UTC().Add(-time.Second)
-	if err := save(root, st); err != nil {
+	if err := store.saveState(st); err != nil {
 		t.Fatal(err)
 	}
-	b, err := Start(root, "other")
+	b, err := store.Start("other")
 	if err != nil {
 		t.Fatalf("lease 过期后应允许接管: %v", err)
 	}
 	if b.Round.FencingToken != 2 {
 		t.Fatalf("接管后 fencingToken=%d, want 2", b.Round.FencingToken)
 	}
-	if _, err := FinishFenced(root, a.Round.ID, "ok", "", a.Round.FencingToken); err == nil {
+	if _, err := store.FinishFenced(a.Round.ID, "ok", "", a.Round.FencingToken); err == nil {
 		t.Fatal("旧 round 的 finish 应被拒绝")
 	}
-	if _, err := FinishFenced(root, b.Round.ID, "ok", "done", b.Round.FencingToken); err != nil {
+	if _, err := store.FinishFenced(b.Round.ID, "ok", "done", b.Round.FencingToken); err != nil {
 		t.Fatalf("新 round finish: %v", err)
 	}
 }
 
 func TestConcurrentStartOnlyOneSucceeds(t *testing.T) {
 	root := mkProject(t)
+	store := newTestStore(t, root)
 	var wg sync.WaitGroup
 	errs := make(chan error, 8)
 	for i := 0; i < 8; i++ {
 		wg.Add(1)
-		go func() { defer wg.Done(); _, err := Start(root, "build"); errs <- err }()
+		go func() { defer wg.Done(); _, err := store.Start("build"); errs <- err }()
 	}
 	wg.Wait()
 	close(errs)
@@ -152,21 +166,22 @@ func TestConcurrentStartOnlyOneSucceeds(t *testing.T) {
 
 func TestRoundJournalStartFinishSchema(t *testing.T) {
 	root := mkProject(t)
-	start, err := Start(root, "build")
+	store := newTestStore(t, root)
+	start, err := store.Start("build")
 	if err != nil {
 		t.Fatal(err)
 	}
-	j, err := ReadJournal(root, start.Round.ID)
+	j, err := store.Journal(start.Round.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if j.BaseVersion != 0 || j.StartedAt == "" || j.Outcome != "" || j.RunIDs == nil || j.Decisions == nil || j.Actions == nil || j.Artifacts == nil || j.Checks == nil {
 		t.Fatalf("初始 journal 不符合 schema: %+v", j)
 	}
-	if _, err := FinishFenced(root, start.Round.ID, "ok", "done", start.Round.FencingToken); err != nil {
+	if _, err := store.FinishFenced(start.Round.ID, "ok", "done", start.Round.FencingToken); err != nil {
 		t.Fatal(err)
 	}
-	j, err = ReadJournal(root, start.Round.ID)
+	j, err = store.Journal(start.Round.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,17 +195,18 @@ func TestRoundJournalStartFinishSchema(t *testing.T) {
 
 func TestRoundJournalFailedRunAction(t *testing.T) {
 	root := mkProject(t)
-	start, err := Start(root, "build")
+	store := newTestStore(t, root)
+	start, err := store.Start("build")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := AppendRunEvent(root, "run-fail-1", "started"); err != nil {
+	if err := store.AppendRunEvent("run-fail-1", "started"); err != nil {
 		t.Fatal(err)
 	}
-	if err := AppendRunEvent(root, "run-fail-1", "failed"); err != nil {
+	if err := store.AppendRunEvent("run-fail-1", "failed"); err != nil {
 		t.Fatal(err)
 	}
-	j, err := ReadJournal(root, start.Round.ID)
+	j, err := store.Journal(start.Round.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,42 +217,44 @@ func TestRoundJournalFailedRunAction(t *testing.T) {
 
 func TestFinishRejectsTerminalRunWithoutAction(t *testing.T) {
 	root := mkProject(t)
-	start, err := Start(root, "build")
+	store := newTestStore(t, root)
+	start, err := store.Start("build")
 	if err != nil {
 		t.Fatal(err)
 	}
-	j, err := ReadJournal(root, start.Round.ID)
+	j, err := store.Journal(start.Round.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	j.RunIDs = []string{"run-without-action"}
-	if err := writeJournal(root, j); err != nil {
+	if err := store.writeJournal(j); err != nil {
 		t.Fatalf("active journal 允许 run 尚在运行（无 run action）: %v", err)
 	}
-	if _, err := FinishFenced(root, start.Round.ID, "ok", "done", start.Round.FencingToken); err == nil || !strings.Contains(err.Error(), "终态缺少 run action") {
+	if _, err := store.FinishFenced(start.Round.ID, "ok", "done", start.Round.FencingToken); err == nil || !strings.Contains(err.Error(), "终态缺少 run action") {
 		t.Fatalf("finish 应拒绝终态 run 缺少 run action: %v", err)
 	}
-	if st, err := ReadState(root); err != nil || st.Round == nil || st.Round.ID != start.Round.ID {
+	if st, err := store.State(); err != nil || st.Round == nil || st.Round.ID != start.Round.ID {
 		t.Fatalf("校验失败不应改变 active round: %+v err=%v", st, err)
 	}
 }
 
 func TestRoundJournalAppendChecks(t *testing.T) {
 	root := mkProject(t)
-	start, err := Start(root, "build")
+	store := newTestStore(t, root)
+	start, err := store.Start("build")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := AppendRunEvent(root, "run-1", "started"); err != nil {
+	if err := store.AppendRunEvent("run-1", "started"); err != nil {
 		t.Fatal(err)
 	}
-	if err := AppendChecks(root, "run-1", []RunCheckInput{
+	if err := store.AppendChecks("run-1", []RunCheckInput{
 		{Kind: "project-check", Passed: true, Evidence: "ok"},
 		{Kind: "test", Passed: false, Violations: 1, Evidence: "failed"},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	j, err := ReadJournal(root, start.Round.ID)
+	j, err := store.Journal(start.Round.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,57 +274,60 @@ func TestRoundJournalAppendChecks(t *testing.T) {
 
 func TestRoundFinishRejectsInvalidJournalWithoutMutation(t *testing.T) {
 	root := mkProject(t)
-	start, err := Start(root, "build")
+	store := newTestStore(t, root)
+	start, err := store.Start("build")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := FinishFenced(root, start.Round.ID, "ok", "", start.Round.FencingToken); err == nil || !strings.Contains(err.Error(), "summary") {
+	if _, err := store.FinishFenced(start.Round.ID, "ok", "", start.Round.FencingToken); err == nil || !strings.Contains(err.Error(), "summary") {
 		t.Fatalf("空 summary 应拒绝 finish: %v", err)
 	}
-	if st, err := ReadState(root); err != nil || st.Round == nil || st.Round.ID != start.Round.ID {
+	if st, err := store.State(); err != nil || st.Round == nil || st.Round.ID != start.Round.ID {
 		t.Fatalf("失败 finish 不应改变活动 round: %+v err=%v", st, err)
 	}
-	if _, err := FinishWithHandoff(root, start.Round.ID, "ok", "done", start.Round.FencingToken, Handoff{Artifacts: []string{"missing.md"}}); err == nil || !strings.Contains(err.Error(), "不存在") {
+	if _, err := store.FinishWithHandoff(start.Round.ID, "ok", "done", start.Round.FencingToken, Handoff{Artifacts: []string{"missing.md"}}); err == nil || !strings.Contains(err.Error(), "不存在") {
 		t.Fatalf("不存在的 artifact 应拒绝 finish: %v", err)
 	}
-	j, err := ReadJournal(root, start.Round.ID)
+	j, err := store.Journal(start.Round.ID)
 	if err != nil || j.Outcome != "" || len(j.Checks) != 0 {
 		t.Fatalf("artifact 失败不应写 finish journal: %+v err=%v", j, err)
 	}
-	if _, err := FinishFenced(root, start.Round.ID, "ok", "done", start.Round.FencingToken); err != nil {
+	if _, err := store.FinishFenced(start.Round.ID, "ok", "done", start.Round.FencingToken); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestFinishReadJournalFailureDoesNotOverwrite(t *testing.T) {
 	root := mkProject(t)
-	start, err := Start(root, "build")
+	store := newTestStore(t, root)
+	start, err := store.Start("build")
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := journalPath(root, start.Round.ID)
+	path := store.journalPath(start.Round.ID)
 	if err := os.WriteFile(path, []byte("{bad"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := FinishFenced(root, start.Round.ID, "ok", "done", start.Round.FencingToken); err == nil {
+	if _, err := store.FinishFenced(start.Round.ID, "ok", "done", start.Round.FencingToken); err == nil {
 		t.Fatal("损坏 journal 的 finish 应失败")
 	}
 	raw, _ := os.ReadFile(path)
 	if string(raw) != "{bad" {
 		t.Fatalf("finish 失败不应覆盖已有 journal: %s", raw)
 	}
-	if st, err := ReadState(root); err != nil || st.Round == nil || st.Round.ID != start.Round.ID {
+	if st, err := store.State(); err != nil || st.Round == nil || st.Round.ID != start.Round.ID {
 		t.Fatalf("失败 finish 不应改变 round: %+v err=%v", st, err)
 	}
 }
 
 func TestRoundJournalActorGoalManualDecisionsNextArray(t *testing.T) {
 	root := mkProject(t)
-	start, err := StartWithOptions(root, "", "build", StartOptions{Actor: "agent"})
+	store := newTestStore(t, root)
+	start, err := store.StartWithOptions("", "build", StartOptions{Actor: "agent"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fin, err := FinishWithOptions(root, start.Round.ID, "ok", "done", start.Round.FencingToken,
+	fin, err := store.FinishWithOptions(start.Round.ID, "ok", "done", start.Round.FencingToken,
 		Handoff{Next: []string{"next-1", "next-2"}},
 		FinishOptions{Actor: "human", Goal: "goal text", Decisions: []DecisionInput{
 			{Source: "agent", Question: "P3 如何处理？", Choice: "进入 BACKLOG", Rationale: "不阻塞验收"},
@@ -314,7 +335,7 @@ func TestRoundJournalActorGoalManualDecisionsNextArray(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	j, err := ReadJournal(root, start.Round.ID)
+	j, err := store.Journal(start.Round.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,58 +358,60 @@ func TestRoundJournalActorGoalManualDecisionsNextArray(t *testing.T) {
 
 func TestStartRollsBackStateWhenJournalWriteFails(t *testing.T) {
 	root := mkProject(t)
+	store := newTestStore(t, root)
 	old := writeJournalForState
-	writeJournalForState = func(string, Journal) error { return errors.New("injected journal failure") }
+	writeJournalForState = func(*Store, Journal) error { return errors.New("injected journal failure") }
 	defer func() { writeJournalForState = old }()
 
-	if _, err := Start(root, "build"); err == nil {
+	if _, err := store.Start("build"); err == nil {
 		t.Fatal("journal 写失败应返回错误")
 	}
-	st, err := ReadState(root)
+	st, err := store.State()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if st.Round != nil || st.Last != nil {
 		t.Fatalf("start journal 写失败后 state 已提交: %+v", st)
 	}
-	if _, err := os.Stat(statePath(root)); !os.IsNotExist(err) {
+	if _, err := os.Stat(store.statePath()); !os.IsNotExist(err) {
 		t.Fatalf("start 首次失败后不应残留 rounds.json: %v", err)
 	}
 	writeJournalForState = old
-	start, err := Start(root, "build")
+	start, err := store.Start("build")
 	if err != nil {
 		t.Fatalf("回滚后重试 start 应成功: %v", err)
 	}
-	if _, err := ReadJournal(root, start.Round.ID); err != nil {
+	if _, err := store.Journal(start.Round.ID); err != nil {
 		t.Fatalf("重试 start 后 journal 应存在: %v", err)
 	}
 }
 
 func TestFinishRollsBackStateWhenJournalWriteFails(t *testing.T) {
 	root := mkProject(t)
-	start, err := Start(root, "build")
+	store := newTestStore(t, root)
+	start, err := store.Start("build")
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, err := ReadState(root)
+	before, err := store.State()
 	if err != nil {
 		t.Fatal(err)
 	}
 	old := writeJournalForState
-	writeJournalForState = func(string, Journal) error { return errors.New("injected journal failure") }
+	writeJournalForState = func(*Store, Journal) error { return errors.New("injected journal failure") }
 	defer func() { writeJournalForState = old }()
 
-	if _, err := FinishFenced(root, start.Round.ID, "ok", "done", start.Round.FencingToken); err == nil {
+	if _, err := store.FinishFenced(start.Round.ID, "ok", "done", start.Round.FencingToken); err == nil {
 		t.Fatal("journal 写失败应返回错误")
 	}
-	st, err := ReadState(root)
+	st, err := store.State()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if st.Round == nil || st.Round.ID != start.Round.ID || st.Last != nil || st.StateVersion != before.StateVersion {
 		t.Fatalf("finish journal 写失败后 state 已提交: %+v", st)
 	}
-	j, err := ReadJournal(root, start.Round.ID)
+	j, err := store.Journal(start.Round.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -396,14 +419,14 @@ func TestFinishRollsBackStateWhenJournalWriteFails(t *testing.T) {
 		t.Fatalf("finish journal 写失败后 journal 不应变终态: %+v", j)
 	}
 	writeJournalForState = old
-	if _, err := FinishFenced(root, start.Round.ID, "ok", "done", start.Round.FencingToken); err != nil {
+	if _, err := store.FinishFenced(start.Round.ID, "ok", "done", start.Round.FencingToken); err != nil {
 		t.Fatalf("回滚后重试 finish 应成功: %v", err)
 	}
-	done, err := ReadState(root)
+	done, err := store.State()
 	if err != nil || done.Round != nil || done.Last == nil || done.Last.ID != start.Round.ID {
 		t.Fatalf("重试 finish state 不对: %+v err=%v", done, err)
 	}
-	j, err = ReadJournal(root, start.Round.ID)
+	j, err = store.Journal(start.Round.ID)
 	if err != nil || j.Outcome != "ok" {
 		t.Fatalf("重试 finish journal 不对: %+v err=%v", j, err)
 	}

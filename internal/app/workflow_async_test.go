@@ -2,12 +2,11 @@ package app
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/TimeOoout/truss/internal/httpapi"
+	"github.com/TimeOoout/truss/twc/round"
 )
 
 // CR-321: a millisecond-fast builtin workflow must not race errCh(nil) against getRun.
@@ -21,17 +20,15 @@ func TestCR321AsyncFastWorkflowReturnsRunID(t *testing.T) {
 	data := filepath.Join(root, "data")
 	st := newStack(nil, "127.0.0.1:1", nil)
 	st.dataDir = data
-	id := projectIDFor(filepath.Join(proj, "truss.project"))
-	roundDir := filepath.Join(data, "projects", id)
-	if err := os.MkdirAll(roundDir, 0o755); err != nil {
+	store, err := round.OpenStore(proj, data)
+	if err != nil {
 		t.Fatal(err)
 	}
-	raw := `{"round":{"id":"r1","status":"started","fencingToken":7,"leaseExpiresAt":"` +
-		time.Now().Add(time.Hour).UTC().Format(time.RFC3339Nano) + `"}}`
-	if err := os.WriteFile(filepath.Join(roundDir, "rounds.json"), []byte(raw), 0o644); err != nil {
+	start, err := store.Start("check")
+	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := httpapi.WithRoundCredentials(context.Background(), httpapi.RoundCredentials{RoundID: "r1", Fencing: 7})
+	ctx := httpapi.WithRoundCredentials(context.Background(), httpapi.RoundCredentials{RoundID: start.Round.ID, Fencing: start.Round.FencingToken})
 	for i := 0; i < 20; i++ {
 		res, err := st.startProjectWorkflowAsync(ctx, proj, "default")
 		if err != nil {

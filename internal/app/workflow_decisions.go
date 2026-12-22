@@ -79,8 +79,14 @@ func (a *hostInteractor) Ask(ctx context.Context, req workflow.DecisionRequest) 
 			}
 			var answer string
 			_ = json.Unmarshal(raw, &answer)
-			if err := round.AppendDecision(a.rec.ProjectRoot, req.NodeID, req.Actor, req.Prompt, answer, req.RunID, req.Options); err != nil {
-				return nil, fmt.Errorf("写 RoundJournal decision 失败: %w", err)
+			if a.rec.ProjectRoot != "" && a.st.dataDir != "" {
+				store, serr := round.OpenStore(a.rec.ProjectRoot, a.st.dataDir)
+				if serr != nil {
+					return nil, fmt.Errorf("写 RoundJournal decision 失败: %w", serr)
+				}
+				if derr := store.AppendDecision(req.NodeID, req.Actor, req.Prompt, answer, req.RunID, req.Options); derr != nil {
+					return nil, fmt.Errorf("写 RoundJournal decision 失败: %w", derr)
+				}
 			}
 			return raw, nil
 		}

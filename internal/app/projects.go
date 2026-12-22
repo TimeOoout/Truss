@@ -248,14 +248,25 @@ func (s *stack) authorizeProjectRun(token, dir string) bool {
 	if !ok {
 		return false
 	}
-	if strings.TrimSpace(dir) == "" {
-		dir = "."
-	}
-	pjDir, err := project.FindProjectRoot(dir)
+	_, pjDir, err := canonicalProjectRoot(dir)
 	if err != nil {
 		return false
 	}
 	return canonicalProjectDir(pjDir) == canon
+}
+
+// canonicalProjectRoot resolves a caller-supplied dir against the Host cwd,
+// then canonicalizes the project root for all subsequent Store/token paths.
+func canonicalProjectRoot(dir string) (root, pjDir string, err error) {
+	if strings.TrimSpace(dir) == "" {
+		dir = "."
+	}
+	pjDir, err = project.FindProjectRoot(dir)
+	if err != nil {
+		return "", "", err
+	}
+	pjDir = canonicalProjectDir(pjDir)
+	return filepath.Dir(pjDir), pjDir, nil
 }
 
 func (s *stack) authorizeRunProject(token, id string) bool {

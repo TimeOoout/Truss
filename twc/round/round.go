@@ -8,7 +8,6 @@ package round
 
 import (
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -97,101 +96,6 @@ type FinishResult struct {
 	Decisions []JournalDecision `json:"decisions,omitempty"` // 本次 finish 手工提交的 decisions（按输入顺序，含宿主分配 ID）
 }
 
-var dataDirOverride string
-
-// SetDataDir makes round state live under <dataDir>/projects/<id>/rounds.json (0082 Host authority).
-// Empty restores the legacy <project>/.truss/rounds.json path (used by compatibility tests/tools).
-func SetDataDir(dir string) { dataDirOverride = strings.TrimSpace(dir) }
-
-func roundProjectID(projectDir string) string {
-	pj := projectDir
-	if filepath.Base(filepath.Clean(pj)) != project.DirName {
-		pj = filepath.Join(pj, project.DirName)
-	}
-	if abs, err := filepath.Abs(pj); err == nil {
-		pj = abs
-	}
-	if real, err := filepath.EvalSymlinks(pj); err == nil {
-		pj = real
-	}
-	sum := sha256.Sum256([]byte(filepath.Clean(pj)))
-	return hex.EncodeToString(sum[:8])
-}
-
-func statePath(projectDir string) string {
-	if dataDirOverride != "" {
-		return filepath.Join(dataDirOverride, "projects", roundProjectID(projectDir), "rounds.json")
-	}
-	return filepath.Join(projectDir, ".truss", "rounds.json")
-}
-
-// ReadState 读取项目的 round 检查点状态（只读；未 start 过时返回零值状态）。
-func ReadState(dir string) (State, error) {
-	root, err := projectRoot(dir)
-	if err != nil {
-		return State{}, err
-	}
-	return load(root)
-}
-
-// ReadStateAt reads state directly from a known project directory without requiring truss.project/.
-// This is used by records-only validation where the records tree may not be a full Truss project.
-func ReadStateAt(projectDir string) (State, error) {
-	return load(projectDir)
-}
-
-func load(projectDir string) (State, error) {
-	raw, err := os.ReadFile(statePath(projectDir))
-	if os.IsNotExist(err) {
-		return State{}, nil
-	}
-	if err != nil {
-		return State{}, err
-	}
-	var st State
-	if err := json.Unmarshal(raw, &st); err != nil {
-		return State{}, fmt.Errorf("rounds.json 非法: %w", err)
-	}
-	return st, nil
-}
-
-func save(projectDir string, st State) error {
-	dir := filepath.Dir(statePath(projectDir))
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	raw, err := json.MarshalIndent(st, "", "  ")
-	if err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, "rounds-*.tmp")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if _, err := tmp.Write(append(raw, '\n')); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmpName, statePath(projectDir))
-}
-
-func projectRoot(dir string) (string, error) {
-	pjDir, err := project.FindProjectRoot(dir)
-	if err != nil {
-		return "", err
-	}
-	return filepath.Dir(pjDir), nil
-}
-
 func newID() (string, error) {
 	b := make([]byte, 4)
 	if _, err := rand.Read(b); err != nil {
@@ -201,17 +105,17 @@ func newID() (string, error) {
 }
 
 // Start 开始一轮：要求没有未 finish 的 active round；stateVersion 不变。
-func Start(dir, node string) (StartResult, error) {
-	return StartWithWorkflow(dir, "", node)
+func (s *Store) Start(node string) (StartResult, error) {
+	return s.StartWithWorkflow("", node)
 }
 
 // StartWithWorkflow 以指定 workflow（空时按默认/唯一选择）开始一轮。
-func StartWithWorkflow(dir, workflow, node string) (StartResult, error) {
-	return StartWithOptions(dir, workflow, node, StartOptions{})
+func (s *Store) StartWithWorkflow(workflow, node string) (StartResult, error) {
+	return s.StartWithOptions(workflow, node, StartOptions{})
 }
 
 // StartWithOptions is StartWithWorkflow with optional actor/goal journal metadata.
-func StartWithOptions(dir, workflow, node string, opts StartOptions) (StartResult, error) {
+func (s *Store) StartWithOptions(workflow, node string, opts StartOptions) (StartResult, error) {
 	node = strings.TrimSpace(node)
 	if node == "" {
 		return StartResult{}, fmt.Errorf("round start 需要 --node")
@@ -221,10 +125,7 @@ func StartWithOptions(dir, workflow, node string, opts StartOptions) (StartResul
 	if opts.Actor != "" && opts.Actor != "human" && opts.Actor != "agent" && opts.Actor != "system" {
 		return StartResult{}, fmt.Errorf("round start actor 只能是 human / agent / system")
 	}
-	root, err := projectRoot(dir)
-	if err != nil {
-		return StartResult{}, err
-	}
+	root := s.root
 	projRaw, err := os.ReadFile(filepath.Join(root, "truss.project", "project.json"))
 	if err != nil {
 		return StartResult{}, fmt.Errorf("读取项目规格失败: %w", err)
@@ -279,16 +180,16 @@ func StartWithOptions(dir, workflow, node string, opts StartOptions) (StartResul
 	}
 	collect(node)
 	now := time.Now().UTC()
-	unlock, lerr := acquireRoundLock(root)
+	unlock, lerr := s.lock()
 	if lerr != nil {
 		return StartResult{}, lerr
 	}
 	defer unlock()
-	st, err := load(root)
+	st, err := s.State()
 	if err != nil {
 		return StartResult{}, err
 	}
-	origState, stateExisted, snapErr := snapshotState(root)
+	origState, stateExisted, snapErr := s.snapshotState()
 	if snapErr != nil {
 		return StartResult{}, snapErr
 	}
@@ -301,7 +202,7 @@ func StartWithOptions(dir, workflow, node string, opts StartOptions) (StartResul
 		old.Status = "expired"
 		old.Outcome = "expired"
 		old.FinishedAt = &now
-		if err := finishJournal(root, old, Handoff{}, true, FinishOptions{}); err != nil {
+		if err := s.finishJournal(old, Handoff{}, true, FinishOptions{}); err != nil {
 			return StartResult{}, fmt.Errorf("旧 round journal 过期落定失败: %w", err)
 		}
 		st.Last = &old
@@ -314,7 +215,7 @@ func StartWithOptions(dir, workflow, node string, opts StartOptions) (StartResul
 	}
 	r := Round{ID: rid, Workflow: wf.ID, Node: node, Status: "started", BaseVersion: st.StateVersion, StartedAt: now, FencingToken: st.FencingCounter, LeaseExpiresAt: now.Add(time.Hour), JournalPath: journalRelPath(rid)}
 	st.Round = &r
-	if err := saveRoundStateAndJournal(root, st, Journal{RoundID: r.ID, Workflow: r.Workflow, Node: r.Node, Actor: opts.Actor, Goal: opts.Goal, BaseVersion: r.BaseVersion, StartedAt: r.StartedAt.Format(time.RFC3339)}, origState, stateExisted); err != nil {
+	if err := s.saveStateAndJournal(st, Journal{RoundID: r.ID, Workflow: r.Workflow, Node: r.Node, Actor: opts.Actor, Goal: opts.Goal, BaseVersion: r.BaseVersion, StartedAt: r.StartedAt.Format(time.RFC3339)}, origState, stateExisted); err != nil {
 		return StartResult{}, err
 	}
 	ctxPack := Context{Node: node, Workflow: wf.ID, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec}
@@ -322,33 +223,30 @@ func StartWithOptions(dir, workflow, node string, opts StartOptions) (StartResul
 }
 
 // FinishFenced 结束当前 round：校验 round id、stateVersion 未变、lease 未过期、fencingToken 匹配。
-func FinishFenced(dir, roundID, outcome, summary string, fencing uint64) (FinishResult, error) {
-	return FinishWithHandoff(dir, roundID, outcome, summary, fencing, Handoff{})
+func (s *Store) FinishFenced(roundID, outcome, summary string, fencing uint64) (FinishResult, error) {
+	return s.FinishWithHandoff(roundID, outcome, summary, fencing, Handoff{})
 }
 
 // FinishWithHandoff 是带结构化 handoff 的 finish：Artifacts/Next/OpenQuestions 随 round 保存。
-func FinishWithHandoff(dir, roundID, outcome, summary string, fencing uint64, handoff Handoff) (FinishResult, error) {
-	return FinishWithOptions(dir, roundID, outcome, summary, fencing, handoff, FinishOptions{})
+func (s *Store) FinishWithHandoff(roundID, outcome, summary string, fencing uint64, handoff Handoff) (FinishResult, error) {
+	return s.FinishWithOptions(roundID, outcome, summary, fencing, handoff, FinishOptions{})
 }
 
 // FinishWithOptions is FinishWithHandoff with optional actor/goal/manual decisions.
-func FinishWithOptions(dir, roundID, outcome, summary string, fencing uint64, handoff Handoff, opts FinishOptions) (FinishResult, error) {
+func (s *Store) FinishWithOptions(roundID, outcome, summary string, fencing uint64, handoff Handoff, opts FinishOptions) (FinishResult, error) {
 	if strings.TrimSpace(roundID) == "" {
 		return FinishResult{}, fmt.Errorf("round finish 需要 --round（round id 必填）")
 	}
 	if fencing == 0 {
 		return FinishResult{}, fmt.Errorf("round finish 需要 --fencing（fencingToken 必填）")
 	}
-	root, err := projectRoot(dir)
-	if err != nil {
-		return FinishResult{}, err
-	}
-	unlock, lerr := acquireRoundLock(root)
+	root := s.root
+	unlock, lerr := s.lock()
 	if lerr != nil {
 		return FinishResult{}, lerr
 	}
 	defer unlock()
-	st, err := load(root)
+	st, err := s.State()
 	if err != nil {
 		return FinishResult{}, err
 	}
@@ -399,18 +297,18 @@ func FinishWithOptions(dir, roundID, outcome, summary string, fencing uint64, ha
 	}
 	done.FinishedAt = &now
 	done.JournalPath = journalRelPath(done.ID)
-	j, err := buildFinishJournal(root, done, handoff, false, opts)
+	j, err := s.buildFinishJournal(done, handoff, false, opts)
 	if err != nil {
 		return FinishResult{}, fmt.Errorf("finish journal 校验失败: %w", err)
 	}
-	origState, stateExisted, snapErr := snapshotState(root)
+	origState, stateExisted, snapErr := s.snapshotState()
 	if snapErr != nil {
 		return FinishResult{}, snapErr
 	}
 	st.Round = nil
 	st.Last = &done
 	st.StateVersion++
-	if err := saveRoundStateAndJournal(root, st, j, origState, stateExisted); err != nil {
+	if err := s.saveStateAndJournal(st, j, origState, stateExisted); err != nil {
 		return FinishResult{}, err
 	}
 	var assigned []JournalDecision
@@ -421,20 +319,17 @@ func FinishWithOptions(dir, roundID, outcome, summary string, fencing uint64, ha
 }
 
 // ContextPack 只读生成一个节点的最小 context（不创建 round/runDir、不写状态）；供 `truss twc context` 和 MCP 使用。
-func ContextPack(dir, node string) (Context, error) {
-	return ContextPackWithWorkflow(dir, "", node)
+func (s *Store) ContextPack(node string) (Context, error) {
+	return s.ContextPackWithWorkflow("", node)
 }
 
 // ContextPackWithWorkflow 以指定 workflow（空时默认/唯一）生成 context。
-func ContextPackWithWorkflow(dir, workflow, node string) (Context, error) {
+func (s *Store) ContextPackWithWorkflow(workflow, node string) (Context, error) {
 	node = strings.TrimSpace(node)
 	if node == "" {
 		return Context{}, fmt.Errorf("twc context 需要 --node")
 	}
-	root, err := projectRoot(dir)
-	if err != nil {
-		return Context{}, err
-	}
+	root := s.root
 	projRaw, err := os.ReadFile(filepath.Join(root, "truss.project", "project.json"))
 	if err != nil {
 		return Context{}, fmt.Errorf("读取项目规格失败: %w", err)
@@ -487,7 +382,7 @@ func ContextPackWithWorkflow(dir, workflow, node string) (Context, error) {
 		}
 	}
 	collect(node)
-	st, lerr := load(root)
+	st, lerr := s.State()
 	if lerr != nil {
 		return Context{}, lerr
 	}
@@ -495,23 +390,19 @@ func ContextPackWithWorkflow(dir, workflow, node string) (Context, error) {
 }
 
 // Renew 续租当前 round：round id 与 fencingToken 必须匹配，lease 未过期；成功后延长 1 小时。
-func Renew(dir, roundID string, fencing uint64) (FinishResult, error) {
+func (s *Store) Renew(roundID string, fencing uint64) (FinishResult, error) {
 	if strings.TrimSpace(roundID) == "" {
 		return FinishResult{}, fmt.Errorf("round renew 需要 --round")
 	}
 	if fencing == 0 {
 		return FinishResult{}, fmt.Errorf("round renew 需要 --fencing")
 	}
-	root, err := projectRoot(dir)
-	if err != nil {
-		return FinishResult{}, err
-	}
-	unlock, lerr := acquireRoundLock(root)
+	unlock, lerr := s.lock()
 	if lerr != nil {
 		return FinishResult{}, lerr
 	}
 	defer unlock()
-	st, err := load(root)
+	st, err := s.State()
 	if err != nil {
 		return FinishResult{}, err
 	}
@@ -529,7 +420,7 @@ func Renew(dir, roundID string, fencing uint64) (FinishResult, error) {
 		return FinishResult{}, fmt.Errorf("round lease 已过期，无法续租")
 	}
 	st.Round.LeaseExpiresAt = now.Add(time.Hour)
-	if err := save(root, st); err != nil {
+	if err := s.saveState(st); err != nil {
 		return FinishResult{}, err
 	}
 	return FinishResult{State: st, Round: *st.Round}, nil

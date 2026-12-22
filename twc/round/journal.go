@@ -86,22 +86,13 @@ type Journal struct {
 	Handoff     *JournalHandoff   `json:"handoff,omitempty"`
 }
 
-func journalPath(projectDir, roundID string) string {
-	return filepath.Join(filepath.Dir(statePath(projectDir)), "rounds", roundID+".json")
-}
-
 func journalRelPath(roundID string) string {
 	return "rounds/" + roundID + ".json"
 }
 
-// StateDir returns the per-project dataDir state directory (containing rounds.json and runs/).
-func StateDir(projectDir string) string {
-	return filepath.Dir(statePath(projectDir))
-}
-
 func nowRFC3339() string { return time.Now().UTC().Format(time.RFC3339) }
 
-func writeJournal(projectDir string, j Journal) error {
+func (s *Store) writeJournal(j Journal) error {
 	j.Schema = "truss.round-journal/v1"
 	if j.RunIDs == nil {
 		j.RunIDs = []string{}
@@ -121,7 +112,7 @@ func writeJournal(projectDir string, j Journal) error {
 	if err := ValidateJournal(j); err != nil {
 		return fmt.Errorf("journal 校验失败，拒绝写入: %w", err)
 	}
-	path := journalPath(projectDir, j.RoundID)
+	path := s.journalPath(j.RoundID)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
@@ -145,10 +136,10 @@ func writeJournal(projectDir string, j Journal) error {
 	return os.Rename(name, path)
 }
 
-// ReadJournal reads the canonical RoundJournal for a project/round (dataDir-backed when SetDataDir is active).
-func ReadJournal(projectDir, roundID string) (Journal, error) {
+// Journal reads the canonical RoundJournal for a round from this Store.
+func (s *Store) Journal(roundID string) (Journal, error) {
 	var j Journal
-	raw, err := os.ReadFile(journalPath(projectDir, roundID))
+	raw, err := os.ReadFile(s.journalPath(roundID))
 	if err != nil {
 		return j, err
 	}
@@ -358,9 +349,8 @@ func ValidateJournal(j Journal) error {
 }
 
 // ListJournalIDs returns sorted round IDs that have a journal file in the active state directory.
-func ListJournalIDs(projectDir string) ([]string, error) {
-	dir := filepath.Join(filepath.Dir(statePath(projectDir)), "rounds")
-	ents, err := os.ReadDir(dir)
+func (s *Store) ListJournalIDs() ([]string, error) {
+	ents, err := os.ReadDir(s.journalDir)
 	if os.IsNotExist(err) {
 		return nil, nil
 	}
@@ -444,12 +434,12 @@ func artifactKindFor(roundID, path string) string {
 	return "other"
 }
 
-func validateJournalArtifacts(projectDir string, j Journal) error {
+func (s *Store) validateJournalArtifacts(j Journal) error {
 	var devnotes []records.DevnoteMeta
 	var rounds []records.Round
 	loadedDevnotes, loadedRounds := false, false
 	for _, a := range j.Artifacts {
-		full := filepath.Join(projectDir, filepath.FromSlash(a.Path))
+		full := filepath.Join(s.root, filepath.FromSlash(a.Path))
 		st, err := os.Stat(full)
 		if err != nil {
 			return fmt.Errorf("artifact %q 不存在: %w", a.Path, err)
@@ -460,7 +450,7 @@ func validateJournalArtifacts(projectDir string, j Journal) error {
 		switch a.Kind {
 		case "devnote":
 			if !loadedDevnotes {
-				devnotes, err = records.LoadDevnotes(projectDir)
+				devnotes, err = records.LoadDevnotes(s.root)
 				if err != nil {
 					return err
 				}
@@ -484,7 +474,7 @@ func validateJournalArtifacts(projectDir string, j Journal) error {
 			}
 		case "cr-round":
 			if !loadedRounds {
-				rounds, err = records.LoadRounds(projectDir)
+				rounds, err = records.LoadRounds(s.root)
 				if err != nil {
 					return err
 				}
@@ -513,8 +503,8 @@ func validateJournalArtifacts(projectDir string, j Journal) error {
 }
 
 // buildFinishJournal preserves accumulated data, applies finish metadata, and validates before any write.
-func buildFinishJournal(projectDir string, done Round, handoff Handoff, expired bool, opts FinishOptions) (Journal, error) {
-	j, err := ReadJournal(projectDir, done.ID)
+func (s *Store) buildFinishJournal(done Round, handoff Handoff, expired bool, opts FinishOptions) (Journal, error) {
+	j, err := s.Journal(done.ID)
 	if err != nil {
 		return Journal{}, fmt.Errorf("读取 journal 失败（不会覆盖已有记录）: %w", err)
 	}
@@ -567,7 +557,7 @@ func buildFinishJournal(projectDir string, done Round, handoff Handoff, expired 
 		addCheck(&j, "project-check", done.ChecksPassed, done.CheckViolations, fmt.Sprintf("round finish project-check: %d violation(s)", done.CheckViolations), "", at)
 	}
 	if !expired {
-		if err := validateJournalArtifacts(projectDir, j); err != nil {
+		if err := s.validateJournalArtifacts(j); err != nil {
 			return Journal{}, err
 		}
 	}
@@ -578,26 +568,26 @@ func buildFinishJournal(projectDir string, done Round, handoff Handoff, expired 
 }
 
 // finishJournal preserves accumulated runIds/decisions/actions and applies finish metadata.
-func finishJournal(projectDir string, done Round, handoff Handoff, expired bool, opts FinishOptions) error {
-	j, err := buildFinishJournal(projectDir, done, handoff, expired, opts)
+func (s *Store) finishJournal(done Round, handoff Handoff, expired bool, opts FinishOptions) error {
+	j, err := s.buildFinishJournal(done, handoff, expired, opts)
 	if err != nil {
 		return err
 	}
-	return writeJournal(projectDir, j)
+	return s.writeJournal(j)
 }
 
 // AppendRunEvent binds a run to the active round journal. On terminal status it appends one run action.
-func AppendRunEvent(projectDir, runID, status string) error {
-	unlock, lerr := acquireRoundLock(projectDir)
+func (s *Store) AppendRunEvent(runID, status string) error {
+	unlock, lerr := s.lock()
 	if lerr != nil {
 		return lerr
 	}
 	defer unlock()
-	st, err := load(projectDir)
+	st, err := s.State()
 	if err != nil || st.Round == nil || st.Round.Status != "started" || !time.Now().UTC().Before(st.Round.LeaseExpiresAt) {
 		return err
 	}
-	j, err := ReadJournal(projectDir, st.Round.ID)
+	j, err := s.Journal(st.Round.ID)
 	if err != nil {
 		return err
 	}
@@ -627,24 +617,27 @@ func AppendRunEvent(projectDir, runID, status string) error {
 			j.Actions = append(j.Actions, JournalAction{ID: nextActionID(&j), Kind: "run", Ref: runID, Result: result, At: nowRFC3339()})
 		}
 	}
-	return writeJournal(projectDir, j)
+	return s.writeJournal(j)
 }
 
+// RecordRun is the idempotent run lifecycle entry point.
+func (s *Store) RecordRun(runID, status string) error { return s.AppendRunEvent(runID, status) }
+
 // AppendChecks records check-class workflow node results for the active round.
-func AppendChecks(projectDir, runID string, checks []RunCheckInput) error {
+func (s *Store) AppendChecks(runID string, checks []RunCheckInput) error {
 	if len(checks) == 0 {
 		return nil
 	}
-	unlock, lerr := acquireRoundLock(projectDir)
+	unlock, lerr := s.lock()
 	if lerr != nil {
 		return lerr
 	}
 	defer unlock()
-	st, err := load(projectDir)
+	st, err := s.State()
 	if err != nil || st.Round == nil || st.Round.Status != "started" || !time.Now().UTC().Before(st.Round.LeaseExpiresAt) {
 		return err
 	}
-	j, err := ReadJournal(projectDir, st.Round.ID)
+	j, err := s.Journal(st.Round.ID)
 	if err != nil {
 		return err
 	}
@@ -652,21 +645,21 @@ func AppendChecks(projectDir, runID string, checks []RunCheckInput) error {
 	for _, c := range checks {
 		addCheck(&j, c.Kind, c.Passed, c.Violations, c.Evidence, runID, at)
 	}
-	return writeJournal(projectDir, j)
+	return s.writeJournal(j)
 }
 
 // AppendDecision records a workflow decision-node answer in the active round journal.
-func AppendDecision(projectDir, node, actor, prompt, answer, runID string, options []string) error {
-	unlock, lerr := acquireRoundLock(projectDir)
+func (s *Store) AppendDecision(node, actor, prompt, answer, runID string, options []string) error {
+	unlock, lerr := s.lock()
 	if lerr != nil {
 		return lerr
 	}
 	defer unlock()
-	st, err := load(projectDir)
+	st, err := s.State()
 	if err != nil || st.Round == nil || st.Round.Status != "started" || !time.Now().UTC().Before(st.Round.LeaseExpiresAt) {
 		return err
 	}
-	j, err := ReadJournal(projectDir, st.Round.ID)
+	j, err := s.Journal(st.Round.ID)
 	if err != nil {
 		return err
 	}
@@ -674,5 +667,5 @@ func AppendDecision(projectDir, node, actor, prompt, answer, runID string, optio
 	id := nextDecisionID(&j)
 	j.Decisions = append(j.Decisions, JournalDecision{ID: id, Source: "decision-node", Node: node, RunID: runID, Actor: actor, Question: prompt, Options: append([]string(nil), options...), Choice: answer, At: at})
 	j.Actions = append(j.Actions, JournalAction{ID: nextActionID(&j), Kind: "decision", Ref: id, Result: "ok", At: at})
-	return writeJournal(projectDir, j)
+	return s.writeJournal(j)
 }

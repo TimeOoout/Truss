@@ -53,7 +53,11 @@ func (s *stack) roundStartLocked(pc *projectContext, workflow, node string) (rou
 	}
 	s.restoreRoundMirror(pc)
 	defer s.mirrorRoundState(pc)
-	res, err := round.StartWithWorkflow(pc.Root, workflow, node)
+	store, err := round.OpenStore(pc.Root, s.dataDir)
+	if err != nil {
+		return round.StartResult{}, err
+	}
+	res, err := store.StartWithWorkflow(workflow, node)
 	if err == nil {
 		s.publishActivityForRoot(pc.Root)
 	}
@@ -67,7 +71,11 @@ func (s *stack) roundFinishLocked(pc *projectContext, roundID, outcome, summary 
 	}
 	s.restoreRoundMirror(pc)
 	defer s.mirrorRoundState(pc)
-	res, err := round.FinishWithHandoff(pc.Root, roundID, outcome, summary, fencing, h)
+	store, err := round.OpenStore(pc.Root, s.dataDir)
+	if err != nil {
+		return round.FinishResult{}, err
+	}
+	res, err := store.FinishWithHandoff(roundID, outcome, summary, fencing, h)
 	if err == nil {
 		s.publishActivityForRoot(pc.Root)
 	}
@@ -76,14 +84,14 @@ func (s *stack) roundFinishLocked(pc *projectContext, roundID, outcome, summary 
 
 func (s *stack) projectRoundAction(ctx context.Context, action string, payload map[string]any) (any, error) {
 	dir := mapString(payload, "dir")
-	if dir == "" {
-		dir = "."
-	}
-	pjDir, err := project.FindProjectRoot(dir)
+	root, pjDir, err := canonicalProjectRoot(dir)
 	if err != nil {
 		return nil, err
 	}
-	root := filepath.Dir(pjDir)
+	store, err := round.OpenStore(root, s.dataDir)
+	if err != nil {
+		return nil, err
+	}
 	// ensure project context so activity snapshot has a project ID/token.
 	var pc *projectContext
 	if raw, rerr := os.ReadFile(filepath.Join(pjDir, "project.json")); rerr == nil {
@@ -107,11 +115,11 @@ func (s *stack) projectRoundAction(ctx context.Context, action string, payload m
 	}
 	switch action {
 	case "state":
-		return round.ReadState(dir)
+		return store.State()
 	case "journal":
 		roundID := mapString(payload, "round")
 		if roundID == "" {
-			st, serr := round.ReadState(dir)
+			st, serr := store.State()
 			if serr != nil {
 				return nil, serr
 			}
@@ -120,14 +128,14 @@ func (s *stack) projectRoundAction(ctx context.Context, action string, payload m
 			}
 			roundID = st.Round.ID
 		}
-		return round.ReadJournal(dir, roundID)
+		return store.Journal(roundID)
 	case "context":
-		return round.ContextPackWithWorkflow(dir, mapString(payload, "workflow"), mapString(payload, "node"))
+		return store.ContextPackWithWorkflow(mapString(payload, "workflow"), mapString(payload, "node"))
 	case "start":
 		if s.hasActiveRunForProject(root) || (pc != nil && pc.pendingRuns > 0) {
 			return nil, fmt.Errorf("项目有活动 run，不能开始新 round")
 		}
-		res, err := round.StartWithOptions(dir, mapString(payload, "workflow"), mapString(payload, "node"), round.StartOptions{Actor: mapString(payload, "actor"), Goal: mapString(payload, "goal")})
+		res, err := store.StartWithOptions(mapString(payload, "workflow"), mapString(payload, "node"), round.StartOptions{Actor: mapString(payload, "actor"), Goal: mapString(payload, "goal")})
 		if err == nil {
 			s.publishActivityForRoot(root)
 		}
@@ -145,13 +153,13 @@ func (s *stack) projectRoundAction(ctx context.Context, action string, payload m
 			}
 		}
 		opts := round.FinishOptions{Actor: mapString(payload, "actor"), Goal: mapString(payload, "goal"), Decisions: decisions}
-		res, err := round.FinishWithOptions(dir, mapString(payload, "round"), mapString(payload, "outcome"), mapString(payload, "summary"), mapUint64(payload, "fencing"), h, opts)
+		res, err := store.FinishWithOptions(mapString(payload, "round"), mapString(payload, "outcome"), mapString(payload, "summary"), mapUint64(payload, "fencing"), h, opts)
 		if err == nil {
 			s.publishActivityForRoot(root)
 		}
 		return res, err
 	case "renew":
-		res, err := round.Renew(dir, mapString(payload, "round"), mapUint64(payload, "fencing"))
+		res, err := store.Renew(mapString(payload, "round"), mapUint64(payload, "fencing"))
 		if err == nil {
 			s.publishActivityForRoot(root)
 		}

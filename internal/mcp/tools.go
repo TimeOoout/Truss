@@ -94,7 +94,7 @@ func (s *server) callTool(ctx context.Context, name string, raw json.RawMessage)
 	case "logs":
 		return s.logsTool(raw)
 	case "twc_context":
-		return twcContextTool(raw)
+		return s.twcContextTool(raw)
 	case "round_start":
 		return s.hostRoundTool(ctx, "round_start", raw)
 	case "round_finish":
@@ -348,7 +348,7 @@ func nonNilViolations(vs []manifest.Violation) []manifest.Violation {
 	return vs
 }
 
-func roundStartTool(raw json.RawMessage) (any, error) {
+func (s *server) twcContextTool(raw json.RawMessage) (any, error) {
 	var args struct {
 		Node     string `json:"node"`
 		Workflow string `json:"workflow"`
@@ -360,92 +360,14 @@ func roundStartTool(raw json.RawMessage) (any, error) {
 	if strings.TrimSpace(args.Dir) == "" {
 		args.Dir = "."
 	}
-	return round.StartWithWorkflow(args.Dir, args.Workflow, args.Node)
-}
-
-func roundFinishTool(raw json.RawMessage) (any, error) {
-	var args struct {
-		Round         string   `json:"round"`
-		Outcome       string   `json:"outcome"`
-		Summary       string   `json:"summary"`
-		Fencing       uint64   `json:"fencing"`
-		Artifacts     []string `json:"artifacts"`
-		Next          []string `json:"next"`
-		OpenQuestions []string `json:"openQuestions"`
-		Dir           string   `json:"dir"`
+	pjDir, err := project.FindProjectRoot(args.Dir)
+	if err != nil {
+		return nil, err
 	}
-	if err := decodeStrict(raw, &args); err != nil {
-		return nil, fmt.Errorf("参数不合法: %w", err)
+	root := filepath.Dir(canonicalMCPProjectDir(pjDir))
+	store, err := round.OpenStore(root, s.cfg.DataDir)
+	if err != nil {
+		return nil, err
 	}
-	if strings.TrimSpace(args.Dir) == "" {
-		args.Dir = "."
-	}
-	return round.FinishWithHandoff(args.Dir, args.Round, args.Outcome, args.Summary, args.Fencing, round.Handoff{Artifacts: args.Artifacts, Next: args.Next, OpenQuestions: args.OpenQuestions})
-}
-
-func roundStateTool(raw json.RawMessage) (any, error) {
-	var args struct {
-		Dir string `json:"dir"`
-	}
-	if err := decodeStrict(raw, &args); err != nil {
-		return nil, fmt.Errorf("参数不合法: %w", err)
-	}
-	if strings.TrimSpace(args.Dir) == "" {
-		args.Dir = "."
-	}
-	return round.ReadState(args.Dir)
-}
-
-func roundJournalTool(raw json.RawMessage) (any, error) {
-	var args struct {
-		Round string `json:"round"`
-		Dir   string `json:"dir"`
-	}
-	if err := decodeStrict(raw, &args); err != nil {
-		return nil, fmt.Errorf("参数不合法: %w", err)
-	}
-	if strings.TrimSpace(args.Dir) == "" {
-		args.Dir = "."
-	}
-	if args.Round == "" {
-		st, err := round.ReadState(args.Dir)
-		if err != nil {
-			return nil, err
-		}
-		if st.Round == nil {
-			return nil, fmt.Errorf("没有当前 round，需指定 round id")
-		}
-		args.Round = st.Round.ID
-	}
-	return round.ReadJournal(args.Dir, args.Round)
-}
-
-func roundRenewTool(raw json.RawMessage) (any, error) {
-	var args struct {
-		Round   string `json:"round"`
-		Fencing uint64 `json:"fencing"`
-		Dir     string `json:"dir"`
-	}
-	if err := decodeStrict(raw, &args); err != nil {
-		return nil, fmt.Errorf("参数不合法: %w", err)
-	}
-	if strings.TrimSpace(args.Dir) == "" {
-		args.Dir = "."
-	}
-	return round.Renew(args.Dir, args.Round, args.Fencing)
-}
-
-func twcContextTool(raw json.RawMessage) (any, error) {
-	var args struct {
-		Node     string `json:"node"`
-		Workflow string `json:"workflow"`
-		Dir      string `json:"dir"`
-	}
-	if err := decodeStrict(raw, &args); err != nil {
-		return nil, fmt.Errorf("参数不合法: %w", err)
-	}
-	if strings.TrimSpace(args.Dir) == "" {
-		args.Dir = "."
-	}
-	return round.ContextPackWithWorkflow(args.Dir, args.Workflow, args.Node)
+	return store.ContextPackWithWorkflow(args.Workflow, args.Node)
 }

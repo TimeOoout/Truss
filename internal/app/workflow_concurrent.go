@@ -76,13 +76,14 @@ func (s *stack) runBuiltinOnlyWorkflow(ctx context.Context, pjDir string, spec *
 		rt.unregisterRun(runID)
 		pc.Approvals.RevokeRun(runID)
 	}()
-	rec := RunRecord{RunID: runID, RoundID: activeRoundID(pc.Root), ProjectRoot: pc.Root, Status: "running", StartedAt: time.Now().UTC(), Inputs: httpapi.RunInputsFromContext(ctx)}
+	rec := RunRecord{RunID: runID, RoundID: rt.activeRoundID(pc.Root), ProjectRoot: pc.Root, Status: "running", StartedAt: time.Now().UTC(), Inputs: httpapi.RunInputsFromContext(ctx)}
 	interactor := &hostInteractor{st: rt, rec: &rec, runDir: runDir}
 	_ = rt.saveRun(rec)
 	rt.maintainRunsCache(spec, pc.Root)
 	res, err := workflow.Run(ctx, dag, workflow.Options{
 		ProjectRoot:   pc.Root,
 		WorkspaceRoot: wsRoot,
+		DataDir:       rt.dataDir,
 		RunID:         runID,
 		Caller:        &stackCaller{st: rt, ids: map[string]string{}},
 		Interactor:    interactor,
@@ -102,7 +103,7 @@ func (s *stack) runBuiltinOnlyWorkflow(ctx context.Context, pjDir string, spec *
 	if serr := rt.saveRun(rec); serr != nil && err == nil {
 		return res, fmt.Errorf("保存运行记录失败: %w", serr)
 	}
-	if jerr := recordWorkflowChecks(pc.Root, runID, dag, res); jerr != nil && err == nil {
+	if jerr := rt.recordWorkflowChecks(pc.Root, runID, dag, res); jerr != nil && err == nil {
 		err = fmt.Errorf("记录 journal checks 失败: %w", jerr)
 		rec.Status = "failed"
 		rec.Error = err.Error()

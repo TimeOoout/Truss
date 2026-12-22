@@ -51,6 +51,7 @@ type Builtin func(ctx context.Context, env Env) (json.RawMessage, error)
 type Env struct {
 	ProjectRoot   string
 	WorkspaceRoot string
+	DataDir       string
 	RunDir        string
 	RunID         string
 	Inputs        map[string]json.RawMessage
@@ -61,6 +62,7 @@ type Env struct {
 type Options struct {
 	ProjectRoot   string
 	WorkspaceRoot string // 工作区根目录；非空时创建 runs/workflows/<run-id>/...
+	DataDir       string // 宿主 dataDir；records-validate 校验 journal 用（空则跳过 journal）
 	RunID         string // 空则自动生成
 	Caller        Caller
 	Interactor    Interactor // decision 节点用；nil 时遇到 decision 节点会失败
@@ -113,7 +115,7 @@ func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, e
 	if err != nil {
 		return res, err
 	}
-	env := Env{ProjectRoot: opts.ProjectRoot, WorkspaceRoot: opts.WorkspaceRoot, RunDir: res.RunDir, RunID: res.RunID, Inputs: inputs}
+	env := Env{ProjectRoot: opts.ProjectRoot, WorkspaceRoot: opts.WorkspaceRoot, DataDir: opts.DataDir, RunDir: res.RunDir, RunID: res.RunID, Inputs: inputs}
 
 	for _, n := range order {
 		// 依赖被跳过 → 本节点也跳过（避免用缺失的输出调用下游）。

@@ -14,8 +14,15 @@ import (
 	"github.com/TimeOoout/truss/twc/workflow"
 )
 
-func activeRoundID(projectDir string) string {
-	st, err := round.ReadState(projectDir)
+func (s *stack) activeRoundID(projectDir string) string {
+	if s.dataDir == "" || projectDir == "" {
+		return ""
+	}
+	store, err := round.OpenStore(projectDir, s.dataDir)
+	if err != nil {
+		return ""
+	}
+	st, err := store.State()
 	if err != nil || st.Round == nil || st.Round.Status != "started" || !time.Now().UTC().Before(st.Round.LeaseExpiresAt) {
 		return ""
 	}
@@ -46,7 +53,7 @@ func checkKindForNode(n project.WorkflowNode) string {
 	return ""
 }
 
-func recordWorkflowChecks(projectDir, runID string, dag *project.WorkflowDAG, res workflow.Result) error {
+func (s *stack) recordWorkflowChecks(projectDir, runID string, dag *project.WorkflowDAG, res workflow.Result) error {
 	if dag == nil || len(res.Steps) == 0 {
 		return nil
 	}
@@ -78,5 +85,23 @@ func recordWorkflowChecks(projectDir, runID string, dag *project.WorkflowDAG, re
 		}
 		checks = append(checks, round.RunCheckInput{Kind: kind, Passed: passed, Violations: violations, Evidence: evidence})
 	}
-	return round.AppendChecks(projectDir, runID, checks)
+	if len(checks) == 0 || s.dataDir == "" {
+		return nil
+	}
+	store, err := round.OpenStore(projectDir, s.dataDir)
+	if err != nil {
+		return err
+	}
+	return store.AppendChecks(runID, checks)
+}
+
+func (s *stack) recordRunEvent(projectRoot, runID, status string) error {
+	if s.dataDir == "" || projectRoot == "" {
+		return nil
+	}
+	store, err := round.OpenStore(projectRoot, s.dataDir)
+	if err != nil {
+		return err
+	}
+	return store.RecordRun(runID, status)
 }

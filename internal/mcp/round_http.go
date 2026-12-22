@@ -9,7 +9,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"strings"
+
+	"github.com/TimeOoout/truss/twc/project"
 )
 
 func (s *server) hostRoundTool(ctx context.Context, name string, raw json.RawMessage) (any, error) {
@@ -92,6 +95,17 @@ func (s *server) hostRoundTool(ctx context.Context, name string, raw json.RawMes
 	default:
 		return nil, fmt.Errorf("未知 round 工具 %s", name)
 	}
+	start := strings.TrimSpace(dir)
+	if start == "" {
+		start = "."
+	}
+	pjDir, err := project.FindProjectRoot(start)
+	if err != nil {
+		return nil, err
+	}
+	root := filepath.Dir(canonicalMCPProjectDir(pjDir))
+	body["dir"] = root
+	dir = root
 	rawBody, _ := writeJSONBody(body)
 	out, err := s.hostDo(ctx, http.MethodPost, "/v1/project/round/"+action, rawBody, "application/json", false, dir)
 	if err != nil {

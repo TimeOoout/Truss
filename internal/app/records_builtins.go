@@ -158,17 +158,26 @@ func runRecordsValidate(ctx context.Context, env workflow.Env) (json.RawMessage,
 	if err := recordsValidate(env.ProjectRoot); err != nil {
 		return nil, fmt.Errorf("records-validate 失败: %w", err)
 	}
-	journals, err := validateRoundJournals(env.ProjectRoot)
-	if err != nil {
-		return nil, fmt.Errorf("records-validate journal 失败: %w", err)
+	journals := 0
+	if strings.TrimSpace(env.DataDir) != "" {
+		store, oerr := twcround.OpenStore(env.ProjectRoot, env.DataDir)
+		if oerr != nil {
+			return nil, fmt.Errorf("records-validate journal 失败: %w", oerr)
+		}
+		var jerr error
+		journals, jerr = validateRoundJournals(store)
+		if jerr != nil {
+			return nil, fmt.Errorf("records-validate journal 失败: %w", jerr)
+		}
 	}
 	d, _ := records.LoadDevnotes(env.ProjectRoot)
 	r, _ := records.LoadRounds(env.ProjectRoot)
 	return json.Marshal(map[string]any{"ok": true, "devnotes": len(d), "rounds": len(r), "journals": journals})
 }
 
-func validateRoundJournals(root string) (int, error) {
-	ids, err := twcround.ListJournalIDs(root)
+func validateRoundJournals(store *twcround.Store) (int, error) {
+	root := store.Root()
+	ids, err := store.ListJournalIDs()
 	if err != nil {
 		return 0, err
 	}
@@ -188,11 +197,11 @@ func validateRoundJournals(root string) (int, error) {
 	for _, r := range rounds {
 		roundByID[r.RoundID] = r
 	}
-	state, stateErr := twcround.ReadStateAt(root)
+	state, stateErr := store.State()
 	if stateErr != nil {
 		return 0, stateErr
 	}
-	stateDir := twcround.StateDir(root)
+	stateDir := store.StateDir()
 	runRound := map[string]string{}
 	runStatus := map[string]string{}
 	if ents, rerr := os.ReadDir(filepath.Join(stateDir, "runs", "workflows")); rerr == nil {
@@ -217,7 +226,7 @@ func validateRoundJournals(root string) (int, error) {
 		}
 	}
 	for _, id := range ids {
-		j, err := twcround.ReadJournal(root, id)
+		j, err := store.Journal(id)
 		if err != nil {
 			return 0, fmt.Errorf("%s: %w", id, err)
 		}

@@ -181,7 +181,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 			mgr.RevokeRun(runID)
 		}
 	}()
-	rec := RunRecord{RunID: runID, RoundID: activeRoundID(filepath.Dir(pjDir)), ProjectRoot: filepath.Dir(pjDir), Status: "running", StartedAt: time.Now().UTC(), Inputs: httpapi.RunInputsFromContext(ctx)}
+	rec := RunRecord{RunID: runID, RoundID: s.activeRoundID(filepath.Dir(pjDir)), ProjectRoot: filepath.Dir(pjDir), Status: "running", StartedAt: time.Now().UTC(), Inputs: httpapi.RunInputsFromContext(ctx)}
 	interactor := &hostInteractor{st: s, rec: &rec, runDir: runDir}
 	_ = s.saveRun(rec)
 	s.maintainRunsCache(spec, filepath.Dir(pjDir))
@@ -204,6 +204,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	res, err := workflow.Run(ctx, dag, workflow.Options{
 		ProjectRoot:   filepath.Dir(pjDir),
 		WorkspaceRoot: wsRoot,
+		DataDir:       s.dataDir,
 		RunID:         runID,
 		Caller:        &stackCaller{st: s, ids: ids},
 		Interactor:    interactor,
@@ -221,7 +222,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	rr := res
 	rec.Result = &rr
 	_ = s.saveRun(rec)
-	if jerr := recordWorkflowChecks(filepath.Dir(pjDir), runID, dag, res); jerr != nil && err == nil {
+	if jerr := s.recordWorkflowChecks(filepath.Dir(pjDir), runID, dag, res); jerr != nil && err == nil {
 		err = fmt.Errorf("记录 journal checks 失败: %w", jerr)
 		rec.Status = "failed"
 		rec.Error = err.Error()
@@ -240,10 +241,14 @@ func (s *stack) maintainRunsCache(spec *project.ProjectSpec, projectRoot string)
 		return
 	}
 	preserve := s.preserveRunIDs()
-	if st, err := round.ReadState(projectRoot); err == nil && st.Round != nil && st.Round.Status == "started" {
-		if j, jerr := round.ReadJournal(projectRoot, st.Round.ID); jerr == nil {
-			for _, id := range j.RunIDs {
-				preserve[id] = true
+	if s.dataDir != "" {
+		if store, err := round.OpenStore(projectRoot, s.dataDir); err == nil {
+			if st, serr := store.State(); serr == nil && st.Round != nil && st.Round.Status == "started" {
+				if j, jerr := store.Journal(st.Round.ID); jerr == nil {
+					for _, id := range j.RunIDs {
+						preserve[id] = true
+					}
+				}
 			}
 		}
 	}

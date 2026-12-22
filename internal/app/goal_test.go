@@ -10,6 +10,14 @@ import (
 	"github.com/TimeOoout/truss/twc/round"
 )
 
+func goalTestRoundState(st *stack, root string) (round.State, error) {
+	store, err := round.OpenStore(root, st.dataDir)
+	if err != nil {
+		return round.State{}, err
+	}
+	return store.State()
+}
+
 func TestGoalStateStartStatusContextAbort(t *testing.T) {
 	root := t.TempDir()
 	proj := filepath.Join(root, "proj")
@@ -20,8 +28,6 @@ func TestGoalStateStartStatusContextAbort(t *testing.T) {
 	data := filepath.Join(root, "data")
 	st := newStack(nil, "127.0.0.1:1", nil)
 	st.dataDir = data
-	round.SetDataDir(data)
-	defer round.SetDataDir("")
 	ctx := context.Background()
 	payload := map[string]any{
 		"dir": proj, "goal": "make it done", "stages": []any{
@@ -59,7 +65,7 @@ func TestGoalStateStartStatusContextAbort(t *testing.T) {
 	} else if g2, ok := got.(*GoalState); !ok || g2.Status != "aborted" {
 		t.Fatalf("abort wrong: %#v", got)
 	}
-	if rs, rerr := round.ReadState(proj); rerr != nil || rs.Round != nil {
+	if rs, rerr := goalTestRoundState(st, proj); rerr != nil || rs.Round != nil {
 		t.Fatalf("abort must close active stage round: %#v err=%v", rs.Round, rerr)
 	}
 	if got, err := st.projectGoalAction(ctx, "start", payload); err != nil {
@@ -79,8 +85,6 @@ func TestGoalCheckRunsAcceptanceAndCompletes(t *testing.T) {
 	data := filepath.Join(root, "data")
 	st := newStack(nil, "127.0.0.1:1", nil)
 	st.dataDir = data
-	round.SetDataDir(data)
-	defer round.SetDataDir("")
 	ctx := context.Background()
 	payload := map[string]any{
 		"dir": proj, "goal": "make it done", "stages": []any{
@@ -134,8 +138,6 @@ func TestGoalTemplateDevStage(t *testing.T) {
 	data := filepath.Join(root, "data")
 	st := newStack(nil, "127.0.0.1:1", nil)
 	st.dataDir = data
-	round.SetDataDir(data)
-	defer round.SetDataDir("")
 	raw, err := st.projectGoalAction(context.Background(), "start", map[string]any{"dir": proj, "goal": "template dev", "template": "dev"})
 	if err != nil {
 		t.Fatal(err)
@@ -156,8 +158,6 @@ func TestGoalTemplateMultipleStages(t *testing.T) {
 	data := filepath.Join(root, "data")
 	st := newStack(nil, "127.0.0.1:1", nil)
 	st.dataDir = data
-	round.SetDataDir(data)
-	defer round.SetDataDir("")
 	raw, err := st.projectGoalAction(context.Background(), "start", map[string]any{"dir": proj, "goal": "multi template", "template": "dev,test"})
 	if err != nil {
 		t.Fatal(err)
@@ -180,8 +180,6 @@ func TestGoalCheckAdvancesAcrossTwoStageRounds(t *testing.T) {
 	data := filepath.Join(root, "data")
 	st := newStack(nil, "127.0.0.1:1", nil)
 	st.dataDir = data
-	round.SetDataDir(data)
-	defer round.SetDataDir("")
 	ctx := context.Background()
 	payload := map[string]any{
 		"dir": proj, "goal": "two stages", "stages": []any{
@@ -225,8 +223,6 @@ func TestGoalCheckFailureNoProgressBlocks(t *testing.T) {
 	data := filepath.Join(root, "data")
 	st := newStack(nil, "127.0.0.1:1", nil)
 	st.dataDir = data
-	round.SetDataDir(data)
-	defer round.SetDataDir("")
 	ctx := context.Background()
 	payload := map[string]any{"dir": proj, "goal": "fail goal", "stages": []any{map[string]any{"id": "dev", "workflow": "default"}}}
 	if _, err := st.projectGoalAction(ctx, "start", payload); err != nil {
@@ -260,8 +256,6 @@ func TestGoalCheckRejectsChangedWorkflowSnapshot(t *testing.T) {
 	data := filepath.Join(root, "data")
 	st := newStack(nil, "127.0.0.1:1", nil)
 	st.dataDir = data
-	round.SetDataDir(data)
-	defer round.SetDataDir("")
 	ctx := context.Background()
 	if _, err := st.projectGoalAction(ctx, "start", map[string]any{"dir": proj, "goal": "sha lock", "template": "dev"}); err != nil {
 		t.Fatal(err)
@@ -288,8 +282,6 @@ func TestGoalStartRejectedWhileActiveRun(t *testing.T) {
 	data := filepath.Join(root, "data")
 	st := newStack(nil, "127.0.0.1:1", nil)
 	st.dataDir = data
-	round.SetDataDir(data)
-	defer round.SetDataDir("")
 	rootStack := st.rootStack()
 	rootStack.activeIDsMu.Lock()
 	rootStack.activeProjects = map[string]int{canonicalProjectDir(proj): 1}
@@ -303,7 +295,7 @@ func TestGoalStartRejectedWhileActiveRun(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "活动 run") {
 		t.Fatalf("goal start must be rejected while a run is active: %v", err)
 	}
-	if rs, rerr := round.ReadState(proj); rerr != nil || rs.Round != nil {
+	if rs, rerr := goalTestRoundState(st, proj); rerr != nil || rs.Round != nil {
 		t.Fatalf("rejected goal start must not create a round: %#v err=%v", rs.Round, rerr)
 	}
 }
@@ -318,8 +310,6 @@ func TestGoalCheckSkippedAcceptanceNodeDoesNotAdvance(t *testing.T) {
 	data := filepath.Join(root, "data")
 	st := newStack(nil, "127.0.0.1:1", nil)
 	st.dataDir = data
-	round.SetDataDir(data)
-	defer round.SetDataDir("")
 	ctx := context.Background()
 	if _, err := st.projectGoalAction(ctx, "start", map[string]any{"dir": proj, "goal": "skip should fail", "template": "dev"}); err != nil {
 		t.Fatal(err)
@@ -344,8 +334,6 @@ func TestGoalTotalRoundsBudgetCountsRetryAttempt(t *testing.T) {
 	data := filepath.Join(root, "data")
 	st := newStack(nil, "127.0.0.1:1", nil)
 	st.dataDir = data
-	round.SetDataDir(data)
-	defer round.SetDataDir("")
 	ctx := context.Background()
 	if _, err := st.projectGoalAction(ctx, "start", map[string]any{
 		"dir": proj, "goal": "budget boundary", "template": "dev",
@@ -375,8 +363,6 @@ func TestGoalMaxRoundsBlocksSuccessfulStageAdvance(t *testing.T) {
 	data := filepath.Join(root, "data")
 	st := newStack(nil, "127.0.0.1:1", nil)
 	st.dataDir = data
-	round.SetDataDir(data)
-	defer round.SetDataDir("")
 	ctx := context.Background()
 	if _, err := st.projectGoalAction(ctx, "start", map[string]any{
 		"dir": proj, "goal": "success cap", "stages": []any{
@@ -395,7 +381,7 @@ func TestGoalMaxRoundsBlocksSuccessfulStageAdvance(t *testing.T) {
 	if g.Status != "blocked" || !strings.Contains(g.FinishReason, "总轮次预算耗尽") || g.CurrentStage != 0 || g.TotalRounds != 1 || g.Stages[1].RoundID != "" {
 		t.Fatalf("successful advance must respect MaxRounds=1: %#v", g)
 	}
-	if rs, rerr := round.ReadState(proj); rerr != nil || rs.Round != nil {
+	if rs, rerr := goalTestRoundState(st, proj); rerr != nil || rs.Round != nil {
 		t.Fatalf("no next round should be active after budget block: %#v err=%v", rs.Round, rerr)
 	}
 }
@@ -412,8 +398,6 @@ func TestGoalMaxRoundsExactLastStageCanCompleteDone(t *testing.T) {
 	data := filepath.Join(root, "data")
 	st := newStack(nil, "127.0.0.1:1", nil)
 	st.dataDir = data
-	round.SetDataDir(data)
-	defer round.SetDataDir("")
 	ctx := context.Background()
 	if _, err := st.projectGoalAction(ctx, "start", map[string]any{
 		"dir": proj, "goal": "exact cap", "stages": []any{

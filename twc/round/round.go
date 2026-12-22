@@ -189,10 +189,8 @@ func (s *Store) StartWithOptions(workflow, node string, opts StartOptions) (Star
 	if err != nil {
 		return StartResult{}, err
 	}
-	origState, stateExisted, snapErr := s.snapshotState()
-	if snapErr != nil {
-		return StartResult{}, snapErr
-	}
+	var oldExpired *Round
+	var oldJournal Journal
 	if st.Round != nil && st.Round.Status == "started" {
 		if now.Before(st.Round.LeaseExpiresAt) {
 			return StartResult{}, fmt.Errorf("项目已有进行中的 round %s（node=%s，lease 到 %s）；先 finish", st.Round.ID, st.Round.Node, st.Round.LeaseExpiresAt.Format(time.RFC3339))
@@ -202,9 +200,12 @@ func (s *Store) StartWithOptions(workflow, node string, opts StartOptions) (Star
 		old.Status = "expired"
 		old.Outcome = "expired"
 		old.FinishedAt = &now
-		if err := s.finishJournal(old, Handoff{}, true, FinishOptions{}); err != nil {
-			return StartResult{}, fmt.Errorf("旧 round journal 过期落定失败: %w", err)
+		jOld, jerr := s.buildFinishJournal(old, Handoff{}, true, FinishOptions{})
+		if jerr != nil {
+			return StartResult{}, fmt.Errorf("旧 round journal 过期落定失败: %w", jerr)
 		}
+		oldExpired = &old
+		oldJournal = jOld
 		st.Last = &old
 		st.Round = nil
 	}
@@ -215,8 +216,25 @@ func (s *Store) StartWithOptions(workflow, node string, opts StartOptions) (Star
 	}
 	r := Round{ID: rid, Workflow: wf.ID, Node: node, Status: "started", BaseVersion: st.StateVersion, StartedAt: now, FencingToken: st.FencingCounter, LeaseExpiresAt: now.Add(time.Hour), JournalPath: journalRelPath(rid)}
 	st.Round = &r
-	if err := s.saveStateAndJournal(st, Journal{RoundID: r.ID, Workflow: r.Workflow, Node: r.Node, Actor: opts.Actor, Goal: opts.Goal, BaseVersion: r.BaseVersion, StartedAt: r.StartedAt.Format(time.RFC3339)}, origState, stateExisted); err != nil {
-		return StartResult{}, err
+	newJournal := Journal{RoundID: r.ID, Workflow: r.Workflow, Node: r.Node, Actor: opts.Actor, Goal: opts.Goal, BaseVersion: r.BaseVersion, StartedAt: r.StartedAt.Format(time.RFC3339)}
+	ids := []string{rid}
+	if oldExpired != nil {
+		ids = append(ids, oldExpired.ID)
+	}
+	snap, snapErr := s.captureSnapshot(ids...)
+	if snapErr != nil {
+		return StartResult{}, snapErr
+	}
+	if oldExpired != nil {
+		if err := writeJournalForState(s, oldJournal); err != nil {
+			return StartResult{}, snap.rollback(s, fmt.Errorf("旧 round journal 过期落定失败: %w", err))
+		}
+	}
+	if err := saveStateForState(s, st); err != nil {
+		return StartResult{}, snap.rollback(s, err)
+	}
+	if err := writeJournalForState(s, newJournal); err != nil {
+		return StartResult{}, snap.rollback(s, err)
 	}
 	ctxPack := Context{Node: node, Workflow: wf.ID, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec}
 	return StartResult{Round: r, Context: ctxPack}, nil
@@ -301,15 +319,18 @@ func (s *Store) FinishWithOptions(roundID, outcome, summary string, fencing uint
 	if err != nil {
 		return FinishResult{}, fmt.Errorf("finish journal 校验失败: %w", err)
 	}
-	origState, stateExisted, snapErr := s.snapshotState()
+	snap, snapErr := s.captureSnapshot(done.ID)
 	if snapErr != nil {
 		return FinishResult{}, snapErr
 	}
 	st.Round = nil
 	st.Last = &done
 	st.StateVersion++
-	if err := s.saveStateAndJournal(st, j, origState, stateExisted); err != nil {
-		return FinishResult{}, err
+	if err := saveStateForState(s, st); err != nil {
+		return FinishResult{}, snap.rollback(s, err)
+	}
+	if err := writeJournalForState(s, j); err != nil {
+		return FinishResult{}, snap.rollback(s, err)
 	}
 	var assigned []JournalDecision
 	if n := len(opts.Decisions); n > 0 && n <= len(j.Decisions) {

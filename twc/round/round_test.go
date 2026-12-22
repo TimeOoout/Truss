@@ -431,3 +431,141 @@ func TestFinishRollsBackStateWhenJournalWriteFails(t *testing.T) {
 		t.Fatalf("重试 finish journal 不对: %+v err=%v", j, err)
 	}
 }
+
+func expireTestRound(t *testing.T, store *Store, roundID string) {
+	t.Helper()
+	st, err := store.State()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Round == nil || st.Round.ID != roundID {
+		t.Fatalf("没有预期 active round: %+v", st.Round)
+	}
+	st.Round.LeaseExpiresAt = time.Now().UTC().Add(-time.Second)
+	if err := store.saveState(st); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestExpiredStartRollsBackWhenOldJournalWriteFails(t *testing.T) {
+	root := mkProject(t)
+	store := newTestStore(t, root)
+	start, err := store.Start("build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	expireTestRound(t, store, start.Round.ID)
+	stateBefore, _ := os.ReadFile(store.statePath())
+	journalBefore, _ := os.ReadFile(store.journalPath(start.Round.ID))
+	old := writeJournalForState
+	writeJournalForState = func(*Store, Journal) error { return errors.New("injected old journal failure") }
+	defer func() { writeJournalForState = old }()
+	if _, err := store.Start("other"); err == nil || !strings.Contains(err.Error(), "旧 round journal 过期落定失败") {
+		t.Fatalf("旧 journal 写失败应明确报错: %v", err)
+	}
+	stateAfter, _ := os.ReadFile(store.statePath())
+	journalAfter, _ := os.ReadFile(store.journalPath(start.Round.ID))
+	if string(stateAfter) != string(stateBefore) || string(journalAfter) != string(journalBefore) {
+		t.Fatal("旧 journal 写失败后 state/journal 应保持原样")
+	}
+	writeJournalForState = old
+	b, err := store.Start("other")
+	if err != nil || b.Round.ID == start.Round.ID {
+		t.Fatalf("回滚后重试 start 应成功: %+v err=%v", b, err)
+	}
+	oldJournal, err := store.Journal(start.Round.ID)
+	if err != nil || oldJournal.Outcome != "expired" {
+		t.Fatalf("重试后旧 journal 应 expired: %+v err=%v", oldJournal, err)
+	}
+}
+
+func TestExpiredStartRollsBackOldJournalWhenStateWriteFails(t *testing.T) {
+	root := mkProject(t)
+	store := newTestStore(t, root)
+	start, err := store.Start("build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	expireTestRound(t, store, start.Round.ID)
+	stateBefore, _ := os.ReadFile(store.statePath())
+	journalBefore, _ := os.ReadFile(store.journalPath(start.Round.ID))
+	old := saveStateForState
+	saveStateForState = func(*Store, State) error { return errors.New("injected state failure") }
+	defer func() { saveStateForState = old }()
+	if _, err := store.Start("other"); err == nil || !strings.Contains(err.Error(), "injected state failure") {
+		t.Fatalf("state 写失败应报错: %v", err)
+	}
+	stateAfter, _ := os.ReadFile(store.statePath())
+	journalAfter, _ := os.ReadFile(store.journalPath(start.Round.ID))
+	if string(stateAfter) != string(stateBefore) || string(journalAfter) != string(journalBefore) {
+		t.Fatal("state 写失败后旧 expired journal 也必须回滚")
+	}
+	saveStateForState = old
+	if _, err := store.Start("other"); err != nil {
+		t.Fatalf("回滚后重试 start 应成功: %v", err)
+	}
+}
+
+func TestExpiredStartRollsBackOldJournalWhenNewJournalWriteFails(t *testing.T) {
+	root := mkProject(t)
+	store := newTestStore(t, root)
+	start, err := store.Start("build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	expireTestRound(t, store, start.Round.ID)
+	stateBefore, _ := os.ReadFile(store.statePath())
+	journalBefore, _ := os.ReadFile(store.journalPath(start.Round.ID))
+	old := writeJournalForState
+	calls := 0
+	writeJournalForState = func(s *Store, j Journal) error {
+		calls++
+		if calls == 2 {
+			return errors.New("injected new journal failure")
+		}
+		return old(s, j)
+	}
+	defer func() { writeJournalForState = old }()
+	if _, err := store.Start("other"); err == nil || !strings.Contains(err.Error(), "injected new journal failure") {
+		t.Fatalf("新 journal 写失败应报错: %v", err)
+	}
+	stateAfter, _ := os.ReadFile(store.statePath())
+	journalAfter, _ := os.ReadFile(store.journalPath(start.Round.ID))
+	if string(stateAfter) != string(stateBefore) || string(journalAfter) != string(journalBefore) {
+		t.Fatal("新 journal 写失败后旧 journal 和 state 必须回滚")
+	}
+	writeJournalForState = old
+	b, err := store.Start("other")
+	if err != nil || b.Round.ID == start.Round.ID {
+		t.Fatalf("回滚后重试 start 应成功: %+v err=%v", b, err)
+	}
+	if j, err := store.Journal(start.Round.ID); err != nil || j.Outcome != "expired" {
+		t.Fatalf("重试后旧 journal 应 expired: %+v err=%v", j, err)
+	}
+}
+
+func TestFinishRollsBackJournalWhenStateWriteFails(t *testing.T) {
+	root := mkProject(t)
+	store := newTestStore(t, root)
+	start, err := store.Start("build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stateBefore, _ := os.ReadFile(store.statePath())
+	journalBefore, _ := os.ReadFile(store.journalPath(start.Round.ID))
+	old := saveStateForState
+	saveStateForState = func(*Store, State) error { return errors.New("injected state failure") }
+	defer func() { saveStateForState = old }()
+	if _, err := store.FinishFenced(start.Round.ID, "ok", "done", start.Round.FencingToken); err == nil {
+		t.Fatal("finish state 写失败应报错")
+	}
+	stateAfter, _ := os.ReadFile(store.statePath())
+	journalAfter, _ := os.ReadFile(store.journalPath(start.Round.ID))
+	if string(stateAfter) != string(stateBefore) || string(journalAfter) != string(journalBefore) {
+		t.Fatal("finish state 写失败后 state/journal 应保持原样")
+	}
+	saveStateForState = old
+	if _, err := store.FinishFenced(start.Round.ID, "ok", "done", start.Round.FencingToken); err != nil {
+		t.Fatalf("回滚后重试 finish 应成功: %v", err)
+	}
+}

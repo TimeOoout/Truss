@@ -1,4 +1,4 @@
-// 本文件（rollback.go）：round state 与 RoundJournal 双写失败时的状态快照回滚。
+// 本文件（rollback.go）：round state 与 RoundJournal 多文件事务的快照、回滚与失败注入。
 //
 // truss: v2.5.8-alpha
 
@@ -8,26 +8,50 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
-// writeJournalForState is a test seam for failure-injection around the state/journal commit.
+// writeJournalForState/saveStateForState are test seams for failure injection around commits.
 var writeJournalForState = (*Store).writeJournal
+var saveStateForState = (*Store).saveState
 
-func (s *Store) snapshotState() ([]byte, bool, error) {
-	raw, err := os.ReadFile(s.statePath())
-	if os.IsNotExist(err) {
-		return nil, false, nil
-	}
-	if err != nil {
-		return nil, false, err
-	}
-	return raw, true, nil
+// snapshot captures the exact original bytes for the state file and every
+// journal that may be touched by one Store transaction.
+type snapshot struct {
+	statePath     string
+	stateRaw      []byte
+	exists        bool
+	journals      map[string][]byte
+	journalExists map[string]bool
 }
 
-// restoreStateSnapshot restores the exact bytes of rounds.json (or removes it if
-// it did not exist) after a failed companion journal write.
-func (s *Store) restoreStateSnapshot(raw []byte, existed bool) error {
-	path := s.statePath()
+func (s *Store) captureSnapshot(roundIDs ...string) (*snapshot, error) {
+	snap := &snapshot{statePath: s.statePath(), journals: map[string][]byte{}, journalExists: map[string]bool{}}
+	raw, err := os.ReadFile(snap.statePath)
+	if err == nil {
+		snap.stateRaw, snap.exists = raw, true
+	} else if !os.IsNotExist(err) {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	for _, id := range roundIDs {
+		if strings.TrimSpace(id) == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		raw, err := os.ReadFile(s.journalPath(id))
+		if err == nil {
+			snap.journals[id], snap.journalExists[id] = raw, true
+		} else if os.IsNotExist(err) {
+			snap.journalExists[id] = false
+		} else {
+			return nil, err
+		}
+	}
+	return snap, nil
+}
+
+func restoreSnapshotFile(path string, raw []byte, existed bool) error {
 	if !existed {
 		err := os.Remove(path)
 		if os.IsNotExist(err) {
@@ -39,7 +63,7 @@ func (s *Store) restoreStateSnapshot(raw []byte, existed bool) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, "rounds-*.tmp")
+	tmp, err := os.CreateTemp(dir, "rollback-*.tmp")
 	if err != nil {
 		return err
 	}
@@ -49,23 +73,32 @@ func (s *Store) restoreStateSnapshot(raw []byte, existed bool) error {
 		_ = tmp.Close()
 		return err
 	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
 	if err := tmp.Close(); err != nil {
 		return err
 	}
 	return os.Rename(name, path)
 }
 
-// saveRoundStateAndJournal writes state, then the validated journal; if the
-// journal write fails the previous state snapshot is restored.
-func (s *Store) saveStateAndJournal(st State, j Journal, oldRaw []byte, existed bool) error {
-	if err := s.saveState(st); err != nil {
-		return err
+func (snap *snapshot) restore(s *Store) error {
+	var first error
+	if err := restoreSnapshotFile(snap.statePath, snap.stateRaw, snap.exists); err != nil {
+		first = err
 	}
-	if err := writeJournalForState(s, j); err != nil {
-		if rbErr := s.restoreStateSnapshot(oldRaw, existed); rbErr != nil {
-			return fmt.Errorf("写 journal 失败: %w；回滚 round state 失败: %v", err, rbErr)
+	for id, raw := range snap.journals {
+		if err := restoreSnapshotFile(s.journalPath(id), raw, snap.journalExists[id]); err != nil && first == nil {
+			first = err
 		}
-		return fmt.Errorf("写 journal 失败: %w", err)
 	}
-	return nil
+	return first
+}
+
+func (snap *snapshot) rollback(s *Store, cause error) error {
+	if rbErr := snap.restore(s); rbErr != nil {
+		return fmt.Errorf("%w；回滚 state/journal 失败: %v", cause, rbErr)
+	}
+	return cause
 }

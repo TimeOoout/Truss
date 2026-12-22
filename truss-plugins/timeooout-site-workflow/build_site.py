@@ -954,6 +954,7 @@ def build_site_source(out: Path, revision: str | None = None) -> dict:
             source[len(f".codereview/{item['ref']}/") :]
             for source in sources
             if source.startswith(f".codereview/{item['ref']}/")
+            and source.endswith(".md")
         )
         others = sorted(
             [name for name in files if name != "README.md"], key=natural_key

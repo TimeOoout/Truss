@@ -175,6 +175,7 @@ internal/toolchain/    Go / Python 工具链下载与解压
 internal/pluginconfig/ 插件有效配置合并（默认 < 工作区 < 项目）
 internal/records/      标准记录契约与内嵌模板（ROADMAP / devnote / CR round）
 internal/recordsbuiltins/ 标准记录 builtin（records-validate / index-build / CR record）
+internal/runhost/      workflow 单次 run 执行、异步入口、decision 等待与 journal 采集
 internal/runstore/      workflow run.json 持久化、列表/查找、缓存淘汰与启动恢复
 internal/pythonenv/     Python 解释器解析、版本约束、每插件 venv/pip/uv 与懒启动 runtime
 internal/goalservice/   Goal 状态机：预算/重试/验收、goal 持久化与阶段推进服务

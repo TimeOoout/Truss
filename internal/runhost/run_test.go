@@ -1,0 +1,103 @@
+// 本文件（run_test.go）：runhost Service.Run 的独立测试（假 builtin/端口 + 真 runstore）。
+//
+// truss: v2.5.8-alpha
+
+package runhost
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/TimeOoout/truss/internal/runstore"
+	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/workflow"
+)
+
+func testRunDAG(t *testing.T) *project.WorkflowDAG {
+	t.Helper()
+	dag, vs := project.ParseWorkflowDAG([]byte(`{"schemaVersion":"twc/v1","nodes":[{"id":"echo","builtin":"echo"}]}`))
+	if dag == nil || len(vs) > 0 {
+		t.Fatalf("bad test dag: %v", vs)
+	}
+	return dag
+}
+
+func TestServiceRunWritesRecordAndUsesPorts(t *testing.T) {
+	root := t.TempDir()
+	pjDir := filepath.Join(root, "truss.project")
+	if err := os.MkdirAll(pjDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	data := filepath.Join(root, "data")
+	store := runstore.Store{DataDir: data, RunsDir: filepath.Join(data, "runs", "workflows")}
+	registered, unregistered, cached := 0, 0, 0
+	var gotRunID, gotProject string
+	svc := &Service{
+		DataDir: data,
+		Store:   store,
+		Builtins: func() map[string]workflow.Builtin {
+			return map[string]workflow.Builtin{"echo": func(context.Context, workflow.Env) (json.RawMessage, error) {
+				return json.RawMessage(`{"ok":true}`), nil
+			}}
+		},
+		NewRunID: func() string { return "run-unit" },
+		Now:      func() time.Time { return time.Unix(1, 0).UTC() },
+		RegisterRun: func(runID, projectRoot, runDir string) error {
+			registered++
+			gotRunID, gotProject = runID, projectRoot
+			return nil
+		},
+		UnregisterRun: func(string) { unregistered++ },
+		MaintainCache: func(*project.ProjectSpec, string) { cached++ },
+	}
+	res, err := svc.Run(context.Background(), pjDir, nil, testRunDAG(t), map[string]string{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Steps) != 1 || res.Steps[0].Status != "ok" {
+		t.Fatalf("unexpected result: %+v", res)
+	}
+	if registered != 1 || unregistered != 1 || cached != 1 || gotRunID != "run-unit" || gotProject != root {
+		t.Fatalf("ports wrong: reg=%d unreg=%d cache=%d id=%q project=%q", registered, unregistered, cached, gotRunID, gotProject)
+	}
+	rec, err := store.Get("run-unit")
+	if err != nil || rec.Status != "succeeded" || rec.Result == nil {
+		t.Fatalf("run record wrong: %+v err=%v", rec, err)
+	}
+}
+
+func TestServiceRunRecordsBuiltinFailure(t *testing.T) {
+	root := t.TempDir()
+	pjDir := filepath.Join(root, "truss.project")
+	if err := os.MkdirAll(pjDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	data := filepath.Join(root, "data")
+	store := runstore.Store{DataDir: data, RunsDir: filepath.Join(data, "runs", "workflows")}
+	svc := &Service{
+		DataDir: data,
+		Store:   store,
+		Builtins: func() map[string]workflow.Builtin {
+			return map[string]workflow.Builtin{"echo": func(context.Context, workflow.Env) (json.RawMessage, error) {
+				return nil, errors.New("boom")
+			}}
+		},
+		NewRunID:      func() string { return "run-fail" },
+		RegisterRun:   func(string, string, string) error { return nil },
+		UnregisterRun: func(string) {},
+	}
+	res, err := svc.Run(context.Background(), pjDir, nil, testRunDAG(t), map[string]string{})
+	if err == nil || !strings.Contains(err.Error(), "boom") || len(res.Steps) != 1 || res.Steps[0].Status != "failed" {
+		t.Fatalf("failure not propagated: res=%+v err=%v", res, err)
+	}
+	rec, gerr := store.Get("run-fail")
+	if gerr != nil || rec.Status != "failed" || !strings.Contains(rec.Error, "boom") {
+		t.Fatalf("failed run record wrong: %+v err=%v", rec, gerr)
+	}
+}

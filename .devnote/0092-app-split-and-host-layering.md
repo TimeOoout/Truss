@@ -211,3 +211,12 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - `internal/app/twc_plan.go` 收缩为 HTTP/provider 适配：默认 workflow 选择、`httpapi.ErrProviderRequired` 映射、把 scheduler.CallByName 与 registry 清单注入 `twcplan.Service`；`applyTWCCandidate` 只补默认项目根后委托，`internal/app/twc_apply.go` 删除。
 - 测试迁移：`twc_plan_test.go` 用 fake planner `Call` 端口重试/反馈/耗尽/缺插件，新增 scheduler 未就绪及 provider 纯函数测试；`twc_apply_test.go` 改为 `Service.Apply` 独立测试备份写回/非法候选拒绝/唯一非 default workflow。
 - `README`、`docs/architecture.md` 包表/依赖表更新（twcplan 直接依赖 `capability`、`manifest`、`twc/planner`、`twc/project`；app 增加 `twcplan`）。
+
+### 切片 6：`internal/runhost`
+
+- 新建 `internal/runhost`：`run.go` 承载单次 workflow 执行管线（run record 初始/终态落盘、builtin/插件调用、scheduler open、open error 记录、check 采集失败重写）；`async.go` 迁移 forced run id 与非阻塞入口；`decision.go` 迁移 `Interactor` 等待/回答与 `AnswerRun`；`journal.go` 迁移 `ActiveRoundID` / `RecordWorkflowChecks` / `RecordRunEvent`。
+- `Service` 显式端口：`Store`(runstore)、`Builtins`、`Inputs`、`NewRunID`、`Now`、`RegisterRun`/`UnregisterRun`、`OpenPlugin`/`CallPlugin`、`MaintainCache`、`RunWorkflow`；不持有 app stack/projectContext，不 import app/httpapi。`app` 的 `runHost(strictFinalSave)` 把 scheduler、活动 run 注册、审批撤销、journal/builtin 回调装配进去。
+- `workflow.go` 仅保留项目解析/admission/project runtime 分发与 builtin 定义；主路径和 builtin-only fork 的 run 执行共用 `runhost.Service.Run`。`workflow_async.go`、`workflow_decisions.go` 收缩为 app 薄入口；`workflow_concurrent.go` 只留 fork stack 字段装配；`workflow_journal.go` 为 runhost 兼容包装，round finish reconcile 仍留 app（属 round 生命周期）。
+- 测试：`decision_test.go` 用真实 runstore 测 decision pause/answer/错误节点；新增 `run_test.go`（fake builtin + 真 runstore：run 记录/端口调用/失败记录）与 `async_test.go`（forced run id + 异步首份 run.json）；原 app workflow/goal/concurrency 集成测试继续覆盖接线与既有行为。
+- 顺带修复 Windows 并发 reader 在 run.json 原子替换瞬间的 access denied：`runstore.readRecordAt` 对 permission 错误做 2s/5ms 重试（与既有 rename 重试对称），`TestCR321AsyncFastWorkflowReturnsRunID` 压力通过。
+- `README`、`docs/architecture.md` 包表/依赖表更新（runhost 直接依赖 `runstore`、`twc/project`、`twc/round`、`twc/workflow`、`twc/workspace`；app 增加 `runhost`）。

@@ -153,7 +153,7 @@ func renameRunRecord(oldName, newName string) error {
 
 func readRecordAt(root, id string) (Record, error) {
 	var rec Record
-	raw, err := os.ReadFile(filepath.Join(root, id, "run.json"))
+	raw, err := readRecordFile(filepath.Join(root, id, "run.json"))
 	if err != nil {
 		return rec, err
 	}
@@ -161,6 +161,19 @@ func readRecordAt(root, id string) (Record, error) {
 		return rec, fmt.Errorf("运行记录损坏: %w", err)
 	}
 	return rec, nil
+}
+
+// Windows 上 writer 正在原子替换 run.json 时，reader 可能短暂拿到 access denied；
+// 对 permission 错误稍后重试同一读取，避免状态查询因替换瞬间失败。
+func readRecordFile(path string) ([]byte, error) {
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		raw, err := os.ReadFile(path)
+		if err == nil || runtime.GOOS != "windows" || !os.IsPermission(err) || time.Now().After(deadline) {
+			return raw, err
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 // ReadAt 读取指定 runs 目录下 run id 的记录；调用方给出安全的 run id。

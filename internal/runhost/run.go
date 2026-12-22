@@ -1,0 +1,183 @@
+// 本文件（run.go）：单次 workflow 执行管线（run 记录、插件调用、builtin、decision、journal 采集）。
+//
+// runhost.Service 的依赖全部显式注入：runstore、scheduler/插件调用、活动 run 注册/注销、
+// round journal 采集（经 dataDir）、builtin 任务表、clock/ID 与输入提取；不持有 app stack。
+//
+// truss: v2.5.8-alpha
+package runhost
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"time"
+
+	"github.com/TimeOoout/truss/internal/runstore"
+	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/workflow"
+	"github.com/TimeOoout/truss/twc/workspace"
+)
+
+// Service 是一次 run 执行所需的显式依赖集合。
+type Service struct {
+	DataDir       string
+	Store         runstore.Store
+	WorkspaceRoot string
+	Builtins      func() map[string]workflow.Builtin
+	Inputs        func(context.Context) map[string]json.RawMessage
+	NewRunID      func() string
+	Now           func() time.Time
+
+	RegisterRun     func(runID, projectRoot, runDir string) error
+	UnregisterRun   func(runID string)
+	OpenPlugin      func(ctx context.Context, instanceID string) error
+	CallPlugin      func(ctx context.Context, instanceID, tool string, input json.RawMessage) (json.RawMessage, error)
+	MaintainCache   func(spec *project.ProjectSpec, projectRoot string)
+	RunWorkflow     func(ctx context.Context, dir, workflowID string) (any, error)
+	StrictFinalSave bool
+}
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
+}
+
+func (s *Service) newRunID() string {
+	if s.NewRunID != nil {
+		return s.NewRunID()
+	}
+	return workspace.NewRunID()
+}
+
+func (s *Service) inputs(ctx context.Context) map[string]json.RawMessage {
+	if s.Inputs == nil {
+		return nil
+	}
+	return s.Inputs(ctx)
+}
+
+type pluginCaller struct {
+	ids  map[string]string
+	call func(ctx context.Context, instanceID, tool string, input json.RawMessage) (json.RawMessage, error)
+}
+
+func (c *pluginCaller) Call(ctx context.Context, plugin, tool string, input json.RawMessage) (json.RawMessage, error) {
+	id, ok := c.ids[plugin]
+	if !ok {
+		return nil, fmt.Errorf("项目引用的插件 %q 未安装或版本不匹配", plugin)
+	}
+	if c.call == nil {
+		return nil, fmt.Errorf("调度器未就绪")
+	}
+	return c.call(ctx, id, tool, input)
+}
+
+// WorkflowUsesPlugins reports whether a workflow needs the project plugin runtime.
+func WorkflowUsesPlugins(spec *project.ProjectSpec, dag *project.WorkflowDAG) bool {
+	if spec != nil && len(spec.Plugins) > 0 {
+		return true
+	}
+	if dag != nil {
+		for _, n := range dag.Nodes {
+			if n.Plugin != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Run executes one already-admitted workflow on the runtime stack represented by Service.
+func (s *Service) Run(ctx context.Context, pjDir string, spec *project.ProjectSpec, dag *project.WorkflowDAG, ids map[string]string) (workflow.Result, error) {
+	root := filepath.Dir(pjDir)
+	runID := ForcedRunIDFromContext(ctx)
+	if runID == "" {
+		runID = s.newRunID()
+	}
+	runDir := ""
+	var err error
+	if s.Store.RunsDir != "" {
+		runDir, err = runstore.EnsureRunDir(s.Store.RunsDir, runID)
+		if err != nil {
+			return workflow.Result{}, err
+		}
+	} else if s.WorkspaceRoot != "" {
+		runDir, err = workspace.NewRunDir(s.WorkspaceRoot, runID)
+		if err != nil {
+			return workflow.Result{}, err
+		}
+	}
+	regErr := error(nil)
+	if s.RegisterRun != nil {
+		regErr = s.RegisterRun(runID, root, runDir)
+	}
+	defer func() {
+		if s.UnregisterRun != nil {
+			s.UnregisterRun(runID)
+		}
+	}()
+	rec := runstore.Record{RunID: runID, RoundID: ActiveRoundID(s.DataDir, root), ProjectRoot: root, Status: "running", StartedAt: s.now().UTC(), Inputs: s.inputs(ctx)}
+	if regErr != nil {
+		rec.Error = fmt.Sprintf("RoundJournal 登记 run 失败: %v", regErr)
+	}
+	interactor := &Interactor{DataDir: s.DataDir, Store: s.Store, Record: &rec, RunDir: runDir}
+	_ = s.Store.Save(rec)
+	if s.MaintainCache != nil {
+		s.MaintainCache(spec, root)
+	}
+	if s.OpenPlugin != nil {
+		for id, instID := range ids {
+			if instID == "" {
+				continue
+			}
+			if err := s.OpenPlugin(ctx, instID); err != nil {
+				fin := s.now().UTC()
+				rec.FinishedAt = &fin
+				rec.Status = "failed"
+				rec.Error = fmt.Sprintf("打开项目插件 %s 失败: %v", id, err)
+				_ = s.Store.Save(rec)
+				return workflow.Result{}, fmt.Errorf("打开项目插件 %s 失败: %w", id, err)
+			}
+		}
+	}
+	var builtins map[string]workflow.Builtin
+	if s.Builtins != nil {
+		builtins = s.Builtins()
+	}
+	res, err := workflow.Run(ctx, dag, workflow.Options{
+		ProjectRoot:   root,
+		WorkspaceRoot: s.WorkspaceRoot,
+		DataDir:       s.DataDir,
+		RunID:         runID,
+		Caller:        &pluginCaller{ids: ids, call: s.CallPlugin},
+		Interactor:    interactor,
+		Builtins:      builtins,
+		Inputs:        s.inputs(ctx),
+	})
+	fin := s.now().UTC()
+	rec.FinishedAt = &fin
+	if err != nil {
+		rec.Status = "failed"
+		rec.Error = err.Error()
+	} else {
+		rec.Status = "succeeded"
+	}
+	rr := res
+	rec.Result = &rr
+	if serr := s.Store.Save(rec); serr != nil && err == nil && s.StrictFinalSave {
+		return res, fmt.Errorf("保存运行记录失败: %w", serr)
+	}
+	if jerr := RecordWorkflowChecks(s.DataDir, root, runID, dag, res); jerr != nil && err == nil {
+		err = fmt.Errorf("记录 journal checks 失败: %w", jerr)
+		rec.Status = "failed"
+		rec.Error = err.Error()
+		_ = s.Store.Save(rec)
+	}
+	if err != nil {
+		return res, err
+	}
+	return res, nil
+}

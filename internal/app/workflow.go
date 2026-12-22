@@ -1,9 +1,9 @@
-// 本文件（workflow.go）：项目工作流运行入口（M21 宿主接入）。
+// 本文件（workflow.go）：项目工作流入口的宿主适配：项目解析/admission/runtime 分发与 builtin 注册。
 //
 // 职责：加载项目规格与 workflow，校验项目、按项目插件引用找到已安装实例，接到 scheduler.Call，
-// 并把开发流程用的 builtin 任务（project-check / go-test / go-vet / cross-build / fix / doc-sync）注册给 workflow 引擎。
+// 单次 run 执行（run 记录、插件调用、decision、journal 采集）委托 internal/runhost。
 //
-// truss: v2.2.0-alpha
+// truss: v2.5.8-alpha
 
 package app
 
@@ -24,30 +24,12 @@ import (
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/pluginconfig"
 	"github.com/TimeOoout/truss/internal/recordsbuiltins"
+	"github.com/TimeOoout/truss/internal/runhost"
 	"github.com/TimeOoout/truss/internal/runstore"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/round"
 	"github.com/TimeOoout/truss/twc/workflow"
-	"github.com/TimeOoout/truss/twc/workspace"
 )
-
-// stackCaller 把 workflow 的插件调用映射到已安装的调度器实例。
-type stackCaller struct {
-	st  *stack
-	ids map[string]string
-}
-
-func (c *stackCaller) Call(ctx context.Context, plugin, tool string, input json.RawMessage) (json.RawMessage, error) {
-	id, ok := c.ids[plugin]
-	if !ok {
-		return nil, fmt.Errorf("项目引用的插件 %q 未安装或版本不匹配", plugin)
-	}
-	sched := c.st.schedNow()
-	if sched == nil {
-		return nil, fmt.Errorf("调度器未就绪")
-	}
-	return sched.Call(ctx, id, tool, input)
-}
 
 // runProject 执行默认 workflow（兼容旧调用方）。
 func (s *stack) runProject(ctx context.Context, dir string) (any, error) {
@@ -120,7 +102,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 		defer projectCtx.RunMu.Unlock()
 		s.refreshProjectSpecIfChanged(projectCtx, spec)
 		// 无插件依赖的 workflow 用 fork runtime 并发。
-		if !workflowUsesPlugins(spec, dag) {
+		if !runhost.WorkflowUsesPlugins(spec, dag) {
 			return s.runBuiltinOnlyWorkflow(ctx, pjDir, spec, dag, projectCtx)
 		}
 		// 有插件依赖：进入项目级 runtime（每个项目一个 scheduler/host/tokens/runMu），跨项目可并发。
@@ -158,81 +140,8 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	}
 	if h := s.hostNow(); h != nil {
 		h.ResetUsage("")
-	} // 每次 run 新配额窗口（CR-199）
-	wsRoot := ""
-	runID := forcedRunIDFromContext(ctx)
-	if runID == "" {
-		runID = workspace.NewRunID()
 	}
-	runDir := ""
-	if s.runsDir != "" {
-		runDir, err = runstore.EnsureRunDir(s.runsDir, runID)
-		if err != nil {
-			return nil, err
-		}
-	} else if wsRoot != "" {
-		runDir, err = workspace.NewRunDir(wsRoot, runID)
-		if err != nil {
-			return nil, err
-		}
-	}
-	regErr := s.registerRun(runID, filepath.Dir(pjDir), runDir)
-	defer func() {
-		s.unregisterRun(runID)
-		if mgr := s.approvalManager(); mgr != nil {
-			mgr.RevokeRun(runID)
-		}
-	}()
-	rec := RunRecord{RunID: runID, RoundID: s.activeRoundID(filepath.Dir(pjDir)), ProjectRoot: filepath.Dir(pjDir), Status: "running", StartedAt: time.Now().UTC(), Inputs: httpapi.RunInputsFromContext(ctx)}
-	if regErr != nil {
-		rec.Error = fmt.Sprintf("RoundJournal 登记 run 失败: %v", regErr)
-	}
-	interactor := &hostInteractor{st: s, rec: &rec, runDir: runDir}
-	_ = s.saveRun(rec)
-	s.maintainRunsCache(spec, filepath.Dir(pjDir))
-	// CR-241：先 registerRun（设置 Host runId），再 Open 插件；Startup hook 的审批申请才能绑定本次 run。
-	if sched := s.schedNow(); sched != nil {
-		for id, instID := range ids {
-			if instID == "" {
-				continue
-			}
-			if err := sched.Open(ctx, instID); err != nil {
-				fin := time.Now().UTC()
-				rec.FinishedAt = &fin
-				rec.Status = "failed"
-				rec.Error = fmt.Sprintf("打开项目插件 %s 失败: %v", id, err)
-				_ = s.saveRun(rec)
-				return nil, fmt.Errorf("打开项目插件 %s 失败: %w", id, err)
-			}
-		}
-	}
-	res, err := workflow.Run(ctx, dag, workflow.Options{
-		ProjectRoot:   filepath.Dir(pjDir),
-		WorkspaceRoot: wsRoot,
-		DataDir:       s.dataDir,
-		RunID:         runID,
-		Caller:        &stackCaller{st: s, ids: ids},
-		Interactor:    interactor,
-		Builtins:      builtinTasks(),
-		Inputs:        httpapi.RunInputsFromContext(ctx),
-	})
-	fin := time.Now().UTC()
-	rec.FinishedAt = &fin
-	if err != nil {
-		rec.Status = "failed"
-		rec.Error = err.Error()
-	} else {
-		rec.Status = "succeeded"
-	}
-	rr := res
-	rec.Result = &rr
-	_ = s.saveRun(rec)
-	if jerr := s.recordWorkflowChecks(filepath.Dir(pjDir), runID, dag, res); jerr != nil && err == nil {
-		err = fmt.Errorf("记录 journal checks 失败: %w", jerr)
-		rec.Status = "failed"
-		rec.Error = err.Error()
-		_ = s.saveRun(rec)
-	}
+	res, err := s.runHost(false).Run(ctx, pjDir, spec, dag, ids)
 	if err != nil {
 		return res, err
 	}

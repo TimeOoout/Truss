@@ -14,6 +14,7 @@ import (
 
 	"github.com/TimeOoout/truss/internal/goalservice"
 	"github.com/TimeOoout/truss/internal/httpapi"
+	"github.com/TimeOoout/truss/internal/runhost"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/round"
 	"github.com/TimeOoout/truss/twc/workspace"
@@ -48,7 +49,7 @@ func (s *stack) goalService(pc *projectContext) *goalservice.Service {
 		},
 		RunStage: func(ctx context.Context, req goalservice.RunStageRequest) goalservice.StageRunResult {
 			runID := workspace.NewRunID()
-			rctx := withForcedRunID(ctx, runID)
+			rctx := runhost.WithForcedRunID(ctx, runID)
 			rctx = httpapi.WithRoundCredentials(rctx, httpapi.RoundCredentials{RoundID: req.RoundID, Fencing: req.Fencing})
 			_, runErr := s.runProjectWorkflow(rctx, pc.Root, req.WorkflowID)
 			rec, recErr := s.getRun(runID)

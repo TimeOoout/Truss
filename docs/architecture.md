@@ -72,6 +72,7 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 | `internal/pluginconfig` | 合并插件有效配置：插件默认 < 工作区 pluginDefaults < 项目 `plugins.<id>.config` | manifest, twc/project, twc/workspace |
 | `internal/records` | Truss 标准记录契约：ROADMAP/devnote/CR round 解析、枚举与外键类型、内嵌标准模板 | 标准库 |
 | `internal/recordsbuiltins` | 标准记录 builtin：ROADMAP/CR 解析、records-validate、index-build、cr-result、CR record 门禁 | records, runstore, twc/round, twc/workflow |
+| `internal/runhost` | workflow 单次 run 执行管线：run 记录落盘、插件调用/builtin 执行、异步入口、decision 等待/回答、run action/check 的 round journal 采集；依赖经 Service 端口注入 | runstore, twc/project, twc/round, twc/workflow, twc/workspace |
 | `internal/runstore` | run 记录存储：run.json 原子读写、run 目录、列表/查找、缓存淘汰与启动中断恢复；不持有 stack/Host | capability, twc/workflow |
 | `internal/pythonenv` | Python 解释器解析（TRUSS_PYTHON/托管工具链/PATH/自动下载）、版本约束、每插件 venv/pip/uv 准备与懒启动 runtime | manifest, runtime, toolchain |
 | `internal/goalservice` | Goal 状态机与持久化：GoalState/类型、模板展开、项目 digest、workflow 快照、验收判定、预算/重试与阶段推进；通过函数端口调用 round/run | runstore, twc/project |
@@ -81,7 +82,7 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 | `twc/round` | M30 检查点协议：项目级 stateVersion + round start/finish + lease/fencing/context/handoff；`round.Store` 固定 canonical 项目根与显式 dataDir，管理 rounds.json 生命周期索引与 rounds/<roundId>.json RoundJournal（原子写/文件锁/事务回滚/冲突拒绝） | twc/project, records |
 | `internal/mcp` | MCP 治理面（stdio JSON-RPC 2.0）：只读治理工具 + round 检查点 + 可选 -allow-write 具名写工具（workflow/run/planner/plugin lifecycle）+ resources | contractdocs, gate, manifest, registry, repair, twc/project, twc/round |
 | `internal/contractdocs` | 内嵌 docs 专题与规则查询（truss docs / explain、MCP resources） | 标准库 |
-| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、工作区、插件配置、项目工作流入口、TWC planner 适配、事件总线 | bus, capability, goalservice, httpapi, logging, manifest, pluginconfig, pythonenv, recordsbuiltins, registry, runstore, runtime, scheduler, twcplan, twc/planner, twc/project, twc/round, twc/workflow, twc/workspace |
+| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、工作区、插件配置、项目工作流入口、TWC planner 适配、事件总线 | bus, capability, goalservice, httpapi, logging, manifest, pluginconfig, pythonenv, recordsbuiltins, registry, runhost, runstore, runtime, scheduler, twcplan, twc/planner, twc/project, twc/round, twc/workflow, twc/workspace |
 | `sdk`（公开） | 插件作者 API：`Plugin` / `Tool` / `ReadFile` / `WriteFile` / `Call` / `Config` / `Startup` | 标准库 |
 
 **三条硬纪律**（违反即驳回，见 `CONVENTIONS.md`）：

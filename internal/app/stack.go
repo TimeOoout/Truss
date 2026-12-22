@@ -120,14 +120,7 @@ type runScope struct {
 
 // effectiveAllowlist：项目 permissions 优先，否则工作区 permissions；都为空则无白名单限制。
 func effectiveAllowlist(ws *workspace.Workspace, proj *project.ProjectSpec) []string {
-	// 用 nil vs 非 nil 空切片区分“未写 permissions”与“显式写 [] = 全拒绝”。
-	if proj != nil && proj.Permissions != nil {
-		return proj.Permissions
-	}
-	if ws != nil && ws.Permissions != nil {
-		return ws.Permissions
-	}
-	return nil
+	return host.EffectiveAllowlist(ws, proj)
 }
 
 func newStack(reg *registry.Registry, hostAddr string,

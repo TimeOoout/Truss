@@ -242,3 +242,10 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - `internal/app` 删除 `listen.go` 与 alive 文件，`app.go` 删除 token/loadInstalled/withLogging 实现并改调 host；`stack.go`/`projects.go` 使用 `host.NewToken`/`host.LoadInstalled`；`host_adapter.go` 保留 `lockDataDir`/`listenWithFallback`/`loadInstalled` 测试兼容薄包装。
 - 行为保持：单实例锁 stale 处理、端口最多顺延 2 个、已安装产物哈希校验、panic 500+crash 现场、日志形状不变；既有 app 测试通过同实现 wrapper 继续覆盖。
 - **仍留在 app**：`stack.go` 的 scheduler/host/capability 重建与插件运行生命周期、`projects.go` 的 map/token 锁与 ensure/authorize 流程、`project_runtime.go` 的 runtime 生成/失效、`app.go` 的 `loggedStore` 与 `Run` 编排/HTTP 组装。
+
+### 切片 7b（第三批）：审批 manager 与权限白名单
+
+- `internal/host/approval.go` 迁出 `NewProjectApprovalManager`（含项目审计字段）与 `EffectiveAllowlist`（project permissions > workspace permissions > nil 的 nil/non-nil 语义）。
+- app `newProjectApprovalManager` / `effectiveAllowlist` 收缩为薄调用；原有测试继续覆盖。
+- 新增 `internal/host/approval_test.go` 覆盖白名单优先级与审批 manager 配置/审计。
+- **仍留在 app**：`stack.go` 生命周期、`projects.go` 的上下文 map/token 锁与 ensure/authorize、`project_runtime.go` runtime 管理、`app.go` 的 `loggedStore`/`Run`/HTTP 组装。

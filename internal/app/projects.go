@@ -88,19 +88,7 @@ func specApprovalConfig(spec *project.ProjectSpec) (bool, string) {
 }
 
 func (s *stack) newProjectApprovalManager(pc *projectContext, spec *project.ProjectSpec) *capability.ApprovalManager {
-	enabled, approver := specApprovalConfig(spec)
-	audit := func(event string, fields map[string]any) {
-		if s.logf == nil {
-			return
-		}
-		if fields == nil {
-			fields = map[string]any{}
-		}
-		fields["projectId"] = pc.ID
-		fields["projectRoot"] = pc.Root
-		s.logf(event, fields)
-	}
-	return capability.NewApprovalManager(enabled, approver, 10*time.Minute, capability.WithApprovalAudit(audit))
+	return host.NewProjectApprovalManager(pc.Root, pc.ID, spec, s.logf)
 }
 
 func approvalManagerMatches(spec *project.ProjectSpec, m *capability.ApprovalManager) bool {

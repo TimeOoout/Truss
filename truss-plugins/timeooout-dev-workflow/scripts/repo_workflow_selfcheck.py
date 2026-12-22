@@ -123,18 +123,9 @@ def main():
             if r.stdout.count('"status": "ok"') < 5:
                 raise SystemExit("not all 5 workflow nodes reported ok")
             print("PYTHON WORKFLOW SELF-CHECK OK")
-            # 5. the dedicated CR flow uses the same isolated host and the new cr-ledger plugin
-            cr = subprocess.run([str(exe), "run", "-addr", f"127.0.0.1:{port}", "-data", str(data), "-workflow", "cr", "."],
-                                cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
-            print(cr.stdout[-8000:]); print(cr.stderr[-2000:], file=sys.stderr)
-            if cr.returncode != 0:
-                raise SystemExit("truss run -workflow cr . failed")
-            for node in ["project-check", "cr-render", "cr-check", "doc-sync"]:
-                if ('"id": "%s"' % node) not in cr.stdout:
-                    raise SystemExit("cr workflow output missing node " + node)
-            if cr.stdout.count('"status": "ok"') < 4:
-                raise SystemExit("not all 4 CR workflow nodes reported ok")
-            print("CR WORKFLOW SELF-CHECK OK")
+            # 5. The standard `cr` workflow now starts with an agent/human decision and is
+            # exercised by Go integration tests + cr_ledger.py check; it cannot run unattended here.
+            print("CR WORKFLOW INTERACTIVE (covered by Go tests + CR ledger check)")
         finally:
             if host.poll() is None:
                 host.terminate()

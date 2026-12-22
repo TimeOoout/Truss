@@ -53,6 +53,7 @@ type Env struct {
 	WorkspaceRoot string
 	RunDir        string
 	RunID         string
+	Inputs        map[string]json.RawMessage
 	Steps         []StepResult // 已完成节点结果（供 consolidate 等汇总型 builtin）
 }
 
@@ -64,6 +65,7 @@ type Options struct {
 	Caller        Caller
 	Interactor    Interactor // decision 节点用；nil 时遇到 decision 节点会失败
 	Builtins      map[string]Builtin
+	Inputs        map[string]json.RawMessage
 }
 
 // StepResult 是单个节点的执行结果。
@@ -107,7 +109,11 @@ func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, e
 
 	status := map[string]string{}
 	outputs := map[string]json.RawMessage{}
-	env := Env{ProjectRoot: opts.ProjectRoot, WorkspaceRoot: opts.WorkspaceRoot, RunDir: res.RunDir, RunID: res.RunID}
+	inputs, err := PrepareInputs(dag, opts.Inputs)
+	if err != nil {
+		return res, err
+	}
+	env := Env{ProjectRoot: opts.ProjectRoot, WorkspaceRoot: opts.WorkspaceRoot, RunDir: res.RunDir, RunID: res.RunID, Inputs: inputs}
 
 	for _, n := range order {
 		// 依赖被跳过 → 本节点也跳过（避免用缺失的输出调用下游）。
@@ -137,7 +143,7 @@ func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, e
 		var out json.RawMessage
 		var stepErr error
 		env.Steps = res.Steps
-		in, inputErr := buildInput(n, outputs, env.ProjectRoot)
+		in, inputErr := buildInput(n, outputs, env.ProjectRoot, inputs)
 		if inputErr != nil {
 			stepErr = inputErr
 		} else if res.RunDir != "" {
@@ -205,12 +211,17 @@ func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, e
 
 // buildInput 把节点的 inputs 映射组装成 JSON 对象；值形如 ${id.output} 的整段替换为上游输出，
 // ${project.root} 替换为本次 run 的项目根（宿主路径，供页面等工具按项目定位）。
-func buildInput(n project.WorkflowNode, outputs map[string]json.RawMessage, projectRoot string) (json.RawMessage, error) {
+func buildInput(n project.WorkflowNode, outputs map[string]json.RawMessage, projectRoot string, inputs map[string]json.RawMessage) (json.RawMessage, error) {
 	if len(n.Inputs) == 0 {
 		return json.RawMessage("{}"), nil
 	}
 	m := make(map[string]json.RawMessage, len(n.Inputs))
-	for k, v := range n.Inputs {
+	for k, raw := range n.Inputs {
+		var v string
+		if json.Unmarshal(raw, &v) != nil || !strings.HasPrefix(v, "${") || !strings.HasSuffix(v, "}") {
+			m[k] = raw
+			continue
+		}
 		if v == "${project.root}" {
 			b, err := json.Marshal(projectRoot)
 			if err != nil {
@@ -219,24 +230,25 @@ func buildInput(n project.WorkflowNode, outputs map[string]json.RawMessage, proj
 			m[k] = b
 			continue
 		}
-		if strings.HasPrefix(v, "${") && strings.HasSuffix(v, "}") {
-			inner := strings.TrimSuffix(strings.TrimPrefix(v, "${"), "}")
-			if !strings.HasSuffix(inner, ".output") {
-				return nil, fmt.Errorf("输入 %q 的绑定 %q 暂不支持（只支持 ${<node>.output}）", k, v)
-			}
-			id := strings.TrimSuffix(inner, ".output")
-			out, ok := outputs[id]
+		inner := strings.TrimSuffix(strings.TrimPrefix(v, "${"), "}")
+		if strings.HasPrefix(inner, "inputs.") {
+			name := strings.TrimPrefix(inner, "inputs.")
+			in, ok := inputs[name]
 			if !ok {
-				return nil, fmt.Errorf("输入 %q 引用了不存在的输出: %q", k, v)
+				return nil, fmt.Errorf("输入 %q 缺少 workflow input %q", k, name)
 			}
-			m[k] = out
+			m[k] = in
 			continue
 		}
-		b, err := json.Marshal(v)
-		if err != nil {
-			return nil, err
+		if !strings.HasSuffix(inner, ".output") {
+			return nil, fmt.Errorf("输入 %q 的绑定 %q 暂不支持（只支持 ${inputs.name}/${<node>.output}/${project.root}）", k, v)
 		}
-		m[k] = b
+		id := strings.TrimSuffix(inner, ".output")
+		out, ok := outputs[id]
+		if !ok {
+			return nil, fmt.Errorf("输入 %q 引用了不存在的输出: %q", k, v)
+		}
+		m[k] = out
 	}
 	return json.Marshal(m)
 }

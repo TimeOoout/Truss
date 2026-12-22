@@ -36,7 +36,7 @@ func TestRunOrderInputsAndRunDir(t *testing.T) {
 	dag := &project.WorkflowDAG{SchemaVersion: project.SchemaVersion, Nodes: []project.WorkflowNode{
 		{ID: "read", Plugin: "p/reader", Tool: "ReadNote"},
 		{ID: "write", Plugin: "p/writer", Tool: "Append", After: []string{"read"},
-			Inputs: map[string]string{"data": "${read.output}", "name": "literal"}},
+			Inputs: map[string]json.RawMessage{"data": json.RawMessage(`"${read.output}"`), "name": json.RawMessage(`"literal"`)}},
 		{ID: "check", Builtin: "noop", After: []string{"write"}},
 	}}
 	res, err := Run(context.Background(), dag, Options{
@@ -120,7 +120,7 @@ func TestRunErrors(t *testing.T) {
 
 	// 不存在的输出引用
 	if _, err := Run(context.Background(), &project.WorkflowDAG{SchemaVersion: project.SchemaVersion, Nodes: []project.WorkflowNode{
-		{ID: "x", Plugin: "p/x", Tool: "T", Inputs: map[string]string{"a": "${nope.output}"}},
+		{ID: "x", Plugin: "p/x", Tool: "T", Inputs: map[string]json.RawMessage{"a": json.RawMessage(`"${nope.output}"`)}},
 	}}, Options{Caller: &fakeCaller{inputs: map[string]json.RawMessage{}}}); err == nil {
 		t.Fatal("引用不存在的输出应报错")
 	}
@@ -148,7 +148,7 @@ func TestDecisionNodePausesAndFeedsOutput(t *testing.T) {
 	var gotInput string
 	dag := &project.WorkflowDAG{SchemaVersion: project.SchemaVersion, Nodes: []project.WorkflowNode{
 		{ID: "ask", Decision: &project.WorkflowDecision{Actor: "human", Prompt: "选一个", Options: []string{"A", "B"}}},
-		{ID: "after", Builtin: "capture", After: []string{"ask"}, Inputs: map[string]string{"value": "${ask.output}"}},
+		{ID: "after", Builtin: "capture", After: []string{"ask"}, Inputs: map[string]json.RawMessage{"value": json.RawMessage(`"${ask.output}"`)}},
 	}}
 	_, err := Run(context.Background(), dag, Options{
 		Interactor: interactor,

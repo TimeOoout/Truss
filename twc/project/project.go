@@ -99,18 +99,18 @@ type ApprovalConfig struct {
 
 // WorkflowNode 是 WorkflowDAG 的一个节点。
 type WorkflowNode struct {
-	ID             string            `json:"id"`
-	Plugin         string            `json:"plugin,omitempty"`
-	Tool           string            `json:"tool,omitempty"`
-	Builtin        string            `json:"builtin,omitempty"`  // 宿主内置任务名（dev-workflow）；与 plugin+tool 二选一
-	Decision       *WorkflowDecision `json:"decision,omitempty"` // agent/human 中途决策节点；与 builtin/plugin+tool 三选一
-	After          []string          `json:"after,omitempty"`
-	Inputs         map[string]string `json:"inputs,omitempty"`
-	Outputs        []string          `json:"outputs,omitempty"`
-	Slots          WorkspaceSlots    `json:"slots,omitempty"`
-	Capabilities   []string          `json:"capabilities,omitempty"`
-	TimeoutSeconds int               `json:"timeoutSeconds,omitempty"`
-	OnFailure      string            `json:"onFailure,omitempty"` // abort / skip
+	ID             string                     `json:"id"`
+	Plugin         string                     `json:"plugin,omitempty"`
+	Tool           string                     `json:"tool,omitempty"`
+	Builtin        string                     `json:"builtin,omitempty"`  // 宿主内置任务名（dev-workflow）；与 plugin+tool 二选一
+	Decision       *WorkflowDecision          `json:"decision,omitempty"` // agent/human 中途决策节点；与 builtin/plugin+tool 三选一
+	After          []string                   `json:"after,omitempty"`
+	Inputs         map[string]json.RawMessage `json:"inputs,omitempty"`
+	Outputs        []string                   `json:"outputs,omitempty"`
+	Slots          WorkspaceSlots             `json:"slots,omitempty"`
+	Capabilities   []string                   `json:"capabilities,omitempty"`
+	TimeoutSeconds int                        `json:"timeoutSeconds,omitempty"`
+	OnFailure      string                     `json:"onFailure,omitempty"` // abort / skip
 }
 
 // WorkflowDecision 是 workflow 的中途决策节点：run 暂停，等待 agent 或人回答后继续。
@@ -518,7 +518,11 @@ func validateWorkflowDAG(d *WorkflowDAG) []Violation {
 		vs = append(vs, errV("P-014", "workflow.json#nodes", "workflow 的 after 关系存在环"))
 	}
 	for i, n := range d.Nodes {
-		for key, v := range n.Inputs {
+		for key, raw := range n.Inputs {
+			var v string
+			if json.Unmarshal(raw, &v) != nil {
+				continue
+			}
 			if !strings.HasPrefix(v, "${") {
 				continue
 			}

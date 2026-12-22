@@ -38,7 +38,7 @@ func hostRoundCall(addr, dataDir, projectDir, action string, payload map[string]
 
 func runTWCRound(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "用法: truss twc round start -node <节点> [-workflow id] [-dir 项目目录]\n      truss twc round renew -round <id> -fencing <token> [-dir 项目目录]\n      truss twc round finish -round <id> [-outcome ok|failed] [-summary 文本] [-dir 项目目录]")
+		fmt.Fprintln(os.Stderr, "用法: truss twc round start -node <节点> [-workflow id] [-dir 项目目录]\n      truss twc round state [-dir 项目目录]\n      truss twc round journal [-round <id>] [-dir 项目目录]\n      truss twc round renew -round <id> -fencing <token> [-dir 项目目录]\n      truss twc round finish -round <id> [-outcome ok|failed] [-summary 文本] [-dir 项目目录]\n      truss twc context -node <节点> [-workflow id] [-dir 项目目录]")
 		return 2
 	}
 	dir := "."
@@ -54,6 +54,16 @@ func runTWCRound(args []string) int {
 			return 2
 		}
 		return hostRoundCall(*addr, *dataDir, dir, "journal", map[string]any{"dir": dir, "round": *id})
+	case "state":
+		fs := flag.NewFlagSet("truss twc round state", flag.ContinueOnError)
+		fs.SetOutput(os.Stderr)
+		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
+		addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+		dataDir := fs.String("data", defaultDataDir(), "数据目录")
+		if err := fs.Parse(args[1:]); err != nil {
+			return 2
+		}
+		return hostRoundCall(*addr, *dataDir, dir, "state", map[string]any{"dir": dir})
 	case "context":
 		fs := flag.NewFlagSet("truss twc context", flag.ContinueOnError)
 		fs.SetOutput(os.Stderr)

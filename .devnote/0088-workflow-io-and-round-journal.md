@@ -325,3 +325,7 @@ run 在进入终态（succeeded/failed）后追加一条 `run` action；decision
 ### CR-346～CR-347 残余修复记录
 
 start/finish 在 journal 写失败时按 rounds.json 原字节回滚 state（无 state 文件时删除），补失败注入测试；runs 缓存清理保留 active round RoundJournal 已登记的 run，并允许 active journal 在 run.json 已被淘汰时按终态 run action 降级校验；终态 run 必须有 run action（ok/failed round 强制、run.json 终态在 records-validate 强制）；手动 decision ID 随 finish 响应 `decisions` 返回；重建 ROADMAP 索引链接并实际 git rm 锁文件、修正 .gitignore；MCP/architecture/quickstart 与 schema/缓存注释对齐 dataDir RoundJournal。另归档 0090 自动上下文包（draft）、0091 架构维护与周期收口、0092 internal/app 拆分与宿主分层收口。
+
+### CR-348～CR-351 修复记录
+
+引入最小 `round.Store`：`OpenStore(projectRoot, dataDir)` 只接收已解析的 canonical 项目根，state/journal 路径、读写、append、事务全部收进 Store，移除 `round.SetDataDir`、包级 dataDirOverride 与本地 `.truss` fallback；app/workflow/records/roundselfcheck 均显式传 dataDir（records-validate 经 workflow.Env.DataDir 接收）。CLI/Host/MCP round 请求统一 canonical root，修子目录 journal/state 查错或 403；过期接管事务快照 state + 旧/新 journal，旧 journal、state、新 journal 任一步失败均按原字节恢复；RecordRun 幂等并 upsert run action，finish 前按 run.json 终态 reconcile 缺失 action，register/unregister journal 写失败记录到 run.Error 并返回错误。ROADMAP M30、round/round_admission 注释与 CLI usage 同步清理。B 方案（journalDir 切项目 `.truss`）与 app 拆分不在本切片。

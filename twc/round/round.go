@@ -1,7 +1,8 @@
 // Package round 实现 M30：项目级 stateVersion + round start/finish 检查点（lease/fencing/context/handoff）。
 //
-// Host 调用 SetDataDir 后状态文件在 <dataDir>/projects/<id>/rounds.json；默认兼容 <projectRoot>/.truss/rounds.json。
-// 原子写 + baseVersion 冲突检测。
+// Store 持有规范化项目根与宿主 dataDir 路径：生命周期索引在 projects/<id>/rounds.json，
+// RoundJournal 在 projects/<id>/rounds/<roundId>.json；不再有本地 .truss fallback。
+// 原子写 + baseVersion 冲突检测 + 多文件事务回滚。
 //
 // truss: v2.2.0-alpha
 package round

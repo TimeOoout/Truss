@@ -8,19 +8,28 @@ import (
 	"time"
 
 	"github.com/TimeOoout/truss/internal/httpapi"
+	"github.com/TimeOoout/truss/twc/round"
 )
 
 func TestRoundRunAdmissionRequiresMatchingCredentials(t *testing.T) {
 	root := t.TempDir()
-	dir := filepath.Join(root, ".truss")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "truss.project"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dataDir := t.TempDir()
+	store, err := round.OpenStore(root, dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(store.StateDir(), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	raw := `{"round":{"id":"r1","status":"started","fencingToken":7,"leaseExpiresAt":"` + time.Now().Add(time.Hour).UTC().Format(time.RFC3339Nano) + `"}}`
-	if err := os.WriteFile(filepath.Join(dir, "rounds.json"), []byte(raw), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(store.StateDir(), "rounds.json"), []byte(raw), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	st := newStack(nil, "127.0.0.1:1", nil)
+	st.dataDir = dataDir
 	if err := st.checkRoundRunAdmission(context.Background(), root); err == nil {
 		t.Fatal("active round without credentials should block run")
 	}
@@ -71,15 +80,23 @@ func TestRoundStateMirrorAndRestore(t *testing.T) {
 
 func TestRoundRunAdmissionExpiredRoundDoesNotBlock(t *testing.T) {
 	root := t.TempDir()
-	dir := filepath.Join(root, ".truss")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "truss.project"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dataDir := t.TempDir()
+	store, err := round.OpenStore(root, dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(store.StateDir(), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	raw := `{"round":{"id":"r1","status":"started","fencingToken":7,"leaseExpiresAt":"` + time.Now().Add(-time.Minute).UTC().Format(time.RFC3339Nano) + `"}}`
-	if err := os.WriteFile(filepath.Join(dir, "rounds.json"), []byte(raw), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(store.StateDir(), "rounds.json"), []byte(raw), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	st := newStack(nil, "127.0.0.1:1", nil)
+	st.dataDir = dataDir
 	if err := st.checkRoundRunAdmission(context.Background(), root); err != nil {
 		t.Fatalf("expired round should not block direct run: %v", err)
 	}
@@ -97,6 +114,9 @@ func TestActiveProjectCounter(t *testing.T) {
 
 func TestRoundRunAdmissionReadsDataDirNotLocalMirror(t *testing.T) {
 	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "truss.project"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(filepath.Join(root, ".truss"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -110,8 +130,11 @@ func TestRoundRunAdmissionReadsDataDirNotLocalMirror(t *testing.T) {
 	if err := st.checkRoundRunAdmission(context.Background(), root); err != nil {
 		t.Fatalf("local compatibility mirror must not block when dataDir authority has no round: %v", err)
 	}
-	id := projectIDFor(filepath.Join(root, "truss.project"))
-	authDir := filepath.Join(st.dataDir, "projects", id)
+	store, err := round.OpenStore(root, st.dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authDir := store.StateDir()
 	if err := os.MkdirAll(authDir, 0o755); err != nil {
 		t.Fatal(err)
 	}

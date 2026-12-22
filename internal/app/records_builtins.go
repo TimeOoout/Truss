@@ -188,6 +188,10 @@ func validateRoundJournals(root string) (int, error) {
 	for _, r := range rounds {
 		roundByID[r.RoundID] = r
 	}
+	state, stateErr := twcround.ReadState(root)
+	if stateErr != nil {
+		return 0, stateErr
+	}
 	stateDir := twcround.StateDir(root)
 	runRound := map[string]string{}
 	runStatus := map[string]string{}
@@ -220,6 +224,16 @@ func validateRoundJournals(root string) (int, error) {
 		if j.RoundID != id {
 			return 0, fmt.Errorf("%s: journal roundId=%q 与文件名不一致", id, j.RoundID)
 		}
+		if j.Outcome == "" {
+			if state.Round == nil || state.Round.ID != id {
+				return 0, fmt.Errorf("%s: active journal 未对应 rounds.json 当前 round", id)
+			}
+		} else if state.Round != nil && state.Round.ID == id {
+			return 0, fmt.Errorf("%s: rounds.json 当前 round 仍为 started，但 journal 已终态", id)
+		}
+		if state.Last != nil && state.Last.ID == id && state.Last.Outcome != j.Outcome {
+			return 0, fmt.Errorf("%s: journal outcome=%q 与 rounds.json last.outcome=%q 不一致", id, j.Outcome, state.Last.Outcome)
+		}
 		seenRuns := map[string]bool{}
 		for _, rid := range j.RunIDs {
 			if rid == "" || seenRuns[rid] {
@@ -234,6 +248,14 @@ func validateRoundJournals(root string) (int, error) {
 			}
 			if a.Kind == "run" && a.Ref != "" {
 				runAction[a.Ref] = true
+				if st, ok := runStatus[a.Ref]; ok {
+					if st == "succeeded" && a.Result != "ok" {
+						return 0, fmt.Errorf("%s: run action %s result=%q 与 run.json succeeded 不一致", id, a.ID, a.Result)
+					}
+					if st == "failed" && a.Result != "failed" {
+						return 0, fmt.Errorf("%s: run action %s result=%q 与 run.json failed 不一致", id, a.ID, a.Result)
+					}
+				}
 			}
 		}
 		for _, rid := range j.RunIDs {

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -26,7 +27,7 @@ func (r *standaloneRuntime) Call(_ context.Context, tool string, in json.RawMess
 	return json.RawMessage(`{"sum":3}`), nil
 }
 
-func standaloneTestStack(t *testing.T, rt runtime.Runtime) *stack {
+func standaloneTestStack(t *testing.T, rt runtime.Runtime) (*stack, string) {
 	t.Helper()
 	reg, err := registry.Open(filepath.Join(t.TempDir(), ".truss"))
 	if err != nil {
@@ -43,16 +44,18 @@ func standaloneTestStack(t *testing.T, rt runtime.Runtime) *stack {
 		t.Fatal(err)
 	}
 	st := newStack(reg, "127.0.0.1:9999", nil)
+	dataDir := filepath.Join(t.TempDir(), "hostdata")
+	st.dataDir = dataDir
 	st.newRuntime = func(*manifest.Manifest) (runtime.Runtime, error) { return rt, nil }
 	if err := st.load(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	return st
+	return st, dataDir
 }
 
 func TestStandalonePluginCallCore(t *testing.T) {
 	rt := &standaloneRuntime{}
-	st := standaloneTestStack(t, rt)
+	st, dataDir := standaloneTestStack(t, rt)
 	ctx := context.Background()
 	defer st.stop(ctx)
 	res, err := st.callStandalonePlugin(ctx, "calc@1.2.0", "Add", json.RawMessage(`{"a":1,"b":2}`))
@@ -62,6 +65,14 @@ func TestStandalonePluginCallCore(t *testing.T) {
 	m := res.(map[string]any)
 	if m["plugin"] != "calc" || m["version"] != "1.2.0" || rt.tool != "Add" || string(rt.input) != `{"a":1,"b":2}` {
 		t.Fatalf("standalone 结果不对: %#v tool=%q input=%s", m, rt.tool, rt.input)
+	}
+	if ents, rerr := os.ReadDir(dataDir); rerr == nil && len(ents) > 0 {
+		t.Fatalf("standalone 不应创建 run/round/journal 数据: %v", ents)
+	} else if rerr != nil && !os.IsNotExist(rerr) {
+		t.Fatal(rerr)
+	}
+	if runs := st.listRuns(); len(runs) != 0 {
+		t.Fatalf("standalone 不应创建 run 记录: %+v", runs)
 	}
 	if _, err := st.callStandalonePlugin(ctx, "calc", "Missing", json.RawMessage(`{}`)); err == nil || !strings.Contains(err.Error(), "Add") {
 		t.Fatalf("未知工具应列可用工具: %v", err)

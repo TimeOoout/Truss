@@ -31,7 +31,7 @@ func (s *stack) roundHost(pc *projectContext, root string) *roundhost.Service {
 		PublishActivity: s.publishActivityForRoot,
 	}
 	if pc != nil {
-		svc.PendingRuns = func() int { return pc.pendingRuns }
+		svc.PendingRuns = func() int { return pc.PendingRuns }
 	}
 	return svc
 }

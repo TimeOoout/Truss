@@ -228,3 +228,10 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - 测试：新增 `host` 的项目路径/ID 与 activity 快照测试；新增 `roundhost` 的准入凭据测试与 `Service.Action` 活动 run 端口阻止/发布/state 回读测试。app 既有 round/goal/run/admission 集成测试继续通过。
 - `README`、`docs/architecture.md` 包表/依赖表更新（roundhost 直接依赖 `twc/round`，host 直接依赖 `twc/project`，app 增加 host/roundhost）。
 - **剩余（切片 7 后续批次）**：`stack.go`/`projects.go`/`project_runtime.go` 的 stack 生命周期、项目上下文/token/审批注册与 runtime 生成，以及 `app.go` 的 HTTP handler/装配收窄仍留在 app；本批不改变 schema/dataDir 布局。
+
+### 切片 7b（第一批）：Host 项目上下文合同
+
+- `internal/host` 新增 `context.go`：泛型 `ProjectContext[T]`（Root/PjDir/ID/Token/Spec/Approvals/Runtime、RunMu/ActMu/GoalMu、PendingRuns/RuntimeGen）与 `NewProjectContext`；`WriteProjectRegistration` 迁出项目 token/root 文件写入；`SpecApprovalConfig` / `ApprovalManagerMatches` 迁出审批配置纯逻辑。
+- app 的 `projectContext` 变为 `host.ProjectContext[*stack]` 类型别名；`pendingRuns` 改为导出字段 `PendingRuns`（仅 3 处访问），app 原方法/锁/字段使用方式不变；`ensureProjectContext` 使用 host.NewProjectContext 与 host.WriteProjectRegistration。
+- 测试：新增 `internal/host/context_test.go` 覆盖上下文字段、项目注册文件、审批配置匹配。
+- **仍留在 app 的 7b 后续**：`stack.go` 的 scheduler/host 生命周期与能力网关重建、`projects.go` 的 map/token 锁与 ensure/authorize 流程、`project_runtime.go` 的 runtime 生成/失效、`app.go` 的 HTTP handler 组装与 `Run` 生命周期。

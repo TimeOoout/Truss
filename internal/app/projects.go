@@ -13,30 +13,14 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/TimeOoout/truss/internal/capability"
+	"github.com/TimeOoout/truss/internal/host"
 	"github.com/TimeOoout/truss/twc/project"
 )
 
-type projectContext struct {
-	Root        string
-	PjDir       string
-	ID          string
-	Token       string
-	Spec        *project.ProjectSpec
-	Approvals   *capability.ApprovalManager
-	Runtime     *stack // M35：项目级 runtime stack（自己 scheduler/host/tokens/runMu）
-	RunMu       sync.Mutex
-	ActMu       sync.Mutex
-	GoalMu      sync.Mutex // 0084: serializes goal actions including long-running goal check (single-flight)
-	pendingRuns int
-	// RuntimeGen is the desired runtime generation; Runtime.runtimeGen is the built generation.
-	// A mismatch means pending replacement (not a stale bool); the old runtime still routes
-	// tokens only while it has active runs.
-	RuntimeGen uint64
-}
+type projectContext = host.ProjectContext[*stack]
 
 // ensureProjectContext 为指定项目创建/复用上下文。调用方已经解析出 pjDir/spec。
 func (s *stack) ensureProjectContext(pjDir string, spec *project.ProjectSpec) (*projectContext, error) {
@@ -77,19 +61,11 @@ func (s *stack) ensureProjectContext(pjDir string, spec *project.ProjectSpec) (*
 	if err != nil {
 		return nil, fmt.Errorf("生成项目 token 失败: %w", err)
 	}
-	ctx := &projectContext{
-		Root: root, PjDir: canon, ID: id, Token: token, Spec: spec,
-		Approvals: capability.NewApprovalManager(enabled, approver, 10*time.Minute, capability.WithApprovalAudit(audit)),
-	}
+	ctx := host.NewProjectContext[*stack](canon, spec, token, capability.NewApprovalManager(enabled, approver, 10*time.Minute, capability.WithApprovalAudit(audit)))
 	if s.dataDir != "" {
-		dir := filepath.Join(s.dataDir, "projects", id)
-		if err := os.MkdirAll(dir, 0o755); err != nil {
+		if err := host.WriteProjectRegistration(s.dataDir, ctx.ID, ctx.Token, ctx.Root); err != nil {
 			return nil, fmt.Errorf("创建项目数据目录失败: %w", err)
 		}
-		if err := os.WriteFile(filepath.Join(dir, "project.token"), []byte(token+"\n"), 0o600); err != nil {
-			return nil, fmt.Errorf("写项目 token 失败: %w", err)
-		}
-		_ = os.WriteFile(filepath.Join(dir, "root.txt"), []byte(root+"\n"), 0o644)
 	}
 	s.projects[canon] = ctx
 	s.projectTokens[token] = canon
@@ -108,14 +84,7 @@ func (s *stack) refreshProjectSpecIfChanged(pc *projectContext, spec *project.Pr
 }
 
 func specApprovalConfig(spec *project.ProjectSpec) (bool, string) {
-	if spec != nil && spec.Approvals != nil {
-		approver := spec.Approvals.Approver
-		if approver == "" {
-			approver = "human"
-		}
-		return spec.Approvals.Enabled, approver
-	}
-	return false, "human"
+	return host.SpecApprovalConfig(spec)
 }
 
 func (s *stack) newProjectApprovalManager(pc *projectContext, spec *project.ProjectSpec) *capability.ApprovalManager {
@@ -135,8 +104,7 @@ func (s *stack) newProjectApprovalManager(pc *projectContext, spec *project.Proj
 }
 
 func approvalManagerMatches(spec *project.ProjectSpec, m *capability.ApprovalManager) bool {
-	enabled, approver := specApprovalConfig(spec)
-	return m != nil && m.Enabled() == enabled && m.Approver() == approver
+	return host.ApprovalManagerMatches(spec, m)
 }
 
 // ensureProjectApprovals 按项目路径准备项目级 approval manager（供 HTTP 审批接口使用，不切换活动 run 上下文）。

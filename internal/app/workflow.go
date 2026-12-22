@@ -83,12 +83,12 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 			pc.ActMu.Unlock()
 			return nil, err
 		}
-		pc.pendingRuns++
+		pc.PendingRuns++
 		pc.ActMu.Unlock()
 		admissionPC = pc
 		defer func() {
 			pc.ActMu.Lock()
-			pc.pendingRuns--
+			pc.PendingRuns--
 			pc.ActMu.Unlock()
 		}()
 	} else if err := s.checkRoundRunAdmission(ctx, filepath.Dir(pjDir)); err != nil {

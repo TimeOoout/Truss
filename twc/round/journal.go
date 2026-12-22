@@ -332,6 +332,13 @@ func ValidateJournal(j Journal) error {
 			}
 		}
 	}
+	if j.Outcome == "ok" || j.Outcome == "failed" {
+		for _, rid := range j.RunIDs {
+			if !pairSet["run:"+rid] {
+				return fmt.Errorf("journal run %q 终态缺少 run action", rid)
+			}
+		}
+	}
 	artifactSet := map[string]bool{}
 	for _, a := range j.Artifacts {
 		if a.Path == "" || artifactSet[a.Path] {

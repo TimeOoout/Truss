@@ -2,7 +2,8 @@
 //
 // 工具：project_check / check / repair（dry-run，不写回） / status / logs / round_start / round_finish。
 // 这些工具复用的都是既有内核：project.CheckProjectDir、gate.Check、repair.Repair、twc/round；
-// MCP 只做参数编解码，不新增规则；round_start/finish 写项目级 .truss/rounds.json（检查点），其余只读。
+// MCP 只做参数编解码，不新增规则；round_start/finish/renew 经宿主 HTTP + 项目令牌操作
+// 宿主 dataDir 下的 rounds.json 生命周期索引与 rounds/<roundId>.json RoundJournal，其余只读。
 //
 // truss: v2.2.0-alpha
 package mcp

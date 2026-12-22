@@ -321,3 +321,7 @@ run 在进入终态（succeeded/failed）后追加一条 `run` action；decision
 ### CR-334～CR-345 修复记录
 
 按 CR 复验修复：finish 先 ValidateJournal/读 journal 失败不覆盖/空 summary 拒绝/所有 journal 写错误向上传播/artifact 存在性与 roundId 交叉校验；MCP round_* 统一走 host HTTP；start --actor/--goal、finish 手工 decisions 与 next[]；lease 过期不绑定；runs 缓存清理后的 journal 降级校验；ROADMAP 链接 .devnote/；inputs-file null 拒绝；journal 时间/结果/rounds.json 一致性；ParseRound 强制 truss.cr-round/v1；清理 runs/rounds 死代码与锁文件；hook matcher 升级。
+
+### CR-346～CR-347 残余修复记录
+
+start/finish 在 journal 写失败时按 rounds.json 原字节回滚 state（无 state 文件时删除），补失败注入测试；runs 缓存清理保留 active round RoundJournal 已登记的 run，并允许 active journal 在 run.json 已被淘汰时按终态 run action 降级校验；终态 run 必须有 run action（ok/failed round 强制、run.json 终态在 records-validate 强制）；手动 decision ID 随 finish 响应 `decisions` 返回；重建 ROADMAP 索引链接并实际 git rm 锁文件、修正 .gitignore；MCP/architecture/quickstart 与 schema/缓存注释对齐 dataDir RoundJournal。另归档 0090 自动上下文包（draft）、0091 架构维护与周期收口、0092 internal/app 拆分与宿主分层收口。

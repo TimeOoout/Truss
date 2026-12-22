@@ -7,6 +7,9 @@
 <!-- BEGIN RECORDS:DEVNOTE-INDEX -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
+| [0092](0092-app-split-and-host-layering.md) | 2026-12-22 | internal/app 拆分与宿主分层收口 | accepted |  | — | — |
+| [0091](0091-architecture-maintenance.md) | 2026-12-22 | 架构维护与周期收口（功能—收口—功能） | accepted |  | — | — |
+| [0090](0090-auto-context-pack.md) | 2026-12-22 | 自动生成短项目上下文包 | draft |  | — | — |
 | [0089](0089-standalone-plugin-direct-call.md) | 2026-12-22 | Standalone 插件直调契约 | draft |  | — | M22 |
 | [0088](0088-workflow-io-and-round-journal.md) | 2026-12-22 | Workflow IO 字段清理与 Round 决策动作日志 | draft |  | — | M21 |
 | [0087](0087-records-contract-and-workflow-order.md) | 2026-12-22 | 记录契约与标准 Workflow 顺序 | accepted | 20261222T040108-9255f865 | — | M21 |

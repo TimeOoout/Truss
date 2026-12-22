@@ -12,7 +12,7 @@ truss mcp -data .truss -addr 127.0.0.1:7777 -allow-write
 
 - `project_check` / `check` / `repair`（dry-run，不写回）
 - `status` / `logs` / `twc_context` / `round_state`
-- `round_start` / `round_finish` / `round_renew`（写 `.truss/rounds.json` 的检查点与 lease）
+- `round_start` / `round_finish` / `round_renew`（经宿主 HTTP + 项目令牌；状态写宿主 dataDir 的 `projects/<projectID>/rounds.json` 生命周期索引与 `rounds/<roundId>.json` RoundJournal，lease 也在该状态中）
 
 `-allow-write` 追加（具名写操作，不提供任意文件/shell 写入）：
 

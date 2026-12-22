@@ -4,6 +4,7 @@
 package round
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -198,6 +199,28 @@ func TestRoundJournalFailedRunAction(t *testing.T) {
 	}
 }
 
+func TestFinishRejectsTerminalRunWithoutAction(t *testing.T) {
+	root := mkProject(t)
+	start, err := Start(root, "build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	j, err := ReadJournal(root, start.Round.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	j.RunIDs = []string{"run-without-action"}
+	if err := writeJournal(root, j); err != nil {
+		t.Fatalf("active journal 允许 run 尚在运行（无 run action）: %v", err)
+	}
+	if _, err := FinishFenced(root, start.Round.ID, "ok", "done", start.Round.FencingToken); err == nil || !strings.Contains(err.Error(), "终态缺少 run action") {
+		t.Fatalf("finish 应拒绝终态 run 缺少 run action: %v", err)
+	}
+	if st, err := ReadState(root); err != nil || st.Round == nil || st.Round.ID != start.Round.ID {
+		t.Fatalf("校验失败不应改变 active round: %+v err=%v", st, err)
+	}
+}
+
 func TestRoundJournalAppendChecks(t *testing.T) {
 	root := mkProject(t)
 	start, err := Start(root, "build")
@@ -283,11 +306,12 @@ func TestRoundJournalActorGoalManualDecisionsNextArray(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := FinishWithOptions(root, start.Round.ID, "ok", "done", start.Round.FencingToken,
+	fin, err := FinishWithOptions(root, start.Round.ID, "ok", "done", start.Round.FencingToken,
 		Handoff{Next: []string{"next-1", "next-2"}},
 		FinishOptions{Actor: "human", Goal: "goal text", Decisions: []DecisionInput{
 			{Source: "agent", Question: "P3 如何处理？", Choice: "进入 BACKLOG", Rationale: "不阻塞验收"},
-		}}); err != nil {
+		}})
+	if err != nil {
 		t.Fatal(err)
 	}
 	j, err := ReadJournal(root, start.Round.ID)
@@ -305,5 +329,82 @@ func TestRoundJournalActorGoalManualDecisionsNextArray(t *testing.T) {
 	}
 	if len(j.Actions) != 2 || j.Actions[0].Kind != "decision" || j.Actions[0].Ref != "D1" || j.Actions[0].Result != "ok" {
 		t.Fatalf("手工 decision action 不对: %+v", j.Actions)
+	}
+	if len(fin.Decisions) != 1 || fin.Decisions[0].ID != "D1" || fin.Decisions[0].Question != "P3 如何处理？" {
+		t.Fatalf("finish 应返回手工 decision 的 ID 映射: %+v", fin.Decisions)
+	}
+}
+
+func TestStartRollsBackStateWhenJournalWriteFails(t *testing.T) {
+	root := mkProject(t)
+	old := writeJournalForState
+	writeJournalForState = func(string, Journal) error { return errors.New("injected journal failure") }
+	defer func() { writeJournalForState = old }()
+
+	if _, err := Start(root, "build"); err == nil {
+		t.Fatal("journal 写失败应返回错误")
+	}
+	st, err := ReadState(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Round != nil || st.Last != nil {
+		t.Fatalf("start journal 写失败后 state 已提交: %+v", st)
+	}
+	if _, err := os.Stat(statePath(root)); !os.IsNotExist(err) {
+		t.Fatalf("start 首次失败后不应残留 rounds.json: %v", err)
+	}
+	writeJournalForState = old
+	start, err := Start(root, "build")
+	if err != nil {
+		t.Fatalf("回滚后重试 start 应成功: %v", err)
+	}
+	if _, err := ReadJournal(root, start.Round.ID); err != nil {
+		t.Fatalf("重试 start 后 journal 应存在: %v", err)
+	}
+}
+
+func TestFinishRollsBackStateWhenJournalWriteFails(t *testing.T) {
+	root := mkProject(t)
+	start, err := Start(root, "build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := ReadState(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := writeJournalForState
+	writeJournalForState = func(string, Journal) error { return errors.New("injected journal failure") }
+	defer func() { writeJournalForState = old }()
+
+	if _, err := FinishFenced(root, start.Round.ID, "ok", "done", start.Round.FencingToken); err == nil {
+		t.Fatal("journal 写失败应返回错误")
+	}
+	st, err := ReadState(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Round == nil || st.Round.ID != start.Round.ID || st.Last != nil || st.StateVersion != before.StateVersion {
+		t.Fatalf("finish journal 写失败后 state 已提交: %+v", st)
+	}
+	j, err := ReadJournal(root, start.Round.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j.Outcome != "" {
+		t.Fatalf("finish journal 写失败后 journal 不应变终态: %+v", j)
+	}
+	writeJournalForState = old
+	if _, err := FinishFenced(root, start.Round.ID, "ok", "done", start.Round.FencingToken); err != nil {
+		t.Fatalf("回滚后重试 finish 应成功: %v", err)
+	}
+	done, err := ReadState(root)
+	if err != nil || done.Round != nil || done.Last == nil || done.Last.ID != start.Round.ID {
+		t.Fatalf("重试 finish state 不对: %+v err=%v", done, err)
+	}
+	j, err = ReadJournal(root, start.Round.ID)
+	if err != nil || j.Outcome != "ok" {
+		t.Fatalf("重试 finish journal 不对: %+v err=%v", j, err)
 	}
 }

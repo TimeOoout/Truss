@@ -1,0 +1,170 @@
+# 0092 internal/app 拆分与宿主分层收口
+
+- 日期：2026-12-22
+- 状态：已定（CR 收口后执行；不阻塞当前暂停与体验验证）
+- 相关：0091（架构维护与周期收口）、0090（短上下文包）、0088（RoundJournal）、0082（Host/项目 runtime）、0089（standalone 插件直调）
+
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0092",
+  "title": "internal/app 拆分与宿主分层收口",
+  "date": "2026-12-22",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
+## 背景
+
+`internal/app` 已增长为约 6 千行非测试代码，并形成了以 `*stack` 为中心的上帝对象：
+
+- `stack.go`、`projects.go`、`project_runtime.go`、`activity.go`：Host/root stack、项目 runtime、项目上下文、token、审批、活动发布；
+- `workflow.go`、`workflow_runs.go`、`workflow_async.go`、`workflow_concurrent.go`、`workflow_decisions.go`、`workflow_journal.go`：workflow 执行、run 记录、异步/并发、decision、journal 采集；
+- `goal.go`：goal 状态机、阶段推进、预算、验收；
+- `records_builtins.go`：records-validate / index-build / CR record builtin；
+- `python_venv.go`、`python_lazy.go`、`python.go`：Python 解释器、venv 准备、懒启动 runtime；
+- `twc_plan.go`、`twc_apply.go`：TWC planner 调用、候选校验与写回；
+- `round_service.go`、`round_admission.go`：Host 侧 round 适配、活动 run 互斥与 round 镜像。
+
+这些职责共享 `*stack` 字段和方法，导致：
+
+- 改一个功能需要同时理解 workflow、round、run 记录、activity、调度器生命周期；
+- 状态和路径容易产生第二份实现（例如 round 状态镜像、run 缓存、MCP 直连状态）；
+- 测试很重，很多逻辑只能在完整 Host/HTTP 环境下验证；
+- 新功能自然往 `app` 里加文件，`app` 继续膨胀；
+- 与 0091 要求的单一 owner 和周期收口冲突。
+
+## 备选方案
+
+A：保持 `internal/app` 现状，只靠 CR 修 bug。改动成本低但耦合继续累积，同类问题会以新的形式反复出现。
+
+B：整体重写 Host 和新包结构。边界更干净，但会破坏已验收的 fencing/lease、goal 预算、插件运行时、审批、records 校验、HTTP/MCP 行为，回归风险大。
+
+C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合子系统，再拆 workflow/host 核心；每个切片独立验收，机器门禁防止回潮。选择 C。
+
+## 决策
+
+采用分阶段拆分，核心原则是：**不是按文件名搬目录，而是按依赖边界拆包；下层包通过窄接口接收依赖，不反向知道 `app`。**
+
+### 1. 目标包结构
+
+| 目标包 | 职责 | 主要来源 | 依赖策略 |
+|---|---|---|---|
+| `internal/app` | 组合根：`Config`、`Run`、dataDir/锁/监听、依赖装配、HTTP 回调、进程退出 | `app.go`、`listen.go` 及少量 wiring | 只认识各子系统公开入口，不承载领域逻辑 |
+| `internal/host` | Host/root stack、项目 runtime、项目上下文、token、审批、activity、stack 生命周期 | `stack.go`、`projects.go`、`project_runtime.go`、`activity.go` 等 | 不 import `app`；为 runhost/roundhost 实现端口 |
+| `internal/runhost` | workflow run 编排、异步/并发、decision、journal 采集、builtin 注册调用 | `workflow.go`、`workflow_async.go`、`workflow_concurrent.go`、`workflow_decisions.go`、`workflow_journal.go` | 依赖 `runstore`、`twc/workflow`、`twc/round.Store` 和注入端口 |
+| `internal/roundhost` | Host round 动作适配、活动 run 互斥、round 镜像/activity 桥接 | `round_service.go`、`round_admission.go` | 依赖 `twc/round.Store` 和 run 活动查询端口 |
+| `internal/goalservice` | goal 状态机、阶段/预算/验收推进、goal 模板展开与持久化 | `goal.go` 的领域逻辑 | 通过 `StartRound` / `RunStage` / `FinishRound` 等端口调用 round/run |
+| `internal/runstore` | `run.json` 读写、run 目录、列表/清理、缓存淘汰、活动/已登记 run 查询 | `workflow_runs.go` 的存储部分 | 不依赖 stack/Host；供 runhost、records-validate 使用 |
+| `internal/recordsbuiltins` | records-validate / index-build / CR record builtin | `records_builtins.go` | 只依赖 `internal/records`、项目目录与必要契约类型 |
+| `internal/pythonenv` | Python 查找、venv 准备、依赖安装、pip/uv 和懒启动 runtime | `python.go`、`python_venv.go`、`python_lazy.go` | 输入 dataRoot/manifest/toolchain，输出运行时信息 |
+| `internal/twcplan` | TWC planner 调用、候选校验、apply 与失败回滚 | `twc_plan.go`、`twc_apply.go` | 通过端口获取已安装插件/调度器能力，不持有 `*stack` |
+
+命名可按实现调整，但职责与依赖方向不变。
+
+### 2. 依赖与接口规则
+
+- 被提取的包不得 import `internal/app`；
+- `runhost` 需要的 runtime 解析、scheduler 调用、活动查询由 `host` 通过窄接口实现；`runhost` 不 import `host`；
+- `goalservice` 不直接认识 `*stack`，只依赖阶段推进端口；
+- `roundhost` 只通过 `twc/round.Store` 操作 round 状态，不直接拼路径、不复制 journal 校验规则；
+- `httpapi` 继续只做 HTTP 编解码和回调转发；`mcp`/CLI 继续只做协议适配；
+- 不为每个函数造 interface：只在真实跨包边界定义最小端口，包内优先具体类型；
+- 不改变现有 CLI/HTTP/MCP 协议、dataDir 布局、记录 schema 和工具行为。
+
+### 3. 拆分顺序（切片）
+
+**前置 0：先完成 CR 收口与 round 状态收口**
+
+- 修 CR-346 / CR-338 残余，确保失败路径有基线测试；
+- 按 0091/架构清洗方向引入 `round.Store`（注入 dataDir、锁、事务），移除 `round.SetDataDir` 和本地 `.truss` fallback；
+- 后续 roundhost/runhost 只依赖 `round.Store`，不依赖全局函数。
+
+**切片 1：`internal/recordsbuiltins`**
+
+- 迁出 `records_builtins.go` 的解析、校验、索引重建、CR record；
+- `app` 只保留 builtin 注册和结果适配；
+- 完成标准：records-validate/index-build 行为与输出不变，测试随包迁移，`app` 不再包含轻量文件操作细节。
+
+**切片 2：`internal/runstore`**
+
+- 迁出 run 记录类型/路径/读写/列表/目录清理/缓存策略；
+- 活动 run 与调度器注册仍留在 host/runhost，但存储和淘汰决策由 runstore 提供；
+- 把 active journal 已登记 run 的缓存保护作为明确策略；
+- 完成标准：可用小数据集测试缓存淘汰与跨 run 校验，`workflow_runs.go` 只剩协调层。
+
+**切片 3：`internal/pythonenv`**
+
+- 迁出 Python 查找、版本比较、venv 路径/哈希、pip/uv 安装、懒启动 runtime；
+- 完成标准：显式传入 dataRoot/manifest，不再依赖 `*stack` 的隐式字段。
+
+**切片 4：`internal/goalservice`**
+
+- 先迁出纯领域：`GoalState`/`GoalStage`/`GoalBudget`、模板展开、digest、acceptance 判断、持久化；
+- 再迁出阶段推进服务，通过端口调用 round/run；
+- 完成标准：goal 预算、重试、阶段推进测试不需要启动完整 Host HTTP。
+
+**切片 5：`internal/twcplan`**
+
+- 迁出 planner 调用、候选校验、apply/rollback；
+- 依赖通过少量端口注入；
+- 完成标准：候选校验和回滚测试独立跑通。
+
+**切片 6：`internal/runhost`**
+
+- 迁出 workflow 执行、异步、并发 fork、decision、journal 采集；
+- `runhost` 定义显式依赖：runstore、runtime resolver、scheduler caller、round store、builtins、activity、clock/ID；
+- 完成标准：`runhost` 可用假 runtime/假 store 单测；`app` 不再包含 workflow 执行流程。
+
+**切片 7：`internal/host` + `internal/roundhost`**
+
+- 迁出 stack/project runtime/项目上下文/token/审批/activity；
+- round 动作适配、活动 run 互斥、镜像迁入 roundhost；
+- `app.go` 只保留 Config/dataDir/单实例锁/监听/构造 Host/注册 HTTP/优雅退出；
+- 完成标准：`internal/app` 非测试代码只保留组装与生命周期，不再有 `*stack` 大杂烩方法。
+
+### 4. 切片交付规则
+
+- 每个切片独立实现、测试和独立 CR，不同时改多个大包；
+- 行为保持：重构切片不改协议、不混入新功能；验收基线是同一组 CLI/HTTP/MCP 测试全绿；
+- 每个切片迁移对应测试，并为新包补包级单测；涉及失败路径的提取优先补失败注入测试；
+- 出现行为回归或跨包循环依赖时立即停止并回退该切片，不在错误边界上继续拆；
+- 文档/注释随切片更新：`docs/architecture.md` 的包表、依赖表同步调整。
+
+### 5. 门禁与验收指标
+
+在 `internal/repocheck` 增加并执行：
+
+- 禁止 `internal/app` 之外的包 import `internal/app`；
+- `internal/app` 不允许新增领域逻辑文件，只允许组合根/生命周期文件；按允许名单管理；
+- 包依赖边白名单：`runhost`、`host`、`roundhost`、`goalservice` 等只允许约定的依赖方向；
+- 提醒/拦截 `internal/app` 非测试代码行数持续增长；
+- 每个提取包是否有独立测试、是否反向 import 上层。
+
+完成标准：
+
+- `internal/app` 非测试代码降到只负责组装与生命周期；
+- `runstore`、`roundhost`、`runhost`、`goalservice`、`recordsbuiltins`、`pythonenv`、`twcplan` 可独立单测；
+- `go test ./...`、race、e2e、records/index/doc 门禁全绿；
+- 修改一个功能不再同时牵动多类 app 内部状态；新增功能默认进对应领域包而不是 `app`。
+
+### 6. 不做
+
+- 不整体重写 Host；
+- 不借拆分改变协议/数据格式/schema；
+- 不做纯文件搬运后仍共享 `*stack` 的“假拆分”；
+- 不为了 future-proof 引入通用插件框架或大量接口层；
+- 不在同一 CR 中混合 CR bug 修复与大规模结构迁移。
+
+## 后果
+
+- `internal/app` 从“上帝对象容器”回到组合根，改功能时能定位到单一职责包；
+- round/run/goal/records 的 owner 明确，减少双写、双路径和重复校验；
+- 测试从只能整机验证变为可按包失败注入，回归定位更快，长会话排查成本下降；
+- 迁移过程会增加短期改动量和评审量，但切成小切片、行为保持和机器门禁可控制风险；
+- 后续 TYI、RedStoneLauncher 等多插件项目遇到宿主层需求时，直接在对应包扩展，不再继续挤压 `internal/app`。

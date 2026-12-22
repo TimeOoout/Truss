@@ -92,8 +92,9 @@ type StartResult struct {
 }
 
 type FinishResult struct {
-	State State `json:"state"`
-	Round Round `json:"round"`
+	State     State             `json:"state"`
+	Round     Round             `json:"round"`
+	Decisions []JournalDecision `json:"decisions,omitempty"` // 本次 finish 手工提交的 decisions（按输入顺序，含宿主分配 ID）
 }
 
 var dataDirOverride string
@@ -287,6 +288,10 @@ func StartWithOptions(dir, workflow, node string, opts StartOptions) (StartResul
 	if err != nil {
 		return StartResult{}, err
 	}
+	origState, stateExisted, snapErr := snapshotState(root)
+	if snapErr != nil {
+		return StartResult{}, snapErr
+	}
 	if st.Round != nil && st.Round.Status == "started" {
 		if now.Before(st.Round.LeaseExpiresAt) {
 			return StartResult{}, fmt.Errorf("项目已有进行中的 round %s（node=%s，lease 到 %s）；先 finish", st.Round.ID, st.Round.Node, st.Round.LeaseExpiresAt.Format(time.RFC3339))
@@ -309,13 +314,10 @@ func StartWithOptions(dir, workflow, node string, opts StartOptions) (StartResul
 	}
 	r := Round{ID: rid, Workflow: wf.ID, Node: node, Status: "started", BaseVersion: st.StateVersion, StartedAt: now, FencingToken: st.FencingCounter, LeaseExpiresAt: now.Add(time.Hour), JournalPath: journalRelPath(rid)}
 	st.Round = &r
-	if err := save(root, st); err != nil {
+	if err := saveRoundStateAndJournal(root, st, Journal{RoundID: r.ID, Workflow: r.Workflow, Node: r.Node, Actor: opts.Actor, Goal: opts.Goal, BaseVersion: r.BaseVersion, StartedAt: r.StartedAt.Format(time.RFC3339)}, origState, stateExisted); err != nil {
 		return StartResult{}, err
 	}
 	ctxPack := Context{Node: node, Workflow: wf.ID, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec}
-	if err := writeJournal(root, Journal{RoundID: r.ID, Workflow: r.Workflow, Node: r.Node, Actor: opts.Actor, Goal: opts.Goal, BaseVersion: r.BaseVersion, StartedAt: r.StartedAt.Format(time.RFC3339)}); err != nil {
-		return StartResult{}, err
-	}
 	return StartResult{Round: r, Context: ctxPack}, nil
 }
 
@@ -401,16 +403,21 @@ func FinishWithOptions(dir, roundID, outcome, summary string, fencing uint64, ha
 	if err != nil {
 		return FinishResult{}, fmt.Errorf("finish journal 校验失败: %w", err)
 	}
+	origState, stateExisted, snapErr := snapshotState(root)
+	if snapErr != nil {
+		return FinishResult{}, snapErr
+	}
 	st.Round = nil
 	st.Last = &done
 	st.StateVersion++
-	if err := save(root, st); err != nil {
+	if err := saveRoundStateAndJournal(root, st, j, origState, stateExisted); err != nil {
 		return FinishResult{}, err
 	}
-	if err := writeJournal(root, j); err != nil {
-		return FinishResult{}, fmt.Errorf("写 journal 失败: %w", err)
+	var assigned []JournalDecision
+	if n := len(opts.Decisions); n > 0 && n <= len(j.Decisions) {
+		assigned = append([]JournalDecision(nil), j.Decisions[len(j.Decisions)-n:]...)
 	}
-	return FinishResult{State: st, Round: done}, nil
+	return FinishResult{State: st, Round: done, Decisions: assigned}, nil
 }
 
 // ContextPack 只读生成一个节点的最小 context（不创建 round/runDir、不写状态）；供 `truss twc context` 和 MCP 使用。

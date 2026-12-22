@@ -261,14 +261,17 @@ func validateRoundJournals(root string) (int, error) {
 		for _, rid := range j.RunIDs {
 			rrRound, ok := runRound[rid]
 			if !ok {
-				// runs 缓存可淘汰旧 run.json；此时仅接受已归档终态 run action 的降级校验。
-				if j.Outcome != "" && runAction[rid] {
+				// runs 缓存可淘汰旧 run.json；此时接受已有终态 run action 的降级校验（active 或 finished round 均可）。
+				if runAction[rid] {
 					continue
 				}
 				return 0, fmt.Errorf("%s: journal runId %q 无对应 run.json 且无已归档 run action", id, rid)
 			}
 			if rrRound != j.RoundID {
 				return 0, fmt.Errorf("%s: run %q roundId=%q 与 journal 不一致", id, rid, rrRound)
+			}
+			if st, ok := runStatus[rid]; ok && (st == "succeeded" || st == "failed") && !runAction[rid] {
+				return 0, fmt.Errorf("%s: 终态 run %q 缺少 run action", id, rid)
 			}
 			if j.Outcome != "" && (runStatus[rid] == "running" || runStatus[rid] == "waiting") {
 				return 0, fmt.Errorf("%s: finish 后的 round 仍绑定未终态 run %q", id, rid)

@@ -24,6 +24,7 @@ import (
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/pluginconfig"
 	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/round"
 	"github.com/TimeOoout/truss/twc/workflow"
 	"github.com/TimeOoout/truss/twc/workspace"
 )
@@ -183,7 +184,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	rec := RunRecord{RunID: runID, RoundID: activeRoundID(filepath.Dir(pjDir)), ProjectRoot: filepath.Dir(pjDir), Status: "running", StartedAt: time.Now().UTC(), Inputs: httpapi.RunInputsFromContext(ctx)}
 	interactor := &hostInteractor{st: s, rec: &rec, runDir: runDir}
 	_ = s.saveRun(rec)
-	s.maintainRunsCache(spec)
+	s.maintainRunsCache(spec, filepath.Dir(pjDir))
 	// CR-241：先 registerRun（设置 Host runId），再 Open 插件；Startup hook 的审批申请才能绑定本次 run。
 	if sched := s.schedNow(); sched != nil {
 		for id, instID := range ids {
@@ -234,11 +235,19 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 
 // maintainRunsCache 在 run 启动段清理旧缓存；preserve 使用宿主级活动 run 注册表，
 // 覆盖主栈/项目 runtime/builtin fork 的全部活动 run（CR-233）。
-func (s *stack) maintainRunsCache(spec *project.ProjectSpec) {
+func (s *stack) maintainRunsCache(spec *project.ProjectSpec, projectRoot string) {
 	if spec == nil || spec.RunsCacheMaxBytes <= 0 || s.runsRoot() == "" {
 		return
 	}
-	if _, _, cerr := workspace.CleanRunCache(s.runsRoot(), spec.RunsCacheMaxBytes, s.preserveRunIDs()); cerr != nil && s.logf != nil {
+	preserve := s.preserveRunIDs()
+	if st, err := round.ReadState(projectRoot); err == nil && st.Round != nil && st.Round.Status == "started" {
+		if j, jerr := round.ReadJournal(projectRoot, st.Round.ID); jerr == nil {
+			for _, id := range j.RunIDs {
+				preserve[id] = true
+			}
+		}
+	}
+	if _, _, cerr := workspace.CleanRunCache(s.runsRoot(), spec.RunsCacheMaxBytes, preserve); cerr != nil && s.logf != nil {
 		s.logf("runs.cache.cleanup.failed", map[string]any{"error": cerr.Error()})
 	}
 }

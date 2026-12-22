@@ -79,7 +79,7 @@ func (s *stack) runBuiltinOnlyWorkflow(ctx context.Context, pjDir string, spec *
 	rec := RunRecord{RunID: runID, RoundID: activeRoundID(pc.Root), ProjectRoot: pc.Root, Status: "running", StartedAt: time.Now().UTC(), Inputs: httpapi.RunInputsFromContext(ctx)}
 	interactor := &hostInteractor{st: rt, rec: &rec, runDir: runDir}
 	_ = rt.saveRun(rec)
-	rt.maintainRunsCache(spec)
+	rt.maintainRunsCache(spec, pc.Root)
 	res, err := workflow.Run(ctx, dag, workflow.Options{
 		ProjectRoot:   pc.Root,
 		WorkspaceRoot: wsRoot,

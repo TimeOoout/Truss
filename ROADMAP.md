@@ -360,6 +360,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 | 日期 | 变更 |
 |---|---|
 | 2026-12-22 | CR-334～CR-345 修复：finish 前 journal 校验/读错误不覆盖/空 summary 拒绝/artifact 存在与 roundId 交叉校验/锁内原子错误传播；MCP round_* 统一走 host HTTP；start actor/goal、finish actor/goal/手工 decisions、handoff.next[]；lease 过期不绑定；runs 缓存删除降级归档；ROADMAP 索引链接；null inputs 防 panic；journal 时间/action/rounds 一致性；清理 runs/rounds 死代码与 lockfile；hook matcher 升级。自动化测试通过，待独立复验；推送因 GitHub SSH 443 超时暂留本地。 |
+| 2026-12-22 | CR-346～CR-347 残余修复：start/finish journal 写失败回滚 state；active journal run 缓存保护与降级校验；终态 run 必须 run action；finish 返回手工 decision ID 映射；重建 ROADMAP 索引；真正取消跟踪 .truss 锁文件；文档/注释与 dataDir RoundJournal 对齐；归档 0090 自动上下文包、0091 架构维护、0092 app 拆分。自动化测试通过，待独立复验。 |
 | 2026-12-22 | 0088/0089 实施：workflow inputs 契约与 CLI/HTTP/MCP 传参、round.json inputs 记录；RoundJournal `truss.round-journal/v1`（dataDir 落盘、slim rounds.json+journalPath、run/decision/check 自动采集、records-validate 校验、CLI/HTTP/MCP 查询）；删除未消费 workflow/project 槽位与 round 空目录；CR round schema `truss.cr-round/v1`；standalone 插件直调 app/HTTP/CLI/MCP/hook 与测试；文档更新。独立验收尚未进行。 |
 | 2026-12-21 | 第十三轮 CR 第五次（最终）验收**通过**：CR-294 修复完成（按 `truss.addr` 实际/fallback 地址与 PID 判断已有 daemon，重复启动保留文件）；CR-230～CR-297 共 68 条全部处理，版本 `v2.5.6-beta.1 → v2.5.6-beta`，见 `.codereview/2026-12-21-01/05-acceptance-5.md` |
 | 2026-12-21 | 第十三轮 CR 第四次修复验收**不通过**：CR-293/295/296/297 通过；CR-294 仅修同地址重复启动，`-addr 127.0.0.1:0`/fallback/不同 addr 的重复启动仍会删运行中 daemon 的 PID 与 `truss.addr`，`truss stop` 失效；版本保持 `v2.5.6-beta.1`，见 `.codereview/2026-12-21-01/04-acceptance-4.md` |
@@ -533,95 +534,98 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-DECISIONS -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
-| [0089](0089-standalone-plugin-direct-call.md) | 2026-12-22 | Standalone 插件直调契约 | draft |  | — | M22 |
-| [0088](0088-workflow-io-and-round-journal.md) | 2026-12-22 | Workflow IO 字段清理与 Round 决策动作日志 | draft |  | — | M21 |
-| [0087](0087-records-contract-and-workflow-order.md) | 2026-12-22 | 记录契约与标准 Workflow 顺序 | accepted | 20261222T040108-9255f865 | — | M21 |
-| [0086](0086-dsh-hook-bridge.md) | 2026-12-22 | DSH Hook Bridge 接入与安装命令修正 | accepted |  | — | — |
-| [0085](0085-builtin-workflows-and-hook-install.md) | 2026-12-22 | 内置 devnote/cr 门禁与 Hook 安装 | accepted |  | — | — |
-| [0084](0084-agent-goal-loop-and-outbound.md) | 2026-12-21 | 按 Workflow 反复驱动 Agent：Hook 目标循环（A，当前）与 Truss Outbound 编排（B，v3） | accepted |  | — | — |
-| [0083](0083-same-project-concurrency-draft.md) | 2026-12-21 | 同项目并发 run/round（v2+ 草案） | draft |  | — | — |
-| [0082](0082-host-projects-runtime-stack.md) | 2026-12-21 | Host / ProjectContext / RuntimeStack 目标架构与所有权重整（设计稿） | accepted |  | — | — |
-| [0081](0081-multi-project-host.md) | 2026-12-21 | 多项目共享宿主（全局插件服务）与并发 run | accepted |  | — | — |
-| [0080](0080-repl-and-daemon.md) | 2026-12-21 | 交互 REPL 与后台宿主（`truss serve -daemon` / `truss stop`） | accepted |  | — | — |
-| [0079](0079-runtime-permission-approval.md) | 2026-12-20 | 插件运行时权限申请与 agent/human 审批通道 | accepted |  | — | — |
-| [0078](0078-single-exe-bootstrap.md) | 2026-12-20 | 单 exe 项目起步（release 收口）：语言无关 starter、ROADMAP SSOT、可选 workflow 与模板导入导出 | accepted |  | — | — |
-| [0077](0077-m14-closeout-hooks-decisions.md) | 2026-12-20 | 收口到对外 release：M14 范围、agent hook 与 workflow decision | accepted |  | — | — |
-| [0076](0076-cr-ledger.md) | 2026-12-20 | CR 台账单一事实源与冷热分层 | accepted |  | — | — |
-| [0075](0075-runs-cache.md) | 2026-12-20 | runs 缓存上限 runsCacheMaxBytes 与旧 runs 归档 | accepted |  | — | — |
-| [0074](0074-breaking-m4-layout.md) | 2026-12-20 | v2.4.0-alpha 破坏性布局：移除 workflow.dag.json、runs 命名空间 | accepted |  | — | — |
-| [0073](0073-multi-workflow.md) | 2026-12-20 | 一个 project 多条 workflow | accepted |  | — | — |
-| [0072](0072-wasi-handle-fs-quota.md) | 2026-12-19 | WASI 句柄式只读 FS 与资源配额 | accepted |  | — | — |
-| [0071](0071-round-protocol-slice.md) | 2026-12-19 | M30 第一片：project 级 stateVersion + round start/finish | accepted |  | — | — |
-| [0070](0070-cr-127-130-131.md) | 2026-12-19 | CR-127/130/131 收尾（全部剩余项闭合） | accepted |  | — | — |
-| [0069](0069-cr-remaining-fixes-2.md) | 2026-12-19 | 第七轮 CR 剩余项清理（二） | accepted |  | — | — |
-| [0068](0068-cr-remaining-fixes.md) | 2026-12-19 | 第七轮 CR 剩余项清理（非 P1） | accepted |  | — | — |
-| [0067](0067-demo-web-hosted.md) | 2026-12-19 | demo-web 同源托管（/demo/）并删除旧内嵌页 | accepted |  | — | — |
-| [0066](0066-demo-page-token.md) | 2026-12-19 | 演示页不再内嵌 admin token + 独立 demo-web 模板骨架 | accepted |  | — | — |
-| [0065](0065-pre-review-fixes.md) | 2026-12-18 | 预审 findings 修复（CR 由另一会话开启） | accepted |  | — | — |
-| [0064](0064-pluggable-templates.md) | 2026-12-18 | 可选模板接口（内置 + 外部目录模板） | accepted |  | — | — |
-| [0063](0063-consolidate-design.md) | 2026-12-18 | consolidate 节点设计考虑（未实现） | draft |  | — | — |
-| [0062](0062-template-e2e-dist.md) | 2026-12-18 | dev-workflow 模板 E2E + 分发打包 | accepted |  | — | — |
-| [0061](0061-m25-fix-template.md) | 2026-12-18 | M25 切片：fix builtin（gofmt）+ `truss project init` dev-workflow 模板 | accepted |  | — | — |
-| [0060](0060-go-toolchain-path-verified.md) | 2026-12-18 | 新 Go toolchain 路径实测 + 版本升到 v2.1.1-alpha | accepted |  | — | — |
-| [0059](0059-go-toolchain-path-and-venv.md) | 2026-12-18 | Go toolchain 路径对齐 Python + M11 venv / 依赖自检 | accepted |  | — | — |
-| [0058](0058-default-toolchain-path.md) | 2026-12-18 | 项目路径默认 toolchain 自动下载实测 | accepted |  | — | — |
-| [0057](0057-python-download-verified.md) | 2026-12-18 | Python 自动下载实测通过 + 嵌入式解释器 sys.path 修复 | accepted |  | — | — |
-| [0056](0056-python-build-target.md) | 2026-12-18 | `truss build --target=python` + Python E2E | accepted |  | — | — |
-| [0055](0055-python-e2e.md) | 2026-12-18 | Python SDK 真宿主 E2E + Python zip 附加脚本安装 | accepted |  | — | — |
-| [0054](0054-wasm-cli-e2e.md) | 2026-12-18 | wasm CLI 端到端冒烟通过 | accepted |  | — | — |
-| [0053](0053-sdk-parity.md) | 2026-12-18 | SDK 完整化一轮：wasm 深度/Startup/DataDir/Stat/List + Python Call/总线/FS | accepted |  | — | — |
-| [0052](0052-wasm-bus-and-sdk-inventory.md) | 2026-12-18 | wasm 事件总线桥 + SDK 能力清单 | accepted |  | — | — |
-| [0051](0051-wasm-call-bridge.md) | 2026-12-18 | wasm 的 sdk.Call 能力桥（plugin.call） | accepted |  | — | — |
-| [0050](0050-wasm-capability-bridge.md) | 2026-12-18 | wasm 能力桥第一版（ReadFile / WriteFile） | accepted |  | — | — |
-| [0049](0049-wasm-runtime-first-slice.md) | 2026-12-18 | wasm 运行时 / SDK wasip1 第一版（M10） | accepted |  | — | — |
-| [0048](0048-license-dco-wazero.md) | 2026-12-18 | Apache-2.0、DCO 与 wazero 依赖引入 | accepted |  | — | — |
-| [0047](0047-python-toolchain-download.md) | 2026-12-18 | Python 解释器自动下载进 toolchain（Windows/amd64 第一版） | accepted |  | — | — |
-| [0046](0046-python-mode.md) | 2026-12-18 | Python SDK / 执行模式第一版（M11）；wasm 待依赖决策 | accepted |  | — | — |
-| [0045](0045-m22-closeout.md) | 2026-12-18 | M22 收尾：CR 残留清理与 handler 测试 | accepted |  | — | — |
-| [0044](0044-twc-candidate-activation.md) | 2026-12-18 | TWC planner 候选校验接入激活检查（P-018） | accepted |  | — | — |
-| [0043](0043-twc-provider-config.md) | 2026-12-18 | TWC planner provider 的 workspace / 项目级配置 | accepted |  | — | — |
-| [0042](0042-sdk-event-bus.md) | 2026-12-18 | SDK 事件总线（Publish / Subscribe） | accepted |  | — | — |
-| [0041](0041-twc-cli-apply.md) | 2026-12-18 | TWC planner 的 CLI 入口、provider 默认值与候选写回 | accepted |  | — | — |
-| [0040](0040-planner-http.md) | 2026-12-18 | TWC planner 宿主 HTTP 入口（v2.1.0-alpha） | accepted |  | — | — |
-| [0039](0039-planner-host-adapter.md) | 2026-12-18 | TWC Planner 宿主适配：TwcPlan → L1 校验 → 反馈重试 | accepted |  | — | — |
-| [0038](0038-plugin-call-and-planner.md) | 2026-12-18 | M22 第一步：`plugin.call` 宿主代理 + TWC Planner 契约骨架 | accepted |  | — | — |
-| [0037](0037-twc-core-and-sdk-modes.md) | 2026-12-18 | TWC 内核归位 `twc/`；native 插件与 SDK 执行模式（修订上一轮设计） | accepted |  | — | — |
-| [0036](0036-self-bootstrap-trial.md) | 2026-12-18 | 单会话自举试跑（M25 起点） | accepted |  | — | — |
-| [0035](0035-permissions-concurrency.md) | 2026-12-18 | permissions 运行时生效与并发多 run | accepted |  | — | — |
-| [0034](0034-workflow-runs-cli.md) | 2026-12-18 | 工作流 CLI / 页面入口与运行历史 | accepted |  | — | — |
-| [0033](0033-docsync-builtin.md) | 2026-12-18 | doc-sync builtin：确定性的文档一致性检查 | accepted |  | — | — |
-| [0032](0032-mcp-readonly.md) | 2026-12-18 | MCP 只读治理面（M24 / M14 第一步） | accepted |  | — | — |
-| [0031](0031-project-run-roots.md) | 2026-12-18 | project: / run: 逻辑根（M21） | accepted |  | — | — |
-| [0030](0030-close-idle-activate.md) | 2026-12-18 | 关闭 / 空闲回收 / 项目激活闭包检查 | accepted |  | — | — |
-| [0029](0029-on-demand-open.md) | 2026-12-18 | M21 续：按需打开插件 = 启动硬依赖闭包 | accepted |  | — | — |
-| [0028](0028-activation-deps.md) | 2026-12-18 | M21 续：安装容忍缺依赖，启动做激活检查 | accepted |  | — | — |
-| [0027](0027-workflow-engine.md) | 2026-12-18 | M21 第一片：工作流执行引擎与运行目录 | accepted |  | — | — |
-| [0026](0026-plugin-config.md) | 2026-12-18 | M23 插件配置：声明、优先级合并与 SDK 交付 | accepted |  | — | — |
-| [0025](0025-workspace-runtime.md) | 2026-12-18 | M20 运行时切片：默认工作区、共享区与 workspace: 逻辑根 | accepted |  | — | — |
-| [0024](0024-workspace-config.md) | 2026-12-18 | 工作区配置：WorkspaceSpec 与 workspace check | accepted |  | — | — |
-| [0023](0023-self-bootstrap.md) | 2026-12-18 | TWC 自举：Truss 仓库成为第一个 truss.project | accepted |  | — | — |
-| [0022](0022-twc-l1-schemas.md) | 2026-12-18 | TWC L1 首批：twc/v1 schema 与 project check | accepted |  | — | — |
-| [0021](0021-process-tree-kill.md) | 2026-12-18 | B6 · 进程树终止 | accepted |  | — | — |
-| [0019](0019-multi-session-state.md) | 2026-12-18 | 多会话协作协议：自描述目录、上下文包与轮次确认 | accepted |  | — | — |
-| [0020](0020-audit-2026-12-17.md) | 2026-12-17 | 审计 2026-12-17 的处理与质量门禁 | accepted |  | — | — |
-| [0018](0018-twc-dev-workflow.md) | 2026-12-17 | 用 TWC 治理 Truss 自身的开发流程（dogfooding workflow） | accepted |  | — | — |
-| [0017](0017-twc-composer.md) | 2026-12-17 | TWC（Truss Workflow Composer）：项目规格与工作流合成前端 | accepted |  | — | — |
-| [0016](0016-plugin-call.md) | 2026-12-15 | `plugin.call`：协作的两种写法 | accepted |  | — | — |
-| [0015](0015-collaboration-runtime.md) | 2026-12-15 | 多插件协作运行时与工作区 | accepted |  | — | — |
-| [0014](0014-reachability.md) | 2026-12-13 | 防御的可达性原则 | accepted |  | — | — |
-| [0013](0013-M8接线方案.md) | 2026-12-12 | M8 接线方案：把调度器与能力网关接进 app | accepted |  | — | — |
-| [0012](0012-术语拆分.md) | 2026-12-12 | 术语拆分：作者身份与运行形态 | accepted |  | — | — |
-| [0011](0011-工具链策略.md) | 2026-12-12 | 工具链策略：内置哈希、失败关闭 | accepted |  | — | — |
-| [0010](0010-SDK形态与构建目标.md) | 2026-12-12 | SDK 形态与构建目标 | accepted |  | — | — |
-| [0009](0009-External文件访问边界.md) | 2026-12-12 | External 插件的文件访问：隔离优先于监控 | accepted |  | — | — |
-| [0008](0008-文档治理.md) | 2026-12-12 | 文档治理：ROADMAP 是唯一进度源 | accepted |  | — | — |
-| [0007](0007-调度器设计.md) | 2026-12-12 | 调度器：分层并发与失败回滚 | accepted |  | — | — |
-| [0006](0006-External运行时加固.md) | 2026-12-11 | External 运行时的加固边界 | accepted |  | — | — |
-| [0005](0005-observed来源与可信度.md) | 2026-12-11 | observed 的来源与可信度 | accepted |  | — | — |
-| [0004](0004-依赖强度与降级策略.md) | 2026-12-11 | 依赖强度与降级策略：Kind 是权威 | accepted |  | — | — |
-| [0003](0003-弃用Gin改用标准库.md) | 2026-12-10 | 弃用 Gin，改用标准库 net/http | accepted |  | — | — |
-| [0002](0002-共享缓存.md) | 2026-12-10 | 共享缓存 | accepted |  | — | — |
-| [0001](0001-插件形态与生产链路.md) | 2026-12-10 | 插件形态、UI 承载与编译链路 | accepted |  | — | — |
+| [0092](.devnote/0092-app-split-and-host-layering.md) | 2026-12-22 | internal/app 拆分与宿主分层收口 | accepted |  | — | — |
+| [0091](.devnote/0091-architecture-maintenance.md) | 2026-12-22 | 架构维护与周期收口（功能—收口—功能） | accepted |  | — | — |
+| [0090](.devnote/0090-auto-context-pack.md) | 2026-12-22 | 自动生成短项目上下文包 | draft |  | — | — |
+| [0089](.devnote/0089-standalone-plugin-direct-call.md) | 2026-12-22 | Standalone 插件直调契约 | draft |  | — | M22 |
+| [0088](.devnote/0088-workflow-io-and-round-journal.md) | 2026-12-22 | Workflow IO 字段清理与 Round 决策动作日志 | draft |  | — | M21 |
+| [0087](.devnote/0087-records-contract-and-workflow-order.md) | 2026-12-22 | 记录契约与标准 Workflow 顺序 | accepted | 20261222T040108-9255f865 | — | M21 |
+| [0086](.devnote/0086-dsh-hook-bridge.md) | 2026-12-22 | DSH Hook Bridge 接入与安装命令修正 | accepted |  | — | — |
+| [0085](.devnote/0085-builtin-workflows-and-hook-install.md) | 2026-12-22 | 内置 devnote/cr 门禁与 Hook 安装 | accepted |  | — | — |
+| [0084](.devnote/0084-agent-goal-loop-and-outbound.md) | 2026-12-21 | 按 Workflow 反复驱动 Agent：Hook 目标循环（A，当前）与 Truss Outbound 编排（B，v3） | accepted |  | — | — |
+| [0083](.devnote/0083-same-project-concurrency-draft.md) | 2026-12-21 | 同项目并发 run/round（v2+ 草案） | draft |  | — | — |
+| [0082](.devnote/0082-host-projects-runtime-stack.md) | 2026-12-21 | Host / ProjectContext / RuntimeStack 目标架构与所有权重整（设计稿） | accepted |  | — | — |
+| [0081](.devnote/0081-multi-project-host.md) | 2026-12-21 | 多项目共享宿主（全局插件服务）与并发 run | accepted |  | — | — |
+| [0080](.devnote/0080-repl-and-daemon.md) | 2026-12-21 | 交互 REPL 与后台宿主（`truss serve -daemon` / `truss stop`） | accepted |  | — | — |
+| [0079](.devnote/0079-runtime-permission-approval.md) | 2026-12-20 | 插件运行时权限申请与 agent/human 审批通道 | accepted |  | — | — |
+| [0078](.devnote/0078-single-exe-bootstrap.md) | 2026-12-20 | 单 exe 项目起步（release 收口）：语言无关 starter、ROADMAP SSOT、可选 workflow 与模板导入导出 | accepted |  | — | — |
+| [0077](.devnote/0077-m14-closeout-hooks-decisions.md) | 2026-12-20 | 收口到对外 release：M14 范围、agent hook 与 workflow decision | accepted |  | — | — |
+| [0076](.devnote/0076-cr-ledger.md) | 2026-12-20 | CR 台账单一事实源与冷热分层 | accepted |  | — | — |
+| [0075](.devnote/0075-runs-cache.md) | 2026-12-20 | runs 缓存上限 runsCacheMaxBytes 与旧 runs 归档 | accepted |  | — | — |
+| [0074](.devnote/0074-breaking-m4-layout.md) | 2026-12-20 | v2.4.0-alpha 破坏性布局：移除 workflow.dag.json、runs 命名空间 | accepted |  | — | — |
+| [0073](.devnote/0073-multi-workflow.md) | 2026-12-20 | 一个 project 多条 workflow | accepted |  | — | — |
+| [0072](.devnote/0072-wasi-handle-fs-quota.md) | 2026-12-19 | WASI 句柄式只读 FS 与资源配额 | accepted |  | — | — |
+| [0071](.devnote/0071-round-protocol-slice.md) | 2026-12-19 | M30 第一片：project 级 stateVersion + round start/finish | accepted |  | — | — |
+| [0070](.devnote/0070-cr-127-130-131.md) | 2026-12-19 | CR-127/130/131 收尾（全部剩余项闭合） | accepted |  | — | — |
+| [0069](.devnote/0069-cr-remaining-fixes-2.md) | 2026-12-19 | 第七轮 CR 剩余项清理（二） | accepted |  | — | — |
+| [0068](.devnote/0068-cr-remaining-fixes.md) | 2026-12-19 | 第七轮 CR 剩余项清理（非 P1） | accepted |  | — | — |
+| [0067](.devnote/0067-demo-web-hosted.md) | 2026-12-19 | demo-web 同源托管（/demo/）并删除旧内嵌页 | accepted |  | — | — |
+| [0066](.devnote/0066-demo-page-token.md) | 2026-12-19 | 演示页不再内嵌 admin token + 独立 demo-web 模板骨架 | accepted |  | — | — |
+| [0065](.devnote/0065-pre-review-fixes.md) | 2026-12-18 | 预审 findings 修复（CR 由另一会话开启） | accepted |  | — | — |
+| [0064](.devnote/0064-pluggable-templates.md) | 2026-12-18 | 可选模板接口（内置 + 外部目录模板） | accepted |  | — | — |
+| [0063](.devnote/0063-consolidate-design.md) | 2026-12-18 | consolidate 节点设计考虑（未实现） | draft |  | — | — |
+| [0062](.devnote/0062-template-e2e-dist.md) | 2026-12-18 | dev-workflow 模板 E2E + 分发打包 | accepted |  | — | — |
+| [0061](.devnote/0061-m25-fix-template.md) | 2026-12-18 | M25 切片：fix builtin（gofmt）+ `truss project init` dev-workflow 模板 | accepted |  | — | — |
+| [0060](.devnote/0060-go-toolchain-path-verified.md) | 2026-12-18 | 新 Go toolchain 路径实测 + 版本升到 v2.1.1-alpha | accepted |  | — | — |
+| [0059](.devnote/0059-go-toolchain-path-and-venv.md) | 2026-12-18 | Go toolchain 路径对齐 Python + M11 venv / 依赖自检 | accepted |  | — | — |
+| [0058](.devnote/0058-default-toolchain-path.md) | 2026-12-18 | 项目路径默认 toolchain 自动下载实测 | accepted |  | — | — |
+| [0057](.devnote/0057-python-download-verified.md) | 2026-12-18 | Python 自动下载实测通过 + 嵌入式解释器 sys.path 修复 | accepted |  | — | — |
+| [0056](.devnote/0056-python-build-target.md) | 2026-12-18 | `truss build --target=python` + Python E2E | accepted |  | — | — |
+| [0055](.devnote/0055-python-e2e.md) | 2026-12-18 | Python SDK 真宿主 E2E + Python zip 附加脚本安装 | accepted |  | — | — |
+| [0054](.devnote/0054-wasm-cli-e2e.md) | 2026-12-18 | wasm CLI 端到端冒烟通过 | accepted |  | — | — |
+| [0053](.devnote/0053-sdk-parity.md) | 2026-12-18 | SDK 完整化一轮：wasm 深度/Startup/DataDir/Stat/List + Python Call/总线/FS | accepted |  | — | — |
+| [0052](.devnote/0052-wasm-bus-and-sdk-inventory.md) | 2026-12-18 | wasm 事件总线桥 + SDK 能力清单 | accepted |  | — | — |
+| [0051](.devnote/0051-wasm-call-bridge.md) | 2026-12-18 | wasm 的 sdk.Call 能力桥（plugin.call） | accepted |  | — | — |
+| [0050](.devnote/0050-wasm-capability-bridge.md) | 2026-12-18 | wasm 能力桥第一版（ReadFile / WriteFile） | accepted |  | — | — |
+| [0049](.devnote/0049-wasm-runtime-first-slice.md) | 2026-12-18 | wasm 运行时 / SDK wasip1 第一版（M10） | accepted |  | — | — |
+| [0048](.devnote/0048-license-dco-wazero.md) | 2026-12-18 | Apache-2.0、DCO 与 wazero 依赖引入 | accepted |  | — | — |
+| [0047](.devnote/0047-python-toolchain-download.md) | 2026-12-18 | Python 解释器自动下载进 toolchain（Windows/amd64 第一版） | accepted |  | — | — |
+| [0046](.devnote/0046-python-mode.md) | 2026-12-18 | Python SDK / 执行模式第一版（M11）；wasm 待依赖决策 | accepted |  | — | — |
+| [0045](.devnote/0045-m22-closeout.md) | 2026-12-18 | M22 收尾：CR 残留清理与 handler 测试 | accepted |  | — | — |
+| [0044](.devnote/0044-twc-candidate-activation.md) | 2026-12-18 | TWC planner 候选校验接入激活检查（P-018） | accepted |  | — | — |
+| [0043](.devnote/0043-twc-provider-config.md) | 2026-12-18 | TWC planner provider 的 workspace / 项目级配置 | accepted |  | — | — |
+| [0042](.devnote/0042-sdk-event-bus.md) | 2026-12-18 | SDK 事件总线（Publish / Subscribe） | accepted |  | — | — |
+| [0041](.devnote/0041-twc-cli-apply.md) | 2026-12-18 | TWC planner 的 CLI 入口、provider 默认值与候选写回 | accepted |  | — | — |
+| [0040](.devnote/0040-planner-http.md) | 2026-12-18 | TWC planner 宿主 HTTP 入口（v2.1.0-alpha） | accepted |  | — | — |
+| [0039](.devnote/0039-planner-host-adapter.md) | 2026-12-18 | TWC Planner 宿主适配：TwcPlan → L1 校验 → 反馈重试 | accepted |  | — | — |
+| [0038](.devnote/0038-plugin-call-and-planner.md) | 2026-12-18 | M22 第一步：`plugin.call` 宿主代理 + TWC Planner 契约骨架 | accepted |  | — | — |
+| [0037](.devnote/0037-twc-core-and-sdk-modes.md) | 2026-12-18 | TWC 内核归位 `twc/`；native 插件与 SDK 执行模式（修订上一轮设计） | accepted |  | — | — |
+| [0036](.devnote/0036-self-bootstrap-trial.md) | 2026-12-18 | 单会话自举试跑（M25 起点） | accepted |  | — | — |
+| [0035](.devnote/0035-permissions-concurrency.md) | 2026-12-18 | permissions 运行时生效与并发多 run | accepted |  | — | — |
+| [0034](.devnote/0034-workflow-runs-cli.md) | 2026-12-18 | 工作流 CLI / 页面入口与运行历史 | accepted |  | — | — |
+| [0033](.devnote/0033-docsync-builtin.md) | 2026-12-18 | doc-sync builtin：确定性的文档一致性检查 | accepted |  | — | — |
+| [0032](.devnote/0032-mcp-readonly.md) | 2026-12-18 | MCP 只读治理面（M24 / M14 第一步） | accepted |  | — | — |
+| [0031](.devnote/0031-project-run-roots.md) | 2026-12-18 | project: / run: 逻辑根（M21） | accepted |  | — | — |
+| [0030](.devnote/0030-close-idle-activate.md) | 2026-12-18 | 关闭 / 空闲回收 / 项目激活闭包检查 | accepted |  | — | — |
+| [0029](.devnote/0029-on-demand-open.md) | 2026-12-18 | M21 续：按需打开插件 = 启动硬依赖闭包 | accepted |  | — | — |
+| [0028](.devnote/0028-activation-deps.md) | 2026-12-18 | M21 续：安装容忍缺依赖，启动做激活检查 | accepted |  | — | — |
+| [0027](.devnote/0027-workflow-engine.md) | 2026-12-18 | M21 第一片：工作流执行引擎与运行目录 | accepted |  | — | — |
+| [0026](.devnote/0026-plugin-config.md) | 2026-12-18 | M23 插件配置：声明、优先级合并与 SDK 交付 | accepted |  | — | — |
+| [0025](.devnote/0025-workspace-runtime.md) | 2026-12-18 | M20 运行时切片：默认工作区、共享区与 workspace: 逻辑根 | accepted |  | — | — |
+| [0024](.devnote/0024-workspace-config.md) | 2026-12-18 | 工作区配置：WorkspaceSpec 与 workspace check | accepted |  | — | — |
+| [0023](.devnote/0023-self-bootstrap.md) | 2026-12-18 | TWC 自举：Truss 仓库成为第一个 truss.project | accepted |  | — | — |
+| [0022](.devnote/0022-twc-l1-schemas.md) | 2026-12-18 | TWC L1 首批：twc/v1 schema 与 project check | accepted |  | — | — |
+| [0021](.devnote/0021-process-tree-kill.md) | 2026-12-18 | B6 · 进程树终止 | accepted |  | — | — |
+| [0019](.devnote/0019-multi-session-state.md) | 2026-12-18 | 多会话协作协议：自描述目录、上下文包与轮次确认 | accepted |  | — | — |
+| [0020](.devnote/0020-audit-2026-12-17.md) | 2026-12-17 | 审计 2026-12-17 的处理与质量门禁 | accepted |  | — | — |
+| [0018](.devnote/0018-twc-dev-workflow.md) | 2026-12-17 | 用 TWC 治理 Truss 自身的开发流程（dogfooding workflow） | accepted |  | — | — |
+| [0017](.devnote/0017-twc-composer.md) | 2026-12-17 | TWC（Truss Workflow Composer）：项目规格与工作流合成前端 | accepted |  | — | — |
+| [0016](.devnote/0016-plugin-call.md) | 2026-12-15 | `plugin.call`：协作的两种写法 | accepted |  | — | — |
+| [0015](.devnote/0015-collaboration-runtime.md) | 2026-12-15 | 多插件协作运行时与工作区 | accepted |  | — | — |
+| [0014](.devnote/0014-reachability.md) | 2026-12-13 | 防御的可达性原则 | accepted |  | — | — |
+| [0013](.devnote/0013-M8接线方案.md) | 2026-12-12 | M8 接线方案：把调度器与能力网关接进 app | accepted |  | — | — |
+| [0012](.devnote/0012-术语拆分.md) | 2026-12-12 | 术语拆分：作者身份与运行形态 | accepted |  | — | — |
+| [0011](.devnote/0011-工具链策略.md) | 2026-12-12 | 工具链策略：内置哈希、失败关闭 | accepted |  | — | — |
+| [0010](.devnote/0010-SDK形态与构建目标.md) | 2026-12-12 | SDK 形态与构建目标 | accepted |  | — | — |
+| [0009](.devnote/0009-External文件访问边界.md) | 2026-12-12 | External 插件的文件访问：隔离优先于监控 | accepted |  | — | — |
+| [0008](.devnote/0008-文档治理.md) | 2026-12-12 | 文档治理：ROADMAP 是唯一进度源 | accepted |  | — | — |
+| [0007](.devnote/0007-调度器设计.md) | 2026-12-12 | 调度器：分层并发与失败回滚 | accepted |  | — | — |
+| [0006](.devnote/0006-External运行时加固.md) | 2026-12-11 | External 运行时的加固边界 | accepted |  | — | — |
+| [0005](.devnote/0005-observed来源与可信度.md) | 2026-12-11 | observed 的来源与可信度 | accepted |  | — | — |
+| [0004](.devnote/0004-依赖强度与降级策略.md) | 2026-12-11 | 依赖强度与降级策略：Kind 是权威 | accepted |  | — | — |
+| [0003](.devnote/0003-弃用Gin改用标准库.md) | 2026-12-10 | 弃用 Gin，改用标准库 net/http | accepted |  | — | — |
+| [0002](.devnote/0002-共享缓存.md) | 2026-12-10 | 共享缓存 | accepted |  | — | — |
+| [0001](.devnote/0001-插件形态与生产链路.md) | 2026-12-10 | 插件形态、UI 承载与编译链路 | accepted |  | — | — |
 <!-- END RECORDS:ROADMAP-DECISIONS -->
 
 ## 轮次表

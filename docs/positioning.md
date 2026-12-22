@@ -68,4 +68,4 @@ Core（工作区 / 调度 / 能力网关 / 运行时）
 
 **状态说明**（避免把规划当已实现）：v1 能力（Gate/Repair、调度、能力网关）+ v2 已落地：TWC L1 的 project / workspace
 schema 与 check（`docs/twc-schemas.md`）、默认工作区与 `shared/` 及 `workspace:` 逻辑根、M23 插件配置、
-WorkflowDAG 执行引擎与 `runs/workflows/`、`runs/rounds/` 运行目录、多 workflow（`workflows/<id>.json`）、项目运行宿主入口/CLI/MCP、跨插件调用（`sdk.Call`/`plugin.call`）、事件总线、wasm/Python 运行时、TWC planner HTTP/写回、MCP 治理面（含 round/twc 工具）与多会话检查点协议（M30 round/lease/fencing/handoff）。仍属后续：TWC L2/L2.5、UI/云/市场，以及 `failurePolicy: retry`/slots 运行时消费等长尾。证据见 `docs/refs.md`、`docs/repair-eval.md`。
+WorkflowDAG 执行引擎与 `runs/workflows/` 运行目录、多 workflow（`workflows/<id>.json`）、项目运行宿主入口/CLI/MCP、跨插件调用（`sdk.Call`/`plugin.call`）、事件总线、wasm/Python 运行时、TWC planner HTTP/写回、MCP 治理面（含 round/twc 工具）与多会话检查点协议（M30 round/lease/fencing/handoff，RoundJournal 存宿主 dataDir）。仍属后续：TWC L2/L2.5、UI/云/市场，以及 `failurePolicy: retry`/slots 运行时消费等长尾。证据见 `docs/refs.md`、`docs/repair-eval.md`。

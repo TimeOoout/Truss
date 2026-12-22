@@ -1,0 +1,97 @@
+// 本文件（round_journal_validation_test.go）：active journal 与 runs 缓存淘汰的回归测试。
+//
+// truss: v2.5.8-alpha
+package app
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	twcproject "github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/round"
+)
+
+func journalProject(t *testing.T) string {
+	t.Helper()
+	root := writeStandardProject(t)
+	pj := filepath.Join(root, "truss.project")
+	if err := os.MkdirAll(filepath.Join(pj, "workflows"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pj, "project.json"), []byte(`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pj, "workflows", "default.json"), []byte(`{"schemaVersion":"twc/v1","nodes":[{"id":"build","builtin":"project-check"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+func TestActiveJournalRunWithEvictedRunJSONIsValidated(t *testing.T) {
+	round.SetDataDir(t.TempDir())
+	t.Cleanup(func() { round.SetDataDir("") })
+	root := journalProject(t)
+	start, err := round.Start(root, "build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		_, _ = round.FinishFenced(root, start.Round.ID, "ok", "done", start.Round.FencingToken)
+	}()
+	if err := round.AppendRunEvent(root, "run-evicted", "started"); err != nil {
+		t.Fatal(err)
+	}
+	if err := round.AppendRunEvent(root, "run-evicted", "succeeded"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := validateRoundJournals(root); err != nil {
+		t.Fatalf("active journal run 已有终态 action 时，缓存淘汰 run.json 不应让 records-validate 失败: %v", err)
+	}
+}
+
+func TestMaintainRunsCachePreservesActiveJournalRuns(t *testing.T) {
+	round.SetDataDir(t.TempDir())
+	t.Cleanup(func() { round.SetDataDir("") })
+	root := journalProject(t)
+	start, err := round.Start(root, "build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		_, _ = round.FinishFenced(root, start.Round.ID, "ok", "done", start.Round.FencingToken)
+	}()
+	if err := round.AppendRunEvent(root, "run-old", "started"); err != nil {
+		t.Fatal(err)
+	}
+	if err := round.AppendRunEvent(root, "run-old", "succeeded"); err != nil {
+		t.Fatal(err)
+	}
+	runsRoot := filepath.Join(round.StateDir(root), "runs", "workflows")
+	mk := func(name string, at time.Time) {
+		t.Helper()
+		dir := filepath.Join(runsRoot, name)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "run.json"), []byte("01234567890123456789"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(dir, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := time.Now()
+	mk("run-old", now.Add(-2*time.Hour))
+	mk("run-new", now.Add(-time.Hour))
+	s := newStack(nil, "127.0.0.1:1", nil)
+	s.runsDir = runsRoot
+	s.maintainRunsCache(&twcproject.ProjectSpec{RunsCacheMaxBytes: 1}, root)
+	if _, err := os.Stat(filepath.Join(runsRoot, "run-old")); err != nil {
+		t.Fatalf("active journal 已登记 run 不应被缓存淘汰: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(runsRoot, "run-new")); !os.IsNotExist(err) {
+		t.Fatalf("未受保护的旧 run 应被淘汰: %v", err)
+	}
+}

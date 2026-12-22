@@ -48,7 +48,7 @@ truss.workspace/
 | `permissions` | string[] | 否 | 项目级能力白名单；元素非空（P-019）；**显式 `[]` = 全拒绝**（与未写不同；未写才回退工作区 `permissions`） |
 | `twc` | object | 否 | `{planner}`：TWC planner provider（插件短名或 `publisher/name`），覆盖工作区 `twc.planner`（P-020） |
 | `failurePolicy` | string | 否 | `abort`（默认）/ `skip` / `retry` |
-| `runsCacheMaxBytes` | int64 | 否 | runs 缓存容量上限（字节）；`0`/省略 = 不自动清理。每次新 workflow run / round start 时清理对应命名空间里最旧的目录，活动 run/round 不删。 |
+| `runsCacheMaxBytes` | int64 | 否 | `runs/workflows/<run-id>/` 缓存容量上限（字节）；`0`/省略 = 不自动清理。每次新 workflow run 启动时清理最旧目录，保留活动 run 与 active round RoundJournal 已登记的 run。 |
 | `approvals` | object | 否 | M32 运行时权限申请策略：`{enabled: bool, approver: "agent"|"human"}`；默认关闭。approver 省略按 human 处理。启用后插件只能申请已声明但被 allowlist 拦截的能力。 |
 
 ### 2.2 WorkflowDAG（`workflows/<id>.json`）

@@ -1,7 +1,7 @@
 // 本文件（cache.go）：runs 缓存容量清理（runsCacheMaxBytes）。
 //
-// 只清理 runs/workflows/<run-id> 或 runs/rounds/<round-id> 的直接子目录，按 ModTime 从旧到新删；
-// 活动 run/round 由调用方放进 preserve 集合，不删除非本命名空间的目录。
+// 只清理 runs/workflows/<run-id> 的直接子目录，按 ModTime 从旧到新删；
+// 活动 run 与 active round journal 已登记的 run 由调用方放进 preserve 集合，不删除非 run 目录。
 //
 // truss: v2.4.0-beta.1
 package workspace

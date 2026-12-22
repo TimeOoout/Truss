@@ -73,7 +73,7 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 | `internal/records` | Truss 标准记录契约：ROADMAP/devnote/CR round 解析、枚举与外键类型、内嵌标准模板 | 标准库 |
 | `twc/workflow` | WorkflowDAG 执行引擎：拓扑顺序、`${node.output}` 绑定、builtin 钩子、运行目录 | twc/project, twc/workspace |
 | `twc/planner` | TWC 规划层契约：TwcPlan 请求/响应类型与 Planner 接口（实现是 SDK 插件） | 标准库 |
-| `twc/round` | M30 检查点协议：项目级 stateVersion + round start/finish + lease/fencing/context/handoff（.truss/rounds.json，原子写/文件锁/冲突拒绝） | twc/project, records |
+| `twc/round` | M30 检查点协议：项目级 stateVersion + round start/finish + lease/fencing/context/handoff；宿主 dataDir 下的 rounds.json 生命周期索引与 rounds/<roundId>.json RoundJournal（原子写/文件锁/冲突拒绝） | twc/project, records |
 | `internal/mcp` | MCP 治理面（stdio JSON-RPC 2.0）：只读治理工具 + round 检查点 + 可选 -allow-write 具名写工具（workflow/run/planner/plugin lifecycle）+ resources | contractdocs, gate, manifest, registry, repair, twc/project, twc/round |
 | `internal/contractdocs` | 内嵌 docs 专题与规则查询（truss docs / explain、MCP resources） | 标准库 |
 | `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、工作区、插件配置、项目工作流入口、TWC planner 适配、事件总线 | bus, capability, httpapi, logging, manifest, pluginconfig, records, registry, runtime, scheduler, toolchain, twc/planner, twc/project, twc/round, twc/workflow, twc/workspace |
@@ -115,7 +115,7 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 
 配置 schema 与离线校验已实现：`twc/project`（`project check`）、`twc/workspace`（`workspace check`）。
 运行时已实现（M20 切片）：启动时发现工作区（cwd 向上找 `truss.workspace/`）或创建与 `.truss` 同级的默认 `workspace/`、确保 `shared/` 共享区存在、`workspace:` 逻辑根（`workspace.read` / `workspace.write`）。
-`project:` / `run:` 逻辑根已提供（`project.read/write`、`run.read/write`）；`runs/workflows/<run-id>/` 由工作流引擎创建并作为 `run:` 根，`runs/rounds/<round-id>/` 为 round 检查点目录；工作区 `permissions` 白名单已在能力网关运行时生效（项目 permissions 优先）；并发多 run 各有独立 runId/目录/记录，但并发期间 `project:`/`run:` 根 fail closed（仅单活动 run 时可用；逐 run 权限路由未做）。
+`project:` / `run:` 逻辑根已提供（`project.read/write`、`run.read/write`）；`runs/workflows/<run-id>/` 由工作流引擎创建并作为 `run:` 根；round 不再创建 `runs/rounds/` 目录，生命周期索引在宿主 dataDir 的 `projects/<projectID>/rounds.json`，过程记录在同目录 `rounds/<roundId>.json` RoundJournal；工作区 `permissions` 白名单已在能力网关运行时生效（项目 permissions 优先）；并发多 run 各有独立 runId/目录/记录，但并发期间 `project:`/`run:` 根 fail closed（仅单活动 run 时可用；逐 run 权限路由未做）。
 
 自描述目录：目录里有 `truss.workspace/workspace.json` 就是工作区根，有 `truss.project/project.json` 就是项目根
 （类似 git 找 `.git`）。`.truss/` 只做运行时目录（插件、`admin.token`、插件数据、`index.json`、工具链、临时文件、日志），

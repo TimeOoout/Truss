@@ -92,6 +92,11 @@ func journalRelPath(roundID string) string {
 	return "rounds/" + roundID + ".json"
 }
 
+// StateDir returns the per-project dataDir state directory (containing rounds.json and runs/).
+func StateDir(projectDir string) string {
+	return filepath.Dir(statePath(projectDir))
+}
+
 func nowRFC3339() string { return time.Now().UTC().Format(time.RFC3339) }
 
 func writeJournal(projectDir string, j Journal) error {

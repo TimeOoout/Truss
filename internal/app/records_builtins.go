@@ -188,6 +188,30 @@ func validateRoundJournals(root string) (int, error) {
 	for _, r := range rounds {
 		roundByID[r.RoundID] = r
 	}
+	stateDir := twcround.StateDir(root)
+	runRound := map[string]string{}
+	runStatus := map[string]string{}
+	if ents, rerr := os.ReadDir(filepath.Join(stateDir, "runs", "workflows")); rerr == nil {
+		for _, e := range ents {
+			if !e.IsDir() {
+				continue
+			}
+			raw, ferr := os.ReadFile(filepath.Join(stateDir, "runs", "workflows", e.Name(), "run.json"))
+			if ferr != nil {
+				continue
+			}
+			var rr struct {
+				RunID   string `json:"runId"`
+				RoundID string `json:"roundId"`
+				Status  string `json:"status"`
+			}
+			if json.Unmarshal(raw, &rr) != nil || rr.RunID == "" {
+				continue
+			}
+			runRound[rr.RunID] = rr.RoundID
+			runStatus[rr.RunID] = rr.Status
+		}
+	}
 	for _, id := range ids {
 		j, err := twcround.ReadJournal(root, id)
 		if err != nil {
@@ -206,6 +230,23 @@ func validateRoundJournals(root string) (int, error) {
 		for _, a := range j.Actions {
 			if a.Kind == "run" && a.Ref != "" && !seenRuns[a.Ref] {
 				return 0, fmt.Errorf("%s: action 引用未登记 runId %q", id, a.Ref)
+			}
+		}
+		for _, rid := range j.RunIDs {
+			rrRound, ok := runRound[rid]
+			if !ok {
+				return 0, fmt.Errorf("%s: journal runId %q 无对应 run.json", id, rid)
+			}
+			if rrRound != j.RoundID {
+				return 0, fmt.Errorf("%s: run %q roundId=%q 与 journal 不一致", id, rid, rrRound)
+			}
+			if j.Outcome != "" && (runStatus[rid] == "running" || runStatus[rid] == "waiting") {
+				return 0, fmt.Errorf("%s: finish 后的 round 仍绑定未终态 run %q", id, rid)
+			}
+		}
+		for rid, rrRound := range runRound {
+			if rrRound == id && !seenRuns[rid] {
+				return 0, fmt.Errorf("%s: run %q 绑定本 round 但 journal runIds 缺失", id, rid)
 			}
 		}
 		for _, a := range j.Artifacts {

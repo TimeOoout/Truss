@@ -32,6 +32,7 @@ const validSpec = `{
 
 const validDAG = `{
   "schemaVersion": "twc/v1",
+  "inputs": {"submission": {"type": "string", "description": "submission"}},
   "nodes": [
     {"id": "read", "plugin": "github.com/timeooout/reader", "tool": "ReadNote",
      "inputs": {"file": "${inputs.submission}"}, "outputs": ["data"],

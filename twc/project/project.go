@@ -122,8 +122,17 @@ type WorkflowDecision struct {
 
 // WorkflowDAG 对应 truss.project/workflow.json。
 type WorkflowDAG struct {
-	SchemaVersion string         `json:"schemaVersion"`
-	Nodes         []WorkflowNode `json:"nodes"`
+	SchemaVersion string                   `json:"schemaVersion"`
+	Inputs        map[string]WorkflowInput `json:"inputs,omitempty"`
+	Nodes         []WorkflowNode           `json:"nodes"`
+}
+
+// WorkflowInput is the caller/agent -> workflow input declaration (0088).
+type WorkflowInput struct {
+	Type        string          `json:"type"`
+	Required    bool            `json:"required,omitempty"`
+	Default     json.RawMessage `json:"default,omitempty"`
+	Description string          `json:"description,omitempty"`
 }
 
 // GapPluginSpec 对应 truss.project/gap-plugins/<id>.json。
@@ -387,6 +396,26 @@ func validateWorkflowDAG(d *WorkflowDAG) []Violation {
 		vs = append(vs, errV("P-010", "workflow.json#nodes", "workflow 至少需要一个节点"))
 		return vs
 	}
+	inputTypes := map[string]bool{"string": true, "number": true, "boolean": true, "object": true, "array": true}
+	for name, in := range d.Inputs {
+		if !nameRE.MatchString(name) {
+			vs = append(vs, errV("P-030", "workflow.json#inputs."+name, "input 名必须是 nameRE"))
+		}
+		if !inputTypes[in.Type] {
+			vs = append(vs, errV("P-030", "workflow.json#inputs."+name+".type", "input type 只能是 string/number/boolean/object/array"))
+		}
+		if in.Required && len(in.Default) > 0 && strings.TrimSpace(string(in.Default)) != "null" {
+			vs = append(vs, errV("P-030", "workflow.json#inputs."+name+".default", "required=true 与 default 互斥"))
+		}
+		if len(in.Default) > 0 && strings.TrimSpace(string(in.Default)) != "null" {
+			var v any
+			dec := json.NewDecoder(strings.NewReader(string(in.Default)))
+			dec.UseNumber()
+			if dec.Decode(&v) != nil || !workflowInputTypeOK(in.Type, v) {
+				vs = append(vs, errV("P-031", "workflow.json#inputs."+name+".default", "default 不匹配 input type"))
+			}
+		}
+	}
 
 	ids := map[string]bool{}
 	for i, n := range d.Nodes {
@@ -443,6 +472,11 @@ func validateWorkflowDAG(d *WorkflowDAG) []Violation {
 			vs = append(vs, errV("P-016", base+".timeoutSeconds", "timeoutSeconds 不能为负"))
 		}
 		vs = append(vs, validateWorkspaceSlots(n.Slots, base+".slots")...)
+		if n.Builtin != "" || n.Decision != nil {
+			if len(n.Inputs) > 0 {
+				vs = append(vs, errV("P-032", base+".inputs", "只有 plugin+tool 节点可以写 inputs"))
+			}
+		}
 	}
 
 	// after 引用与环检测（Kahn）。
@@ -483,7 +517,50 @@ func validateWorkflowDAG(d *WorkflowDAG) []Violation {
 	if visited != len(ids) {
 		vs = append(vs, errV("P-014", "workflow.json#nodes", "workflow 的 after 关系存在环"))
 	}
+	for i, n := range d.Nodes {
+		for key, v := range n.Inputs {
+			if !strings.HasPrefix(v, "${") {
+				continue
+			}
+			if !strings.HasSuffix(v, "}") {
+				vs = append(vs, errV("P-033", fmt.Sprintf("workflow.json#nodes[%d].inputs.%s", i, key), "引用必须整体为 ${...}"))
+				continue
+			}
+			inner := strings.TrimSuffix(strings.TrimPrefix(v, "${"), "}")
+			if strings.HasPrefix(inner, "inputs.") {
+				name := strings.TrimPrefix(inner, "inputs.")
+				if _, ok := d.Inputs[name]; !ok {
+					vs = append(vs, errV("P-033", fmt.Sprintf("workflow.json#nodes[%d].inputs.%s", i, key), "引用了未声明的 input: "+name))
+				}
+			} else if inner != "project.root" {
+				if !strings.HasSuffix(inner, ".output") || !ids[strings.TrimSuffix(inner, ".output")] {
+					vs = append(vs, errV("P-033", fmt.Sprintf("workflow.json#nodes[%d].inputs.%s", i, key), "只支持 ${inputs.name} / ${project.root} / ${<node>.output}"))
+				}
+			}
+		}
+	}
 	return vs
+}
+
+func workflowInputTypeOK(t string, v any) bool {
+	switch t {
+	case "string":
+		_, ok := v.(string)
+		return ok
+	case "number":
+		_, ok := v.(json.Number)
+		return ok
+	case "boolean":
+		_, ok := v.(bool)
+		return ok
+	case "object":
+		_, ok := v.(map[string]any)
+		return ok
+	case "array":
+		_, ok := v.([]any)
+		return ok
+	}
+	return false
 }
 
 // ParseGapPluginSpec 解析并校验 gap-plugins/<id>.json。

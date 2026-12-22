@@ -36,6 +36,7 @@ import (
 	"github.com/TimeOoout/truss/internal/logging"
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/internal/runstore"
 	"github.com/TimeOoout/truss/internal/scheduler"
 )
 
@@ -88,7 +89,7 @@ func Run(ctx context.Context, cfg Config) error {
 		return err
 	}
 	defer unlock()
-	if recovered := recoverInterruptedRuns(dataDir); recovered > 0 {
+	if recovered := runstore.RecoverInterruptedRuns(dataDir); recovered > 0 {
 		slog.Info("runs.recovered", "count", recovered)
 	}
 

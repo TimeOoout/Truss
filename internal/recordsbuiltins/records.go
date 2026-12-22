@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/TimeOoout/truss/internal/records"
+	"github.com/TimeOoout/truss/internal/runstore"
 	twcround "github.com/TimeOoout/truss/twc/round"
 	"github.com/TimeOoout/truss/twc/workflow"
 )
@@ -204,26 +205,13 @@ func validateRoundJournals(store *twcround.Store) (int, error) {
 	stateDir := store.StateDir()
 	runRound := map[string]string{}
 	runStatus := map[string]string{}
-	if ents, rerr := os.ReadDir(filepath.Join(stateDir, "runs", "workflows")); rerr == nil {
-		for _, e := range ents {
-			if !e.IsDir() {
-				continue
-			}
-			raw, ferr := os.ReadFile(filepath.Join(stateDir, "runs", "workflows", e.Name(), "run.json"))
-			if ferr != nil {
-				continue
-			}
-			var rr struct {
-				RunID   string `json:"runId"`
-				RoundID string `json:"roundId"`
-				Status  string `json:"status"`
-			}
-			if json.Unmarshal(raw, &rr) != nil || rr.RunID == "" {
-				continue
-			}
-			runRound[rr.RunID] = rr.RoundID
-			runStatus[rr.RunID] = rr.Status
+	runs := (runstore.Store{RunsDir: filepath.Join(stateDir, "runs", "workflows")}).List()
+	for _, rr := range runs {
+		if rr.RunID == "" {
+			continue
 		}
+		runRound[rr.RunID] = rr.RoundID
+		runStatus[rr.RunID] = rr.Status
 	}
 	for _, id := range ids {
 		j, err := store.Journal(id)

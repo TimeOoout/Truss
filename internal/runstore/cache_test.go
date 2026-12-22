@@ -1,4 +1,8 @@
-package workspace
+// 本文件（cache_test.go）：runstore runs 缓存淘汰策略测试。
+//
+// truss: v2.5.8-alpha
+
+package runstore
 
 import (
 	"os"

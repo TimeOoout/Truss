@@ -4,7 +4,7 @@
 // 活动 run 与 active round journal 已登记的 run 由调用方放进 preserve 集合，不删除非 run 目录。
 //
 // truss: v2.4.0-beta.1
-package workspace
+package runstore
 
 import (
 	"errors"

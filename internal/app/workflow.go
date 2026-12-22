@@ -24,6 +24,7 @@ import (
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/pluginconfig"
 	"github.com/TimeOoout/truss/internal/recordsbuiltins"
+	"github.com/TimeOoout/truss/internal/runstore"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/round"
 	"github.com/TimeOoout/truss/twc/workflow"
@@ -165,7 +166,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	}
 	runDir := ""
 	if s.runsDir != "" {
-		runDir, err = ensureRunDir(s.runsDir, runID)
+		runDir, err = runstore.EnsureRunDir(s.runsDir, runID)
 		if err != nil {
 			return nil, err
 		}
@@ -256,7 +257,7 @@ func (s *stack) maintainRunsCache(spec *project.ProjectSpec, projectRoot string)
 			}
 		}
 	}
-	if _, _, cerr := workspace.CleanRunCache(s.runsRoot(), spec.RunsCacheMaxBytes, preserve); cerr != nil && s.logf != nil {
+	if _, _, cerr := runstore.CleanRunCache(s.runsRoot(), spec.RunsCacheMaxBytes, preserve); cerr != nil && s.logf != nil {
 		s.logf("runs.cache.cleanup.failed", map[string]any{"error": cerr.Error()})
 	}
 }

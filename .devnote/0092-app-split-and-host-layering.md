@@ -178,3 +178,12 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - 原 `records_builtins_test.go` 的标准记录校验、索引重建、非法记录测试迁到新包，并增加 cr/cr-fix 最新轮次记录测试；app 侧 journal 集成回归保留。
 - `README` 包结构表与 `docs/architecture.md` 包依赖表已加入新包；app 的依赖表移除 records（不再直接 import）并加入 recordsbuiltins。
 - 不改协议、schema 或 dataDir 布局；app 外不得 import `internal/app`，新包直接依赖仅 `internal/records`、`twc/round`、`twc/workflow`。
+
+### 切片 2：`internal/runstore`
+
+- 新建 `internal/runstore`：`runstore.go` 迁出 `Record`、`ValidRunID`、`ProjectRunsDir`、`EnsureRunDir`、`Store{DataDir,RunsDir}` 的 `Save` / `List` / `Get` / `FindRoot` / `ReadAt` 与 Windows `renameRunRecord` 重试；`cache.go` 从 `twc/workspace` 迁入 `CleanRunCache`；`recovery.go` 迁入 `RecoverInterruptedRuns`。
+- `internal/app/workflow_runs.go` 只留协调层：`RunRecord` 兼容别名、活动 `activeRuns`/`activeRunIDs`/`activeProjects` 注册与 host root 切换、项目归属过滤、审批注入、`preserveRunIDs`；存储路径与读写/列表/查找都委托 `runstore.Store`。
+- app 的 `maintainRunsCache` 仍负责计算 preserve（活动 run + active round journal 已登记 run），再调用 `runstore.CleanRunCache`；schema/路径/输出保持不变。
+- `recordsbuiltins.validateRoundJournals` 改用 `runstore.Store.List()` 读取 run.json，不再手拼 run 目录与 JSON 解析。
+- 测试：原 `twc/workspace/cache_test.go` 与 app `recovery_test.go` 迁入新包，新增 runstore 路径安全/跨项目读写/列表查找测试；app 既有 journal/cache 集成回归保持。
+- `README` 与 `docs/architecture.md` 包表/依赖表同步：新包直接依赖 `capability`、`twc/workflow`，recordsbuiltins 增加 `runstore`；`twc/workspace` 不再拥有 runs 缓存清理。

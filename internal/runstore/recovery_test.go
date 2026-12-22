@@ -1,4 +1,8 @@
-package app
+// 本文件（recovery_test.go）：runstore 启动恢复 run.json 的测试。
+//
+// truss: v2.5.8-alpha
+
+package runstore
 
 import (
 	"encoding/json"
@@ -10,7 +14,7 @@ import (
 
 func TestRecoverInterruptedRuns(t *testing.T) {
 	data := t.TempDir()
-	dir := projectRunsDir(data, "p1")
+	dir := ProjectRunsDir(data, "p1")
 	runDir := filepath.Join(dir, "r1")
 	if err := os.MkdirAll(runDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -19,11 +23,11 @@ func TestRecoverInterruptedRuns(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"runId":"r1","status":"waiting"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if n := recoverInterruptedRuns(data); n != 1 {
+	if n := RecoverInterruptedRuns(data); n != 1 {
 		t.Fatalf("recovered=%d", n)
 	}
 	raw, _ := os.ReadFile(path)
-	var rec RunRecord
+	var rec Record
 	if json.Unmarshal(raw, &rec) != nil || rec.Status != "failed" || rec.FinishedAt == nil || !strings.Contains(rec.Error, "宿主重启") {
 		t.Fatalf("not recovered: %s", raw)
 	}

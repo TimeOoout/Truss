@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/TimeOoout/truss/internal/httpapi"
+	"github.com/TimeOoout/truss/internal/runstore"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/workflow"
 	"github.com/TimeOoout/truss/twc/workspace"
@@ -41,7 +42,7 @@ func (s *stack) forkForProject(ctx *projectContext) *stack {
 	rt.dataDir = s.dataDir
 	rt.ownContext = ctx
 	if s.dataDir != "" {
-		rt.runsDir = projectRunsDir(s.dataDir, ctx.ID)
+		rt.runsDir = runstore.ProjectRunsDir(s.dataDir, ctx.ID)
 	}
 	rt.toolchainRoot = s.toolchainRoot
 	rt.idleTimeout = s.idleTimeout
@@ -60,7 +61,7 @@ func (s *stack) runBuiltinOnlyWorkflow(ctx context.Context, pjDir string, spec *
 	runDir := ""
 	if rt.runsDir != "" {
 		var err error
-		runDir, err = ensureRunDir(rt.runsDir, runID)
+		runDir, err = runstore.EnsureRunDir(rt.runsDir, runID)
 		if err != nil {
 			return nil, err
 		}

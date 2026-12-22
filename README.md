@@ -175,6 +175,7 @@ internal/toolchain/    Go / Python 工具链下载与解压
 internal/pluginconfig/ 插件有效配置合并（默认 < 工作区 < 项目）
 internal/records/      标准记录契约与内嵌模板（ROADMAP / devnote / CR round）
 internal/recordsbuiltins/ 标准记录 builtin（records-validate / index-build / CR record）
+internal/runstore/      workflow run.json 持久化、列表/查找、缓存淘汰与启动恢复
 internal/contractdocs/ 内嵌 docs 专题 / 规则查询（truss docs / explain、MCP resources）
 internal/mcp/          MCP 治理面（stdio JSON-RPC；含 round_start/round_finish/twc_context）
 twc/project/           TWC 内核：项目规格 / WorkflowDAG 契约 + project check / 激活检查

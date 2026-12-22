@@ -284,6 +284,7 @@ func StartWithWorkflow(dir, workflow, node string) (StartResult, error) {
 	if raw, merr := json.MarshalIndent(ctxPack, "", "  "); merr == nil {
 		_ = os.WriteFile(filepath.Join(runDir, "context.json"), raw, 0o644)
 	}
+	_ = writeJournal(root, Journal{RoundID: r.ID, Workflow: r.Workflow, Node: r.Node, Status: "started", StartedAt: r.StartedAt.Format(time.RFC3339)})
 	return StartResult{Round: r, Context: ctxPack}, nil
 }
 
@@ -359,6 +360,9 @@ func FinishWithHandoff(dir, roundID, outcome, summary string, fencing uint64, ha
 	}
 	if raw, merr := json.MarshalIndent(done, "", "  "); merr == nil {
 		_ = os.WriteFile(filepath.Join(root, "runs", "rounds", done.ID, "handoff.json"), raw, 0o644)
+	}
+	if nowF := done.FinishedAt; nowF != nil {
+		_ = writeJournal(root, Journal{RoundID: done.ID, Workflow: done.Workflow, Node: done.Node, Status: "finished", Outcome: done.Outcome, StartedAt: done.StartedAt.Format(time.RFC3339), FinishedAt: nowF.Format(time.RFC3339), Summary: done.Summary, Artifacts: handoff.Artifacts, Next: handoff.Next, OpenQuestions: handoff.OpenQuestions})
 	}
 	return FinishResult{State: st, Round: done}, nil
 }

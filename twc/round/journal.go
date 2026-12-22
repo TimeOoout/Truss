@@ -1,0 +1,72 @@
+// 本文件（journal.go）：0088 RoundJournal 初版（truss.round-journal/v1，dataDir projects/<id>/rounds/<roundId>.json）。
+//
+// truss: v2.5.8-alpha
+
+package round
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+)
+
+type JournalDecision struct {
+	Node   string `json:"node"`
+	Actor  string `json:"actor,omitempty"`
+	Prompt string `json:"prompt,omitempty"`
+	Answer string `json:"answer"`
+}
+
+type JournalAction struct {
+	Kind   string `json:"kind"`
+	RunID  string `json:"runId,omitempty"`
+	Status string `json:"status,omitempty"`
+}
+
+type Journal struct {
+	Schema        string            `json:"schema"`
+	RoundID       string            `json:"roundId"`
+	Workflow      string            `json:"workflow"`
+	Node          string            `json:"node"`
+	Status        string            `json:"status"`
+	Outcome       string            `json:"outcome,omitempty"`
+	StartedAt     string            `json:"startedAt"`
+	FinishedAt    string            `json:"finishedAt,omitempty"`
+	RunIDs        []string          `json:"runIds,omitempty"`
+	Decisions     []JournalDecision `json:"decisions,omitempty"`
+	Actions       []JournalAction   `json:"actions,omitempty"`
+	Artifacts     []string          `json:"artifacts,omitempty"`
+	Summary       string            `json:"summary,omitempty"`
+	Next          string            `json:"next,omitempty"`
+	OpenQuestions []string          `json:"openQuestions,omitempty"`
+}
+
+func journalPath(projectDir, roundID string) string {
+	return filepath.Join(filepath.Dir(statePath(projectDir)), "rounds", roundID+".json")
+}
+
+func writeJournal(projectDir string, j Journal) error {
+	j.Schema = "truss.round-journal/v1"
+	path := journalPath(projectDir, j.RoundID)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	raw, err := json.MarshalIndent(j, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), "journal-*.tmp")
+	if err != nil {
+		return err
+	}
+	name := tmp.Name()
+	defer os.Remove(name)
+	if _, err := tmp.Write(append(raw, '\n')); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(name, path)
+}

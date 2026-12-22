@@ -17,21 +17,16 @@ package app
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
-	"runtime/debug"
-	"strings"
 	"sync"
 	"time"
 
+	"github.com/TimeOoout/truss/internal/host"
 	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/internal/logging"
 	"github.com/TimeOoout/truss/internal/manifest"
@@ -84,7 +79,7 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	// 单实例锁：两个进程写同一个 index.json 会互相覆盖
 	//（IDE 里跑着一个、命令行又起一个，就是这种场面）。
-	unlock, err := lockDataDir(dataDir)
+	unlock, err := host.LockDataDir(dataDir)
 	if err != nil {
 		return err
 	}
@@ -94,7 +89,7 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 
 	// 端口被占用时自动顺延：本地工具不该因为"上次没退干净"就起不来。
-	ln, addr, err := listenWithFallback(cfg.Addr)
+	ln, addr, err := host.ListenWithFallback(cfg.Addr)
 	if err != nil {
 		return err
 	}
@@ -139,7 +134,7 @@ func Run(ctx context.Context, cfg Config) error {
 	// 管理员令牌另外生成并落盘：安装/卸载端点需要它，而它没有别的下发渠道
 	// （插件拿到的是各自的能力令牌）。文件权限 0600；Windows 上 0600 只映射只读位，不是 ACL 隔离，
 	// 不应据此声称同一用户外的进程读不到令牌（见 CONVENTIONS / 安全文档）。
-	token, err := newToken()
+	token, err := host.NewToken()
 	if err != nil {
 		return fmt.Errorf("生成管理员令牌失败: %w", err)
 	}
@@ -152,7 +147,7 @@ func Run(ctx context.Context, cfg Config) error {
 		return fmt.Errorf("设置管理员令牌权限失败: %w", err)
 	}
 	lg.Info("admin.token", map[string]any{"path": adminTokenPath})
-	approvalToken, err := newToken()
+	approvalToken, err := host.NewToken()
 	if err != nil {
 		return fmt.Errorf("生成人类审批凭据失败: %w", err)
 	}
@@ -232,7 +227,7 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 
 	srv := &http.Server{
-		Handler: withLogging(lg, httpapi.LocalHostOnly(newHandler(cfg.Version, store, capDeps,
+		Handler: host.WithLogging(lg, httpapi.LocalHostOnly(newHandler(cfg.Version, store, capDeps,
 			httpapi.WithPluginStatus(statusFn),
 			httpapi.WithLogs(logsFn),
 			httpapi.WithDataDir(dataDir),
@@ -346,59 +341,6 @@ func newHandler(version string, store httpapi.PluginStore, caps httpapi.Capabili
 	return httpapi.NewRouter(version, append(base, opts...)...)
 }
 
-// newToken 生成宿主令牌。
-func newToken() (string, error) {
-	b := make([]byte, 32)
-	if _, err := rand.Read(b); err != nil {
-		// fail-closed（审计 B1）：令牌可预测等于没有鉴权，
-		// 宁可启动失败，也不发一个弱令牌出去。
-		return "", fmt.Errorf("读取系统随机源失败: %w", err)
-	}
-	return hex.EncodeToString(b), nil
-}
-
-// loadInstalled 读出全部已安装插件，并建立 名称 → 数据/产物目录 的映射。
-func loadInstalled(reg *registry.Registry) (
-	[]*manifest.Manifest, map[string]string, map[string]string, error,
-) {
-	recs := reg.List()
-	manifests := make([]*manifest.Manifest, 0, len(recs))
-	dirs := make(map[string]string, len(recs))
-	pluginDirs := make(map[string]string, len(recs))
-
-	for _, rec := range recs {
-		var m manifest.Manifest
-		if err := json.Unmarshal(rec.Manifest, &m); err != nil {
-			return nil, nil, nil, fmt.Errorf("清单 %s 损坏: %w", rec.ID, err)
-		}
-		pluginBase := filepath.Join(reg.Root(), ".plugin", rec.Dir)
-		if rec.Hash != "" {
-			raw, herr := os.ReadFile(filepath.Join(pluginBase, rec.Entry))
-			if herr != nil {
-				return nil, nil, nil, fmt.Errorf("读取已安装产物 %s 失败: %w", rec.Name, herr)
-			}
-			sum := sha256.Sum256(raw)
-			if got := hex.EncodeToString(sum[:]); !strings.EqualFold(got, rec.Hash) {
-				return nil, nil, nil, fmt.Errorf("已安装产物 %s 哈希不匹配（可能被替换）: got %s want %s", rec.Name, got, rec.Hash)
-			}
-		}
-		for name, want := range rec.FileHashes {
-			raw, herr := os.ReadFile(filepath.Join(pluginBase, name))
-			if herr != nil {
-				return nil, nil, nil, fmt.Errorf("读取已安装文件 %s/%s 失败: %w", rec.Name, name, herr)
-			}
-			sum := sha256.Sum256(raw)
-			if got := hex.EncodeToString(sum[:]); !strings.EqualFold(got, want) {
-				return nil, nil, nil, fmt.Errorf("已安装文件 %s/%s 哈希不匹配（可能被替换）", rec.Name, name)
-			}
-		}
-		manifests = append(manifests, &m)
-		dirs[rec.Name] = reg.DataDir(rec)
-		pluginDirs[rec.Name] = filepath.Join(reg.Root(), ".plugin", rec.Dir)
-	}
-	return manifests, dirs, pluginDirs, nil
-}
-
 // loggedStore 在注册表外面包一层事件记录。
 //
 // 用装饰器而不是让 registry 依赖 logging：注册表是纯存储，不该知道日志长什么样；
@@ -508,30 +450,4 @@ func (s *loggedStore) Uninstall(id string) error {
 		s.setActivation(nil)
 	}
 	return nil
-}
-
-// withLogging 记录每个请求，并在 panic 时写崩溃现场。
-//
-// 放在最外层而不是 httpapi 里：这一层能看到"所有"请求，包括将来可能加进来的
-// 静态资源与 SSE；而 httpapi 只该关心业务路由。
-func withLogging(l *logging.Logger, next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		start := time.Now()
-
-		defer func() {
-			if v := recover(); v != nil {
-				_ = l.Crash(v, debug.Stack())
-				l.Error("http.panic", map[string]any{"method": r.Method, "path": r.URL.Path})
-				http.Error(w, "internal error", http.StatusInternalServerError)
-				return
-			}
-			l.Info("http.request", map[string]any{
-				"method": r.Method,
-				"path":   r.URL.Path,
-				"ms":     time.Since(start).Milliseconds(),
-			})
-		}()
-
-		next.ServeHTTP(w, r)
-	})
 }

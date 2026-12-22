@@ -5,7 +5,7 @@
 //
 // truss: v1.0.9-rc.3
 
-package app
+package host
 
 import (
 	"fmt"
@@ -25,7 +25,7 @@ import (
 // 取舍：进程被强杀时锁文件会残留，所以错误信息里给出路径与 PID，
 // 明确告诉用户"确认没有实例后可以手动删"。不做自动清理——
 // 猜错一次就会让两个进程同时跑，代价比手动删文件大。
-func lockDataDir(dir string) (func(), error) {
+func LockDataDir(dir string) (func(), error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, fmt.Errorf("创建数据目录失败: %w", err)
 	}
@@ -90,7 +90,7 @@ func lockDataDir(dir string) (func(), error) {
 // listenWithFallback 监听 addr；端口被占用时在同一主机上顺延最多 2 个端口。
 //
 // 只顺延端口，不改主机：把 127.0.0.1 换成 0.0.0.0 属于安全降级，绝不能自动做。
-func listenWithFallback(addr string) (net.Listener, string, error) {
+func ListenWithFallback(addr string) (net.Listener, string, error) {
 	ln, err := net.Listen("tcp", addr)
 	if err == nil {
 		return ln, dialListenerAddr(ln), nil

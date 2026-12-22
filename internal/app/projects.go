@@ -57,7 +57,7 @@ func (s *stack) ensureProjectContext(pjDir string, spec *project.ProjectSpec) (*
 		fields["projectRoot"] = root
 		s.logf(event, fields)
 	}
-	token, err := newToken()
+	token, err := host.NewToken()
 	if err != nil {
 		return nil, fmt.Errorf("生成项目 token 失败: %w", err)
 	}

@@ -6,7 +6,7 @@
 //
 // truss: v1.0.9-rc.3
 
-package app
+package host
 
 import "syscall"
 

@@ -20,6 +20,7 @@ import (
 
 	"github.com/TimeOoout/truss/internal/bus"
 	"github.com/TimeOoout/truss/internal/capability"
+	"github.com/TimeOoout/truss/internal/host"
 	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/pluginconfig"
@@ -231,7 +232,7 @@ func (s *stack) load(ctx context.Context) error {
 	s.reloadMu.Lock()
 	defer s.reloadMu.Unlock()
 
-	manifests, dirs, pluginDirs, err := loadInstalled(s.reg)
+	manifests, dirs, pluginDirs, err := host.LoadInstalled(s.reg)
 	if err != nil {
 		return fmt.Errorf("读取已安装插件失败: %w", err)
 	}
@@ -251,7 +252,7 @@ func (s *stack) load(ctx context.Context) error {
 		if _, exists := tokens[m.Declared.Name]; exists {
 			continue
 		}
-		pt, err := newToken()
+		pt, err := host.NewToken()
 		if err != nil {
 			return fmt.Errorf("生成插件令牌失败: %w", err)
 		}

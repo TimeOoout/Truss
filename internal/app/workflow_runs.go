@@ -71,9 +71,9 @@ func (s *stack) findRunRoot(id string) (string, error) {
 }
 
 func (s *stack) approvalsForProjectRoot(root string) *capability.ApprovalManager {
-	s.projectsMu.Lock()
-	defer s.projectsMu.Unlock()
-	for _, p := range s.projects {
+	s.projectReg().Lock()
+	defer s.projectReg().Unlock()
+	for _, p := range s.projectReg().ProjectsLocked() {
 		if canonicalProjectDir(p.Root) == canonicalProjectDir(root) {
 			return p.Approvals
 		}
@@ -106,18 +106,18 @@ func (s *stack) registerRun(id, projectRoot, runDir string) error {
 	root.activeProjects[canonicalProjectDir(projectRoot)]++
 	root.activeIDsMu.Unlock()
 	if s.ownContext != nil {
-		s.projectsMu.Lock()
+		s.projectReg().Lock()
 		gen := s.ownContext.RuntimeGen
-		s.projectsMu.Unlock()
+		s.projectReg().Unlock()
 		s.publishActivity(s.ownContext, gen)
 		// Retire an old generation once its last active run finishes (ActiveRun count hit zero).
-		s.projectsMu.Lock()
+		s.projectReg().Lock()
 		var retire *stack
 		if s.ownContext.Runtime != nil && s.ownContext.Runtime.runtimeGen != s.ownContext.RuntimeGen && !s.ownContext.Runtime.hasActiveRuns() {
 			retire = s.ownContext.Runtime
 			s.ownContext.Runtime = nil
 		}
-		s.projectsMu.Unlock()
+		s.projectReg().Unlock()
 		if retire != nil {
 			if sched := retire.schedNow(); sched != nil {
 				_ = sched.Stop(context.Background())
@@ -165,9 +165,9 @@ func (s *stack) unregisterRun(id string) error {
 	}
 	root.activeIDsMu.Unlock()
 	if s.ownContext != nil {
-		s.projectsMu.Lock()
+		s.projectReg().Lock()
 		gen := s.ownContext.RuntimeGen
-		s.projectsMu.Unlock()
+		s.projectReg().Unlock()
 		s.publishActivity(s.ownContext, gen)
 	}
 	return jerr

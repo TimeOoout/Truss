@@ -16,10 +16,10 @@ import (
 // projectRuntime 为项目创建独立 runtime stack（含自己的 scheduler/host/tokens）。
 func (s *stack) projectRuntime(ctx context.Context, pc *projectContext) (*stack, error) {
 	for {
-		s.projectsMu.Lock()
+		s.projectReg().Lock()
 		if pc.Runtime != nil && pc.Runtime.runtimeGen == pc.RuntimeGen {
 			rt := pc.Runtime
-			s.projectsMu.Unlock()
+			s.projectReg().Unlock()
 			return rt, nil
 		}
 		gen := pc.RuntimeGen
@@ -27,7 +27,7 @@ func (s *stack) projectRuntime(ctx context.Context, pc *projectContext) (*stack,
 			pc.Approvals = s.newProjectApprovalManager(pc, pc.Spec)
 		}
 		old := pc.Runtime
-		s.projectsMu.Unlock()
+		s.projectReg().Unlock()
 		if old != nil {
 			if sched := old.schedNow(); sched != nil {
 				_ = sched.Stop(ctx)
@@ -37,10 +37,10 @@ func (s *stack) projectRuntime(ctx context.Context, pc *projectContext) (*stack,
 		if err != nil {
 			return nil, err
 		}
-		s.projectsMu.Lock()
+		s.projectReg().Lock()
 		// CR-278：build 期间发生 reload/spec/stopAll invalidation，丢弃这次构建的旧快照并重试。
 		if pc.RuntimeGen != gen {
-			s.projectsMu.Unlock()
+			s.projectReg().Unlock()
 			if sched := rt.schedNow(); sched != nil {
 				_ = sched.Stop(ctx)
 			}
@@ -48,17 +48,17 @@ func (s *stack) projectRuntime(ctx context.Context, pc *projectContext) (*stack,
 		}
 		pc.Runtime = rt
 		rt.runtimeGen = gen
-		s.projectsMu.Unlock()
+		s.projectReg().Unlock()
 		return rt, nil
 	}
 }
 
 func (s *stack) buildProjectRuntime(ctx context.Context, pc *projectContext) (*stack, error) {
-	s.projectsMu.Lock()
+	s.projectReg().Lock()
 	snapshot := &projectContext{
 		Root: pc.Root, PjDir: pc.PjDir, ID: pc.ID, Token: pc.Token, Spec: pc.Spec, Approvals: pc.Approvals,
 	}
-	s.projectsMu.Unlock()
+	s.projectReg().Unlock()
 	rt := s.forkForProject(snapshot)
 	rt.ownContext = pc
 	rt.capDeps = s.capDeps
@@ -86,23 +86,23 @@ func (s *stack) refreshProjectRuntimes(ctx context.Context) error {
 
 // invalidateProjectRuntimes 递增 generation 并使所有项目 runtime 失效；新 run 会重试 build（CR-278/286）。
 func (s *stack) invalidateProjectRuntimes() {
-	s.projectsMu.Lock()
-	defer s.projectsMu.Unlock()
-	for _, pc := range s.projects {
+	s.projectReg().Lock()
+	defer s.projectReg().Unlock()
+	for _, pc := range s.projectReg().ProjectsLocked() {
 		pc.RuntimeGen++
 	}
 }
 
 // stackForPluginToken 解析插件 token 所属的 stack（项目 runtime 或主 stack）。
 func (s *stack) stackForPluginToken(token string) *stack {
-	s.projectsMu.Lock()
+	s.projectReg().Lock()
 	var runtimes []*stack
-	for _, pc := range s.projects {
+	for _, pc := range s.projectReg().ProjectsLocked() {
 		if pc.Runtime != nil && (pc.Runtime.runtimeGen == pc.RuntimeGen || pc.Runtime.hasActiveRuns()) {
 			runtimes = append(runtimes, pc.Runtime)
 		}
 	}
-	s.projectsMu.Unlock()
+	s.projectReg().Unlock()
 	for _, rt := range runtimes {
 		rt.mu.RLock()
 		_, ok := rt.ctl[token]
@@ -122,10 +122,10 @@ func (s *stack) stackForPluginToken(token string) *stack {
 
 // runtimeStacks 返回已创建的项目 runtime 快照（供停止/回收/关闭统一生命周期使用）。
 func (s *stack) runtimeStacks() []*stack {
-	s.projectsMu.Lock()
-	defer s.projectsMu.Unlock()
+	s.projectReg().Lock()
+	defer s.projectReg().Unlock()
 	var out []*stack
-	for _, pc := range s.projects {
+	for _, pc := range s.projectReg().ProjectsLocked() {
 		if pc.Runtime != nil {
 			out = append(out, pc.Runtime)
 		}

@@ -250,7 +250,7 @@ func TestCR298ActiveRuntimeStaysRoutableWhileStale(t *testing.T) {
 	rt := &stack{ctl: map[string]string{"tok": "p"}}
 	rt.activeRuns = map[string]runScope{"run-1": {}}
 	pc := &projectContext{Runtime: rt, RuntimeGen: 1}
-	st.projects = map[string]*projectContext{"p": pc}
+	st.projectReg().ProjectsLocked()["p"] = pc
 	if got := st.stackForPluginToken("tok"); got != rt {
 		t.Fatalf("active run runtime token not routable while stale: %v", got)
 	}
@@ -263,7 +263,7 @@ func TestCR298ActiveRuntimeStaysRoutableWhileStale(t *testing.T) {
 func TestInvalidateProjectRuntimesBumpsGeneration(t *testing.T) {
 	st := newStack(nil, "127.0.0.1:1", nil)
 	pc := &projectContext{Runtime: &stack{}}
-	st.projects = map[string]*projectContext{"p": pc}
+	st.projectReg().ProjectsLocked()["p"] = pc
 	st.invalidateProjectRuntimes()
 	if pc.RuntimeGen != 1 || pc.Runtime.runtimeGen == pc.RuntimeGen {
 		t.Fatalf("invalidate: desired=%d runtime=%d", pc.RuntimeGen, pc.Runtime.runtimeGen)
@@ -300,9 +300,9 @@ func mustProjectCtx(t *testing.T, st *stack, proj string) *projectContext {
 	t.Helper()
 	pjDir := filepath.Join(proj, "truss.project")
 	key := canonicalProjectDir(pjDir)
-	st.projectsMu.Lock()
-	defer st.projectsMu.Unlock()
-	ctx := st.projects[key]
+	st.projectReg().Lock()
+	defer st.projectReg().Unlock()
+	ctx := st.projectReg().ProjectsLocked()[key]
 	if ctx == nil {
 		t.Fatalf("项目上下文不存在: %s", key)
 	}

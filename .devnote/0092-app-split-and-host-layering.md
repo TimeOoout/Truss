@@ -249,3 +249,18 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - app `newProjectApprovalManager` / `effectiveAllowlist` 收缩为薄调用；原有测试继续覆盖。
 - 新增 `internal/host/approval_test.go` 覆盖白名单优先级与审批 manager 配置/审计。
 - **仍留在 app**：`stack.go` 生命周期、`projects.go` 的上下文 map/token 锁与 ensure/authorize、`project_runtime.go` runtime 管理、`app.go` 的 `loggedStore`/`Run`/HTTP 组装。
+
+### 剩余工作新切片规划（7b 之后）
+
+- **切片 8**：`internal/host` ProjectRegistry——项目上下文 map/token 锁、Ensure/Refresh/EnsureApprovals/Token/Authorize 生命周期。
+- **切片 9**：`internal/host` RuntimeLifecycle——`project_runtime.go` 的 generation 缓存、build/retire/invalidate、runtimeStacks 与 token 路由。
+- **切片 10**：`internal/host` Stack 生命周期——`stack.go` 的已安装清单加载、scheduler/host/capability 重建、start/reload/close/reapIdle/statuses。
+- **切片 11**：收尾 `app.go`——活动 run 状态注册、`loggedStore`、`Run` 进程编排与 HTTP 组装收窄到 app-only composition。
+
+### 切片 8：Host ProjectRegistry
+
+- `internal/host/registry.go` 新增泛型 `ProjectRegistry[T]`：`Lock/Unlock`、`ProjectsLocked/TokensLocked`、`Ensure`、`RefreshSpecIfChanged`、`EnsureApprovals`、`ProjectDirForToken`、`EnsureTokenForDir`、`AuthorizeProjectRun`、`AuthorizeRunProject`；项目规格加载/错误文案与 10 分钟审批 manager、token/root 注册写入按原语义迁移。
+- app `projects.go` 收缩为 ProjectRegistry 薄 wrapper；`stack` 用 `host.NewProjectRegistry[*stack]()` 替换 `projectsMu/projects/projectTokens` 三个字段，所有直接 map/lock 访问（project_runtime、round_service、stack、workflow_runs、tests）改走注册表。
+- 测试：新增 `internal/host/registry_test.go` 覆盖 ensure 复用、token/authorize、EnsureTokenForDir、approval spec 刷新与 manager 替换；原有 app 项目/审批/运行集成测试通过。
+- `README`、`docs/architecture.md` host 描述更新；依赖不新增（沿用 capability、twc/project）。
+- **仍留在 app**：`project_runtime.go` runtime 生命周期、`stack.go` scheduler/host/capability 生命周期、`workflow_runs.go` 活动 run 注册、`app.go` 的 `loggedStore`/HTTP/Run。

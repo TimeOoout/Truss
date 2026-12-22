@@ -43,10 +43,8 @@ type stack struct {
 	runMu sync.Mutex
 	// dataDir 是全局宿主数据目录（项目 token 写在 dataDir/projects/<id>/）。
 	dataDir string
-	// projectsMu 保护 projects / projectTokens。
-	projectsMu    sync.Mutex
-	projects      map[string]*projectContext
-	projectTokens map[string]string
+	// projects 是 Host 项目上下文/token 注册表（内建自身锁）。
+	projects *host.ProjectRegistry[*stack]
 	// activeProjectDir 是最近一次加载到 stack 的项目 truss.project 规范化路径（测试/串行切换用）。
 	activeProjectDir string
 	// ownContext 非 nil 表示这是项目级 runtime stack（M35），已固定项目上下文，不再走主栈切换。
@@ -131,6 +129,7 @@ func newStack(reg *registry.Registry, hostAddr string,
 		logf:     logf,
 		ctl:      map[string]string{},
 		tokens:   map[string]string{},
+		projects: host.NewProjectRegistry[*stack](),
 		events:   bus.New(),
 	}
 }
@@ -148,8 +147,8 @@ func (s *stack) pluginsNow() map[string]string {
 		out[k] = v
 	}
 	s.mu.RUnlock()
-	s.projectsMu.Lock()
-	for _, pc := range s.projects {
+	s.projectReg().Lock()
+	for _, pc := range s.projectReg().ProjectsLocked() {
 		if pc.Runtime == nil || (pc.Runtime.runtimeGen != pc.RuntimeGen && !pc.Runtime.hasActiveRuns()) {
 			continue
 		}
@@ -159,7 +158,7 @@ func (s *stack) pluginsNow() map[string]string {
 		}
 		pc.Runtime.mu.RUnlock()
 	}
-	s.projectsMu.Unlock()
+	s.projectReg().Unlock()
 	return out
 }
 
@@ -198,14 +197,14 @@ func (s *stack) statuses() []scheduler.Status {
 	if sched != nil {
 		addStatus(sched.Status())
 	}
-	s.projectsMu.Lock()
+	s.projectReg().Lock()
 	var runtimes []*stack
-	for _, pc := range s.projects {
+	for _, pc := range s.projectReg().ProjectsLocked() {
 		if pc.Runtime != nil {
 			runtimes = append(runtimes, pc.Runtime)
 		}
 	}
-	s.projectsMu.Unlock()
+	s.projectReg().Unlock()
 	sort.Slice(runtimes, func(i, j int) bool { return runtimes[i].projectRootDir() < runtimes[j].projectRootDir() })
 	for _, rt := range runtimes {
 		rt.mu.RLock()

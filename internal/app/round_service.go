@@ -78,9 +78,9 @@ func (s *stack) projectRoundAction(ctx context.Context, action string, payload m
 }
 
 func (s *stack) publishActivityForRoot(root string) {
-	s.projectsMu.Lock()
+	s.projectReg().Lock()
 	var pc *projectContext
-	for _, p := range s.projects {
+	for _, p := range s.projectReg().ProjectsLocked() {
 		if canonicalProjectDir(p.Root) == canonicalProjectDir(root) {
 			pc = p
 			break
@@ -88,9 +88,9 @@ func (s *stack) publishActivityForRoot(root string) {
 	}
 	if pc != nil {
 		gen := pc.RuntimeGen
-		s.projectsMu.Unlock()
+		s.projectReg().Unlock()
 		s.publishActivity(pc, gen)
 		return
 	}
-	s.projectsMu.Unlock()
+	s.projectReg().Unlock()
 }

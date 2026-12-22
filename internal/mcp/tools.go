@@ -95,15 +95,15 @@ func (s *server) callTool(ctx context.Context, name string, raw json.RawMessage)
 	case "twc_context":
 		return twcContextTool(raw)
 	case "round_start":
-		return roundStartTool(raw)
+		return s.hostRoundTool(ctx, "round_start", raw)
 	case "round_finish":
-		return roundFinishTool(raw)
+		return s.hostRoundTool(ctx, "round_finish", raw)
 	case "round_state":
-		return roundStateTool(raw)
+		return s.hostRoundTool(ctx, "round_state", raw)
 	case "round_journal":
-		return roundJournalTool(raw)
+		return s.hostRoundTool(ctx, "round_journal", raw)
 	case "round_renew":
-		return roundRenewTool(raw)
+		return s.hostRoundTool(ctx, "round_renew", raw)
 	case "goal_status":
 		return s.goalReadTool(ctx, "status", raw)
 	case "goal_context":

@@ -188,7 +188,7 @@ func ParseRound(raw []byte) (Round, error) {
 	if err := json.Unmarshal(raw, &r); err != nil {
 		return r, fmt.Errorf("round.json 非法: %w", err)
 	}
-	if r.Schema != "" && r.Schema != SchemaRound {
+	if r.Schema != SchemaRound {
 		return r, fmt.Errorf("round schema=%q，需要 %q", r.Schema, SchemaRound)
 	}
 	if strings.TrimSpace(r.RoundID) == "" {

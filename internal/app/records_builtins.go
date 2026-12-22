@@ -227,15 +227,23 @@ func validateRoundJournals(root string) (int, error) {
 			}
 			seenRuns[rid] = true
 		}
+		runAction := map[string]bool{}
 		for _, a := range j.Actions {
 			if a.Kind == "run" && a.Ref != "" && !seenRuns[a.Ref] {
 				return 0, fmt.Errorf("%s: action 引用未登记 runId %q", id, a.Ref)
+			}
+			if a.Kind == "run" && a.Ref != "" {
+				runAction[a.Ref] = true
 			}
 		}
 		for _, rid := range j.RunIDs {
 			rrRound, ok := runRound[rid]
 			if !ok {
-				return 0, fmt.Errorf("%s: journal runId %q 无对应 run.json", id, rid)
+				// runs 缓存可淘汰旧 run.json；此时仅接受已归档终态 run action 的降级校验。
+				if j.Outcome != "" && runAction[rid] {
+					continue
+				}
+				return 0, fmt.Errorf("%s: journal runId %q 无对应 run.json 且无已归档 run action", id, rid)
 			}
 			if rrRound != j.RoundID {
 				return 0, fmt.Errorf("%s: run %q roundId=%q 与 journal 不一致", id, rid, rrRound)
@@ -346,13 +354,18 @@ func runIndexBuild(ctx context.Context, env workflow.Env) (json.RawMessage, erro
 		return devnotes[i].ID > devnotes[j].ID
 	})
 	sort.SliceStable(rounds, func(i, j int) bool { return rounds[i].RoundID > rounds[j].RoundID })
-	var devRows, roundRows strings.Builder
+	var devRows, roadmapDevRows, roundRows strings.Builder
 	for _, d := range devnotes {
 		ref := d.ID
 		if n := nameByID[d.ID]; n != "" {
 			ref = "[" + d.ID + "](" + n + ")"
 		}
 		fmt.Fprintf(&devRows, "| %s | %s | %s | %s | %s | %s | %s |\n", ref, d.Date, escCell(d.Title), d.Status, mdList([]string{d.RoundID}), mdList(d.CRIds), mdList(d.Milestones))
+		roadRef := d.ID
+		if n := nameByID[d.ID]; n != "" {
+			roadRef = "[" + d.ID + "](.devnote/" + n + ")"
+		}
+		fmt.Fprintf(&roadmapDevRows, "| %s | %s | %s | %s | %s | %s | %s |\n", roadRef, d.Date, escCell(d.Title), d.Status, mdList([]string{d.RoundID}), mdList(d.CRIds), mdList(d.Milestones))
 	}
 	for _, r := range rounds {
 		var crs, devs []string
@@ -373,6 +386,7 @@ func runIndexBuild(ctx context.Context, env workflow.Env) (json.RawMessage, erro
 	devHeader := "| devnoteId | date | title | status | roundId | crIds | milestones |\n|---|---|---|---|---|---|---|\n"
 	roundHeader := "| roundId | date | resultStatus | crIds | devnoteIds | runId/evidence | roadmapChanges |\n|---|---|---|---|---|---|---|\n"
 	devBlock := devHeader + devRows.String()
+	roadmapDevBlock := devHeader + roadmapDevRows.String()
 	roundBlock := roundHeader + roundRows.String()
 	changed := 0
 	devReadme := filepath.Join(root, ".devnote", "README.md")
@@ -424,7 +438,7 @@ func runIndexBuild(ctx context.Context, env workflow.Env) (json.RawMessage, erro
 		return nil, fmt.Errorf("ROADMAP 缺少 truss-meta block")
 	}
 	roadText = roadText[:start] + "```truss-meta\n" + string(metaRaw) + "\n```" + roadText[end+3:]
-	if out, e := recordsBlock(roadText, records.RoadmapDecisionsStart, records.RoadmapDecisionsEnd, devBlock); e != nil {
+	if out, e := recordsBlock(roadText, records.RoadmapDecisionsStart, records.RoadmapDecisionsEnd, roadmapDevBlock); e != nil {
 		return nil, e
 	} else {
 		roadText = out

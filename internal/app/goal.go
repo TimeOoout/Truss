@@ -611,7 +611,7 @@ func (s *stack) projectGoalCheck(ctx context.Context, pc *projectContext) (any, 
 		active.NoProgress = 0
 		active.ProgressDigest = afterDigest
 		// finish the stage round, then advance or complete.
-		_, ferr := s.roundFinishLocked(pc, st.RoundID, "ok", "goal stage "+st.ID+" accepted by run "+runID, st.RoundFencing, round.Handoff{Artifacts: append([]string(nil), st.Evidence...)})
+		_, ferr := s.roundFinishLocked(pc, st.RoundID, "ok", "goal stage "+st.ID+" accepted by run "+runID, st.RoundFencing, round.Handoff{})
 		if ferr != nil {
 			st.Status = "running"
 			st.LastError = "round finish 失败: " + ferr.Error()

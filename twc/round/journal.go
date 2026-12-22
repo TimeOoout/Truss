@@ -13,6 +13,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/TimeOoout/truss/internal/records"
 )
 
 type JournalDecision struct {
@@ -116,6 +118,9 @@ func writeJournal(projectDir string, j Journal) error {
 	if j.Checks == nil {
 		j.Checks = []JournalCheck{}
 	}
+	if err := ValidateJournal(j); err != nil {
+		return fmt.Errorf("journal 校验失败，拒绝写入: %w", err)
+	}
 	path := journalPath(projectDir, j.RoundID)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
@@ -186,9 +191,12 @@ func ValidateJournal(j Journal) error {
 	if j.BaseVersion < 0 {
 		return fmt.Errorf("journal baseVersion 不能为负")
 	}
-	if _, err := time.Parse(time.RFC3339, j.StartedAt); err != nil {
+	startedAt, err := time.Parse(time.RFC3339, j.StartedAt)
+	if err != nil {
 		return fmt.Errorf("journal startedAt 非法: %w", err)
 	}
+	var finishedAt time.Time
+	hasFinished := false
 	if j.Outcome != "" {
 		switch j.Outcome {
 		case "ok", "failed", "expired":
@@ -198,8 +206,13 @@ func ValidateJournal(j Journal) error {
 		if j.FinishedAt == "" {
 			return fmt.Errorf("journal outcome 存在时 finishedAt 必填")
 		}
-		if _, err := time.Parse(time.RFC3339, j.FinishedAt); err != nil {
+		finishedAt, err = time.Parse(time.RFC3339, j.FinishedAt)
+		if err != nil {
 			return fmt.Errorf("journal finishedAt 非法: %w", err)
+		}
+		hasFinished = true
+		if finishedAt.Before(startedAt) {
+			return fmt.Errorf("journal finishedAt 早于 startedAt")
 		}
 	}
 	if j.Actor != "" && j.Actor != "human" && j.Actor != "agent" && j.Actor != "system" {
@@ -231,8 +244,12 @@ func ValidateJournal(j Journal) error {
 		if d.Question == "" || d.Choice == "" || d.At == "" {
 			return fmt.Errorf("journal decision %s 缺少 question/choice/at", d.ID)
 		}
-		if _, err := time.Parse(time.RFC3339, d.At); err != nil {
+		at, err := time.Parse(time.RFC3339, d.At)
+		if err != nil {
 			return fmt.Errorf("journal decision %s at 非法: %w", d.ID, err)
+		}
+		if at.Before(startedAt) || (hasFinished && at.After(finishedAt)) {
+			return fmt.Errorf("journal decision %s at 超出 round 时间范围", d.ID)
 		}
 		if d.Source == "decision-node" {
 			if d.Node == "" || d.RunID == "" || !runSet[d.RunID] {
@@ -241,16 +258,22 @@ func ValidateJournal(j Journal) error {
 		}
 	}
 	checkSet := map[string]bool{}
+	checkByID := map[string]JournalCheck{}
 	for _, c := range j.Checks {
 		if c.ID == "" || checkSet[c.ID] {
 			return fmt.Errorf("journal check id 为空或重复")
 		}
 		checkSet[c.ID] = true
+		checkByID[c.ID] = c
 		if c.Passed && c.Violations != 0 {
 			return fmt.Errorf("journal check %s passed=true 但 violations=%d", c.ID, c.Violations)
 		}
 		if c.Evidence == "" || c.At == "" {
 			return fmt.Errorf("journal check %s 缺少 evidence/at", c.ID)
+		}
+		at, err := time.Parse(time.RFC3339, c.At)
+		if err != nil || at.Before(startedAt) || (hasFinished && at.After(finishedAt)) {
+			return fmt.Errorf("journal check %s at 非法或超出 round 时间范围", c.ID)
 		}
 		if c.RunID != "" && !runSet[c.RunID] {
 			return fmt.Errorf("journal check %s runId %q 未登记", c.ID, c.RunID)
@@ -289,6 +312,24 @@ func ValidateJournal(j Journal) error {
 		}
 		if a.At == "" {
 			return fmt.Errorf("journal action %s 缺少 at", a.ID)
+		}
+		at, err := time.Parse(time.RFC3339, a.At)
+		if err != nil || at.Before(startedAt) || (hasFinished && at.After(finishedAt)) {
+			return fmt.Errorf("journal action %s at 非法或超出 round 时间范围", a.ID)
+		}
+		switch a.Kind {
+		case "decision":
+			if a.Result != "ok" {
+				return fmt.Errorf("journal decision action %s result 必须为 ok", a.ID)
+			}
+		case "check":
+			want := "failed"
+			if checkByID[a.Ref].Passed {
+				want = "ok"
+			}
+			if a.Result != want {
+				return fmt.Errorf("journal check action %s result=%s 与 check %s 不一致", a.ID, a.Result, a.Ref)
+			}
 		}
 	}
 	artifactSet := map[string]bool{}
@@ -396,11 +437,79 @@ func artifactKindFor(roundID, path string) string {
 	return "other"
 }
 
-// finishJournal preserves accumulated runIds/decisions/actions and applies finish metadata.
-func finishJournal(projectDir string, done Round, handoff Handoff, expired bool) error {
+func validateJournalArtifacts(projectDir string, j Journal) error {
+	var devnotes []records.DevnoteMeta
+	var rounds []records.Round
+	loadedDevnotes, loadedRounds := false, false
+	for _, a := range j.Artifacts {
+		full := filepath.Join(projectDir, filepath.FromSlash(a.Path))
+		st, err := os.Stat(full)
+		if err != nil {
+			return fmt.Errorf("artifact %q 不存在: %w", a.Path, err)
+		}
+		if st.IsDir() {
+			return fmt.Errorf("artifact %q 是目录", a.Path)
+		}
+		switch a.Kind {
+		case "devnote":
+			if !loadedDevnotes {
+				devnotes, err = records.LoadDevnotes(projectDir)
+				if err != nil {
+					return err
+				}
+				loadedDevnotes = true
+			}
+			base := filepath.Base(a.Path)
+			if len(base) < 4 || !strings.HasSuffix(base, ".md") || !strings.HasPrefix(a.Path, ".devnote/") {
+				return fmt.Errorf("devnote artifact %q 路径非法", a.Path)
+			}
+			found := false
+			for _, d := range devnotes {
+				if d.ID == base[:4] {
+					if d.RoundID != j.RoundID {
+						return fmt.Errorf("devnote artifact %q roundId=%q 与本轮不一致", a.Path, d.RoundID)
+					}
+					found = true
+				}
+			}
+			if !found {
+				return fmt.Errorf("devnote artifact %q 无对应记录", a.Path)
+			}
+		case "cr-round":
+			if !loadedRounds {
+				rounds, err = records.LoadRounds(projectDir)
+				if err != nil {
+					return err
+				}
+				loadedRounds = true
+			}
+			want := ".codereview/" + j.RoundID + "/round.json"
+			if a.Path != want {
+				return fmt.Errorf("cr-round artifact %q 应为 %q", a.Path, want)
+			}
+			found := false
+			for _, rr := range rounds {
+				if rr.RoundID == j.RoundID {
+					found = true
+				}
+			}
+			if !found {
+				return fmt.Errorf("cr-round artifact %q 无匹配 CR round", a.Path)
+			}
+		case "acceptance":
+			if !strings.HasPrefix(a.Path, ".codereview/"+j.RoundID+"/") {
+				return fmt.Errorf("acceptance artifact %q 不在本轮 .codereview 目录", a.Path)
+			}
+		}
+	}
+	return nil
+}
+
+// buildFinishJournal preserves accumulated data, applies finish metadata, and validates before any write.
+func buildFinishJournal(projectDir string, done Round, handoff Handoff, expired bool) (Journal, error) {
 	j, err := ReadJournal(projectDir, done.ID)
 	if err != nil {
-		j = Journal{RoundID: done.ID, Workflow: done.Workflow, Node: done.Node, BaseVersion: done.BaseVersion, StartedAt: done.StartedAt.Format(time.RFC3339), RunIDs: []string{}, Decisions: []JournalDecision{}, Actions: []JournalAction{}, Artifacts: []JournalArtifact{}, Checks: []JournalCheck{}}
+		return Journal{}, fmt.Errorf("读取 journal 失败（不会覆盖已有记录）: %w", err)
 	}
 	if done.FinishedAt != nil {
 		j.FinishedAt = done.FinishedAt.UTC().Format(time.RFC3339)
@@ -425,6 +534,23 @@ func finishJournal(projectDir string, done Round, handoff Handoff, expired bool)
 		j.Artifacts = artifacts
 		addCheck(&j, "project-check", done.ChecksPassed, done.CheckViolations, fmt.Sprintf("round finish project-check: %d violation(s)", done.CheckViolations), "", at)
 	}
+	if !expired {
+		if err := validateJournalArtifacts(projectDir, j); err != nil {
+			return Journal{}, err
+		}
+	}
+	if err := ValidateJournal(j); err != nil {
+		return Journal{}, err
+	}
+	return j, nil
+}
+
+// finishJournal preserves accumulated runIds/decisions/actions and applies finish metadata.
+func finishJournal(projectDir string, done Round, handoff Handoff, expired bool) error {
+	j, err := buildFinishJournal(projectDir, done, handoff, expired)
+	if err != nil {
+		return err
+	}
 	return writeJournal(projectDir, j)
 }
 
@@ -436,7 +562,7 @@ func AppendRunEvent(projectDir, runID, status string) error {
 	}
 	defer unlock()
 	st, err := load(projectDir)
-	if err != nil || st.Round == nil {
+	if err != nil || st.Round == nil || st.Round.Status != "started" || !time.Now().UTC().Before(st.Round.LeaseExpiresAt) {
 		return err
 	}
 	j, err := ReadJournal(projectDir, st.Round.ID)
@@ -483,7 +609,7 @@ func AppendChecks(projectDir, runID string, checks []RunCheckInput) error {
 	}
 	defer unlock()
 	st, err := load(projectDir)
-	if err != nil || st.Round == nil {
+	if err != nil || st.Round == nil || st.Round.Status != "started" || !time.Now().UTC().Before(st.Round.LeaseExpiresAt) {
 		return err
 	}
 	j, err := ReadJournal(projectDir, st.Round.ID)
@@ -505,7 +631,7 @@ func AppendDecision(projectDir, node, actor, prompt, answer, runID string, optio
 	}
 	defer unlock()
 	st, err := load(projectDir)
-	if err != nil || st.Round == nil {
+	if err != nil || st.Round == nil || st.Round.Status != "started" || !time.Now().UTC().Before(st.Round.LeaseExpiresAt) {
 		return err
 	}
 	j, err := ReadJournal(projectDir, st.Round.ID)

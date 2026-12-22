@@ -7,6 +7,7 @@ package app
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/round"
@@ -15,7 +16,7 @@ import (
 
 func activeRoundID(projectDir string) string {
 	st, err := round.ReadState(projectDir)
-	if err != nil || st.Round == nil {
+	if err != nil || st.Round == nil || st.Round.Status != "started" || !time.Now().UTC().Before(st.Round.LeaseExpiresAt) {
 		return ""
 	}
 	return st.Round.ID

@@ -86,6 +86,10 @@ func runWorkflowCLI(args []string) int {
 			fmt.Fprintln(os.Stderr, "truss run inputs-file 必须是 JSON 对象:", err)
 			return 1
 		}
+		if inputs == nil {
+			fmt.Fprintln(os.Stderr, "truss run inputs-file 必须是 JSON 对象（不能为 null）")
+			return 1
+		}
 	}
 	for _, kv := range inputRaw {
 		i := strings.IndexByte(kv, '=')

@@ -123,7 +123,7 @@ func TestRoundFencingAndLeaseExpiry(t *testing.T) {
 	if _, err := FinishFenced(root, a.Round.ID, "ok", "", a.Round.FencingToken); err == nil {
 		t.Fatal("旧 round 的 finish 应被拒绝")
 	}
-	if _, err := FinishFenced(root, b.Round.ID, "ok", "", b.Round.FencingToken); err != nil {
+	if _, err := FinishFenced(root, b.Round.ID, "ok", "done", b.Round.FencingToken); err != nil {
 		t.Fatalf("新 round finish: %v", err)
 	}
 }
@@ -228,5 +228,51 @@ func TestRoundJournalAppendChecks(t *testing.T) {
 	}
 	if j.Actions[0].Kind != "check" || j.Actions[0].Ref != "C1" || j.Actions[0].Result != "ok" || j.Actions[1].Ref != "C2" || j.Actions[1].Result != "failed" {
 		t.Fatalf("check actions 不对: %+v", j.Actions)
+	}
+}
+
+func TestRoundFinishRejectsInvalidJournalWithoutMutation(t *testing.T) {
+	root := mkProject(t)
+	start, err := Start(root, "build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := FinishFenced(root, start.Round.ID, "ok", "", start.Round.FencingToken); err == nil || !strings.Contains(err.Error(), "summary") {
+		t.Fatalf("空 summary 应拒绝 finish: %v", err)
+	}
+	if st, err := ReadState(root); err != nil || st.Round == nil || st.Round.ID != start.Round.ID {
+		t.Fatalf("失败 finish 不应改变活动 round: %+v err=%v", st, err)
+	}
+	if _, err := FinishWithHandoff(root, start.Round.ID, "ok", "done", start.Round.FencingToken, Handoff{Artifacts: []string{"missing.md"}}); err == nil || !strings.Contains(err.Error(), "不存在") {
+		t.Fatalf("不存在的 artifact 应拒绝 finish: %v", err)
+	}
+	j, err := ReadJournal(root, start.Round.ID)
+	if err != nil || j.Outcome != "" || len(j.Checks) != 0 {
+		t.Fatalf("artifact 失败不应写 finish journal: %+v err=%v", j, err)
+	}
+	if _, err := FinishFenced(root, start.Round.ID, "ok", "done", start.Round.FencingToken); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFinishReadJournalFailureDoesNotOverwrite(t *testing.T) {
+	root := mkProject(t)
+	start, err := Start(root, "build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := journalPath(root, start.Round.ID)
+	if err := os.WriteFile(path, []byte("{bad"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := FinishFenced(root, start.Round.ID, "ok", "done", start.Round.FencingToken); err == nil {
+		t.Fatal("损坏 journal 的 finish 应失败")
+	}
+	raw, _ := os.ReadFile(path)
+	if string(raw) != "{bad" {
+		t.Fatalf("finish 失败不应覆盖已有 journal: %s", raw)
+	}
+	if st, err := ReadState(root); err != nil || st.Round == nil || st.Round.ID != start.Round.ID {
+		t.Fatalf("失败 finish 不应改变 round: %+v err=%v", st, err)
 	}
 }

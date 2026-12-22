@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/TimeOoout/truss/twc/project"
-	"github.com/TimeOoout/truss/twc/workspace"
 )
 
 type Handoff struct {
@@ -259,9 +258,11 @@ func StartWithWorkflow(dir, workflow, node string) (StartResult, error) {
 		old.Status = "expired"
 		old.Outcome = "expired"
 		old.FinishedAt = &now
+		if err := finishJournal(root, old, Handoff{}, true); err != nil {
+			return StartResult{}, fmt.Errorf("旧 round journal 过期落定失败: %w", err)
+		}
 		st.Last = &old
 		st.Round = nil
-		_ = finishJournal(root, old, Handoff{}, true)
 	}
 	st.FencingCounter++
 	rid, idErr := newID()
@@ -273,11 +274,10 @@ func StartWithWorkflow(dir, workflow, node string) (StartResult, error) {
 	if err := save(root, st); err != nil {
 		return StartResult{}, err
 	}
-	if proj.RunsCacheMaxBytes > 0 {
-		_, _, _ = workspace.CleanRunCache(filepath.Join(root, "runs", "rounds"), proj.RunsCacheMaxBytes, map[string]bool{r.ID: true})
-	}
 	ctxPack := Context{Node: node, Workflow: wf.ID, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec}
-	_ = writeJournal(root, Journal{RoundID: r.ID, Workflow: r.Workflow, Node: r.Node, BaseVersion: r.BaseVersion, StartedAt: r.StartedAt.Format(time.RFC3339)})
+	if err := writeJournal(root, Journal{RoundID: r.ID, Workflow: r.Workflow, Node: r.Node, BaseVersion: r.BaseVersion, StartedAt: r.StartedAt.Format(time.RFC3339)}); err != nil {
+		return StartResult{}, err
+	}
 	return StartResult{Round: r, Context: ctxPack}, nil
 }
 
@@ -329,6 +329,9 @@ func FinishWithHandoff(dir, roundID, outcome, summary string, fencing uint64, ha
 	if outcome != "ok" && outcome != "failed" {
 		return FinishResult{}, fmt.Errorf("outcome 只能是 ok 或 failed")
 	}
+	if strings.TrimSpace(summary) == "" {
+		return FinishResult{}, fmt.Errorf("round finish 需要非空 summary（outcome=%s 时必填）", outcome)
+	}
 	rep := project.CheckProjectDir(filepath.Join(root, "truss.project"))
 	if !rep.OK && outcome != "failed" {
 		return FinishResult{}, fmt.Errorf("项目检查未通过（%d 条 violation）；修复后重试，或用 -outcome failed 记录失败", len(rep.Violations))
@@ -346,16 +349,19 @@ func FinishWithHandoff(dir, roundID, outcome, summary string, fencing uint64, ha
 	}
 	done.FinishedAt = &now
 	done.JournalPath = journalRelPath(done.ID)
+	j, err := buildFinishJournal(root, done, handoff, false)
+	if err != nil {
+		return FinishResult{}, fmt.Errorf("finish journal 校验失败: %w", err)
+	}
 	st.Round = nil
 	st.Last = &done
 	st.StateVersion++
 	if err := save(root, st); err != nil {
 		return FinishResult{}, err
 	}
-	if raw, merr := json.MarshalIndent(done, "", "  "); merr == nil {
-		_ = os.WriteFile(filepath.Join(root, "runs", "rounds", done.ID, "handoff.json"), raw, 0o644)
+	if err := writeJournal(root, j); err != nil {
+		return FinishResult{}, fmt.Errorf("写 journal 失败: %w", err)
 	}
-	_ = finishJournal(root, done, handoff, false)
 	return FinishResult{State: st, Round: done}, nil
 }
 

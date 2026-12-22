@@ -66,3 +66,32 @@ func TestInstallClaudeHooksMergesAndIdempotent(t *testing.T) {
 		t.Fatalf("second install should be idempotent: added=%d err=%v", added, err)
 	}
 }
+
+func TestInstallClaudeHooksUpgradesLegacyMatcher(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	legacy := `{"hooks":{"PreToolUse":[{"matcher":"Write|Edit|MultiEdit|NotebookEdit","hooks":[{"type":"command","command":"old-truss hook --host claude-code --data old"}]}]}}`
+	if err := os.WriteFile(path, []byte(legacy), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := installClaudeHooks(dir, "/opt/truss", "/tmp/truss-data"); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(path)
+	var settings map[string]any
+	if err := json.Unmarshal(raw, &settings); err != nil {
+		t.Fatal(err)
+	}
+	hooks := settings["hooks"].(map[string]any)
+	group := hooks["PreToolUse"].([]any)[0].(map[string]any)
+	if group["matcher"] != claudeHookMatcher {
+		t.Fatalf("old Truss matcher 未升级: %v", group["matcher"])
+	}
+	cmd := group["hooks"].([]any)[0].(map[string]any)["command"].(string)
+	if !strings.Contains(cmd, "/opt/truss") || strings.Contains(cmd, "old-truss") {
+		t.Fatalf("old Truss command 未升级: %s", cmd)
+	}
+}

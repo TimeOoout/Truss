@@ -42,6 +42,10 @@ func runPluginCall(args []string) int {
 			fmt.Fprintln(os.Stderr, "inputs-file 必须是 JSON 对象:", err)
 			return 2
 		}
+		if inputs == nil {
+			fmt.Fprintln(os.Stderr, "inputs-file 必须是 JSON 对象（不能为 null）")
+			return 2
+		}
 	}
 	for _, kv := range inputRaw {
 		i := strings.IndexByte(kv, '=')

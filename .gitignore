@@ -16,6 +16,7 @@
 # 临时文件与下载的工具链
 /.temp/
 /.truss/
+*/.truss/
 /.toolchain/
 /workspace/
 /shared/

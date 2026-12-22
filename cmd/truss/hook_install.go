@@ -73,6 +73,12 @@ func installClaudeHooks(projectDir, exe, dataDir string) (string, int, error) {
 				c, _ := h["command"].(string)
 				if strings.Contains(c, "hook --host claude-code") {
 					found = true
+					h["command"] = cmd
+					if s.matcher != "" {
+						group["matcher"] = s.matcher
+					} else {
+						delete(group, "matcher")
+					}
 				}
 			}
 		}

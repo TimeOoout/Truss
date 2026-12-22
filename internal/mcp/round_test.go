@@ -58,7 +58,7 @@ func TestMCPRoundTools(t *testing.T) {
 	if _, err := roundRenewTool(renewRaw); err != nil {
 		t.Fatalf("round_renew: %v", err)
 	}
-	finRaw, _ := json.Marshal(map[string]any{"round": st.Round.ID, "fencing": st.Round.FencingToken, "outcome": "ok", "dir": root})
+	finRaw, _ := json.Marshal(map[string]any{"round": st.Round.ID, "fencing": st.Round.FencingToken, "outcome": "ok", "summary": "done", "dir": root})
 	if _, err := roundFinishTool(finRaw); err != nil {
 		t.Fatalf("round_finish: %v", err)
 	}

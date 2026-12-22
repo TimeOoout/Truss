@@ -104,30 +104,6 @@ func TestGoalCheckRunsAcceptanceAndCompletes(t *testing.T) {
 	}
 }
 
-func TestGoalProjectDigestChangesAndExcludesTruss(t *testing.T) {
-	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "a.txt"), []byte("one"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	d1 := goalProjectDigest(root)
-	if err := os.WriteFile(filepath.Join(root, "a.txt"), []byte("two"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	d2 := goalProjectDigest(root)
-	if d1 == d2 {
-		t.Fatal("digest should change when project file changes")
-	}
-	if err := os.MkdirAll(filepath.Join(root, ".truss"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, ".truss", "state"), []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if d3 := goalProjectDigest(root); d3 != d2 {
-		t.Fatal(".truss should be excluded from project digest")
-	}
-}
-
 func TestGoalTemplateDevStage(t *testing.T) {
 	root := t.TempDir()
 	proj := filepath.Join(root, "proj")

@@ -195,3 +195,11 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - 测试随包迁移：解释器优先级、版本约束、`TRUSS_UV` 显式路径；新增 venv 路径/requirements hash 和懒启动 runtime 独立测试。
 - 顺带修复既有 `TestCR321AsyncFastWorkflowReturnsRunID` 的 TempDir cleanup 竞态：`startProjectWorkflowAsync` 在 run.json 首次可见即返回，测试结束前需等全部后台 run 从 `activeRunIDs` unregister。
 - 同步 `README` 包结构表与 `docs/architecture.md` 包依赖表（pythonenv 直接依赖 `manifest`、`runtime`、`toolchain`；app 增加 `pythonenv` 并移除 `toolchain`）。
+
+### 切片 4：`internal/goalservice`
+
+- 新建 `internal/goalservice`：`types.go`（GoalBudget / GoalStageSpec / GoalStage / GoalState）、`store.go`（goals 目录、Active、原子 Save）、`domain.go`（模板展开、workflow 快照校验、project digest、context、验收节点判定）、`service.go`（Start / Finish / Check、关闭阶段 round、预算/重试/无进展/快照漂移/阶段推进状态机）。
+- `Service` 用显式端口注入：`StartRound`、`FinishRound`、`RunStage`（返回 runId / RunRecord / runErr / recordErr）、`PublishActivity`；`ActLock` 由调用方传入（app 为 `pc.ActMu`）。不依赖 app stack/projectContext，也不 import internal/httpapi/workspace。
+- `internal/app/goal.go` 收缩为 action 适配：解析项目/spec、`GoalMu`/`ActMu` 锁顺序、按 action 分派、构造端口；Goal 类型保留为 goalservice 的兼容别名，JSON schema 不变。`goalProjectDigest` 等纯实现移出 app。
+- 测试：纯 `GoalProjectDigest` 与 `GoalAcceptanceError` 测到 goalservice；新增 `Service` 假 round/run 端口测试覆盖 Start→Check→done 与 maxRounds=1 成功推进前 blocked；原 app goal 集成测试保留验证端口接线与锁/HTTP 语义。
+- `README`、`docs/architecture.md` 包表/依赖表更新（goalservice 直接依赖 `runstore`、`twc/project`；app 增加 `goalservice`）。

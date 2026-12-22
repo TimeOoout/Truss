@@ -177,6 +177,7 @@ internal/records/      标准记录契约与内嵌模板（ROADMAP / devnote / C
 internal/recordsbuiltins/ 标准记录 builtin（records-validate / index-build / CR record）
 internal/runstore/      workflow run.json 持久化、列表/查找、缓存淘汰与启动恢复
 internal/pythonenv/     Python 解释器解析、版本约束、每插件 venv/pip/uv 与懒启动 runtime
+internal/goalservice/   Goal 状态机：预算/重试/验收、goal 持久化与阶段推进服务
 internal/contractdocs/ 内嵌 docs 专题 / 规则查询（truss docs / explain、MCP resources）
 internal/mcp/          MCP 治理面（stdio JSON-RPC；含 round_start/round_finish/twc_context）
 twc/project/           TWC 内核：项目规格 / WorkflowDAG 契约 + project check / 激活检查

@@ -1,0 +1,78 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/internal/runtime"
+)
+
+type standaloneRuntime struct {
+	tool  string
+	input json.RawMessage
+}
+
+func (r *standaloneRuntime) Start(context.Context) error  { return nil }
+func (r *standaloneRuntime) Health(context.Context) error { return nil }
+func (r *standaloneRuntime) Stop(context.Context) error   { return nil }
+func (r *standaloneRuntime) Call(_ context.Context, tool string, in json.RawMessage) (json.RawMessage, error) {
+	r.tool = tool
+	r.input = append(json.RawMessage(nil), in...)
+	return json.RawMessage(`{"sum":3}`), nil
+}
+
+func standaloneTestStack(t *testing.T, rt runtime.Runtime) *stack {
+	t.Helper()
+	reg, err := registry.Open(filepath.Join(t.TempDir(), ".truss"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &manifest.Manifest{APIVersion: manifest.APIVersionV1, Declared: manifest.Declared{
+		Name: "calc", Version: "1.2.0", Mode: manifest.ModeExec,
+		Tools: []manifest.Tool{{
+			Name: "Add", InputSchema: json.RawMessage(`{"type":"object"}`), OutputSchema: json.RawMessage(`{"type":"object"}`),
+		}},
+		Runtime: manifest.Runtime{Command: "plugin.exe"},
+	}}
+	if _, err := reg.Install([]registry.Package{{Manifest: m, Entry: []byte("bin")}}); err != nil {
+		t.Fatal(err)
+	}
+	st := newStack(reg, "127.0.0.1:9999", nil)
+	st.newRuntime = func(*manifest.Manifest) (runtime.Runtime, error) { return rt, nil }
+	if err := st.load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	return st
+}
+
+func TestStandalonePluginCallCore(t *testing.T) {
+	rt := &standaloneRuntime{}
+	st := standaloneTestStack(t, rt)
+	ctx := context.Background()
+	defer st.stop(ctx)
+	res, err := st.callStandalonePlugin(ctx, "calc@1.2.0", "Add", json.RawMessage(`{"a":1,"b":2}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := res.(map[string]any)
+	if m["plugin"] != "calc" || m["version"] != "1.2.0" || rt.tool != "Add" || string(rt.input) != `{"a":1,"b":2}` {
+		t.Fatalf("standalone 结果不对: %#v tool=%q input=%s", m, rt.tool, rt.input)
+	}
+	if _, err := st.callStandalonePlugin(ctx, "calc", "Missing", json.RawMessage(`{}`)); err == nil || !strings.Contains(err.Error(), "Add") {
+		t.Fatalf("未知工具应列可用工具: %v", err)
+	}
+	if _, err := st.callStandalonePlugin(ctx, "nope", "Add", json.RawMessage(`{}`)); err == nil {
+		t.Fatal("未知插件应失败")
+	}
+	if _, err := st.callStandalonePlugin(ctx, "calc@9.9.9", "Add", json.RawMessage(`{}`)); err == nil {
+		t.Fatal("指定未知版本应失败")
+	}
+	if _, err := st.callStandalonePlugin(ctx, "calc", "__truss_event", json.RawMessage(`{}`)); err == nil {
+		t.Fatal("__truss_event 不应可直接调用")
+	}
+}

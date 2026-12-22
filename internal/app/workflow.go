@@ -82,6 +82,11 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	if spec == nil || dag == nil {
 		return nil, fmt.Errorf("项目规格/工作流解析失败")
 	}
+	preparedInputs, ierr := workflow.PrepareInputs(dag, httpapi.RunInputsFromContext(ctx))
+	if ierr != nil {
+		return nil, ierr
+	}
+	ctx = httpapi.WithRunInputs(ctx, preparedInputs)
 	var admissionPC *projectContext
 	if s.ownContext == nil {
 		pc, perr := s.ensureProjectContext(pjDir, spec)
@@ -175,7 +180,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 			mgr.RevokeRun(runID)
 		}
 	}()
-	rec := RunRecord{RunID: runID, ProjectRoot: filepath.Dir(pjDir), Status: "running", StartedAt: time.Now().UTC()}
+	rec := RunRecord{RunID: runID, ProjectRoot: filepath.Dir(pjDir), Status: "running", StartedAt: time.Now().UTC(), Inputs: httpapi.RunInputsFromContext(ctx)}
 	interactor := &hostInteractor{st: s, rec: &rec, runDir: runDir}
 	_ = s.saveRun(rec)
 	s.maintainRunsCache(spec)

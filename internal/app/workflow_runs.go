@@ -26,15 +26,16 @@ var runIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 
 // RunRecord 是一次 workflow 运行的持久化记录。
 type RunRecord struct {
-	RunID            string                    `json:"runId"`
-	ProjectRoot      string                    `json:"projectRoot,omitempty"`
-	Status           string                    `json:"status"` // running / waiting / succeeded / failed
-	StartedAt        time.Time                 `json:"startedAt"`
-	FinishedAt       *time.Time                `json:"finishedAt,omitempty"`
-	Result           *workflow.Result          `json:"result,omitempty"`
-	PendingDecision  *workflow.DecisionRequest `json:"pendingDecision,omitempty"`
-	PendingApprovals []capability.Approval     `json:"pendingApprovals,omitempty"`
-	Error            string                    `json:"error,omitempty"`
+	RunID            string                     `json:"runId"`
+	ProjectRoot      string                     `json:"projectRoot,omitempty"`
+	Status           string                     `json:"status"` // running / waiting / succeeded / failed
+	StartedAt        time.Time                  `json:"startedAt"`
+	FinishedAt       *time.Time                 `json:"finishedAt,omitempty"`
+	Result           *workflow.Result           `json:"result,omitempty"`
+	PendingDecision  *workflow.DecisionRequest  `json:"pendingDecision,omitempty"`
+	PendingApprovals []capability.Approval      `json:"pendingApprovals,omitempty"`
+	Error            string                     `json:"error,omitempty"`
+	Inputs           map[string]json.RawMessage `json:"inputs,omitempty"`
 }
 
 func (s *stack) runsRoot() string {

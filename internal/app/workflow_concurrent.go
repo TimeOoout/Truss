@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/workflow"
 	"github.com/TimeOoout/truss/twc/workspace"
@@ -75,7 +76,7 @@ func (s *stack) runBuiltinOnlyWorkflow(ctx context.Context, pjDir string, spec *
 		rt.unregisterRun(runID)
 		pc.Approvals.RevokeRun(runID)
 	}()
-	rec := RunRecord{RunID: runID, ProjectRoot: pc.Root, Status: "running", StartedAt: time.Now().UTC()}
+	rec := RunRecord{RunID: runID, ProjectRoot: pc.Root, Status: "running", StartedAt: time.Now().UTC(), Inputs: httpapi.RunInputsFromContext(ctx)}
 	interactor := &hostInteractor{st: rt, rec: &rec, runDir: runDir}
 	_ = rt.saveRun(rec)
 	rt.maintainRunsCache(spec)
@@ -86,6 +87,7 @@ func (s *stack) runBuiltinOnlyWorkflow(ctx context.Context, pjDir string, spec *
 		Caller:        &stackCaller{st: rt, ids: map[string]string{}},
 		Interactor:    interactor,
 		Builtins:      builtinTasks(),
+		Inputs:        httpapi.RunInputsFromContext(ctx),
 	})
 	fin := time.Now().UTC()
 	rec.FinishedAt = &fin

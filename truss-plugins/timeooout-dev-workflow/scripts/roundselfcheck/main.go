@@ -8,38 +8,50 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/TimeOoout/truss/twc/round"
 )
 
-func runWorkflow() error {
+func runWorkflow() (string, error) {
 	py := os.Getenv("TRUSS_PYTHON")
 	if py == "" {
 		py = "python"
 	}
 	script := filepath.Join("truss-plugins", "timeooout-dev-workflow", "scripts", "repo_workflow_selfcheck.py")
 	cmd := exec.Command(py, script)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	return cmd.Run()
+	var buf bytes.Buffer
+	cmd.Stdout = io.MultiWriter(os.Stdout, &buf)
+	cmd.Stderr = io.MultiWriter(os.Stderr, &buf)
+	err := cmd.Run()
+	return buf.String(), err
+}
+
+func fail(msg string) {
+	fmt.Fprintln(os.Stderr, msg)
+	if os.Getenv("GITHUB_ACTIONS") == "true" {
+		msg = strings.ReplaceAll(strings.ReplaceAll(msg, "\r", ""), "\n", " ")
+		fmt.Printf("::error::%s\n", msg)
+	}
+	os.Exit(1)
 }
 
 func main() {
 	store, err := round.OpenStore(".", filepath.Join(".", ".truss"))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "round selfcheck store:", err)
-		os.Exit(1)
+		fail("round selfcheck store: " + err.Error())
 	}
 	start, err := store.StartWithWorkflow("default", "check")
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "round selfcheck start:", err)
-		os.Exit(1)
+		fail("round selfcheck start: " + err.Error())
 	}
-	verr := runWorkflow()
+	workflowOutput, verr := runWorkflow()
 	outcome := "ok"
 	summary := "round selfcheck: repo workflow selfcheck passed"
 	if verr != nil {
@@ -51,12 +63,14 @@ func main() {
 		Next:      []string{"review workflow nodes results in run.json"},
 	})
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "round selfcheck finish:", err)
-		os.Exit(1)
+		fail("round selfcheck finish: " + err.Error())
 	}
 	if verr != nil {
-		fmt.Fprintln(os.Stderr, "workflow selfcheck failed:", verr)
-		os.Exit(1)
+		out := strings.TrimSpace(workflowOutput)
+		if len(out) > 3500 {
+			out = out[len(out)-3500:]
+		}
+		fail("workflow selfcheck failed: " + verr.Error() + ": " + out)
 	}
 	fmt.Printf("TWC ROUND SELF-CHECK OK stateVersion=%d node=%s runDir=%s\n", fin.State.StateVersion, start.Round.Node, start.Context.RunDir)
 }

@@ -1,5 +1,20 @@
 # 0005 observed 的来源与可信度
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0005",
+  "title": "observed 的来源与可信度",
+  "date": "2026-12-11",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 - 日期：2026-12-11
 - 状态：已定（已落地：source + unverified；签名方案留后续）
 
@@ -41,3 +56,7 @@ v1 采用**来源标记**：
 - `docs/manifest.md` 明确要求实验样本写 `"source": "self-reported"`，不许写 `build`；
 - v2 的签名方案有明确落点：给 `observed` 加 `signature` 字段，由构建工具用宿主密钥签，
   安装器验签通过才升级为可信。
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

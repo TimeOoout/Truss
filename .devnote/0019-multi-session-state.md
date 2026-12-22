@@ -1,5 +1,20 @@
 # 0019 · 多会话协作协议：自描述目录、上下文包与轮次确认
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0019",
+  "title": "多会话协作协议：自描述目录、上下文包与轮次确认",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已定（部分落地：M30 round 已完成；git worktree 后置）
 > 前置：`.devnote/0015-collaboration-runtime.md`（工作区 / 项目 / 插件配置）、
 > `.devnote/0017-twc-composer.md`（TWC 与多用户边界）、
@@ -132,3 +147,7 @@ twc round finish
 - **ROADMAP**：待同步——M20 / M21 / M23 的目录与配置模型，v2 增加 round / context 工具；
 - **CONVENTIONS / 架构**：逻辑根权限模型、目录约定需更新；
 - **代码**：本决定仅文档，不动代码；实现从目录模型 + `round` 命令 + `project check` 开始。
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

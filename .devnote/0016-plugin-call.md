@@ -1,5 +1,20 @@
 # 0016 · `plugin.call`：协作的两种写法
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0016",
+  "title": "`plugin.call`：协作的两种写法",
+  "date": "2026-12-15",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-15 · 状态：已定（已落地：plugin.call / bus / config）
 > 前置：`.devnote/0015-collaboration-runtime.md`（工作区 / 项目 / 多插件协作主线）
 
@@ -97,3 +112,19 @@ C  统计插件：需要 B 的记忆数据
 - **ROADMAP**：M21（安装/激活语义、打开即启动闭包）、M22（`plugin.call` 可选、SDK 全形式）已同步；
 - **docs/positioning.md**：v2 必要条件里已写"跨插件调用：宿主代理的 Call（须声明 plugin.call + 依赖边）"；
 - **代码**：本决定不动代码；实现从 `twc/workspace` 与激活期检查开始。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

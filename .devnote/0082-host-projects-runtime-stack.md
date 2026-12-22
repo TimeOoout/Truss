@@ -1,5 +1,20 @@
 # 0082 · Host / ProjectContext / RuntimeStack 目标架构与所有权重整（设计稿）
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0082",
+  "title": "Host / ProjectContext / RuntimeStack 目标架构与所有权重整（设计稿）",
+  "date": "2026-12-21",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 - 日期：2026-12-21
 - 状态：已拍板，大部分实施（2026-12-21）：已完成启动栈 ownership 收口/审批单一化/active runtime routing、生产 workspace 解绑、runs 与 state 迁到 dataDir、token 方案 B 核心、activity.json 快照、hook 读快照/自动拉起/fail-closed、run 的 round 凭据准入、Host round API + ActMu、legacy stack 字段清理；round 状态已由 Host SetDataDir 写到 `<dataDir>/projects/<id>/rounds.json`，`.truss/rounds.json` 仅兼容镜像。仍待：完整 ActiveRun/ActiveRound 状态机与绑定 finish/崩溃恢复细则；更完整并发/回归验收。当前仍单项目单 run/round + 跨项目并发，同项目并发见 0083。
 - 对应范围：M33–M35 重整；CR-298～305/309/311（宿主生命周期、项目上下文、runtime、token、审批、入口一致性）
@@ -222,3 +237,11 @@ run.json 每次状态变化原子写；读取方只看完整快照（可带 stat
 - 改动集中在 `internal/app`（stack/projects/project_runtime）与入口层（cmd/truss、httpapi、mcp），不改变插件 SDK 与 manifest/TWC schema；对用户是行为修复而非破坏性变更。
 - 完成切片 1–4 后，第十四轮 CR 的 P2 从根上消除；后续再讨论 v3 外部执行器/agent 编排时，可直接用“Run 非阻塞 + runtime generation”作为基础。
 - 成本：一次 `internal/app` 级别的重构和测试补齐；收益是恢复“你设计、AI 实现”的边界，后续不再靠打补丁维持多项目语义。
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

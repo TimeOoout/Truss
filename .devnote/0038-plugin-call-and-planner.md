@@ -1,5 +1,20 @@
 # 0038 · M22 第一步：`plugin.call` 宿主代理 + TWC Planner 契约骨架
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0038",
+  "title": "M22 第一步：`plugin.call` 宿主代理 + TWC Planner 契约骨架",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已定（已实现于 `v2.0.0-alpha`）
 
 ## 跨插件调用（插件 → 插件，经宿主代理）
@@ -41,3 +56,19 @@
 - `TestCallHostProxy`（SDK Call 的 target/tool/input/token/depth header 正确传递）；
 - `twc/planner` 契约 JSON 往返测试；
 - 全量 **313 用例**。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

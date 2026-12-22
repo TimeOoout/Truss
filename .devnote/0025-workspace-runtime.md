@@ -1,5 +1,20 @@
 # 0025 · M20 运行时切片：默认工作区、共享区与 workspace: 逻辑根
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0025",
+  "title": "M20 运行时切片：默认工作区、共享区与 workspace: 逻辑根",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已定（已实现于 `v2.0.0-alpha`）
 > 前置：`.devnote/0019-multi-session-state.md`（自描述目录、逻辑根）、
 > `.devnote/0024-workspace-config.md`（WorkspaceSpec 与 workspace check）
@@ -37,3 +52,19 @@
 ### 4. 自举说明
 
 仓库根的 `truss.workspace/` 会被启动发现；共享区因此位于仓库根 `shared/`，已加入 `.gitignore`。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

@@ -1,5 +1,20 @@
 # 0073 · 一个 project 多条 workflow
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0073",
+  "title": "一个 project 多条 workflow",
+  "date": "2026-12-20",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 - 日期：2026-12-20
 - 状态：已定（已落地）
 - 对应里程碑：M21

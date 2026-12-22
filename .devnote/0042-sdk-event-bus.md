@@ -1,5 +1,20 @@
 # 0042 · SDK 事件总线（Publish / Subscribe）
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0042",
+  "title": "SDK 事件总线（Publish / Subscribe）",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已定（已实现于 `v2.1.0-alpha`）
 
 ## 契约
@@ -29,3 +44,19 @@
 - `internal/app`：`bus.publish` 权限拒绝、发布 → 订阅插件 `__truss_event` 载荷；
 - `sdk`：Publish 请求形状、Subscribe 登记 + deliverEvent；
 - `internal/httpapi`：令牌缺失 403、非法 JSON 400、publish/subscribe 参数透传。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

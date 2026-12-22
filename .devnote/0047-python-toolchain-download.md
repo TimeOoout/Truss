@@ -1,5 +1,20 @@
 # 0047 · Python 解释器自动下载进 toolchain（Windows/amd64 第一版）
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0047",
+  "title": "Python 解释器自动下载进 toolchain（Windows/amd64 第一版）",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已实现（`v2.1.0-alpha`）；wasm/wazero 因当前环境无网络未引入
 
 ## Python
@@ -19,3 +34,19 @@
 
 - `go list -m github.com/tetratelabs/wazero@latest` 与 curl 访问 python.org/proxy.golang.org 均连接超时；**本地模块缓存没有 wazero**。因此本轮**没有**修改 `go.mod`/`go.sum`，没有伪造 wasm 运行时或依赖；引入 wazero 的代码留待有网络/拿到模块后做。
 - 新增 `docs/licenses.md` 记录许可证约束：当前 Go 依赖=0；Python 归档运行时不随 Truss 分发（由 toolchain 下载官方包，包内含 PSF LICENSE.txt）；计划引入的 wazero 为 Apache-2.0，引入时必须补 `THIRD_PARTY_NOTICES` 并更新“零第三方依赖”验收基线；项目自身的开源许可证仍需维护者决定（本轮未擅自添加顶层 LICENSE）。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

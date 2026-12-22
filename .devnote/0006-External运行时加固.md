@@ -1,5 +1,20 @@
 # 0006 External 运行时的加固边界
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0006",
+  "title": "External 运行时的加固边界",
+  "date": "2026-12-11",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 - 日期：2026-12-11
 - 状态：已定（已落地；后续项见 0021 等）
 
@@ -52,3 +67,11 @@
 - **`health.type`**：清单可以声明 `call` 类型健康检查，运行时只会 `GET /health`。
 
 这四条记在评审结果记录里，属于下一轮。
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

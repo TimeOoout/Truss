@@ -1,5 +1,20 @@
 # 0015 · 多插件协作运行时与工作区
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0015",
+  "title": "多插件协作运行时与工作区",
+  "date": "2026-12-15",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > ⚠ 部分内容被 `.devnote/0019-multi-session-state.md` 修订：工作区布局改为自描述目录
 > `truss.workspace/`，插件配置改放项目配置 `project.json`，见 0019 §1。
 
@@ -146,3 +161,11 @@ v1 的插件配置与数据不保证原样迁移。按 §0.2.1 的口径这是**
 1. ROADMAP：v2 改为多插件协作运行时，新增 工作区 / 项目与工作流 / 跨插件调用 / 插件配置 里程碑；
 2. positioning.md：按版本分段重写；
 3. 代码从 `twc/workspace` 开始，但必须等规划确认。
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

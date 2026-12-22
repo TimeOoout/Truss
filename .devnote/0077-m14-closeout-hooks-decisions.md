@@ -1,5 +1,20 @@
 # 0077 · 收口到对外 release：M14 范围、agent hook 与 workflow decision
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0077",
+  "title": "收口到对外 release：M14 范围、agent hook 与 workflow decision",
+  "date": "2026-12-20",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 - 日期：2026-12-20
 - 状态：已定（部分落地：workflow decision 字段与 truss hook 基础已落地；真实宿主 adapter 待接）
 - 对应里程碑：M14 / M21

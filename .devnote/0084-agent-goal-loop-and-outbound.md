@@ -1,5 +1,20 @@
 # 0084 · 按 Workflow 反复驱动 Agent：Hook 目标循环（A，当前）与 Truss Outbound 编排（B，v3）
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0084",
+  "title": "按 Workflow 反复驱动 Agent：Hook 目标循环（A，当前）与 Truss Outbound 编排（B，v3）",
+  "date": "2026-12-21",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 - 日期：2026-12-21
 - 状态：已定、**切片 1–3 已通过独立验收（ca3b31b，2026-12-22，阻塞项清零）**；方案 B 留 v3。in-scope 已落地：Goal 状态协议 CLI/Host/MCP、引用式 workflow、模板、自动/独立阶段 round、确定性验收节点校验、Stop gate/预算/digest、Host 互斥/清理、真实 e2e。明确不做/非阻塞：inline stage（已拒绝）、子 workflow 嵌套、并发 goal、CR-331 P3 backlog；下一步模板与使用流程优化。
 - 关联：0019（多会话检查点，Truss 不做 Agent 编排者）、0077（M14 hooks/decision 收口）、0081（多项目并发）、0082（Host/ProjectContext/RuntimeStack 所有权）、0083（同项目并发，当前不做）
@@ -313,3 +328,15 @@ goal 表单
 - 成功推进 next stage 前检查 active.TotalRounds >= MaxRounds：满则 blocked + FinishReason=goal 总轮次预算耗尽，不 roundStartLocked 下一阶段；最后阶段恰好用满仍正常 done。
 - 测试：TestGoalMaxRoundsBlocksSuccessfulStageAdvance、TestGoalMaxRoundsExactLastStageCanCompleteDone。
 - 基线：go test ./... 474 pass；go vet 通过；构建 13,324,288 B。
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

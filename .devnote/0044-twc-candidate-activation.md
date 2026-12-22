@@ -1,5 +1,20 @@
 # 0044 · TWC planner 候选校验接入激活检查（P-018）
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0044",
+  "title": "TWC planner 候选校验接入激活检查（P-018）",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已定（已实现于 `v2.1.0-alpha`）
 
 ## 决定
@@ -18,3 +33,19 @@
 
 - `TestPlanTWCRejectsMissingPlugin`：候选引用未安装 `ghost`，L1 通过但 P-018 激活检查失败，返回 violations 含 P-018。
 - 原有 `TestPlanTWCRetriesWithFeedback` / `TestPlanTWCExhaustsAttempts` 继续通过。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

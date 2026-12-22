@@ -1,5 +1,20 @@
 # 0009 External 插件的文件访问：隔离优先于监控
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0009",
+  "title": "External 插件的文件访问：隔离优先于监控",
+  "date": "2026-12-12",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 - 日期：2026-12-12
 - 状态：已定（v1 边界；M15 审计未开始）
 - 里程碑：M6（隔离）/ M15（审计）/ M10（WASM 能力）
@@ -45,3 +60,7 @@
 
 如果将来必须对 External 做强制文件管控，只有两条路：签名的内核驱动，
 或者把 External 也放进容器/AppContainer。两者都远超当前项目规模。
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

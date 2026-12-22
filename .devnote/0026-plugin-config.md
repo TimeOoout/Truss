@@ -1,5 +1,20 @@
 # 0026 · M23 插件配置：声明、优先级合并与 SDK 交付
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0026",
+  "title": "M23 插件配置：声明、优先级合并与 SDK 交付",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已定（已实现于 `v2.0.0-alpha`）
 > 前置：`.devnote/0019-multi-session-state.md` §1（插件配置迁到项目配置）、
 > `.devnote/0024-workspace-config.md`（workspace pluginDefaults）
@@ -51,3 +66,19 @@ string/number/boolean/object/array；`default` 必须与 type 一致（新规则
 
 - `.data/<publisher>/<name>/config.json` 从未作为 v1 正式配置落地，本切片不读取它；
 - 旧清单没有 `declared.config` 时行为不变（配置为 `{}` 或仅工作区/项目给出的键）。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

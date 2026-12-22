@@ -1,5 +1,20 @@
 # 0064 · 可选模板接口（内置 + 外部目录模板）
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0064",
+  "title": "可选模板接口（内置 + 外部目录模板）",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已落地（`v2.1.1-alpha`）
 
 ## `truss project init` 的模板选择
@@ -29,3 +44,19 @@ truss project init [-template 名称|目录] [-templates-dir 根目录] [-list] 
 - `-templates-dir` 列目录也工作。
 
 全量 **349 pass（274 顶层 + 75 子测试，1 skip）**，release 12,209,664 B。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

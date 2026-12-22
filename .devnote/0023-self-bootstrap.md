@@ -1,5 +1,20 @@
 # 0023 · TWC 自举：Truss 仓库成为第一个 truss.project
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0023",
+  "title": "TWC 自举：Truss 仓库成为第一个 truss.project",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已定（已实现于 `v2.0.0-alpha`）
 > 前置：`.devnote/0017-twc-composer.md` §8（先定 Schema，再用 TWC 自举）、
 > `.devnote/0018-twc-dev-workflow.md`、`.devnote/0022-twc-l1-schemas.md`
@@ -44,3 +59,19 @@
 
 1. M24 剩余：MCP 只读治理面（`project_check` / `check` / `repair`(dry-run) / `status` / `logs` 等工具）；
 2. M25：builtin 任务的执行器与 dev-workflow 模板（check → fix → test → doc-sync）。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

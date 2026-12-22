@@ -1,5 +1,20 @@
 # 0071 · M30 第一片：project 级 stateVersion + round start/finish
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0071",
+  "title": "M30 第一片：project 级 stateVersion + round start/finish",
+  "date": "2026-12-19",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-19 · 版本 `v2.2.0-alpha`
 
 - 状态存 `<projectRoot>/.truss/rounds.json`（运行时，不提交；不放进可提交的 `truss.project/`）。
@@ -12,11 +27,14 @@
 
 
 ## MCP 工具
-- 	russ mcp 现在暴露 ound_start / ound_finish，参数与 CLI 对齐（node/dir；round/outcome/summary/dir），复用 twc/round 的 stateVersion 与 project.CheckProjectDir 门禁。
+- 	russ mcp 现在暴露 
+ound_start / 
+ound_finish，参数与 CLI 对齐（node/dir；round/outcome/summary/dir），复用 twc/round 的 stateVersion 与 project.CheckProjectDir 门禁。
 
 
 ## Lease / fencing
-- Start 生成 1h lease + 递增 fencingToken；lease 过期后新 Start 可接管并把旧 round 标记 expired；Finish 校验 lease 未过期且 fencingToken 匹配（旧会话写被拒绝）。CLI -fencing、MCP encing。
+- Start 生成 1h lease + 递增 fencingToken；lease 过期后新 Start 可接管并把旧 round 标记 expired；Finish 校验 lease 未过期且 fencingToken 匹配（旧会话写被拒绝）。CLI -fencing、MCP 
+encing。
 
 
 ## run 隔离
@@ -28,9 +46,26 @@
 
 
 ## twc context / MCP
-- 新增只读 ound.ContextPack：	russ twc context -node <id> [-dir] 和 MCP 	wc_context，返回裁剪后的 brief/acceptance/upstream/nodeSpec，不创建 round；MCP tools/list 现为 8 个。
+- 新增只读 
+ound.ContextPack：	russ twc context -node <id> [-dir] 和 MCP 	wc_context，返回裁剪后的 brief/acceptance/upstream/nodeSpec，不创建 round；MCP tools/list 现为 8 个。
 
 
 ## 结构化 handoff
-- Round.Handoff：artifacts/next/openQuestions；CLI -artifact / -next / -open-question（后两者可重复），MCP ound_finish 支持同名字段；随 round 写入 state.last。
+- Round.Handoff：artifacts/next/openQuestions；CLI -artifact / -next / -open-question（后两者可重复），MCP 
+ound_finish 支持同名字段；随 round 写入 state.last。
 
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

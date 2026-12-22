@@ -1,5 +1,20 @@
 # 0060 · 新 Go toolchain 路径实测 + 版本升到 v2.1.1-alpha
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0060",
+  "title": "新 Go toolchain 路径实测 + 版本升到 v2.1.1-alpha",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18
 
 ## Go toolchain 实测
@@ -15,3 +30,19 @@
 按 ROADMAP §0.2「完成一个小 milestone → PATCH +1」：M22 已完成后当前开发周期版本升为 **v2.1.1-alpha**（文件头不批量追平，后续实质编辑文件使用新版本）。release 构建改用 `-X main.version=v2.1.1-alpha`。
 
 全量 **348 pass（273 顶层 + 75 子测试，1 skip）**，release 12,182,016 B。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

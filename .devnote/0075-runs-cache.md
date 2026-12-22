@@ -1,5 +1,20 @@
 # 0075 · runs 缓存上限 runsCacheMaxBytes 与旧 runs 归档
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0075",
+  "title": "runs 缓存上限 runsCacheMaxBytes 与旧 runs 归档",
+  "date": "2026-12-20",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 - 日期：2026-12-20
 - 状态：已定（已落地）
 - 对应里程碑：M21
@@ -22,3 +37,7 @@ M30/M21 将 runs 拆为 `runs/workflows/<run-id>/` 与 `runs/rounds/<round-id>/`
 - 新 runs 命名空间容量有界；旧归档保留。
 - 当所有目录都是活动项或单个超大目录时可能暂时超过上限；下次无活动时会被清理。
 - 清理是删除而非压缩，旧运行内容不可恢复；需要保留的结果应先导出。
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

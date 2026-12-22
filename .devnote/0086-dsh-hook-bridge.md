@@ -1,5 +1,20 @@
 # 0086 DSH Hook Bridge 接入与安装命令修正
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0086",
+  "title": "DSH Hook Bridge 接入与安装命令修正",
+  "date": "2026-12-22",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 - 日期：2026-12-22
 - 状态：已定
 - 对应里程碑：v2.5.8-alpha 模板与使用流程优化

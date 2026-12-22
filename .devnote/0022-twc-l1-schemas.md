@@ -1,5 +1,20 @@
 # 0022 · TWC L1 首批：twc/v1 schema 与 project check
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0022",
+  "title": "TWC L1 首批：twc/v1 schema 与 project check",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已定（已实现于 `v2.0.0-alpha`）
 > 前置：`.devnote/0017-twc-composer.md` §8（先定 Schema 再用 TWC 自举）、
 > `.devnote/0019-multi-session-state.md`（自描述目录）
@@ -62,3 +77,19 @@
 - `README.md` / `docs/architecture.md` 包清单加入 `twc/project`；`docs/twc-schemas.md` 为 schema 文档。
 - ROADMAP：M24 状态改为「进行中」（schema + project check 已落地；自举检查与 MCP 治理面待做）。
 - 版本：进入 v2 周期，`v2.0.0-alpha`。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

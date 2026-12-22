@@ -1,5 +1,20 @@
 # 0018 · 用 TWC 治理 Truss 自身的开发流程（dogfooding workflow）
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0018",
+  "title": "用 TWC 治理 Truss 自身的开发流程（dogfooding workflow）",
+  "date": "2026-12-17",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-17 · 状态：已定（已落地：dev-workflow 自举）
 > 前置：`.devnote/0017-twc-composer.md`（TWC 的定位、L1/L2 分层与自举方向）
 
@@ -111,3 +126,15 @@ inputs: 源码 / ROADMAP / docs / audit 清单
 - **ROADMAP**：待同步——v2 主线补充 TWC 自举 / dev-workflow 模板相关条目；
 - **代码**：本决定仅文档，不动代码；实现从 TWC L1 的 `project check` 与 MCP 治理面开始；
 - **文档**：dev-workflow 模板落地后，需在 ROADMAP §3 文档地图中登记。
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

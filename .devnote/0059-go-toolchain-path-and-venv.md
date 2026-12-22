@@ -1,5 +1,20 @@
 # 0059 · Go toolchain 路径对齐 Python + M11 venv / 依赖自检
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0059",
+  "title": "Go toolchain 路径对齐 Python + M11 venv / 依赖自检",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已落地（`v2.1.0-alpha`）
 
 ## Go toolchain 路径
@@ -27,3 +42,19 @@ Go 改为 **`<toolchainRoot>/go/<version>/go/bin/go(.exe)`**，归档缓存 `<to
 - 未做/未验证：`TRUSS_UV` 的 uv 安装路径未实测（本机 PATH 有 uv，但默认只用 pip，uv 需显式设置）；pip 联网安装未测（E2E 用本地 wheel）。
 
 全量 **348 pass（273 顶层 + 75 子测试，1 skip）**，release 12,182,016 B。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

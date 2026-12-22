@@ -1,5 +1,20 @@
 # 0027 · M21 第一片：工作流执行引擎与运行目录
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0027",
+  "title": "M21 第一片：工作流执行引擎与运行目录",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已定（已实现于 `v2.0.0-alpha`）
 > 前置：`.devnote/0022-twc-l1-schemas.md`（WorkflowDAG / builtin 节点）、
 > `.devnote/0025-workspace-runtime.md`（共享区与逻辑根）
@@ -38,3 +53,19 @@
 - 新增 `twc/workflow`（依赖 project, workspace）；`workspace` 增加运行目录助手；
 - 包依赖表 / README 包清单 / CONVENTIONS 已加 `twc/workflow`；
 - ROADMAP M21 进入「进行中」。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

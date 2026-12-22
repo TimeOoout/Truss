@@ -1,5 +1,20 @@
 # 0080 · 交互 REPL 与后台宿主（`truss serve -daemon` / `truss stop`）
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0080",
+  "title": "交互 REPL 与后台宿主（`truss serve -daemon` / `truss stop`）",
+  "date": "2026-12-21",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 - 日期：2026-12-21
 - 状态：已落地（2026-12-21：REPL + daemon/PID/log/stop；Windows 手动 smoke 通过）
 - 对应里程碑：M33（release 收口）
@@ -20,3 +35,7 @@
 - 单终端演示体验：启动宿主后可以直接 `truss> plugin install --builtin ...`、`truss> run -workflow default .`、`truss> quit`。
 - CLI-only 开发者：`truss serve -daemon` 后直接用现有 CLI，`truss stop` 停止；PID/log 路径可预期。
 - 复用 CLI 函数保证 REPL 与命令行行为一致；不会在 REPL 里重新实现一套业务逻辑。
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

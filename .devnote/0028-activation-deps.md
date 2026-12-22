@@ -1,5 +1,20 @@
 # 0028 · M21 续：安装容忍缺依赖，启动做激活检查
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0028",
+  "title": "M21 续：安装容忍缺依赖，启动做激活检查",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已定（已实现于 `v2.0.0-alpha`）
 > 前置：`.devnote/0015-collaboration-runtime.md`（v2 决定：安装不做依赖闭包检查，激活时检查）
 
@@ -34,3 +49,19 @@
 - `internal/gate/gate.go`：新增 `CheckInstall`；`internal/registry/registry.go` 改用；
 - `internal/scheduler/scheduler.go`：`WithDeferredDependencyCheck` + `blockedByDeps`；`internal/app/stack.go` 启用；
 - 测试：registry 改为验证"缺依赖允许安装 / 环仍拒绝"；scheduler 新增 `TestDeferredDependencyCheck`。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

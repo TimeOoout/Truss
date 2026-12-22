@@ -1,5 +1,20 @@
 # 0053 · SDK 完整化一轮：wasm 深度/Startup/DataDir/Stat/List + Python Call/总线/FS
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0053",
+  "title": "SDK 完整化一轮：wasm 深度/Startup/DataDir/Stat/List + Python Call/总线/FS",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已落地（`v2.1.0-alpha`）
 
 ## Go SDK（exec / wasm 共用 API）
@@ -24,3 +39,19 @@
 - 联网 `go mod verify`。
 
 全量 **346 pass（271 顶层 + 75 子测试，1 skip）**，release 12,148,224 B。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

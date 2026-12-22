@@ -1,5 +1,20 @@
 # 0024 · 工作区配置：WorkspaceSpec 与 workspace check
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0024",
+  "title": "工作区配置：WorkspaceSpec 与 workspace check",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已定（已实现于 `v2.0.0-alpha`）
 > 前置：`.devnote/0019-multi-session-state.md`（自描述目录、目录模型）、
 > `.devnote/0022-twc-l1-schemas.md`（TWC L1 schema 的首批切片）
@@ -38,3 +53,19 @@
 - 工作区 `permissions` / `pluginDefaults` 在运行时的生效（目前只做离线配置校验）。
 
 这些要等运行时（M20/M21）接上，**本切片不改变任何既有运行时行为**。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

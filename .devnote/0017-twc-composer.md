@@ -1,5 +1,20 @@
 # 0017 · TWC（Truss Workflow Composer）：项目规格与工作流合成前端
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0017",
+  "title": "TWC（Truss Workflow Composer）：项目规格与工作流合成前端",
+  "date": "2026-12-17",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-17 · 状态：已定（部分落地：M24 TWC L1 已完成；L2/L2.5 规划）
 > 前置：`.devnote/0015-collaboration-runtime.md`（多插件协作运行时主线）、
 > `.devnote/0016-plugin-call.md`（协作的两种写法）
@@ -275,3 +290,19 @@ truss.project/
   原 v3 内容（M16–M19）整体平移到 v4（编号可保留，版本归属改）；
 - **docs/positioning.md**：待同步——v2 主线的协作模型需说明「项目规格 / 工作流合成」上游；
 - **代码**：本决定仅文档，不动代码；实现从 TWC L1 的 Schema 与 `project check` 开始。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

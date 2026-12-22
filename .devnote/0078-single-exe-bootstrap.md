@@ -1,5 +1,20 @@
 # 0078 · 单 exe 项目起步（release 收口）：语言无关 starter、ROADMAP SSOT、可选 workflow 与模板导入导出
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0078",
+  "title": "单 exe 项目起步（release 收口）：语言无关 starter、ROADMAP SSOT、可选 workflow 与模板导入导出",
+  "date": "2026-12-20",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 - 日期：2026-12-20（同日修订 2：加入 ROADMAP 唯一事实来源、可选内建 workflow、template export/import）
 - 状态：已落地（M31 完成：new/quickstart/help/workflow/template/explain·docs/roadmap check/第一方 bundle/clean-exe smoke 均完成）
 - 对应里程碑：M31（v2 release 收口）

@@ -1,5 +1,20 @@
 # 0048 · Apache-2.0、DCO 与 wazero 依赖引入
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0048",
+  "title": "Apache-2.0、DCO 与 wazero 依赖引入",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已定（`v2.1.0-alpha`）
 
 ## 项目许可证与贡献策略
@@ -29,3 +44,19 @@
   到 2026 年 cp312 wheel 覆盖面很广；仅少数陈旧/无维护包可能只发 cp310/cp311 wheel。
 - 当前 Python SDK 第一版只用标准库，embeddable zip 不含 pip/venv；尚未安装任何 pip/uv 包。
   未来做 venv/pip 时可继续钉 3.12.x，并给用户 `TRUSS_PYTHON` 覆盖选择自己的 Python；如果出现顽固旧包，再评估降到 3.11 或按插件选版本。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

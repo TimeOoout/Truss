@@ -1,5 +1,20 @@
 # 0057 · Python 自动下载实测通过 + 嵌入式解释器 sys.path 修复
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0057",
+  "title": "Python 自动下载实测通过 + 嵌入式解释器 sys.path 修复",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已验证（`v2.1.0-alpha`）
 
 ## 真实联网下载验证
@@ -31,3 +46,19 @@ python -c "import runpy,sys,os; sys.path.insert(0,os.path.dirname(os.path.abspat
 
 全量 **347 pass（272 顶层 + 75 子测试，1 skip；需 TRUSS_PYTHON 指向可用 Python）**，release 12,160,000 B。
 未做仍包括 venv/pip/uv、Python call/总线 E2E、wasm 句柄 FS/配额、联网 go mod verify。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

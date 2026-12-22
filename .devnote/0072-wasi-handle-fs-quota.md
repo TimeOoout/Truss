@@ -1,5 +1,20 @@
 # 0072 · WASI 句柄式只读 FS 与资源配额
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0072",
+  "title": "WASI 句柄式只读 FS 与资源配额",
+  "date": "2026-12-19",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 - 日期：2026-12-19
 - 状态：已落地（`v2.3.0-alpha`）
 - 对应里程碑：M10

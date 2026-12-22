@@ -1,5 +1,20 @@
 # 0076 · CR 台账单一事实源与冷热分层
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0076",
+  "title": "CR 台账单一事实源与冷热分层",
+  "date": "2026-12-20",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 - 日期：2026-12-20
 - 状态：已落地
 - 对应里程碑：M25

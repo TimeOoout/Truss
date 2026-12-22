@@ -1,5 +1,20 @@
 # 0043 · TWC planner provider 的 workspace / 项目级配置
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0043",
+  "title": "TWC planner provider 的 workspace / 项目级配置",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已定（已实现于 `v2.1.0-alpha`）
 
 ## 配置形状
@@ -40,3 +55,19 @@
 ## 未做（M22 后续）
 
 写回前的 `gate.Check` / activate 校验、provider 指到非已安装插件的诊断（执行计划时才会由 `CallByName` 报错）、其他 TWC 配置项（保留 `twc` 命名空间）。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

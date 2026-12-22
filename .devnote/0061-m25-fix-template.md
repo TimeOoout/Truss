@@ -1,5 +1,20 @@
 # 0061 · M25 切片：fix builtin（gofmt）+ `truss project init` dev-workflow 模板
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0061",
+  "title": "M25 切片：fix builtin（gofmt）+ `truss project init` dev-workflow 模板",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已落地（`v2.1.1-alpha`）
 
 ## fix builtin
@@ -23,3 +38,19 @@
 - 模板级 E2E（init 模板后经宿主跑完整 workflow，当前只验模板 check + fix 单测）。
 
 全量 **349 pass（274 顶层 + 75 子测试，1 skip）**，release 12,192,768 B。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

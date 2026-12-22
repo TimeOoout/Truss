@@ -1,5 +1,20 @@
 # 0036 · 单会话自举试跑（M25 起点）
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0036",
+  "title": "单会话自举试跑（M25 起点）",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：试跑通过（v2.0.0-alpha）
 
 ## 怎么跑
@@ -27,3 +42,19 @@
 - 这是 **单会话**自举试跑：用仓库自带 workflow 跑完 check → test → vet → cross-build → doc-sync；
 - 还没有 fix 节点、CR/consolidate 模板、多会话 round 协议（M30）、per-run 权限隔离；
 - 后续 M25：补 fix builtin、把 dev-workflow 模板化；M22 跨插件调用、M30 多会话仍未开始。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

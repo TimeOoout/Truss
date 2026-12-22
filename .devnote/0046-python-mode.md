@@ -1,5 +1,20 @@
 # 0046 · Python SDK / 执行模式第一版（M11）；wasm 待依赖决策
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0046",
+  "title": "Python SDK / 执行模式第一版（M11）；wasm 待依赖决策",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：Python 已实现（`v2.1.0-alpha`）；wasm 未做
 
 ## Python 模式（本版做了什么）
@@ -19,3 +34,19 @@
 - 当前工程约束：**零第三方依赖**（CONVENTIONS：新增依赖必须在 devnote 论证）；wasm 运行时按 ROADMAP M10 需引入 **wazero**（第三方 Go 模块），会改变验收基线；
 - 本次未修改 `go.mod`，也未伪造 wasm 执行；`manifest.mode=wasm` 仍仅通过 schema、`truss build --target=wasm` 仍明确拒绝；
 - 需要决定：是否允许 wazero 打破零依赖（并更新验收基线/文档），或改用外部 wasmtime 可执行文件/继续后置。决定后再做 wasm SDK build tag + runtime 实现。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

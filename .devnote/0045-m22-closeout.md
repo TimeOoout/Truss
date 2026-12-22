@@ -1,5 +1,20 @@
 # 0045 · M22 收尾：CR 残留清理与 handler 测试
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0045",
+  "title": "M22 收尾：CR 残留清理与 handler 测试",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已定（`v2.1.0-alpha`）
 
 ## 清理项
@@ -12,3 +27,19 @@
 ## M22 状态
 
 `M22` 的核心交付已齐全：`sdk.Call`（plugin.call 宿主代理、依赖边、深度、审计）、`twc/planner` 契约 + 宿主适配（planTWC/HTTP/CLI/apply/provider 配置/激活检查）、SDK 事件总线 Publish/Subscribe。事件总线的通配符/历史重放/重试等扩展未做，作为后续增强，不阻塞 M22 完成。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

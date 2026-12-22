@@ -1,5 +1,20 @@
 # 0050 · wasm 能力桥第一版（ReadFile / WriteFile）
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0050",
+  "title": "wasm 能力桥第一版（ReadFile / WriteFile）",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已落地（`v2.1.0-alpha`）
 
 ## 这次做了什么
@@ -21,3 +36,19 @@
 - wasm 的 `sdk.Call` / 事件总线 / `DataDir`；WASI 句柄式 fs.open/read/close / 分块读 / 配额；
 - CLI 级 `truss build --target=wasm` + install + run 的完整 E2E 冒烟（本轮只验证了 runtime 的真 wasm 编译调用；CLI build 路径还待实际跑一次）；
 - 联网 `go mod verify` 复核（仍待）。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

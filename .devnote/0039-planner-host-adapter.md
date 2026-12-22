@@ -1,5 +1,20 @@
 # 0039 · TWC Planner 宿主适配：TwcPlan → L1 校验 → 反馈重试
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0039",
+  "title": "TWC Planner 宿主适配：TwcPlan → L1 校验 → 反馈重试",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已定（已实现于 `v2.0.0-alpha`）
 
 ## 宿主适配（`internal/app/twc_plan.go`）
@@ -26,3 +41,19 @@
 
 - `TestPlanTWCRetriesWithFeedback`：首次非法候选 → 第二次请求带上 violations → 通过；
 - `TestPlanTWCExhaustsAttempts`：始终非法时最多尝试 2 次并报错。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

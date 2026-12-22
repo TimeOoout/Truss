@@ -1,5 +1,20 @@
 # 0074 · v2.4.0-alpha 破坏性布局：移除 workflow.dag.json、runs 命名空间
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0074",
+  "title": "v2.4.0-alpha 破坏性布局：移除 workflow.dag.json、runs 命名空间",
+  "date": "2026-12-20",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 - 日期：2026-12-20
 - 状态：已定（已落地）
 - 对应里程碑：M21 / M30

@@ -1,5 +1,20 @@
 # 0063 · consolidate 节点设计考虑（未实现）
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0063",
+  "title": "consolidate 节点设计考虑（未实现）",
+  "date": "2026-12-18",
+  "status": "draft",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：设计草案
 
 ## 目标
@@ -32,3 +47,19 @@ workflow 跑完 check → fix → test → doc-sync 后，`consolidate` 做“�
 ## 本次没有做
 
 - 没有新增 `consolidate` builtin 代码、没有改模板节点；先把设计留在此处，待 CR/consolidate 一起实现。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

@@ -1,5 +1,20 @@
 # 0055 · Python SDK 真宿主 E2E + Python zip 附加脚本安装
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0055",
+  "title": "Python SDK 真宿主 E2E + Python zip 附加脚本安装",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已通过（`v2.1.0-alpha`）
 
 ## 发现并修复的问题
@@ -25,3 +40,19 @@
 Python 的 `call` / 事件总线还没在这条 E2E 里覆盖；`truss build --target=python` 与 venv 仍待做。
 
 测试基线：**347 pass（272 顶层 + 75 子测试，1 skip）**，release 12,152,320 B。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

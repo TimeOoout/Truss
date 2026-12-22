@@ -1,5 +1,20 @@
 # 0041 · TWC planner 的 CLI 入口、provider 默认值与候选写回
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0041",
+  "title": "TWC planner 的 CLI 入口、provider 默认值与候选写回",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已定（已实现于 `v2.1.0-alpha`）
 
 ## CLI：`truss twc plan`
@@ -35,3 +50,19 @@ truss twc plan -provider planner -intent "加一个背单词插件" \
 - `TestTWCPlanHandler`：extends 断言 apply/dir 透传；
 - `TestApplyTWCCandidateWritesAndBacksUp`：写入项目、返回并生成备份目录、写后 `CheckProjectDir` 通过；
 - `TestApplyTWCCandidateRejectsInvalidWithoutWrite`：非法候选被拒绝且旧文件不动。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

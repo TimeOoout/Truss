@@ -1,5 +1,20 @@
 # 0035 · permissions 运行时生效与并发多 run
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0035",
+  "title": "permissions 运行时生效与并发多 run",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已定（已实现于 `v2.0.0-alpha`）
 
 ## permissions 白名单运行时生效
@@ -26,3 +41,19 @@
 - 权限白名单在 stack 构造时按启动时的活跃项目/工作区计算；用 `POST /v1/project/run` 跑“非启动项目”时，白名单仍是启动项目的（逐 run 权限路由未做）；
 - M21 主线的运行能力到此完成；新建项目脚手架、decisions/gate-report/plugins.lock 等产物未做；
 - `-race` 测试在本机 CGO 关闭（CGO_ENABLED=0）下没跑起来（exit 2），未声称 race 通过。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

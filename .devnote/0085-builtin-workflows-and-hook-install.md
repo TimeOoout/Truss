@@ -1,5 +1,20 @@
 # 0085 内置 devnote/cr 门禁与 Hook 安装
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0085",
+  "title": "内置 devnote/cr 门禁与 Hook 安装",
+  "date": "2026-12-22",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 - 日期：2026-12-22
 - 状态：已定
 - 对应里程碑：v2.5.8-alpha 模板与使用流程优化

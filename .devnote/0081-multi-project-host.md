@@ -1,5 +1,20 @@
 # 0081 · 多项目共享宿主（全局插件服务）与并发 run
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0081",
+  "title": "多项目共享宿主（全局插件服务）与并发 run",
+  "date": "2026-12-21",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 - 日期：2026-12-21
 - 状态：已落地（2026-12-21：M34 多项目串行；M35 项目级 runtime、按插件 token 路由、跨项目插件 workflow 并发）
 - 对应里程碑：M34（多项目共享宿主）、M35（多项目并发 run）
@@ -42,3 +57,7 @@
 - 用户每个项目目录保持干净：只剩 `truss.project/`、`truss.workspace/` 等自描述治理文件；`.truss` 与插件/日志/PID 在 exe 同级（或显式 data dir）。
 - 多项目需要显式项目上下文和 token，CLI 自动读取 token 文件，不把 token 放 argv/历史。
 - 并发仍需后续 M35 单独实现，不能在 M34 里偷偷把多个 run 放入全局 activeRuns；当前 M34 的互斥是可观察的临时边界。
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

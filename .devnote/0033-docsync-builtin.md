@@ -1,5 +1,20 @@
 # 0033 · doc-sync builtin：确定性的文档一致性检查
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0033",
+  "title": "doc-sync builtin：确定性的文档一致性检查",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已定（已实现于 `v2.0.0-alpha`）
 
 - `doc-sync` builtin 现在可执行：在 `env.ProjectRoot` 运行 `go test ./internal/repocheck`，
@@ -11,3 +26,19 @@
 - 新增 `TestDocSyncBuiltin`（在仓库根真实跑 repocheck）。
 
 已知限制：doc-sync 目前是**检查**而非“生成 docs diff”；生成型同步等后续 dev-workflow 模板（M25）补全。
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

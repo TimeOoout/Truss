@@ -1,5 +1,20 @@
 # 0021 · B6 · 进程树终止
 
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0021",
+  "title": "B6 · 进程树终止",
+  "date": "2026-12-18",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
 > 日期：2026-12-18 · 状态：已定（已实现于 `v1.0.9-rc.4`）
 > 来源：`.codereview/audit-2026-12-17.md` B6（P1，Windows-first 下优先级上调为高）
 
@@ -56,3 +71,19 @@ Stop 后断言孙进程已退出（OpenProcess 查不到）
 - `internal/runtime/exec.go`：`Exec.tree`、`prepare/attach/kill/close`、`killLocked` 改写
 - 技术债表删除 B6 行；审计 devnote 0020 的 B6 状态改为已修
 - 版本：`v1.0.9-rc.4`
+
+## 背景
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 备选方案
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 决策
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）
+
+## 后果
+
+（历史迁移：原记录未单列此节；保留原有决策正文，后续可补充。）

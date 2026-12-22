@@ -140,6 +140,8 @@ func runPlugin(args []string) int {
 		return runPluginManifest(args[1:])
 	case "open", "close", "uninstall":
 		return runPluginAction(args[0], args[1:])
+	case "call":
+		return runPluginCall(args[1:])
 	default:
 		usagePlugin()
 		return 2

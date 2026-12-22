@@ -116,6 +116,24 @@ func writeID(raw json.RawMessage) (id, node, answer string, runErr error) {
 
 func (s *server) writeTool(ctx context.Context, name string, raw json.RawMessage) (any, error) {
 	switch name {
+	case "plugin_call":
+		var args struct {
+			Plugin string          `json:"plugin"`
+			Tool   string          `json:"tool"`
+			Input  json.RawMessage `json:"input"`
+		}
+		if err := decodeStrict(raw, &args); err != nil {
+			return nil, fmt.Errorf("参数不合法: %w", err)
+		}
+		if strings.TrimSpace(args.Plugin) == "" || strings.TrimSpace(args.Tool) == "" {
+			return nil, fmt.Errorf("plugin_call 需要 plugin 与 tool")
+		}
+		input := args.Input
+		if len(input) == 0 || string(input) == "null" {
+			input = json.RawMessage("{}")
+		}
+		body, _ := writeJSONBody(map[string]any{"plugin": args.Plugin, "tool": args.Tool, "input": input})
+		return s.hostDo(ctx, http.MethodPost, "/v1/plugins/call", body, "application/json", false)
 	case "workflow_run":
 		var args struct {
 			Dir      string                     `json:"dir"`
@@ -415,6 +433,7 @@ func writeToolDefinitions() []toolDef {
 		{Name: "plugin_install", Description: "写：安装本地 python/exec/wasm 插件 zip（POST /v1/plugins/install）。", InputSchema: props(map[string]any{"path": str("本地 zip 文件路径")}, "path")},
 		{Name: "plugin_uninstall", Description: "写：卸载插件（DELETE /v1/plugins/{id}）。", InputSchema: props(map[string]any{"id": str("插件节点 id（name@version）")}, "id")},
 		{Name: "plugin_open", Description: "写：按需打开插件及硬依赖闭包。", InputSchema: props(map[string]any{"id": str("插件节点 id（name@version）")}, "id")},
+		{Name: "plugin_call", Description: "写：standalone 插件直调（无项目/无 round；管理员 POST /v1/plugins/call）。返回 plugin/version/data。", InputSchema: props(map[string]any{"plugin": str("插件短名或 name@version"), "tool": str("工具名"), "input": map[string]any{"type": "object", "description": "工具 input JSON 对象（默认 {}）"}}, "plugin", "tool")},
 		{Name: "plugin_close", Description: "写：关闭插件（含依赖它的运行中插件）。", InputSchema: props(map[string]any{"id": str("插件节点 id（name@version）")}, "id")},
 		{Name: "approval_list", Description: "读：列出运行时权限审批（默认全部；status=pending 过滤）。", InputSchema: props(map[string]any{"status": str("可选状态过滤"), "project": str("可选项目目录（多项目上下文）")})},
 		{Name: "approval_answer", Description: "写：审批一个 pending 权限申请（POST /v1/approvals/{id}/decision；MCP 通道 actor=agent，human-only 需人类凭据）。", InputSchema: props(map[string]any{"id": str("approval id"), "decision": str("approve / deny"), "scope": str("once / run"), "reason": str("可选理由"), "project": str("可选项目目录（多项目上下文）")}, "id", "decision")},

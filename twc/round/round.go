@@ -133,6 +133,12 @@ func ReadState(dir string) (State, error) {
 	return load(root)
 }
 
+// ReadStateAt reads state directly from a known project directory without requiring truss.project/.
+// This is used by records-only validation where the records tree may not be a full Truss project.
+func ReadStateAt(projectDir string) (State, error) {
+	return load(projectDir)
+}
+
 func load(projectDir string) (State, error) {
 	raw, err := os.ReadFile(statePath(projectDir))
 	if os.IsNotExist(err) {

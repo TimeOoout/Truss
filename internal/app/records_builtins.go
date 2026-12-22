@@ -188,7 +188,7 @@ func validateRoundJournals(root string) (int, error) {
 	for _, r := range rounds {
 		roundByID[r.RoundID] = r
 	}
-	state, stateErr := twcround.ReadState(root)
+	state, stateErr := twcround.ReadStateAt(root)
 	if stateErr != nil {
 		return 0, stateErr
 	}

@@ -333,3 +333,7 @@ start/finish 在 journal 写失败时按 rounds.json 原字节回滚 state（无
 ### CR-352～CR-354 残余修复记录
 
 事务快照现在对“事务前不存在”的新 journal 也记录 key，restore 时删除 orphan file；写入顺序改为 journal（旧 expired → 新 active）先于 state（Start），Finish 也是 journal 先于 state；OpenStore 在加锁后自动恢复崩溃中间态：journal 终态但 state 仍 active 时补齐 Last/outcome（ok/failed 递增 stateVersion，expired 不递增），active state 缺 journal 时落定 failed，未提交的 orphan active journal 删除。补 start/finish/expired 三处 panic 式崩溃模拟与缺 journal 恢复测试。records-validate 新增 RunRecordsBuiltinWithDataDir 测试入口并断言 journal 真正参与校验；Journal 限制 roundId 为安全 slug；projects/round_service/twc_round 注释与 CLI 头补齐。
+
+### 0092 前置 0：删除 app 侧 round mirror
+
+删除 `internal/app/round_service.go` 的 `roundStateMirror`、`mirrorRoundState`、`restoreRoundMirror` 以及 round action/goal finish 路径中的 mirror 调用；项目目录不再生成 `.truss/rounds.json` / `.truss/rounds/`，host 只通过 `round.Store(root, dataDir)` 读写 rounds.json/RoundJournal（锁仍为 `.truss/rounds.lock`）。删除 `TestRoundStateMirrorAndRestore`，新增 round action 不写 legacy mirror 的回归测试；清除本地已生成的 legacy rounds.json。此切片不改变协议、不移动锁、不做 recordsbuiltins 拆分。

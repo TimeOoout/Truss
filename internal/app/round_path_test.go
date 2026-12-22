@@ -44,3 +44,31 @@ func TestProjectRoundJournalResolvesSubdirAgainstCanonicalStore(t *testing.T) {
 		t.Fatalf("读到的不是当前 round journal: %#v", got)
 	}
 }
+
+func TestProjectRoundActionDoesNotWriteLegacyRoundMirror(t *testing.T) {
+	root := t.TempDir()
+	proj := filepath.Join(root, "proj")
+	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
+	writeTestFile(t, filepath.Join(proj, "truss.project", "workflows", "default.json"),
+		`{"schemaVersion":"twc/v1","nodes":[{"id":"build","builtin":"project-check"}]}`)
+	data := filepath.Join(root, "data")
+	store, err := round.OpenStore(proj, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Start("build"); err != nil {
+		t.Fatal(err)
+	}
+	st := newStack(nil, "127.0.0.1:1", nil)
+	st.dataDir = data
+	if _, err := st.projectRoundAction(context.Background(), "state", map[string]any{"dir": proj}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(proj, ".truss", "rounds.json")); !os.IsNotExist(err) {
+		t.Fatalf("round action 不应再写本地 rounds.json mirror: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(proj, ".truss", "rounds")); !os.IsNotExist(err) {
+		t.Fatalf("round action 不应再写本地 rounds/ mirror: %v", err)
+	}
+}

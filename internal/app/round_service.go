@@ -46,13 +46,11 @@ func mapStrings(m map[string]any, k string) []string {
 }
 
 // roundStartLocked is the single Host round-start gate for Goal stages (caller holds pc.ActMu).
-// It enforces the same active-run/pendingRuns exclusion, mirror and activity publication as projectRoundAction.
+// It enforces the same active-run/pendingRuns exclusion and activity publication as projectRoundAction.
 func (s *stack) roundStartLocked(pc *projectContext, workflow, node string) (round.StartResult, error) {
 	if s.hasActiveRunForProject(pc.Root) || pc.pendingRuns > 0 {
 		return round.StartResult{}, fmt.Errorf("项目有活动 run，不能开始新 round")
 	}
-	s.restoreRoundMirror(pc)
-	defer s.mirrorRoundState(pc)
 	store, err := round.OpenStore(pc.Root, s.dataDir)
 	if err != nil {
 		return round.StartResult{}, err
@@ -69,8 +67,6 @@ func (s *stack) roundFinishLocked(pc *projectContext, roundID, outcome, summary 
 	if s.hasActiveRunForProject(pc.Root) || pc.pendingRuns > 0 {
 		return round.FinishResult{}, fmt.Errorf("项目有活动 run，先完成/中止 run 再 finish round")
 	}
-	s.restoreRoundMirror(pc)
-	defer s.mirrorRoundState(pc)
 	store, err := round.OpenStore(pc.Root, s.dataDir)
 	if err != nil {
 		return round.FinishResult{}, err
@@ -113,8 +109,6 @@ func (s *stack) projectRoundAction(ctx context.Context, action string, payload m
 	if pc != nil {
 		pc.ActMu.Lock()
 		defer pc.ActMu.Unlock()
-		s.restoreRoundMirror(pc)
-		defer s.mirrorRoundState(pc)
 	}
 	switch action {
 	case "state":
@@ -172,92 +166,6 @@ func (s *stack) projectRoundAction(ctx context.Context, action string, payload m
 		return res, err
 	}
 	return nil, fmt.Errorf("未知 round action %q", action)
-}
-
-// roundStateMirror 返回 Host 权威 round 状态路径 dataDir/projects/<id>/rounds.json。
-func (s *stack) roundStateMirror(pc *projectContext) string {
-	if pc == nil || s.dataDir == "" {
-		return ""
-	}
-	return filepath.Join(s.dataDir, "projects", pc.ID, "rounds.json")
-}
-
-func (s *stack) mirrorRoundState(pc *projectContext) {
-	auth := s.roundStateMirror(pc)
-	if auth == "" {
-		return
-	}
-	local := filepath.Join(pc.Root, ".truss", "rounds.json")
-	raw, err := os.ReadFile(auth)
-	if err != nil {
-		// one-time migration from legacy local state
-		raw, err = os.ReadFile(local)
-		if err != nil {
-			return
-		}
-		if os.MkdirAll(filepath.Dir(auth), 0o755) != nil {
-			return
-		}
-		_ = os.WriteFile(auth, raw, 0o644)
-	}
-	if os.MkdirAll(filepath.Dir(local), 0o755) != nil {
-		return
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(local), "rounds-*.tmp")
-	if err != nil {
-		return
-	}
-	name := tmp.Name()
-	defer os.Remove(name)
-	if _, err := tmp.Write(raw); err != nil {
-		_ = tmp.Close()
-		return
-	}
-	_ = tmp.Close()
-	_ = os.Rename(name, local)
-}
-
-func (s *stack) restoreRoundMirror(pc *projectContext) {
-	auth := s.roundStateMirror(pc)
-	if auth == "" {
-		return
-	}
-	local := filepath.Join(pc.Root, ".truss", "rounds.json")
-	if _, err := os.Stat(auth); os.IsNotExist(err) {
-		raw, rerr := os.ReadFile(local)
-		if rerr != nil {
-			return
-		}
-		if os.MkdirAll(filepath.Dir(auth), 0o755) != nil {
-			return
-		}
-		_ = os.WriteFile(auth, raw, 0o644)
-	}
-	// Legacy compatibility move: copy RoundJournal files alongside the migrated
-	// rounds.json so an active legacy round remains readable in dataDir.
-	srcDir := filepath.Join(pc.Root, ".truss", "rounds")
-	ents, rerr := os.ReadDir(srcDir)
-	if rerr != nil {
-		return
-	}
-	dstDir := filepath.Join(filepath.Dir(auth), "rounds")
-	if os.MkdirAll(dstDir, 0o755) != nil {
-		return
-	}
-	for _, e := range ents {
-		if e.IsDir() || filepath.Ext(e.Name()) != ".json" {
-			continue
-		}
-		dst := filepath.Join(dstDir, e.Name())
-		if _, serr := os.Stat(dst); serr == nil {
-			continue
-		}
-		raw, ferr := os.ReadFile(filepath.Join(srcDir, e.Name()))
-		if ferr != nil {
-			continue
-		}
-		_ = os.WriteFile(dst, raw, 0o644)
-	}
 }
 
 func (s *stack) publishActivityForRoot(root string) {

@@ -139,6 +139,17 @@ truss goal abort -reason "手动停止"
 - 默认预算：15 轮、每阶段 3 次重试、4 小时；`-file` 中的 budget 可覆盖。`stop_hook_active=true` 时不再 block，避免宿主无限循环。
 - 若项目存在活动 run，`goal abort/finish` 会先返回“项目有活动 run”错误并保持 goal running；请先等待/结束该 run，再 abort/finish（当前不提供强制停止 run 的路径）。
 
+## 标准记录契约（0087）
+
+新项目以及 `truss workflow add devnote/cr` 使用同一份内嵌标准模板（`internal/records`）：
+
+- ROADMAP 顶部 ` ```truss-meta ` JSON：`schema: truss.roadmap/v1`、`updatedAt`、`currentVersion`、`latestRound`、`latestCommit`；里程碑/决策索引/轮次表由 `index-build` 重建。
+- devnote：顶部 ` ```truss-meta ` JSON（`schema: truss.devnote/v1`，id/title/date/status/milestones/roundId/crIds/supersedes/supersededBy），正文固定 `## 背景 / ## 备选方案 / ## 决策 / ## 后果`。
+- CR：`.codereview/<roundId>/round.json` 是唯一事实源（roundId/date/baseCommit/headCommit/status/reviewer/verifier/notesFile/findings[]/acceptance），README/RESULT/acceptance 是视图；已关闭 round 必须有 acceptance 与 evidence。
+- devnote workflow：project-check → agent 写 devnote → records-validate → index-build → project-check。
+- cr workflow：project-check → agent 写 round.json+README → records-validate → human disposition/acceptance → cr-result → index-build → doc-sync → project-check。
+- 不要手改 ROADMAP 派生表、`.devnote/README.md` 或 `.codereview/README.md`；只写结构化记录（devnote truss-meta / round.json），然后让 `index-build` 生成索引。
+
 ## 更多
 
 - 全部命令：`truss help` 或 `truss help <command>`

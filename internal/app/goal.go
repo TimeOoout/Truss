@@ -363,19 +363,19 @@ func goalTemplateStage(templateID, workflowOverride string) (GoalStageSpec, erro
 			wf = "default"
 		}
 		st.Title = "Dev"
-		st.Instructions = "按 goal 实现变更；修改后运行 truss goal check 进行确定性验收。"
+		st.Instructions = "按 goal 实现变更；用标准 devnote（truss-meta + 四节）记录决策，并运行 truss run -workflow devnote .；完成后运行 truss goal check 进行确定性验收。"
 	case "test":
 		if wf == "" {
 			wf = "default"
 		}
 		st.Title = "Test"
-		st.Instructions = "补齐/运行测试并修复失败；之后运行 truss goal check 进行确定性验收。"
+		st.Instructions = "补齐/运行测试并修复失败；验收证据只引用确定性 run/round 记录；完成后运行 truss goal check。"
 	case "cr":
 		if wf == "" {
 			wf = "cr"
 		}
 		st.Title = "CR"
-		st.Instructions = "执行确定性检查与清单式自查；A 可邀请宿主子 agent 参与独立复验，之后运行 truss goal check。"
+		st.Instructions = "用 truss run -workflow cr . 在 round.json 写 findings[] 与 README，经 records-validate → human disposition → cr-result → index-build 收尾；A 可邀请宿主子 agent 参与，之后运行 truss goal check。"
 	default:
 		return GoalStageSpec{}, fmt.Errorf("未知 goal template %q（可选 dev/test/cr）", templateID)
 	}

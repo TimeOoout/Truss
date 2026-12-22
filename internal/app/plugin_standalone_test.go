@@ -15,11 +15,12 @@ import (
 )
 
 type standaloneRuntime struct {
-	tool  string
-	input json.RawMessage
+	starts int
+	tool   string
+	input  json.RawMessage
 }
 
-func (r *standaloneRuntime) Start(context.Context) error  { return nil }
+func (r *standaloneRuntime) Start(context.Context) error  { r.starts++; return nil }
 func (r *standaloneRuntime) Health(context.Context) error { return nil }
 func (r *standaloneRuntime) Stop(context.Context) error   { return nil }
 func (r *standaloneRuntime) Call(_ context.Context, tool string, in json.RawMessage) (json.RawMessage, error) {
@@ -112,5 +113,41 @@ func TestStandaloneAndWorkflowInputsSamePlugin(t *testing.T) {
 	}
 	if rt.tool != "Add" || string(rt.input) != `{"a":1,"b":2}` {
 		t.Fatalf("workflow inputs 未映射到同插件实参: tool=%q input=%s", rt.tool, rt.input)
+	}
+}
+
+func TestStandalonePluginOpensHardDependency(t *testing.T) {
+	reg, err := registry.Open(filepath.Join(t.TempDir(), ".truss"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := &manifest.Manifest{APIVersion: manifest.APIVersionV1, Declared: manifest.Declared{
+		Name: "base", Version: "1.0.0", Mode: manifest.ModeExec,
+		Tools:   []manifest.Tool{{Name: "Calc", InputSchema: json.RawMessage(`{"type":"object"}`), OutputSchema: json.RawMessage(`{"type":"object"}`)}},
+		Runtime: manifest.Runtime{Command: "plugin.exe"},
+	}}
+	top := &manifest.Manifest{APIVersion: manifest.APIVersionV1, Declared: manifest.Declared{
+		Name: "top", Version: "1.0.0", Mode: manifest.ModeExec,
+		Tools:   []manifest.Tool{{Name: "Run", InputSchema: json.RawMessage(`{"type":"object"}`), OutputSchema: json.RawMessage(`{"type":"object"}`)}},
+		Runtime: manifest.Runtime{Command: "plugin.exe"},
+	}}
+	top.Declared.Dependencies.Hard = []manifest.Dependency{{Name: "base", VersionRange: "1.0.0", OnFailure: "abort"}}
+	if _, err := reg.Install([]registry.Package{{Manifest: base, Entry: []byte("bin")}, {Manifest: top, Entry: []byte("bin")}}); err != nil {
+		t.Fatal(err)
+	}
+	rts := map[string]*standaloneRuntime{"base": {}, "top": {}}
+	st := newStack(reg, "127.0.0.1:9999", nil)
+	st.dataDir = filepath.Join(t.TempDir(), "hostdata")
+	st.newRuntime = func(m *manifest.Manifest) (runtime.Runtime, error) { return rts[m.Declared.Name], nil }
+	ctx := context.Background()
+	if err := st.load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer st.stop(ctx)
+	if _, err := st.callStandalonePlugin(ctx, "top", "Run", json.RawMessage(`{}`)); err != nil {
+		t.Fatal(err)
+	}
+	if rts["top"].tool != "Run" || rts["top"].starts != 1 || rts["base"].starts != 1 {
+		t.Fatalf("hard dependency 应自动打开并复用: top=%+v base=%+v", rts["top"], rts["base"])
 	}
 }

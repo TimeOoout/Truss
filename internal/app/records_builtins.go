@@ -511,10 +511,16 @@ func runCRResult(ctx context.Context, env workflow.Env) (json.RawMessage, error)
 
 // RunRecordsBuiltin invokes a standard record builtin for integration tests/other packages.
 func RunRecordsBuiltin(name, projectRoot string) error {
+	return RunRecordsBuiltinWithDataDir(name, projectRoot, "")
+}
+
+// RunRecordsBuiltinWithDataDir invokes a records builtin with an explicit dataDir.
+// records-validate uses it to validate RoundJournal instead of silently skipping journal checks.
+func RunRecordsBuiltinWithDataDir(name, projectRoot, dataDir string) error {
 	fn := builtinTasks()[name]
 	if fn == nil {
 		return fmt.Errorf("unknown builtin %q", name)
 	}
-	_, err := fn(context.Background(), workflow.Env{ProjectRoot: projectRoot})
+	_, err := fn(context.Background(), workflow.Env{ProjectRoot: projectRoot, DataDir: dataDir})
 	return err
 }

@@ -38,11 +38,15 @@ func (s *Store) captureSnapshot(roundIDs ...string) (*snapshot, error) {
 		if strings.TrimSpace(id) == "" || seen[id] {
 			continue
 		}
+		if err := validateRoundID(id); err != nil {
+			return nil, err
+		}
 		seen[id] = true
 		raw, err := os.ReadFile(s.journalPath(id))
 		if err == nil {
 			snap.journals[id], snap.journalExists[id] = raw, true
 		} else if os.IsNotExist(err) {
+			snap.journals[id] = nil
 			snap.journalExists[id] = false
 		} else {
 			return nil, err

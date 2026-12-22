@@ -1,6 +1,6 @@
 // 本文件（round_service.go）：Host 的项目 round 适配服务（0082 slice 1）。
 //
-// 先复用 twc/round 存储，但在宿主内统一串行并校验 active run；后续切片把状态迁入 Host。
+// Host 在此统一串行并校验 active run，状态读写全部交给 twc/round.Store（显式 dataDir）。
 //
 // truss: v2.5.7-alpha
 package app

@@ -231,10 +231,10 @@ func (s *Store) StartWithOptions(workflow, node string, opts StartOptions) (Star
 			return StartResult{}, snap.rollback(s, fmt.Errorf("旧 round journal 过期落定失败: %w", err))
 		}
 	}
-	if err := saveStateForState(s, st); err != nil {
+	if err := writeJournalForState(s, newJournal); err != nil {
 		return StartResult{}, snap.rollback(s, err)
 	}
-	if err := writeJournalForState(s, newJournal); err != nil {
+	if err := saveStateForState(s, st); err != nil {
 		return StartResult{}, snap.rollback(s, err)
 	}
 	ctxPack := Context{Node: node, Workflow: wf.ID, RoundID: r.ID, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec}
@@ -327,10 +327,10 @@ func (s *Store) FinishWithOptions(roundID, outcome, summary string, fencing uint
 	st.Round = nil
 	st.Last = &done
 	st.StateVersion++
-	if err := saveStateForState(s, st); err != nil {
+	if err := writeJournalForState(s, j); err != nil {
 		return FinishResult{}, snap.rollback(s, err)
 	}
-	if err := writeJournalForState(s, j); err != nil {
+	if err := saveStateForState(s, st); err != nil {
 		return FinishResult{}, snap.rollback(s, err)
 	}
 	var assigned []JournalDecision

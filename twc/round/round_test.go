@@ -500,6 +500,13 @@ func TestExpiredStartRollsBackOldJournalWhenStateWriteFails(t *testing.T) {
 	if string(stateAfter) != string(stateBefore) || string(journalAfter) != string(journalBefore) {
 		t.Fatal("state 写失败后旧 expired journal 也必须回滚")
 	}
+	ids, idsErr := store.ListJournalIDs()
+	if idsErr != nil {
+		t.Fatal(idsErr)
+	}
+	if len(ids) != 1 || ids[0] != start.Round.ID {
+		t.Fatalf("回滚必须删除事务中已写出的新 orphan journal: %v", ids)
+	}
 	saveStateForState = old
 	if _, err := store.Start("other"); err != nil {
 		t.Fatalf("回滚后重试 start 应成功: %v", err)
@@ -638,5 +645,152 @@ func TestReconcileRunsAddsMissingTerminalActions(t *testing.T) {
 	}
 	if again, err := store.Journal(start.Round.ID); err != nil || len(again.RunIDs) != 2 || len(again.Actions) != 2 {
 		t.Fatalf("重复 reconcile 应 no-op: %+v err=%v", again, err)
+	}
+}
+
+func expectTestPanic(t *testing.T, fn func()) {
+	t.Helper()
+	defer func() {
+		if recover() == nil {
+			t.Fatal("expected simulated crash panic")
+		}
+	}()
+	fn()
+}
+
+func TestOpenStoreRecoversCrashAfterStartJournalBeforeState(t *testing.T) {
+	root := mkProject(t)
+	dataDir := t.TempDir()
+	store, err := OpenStore(root, dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldSave := saveStateForState
+	saveStateForState = func(*Store, State) error { panic("simulated crash before state commit") }
+	expectTestPanic(t, func() { _, _ = store.Start("build") })
+	saveStateForState = oldSave
+	recovered, err := OpenStore(root, dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := recovered.State()
+	if err != nil || st.Round != nil || st.Last != nil {
+		t.Fatalf("崩溃后启动 journal 应被回滚为 orphan: %+v err=%v", st, err)
+	}
+	if ids, idsErr := recovered.ListJournalIDs(); idsErr != nil || len(ids) != 0 {
+		t.Fatalf("orphan active journal 应被恢复删除: %v err=%v", ids, idsErr)
+	}
+	if _, err := recovered.Start("build"); err != nil {
+		t.Fatalf("恢复后 start 应成功: %v", err)
+	}
+}
+
+func TestOpenStoreRecoversCrashAfterFinishJournalBeforeState(t *testing.T) {
+	root := mkProject(t)
+	dataDir := t.TempDir()
+	store, err := OpenStore(root, dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, err := store.Start("build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := store.State()
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldSave := saveStateForState
+	saveStateForState = func(*Store, State) error { panic("simulated crash before state commit") }
+	expectTestPanic(t, func() { _, _ = store.FinishFenced(start.Round.ID, "ok", "done", start.Round.FencingToken) })
+	saveStateForState = oldSave
+	recovered, err := OpenStore(root, dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := recovered.State()
+	if err != nil || st.Round != nil || st.Last == nil || st.Last.ID != start.Round.ID || st.Last.Outcome != "ok" || st.StateVersion != before.StateVersion+1 {
+		t.Fatalf("finish journal 已落盘时 OpenStore 应补齐 state: %+v err=%v", st, err)
+	}
+	if j, jerr := recovered.Journal(start.Round.ID); jerr != nil || j.Outcome != "ok" {
+		t.Fatalf("journal 不应被破坏: %+v err=%v", j, jerr)
+	}
+	if _, err := recovered.Start("other"); err != nil {
+		t.Fatalf("恢复后新 start 应成功: %v", err)
+	}
+}
+
+func TestOpenStoreRecoversCrashAfterExpiredJournalBeforeState(t *testing.T) {
+	root := mkProject(t)
+	dataDir := t.TempDir()
+	store, err := OpenStore(root, dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, err := store.Start("build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	expireTestRound(t, store, start.Round.ID)
+	before, err := store.State()
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldSave := saveStateForState
+	saveStateForState = func(*Store, State) error { panic("simulated crash before state commit") }
+	expectTestPanic(t, func() { _, _ = store.Start("other") })
+	saveStateForState = oldSave
+	recovered, err := OpenStore(root, dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := recovered.State()
+	if err != nil || st.Round != nil || st.Last == nil || st.Last.ID != start.Round.ID || st.Last.Outcome != "expired" || st.StateVersion != before.StateVersion {
+		t.Fatalf("过期 journal 已落盘时 OpenStore 应补齐 expired state: %+v err=%v", st, err)
+	}
+	ids, idsErr := recovered.ListJournalIDs()
+	if idsErr != nil || len(ids) != 1 || ids[0] != start.Round.ID {
+		t.Fatalf("未提交的新 active journal 应被清理: %v err=%v", ids, idsErr)
+	}
+	if _, err := recovered.Start("other"); err != nil {
+		t.Fatalf("恢复后接管 start 应成功: %v", err)
+	}
+}
+
+func TestOpenStoreRecoversActiveStateWithoutJournal(t *testing.T) {
+	root := mkProject(t)
+	dataDir := t.TempDir()
+	store, err := OpenStore(root, dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, err := store.Start("build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, _ := store.State()
+	if err := os.Remove(store.journalPath(start.Round.ID)); err != nil {
+		t.Fatal(err)
+	}
+	recovered, err := OpenStore(root, dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := recovered.State()
+	if err != nil || st.Round != nil || st.Last == nil || st.Last.ID != start.Round.ID || st.Last.Outcome != "failed" || st.StateVersion != before.StateVersion+1 {
+		t.Fatalf("active round 缺 journal 时 OpenStore 应自动落定为 failed: %+v err=%v", st, err)
+	}
+	if _, err := recovered.Start("other"); err != nil {
+		t.Fatalf("缺 journal 恢复后应能重新 start: %v", err)
+	}
+}
+
+func TestStoreJournalRejectsUnsafeRoundID(t *testing.T) {
+	root := mkProject(t)
+	store := newTestStore(t, root)
+	for _, id := range []string{"", "..", "../rounds", "a/b", `a\\b`, "x y"} {
+		if _, err := store.Journal(id); err == nil {
+			t.Fatalf("Journal 应拒绝不安全 roundID %q", id)
+		}
 	}
 }

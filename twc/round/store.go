@@ -63,7 +63,11 @@ func OpenStore(projectRoot, dataDir string) (*Store, error) {
 	}
 	sum := sha256.Sum256([]byte(filepath.Clean(pj)))
 	stateDir := filepath.Join(absData, "projects", hex.EncodeToString(sum[:8]))
-	return &Store{root: root, stateDir: stateDir, journalDir: filepath.Join(stateDir, "rounds")}, nil
+	store := &Store{root: root, stateDir: stateDir, journalDir: filepath.Join(stateDir, "rounds")}
+	if err := store.recoverCrashState(); err != nil {
+		return nil, err
+	}
+	return store, nil
 }
 
 func (s *Store) Root() string { return s.root }

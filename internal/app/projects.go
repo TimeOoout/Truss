@@ -1,7 +1,8 @@
 // 本文件（projects.go）：M34 多项目共享宿主的项目上下文/项目 token 注册（串行阶段）。
 //
 // 项目上下文按规范化 truss.project 路径缓存：ProjectSpec、workspace、approval manager 和 token。
-// 插件 registry 仍是全局 dataDir 下的一份；项目目录本身不写 .truss/token。
+// 插件 registry 仍是全局 dataDir 下的一份；项目目录只由 round Store 创建
+// .truss/rounds.lock（锁仍按根目录共享），不写 token 或其它状态文件。
 //
 // truss: v2.5.5-alpha
 package app

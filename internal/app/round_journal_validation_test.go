@@ -6,6 +6,7 @@ package app
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -49,8 +50,29 @@ func TestActiveJournalRunWithEvictedRunJSONIsValidated(t *testing.T) {
 	if err := store.AppendRunEvent("run-evicted", "succeeded"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := validateRoundJournals(store); err != nil {
+	if err := RunRecordsBuiltinWithDataDir("records-validate", root, dataDir); err != nil {
 		t.Fatalf("active journal run 已有终态 action 时，缓存淘汰 run.json 不应让 records-validate 失败: %v", err)
+	}
+}
+
+func TestRunRecordsBuiltinWithDataDirValidatesJournal(t *testing.T) {
+	root := journalProject(t)
+	dataDir := t.TempDir()
+	store, err := round.OpenStore(root, dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Start("build"); err != nil {
+		t.Fatal(err)
+	}
+	if err := RunRecordsBuiltinWithDataDir("records-validate", root, dataDir); err != nil {
+		t.Fatalf("有效 journal 应通过集成入口: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(store.StateDir(), "rounds", "bad.json"), []byte("{bad"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := RunRecordsBuiltinWithDataDir("records-validate", root, dataDir); err == nil || !strings.Contains(err.Error(), "journal") {
+		t.Fatalf("带 DataDir 的 records-validate 必须真正校验 journal: %v", err)
 	}
 }
 

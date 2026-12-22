@@ -139,6 +139,9 @@ func (s *Store) writeJournal(j Journal) error {
 // Journal reads the canonical RoundJournal for a round from this Store.
 func (s *Store) Journal(roundID string) (Journal, error) {
 	var j Journal
+	if err := validateRoundID(roundID); err != nil {
+		return j, err
+	}
 	raw, err := os.ReadFile(s.journalPath(roundID))
 	if err != nil {
 		return j, err
@@ -171,6 +174,23 @@ func normalizeJournalSlices(j *Journal) {
 	}
 }
 
+// validateRoundID only permits the safe slug alphabet used by generated round IDs.
+func validateRoundID(roundID string) error {
+	if roundID == "" {
+		return fmt.Errorf("round id 不能为空")
+	}
+	if len(roundID) > 128 {
+		return fmt.Errorf("round id 过长")
+	}
+	for _, r := range roundID {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
+			continue
+		}
+		return fmt.Errorf("round id 含非法字符: %q", roundID)
+	}
+	return nil
+}
+
 // ValidateJournal checks schema/enums/IDs/references for journal consumers.
 func ValidateJournal(j Journal) error {
 	if j.Schema != "truss.round-journal/v1" {
@@ -178,6 +198,9 @@ func ValidateJournal(j Journal) error {
 	}
 	if j.RoundID == "" || j.Workflow == "" || j.Node == "" {
 		return fmt.Errorf("journal 缺少 roundId/workflow/node")
+	}
+	if err := validateRoundID(j.RoundID); err != nil {
+		return fmt.Errorf("journal roundId 非法: %w", err)
 	}
 	if j.BaseVersion < 0 {
 		return fmt.Errorf("journal baseVersion 不能为负")

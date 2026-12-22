@@ -1,4 +1,4 @@
-// 本文件（twc_round.go）：M30 CLI —— truss twc round start/finish/context（lease/fencing/context/handoff）。
+// 本文件（twc_round.go）：M30 CLI —— truss twc round start/state/journal/renew/finish 与 context（lease/fencing/context/handoff）。
 //
 // truss: v2.2.0-alpha
 package main

@@ -329,3 +329,7 @@ start/finish 在 journal 写失败时按 rounds.json 原字节回滚 state（无
 ### CR-348～CR-351 修复记录
 
 引入最小 `round.Store`：`OpenStore(projectRoot, dataDir)` 只接收已解析的 canonical 项目根，state/journal 路径、读写、append、事务全部收进 Store，移除 `round.SetDataDir`、包级 dataDirOverride 与本地 `.truss` fallback；app/workflow/records/roundselfcheck 均显式传 dataDir（records-validate 经 workflow.Env.DataDir 接收）。CLI/Host/MCP round 请求统一 canonical root，修子目录 journal/state 查错或 403；过期接管事务快照 state + 旧/新 journal，旧 journal、state、新 journal 任一步失败均按原字节恢复；RecordRun 幂等并 upsert run action，finish 前按 run.json 终态 reconcile 缺失 action，register/unregister journal 写失败记录到 run.Error 并返回错误。ROADMAP M30、round/round_admission 注释与 CLI usage 同步清理。B 方案（journalDir 切项目 `.truss`）与 app 拆分不在本切片。
+
+### CR-352～CR-354 残余修复记录
+
+事务快照现在对“事务前不存在”的新 journal 也记录 key，restore 时删除 orphan file；写入顺序改为 journal（旧 expired → 新 active）先于 state（Start），Finish 也是 journal 先于 state；OpenStore 在加锁后自动恢复崩溃中间态：journal 终态但 state 仍 active 时补齐 Last/outcome（ok/failed 递增 stateVersion，expired 不递增），active state 缺 journal 时落定 failed，未提交的 orphan active journal 删除。补 start/finish/expired 三处 panic 式崩溃模拟与缺 journal 恢复测试。records-validate 新增 RunRecordsBuiltinWithDataDir 测试入口并断言 journal 真正参与校验；Journal 限制 roundId 为安全 slug；projects/round_service/twc_round 注释与 CLI 头补齐。

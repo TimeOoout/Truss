@@ -107,6 +107,19 @@ func (s *stack) projectRoundAction(ctx context.Context, action string, payload m
 	switch action {
 	case "state":
 		return round.ReadState(dir)
+	case "journal":
+		roundID := mapString(payload, "round")
+		if roundID == "" {
+			st, serr := round.ReadState(dir)
+			if serr != nil {
+				return nil, serr
+			}
+			if st.Round == nil {
+				return nil, fmt.Errorf("没有当前 round，需指定 round id")
+			}
+			roundID = st.Round.ID
+		}
+		return round.ReadJournal(dir, roundID)
 	case "context":
 		return round.ContextPackWithWorkflow(dir, mapString(payload, "workflow"), mapString(payload, "node"))
 	case "start":

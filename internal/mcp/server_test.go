@@ -61,14 +61,14 @@ func TestInitializeListAndNotifications(t *testing.T) {
 	var list struct {
 		Tools []toolDef `json:"tools"`
 	}
-	if err := json.Unmarshal(resps[1].Result, &list); err != nil || len(list.Tools) != 12 {
-		t.Fatalf("tools/list 应有 12 个工具: %s (%v)", resps[1].Result, err)
+	if err := json.Unmarshal(resps[1].Result, &list); err != nil || len(list.Tools) != 13 {
+		t.Fatalf("tools/list 应有 13 个工具: %s (%v)", resps[1].Result, err)
 	}
 	names := map[string]bool{}
 	for _, tl := range list.Tools {
 		names[tl.Name] = true
 	}
-	for _, want := range []string{"project_check", "check", "repair", "status", "logs", "round_start", "round_finish", "round_state", "round_renew", "twc_context"} {
+	for _, want := range []string{"project_check", "check", "repair", "status", "logs", "round_start", "round_finish", "round_state", "round_journal", "round_renew", "twc_context"} {
 		if !names[want] {
 			t.Fatalf("tools/list 缺工具 %s", want)
 		}

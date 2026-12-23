@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/TimeOoout/truss/internal/host"
 	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/twc/round"
 )
@@ -69,7 +70,7 @@ func TestRoundRunAdmissionExpiredRoundDoesNotBlock(t *testing.T) {
 
 func TestActiveProjectCounter(t *testing.T) {
 	st := newStack(nil, "127.0.0.1:1", nil)
-	root := canonicalProjectDir(t.TempDir())
+	root := host.CanonicalProjectDir(t.TempDir())
 	st.runState.AddRootRun("test-run", root)
 	if !st.hasActiveRunForProject(root) {
 		t.Fatal("active project counter not detected")

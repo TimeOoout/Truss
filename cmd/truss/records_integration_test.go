@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/app"
 	"github.com/TimeOoout/truss/internal/records"
+	"github.com/TimeOoout/truss/internal/recordsbuiltins"
 )
 
 func TestStandardProjectTemplatesAndWorkflowAddValidateIndex(t *testing.T) {
@@ -49,13 +49,13 @@ func TestStandardProjectTemplatesAndWorkflowAddValidateIndex(t *testing.T) {
 			t.Fatalf("missing standard template %s: %v", rel, err)
 		}
 	}
-	if err := app.RunRecordsBuiltin("records-validate", root); err != nil {
+	if err := recordsbuiltins.RunRecordsBuiltin("records-validate", root); err != nil {
 		t.Fatalf("new standard project failed records-validate: %v", err)
 	}
-	if err := app.RunRecordsBuiltin("index-build", root); err != nil {
+	if err := recordsbuiltins.RunRecordsBuiltin("index-build", root); err != nil {
 		t.Fatalf("new standard project failed index-build: %v", err)
 	}
-	if err := app.RunRecordsBuiltin("records-validate", root); err != nil {
+	if err := recordsbuiltins.RunRecordsBuiltin("records-validate", root); err != nil {
 		t.Fatalf("records-validate after index-build failed: %v", err)
 	}
 }

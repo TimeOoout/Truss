@@ -362,3 +362,10 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - app `Run` 末尾改为 `host.NewHTTPServer(handler)` + `defer st.stop(...)` + `host.ServeHTTP(..., cfg.IdleTimeout, st.reapIdle, lg.Info)`，删去 app 内 server 配置/serveErr/idle ticker/shutdown 块和 errors import；`newHandler` 三行组合 helper 仍保留。
 - 测试：新增 `internal/host/http_server_test.go` 覆盖超时/HeaderBytes 配置与 ctx 取消后的优雅关闭。
 - 顺手清理：`ProjectRegistry.Ensure` 保留 `WriteProjectRegistration` 的细分错误（mkdir 为创建项目数据目录失败，token 写入为写项目 token 失败）；`RefreshSpecIfChanged` 注释明确必须持 RunMu；RuntimeManager `Get` 的 build 失败保留旧指针语义与 `Runtimes` filter 不得回调 Registry 的注释；host/app tests 中对 ProjectsLocked 的直接写入加锁；project_runtime.go 版本头已为 v2.5.8-alpha。
+
+### 0092 最终清理批：devbuiltins、round reconcile、兼容 wrapper
+
+- 新建 `internal/devbuiltins`（`builtins.go`、`filelinks_windows.go`、`filelinks_unix.go`、`fix_test.go`、`builtins_test.go`）：迁出 `builtinTasks`→`Builtins()`（project-check/go-test/go-vet/cross-build/doc-sync/fix/consolidate 并合并 recordsbuiltins）、`runGoFmtFix`、`goBin`、`runGoTask`、`runConsolidate` 与硬链接检测；`app/workflow.go` 只保项目解析/admission/runtime 分发；`runhost_adapter` 改 `devbuiltins.Builtins`；`TestDocSyncBuiltin` 与 `workflow_fix_test` 迁 new package。
+- `internal/roundhost/reconcile.go` 新增 `ReconcileRoundRuns(store, runs)`：从持久化 run 记录修复缺失 terminal run actions；`round_service` 的 Reconcile 回调改为调用该函数并传 `s.listRuns()`，`app/workflow_journal.go` 删除 reconcile 实现与 round import。
+- 兼容 wrapper 清理：删除 `internal/app/host_adapter.go`（app/tests 直接用 host.CanonicalProjectDir/ProjectIDFor/CanonicalProjectRoot/ProjectRootFromTokenDir/LockDataDir/ListenWithFallback/LoadInstalled）；删除 `internal/app/records_builtins.go`（app/cmd 测试直接 import recordsbuiltins）；更新 README/architecture（新增 devbuiltins 行、roundhost 依赖 host/runstore，app 移除 recordsbuiltins 依赖）。
+- 验证：新增 devbuiltins 独立测试/迁测试；`go test ./...`、default workflow（run 20261223-055018-eccb）通过；CI 双平台。

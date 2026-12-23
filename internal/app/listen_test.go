@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/TimeOoout/truss/internal/host"
 	"net"
 	"testing"
 )
@@ -13,7 +14,7 @@ func TestListenWithFallbackSkipsBusyPort(t *testing.T) {
 	}
 	defer func() { _ = busy.Close() }()
 
-	ln, addr, err := listenWithFallback(busy.Addr().String())
+	ln, addr, err := host.ListenWithFallback(busy.Addr().String())
 	if err != nil {
 		t.Fatalf("应顺延成功，实际 %v", err)
 	}
@@ -28,16 +29,16 @@ func TestListenWithFallbackSkipsBusyPort(t *testing.T) {
 func TestLockDataDirRejectsSecondInstance(t *testing.T) {
 	dir := t.TempDir()
 
-	unlock, err := lockDataDir(dir)
+	unlock, err := host.LockDataDir(dir)
 	if err != nil {
 		t.Fatalf("第一次加锁失败: %v", err)
 	}
-	if _, err := lockDataDir(dir); err == nil {
+	if _, err := host.LockDataDir(dir); err == nil {
 		t.Fatal("第二个实例应被拒绝")
 	}
 
 	unlock()
-	if _, err := lockDataDir(dir); err != nil {
+	if _, err := host.LockDataDir(dir); err != nil {
 		t.Fatalf("释放后应能重新加锁: %v", err)
 	}
 }

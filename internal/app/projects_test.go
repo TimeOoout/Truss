@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/TimeOoout/truss/internal/host"
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/registry"
 	"github.com/TimeOoout/truss/internal/runtime"
@@ -230,7 +231,7 @@ func TestListenFallbackReturnsDialableActualAddr(t *testing.T) {
 	}
 	defer ln.Close()
 	occupied := ln.Addr().String()
-	gotLn, got, err := listenWithFallback(occupied)
+	gotLn, got, err := host.ListenWithFallback(occupied)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -304,7 +305,7 @@ func TestCR235CR265ApprovalSpecRefresh(t *testing.T) {
 func mustProjectCtx(t *testing.T, st *stack, proj string) *projectContext {
 	t.Helper()
 	pjDir := filepath.Join(proj, "truss.project")
-	key := canonicalProjectDir(pjDir)
+	key := host.CanonicalProjectDir(pjDir)
 	st.projectReg().Lock()
 	defer st.projectReg().Unlock()
 	ctx := st.projectReg().ProjectsLocked()[key]

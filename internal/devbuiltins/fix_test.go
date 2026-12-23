@@ -1,7 +1,7 @@
 // 本文件（workflow_fix_test.go）：M25 fix builtin（gofmt）测试。
 //
 // truss: v2.1.1-alpha
-package app
+package devbuiltins
 
 import (
 	"context"

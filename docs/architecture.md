@@ -72,19 +72,20 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 | `internal/pluginconfig` | 合并插件有效配置：插件默认 < 工作区 pluginDefaults < 项目 `plugins.<id>.config` | manifest, twc/project, twc/workspace |
 | `internal/records` | Truss 标准记录契约：ROADMAP/devnote/CR round 解析、枚举与外键类型、内嵌标准模板 | 标准库 |
 | `internal/recordsbuiltins` | 标准记录 builtin：ROADMAP/CR 解析、records-validate、index-build、cr-result、CR record 门禁 | records, runstore, twc/round, twc/workflow |
+| `internal/devbuiltins` | 开发 workflow builtin：project-check/go-test/go-vet/cross-build/doc-sync/fix(go fmt)/consolidate；合并 recordsbuiltins 的 builtin 表 | recordsbuiltins, twc/project, twc/workflow |
 | `internal/runhost` | workflow 单次 run 执行管线：run 记录落盘、插件调用/builtin 执行、异步入口、decision 等待/回答、run action/check 的 round journal 采集；依赖经 Service 端口注入 | runstore, twc/project, twc/round, twc/workflow, twc/workspace |
 | `internal/runstore` | run 记录存储：run.json 原子读写、run 目录、列表/查找、缓存淘汰与启动中断恢复；不持有 stack/Host | capability, twc/workflow |
 | `internal/pythonenv` | Python 解释器解析（TRUSS_PYTHON/托管工具链/PATH/自动下载）、版本约束、每插件 venv/pip/uv 准备与懒启动 runtime | manifest, runtime, toolchain |
 | `internal/goalservice` | Goal 状态机与持久化：GoalState/类型、模板展开、项目 digest、workflow 快照、验收判定、预算/重试与阶段推进；通过函数端口调用 round/run | runstore, twc/project |
 | `internal/twcplan` | TWC planner 调用与有限重试、候选 L1/激活检查（临时目录）、真实项目 apply/备份/写后校验回滚；通过函数端口注入 scheduler 调用与已安装清单 | capability, manifest, twc/planner, twc/project |
-| `internal/roundhost` | Host round 适配：round action 分派、active run/pendingRuns 互斥、goal 阶段 round gate、run 准入（roundId+fencing）与 reconcile/activity 端口 | twc/round |
+| `internal/roundhost` | Host round 适配：round action 分派、active run/pendingRuns 互斥、goal 阶段 round gate、run 准入（roundId+fencing）、finish 前 run terminal action reconcile 与 activity 端口 | host, runstore, twc/round |
 | `internal/host` | Host 基础：项目路径/ID 规范化、ProjectContext/ProjectRegistry（上下文/token 锁、ensure/refresh/approvals/authorize）、RuntimeManager（generation 缓存/重试/失效）、PluginRuntimeState（scheduler/host/token 原子状态与生命周期辅助）、RunState（活动 run scope/root 汇总/PreserveIDs）、LoggedStore（安装/卸载日志/激活状态装饰）、项目注册/审批/权限、插件 token/scheduler/capability host/runtime factory 构建、HTTP server 配置/serve/shutdown、`activity.json` 快照、实例锁/端口回退、token、已安装产物校验、HTTP 访问日志中间件 | capability, logging, manifest, pluginconfig, pythonenv, registry, runtime, scheduler, twc/project, twc/workspace |
 | `twc/workflow` | WorkflowDAG 执行引擎：拓扑顺序、`${node.output}` 绑定、builtin 钩子、运行目录 | twc/project, twc/workspace |
 | `twc/planner` | TWC 规划层契约：TwcPlan 请求/响应类型与 Planner 接口（实现是 SDK 插件） | 标准库 |
 | `twc/round` | M30 检查点协议：项目级 stateVersion + round start/finish + lease/fencing/context/handoff；`round.Store` 固定 canonical 项目根与显式 dataDir，管理 rounds.json 生命周期索引与 rounds/<roundId>.json RoundJournal（原子写/文件锁/事务回滚/冲突拒绝） | twc/project, records |
 | `internal/mcp` | MCP 治理面（stdio JSON-RPC 2.0）：只读治理工具 + round 检查点 + 可选 -allow-write 具名写工具（workflow/run/planner/plugin lifecycle）+ resources | contractdocs, gate, manifest, registry, repair, twc/project, twc/round |
 | `internal/contractdocs` | 内嵌 docs 专题与规则查询（truss docs / explain、MCP resources） | 标准库 |
-| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、工作区、插件配置、项目工作流入口、TWC planner 适配、事件总线 | bus, capability, goalservice, host, httpapi, logging, manifest, pluginconfig, pythonenv, recordsbuiltins, registry, roundhost, runhost, runstore, runtime, scheduler, twcplan, twc/planner, twc/project, twc/round, twc/workflow, twc/workspace |
+| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、工作区、插件配置、项目工作流入口、TWC planner 适配、事件总线 | bus, capability, devbuiltins, goalservice, host, httpapi, logging, manifest, pluginconfig, pythonenv, registry, roundhost, runhost, runstore, runtime, scheduler, twcplan, twc/planner, twc/project, twc/round, twc/workflow, twc/workspace |
 | `sdk`（公开） | 插件作者 API：`Plugin` / `Tool` / `ReadFile` / `WriteFile` / `Call` / `Config` / `Startup` | 标准库 |
 
 **三条硬纪律**（违反即驳回，见 `CONVENTIONS.md`）：

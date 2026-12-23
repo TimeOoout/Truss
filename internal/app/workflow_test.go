@@ -81,25 +81,6 @@ func TestRunProjectActivationFails(t *testing.T) {
 	}
 }
 
-// TestDocSyncBuiltin 验证 doc-sync builtin 会在仓库根跑 repocheck 并成功返回。
-func TestDocSyncBuiltin(t *testing.T) {
-	root, err := filepath.Abs(filepath.Join("..", ".."))
-	if err != nil {
-		t.Fatal(err)
-	}
-	fn := builtinTasks()["doc-sync"]
-	if fn == nil {
-		t.Fatal("doc-sync builtin 未注册")
-	}
-	out, err := fn(context.Background(), workflow.Env{ProjectRoot: root})
-	if err != nil {
-		t.Fatalf("doc-sync builtin 失败: %v", err)
-	}
-	if !strings.Contains(string(out), "\"ok\":true") {
-		t.Fatalf("doc-sync 应返回 ok:true: %s", out)
-	}
-}
-
 // callRuntime 是插件节点测试用的运行时：记录调用方法并返回固定 JSON。
 type callRuntime struct {
 	calls  []string

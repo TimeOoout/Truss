@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/TimeOoout/truss/internal/host"
 	"github.com/TimeOoout/truss/twc/round"
 )
 
@@ -45,11 +46,11 @@ func TestGoalStateStartStatusContextAbort(t *testing.T) {
 	if g.Stages[0].RoundID == "" || g.Stages[0].RoundFencing == 0 || g.Stages[0].RoundNode != "check" {
 		t.Fatalf("stage should auto-start round: %#v", g.Stages[0])
 	}
-	actPath := filepath.Join(data, "projects", projectIDFor(filepath.Join(proj, "truss.project")), "activity.json")
+	actPath := filepath.Join(data, "projects", host.ProjectIDFor(filepath.Join(proj, "truss.project")), "activity.json")
 	if raw, aerr := os.ReadFile(actPath); aerr != nil || !strings.Contains(string(raw), g.Stages[0].RoundID) {
 		t.Fatalf("goal start should publish activity immediately: %v %s", aerr, raw)
 	}
-	if _, err := os.Stat(st.goalPath(&projectContext{ID: projectIDFor(filepath.Join(proj, "truss.project"))}, g.ID)); err != nil {
+	if _, err := os.Stat(st.goalPath(&projectContext{ID: host.ProjectIDFor(filepath.Join(proj, "truss.project"))}, g.ID)); err != nil {
 		t.Fatalf("goal file not persisted: %v", err)
 	}
 	if _, err := st.projectGoalAction(ctx, "start", payload); err == nil {
@@ -259,9 +260,9 @@ func TestGoalStartRejectedWhileActiveRun(t *testing.T) {
 	st := newStack(nil, "127.0.0.1:1", nil)
 	st.dataDir = data
 	rootStack := st.rootStack()
-	rootStack.runState.AddRootRun("goal-active", canonicalProjectDir(proj))
+	rootStack.runState.AddRootRun("goal-active", host.CanonicalProjectDir(proj))
 	defer func() {
-		rootStack.runState.RemoveRootRun("goal-active", canonicalProjectDir(proj))
+		rootStack.runState.RemoveRootRun("goal-active", host.CanonicalProjectDir(proj))
 	}()
 	_, err := st.projectGoalAction(context.Background(), "start", map[string]any{"dir": proj, "goal": "blocked by run", "template": "dev"})
 	if err == nil || !strings.Contains(err.Error(), "活动 run") {

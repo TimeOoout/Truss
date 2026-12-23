@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/TimeOoout/truss/internal/host"
 	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/registry"
 )
@@ -23,13 +24,13 @@ func TestLoadInstalledRejectsTamperedExtraFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, _, err := loadInstalled(reg); err != nil {
+	if _, _, _, err := host.LoadInstalled(reg); err != nil {
 		t.Fatalf("原始文件应通过: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(reg.Root(), ".plugin", recs[0].Dir, "plugin.py"), []byte("tampered"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, _, err := loadInstalled(reg); err == nil {
+	if _, _, _, err := host.LoadInstalled(reg); err == nil {
 		t.Fatal("篡改附加 .py 后 loadInstalled 应报错")
 	}
 }

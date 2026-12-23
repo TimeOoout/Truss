@@ -3,7 +3,7 @@
 // 本文件（filelinks_unix.go）：POSIX 硬链接数检测（CR-131）。
 //
 // truss: v2.2.0-alpha
-package app
+package devbuiltins
 
 import (
 	"os"

@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/TimeOoout/truss/internal/devbuiltins"
 	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/internal/runhost"
 	"github.com/TimeOoout/truss/twc/project"
@@ -22,7 +23,7 @@ func (s *stack) runHost(strictFinalSave bool) *runhost.Service {
 	return &runhost.Service{
 		DataDir:  s.dataDir,
 		Store:    s.runStore(),
-		Builtins: builtinTasks,
+		Builtins: devbuiltins.Builtins,
 		Inputs:   httpapi.RunInputsFromContext,
 		NewRunID: workspace.NewRunID,
 		CallPlugin: func(ctx context.Context, instanceID, tool string, input json.RawMessage) (json.RawMessage, error) {

@@ -11,6 +11,7 @@ import (
 	"fmt"
 
 	"github.com/TimeOoout/truss/internal/capability"
+	"github.com/TimeOoout/truss/internal/host"
 	"github.com/TimeOoout/truss/internal/runstore"
 )
 
@@ -28,10 +29,10 @@ func (s *stack) saveRun(rec RunRecord) error { return s.runStore().Save(rec) }
 func (s *stack) listRuns() []RunRecord { return s.runStore().List() }
 
 func (s *stack) listRunsForProject(dir string) (any, error) {
-	want := projectRootFromTokenDir(dir)
+	want := host.ProjectRootFromTokenDir(dir)
 	out := []RunRecord{}
 	for _, rec := range s.listRuns() {
-		if canonicalProjectDir(rec.ProjectRoot) == want {
+		if host.CanonicalProjectDir(rec.ProjectRoot) == want {
 			out = append(out, rec)
 		}
 	}
@@ -43,7 +44,7 @@ func (s *stack) getRunForProject(dir, id string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if canonicalProjectDir(rec.ProjectRoot) != projectRootFromTokenDir(dir) {
+	if host.CanonicalProjectDir(rec.ProjectRoot) != host.ProjectRootFromTokenDir(dir) {
 		return nil, fmt.Errorf("未找到 run %q", id)
 	}
 	return rec, nil
@@ -74,7 +75,7 @@ func (s *stack) approvalsForProjectRoot(root string) *capability.ApprovalManager
 	s.projectReg().Lock()
 	defer s.projectReg().Unlock()
 	for _, p := range s.projectReg().ProjectsLocked() {
-		if canonicalProjectDir(p.Root) == canonicalProjectDir(root) {
+		if host.CanonicalProjectDir(p.Root) == host.CanonicalProjectDir(root) {
 			return p.Approvals
 		}
 	}

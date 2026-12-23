@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/TimeOoout/truss/internal/host"
 	"github.com/TimeOoout/truss/internal/roundhost"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/round"
@@ -24,10 +25,12 @@ func mapString(m map[string]any, k string) string {
 
 func (s *stack) roundHost(pc *projectContext, root string) *roundhost.Service {
 	svc := &roundhost.Service{
-		DataDir:         s.dataDir,
-		Root:            root,
-		HasActiveRun:    s.hasActiveRunForProject,
-		Reconcile:       s.reconcileRoundRuns,
+		DataDir:      s.dataDir,
+		Root:         root,
+		HasActiveRun: s.hasActiveRunForProject,
+		Reconcile: func(store *round.Store) error {
+			return roundhost.ReconcileRoundRuns(store, s.listRuns())
+		},
 		PublishActivity: s.publishActivityForRoot,
 	}
 	if pc != nil {
@@ -48,7 +51,7 @@ func (s *stack) roundFinishLocked(pc *projectContext, roundID, outcome, summary 
 
 func (s *stack) projectRoundAction(ctx context.Context, action string, payload map[string]any) (any, error) {
 	dir := mapString(payload, "dir")
-	root, pjDir, err := canonicalProjectRoot(dir)
+	root, pjDir, err := host.CanonicalProjectRoot(dir)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +84,7 @@ func (s *stack) publishActivityForRoot(root string) {
 	s.projectReg().Lock()
 	var pc *projectContext
 	for _, p := range s.projectReg().ProjectsLocked() {
-		if canonicalProjectDir(p.Root) == canonicalProjectDir(root) {
+		if host.CanonicalProjectDir(p.Root) == host.CanonicalProjectDir(root) {
 			pc = p
 			break
 		}

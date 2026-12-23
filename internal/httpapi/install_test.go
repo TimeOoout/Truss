@@ -8,7 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/internal/storage/registry"
 )
 
 // buildZip 构造一个插件包。

@@ -12,7 +12,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/internal/storage/registry"
 )
 
 // maxUpload 是安装包上传上限。

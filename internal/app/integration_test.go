@@ -8,7 +8,7 @@ import (
 
 	"github.com/TimeOoout/truss/internal/contract/manifest"
 	"github.com/TimeOoout/truss/internal/platform/runtime"
-	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/internal/storage/registry"
 )
 
 // fakeRuntime 是集成测试用的运行时：记录启停次数，不产生子进程。

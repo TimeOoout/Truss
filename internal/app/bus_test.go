@@ -12,7 +12,7 @@ import (
 
 	"github.com/TimeOoout/truss/internal/contract/manifest"
 	"github.com/TimeOoout/truss/internal/platform/runtime"
-	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/internal/storage/registry"
 )
 
 type eventRuntime struct {

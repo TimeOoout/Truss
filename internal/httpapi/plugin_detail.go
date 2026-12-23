@@ -10,7 +10,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/internal/storage/registry"
 )
 
 // manifestStore 是可选的扩展接口：能读出已安装插件的清单原文。

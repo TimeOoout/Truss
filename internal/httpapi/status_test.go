@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/internal/storage/registry"
 )
 
 // TestPluginStatusEndpoint 验证运行状态端点（CR-071）。

@@ -220,3 +220,10 @@ python3 truss-plugins/timeooout-cr-ledger/cr_ledger.py check
 - `repocheck/layering_test.go`：从迁移期 allowlist 移除 6 个 platform 旧路径，allowlist 21 → 15；跨层允许表与 platform 同层既有边白名单保持不变并继续通过。
 - 验证：`gofmt` 无输出、`go vet ./...`、`go test ./...`、`GOOS=linux go build ./...` 通过；default workflow run `20261223-115321-7517` 全节点 ok；CI 的 Ubuntu race 与 Windows 全量在提交后复验。
 - CI 路径补丁：同步 `.github/workflows/ci.yml` 的 Python archive E2E 包路径和 race 包路径，race 扩为 `go test -race ./internal/... ./twc/... ./cmd/truss`；同步 `sdk/serve.go`、`internal/app/python.go` 的当前路径注释。补丁后 default workflow run `20261223-120003-73f0` 全节点 ok。
+
+### 切片 3：storage 层迁移（2026-12-23）
+
+- 目录迁移：`internal/registry` → `internal/storage/registry`、`internal/runstore` → `internal/storage/runstore`；GO 包名不变。
+- 机械更新 38 个 Go 文件的 import；`docs/architecture.md` 包路径与依赖 token 改为 `storage/registry`、`storage/runstore`；README、CONVENTIONS 当前路径同步。
+- `repocheck/layering_test.go`：迁移期 allowlist 移除 storage 旧路径，15 → 13；跨层规则（storage 可依赖 twc/platform/contract/support）保持不变。
+- 验证：`gofmt` 无输出、`go vet ./...`、`go test ./...`、`GOOS=linux go build ./...` 通过；default workflow run `20261223-121441-9fcf` 全节点 ok；CI 结果在提交后记录。

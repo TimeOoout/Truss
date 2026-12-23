@@ -12,7 +12,7 @@ import (
 
 	"github.com/TimeOoout/truss/internal/host"
 	"github.com/TimeOoout/truss/internal/platform/capability"
-	"github.com/TimeOoout/truss/internal/runstore"
+	"github.com/TimeOoout/truss/internal/storage/runstore"
 )
 
 // RunRecord 是 runstore.Record 的兼容别名；字段与 JSON 格式不变。

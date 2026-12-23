@@ -21,7 +21,6 @@ import (
 var legacyFlatLayer = map[string]string{
 	"devbuiltins": "services", "goalservice": "services", "pluginconfig": "services",
 	"recordsbuiltins": "services", "roundhost": "services", "runhost": "services", "twcplan": "services",
-	"registry": "storage", "runstore": "storage",
 	"httpapi": "adapters", "mcp": "adapters",
 	"bus": "support", "contractdocs": "support", "logging": "support", "repocheck": "support",
 }

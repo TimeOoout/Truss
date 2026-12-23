@@ -27,8 +27,8 @@ import (
 	"github.com/TimeOoout/truss/internal/host"
 	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/internal/logging"
-	"github.com/TimeOoout/truss/internal/registry"
-	"github.com/TimeOoout/truss/internal/runstore"
+	"github.com/TimeOoout/truss/internal/storage/registry"
+	"github.com/TimeOoout/truss/internal/storage/runstore"
 )
 
 // Config 是进程级配置。

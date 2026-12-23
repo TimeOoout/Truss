@@ -7,7 +7,7 @@ import (
 
 	"github.com/TimeOoout/truss/internal/contract/manifest"
 	"github.com/TimeOoout/truss/internal/host"
-	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/internal/storage/registry"
 )
 
 // CR-206 回归：FileHashes 覆盖 Python 附加文件，篡改后 loadInstalled 拒绝加载。

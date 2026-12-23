@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/runstore"
+	"github.com/TimeOoout/truss/internal/storage/runstore"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/workflow"
 	"github.com/TimeOoout/truss/twc/workspace"

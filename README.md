@@ -166,7 +166,7 @@ internal/contract/gate/         图规则与批次规则
 internal/contract/repair/       代价模型、贪心 / 前瞻 / 局部搜索
 internal/platform/runtime/      运行时接口与 exec / wasm / python 实现
 internal/platform/scheduler/    按拓扑分层启停插件（同层并发、失败回滚）
-internal/registry/     安装记录、哈希、zip 解析、Python 附加脚本
+internal/storage/registry/     安装记录、哈希、zip 解析、Python 附加脚本
 internal/platform/capability/   能力网关（策略、路径约束）
 internal/bus/          事件总线注册表（topic → 订阅插件）
 internal/logging/      会话日志与崩溃现场
@@ -177,7 +177,7 @@ internal/contract/records/      标准记录契约与内嵌模板（ROADMAP / de
 internal/recordsbuiltins/ 标准记录 builtin（records-validate / index-build / CR record）
 internal/devbuiltins/ 开发 workflow builtin（project-check / go-test / go-vet / cross-build / doc-sync / fix / consolidate）
 internal/runhost/      workflow 单次 run 执行、异步入口、decision 等待与 journal 采集
-internal/runstore/      workflow run.json 持久化、列表/查找、缓存淘汰与启动恢复
+internal/storage/runstore/      workflow run.json 持久化、列表/查找、缓存淘汰与启动恢复
 internal/platform/pythonenv/     Python 解释器解析、版本约束、每插件 venv/pip/uv 与懒启动 runtime
 internal/goalservice/   Goal 状态机：预算/重试/验收、goal 持久化与阶段推进服务
 internal/twcplan/       TWC planner 调用、候选校验、有限重试、apply/回滚

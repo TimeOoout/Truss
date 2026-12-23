@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/internal/storage/registry"
 )
 
 // TestPluginListEndpoint 验证 /v1/plugins 返回注入的安装记录。

@@ -22,7 +22,7 @@ internal/httpapi → {gate, repair, manifest, registry, capability}
 internal/contract/repair  → {gate, graph, manifest}
 internal/contract/gate    → {graph, manifest}
 internal/platform/scheduler → {gate, graph, manifest, runtime}
-internal/registry  → {gate, manifest}
+internal/storage/registry  → {gate, manifest}
 internal/platform/runtime   → manifest
 internal/platform/build     → manifest
 internal/platform/capability→ manifest

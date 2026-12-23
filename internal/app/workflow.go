@@ -18,7 +18,7 @@ import (
 	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/internal/pluginconfig"
 	"github.com/TimeOoout/truss/internal/runhost"
-	"github.com/TimeOoout/truss/internal/runstore"
+	"github.com/TimeOoout/truss/internal/storage/runstore"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/round"
 	"github.com/TimeOoout/truss/twc/workflow"

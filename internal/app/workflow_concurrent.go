@@ -6,7 +6,7 @@
 package app
 
 import (
-	"github.com/TimeOoout/truss/internal/runstore"
+	"github.com/TimeOoout/truss/internal/storage/runstore"
 )
 
 func (s *stack) forkForProject(ctx *projectContext) *stack {

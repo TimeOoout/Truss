@@ -13,7 +13,7 @@ import (
 	"strings"
 
 	"github.com/TimeOoout/truss/internal/contract/manifest"
-	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/internal/storage/registry"
 )
 
 // loadInstalled 读出全部已安装插件，并建立 名称 → 数据/产物目录 的映射。

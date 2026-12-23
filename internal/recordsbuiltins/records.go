@@ -16,7 +16,7 @@ import (
 	"strings"
 
 	"github.com/TimeOoout/truss/internal/contract/records"
-	"github.com/TimeOoout/truss/internal/runstore"
+	"github.com/TimeOoout/truss/internal/storage/runstore"
 	twcround "github.com/TimeOoout/truss/twc/round"
 	"github.com/TimeOoout/truss/twc/workflow"
 )

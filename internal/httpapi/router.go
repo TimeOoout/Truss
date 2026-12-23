@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/registry"
+	"github.com/TimeOoout/truss/internal/storage/registry"
 	"github.com/TimeOoout/truss/twc/planner"
 )
 

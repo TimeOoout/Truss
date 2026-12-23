@@ -152,6 +152,46 @@ REVIEW_PRESENTATION = {
         "summary": "复核第 9 轮修复，并评审新的 WASI 文件句柄实现。",
         "version": "v2.3.0-beta.2",
     },
+    "2026-12-20": {
+        "title": "第 11 轮：多工作流与页面流",
+        "summary": "评审多 workflow、runs 命名空间、truss-plugins 改名、page 流与 site-workflow，以及 M11 Python 收尾。",
+        "version": "v2.4.0-beta.1",
+    },
+    "2026-12-20-02": {
+        "title": "第 12 轮：v2.4.0 独立复验",
+        "summary": "复验 v2.4.0 第一轮修复并评审增量改动。",
+        "version": "v2.4.0-beta.1",
+    },
+    "2026-12-21-01": {
+        "title": "第 13 轮：M31–M35 功能面评审",
+        "summary": "评审项目起步、权限审批、REPL、多项目共享宿主与项目级 runtime。",
+        "version": "v2.5.6-beta.1",
+    },
+    "2026-12-21-02": {
+        "title": "第 14 轮：v2.5.6-beta 独立复验",
+        "summary": "复验第十三轮修复并增量评审（TRAE）。",
+        "version": "v2.5.6-beta",
+    },
+    "2026-12-22-01": {
+        "title": "第 15 轮：Goal 循环独立 CR",
+        "summary": "独立评审 0084 Goal 循环切片 1–3 的状态机、Host 治理与验收。",
+        "version": "v2.5.7-alpha",
+    },
+    "2026-12-22-02": {
+        "title": "RoundJournal 独立验收与复验",
+        "summary": "0088 RoundJournal 验收与复验记录（CR-334～CR-354 原文补录）。",
+        "version": "v2.5.7-alpha → v2.5.8-alpha",
+    },
+    "2026-12-23": {
+        "title": "第 16 轮：0092 接线与行为回归",
+        "summary": "0092 拆分后的接线与行为回归专项评审（CR-355～CR-360）。",
+        "version": "v2.5.8-alpha",
+    },
+    "2026-12-23-02": {
+        "title": "第 17 轮：全仓独立 CR",
+        "summary": "全仓独立评审（CR-361～CR-370），覆盖运行时、SDK 与插件。",
+        "version": "v2.5.9-alpha",
+    },
 }
 
 # Presentation metadata for the project's docs/ folder. Every tracked Markdown
@@ -762,7 +802,7 @@ def collect_archive_data(
             h1 = plain_text(first_heading(raw))
             title = re.sub(r"^Truss Code Review\s*[·-]\s*" + re.escape(ref) + r"\s*", "", h1)
             title = title.strip("（）() ") or f"代码评审 {ref}"
-            vm = re.search(r"评审版本\s*[：:][^\n`]*`([^`]+)`", raw)
+            vm = re.search(r"评审版本[^\n：:]{0,16}[：:][^\n`]*`([^`]+)`", raw)
             info = {
                 "title": title,
                 "summary": f"{ref} 的代码评审归档。",

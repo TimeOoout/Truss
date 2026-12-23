@@ -331,6 +331,13 @@ def check_site(site_dir: Path) -> tuple[list[str], dict[str, int]]:
             for ref in review_refs:
                 if ref not in found:
                     errors.append(f"code review archive is missing {ref}")
+            landing_html = landing.read_text(encoding="utf-8")
+            if re.search(r'class="truss-chip"[^>]*>\s*—\s*<', landing_html):
+                errors.append("code review archive has entries without a review version")
+            if "的代码评审归档。" in landing_html:
+                errors.append(
+                    "code review archive uses fallback presentation metadata; add REVIEW_PRESENTATION entries"
+                )
         else:
             found = {text.split(" ", 1)[0] for _, text, _ in parser.entries}
             for ref in ("0001", "0072"):

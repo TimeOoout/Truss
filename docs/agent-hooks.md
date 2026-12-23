@@ -54,24 +54,29 @@ echo '{"event":"session-start","dir":"."}' | truss hook
 truss hook install --host claude-code -dir . [-exe /abs/path/truss] [-data /abs/path/.truss]
 ```
 
-安装会写入 `SessionStart`、`UserPromptSubmit`、`PreToolUse`、`PostToolUse`、`Stop`、`SubagentStop` 六类事件；只有在宿主实际加载 `.claude/settings.json` 后 hook 才会自动触发（普通 CLI/DSH 会话仍按 `AGENTS.md` 手动走 round）。
+安装会写入 `SessionStart`、`UserPromptSubmit`、`PreToolUse`、`PostToolUse`、`Stop`、`SubagentStop` 六类事件；只有在宿主实际加载 `.claude/settings.json` 后 hook 才会自动触发（普通 CLI/未安装 DSH bridge 的 DSH 会话仍按 `AGENTS.md` 手动走 round）。
 
 Claude Code 会把 hook 的 stdin JSON 原样传给命令；Truss 读取其中的 `cwd`、`hook_event_name`、`tool_name`。`--event` 显式事件仍可用于自定义包装脚本。
 
-### DeepSeek Harness（DSH）通过 hook bridge 使用
+### DeepSeek Harness（DSH）首次安装
 
-DSH 不直接读 `.claude/settings.json`，但官方实验包 `@deepseek-ai/dsh-hooks-claude-code`（+ peer `@deepseek-ai/dsh-hook-protocol`）可以把这份 Claude Code hooks 配置桥接到 DSH 的 `tools/pre-execute` / `post-execute` / `agent/turn-stopping` 等扩展点。Desktop 安装默认不带这两个实验包，需要在当前 profile 安装并以一个包含以下行的本地 bundle 插入 bridge（`configPath` 指向本项目的 `.claude/settings.json`）：
+DSH 不直接读 `.claude/settings.json`；它需要官方实验包 `@deepseek-ai/dsh-hooks-claude-code`（+ peer `@deepseek-ai/dsh-hook-protocol`）作为 bridge。DSH Desktop 默认不带这两个包。
 
-```yaml
-- insert:
-    - id: hooks-claude-code-truss
-      name: '@deepseek-ai/dsh-hooks-claude-code'
-      config:
-        configPath: E:/path/to/Truss/.claude/settings.json
-        projectDir: E:/path/to/Truss
+在项目里运行：
+
+```bash
+truss hook install --host dsh -dir . [-exe /abs/path/truss] [-data /abs/path/.truss] [-dsh-version 0.3.0-rc.5]
 ```
 
-安装后在 `list_plugins` 中确认 `include:hooks-claude-code-truss` 的 `fiberPhase=active`；hook 配置在 bridge 加载时读取。DSH 工具名是小写 `write`/`edit`/`apply_patch`，matcher 需要包含这些名字（`truss hook install` 已同时写入 Claude Code 与 DSH 的编辑工具名）。在 Windows 上 bridge 用 PowerShell 执行 hook 命令，无空格路径不能加 `"..."` 引号（新版 `truss hook install` 已按需引用）。
+它会：
+
+- 写 `.claude/settings.json`（与 Claude Code 同一份 hook 配置，matcher 同时包含 DSH 的 `write` / `edit` / `apply_patch`）；
+- 在 `<data>/dsh-hooks/truss-claude-hooks-bundle/` 生成稳定的本地 DSH bridge bundle：`package.json` 依赖精确锁定 `@deepseek-ai/dsh-hooks-claude-code` 与 `@deepseek-ai/dsh-hook-protocol`，`cordis.patch.yml` 的 `configPath` / `projectDir` 指向当前项目；版本默认从 `DSH_INSTALL_DIR/package.json` 读取，读不到用 `0.3.0-rc.5`，可用 `-dsh-version` 显式覆盖；
+- 在项目 `AGENTS.md` 写入带标记的 agent 安装提示块（`<!-- BEGIN TRUSS DSH HOOK SETUP -->` … `<!-- END TRUSS DSH HOOK SETUP -->`），重复安装只替换该块。
+
+然后重载并新开该项目的 DSH 会话。DSH 会自动加载 `AGENTS.md`，agent 按提示先用 `plugin_manager install_bundle` 安装上面的 bundle 绝对路径（缺少的官方 npm 包由 agent 只在 bundle 目录安装），没有 `plugin_manager` 工具时提示用户到 **Plugins → Add plugin** 选择该目录。Truss 不自动修改 DSH profile，也不静默安装插件；下载、安装脚本和 `install_bundle` 都要经过 DSH 的权限/审批。注意 npm 的 `latest` 标签当前不是 0.3 线，必须用与 DSH 运行版本精确匹配的版本。
+
+bridge 配置在 DSH 进程启动时读取，安装后要重载 DSH 或新开会话。安装成功并验证后可以从 `AGENTS.md` 删除该提示块。当前本机验证用的 `.cache` bundle 不是发行方案；对外用户以 `truss hook install --host dsh` 生成的稳定 bundle 为准。
 
 ## workflow decision 节点
 

@@ -19,6 +19,6 @@
 
 ## 可选工具
 
-- 防止绕过 round 的 hook：`truss hook`（Claude Code adapter 见 `docs/agent-hooks.md`）。
+- 防止绕过 round 的 hook：`truss hook`（Claude Code 用 `truss hook install --host claude-code -dir .`；DSH 用 `truss hook install --host dsh -dir .` 生成 bridge bundle 并把首装提示写入本文件，由 DSH agent 安装；详见 `docs/agent-hooks.md`）。
 - 写操作 MCP：`truss mcp -allow-write`；只读默认不加。
 - 状态/历史：`truss status`、`truss run list`、`truss run get`、`truss logs`。

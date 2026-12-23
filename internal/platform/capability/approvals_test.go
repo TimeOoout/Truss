@@ -3,12 +3,62 @@ package capability
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
+
+func TestOnceApprovalFileCapabilityConcurrentConsume(t *testing.T) {
+	m := NewApprovalManager(true, "agent", time.Minute)
+	p := NewPolicy([]*manifest.Manifest{testManifest("a", string(Read))}, WithAllowlist([]string{}), WithApprovals(m))
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "x.txt"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h := NewHost(p, func(string) (string, error) { return root, nil })
+	h.SetRunID("run-once")
+	ap, err := h.RequestApproval("a", "fs.read", "read once")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Decide(ap.ID, "approve", "once", "agent", ""); err != nil {
+		t.Fatal(err)
+	}
+	const n = 32
+	start := make(chan struct{})
+	errs := make(chan error, n)
+	var wg sync.WaitGroup
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			_, rerr := h.Read("a", "x.txt")
+			errs <- rerr
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(errs)
+	successes := 0
+	for rerr := range errs {
+		switch {
+		case rerr == nil:
+			successes++
+		case errors.Is(rerr, ErrDenied):
+		default:
+			t.Fatalf("unexpected concurrent read error: %v", rerr)
+		}
+	}
+	if successes != 1 {
+		t.Fatalf("once grant allowed %d concurrent reads, want 1", successes)
+	}
+}
 
 func TestApprovalManagerOnceRunAndPolicyCeiling(t *testing.T) {
 	var events []string

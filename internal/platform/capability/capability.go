@@ -151,10 +151,11 @@ func (p *Policy) checkOnly(plugin string, c Name, runID string) error {
 	return nil
 }
 
-func (p *Policy) consumeApproved(plugin string, c Name, runID string) {
+func (p *Policy) consumeApproved(plugin string, c Name, runID string) bool {
 	if p.allowlist != nil && !p.allowlist[c] && p.approvals != nil {
-		p.approvals.Consume(plugin, string(c), runID)
+		return p.approvals.Consume(plugin, string(c), runID)
 	}
+	return true
 }
 
 // Declared 表示插件 manifest 是否声明了某能力（审批申请只能针对已声明能力）。
@@ -444,7 +445,8 @@ func (h *Host) prepare(plugin, path string, op Name) (root, full string, err err
 	if err != nil {
 		return "", "", err
 	}
-	if err := h.policy.checkOnly(plugin, req, h.currentRunID()); err != nil {
+	runID := h.currentRunID()
+	if err := h.policy.checkOnly(plugin, req, runID); err != nil {
 		return "", "", err
 	}
 	root, err = h.rootFor(plugin, rootName)
@@ -456,7 +458,10 @@ func (h *Host) prepare(plugin, path string, op Name) (root, full string, err err
 		return "", "", err
 	}
 	// CR-307：根与路径校验通过后才消费一次性 grant，非法路径不再吃掉授权。
-	h.policy.consumeApproved(plugin, req, h.currentRunID())
+	// CR-366：Consume 的返回值必须检查；并发请求只有一个能消费 once grant。
+	if !h.policy.consumeApproved(plugin, req, runID) {
+		return "", "", fmt.Errorf("%w: 能力 %q 的一次性审批授权已失效", ErrDenied, req)
+	}
 	return root, full, nil
 }
 

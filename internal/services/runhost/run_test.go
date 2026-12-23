@@ -162,3 +162,44 @@ func TestServiceRunWritesNodeInputOutputFiles(t *testing.T) {
 		t.Fatalf("run.json result not wired to same runDir: %+v err=%v", rec, err)
 	}
 }
+
+func TestServiceRunAbortsWhenRegisterRunFails(t *testing.T) {
+	root := t.TempDir()
+	pjDir := filepath.Join(root, "truss.project")
+	if err := os.MkdirAll(pjDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	data := filepath.Join(root, "data")
+	store := runstore.Store{DataDir: data, RunsDir: filepath.Join(data, "runs", "workflows")}
+	builtinCalled := false
+	unregistered := 0
+	svc := &Service{
+		DataDir: data,
+		Store:   store,
+		Builtins: func() map[string]workflow.Builtin {
+			return map[string]workflow.Builtin{"echo": func(context.Context, workflow.Env) (json.RawMessage, error) {
+				builtinCalled = true
+				return json.RawMessage(`{"ok":true}`), nil
+			}}
+		},
+		NewRunID:    func() string { return "reg-fail" },
+		RegisterRun: func(string, string, string) error { return errors.New("journal lock busy") },
+		UnregisterRun: func(string) {
+			unregistered++
+		},
+	}
+	_, err := svc.Run(context.Background(), pjDir, nil, testRunDAG(t), map[string]string{})
+	if err == nil || !strings.Contains(err.Error(), "RoundJournal 登记 run 失败") {
+		t.Fatalf("register failure should abort the run: %v", err)
+	}
+	if builtinCalled {
+		t.Fatal("workflow must not execute after RegisterRun failed")
+	}
+	if unregistered != 1 {
+		t.Fatalf("unregister should clean up the failed registration, got %d", unregistered)
+	}
+	rec, gerr := store.Get("reg-fail")
+	if gerr != nil || rec.Status != "failed" || rec.FinishedAt == nil || !strings.Contains(rec.Error, "journal lock busy") {
+		t.Fatalf("failed registration record not persisted correctly: %+v err=%v", rec, gerr)
+	}
+}

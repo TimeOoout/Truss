@@ -44,6 +44,7 @@ func RecoverInterruptedRuns(dataDir string) int {
 			rec.Status = "failed"
 			rec.FinishedAt = &now
 			rec.Error = "宿主重启，运行已中断（aborted on host restart）"
+			rec.PendingDecision = nil
 			if err := store.Save(rec); err == nil {
 				recovered++
 			}

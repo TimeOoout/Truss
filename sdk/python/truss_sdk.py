@@ -197,6 +197,11 @@ def serve(plugin):
                 self._reply(200, json.dumps({"error": "请求不是合法 JSON: %s" % exc}).encode("utf-8"))
                 return
             method = req.get("method")
+            # 每个请求都是新线程：事件与工具分支都必须先把宿主传的深度绑定到当前线程。
+            try:
+                _call_ctx.depth = int(self.headers.get("X-Truss-Call-Depth", "0") or "0")
+            except ValueError:
+                _call_ctx.depth = 0
             if method == "__truss_event":
                 ev = req.get("data") or {}
                 topic = ev.get("topic", "")
@@ -216,10 +221,6 @@ def serve(plugin):
                 self._reply(200, json.dumps({"error": "未知工具 %r" % method}).encode("utf-8"))
                 return
             try:
-                try:
-                    _call_ctx.depth = int(self.headers.get("X-Truss-Call-Depth", "0") or "0")
-                except ValueError:
-                    _call_ctx.depth = 0
                 out = tool.run(req.get("data"))
                 body = json.dumps({"data": out}).encode("utf-8")
             except Exception as exc:  # 业务错误返回 200 + error 字段（宿主协议）

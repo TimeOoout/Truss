@@ -112,6 +112,17 @@ func TestHookGuardsBashMCPAndStop(t *testing.T) {
 	if got := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Bash", ToolInput: []byte(`{"command":"echo hi > out.txt"}`)}); got.Decision != "block" {
 		t.Fatalf("Bash redirect must require round: %+v", got)
 	}
+	for _, cmd := range []string{
+		`{"command":"cat x; rm -rf y"}`,
+		`{"command":"echo hi && del x"}`,
+		`{"command":"ls | tee out"}`,
+		`{"command":"git status; touch x"}`,
+		`{"command":"echo $(touch x)"}`,
+	} {
+		if got := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Bash", ToolInput: []byte(cmd)}); got.Decision != "block" {
+			t.Fatalf("read-only prefix with shell metacharacters must require round: %s: %+v", cmd, got)
+		}
+	}
 	if err := os.MkdirAll(filepath.Join(root, ".truss"), 0o755); err != nil {
 		t.Fatal(err)
 	}

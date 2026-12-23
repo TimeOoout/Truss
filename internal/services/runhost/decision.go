@@ -113,6 +113,9 @@ func AnswerRun(store runstore.Store, runID, node, answer string) error {
 	if err != nil {
 		return err
 	}
+	if rec.Status != "waiting" || rec.FinishedAt != nil {
+		return fmt.Errorf("run %s 状态为 %q，不在等待 decision", runID, rec.Status)
+	}
 	if rec.PendingDecision == nil {
 		return fmt.Errorf("run %s 当前没有等待中的 decision", runID)
 	}

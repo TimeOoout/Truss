@@ -37,3 +37,28 @@ func TestUninstallRequiresToken(t *testing.T) {
 		t.Fatalf("无令牌应返回 403，实际 %d", w.Code)
 	}
 }
+
+func TestAdminV1ReadMiddlewareGuardsHead(t *testing.T) {
+	called := 0
+	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		called++
+		w.WriteHeader(http.StatusNoContent)
+	})
+	h := requireAdminV1GET(next, CapabilityDeps{Token: "secret"})
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		called = 0
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(method, "/v1/logs", nil)
+		h.ServeHTTP(w, req)
+		if w.Code != http.StatusForbidden || called != 0 {
+			t.Fatalf("%s without token: code=%d called=%d", method, w.Code, called)
+		}
+		req = httptest.NewRequest(method, "/v1/logs", nil)
+		req.Header.Set("X-Truss-Token", "secret")
+		w = httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != http.StatusNoContent || called != 1 {
+			t.Fatalf("%s with token: code=%d called=%d", method, w.Code, called)
+		}
+	}
+}

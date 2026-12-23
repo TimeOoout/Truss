@@ -1,0 +1,103 @@
+{
+  "schema": "truss.cr-round/v1",
+  "roundId": "2026-12-23-02",
+  "date": "2026-12-23",
+  "baseCommit": "7cafdfd",
+  "headCommit": "",
+  "status": "open",
+  "reviewer": "independent CR (two validators)",
+  "verifier": "pending",
+  "notesFile": "README.md",
+  "findings": [
+    {
+      "id": "CR-361",
+      "severity": "P1",
+      "title": "`/v1/build` 粘贴源码用未校验的 \"publisher\" 拼目录并先删后写",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待独立复验）",
+      "evidence": "2026-12-23-02/01-fix-report.md"
+    },
+    {
+      "id": "CR-362",
+      "severity": "P2",
+      "title": "Bash 只读前缀未过滤 shell 元字符，链式命令绕过 pre-tool 守卫",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待独立复验）",
+      "evidence": "2026-12-23-02/01-fix-report.md"
+    },
+    {
+      "id": "CR-363",
+      "severity": "P1",
+      "title": "Python SDK `__truss_event` 分支不写调用深度，发布环检测失效",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待独立复验）",
+      "evidence": "2026-12-23-02/01-fix-report.md"
+    },
+    {
+      "id": "CR-364",
+      "severity": "P1",
+      "title": "WASM 自订阅的延迟投递带着重入标记，被 wasm 重入守卫拒绝",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待独立复验）",
+      "evidence": "2026-12-23-02/01-fix-report.md"
+    },
+    {
+      "id": "CR-365",
+      "severity": "P1",
+      "title": "活动 round 的 journal 损坏后无法自愈，round 协议永久卡死",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待独立复验）",
+      "evidence": "2026-12-23-02/01-fix-report.md"
+    },
+    {
+      "id": "CR-366",
+      "severity": "P2",
+      "title": "一次性审批 grant 的检查与消费非原子，并发请求可重复放行",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待独立复验）",
+      "evidence": "2026-12-23-02/01-fix-report.md"
+    },
+    {
+      "id": "CR-367",
+      "severity": "P2",
+      "title": "只读 GET 鉴权中间件只判 GET，HEAD 请求绕过鉴权",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待独立复验）",
+      "evidence": "2026-12-23-02/01-fix-report.md"
+    },
+    {
+      "id": "CR-368",
+      "severity": "P3",
+      "title": "激活结果存在共享字段，并发安装或卸载会串读导致 activated 误报",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待独立复验）",
+      "evidence": "2026-12-23-02/01-fix-report.md"
+    },
+    {
+      "id": "CR-369",
+      "severity": "P2",
+      "title": "`AnswerRun` 不校验 run 状态，已终止 run 仍接受回答并成功返回",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待独立复验）",
+      "evidence": "2026-12-23-02/01-fix-report.md"
+    },
+    {
+      "id": "CR-370",
+      "severity": "P2",
+      "title": "run 登记失败被容忍，后续 journal 校验把成功的 run 改判失败",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（待独立复验）",
+      "evidence": "2026-12-23-02/01-fix-report.md"
+    }
+  ]
+}

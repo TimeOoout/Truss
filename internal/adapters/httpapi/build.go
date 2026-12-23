@@ -87,8 +87,20 @@ func handleBuild(store PluginStore, token string, insecure bool, dataDir string)
 				return
 			}
 			name, publisher = n, p
+			if publisher == "" {
+				publisher = "unknown"
+			}
+			// publisher 会进目录名：必须在 RemoveAll/写文件之前校验，避免路径穿越先删后报错（CR-361）。
+			if err := checkPublisherPath(publisher); err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+				return
+			}
 			// 源码留在 <data>/src/<publisher>/<name>/：按 publisher 隔离，避免同名插件互相覆盖。
-			srcDir = filepath.Join(dataDir, "src", filepath.FromSlash(publisher), name)
+			srcDir, err = sourceDirFor(dataDir, publisher, name)
+			if err != nil {
+				writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+				return
+			}
 			if err := os.RemoveAll(srcDir); err != nil {
 				writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "清理旧源码失败: " + err.Error()})
 				return
@@ -149,7 +161,7 @@ func handleBuild(store PluginStore, token string, insecure bool, dataDir string)
 
 		if raw, readErr := os.ReadFile(res.Zip); readErr == nil {
 			if req.Install && store != nil {
-				if _, instErr := store.InstallZip(raw); instErr != nil {
+				if _, instErr, _, _ := installSerialized(store, raw); instErr != nil {
 					res.Install = "failed: " + instErr.Error()
 				} else {
 					res.Install = "ok"
@@ -171,7 +183,7 @@ func handleBuild(store PluginStore, token string, insecure bool, dataDir string)
 
 // checkPublisherPath 允许 github.com/foo 这类反向域名，禁止路径穿越。
 func checkPublisherPath(p string) error {
-	if strings.Contains(p, "..") || strings.ContainsAny(p, `\\`) || strings.HasPrefix(p, "/") {
+	if p == "" || strings.Contains(p, "..") || strings.ContainsAny(p, `\\`) || strings.HasPrefix(p, "/") || filepath.IsAbs(p) || filepath.VolumeName(p) != "" {
 		return fmt.Errorf("publisher 含非法字符: %q", p)
 	}
 	for _, seg := range strings.Split(p, "/") {
@@ -180,6 +192,17 @@ func checkPublisherPath(p string) error {
 		}
 	}
 	return nil
+}
+
+// sourceDirFor 构造粘贴源码目录并断言结果仍在 <data>/src 内。
+func sourceDirFor(dataDir, publisher, name string) (string, error) {
+	srcRoot := filepath.Join(dataDir, "src")
+	dir := filepath.Join(srcRoot, filepath.FromSlash(publisher), name)
+	rel, err := filepath.Rel(srcRoot, dir)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) || filepath.IsAbs(rel) {
+		return "", fmt.Errorf("publisher 路径越界: %q", publisher)
+	}
+	return dir, nil
 }
 
 // pruneEmptyParents 从 dir 向上删除空目录，直到 stop（不含）为止。
@@ -231,7 +254,7 @@ func parseIdentity(raw []byte) (string, string, error) {
 	if meta.Name == "" {
 		return "", "", fmt.Errorf("plugin.json 缺少 name")
 	}
-	if strings.ContainsAny(meta.Name, `/\`) || strings.Contains(meta.Name, "..") {
+	if meta.Name == "." || strings.ContainsAny(meta.Name, `/\`) || strings.Contains(meta.Name, "..") {
 		return "", "", fmt.Errorf("插件名不能含路径字符: %q", meta.Name)
 	}
 	return meta.Name, strings.ToLower(strings.TrimSpace(meta.Publisher)), nil

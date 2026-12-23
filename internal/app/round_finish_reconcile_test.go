@@ -59,7 +59,7 @@ func TestRoundFinishReconcilesMissingTerminalRunAction(t *testing.T) {
 	}
 }
 
-func TestRoundFinishReconcileFailureIsExplicit(t *testing.T) {
+func TestRoundFinishRecoversCorruptJournalBeforeReconcile(t *testing.T) {
 	root := journalProject(t)
 	dataDir := t.TempDir()
 	store, err := round.OpenStore(root, dataDir)
@@ -85,11 +85,11 @@ func TestRoundFinishReconcileFailureIsExplicit(t *testing.T) {
 	_, err = st.projectRoundAction(context.Background(), "finish", map[string]any{
 		"dir": root, "round": start.Round.ID, "outcome": "ok", "summary": "done", "fencing": float64(start.Round.FencingToken),
 	})
-	if err == nil || !strings.Contains(err.Error(), "round finish reconcile 失败") {
-		t.Fatalf("reconcile 失败必须返回明确错误: %v", err)
+	if err == nil || !strings.Contains(err.Error(), "没有进行中的 round") {
+		t.Fatalf("损坏的 active journal 应先被恢复为 failed，随后 finish 返回无 active round: %v", err)
 	}
-	if state, serr := store.State(); serr != nil || state.Round == nil || state.Round.ID != start.Round.ID {
-		t.Fatalf("reconcile 失败不应改变 active round: %+v err=%v", state, serr)
+	if state, serr := store.State(); serr != nil || state.Round != nil || state.Last == nil || state.Last.ID != start.Round.ID || state.Last.Outcome != "failed" {
+		t.Fatalf("损坏的 active journal 应恢复为 failed 终态: %+v err=%v", state, serr)
 	}
 }
 
@@ -112,7 +112,7 @@ func TestUnregisterRunRecordsJournalFailureInRunError(t *testing.T) {
 	if err := st.saveRun(RunRecord{RunID: "run-write-fail", ProjectRoot: store.Root(), Status: "succeeded", StartedAt: time.Now().UTC()}); err != nil {
 		t.Fatal(err)
 	}
-	jp := filepath.Join(store.StateDir(), "rounds", storeJournalID(t, store)+".json")
+	jp := filepath.Join(store.StateDir(), "rounds.json")
 	if err := os.WriteFile(jp, []byte("{bad"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -126,13 +126,4 @@ func TestUnregisterRunRecordsJournalFailureInRunError(t *testing.T) {
 	if !strings.Contains(rec.Error, "RoundJournal 终态 action 写入失败") {
 		t.Fatalf("run.json 应记录 journal 写失败: %+v", rec)
 	}
-}
-
-func storeJournalID(t *testing.T, store *round.Store) string {
-	t.Helper()
-	state, err := store.State()
-	if err != nil || state.Round == nil {
-		t.Fatalf("读取 active round 失败: %+v %v", state, err)
-	}
-	return state.Round.ID
 }

@@ -308,7 +308,7 @@ func NewRouter(version string, opts ...Option) http.Handler {
 
 func requireAdminV1GET(next http.Handler, deps CapabilityDeps) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/") {
+		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && strings.HasPrefix(r.URL.Path, "/v1/") {
 			projectScope := strings.HasPrefix(r.URL.Path, "/v1/approvals") || strings.HasPrefix(r.URL.Path, "/v1/runs")
 			if projectScope {
 				// 0082 token 方案 B：项目端点只认 project token，admin 不再借 X-Truss-Project 进入。

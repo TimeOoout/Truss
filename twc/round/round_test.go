@@ -785,6 +785,58 @@ func TestOpenStoreRecoversActiveStateWithoutJournal(t *testing.T) {
 	}
 }
 
+func TestOpenStoreRecoversCorruptActiveJournal(t *testing.T) {
+	root := mkProject(t)
+	dataDir := t.TempDir()
+	store, err := OpenStore(root, dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, err := store.Start("build")
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := store.State()
+	if err != nil {
+		t.Fatal(err)
+	}
+	corrupt := []byte("{truncated")
+	if err := os.WriteFile(store.journalPath(start.Round.ID), corrupt, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	recovered, err := OpenStore(root, dataDir)
+	if err != nil {
+		t.Fatalf("OpenStore should recover corrupt active journal: %v", err)
+	}
+	st, err := recovered.State()
+	if err != nil || st.Round != nil || st.Last == nil || st.Last.ID != start.Round.ID || st.Last.Outcome != "failed" || st.StateVersion != before.StateVersion+1 {
+		t.Fatalf("损坏 active journal 应终态化为 failed: %+v err=%v", st, err)
+	}
+	j, jerr := recovered.Journal(start.Round.ID)
+	if jerr != nil || j.Outcome != "failed" || j.Handoff == nil || !strings.Contains(j.Handoff.Summary, "journal invalid") {
+		t.Fatalf("恢复后 journal 应为合法 failed 终态: %+v err=%v", j, jerr)
+	}
+	foundBackup := false
+	entries, err := os.ReadDir(filepath.Join(recovered.StateDir(), "rounds"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), start.Round.ID+".json.corrupt-") {
+			raw, rerr := os.ReadFile(filepath.Join(recovered.StateDir(), "rounds", e.Name()))
+			if rerr == nil && string(raw) == string(corrupt) {
+				foundBackup = true
+			}
+		}
+	}
+	if !foundBackup {
+		t.Fatal("损坏的原 journal 应备份为 .json.corrupt-* 文件")
+	}
+	if _, err := recovered.Start("other"); err != nil {
+		t.Fatalf("损坏 journal 恢复后应能重新 start: %v", err)
+	}
+}
+
 func TestStoreJournalRejectsUnsafeRoundID(t *testing.T) {
 	root := mkProject(t)
 	store := newTestStore(t, root)

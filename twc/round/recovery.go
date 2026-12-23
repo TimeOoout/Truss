@@ -5,14 +5,19 @@
 package round
 
 import (
+	"fmt"
 	"os"
+	"path/filepath"
+	"strconv"
 	"time"
 )
 
 // recoverCrashState heals the two durable crash windows left by the ordered
 // multi-file commit: active state without a journal, or a terminal journal whose
 // state commit never landed. It also removes orphan active journals written by
-// an uncommitted Start. Invalid journal files are left for the normal error path.
+// an uncommitted Start. A corrupt journal of the active round is backed up and
+// replaced with a valid terminal journal so finish/expiry is not permanently blocked
+// (CR-365).
 func (s *Store) recoverCrashState() error {
 	unlock, lerr := s.lock()
 	if lerr != nil {
@@ -71,6 +76,37 @@ func (s *Store) recoverCrashState() error {
 				st.StateVersion++
 			}
 			changed = true
+		} else if _, ok := journals[id]; !ok {
+			// The journal file exists but cannot be read/validated. Preserve the raw
+			// bytes for diagnosis, then write a valid failed terminal journal.
+			now := time.Now().UTC()
+			backupRel, berr := s.backupCorruptJournal(id)
+			if berr != nil {
+				return fmt.Errorf("round recovery: backup invalid journal %s: %w", id, berr)
+			}
+			done := *st.Round
+			done.Status = "finished"
+			done.Outcome = "failed"
+			done.FinishedAt = &now
+			done.Summary = "round recovery: active round journal invalid (backup: " + backupRel + ")"
+			jr := Journal{
+				Schema:      "truss.round-journal/v1",
+				RoundID:     done.ID,
+				Workflow:    done.Workflow,
+				Node:        done.Node,
+				BaseVersion: done.BaseVersion,
+				StartedAt:   done.StartedAt.UTC().Format(time.RFC3339),
+				Outcome:     "failed",
+				FinishedAt:  now.Format(time.RFC3339),
+				Handoff:     &JournalHandoff{Summary: done.Summary},
+			}
+			if werr := s.writeJournal(jr); werr != nil {
+				return fmt.Errorf("round recovery: write replacement journal %s: %w", id, werr)
+			}
+			st.Round = nil
+			st.Last = &done
+			st.StateVersion++
+			changed = true
 		}
 	}
 	for _, id := range ids {
@@ -88,4 +124,18 @@ func (s *Store) recoverCrashState() error {
 		return s.saveState(st)
 	}
 	return nil
+}
+
+// backupCorruptJournal copies the invalid active journal to a non-.json sibling
+// so recovery can safely replace the canonical file.
+func (s *Store) backupCorruptJournal(roundID string) (string, error) {
+	raw, err := os.ReadFile(s.journalPath(roundID))
+	if err != nil {
+		return "", err
+	}
+	name := roundID + ".json.corrupt-" + strconv.FormatInt(time.Now().UTC().UnixNano(), 10)
+	if err := os.WriteFile(filepath.Join(s.journalDir, name), raw, 0o600); err != nil {
+		return "", err
+	}
+	return "rounds/" + name, nil
 }

@@ -11,6 +11,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"sync"
 
 	"github.com/TimeOoout/truss/internal/storage/registry"
 )
@@ -19,6 +20,36 @@ import (
 //
 // 与 registry 内部的上限保持一致：这里挡在入口，避免把超大请求整个读进内存。
 const maxUpload = 64 << 20
+
+// pluginActivationMu 串行化“安装/卸载 → reload 写激活结果 → 读取激活结果”。
+// LoggedStore 的 LastActivation 是实例级共享值；必须让读取属于同一次调用（CR-368）。
+var pluginActivationMu sync.Mutex
+
+// installSerialized installs raw and, while still holding the activation lock,
+// reads the store's activation result for this call.
+func installSerialized(store PluginStore, raw []byte) (recs []registry.Record, installErr, activationErr error, reported bool) {
+	pluginActivationMu.Lock()
+	defer pluginActivationMu.Unlock()
+	recs, installErr = store.InstallZip(raw)
+	if installErr != nil {
+		return nil, installErr, nil, false
+	}
+	if rp, ok := store.(interface{ LastActivation() error }); ok {
+		return recs, nil, rp.LastActivation(), true
+	}
+	return recs, nil, nil, false
+}
+
+func uninstallSerialized(store PluginStore, id string, purge bool) error {
+	pluginActivationMu.Lock()
+	defer pluginActivationMu.Unlock()
+	if purge {
+		if ps, ok := store.(interface{ UninstallPurge(string) error }); ok {
+			return ps.UninstallPurge(id)
+		}
+	}
+	return store.Uninstall(id)
+}
 
 // PluginStore 是插件安装/卸载的存储接口。
 type PluginStore interface {
@@ -65,7 +96,7 @@ func handleInstall(store PluginStore, token string, insecure bool) http.HandlerF
 			return
 		}
 
-		recs, err := store.InstallZip(raw)
+		recs, err, activationErr, reportsActivation := installSerialized(store, raw)
 		if err != nil { // Gate 拒绝：400 + 结构化诊断，调用方可以按规则 ID 自修。
 			var rejected *registry.RejectedError
 			if errors.As(err, &rejected) {
@@ -99,10 +130,10 @@ func handleInstall(store PluginStore, token string, insecure bool) http.HandlerF
 
 		resp := map[string]any{"installed": toEntries(recs)}
 		// 安装成功不等于插件起来了：激活失败要随响应返回（CR-071）。
-		if rp, ok := store.(interface{ LastActivation() error }); ok {
-			if aerr := rp.LastActivation(); aerr != nil {
+		if reportsActivation {
+			if activationErr != nil {
 				resp["activated"] = false
-				resp["activationError"] = aerr.Error()
+				resp["activationError"] = activationErr.Error()
 			} else {
 				resp["activated"] = true
 			}
@@ -133,16 +164,7 @@ func handleUninstall(store PluginStore, token string, insecure bool) http.Handle
 
 		// 显式 purge：连数据目录一起删。必须在卸载之前决定——
 		// 先 Uninstall 会让记录消失，purge 就找不到数据目录了。
-		var err error
-		if r.URL.Query().Get("purge") == "1" {
-			if ps, ok := store.(interface{ UninstallPurge(string) error }); ok {
-				err = ps.UninstallPurge(id)
-			} else {
-				err = store.Uninstall(id)
-			}
-		} else {
-			err = store.Uninstall(id)
-		}
+		err := uninstallSerialized(store, id, r.URL.Query().Get("purge") == "1")
 		if err != nil {
 			code := http.StatusInternalServerError
 			if errors.Is(err, registry.ErrNotFound) {

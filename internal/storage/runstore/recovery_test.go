@@ -20,7 +20,7 @@ func TestRecoverInterruptedRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(runDir, "run.json")
-	if err := os.WriteFile(path, []byte(`{"runId":"r1","status":"waiting"}`), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(`{"runId":"r1","status":"waiting","pendingDecision":{"nodeId":"choose"}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if n := RecoverInterruptedRuns(data); n != 1 {
@@ -28,7 +28,7 @@ func TestRecoverInterruptedRuns(t *testing.T) {
 	}
 	raw, _ := os.ReadFile(path)
 	var rec Record
-	if json.Unmarshal(raw, &rec) != nil || rec.Status != "failed" || rec.FinishedAt == nil || !strings.Contains(rec.Error, "宿主重启") {
+	if json.Unmarshal(raw, &rec) != nil || rec.Status != "failed" || rec.FinishedAt == nil || rec.PendingDecision != nil || !strings.Contains(rec.Error, "宿主重启") {
 		t.Fatalf("not recovered: %s", raw)
 	}
 }

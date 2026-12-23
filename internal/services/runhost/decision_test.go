@@ -7,6 +7,7 @@ package runhost
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -61,5 +62,23 @@ func TestDecisionPauseAnswerRoundTrip(t *testing.T) {
 	got, err := store.Get("run-ask")
 	if err != nil || got.PendingDecision != nil || got.Status != "running" {
 		t.Fatalf("回答后应清除 pending 并回到 running: %+v %v", got, err)
+	}
+}
+
+func TestAnswerRunRejectsTerminalRunWithPendingDecision(t *testing.T) {
+	root := t.TempDir()
+	store := runstore.Store{RunsDir: filepath.Join(root, "runs", "workflows")}
+	rec := runstore.Record{
+		RunID: "run-ended", Status: "failed", StartedAt: time.Now(),
+		PendingDecision: &workflow.DecisionRequest{NodeID: "choose", Actor: "human", Prompt: "选一个"},
+	}
+	if err := store.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	if err := AnswerRun(store, rec.RunID, "choose", "A"); err == nil {
+		t.Fatal("已终止 run 的 pendingDecision 不应接受回答")
+	}
+	if _, err := os.Stat(filepath.Join(store.RunsDir, rec.RunID, "decision", "choose.answer.json")); !os.IsNotExist(err) {
+		t.Fatalf("已终止 run 不应写出 answer 文件: %v", err)
 	}
 }

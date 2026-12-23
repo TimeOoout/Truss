@@ -129,7 +129,16 @@ func (s *Service) Run(ctx context.Context, pjDir string, spec *project.ProjectSp
 	}()
 	rec := runstore.Record{RunID: runID, RoundID: ActiveRoundID(s.DataDir, root), ProjectRoot: root, Status: "running", StartedAt: s.now().UTC(), Inputs: s.inputs(ctx)}
 	if regErr != nil {
+		// A run that cannot be registered in the active round's journal cannot
+		// safely execute: later decisions/checks would fail validation or rewrite
+		// an already-successful run to failed (CR-370). Fail fast and persist the
+		// failed record; the deferred unregister cleans up any partial registration.
+		fin := s.now().UTC()
+		rec.Status = "failed"
+		rec.FinishedAt = &fin
 		rec.Error = fmt.Sprintf("RoundJournal 登记 run 失败: %v", regErr)
+		_ = s.Store.Save(rec)
+		return workflow.Result{}, fmt.Errorf("RoundJournal 登记 run 失败: %w", regErr)
 	}
 	interactor := &Interactor{DataDir: s.DataDir, Store: s.Store, Record: &rec, RunDir: runDir}
 	_ = s.Store.Save(rec)

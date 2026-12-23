@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/internal/contract/manifest"
+	"github.com/TimeOoout/truss/internal/platform/capability"
 )
 
 func TestOpenFileForPluginUsesHostPolicyAndAudit(t *testing.T) {

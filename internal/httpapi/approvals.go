@@ -14,7 +14,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/TimeOoout/truss/internal/capability"
+	"github.com/TimeOoout/truss/internal/platform/capability"
 )
 
 type approvalRequester interface {

@@ -19,8 +19,6 @@ import (
 // legacyFlatLayer 是切片 1 时尚未迁入分层目录的旧路径 → 目标层。
 // 每完成一个迁移切片就移除对应条目；切片 6 清空并删除本表。
 var legacyFlatLayer = map[string]string{
-	"build": "platform", "capability": "platform", "pythonenv": "platform",
-	"runtime": "platform", "scheduler": "platform", "toolchain": "platform",
 	"devbuiltins": "services", "goalservice": "services", "pluginconfig": "services",
 	"recordsbuiltins": "services", "roundhost": "services", "runhost": "services", "twcplan": "services",
 	"registry": "storage", "runstore": "storage",

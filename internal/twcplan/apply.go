@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/TimeOoout/truss/internal/capability"
+	"github.com/TimeOoout/truss/internal/platform/capability"
 	"github.com/TimeOoout/truss/twc/planner"
 	"github.com/TimeOoout/truss/twc/project"
 )

@@ -8,8 +8,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/TimeOoout/truss/internal/platform/scheduler"
 	"github.com/TimeOoout/truss/internal/registry"
-	"github.com/TimeOoout/truss/internal/scheduler"
 )
 
 func TestMergePluginStatusesRunningWins(t *testing.T) {

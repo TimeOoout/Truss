@@ -10,7 +10,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/runtime"
+	"github.com/TimeOoout/truss/internal/platform/runtime"
 )
 
 type fakeLazyTarget struct {

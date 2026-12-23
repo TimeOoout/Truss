@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/TimeOoout/truss/internal/contract/manifest"
-	"github.com/TimeOoout/truss/internal/runtime"
+	"github.com/TimeOoout/truss/internal/platform/runtime"
 )
 
 // fake 是测试用的运行时：记录调用顺序，并按需注入失败。

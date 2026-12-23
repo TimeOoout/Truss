@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/runtime"
+	"github.com/TimeOoout/truss/internal/platform/runtime"
 )
 
 // CR-211 回归：site-workflow 在 cwd 不在仓库时优先使用宿主注入的 TRUSS_PROJECT_ROOT。

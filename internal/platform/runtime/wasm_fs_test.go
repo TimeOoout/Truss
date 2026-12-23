@@ -17,9 +17,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/internal/contract/manifest"
 	"github.com/TimeOoout/truss/internal/httpapi"
+	"github.com/TimeOoout/truss/internal/platform/capability"
 )
 
 const wasmFSPluginSource = `package main
@@ -145,7 +145,7 @@ func buildWasmFSPlugin(t *testing.T) string {
 	if _, err := os.Stat(goBin); err != nil {
 		t.Skipf("找不到 Go 工具链: %v", err)
 	}
-	repo, err := filepath.Abs(filepath.Join("..", ".."))
+	repo, err := filepath.Abs(filepath.Join("..", "..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}

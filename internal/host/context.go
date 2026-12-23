@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/TimeOoout/truss/internal/capability"
+	"github.com/TimeOoout/truss/internal/platform/capability"
 	"github.com/TimeOoout/truss/twc/project"
 )
 

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/capability"
+	"github.com/TimeOoout/truss/internal/platform/capability"
 )
 
 type cr13HostA struct{}

@@ -16,13 +16,13 @@ import (
 	"time"
 
 	"github.com/TimeOoout/truss/internal/bus"
-	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/internal/contract/manifest"
 	"github.com/TimeOoout/truss/internal/host"
 	"github.com/TimeOoout/truss/internal/httpapi"
+	"github.com/TimeOoout/truss/internal/platform/capability"
+	"github.com/TimeOoout/truss/internal/platform/runtime"
+	"github.com/TimeOoout/truss/internal/platform/scheduler"
 	"github.com/TimeOoout/truss/internal/registry"
-	"github.com/TimeOoout/truss/internal/runtime"
-	"github.com/TimeOoout/truss/internal/scheduler"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/workspace"
 )

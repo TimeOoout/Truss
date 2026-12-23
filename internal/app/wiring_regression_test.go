@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/internal/httpapi"
+	"github.com/TimeOoout/truss/internal/platform/capability"
 )
 
 func TestPluginFactoryDepsReadsCapDepsAtCallTime(t *testing.T) {

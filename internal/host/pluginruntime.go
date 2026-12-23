@@ -14,12 +14,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/internal/contract/manifest"
+	"github.com/TimeOoout/truss/internal/platform/capability"
+	"github.com/TimeOoout/truss/internal/platform/pythonenv"
+	"github.com/TimeOoout/truss/internal/platform/runtime"
+	"github.com/TimeOoout/truss/internal/platform/scheduler"
 	"github.com/TimeOoout/truss/internal/pluginconfig"
-	"github.com/TimeOoout/truss/internal/pythonenv"
-	"github.com/TimeOoout/truss/internal/runtime"
-	"github.com/TimeOoout/truss/internal/scheduler"
 	"github.com/TimeOoout/truss/twc/project"
 )
 

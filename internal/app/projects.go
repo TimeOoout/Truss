@@ -7,8 +7,8 @@
 package app
 
 import (
-	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/internal/host"
+	"github.com/TimeOoout/truss/internal/platform/capability"
 	"github.com/TimeOoout/truss/twc/project"
 )
 

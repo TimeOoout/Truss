@@ -211,3 +211,11 @@ python3 truss-plugins/timeooout-cr-ledger/cr_ledger.py check
 - 当前文档同步：`README.md` 包结构、`docs/manifest.md`、`docs/quickstart.md`、`docs/refs.md`、`docs/repair-eval.md` 的旧路径；历史 `.devnote` / `.codereview` 不改写。
 - `repocheck`：`TestReadmePackages` / `TestArchitectureDeps` 改为递归枚举含 Go 文件的包目录，依赖表路径允许 `internal/<layer>/<pkg>`；新增 `layering_test.go`（`TestLayerOwnership` / `TestLayerDependencyDirections`），规则覆盖 8 层和切片 1 剩余 21 个旧扁平路径的迁移期 allowlist、跨层允许表与同层既有边白名单。后续每迁一层即缩减 allowlist，切片 6 清零删表。
 - 验证：`gofmt` 无输出、`go vet ./...`、`go test ./...`、`GOOS=linux go build ./...` 通过；default workflow run `20261223-112715-55de` 全节点 ok；CI 的 Ubuntu race 与 Windows 全量在提交后复验。
+
+### 切片 2：platform 层迁移（2026-12-23）
+
+- 目录迁移：`internal/build` → `internal/platform/build`、`internal/capability` → `internal/platform/capability`、`internal/pythonenv` → `internal/platform/pythonenv`、`internal/runtime` → `internal/platform/runtime`、`internal/scheduler` → `internal/platform/scheduler`、`internal/toolchain` → `internal/platform/toolchain`；GO 包名不变。
+- 机械更新 49 个 Go 文件的 import；`platform/runtime` 的两个 wasm 测试把临时模块的 repo root 相对路径从两层改为三层（仅测试路径，无行为改动）。
+- 当前文档同步：README 包结构、architecture 包路径/依赖 token 改 `platform/<name>`；CONVENTIONS、THIRD_PARTY_NOTICES、docs/licenses 的当前文件引用同步；历史 `.devnote` / `.codereview` 不改写。
+- `repocheck/layering_test.go`：从迁移期 allowlist 移除 6 个 platform 旧路径，allowlist 21 → 15；跨层允许表与 platform 同层既有边白名单保持不变并继续通过。
+- 验证：`gofmt` 无输出、`go vet ./...`、`go test ./...`、`GOOS=linux go build ./...` 通过；default workflow run `20261223-115321-7517` 全节点 ok；CI 的 Ubuntu race 与 Windows 全量在提交后复验。

@@ -17,7 +17,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/TimeOoout/truss/internal/capability"
+	"github.com/TimeOoout/truss/internal/platform/capability"
 )
 
 // WasmFile 是句柄表持有的只读文件（capability.OpenedFile 实现）。

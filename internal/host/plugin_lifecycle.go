@@ -13,8 +13,8 @@ import (
 	"strings"
 
 	"github.com/TimeOoout/truss/internal/contract/manifest"
+	"github.com/TimeOoout/truss/internal/platform/scheduler"
 	"github.com/TimeOoout/truss/internal/registry"
-	"github.com/TimeOoout/truss/internal/scheduler"
 )
 
 // RunningPluginIDs returns IDs currently running in sched (nil-safe).

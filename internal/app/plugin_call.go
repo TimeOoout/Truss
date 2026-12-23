@@ -8,8 +8,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/TimeOoout/truss/internal/capability"
-	"github.com/TimeOoout/truss/internal/runtime"
+	"github.com/TimeOoout/truss/internal/platform/capability"
+	"github.com/TimeOoout/truss/internal/platform/runtime"
 )
 
 // callPlugin 是 httpapi /v1/plugin/call 注入的动作：caller 由调用方令牌解析，target 是插件短名。

@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/toolchain"
+	"github.com/TimeOoout/truss/internal/platform/toolchain"
 )
 
 func TestPythonInterpreterPriority(t *testing.T) {

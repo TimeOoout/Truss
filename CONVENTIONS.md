@@ -19,15 +19,15 @@
 cmd/truss        → internal/app
 internal/app     → {httpapi, registry, scheduler, capability, logging, runtime, manifest}
 internal/httpapi → {gate, repair, manifest, registry, capability}
-internal/repair  → {gate, graph, manifest}
-internal/gate    → {graph, manifest}
-internal/scheduler → {gate, graph, manifest, runtime}
+internal/contract/repair  → {gate, graph, manifest}
+internal/contract/gate    → {graph, manifest}
+internal/platform/scheduler → {gate, graph, manifest, runtime}
 internal/registry  → {gate, manifest}
-internal/runtime   → manifest
-internal/build     → manifest
-internal/capability→ manifest
+internal/platform/runtime   → manifest
+internal/platform/build     → manifest
+internal/platform/capability→ manifest
 internal/logging   → 标准库
-internal/toolchain → 标准库
+internal/platform/toolchain → 标准库
 twc/project   → {manifest}
 internal/bus → 标准库
 twc/workspace → {twc/project}
@@ -86,7 +86,7 @@ Gate 的规则都落在对象引用图上：无环、无幻影、版本可满足
 
 - `graph` / `gate` / `repair` / `manifest`：表驱动单测，覆盖环、幻影、版本、能力、预算边界。
 - 近似质量：与 `repair.Optimal`（状态空间穷举）比对，不引入外部求解器。
-- 涉及进程的测试**直接跑**（`internal/runtime` 会真的起子进程），不靠 `-short` 跳过。
+- 涉及进程的测试**直接跑**（`internal/platform/runtime` 会真的起子进程），不靠 `-short` 跳过。
 - 新增或收紧校验规则时，必须同步更新全部样本清单——否则测试会成片失败。
 - 提交前必须 `go vet ./...` 与 `go test ./...` 通过；其中 `internal/repocheck` 检查文件头存在与格式 / build tag 顺序 /
   文档头版本格式 / README 包列表 / architecture 依赖表。

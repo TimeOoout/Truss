@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/TimeOoout/truss/internal/contract/manifest"
-	"github.com/TimeOoout/truss/internal/runtime"
+	"github.com/TimeOoout/truss/internal/platform/runtime"
 )
 
 func TestNewPluginTokensDeduplicatesNames(t *testing.T) {

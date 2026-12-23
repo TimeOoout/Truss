@@ -28,7 +28,7 @@ func TestWasmRuntimeEcho(t *testing.T) {
 	if _, err := os.Stat(goBin); err != nil {
 		t.Skipf("找不到 Go 工具链: %v", err)
 	}
-	repo, err := filepath.Abs(filepath.Join("..", ".."))
+	repo, err := filepath.Abs(filepath.Join("..", "..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}

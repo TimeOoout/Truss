@@ -12,7 +12,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/TimeOoout/truss/internal/capability"
+	"github.com/TimeOoout/truss/internal/platform/capability"
 )
 
 // busCaller 解析插件令牌得到调用方（与 capability 端点同一口径：默认拒绝）。

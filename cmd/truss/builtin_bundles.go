@@ -14,7 +14,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/TimeOoout/truss/internal/build"
+	"github.com/TimeOoout/truss/internal/platform/build"
 	"github.com/TimeOoout/truss/sdk/python"
 	firstparty "github.com/TimeOoout/truss/truss-plugins"
 )

@@ -15,8 +15,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/TimeOoout/truss/internal/build"
-	"github.com/TimeOoout/truss/internal/toolchain"
+	"github.com/TimeOoout/truss/internal/platform/build"
+	"github.com/TimeOoout/truss/internal/platform/toolchain"
 )
 
 // runBuild 实现 `truss build` 子命令。

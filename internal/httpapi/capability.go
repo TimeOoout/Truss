@@ -13,7 +13,7 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/TimeOoout/truss/internal/capability"
+	"github.com/TimeOoout/truss/internal/platform/capability"
 )
 
 // CapabilityDeps 是能力端点的依赖。

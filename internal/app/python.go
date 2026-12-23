@@ -7,7 +7,7 @@ import (
 	"context"
 
 	"github.com/TimeOoout/truss/internal/contract/manifest"
-	"github.com/TimeOoout/truss/internal/pythonenv"
+	"github.com/TimeOoout/truss/internal/platform/pythonenv"
 )
 
 func (s *stack) pythonEnv() pythonenv.Config {

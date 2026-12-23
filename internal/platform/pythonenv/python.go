@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/TimeOoout/truss/internal/runtime"
-	"github.com/TimeOoout/truss/internal/toolchain"
+	"github.com/TimeOoout/truss/internal/platform/runtime"
+	"github.com/TimeOoout/truss/internal/platform/toolchain"
 )
 
 // Config 显式提供 Python 环境依赖的宿主路径；不持有 stack。

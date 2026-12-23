@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/TimeOoout/truss/internal/contract/manifest"
-	"github.com/TimeOoout/truss/internal/runtime"
+	"github.com/TimeOoout/truss/internal/platform/runtime"
 )
 
 // TestStopDuringStart 验证停止之后，进行中的启动不会把实例重新置为 running（CR-029）。

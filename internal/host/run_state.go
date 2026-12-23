@@ -10,7 +10,7 @@ package host
 import (
 	"sync"
 
-	"github.com/TimeOoout/truss/internal/capability"
+	"github.com/TimeOoout/truss/internal/platform/capability"
 )
 
 // RunScope is one active workflow run's directory scope.

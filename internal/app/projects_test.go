@@ -12,8 +12,8 @@ import (
 
 	"github.com/TimeOoout/truss/internal/contract/manifest"
 	"github.com/TimeOoout/truss/internal/host"
+	"github.com/TimeOoout/truss/internal/platform/runtime"
 	"github.com/TimeOoout/truss/internal/registry"
-	"github.com/TimeOoout/truss/internal/runtime"
 )
 
 func TestMultiProjectContextsSequentialAndTokens(t *testing.T) {

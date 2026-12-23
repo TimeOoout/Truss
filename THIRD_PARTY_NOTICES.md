@@ -11,14 +11,14 @@ This file records third-party components and license texts. See `docs/licenses.m
 | `golang.org/x/sys` | v0.44.0 | BSD-3-Clause | `LICENSES/golang-x-sys-LICENSE.txt` |
 
 - wazero: <https://github.com/tetratelabs/wazero> — WebAssembly runtime (M10); added to `go.mod`/`go.sum`.
-  Used by the wasm runtime (`internal/runtime/wasm.go`).
+Used by the wasm runtime (`internal/platform/runtime/wasm.go`).
 - `golang.org/x/sys` is an indirect dependency of wazero.
 
 ## Downloaded toolchains / runtimes (not bundled in the Truss binary)
 
 | Component | Version | License | Source |
 |---|---|---|---|
-| Go toolchain | go1.27.5 (pinned in `internal/toolchain`) | BSD-3-Clause (license in archive) | <https://go.dev/dl/> |
-| Python (Windows embeddable zip) | 3.12.10 (pinned in `internal/toolchain`) | PSF License (LICENSE.txt in archive) | <https://www.python.org/downloads/release/python-31210/> |
+| Go toolchain | go1.27.5 (pinned in `internal/platform/toolchain`) | BSD-3-Clause (license in archive) | <https://go.dev/dl/> |
+| Python (Windows embeddable zip) | 3.12.10 (pinned in `internal/platform/toolchain`) | PSF License (LICENSE.txt in archive) | <https://www.python.org/downloads/release/python-31210/> |
 
 These are fetched on demand with built-in SHA-256 pins; Truss does not distribute their binaries.

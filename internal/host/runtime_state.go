@@ -10,8 +10,8 @@ import (
 	"context"
 	"sync"
 
-	"github.com/TimeOoout/truss/internal/capability"
-	"github.com/TimeOoout/truss/internal/scheduler"
+	"github.com/TimeOoout/truss/internal/platform/capability"
+	"github.com/TimeOoout/truss/internal/platform/scheduler"
 )
 
 // PluginRuntimeState is the current plugin runtime of one stack and the immutable token maps of that load.

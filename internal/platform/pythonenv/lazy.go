@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/runtime"
+	"github.com/TimeOoout/truss/internal/platform/runtime"
 )
 
 // NewLazyRuntime wraps a runtime whose interpreter/venv preparation should run on first Start.

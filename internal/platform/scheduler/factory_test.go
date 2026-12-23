@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/TimeOoout/truss/internal/contract/manifest"
-	"github.com/TimeOoout/truss/internal/runtime"
+	"github.com/TimeOoout/truss/internal/platform/runtime"
 )
 
 // TestFactoryFailureDoesNotPanic 验证构造阶段失败时不会 nil 解引用（CR-049 回归）。

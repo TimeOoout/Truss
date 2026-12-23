@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/TimeOoout/truss/internal/contract/manifest"
-	"github.com/TimeOoout/truss/internal/runtime"
+	"github.com/TimeOoout/truss/internal/platform/runtime"
 )
 
 // CR-198 回归：Stop 必须在拿 openMu 之前取消正在 Start 的插件，且不需要调用方放行。

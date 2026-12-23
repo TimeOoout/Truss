@@ -22,7 +22,7 @@ import (
 	"github.com/TimeOoout/truss/internal/contract/gate"
 	"github.com/TimeOoout/truss/internal/contract/graph"
 	"github.com/TimeOoout/truss/internal/contract/manifest"
-	"github.com/TimeOoout/truss/internal/runtime"
+	"github.com/TimeOoout/truss/internal/platform/runtime"
 )
 
 // State 是单个插件的调度状态。

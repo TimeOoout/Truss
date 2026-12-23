@@ -2,7 +2,7 @@
 
 # CR 当前状态（热层）
 
-**v2.5.8-alpha** · alpha · 最后核对 2026-12-22
+**v2.5.9-alpha** · alpha · 最后核对 2026-12-23
 
 - 最新评审轮：**2026-12-23** — **验收通过（最终）**：CR-355～CR-359 已修并验收；CR-360 P3 backlog（ownerRound=workspace-permissions-followup）；见 [01-acceptance-1.md](2026-12-23/01-acceptance-1.md)
 - 新政策未闭合阻塞项（P0–P2 / 契约违背）：**0**

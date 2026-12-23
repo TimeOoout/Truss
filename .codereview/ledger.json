@@ -13,13 +13,13 @@
     "note": "Legacy rounds are migrated read-only. New closed rounds may not leave P0–P2 (or promised-contract findings) unfixed; P3 may close only when an ownerRound is recorded."
   },
   "project": {
-    "version": "v2.5.8-alpha",
+    "version": "v2.5.9-alpha",
     "versionName": "Where_the_expedition_starts",
     "stage": "alpha",
-    "stageNote": "v2.5.8-alpha 模板与使用流程优化周期：新增 devnote-check/devnote-index/cr-format builtins、devnote/cr 内置 workflow 格式门禁、hook install；0084 切片1–3 已通过独立验收",
-    "checked": "2026-12-22",
-    "acceptanceBaseline": "`go test ./...` 478 个 pass（396 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,413,888 B（约 12.79 MiB）/ v2.5.8-alpha（模板与使用流程优化：devnote/cr 格式门禁 + hook install）",
-    "readmeStatus": "当前为 **v2.5.8-alpha**：0084 方案A 切片1–3 已通过独立验收；新增 devnote/cr 内置 workflow 格式门禁与 `truss hook install`；下一步模板与使用流程优化。"
+    "stageNote": "v2.5.9-alpha 内部架构重构周期：0092 app 拆分、0093 接线修复与门禁、0094 internal 按层分组（切片0–6）完成",
+    "checked": "2026-12-23",
+    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.5.9-alpha（0092–0094 内部重构收口）",
+    "readmeStatus": "当前为 **v2.5.9-alpha**：0092 app 拆分、0093 接线修复与门禁、0094 internal 按层分组（contract/platform/storage/services/adapters/support）完成；分层门禁与文档通过 CI。"
   },
   "rounds": [
     {

@@ -4,7 +4,7 @@
 {
   "schema": "truss.roadmap/v1",
   "updatedAt": "2026-12-23",
-  "currentVersion": "v2.5.8-alpha",
+  "currentVersion": "v2.5.9-alpha",
   "latestRound": "2026-12-23",
   "latestCommit": "664babc"
 }
@@ -14,11 +14,11 @@
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
-- 当前版本：**v2.5.8-alpha**
+- 当前版本：**v2.5.9-alpha**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**alpha**（v2.5.8-alpha 模板与使用流程优化周期：新增 devnote-check/devnote-index/cr-format builtins、devnote/cr 内置 workflow 格式门禁、hook install；0084 切片1–3 已通过独立验收）
-- 最后核对：2026-12-22
-- 验收基线：`go test ./...` 478 个 pass（396 顶层通过 + 82 子测试通过；另 3 个顶层环境 skip）/ 构建 13,413,888 B（约 12.79 MiB）/ v2.5.8-alpha（模板与使用流程优化：devnote/cr 格式门禁 + hook install）
+- 发布阶段：**alpha**（v2.5.9-alpha 内部架构重构周期：0092 app 拆分、0093 接线修复与门禁、0094 internal 按层分组（切片0–6）完成）
+- 最后核对：2026-12-23
+- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.5.9-alpha（0092–0094 内部重构收口）
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---
@@ -359,6 +359,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-23 | 完成 0094 后按版本规则 PATCH+1：`v2.5.8-alpha → v2.5.9-alpha`；0092 app 拆分、0093 接线修复/门禁、0094 internal 按层分组（切片 0–6）内部重构周期收口。 |
 | 2026-12-22 | CR-334～CR-345 修复：finish 前 journal 校验/读错误不覆盖/空 summary 拒绝/artifact 存在与 roundId 交叉校验/锁内原子错误传播；MCP round_* 统一走 host HTTP；start actor/goal、finish actor/goal/手工 decisions、handoff.next[]；lease 过期不绑定；runs 缓存删除降级归档；ROADMAP 索引链接；null inputs 防 panic；journal 时间/action/rounds 一致性；清理 runs/rounds 死代码与 lockfile；hook matcher 升级。自动化测试通过，待独立复验；推送因 GitHub SSH 443 超时暂留本地。 |
 | 2026-12-22 | CR-346～CR-347 残余修复：start/finish journal 写失败回滚 state；active journal run 缓存保护与降级校验；终态 run 必须 run action；finish 返回手工 decision ID 映射；重建 ROADMAP 索引；真正取消跟踪 .truss 锁文件；文档/注释与 dataDir RoundJournal 对齐；归档 0090 自动上下文包、0091 架构维护、0092 app 拆分。自动化测试通过，待独立复验。 |
 | 2026-12-22 | CR-348～CR-351 修复：引入最小 `round.Store`（canonical root/dataDir 显式注入，删除 SetDataDir 与本地 .truss fallback）；CLI/Host/MCP round 路径 canonical 化；过期接管快照 state+旧/新 journal 全量回滚；RecordRun 幂等 upsert + finish 前 reconcile、run journal 写失败写 run.Error；清理 round 注释/usage/ROADMAP M30 历史表述。B 方案与 app 拆分未启动。 |

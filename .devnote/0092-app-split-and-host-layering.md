@@ -347,3 +347,11 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - 测试：新增 `internal/host/run_state_test.go` 覆盖 scope register/unregister、ActiveRunIDForProject、root project 计数、Remove 回退、PreserveIDs 副本。
 - 文档：README/architecture host 描述加 RunState；ROADMAP/0092 记录同步。
 - **仍留在 app**：`workflow_runs.go` 的 runstore 读取/项目过滤/审批注入/round journal，`project_runtime.go` runtime 端口，`reload`/`stop` 控制流及 app.go 收尾（切片 12）。
+
+### 切片 12（第一批）：Host LoggedStore 与卸载前停插件
+
+- `internal/host/plugin_store.go` 新增 `LoggedStore`/`NewLoggedStore`：迁出安装/卸载/带数据 purge 的日志与激活状态装饰器；`Reload`/`StopPlugin` 端口由构造注入，保留日志事件名、`LastActivation`、`InstallZip`/`Uninstall`/`UninstallPurge`/`ManifestJSON`/`List` 行为。
+- `internal/host/plugin_lifecycle.go` 新增 `StopInstalledPlugin`：按 recordID 找 name/version 并对给定 schedulers `StopOne(context.WithoutCancel)`；app 新增 `stopInstalledRecord`（先 invalidateProjectRuntimes，再取 schedulersNow，调用 host.Start/stop 端口）作为 LoggedStore 的 StopPlugin 端口。
+- app `app.go` 删除旧 `loggedStore` 类型及全部方法，改用 `host.NewLoggedStore(reg, lg, st.reload, st.stopInstalledRecord)`；删除 sync/manifest/scheduler imports。
+- 测试：新增 `internal/host/plugin_store_test.go` 覆盖激活状态读取、缺失 record 卸载失败与 StopPlugin 回调先于 registry.Uninstall。
+- **仍留在 app**：`Run` 的进程编排、server 配置/serve/shutdown、active run/route 端口注入；`newHandler` 三行适配仍可保留为 composition；下一批收尾 `Run`。

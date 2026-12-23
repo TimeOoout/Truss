@@ -151,3 +151,18 @@ func OpenInstalledPlugin(ctx context.Context, state *PluginRuntimeState, reg *re
 	}
 	return sched.Open(ctx, manifest.NodeID(name, version))
 }
+
+// StopInstalledPlugin stops every scheduler's instances of the plugin identified by record ID.
+// It is a no-op when the record no longer exists (matching the previous uninstall pre-stop hook).
+func StopInstalledPlugin(ctx context.Context, reg *registry.Registry, schedulers []*scheduler.Scheduler, recordID string) {
+	name, version, err := FindInstalledPlugin(reg, recordID)
+	if err != nil {
+		return
+	}
+	nodeID := manifest.NodeID(name, version)
+	for _, sched := range schedulers {
+		if sched != nil {
+			_ = sched.StopOne(context.WithoutCancel(ctx), nodeID)
+		}
+	}
+}

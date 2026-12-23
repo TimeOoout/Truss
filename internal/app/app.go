@@ -23,16 +23,13 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"sync"
 	"time"
 
 	"github.com/TimeOoout/truss/internal/host"
 	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/internal/logging"
-	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/registry"
 	"github.com/TimeOoout/truss/internal/runstore"
-	"github.com/TimeOoout/truss/internal/scheduler"
 )
 
 // Config 是进程级配置。
@@ -178,7 +175,7 @@ func Run(ctx context.Context, cfg Config) error {
 	// 只在真的要删旧版本目录前停进程：被拒绝的安装不该打断正在运行的插件（CR-090）。
 	reg.SetBeforeRemove(func() { st.stopAll(context.Background()) })
 
-	store := &loggedStore{reg: reg, lg: lg, st: st}
+	store := host.NewLoggedStore(reg, lg, st.reload, st.stopInstalledRecord)
 
 	capDeps := httpapi.CapabilityDeps{
 		Host:                   hostProxy{st},
@@ -339,115 +336,4 @@ func Run(ctx context.Context, cfg Config) error {
 func newHandler(version string, store httpapi.PluginStore, caps httpapi.CapabilityDeps, opts ...httpapi.Option) http.Handler {
 	base := []httpapi.Option{httpapi.WithStore(store), httpapi.WithCapability(caps)}
 	return httpapi.NewRouter(version, append(base, opts...)...)
-}
-
-// loggedStore 在注册表外面包一层事件记录。
-//
-// 用装饰器而不是让 registry 依赖 logging：注册表是纯存储，不该知道日志长什么样；
-// 这样也让 registry 的测试不需要准备日志目录。
-type loggedStore struct {
-	reg *registry.Registry
-	lg  *logging.Logger
-	st  *stack
-
-	// actMu 保护 actErr：并发安装时最后一次激活结果会被读到（CR-071）。
-	actMu  sync.Mutex
-	actErr error
-}
-
-// LastActivation 返回最近一次安装/卸载后的激活结果。
-func (s *loggedStore) LastActivation() error {
-	s.actMu.Lock()
-	defer s.actMu.Unlock()
-	return s.actErr
-}
-
-func (s *loggedStore) setActivation(err error) {
-	s.actMu.Lock()
-	s.actErr = err
-	s.actMu.Unlock()
-}
-
-func (s *loggedStore) List() []registry.Record { return s.reg.List() }
-
-// UninstallPurge 供页面上的"同时删除数据"走这条。
-func (s *loggedStore) UninstallPurge(id string) error {
-	s.stopPlugin(id)
-	if err := s.reg.UninstallPurge(id); err != nil {
-		s.lg.Error("plugin.purge.failed", map[string]any{"id": id, "error": err.Error()})
-		return err
-	}
-	s.lg.Info("plugin.purged", map[string]any{"id": id})
-	if err := s.st.reload(context.WithoutCancel(context.Background())); err != nil {
-		s.lg.Error("plugin.deactivate.failed", map[string]any{"error": err.Error()})
-		s.setActivation(err)
-	}
-	return nil
-}
-
-// ManifestJSON 供演示页查看插件清单原文。
-func (s *loggedStore) ManifestJSON(id string) ([]byte, error) { return s.reg.ManifestJSON(id) }
-
-func (s *loggedStore) InstallZip(raw []byte) ([]registry.Record, error) {
-	recs, err := s.reg.InstallZip(raw)
-	if err != nil {
-		s.lg.Error("plugin.install.failed", map[string]any{"error": err.Error()})
-		return nil, err
-	}
-	for _, rec := range recs {
-		s.lg.Info("plugin.installed", map[string]any{
-			"id": rec.ID, "name": rec.Name, "version": rec.Version, "hash": rec.Hash,
-		})
-	}
-	// 装完立刻重建运行时：新插件要能启动、能力要生效（CR-051）。
-	if err := s.st.reload(context.WithoutCancel(context.Background())); err != nil {
-		s.lg.Error("plugin.activate.failed", map[string]any{"error": err.Error()})
-		s.setActivation(err)
-	} else {
-		s.setActivation(nil)
-	}
-	return recs, nil
-}
-
-// stopPlugin 按安装 ID 停掉实例：产物 exe 被占用时删除会失败。
-func (s *loggedStore) stopPlugin(id string) {
-	if s.st == nil {
-		return
-	}
-	// CR-286：卸载/升级失败时旧 runtime/token 也不能继续被视为 fresh。
-	s.st.invalidateProjectRuntimes()
-	var schedulers []*scheduler.Scheduler
-	if sched := s.st.schedNow(); sched != nil {
-		schedulers = append(schedulers, sched)
-	}
-	for _, rt := range s.st.runtimeStacks() {
-		if rs := rt.schedNow(); rs != nil {
-			schedulers = append(schedulers, rs)
-		}
-	}
-	for _, rec := range s.reg.List() {
-		if rec.ID == id {
-			for _, sched := range schedulers {
-				_ = sched.StopOne(context.WithoutCancel(context.Background()), manifest.NodeID(rec.Name, rec.Version))
-			}
-		}
-	}
-}
-
-func (s *loggedStore) Uninstall(id string) error {
-	s.stopPlugin(id)
-
-	if err := s.reg.Uninstall(id); err != nil {
-		s.lg.Error("plugin.uninstall.failed", map[string]any{"id": id, "error": err.Error()})
-		return err
-	}
-	s.lg.Info("plugin.uninstalled", map[string]any{"id": id})
-	// 卸载后重建：撤销旧令牌、移除能力授权（CR-051）。
-	if err := s.st.reload(context.WithoutCancel(context.Background())); err != nil {
-		s.lg.Error("plugin.deactivate.failed", map[string]any{"error": err.Error()})
-		s.setActivation(err)
-	} else {
-		s.setActivation(nil)
-	}
-	return nil
 }

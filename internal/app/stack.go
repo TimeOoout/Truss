@@ -282,6 +282,15 @@ func (s *stack) stopAll(ctx context.Context) {
 	host.StopAllSchedulers(ctx, s.schedulersNow())
 }
 
+func (s *stack) stopInstalledRecord(recordID string) {
+	if s == nil {
+		return
+	}
+	// CR-286：卸载/升级失败时旧 runtime/token 也不能继续被视为 fresh。
+	s.invalidateProjectRuntimes()
+	host.StopInstalledPlugin(context.Background(), s.reg, s.schedulersNow(), recordID)
+}
+
 func (s *stack) stop(ctx context.Context) {
 	s.stopAll(ctx)
 }

@@ -338,3 +338,12 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - app `stack.load` 改 `ReplaceAndStop`；`close`/`open` 的 record 查找与 open 流程改绑 host helper；`reload`/`stop` 仍为 app 控制流（调用已迁 host helper）。
 - 测试：`plugin_lifecycle_test.go` 新增缺失 record 的 Find/Open 错误测试；现有 app 插件生命周期测试覆盖 open/close/reload。
 - **仍留在 app**：`load` 的 scheduler 创建前的 manifest/event 保留与 ID 生成顺序、applyRunRoots activeRun 重放回调、`reload`/`stop` 控制流；下一批为切片 11 Run 状态。
+
+### 切片 11：Host RunState 活动 run 状态与 root 汇总
+
+- `internal/host/run_state.go` 新增 `RunScope` 与 `RunState`：本地活动 run scopes（Register/Unregister/ApplyHostRoots/HasActiveRuns/ActiveRunIDForProject），以及 root 宿主汇总（AddRootRun/RemoveRootRun/HasActiveProject/PreserveIDs）；单 run 写 `project:/run:/runID`、多 run fail-closed 的根状态应用迁入 `applyRootsLocked`。
+- app `stack` 删除 `runStateMu`、`activeRuns`、`activeIDsMu`、`activeRunIDs`、`activeProjects` 五个字段与 `runScope` 类型，改持 `runState *host.RunState`；`registerRun`/`unregisterRun`/`hasActiveRunForProject`/`preserveRunIDs`/`hasActiveRuns`/load 重放/activity activeRunID 改走 host state；round journal/event、saveRun 错误回填、Approval 注入与 ownContext activity/retire 回调仍留 app。
+- app 测试夹具改用 RunState 方法（AddRootRun/Register/Unregister），不再直接锁字段或构造 map。
+- 测试：新增 `internal/host/run_state_test.go` 覆盖 scope register/unregister、ActiveRunIDForProject、root project 计数、Remove 回退、PreserveIDs 副本。
+- 文档：README/architecture host 描述加 RunState；ROADMAP/0092 记录同步。
+- **仍留在 app**：`workflow_runs.go` 的 runstore 读取/项目过滤/审批注入/round journal，`project_runtime.go` runtime 端口，`reload`/`stop` 控制流及 app.go 收尾（切片 12）。

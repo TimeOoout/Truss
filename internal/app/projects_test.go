@@ -249,13 +249,13 @@ func TestCR298ActiveRuntimeStaysRoutableWhileStale(t *testing.T) {
 	st := newStack(nil, "127.0.0.1:1", nil)
 	rt := newStack(nil, "127.0.0.1:1", nil)
 	rt.pluginState.Replace(nil, nil, nil, map[string]string{"tok": "p"})
-	rt.activeRuns = map[string]runScope{"run-1": {}}
+	rt.runState.Register("run-1", "", "", nil, "")
 	pc := &projectContext{Runtime: rt, RuntimeGen: 1}
 	st.projectReg().ProjectsLocked()["p"] = pc
 	if got := st.stackForPluginToken("tok"); got != rt {
 		t.Fatalf("active run runtime token not routable while stale: %v", got)
 	}
-	rt.activeRuns = map[string]runScope{}
+	rt.runState.Unregister("run-1", nil, "")
 	if got := st.stackForPluginToken("tok"); got != nil {
 		t.Fatalf("stale inactive runtime token should be rejected: %v", got)
 	}

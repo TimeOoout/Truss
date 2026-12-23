@@ -69,11 +69,10 @@ func TestRoundRunAdmissionExpiredRoundDoesNotBlock(t *testing.T) {
 
 func TestActiveProjectCounter(t *testing.T) {
 	st := newStack(nil, "127.0.0.1:1", nil)
-	st.activeProjects = map[string]int{canonicalProjectDir(t.TempDir()): 1}
-	for root := range st.activeProjects {
-		if !st.hasActiveRunForProject(root) {
-			t.Fatal("active project counter not detected")
-		}
+	root := canonicalProjectDir(t.TempDir())
+	st.runState.AddRootRun("test-run", root)
+	if !st.hasActiveRunForProject(root) {
+		t.Fatal("active project counter not detected")
 	}
 }
 

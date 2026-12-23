@@ -52,15 +52,9 @@ type stack struct {
 	logf        func(event string, fields map[string]any)
 	pluginState *host.PluginRuntimeState
 
-	// runStateMu 保护 activeRuns。单个活动 run 时 project:/run: 指向它；
-	// 并发多个 run 时两者 fail closed（空），避免跨 run 串写。
-	runStateMu sync.Mutex
-	activeRuns map[string]runScope
 	// root 指向宿主主 stack（fork/runtime 的 run 在 root 汇总活动 run id，供 runs 缓存 preserve）。
-	root           *stack
-	activeIDsMu    sync.Mutex
-	activeRunIDs   map[string]bool
-	activeProjects map[string]int
+	root     *stack
+	runState *host.RunState
 
 	// idleTimeout 传给 scheduler 的空闲回收阈值（0 关闭）。
 	idleTimeout time.Duration
@@ -99,12 +93,6 @@ func (s *stack) projectSpec() *project.ProjectSpec {
 	return nil
 }
 
-// runScope 是一个活动工作流运行的目录作用域。
-type runScope struct {
-	projectRoot string
-	runDir      string
-}
-
 // effectiveAllowlist：项目 permissions 优先，否则工作区 permissions；都为空则无白名单限制。
 func effectiveAllowlist(ws *workspace.Workspace, proj *project.ProjectSpec) []string {
 	return host.EffectiveAllowlist(ws, proj)
@@ -118,6 +106,7 @@ func newStack(reg *registry.Registry, hostAddr string,
 		logf:        logf,
 		pluginState: host.NewPluginRuntimeState(),
 		projects:    host.NewProjectRegistry[*stack](),
+		runState:    host.NewRunState(),
 		events:      bus.New(),
 	}
 }
@@ -142,9 +131,7 @@ func (s *stack) pluginsNow() map[string]string {
 }
 
 func (s *stack) hasActiveRuns() bool {
-	s.runStateMu.Lock()
-	defer s.runStateMu.Unlock()
-	return len(s.activeRuns) > 0
+	return s.runState.HasActiveRuns()
 }
 
 func (s *stack) schedNow() *scheduler.Scheduler {
@@ -242,11 +229,7 @@ func (s *stack) load(ctx context.Context) error {
 	// 新栈构建成功，先原子替换指针（避免窗口内 open/close 拿到已停止的旧调度器），再停旧栈。
 	s.pluginState.ReplaceAndStop(ctx, sched, capHost, tokens, ctl)
 	// CR-101：新 Host 没有运行期根状态，重放 activeRuns，避免安装/卸载丢掉活动 run 的 project:/run:。
-	s.runStateMu.Lock()
-	if h := s.hostNow(); h != nil {
-		s.applyRunRootsLocked(h)
-	}
-	s.runStateMu.Unlock()
+	s.runState.ApplyHostRoots(s.hostNow(), s.projectRootDir())
 	return nil
 }
 

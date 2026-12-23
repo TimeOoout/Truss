@@ -11,14 +11,6 @@ func (s *stack) publishActivity(pc *projectContext, generation uint64) {
 	if pc == nil || s.dataDir == "" {
 		return
 	}
-	activeRunID := ""
-	s.runStateMu.Lock()
-	for id, sc := range s.activeRuns {
-		if canonicalProjectDir(sc.projectRoot) == canonicalProjectDir(pc.Root) {
-			activeRunID = id
-			break
-		}
-	}
-	s.runStateMu.Unlock()
+	activeRunID := s.runState.ActiveRunIDForProject(pc.Root)
 	host.PublishActivity(s.dataDir, pc.ID, pc.Root, activeRunID, generation)
 }

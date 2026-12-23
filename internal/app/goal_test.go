@@ -259,13 +259,9 @@ func TestGoalStartRejectedWhileActiveRun(t *testing.T) {
 	st := newStack(nil, "127.0.0.1:1", nil)
 	st.dataDir = data
 	rootStack := st.rootStack()
-	rootStack.activeIDsMu.Lock()
-	rootStack.activeProjects = map[string]int{canonicalProjectDir(proj): 1}
-	rootStack.activeIDsMu.Unlock()
+	rootStack.runState.AddRootRun("goal-active", canonicalProjectDir(proj))
 	defer func() {
-		rootStack.activeIDsMu.Lock()
-		delete(rootStack.activeProjects, canonicalProjectDir(proj))
-		rootStack.activeIDsMu.Unlock()
+		rootStack.runState.RemoveRootRun("goal-active", canonicalProjectDir(proj))
 	}()
 	_, err := st.projectGoalAction(context.Background(), "start", map[string]any{"dir": proj, "goal": "blocked by run", "template": "dev"})
 	if err == nil || !strings.Contains(err.Error(), "活动 run") {

@@ -83,28 +83,13 @@ func (s *stack) approvalsForProjectRoot(root string) *capability.ApprovalManager
 
 // registerRun 登记一个活动运行；单 run 时 project:/run: 指向它，多 run 并发时 fail closed。
 func (s *stack) registerRun(id, projectRoot, runDir string) error {
-	s.runStateMu.Lock()
-	if s.activeRuns == nil {
-		s.activeRuns = map[string]runScope{}
-	}
-	s.activeRuns[id] = runScope{projectRoot: projectRoot, runDir: runDir}
-	s.syncRunRootsLocked()
-	s.runStateMu.Unlock()
+	s.runState.Register(id, projectRoot, runDir, s.hostNow(), s.projectRootDir())
 	jerr := s.recordRunEvent(projectRoot, id, "started")
 	if jerr != nil && s.logf != nil {
 		s.logf("round.journal.append_failed", map[string]any{"runId": id, "error": jerr.Error()})
 	}
 	root := s.rootStack()
-	root.activeIDsMu.Lock()
-	if root.activeRunIDs == nil {
-		root.activeRunIDs = map[string]bool{}
-	}
-	root.activeRunIDs[id] = true
-	if root.activeProjects == nil {
-		root.activeProjects = map[string]int{}
-	}
-	root.activeProjects[canonicalProjectDir(projectRoot)]++
-	root.activeIDsMu.Unlock()
+	root.runState.AddRootRun(id, projectRoot)
 	if s.ownContext != nil {
 		s.projectReg().Lock()
 		gen := s.ownContext.RuntimeGen
@@ -128,16 +113,12 @@ func (s *stack) registerRun(id, projectRoot, runDir string) error {
 }
 
 func (s *stack) unregisterRun(id string) error {
-	s.runStateMu.Lock()
-	scope := s.activeRuns[id]
-	delete(s.activeRuns, id)
-	s.syncRunRootsLocked()
-	s.runStateMu.Unlock()
+	scope := s.runState.Unregister(id, s.hostNow(), s.projectRootDir())
 	runStatus := "finished"
 	if rec, rerr := s.getRun(id); rerr == nil && rec.Status == "failed" {
 		runStatus = "failed"
 	}
-	jerr := s.recordRunEvent(scope.projectRoot, id, runStatus)
+	jerr := s.recordRunEvent(scope.ProjectRoot, id, runStatus)
 	if jerr != nil {
 		if rec, rerr := s.getRun(id); rerr == nil {
 			if rec.Error != "" {
@@ -153,17 +134,7 @@ func (s *stack) unregisterRun(id string) error {
 		}
 	}
 	root := s.rootStack()
-	root.activeIDsMu.Lock()
-	delete(root.activeRunIDs, id)
-	if root.activeProjects != nil {
-		key := canonicalProjectDir(scope.projectRoot)
-		if root.activeProjects[key] <= 1 {
-			delete(root.activeProjects, key)
-		} else {
-			root.activeProjects[key]--
-		}
-	}
-	root.activeIDsMu.Unlock()
+	root.runState.RemoveRootRun(id, scope.ProjectRoot)
 	if s.ownContext != nil {
 		s.projectReg().Lock()
 		gen := s.ownContext.RuntimeGen
@@ -175,9 +146,7 @@ func (s *stack) unregisterRun(id string) error {
 
 func (s *stack) hasActiveRunForProject(projectRoot string) bool {
 	root := s.rootStack()
-	root.activeIDsMu.Lock()
-	defer root.activeIDsMu.Unlock()
-	return root.activeProjects[canonicalProjectDir(projectRoot)] > 0
+	return root.runState.HasActiveProject(projectRoot)
 }
 
 func (s *stack) rootStack() *stack {
@@ -190,41 +159,5 @@ func (s *stack) rootStack() *stack {
 // preserveRunIDs 汇总整个宿主的活动 run id（含项目 runtime/fork），供 runs 缓存清理 protect。
 func (s *stack) preserveRunIDs() map[string]bool {
 	root := s.rootStack()
-	root.activeIDsMu.Lock()
-	defer root.activeIDsMu.Unlock()
-	out := map[string]bool{}
-	for id := range root.activeRunIDs {
-		out[id] = true
-	}
-	return out
-}
-
-func (s *stack) syncRunRootsLocked() {
-	if h := s.hostNow(); h != nil {
-		s.applyRunRootsLocked(h)
-	}
-}
-
-// applyRunRootsLocked 把 activeRuns 的根状态应用到指定 Host（调用方持 runStateMu）。
-func (s *stack) applyRunRootsLocked(h *capability.Host) {
-	if h == nil {
-		return
-	}
-	switch len(s.activeRuns) {
-	case 0:
-		h.SetProjectRoot(s.projectRootDir())
-		h.SetRunRoot("")
-		h.SetRunID("")
-	case 1:
-		for id, r := range s.activeRuns {
-			h.SetProjectRoot(r.projectRoot)
-			h.SetRunRoot(r.runDir)
-			h.SetRunID(id)
-		}
-	default:
-		// 并发多个 run：run:/project: 无法无歧义归属，明确关闭，等降到 1 个再恢复。
-		h.SetProjectRoot("")
-		h.SetRunRoot("")
-		h.SetRunID("")
-	}
+	return root.runState.PreserveIDs()
 }

@@ -17,8 +17,10 @@ type hostFakeRuntime struct {
 func TestRuntimeManagerCachesRetriesAndInvalidates(t *testing.T) {
 	reg := NewProjectRegistry[*hostFakeRuntime]()
 	pc := &ProjectContext[*hostFakeRuntime]{RuntimeGen: 1}
+	reg.Lock()
 	projects := reg.ProjectsLocked()
 	projects["p"] = pc
+	reg.Unlock()
 	builds := 0
 	var built []*hostFakeRuntime
 	m := &RuntimeManager[*hostFakeRuntime]{

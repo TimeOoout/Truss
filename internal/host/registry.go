@@ -72,7 +72,7 @@ func (r *ProjectRegistry[T]) Ensure(pjDir string, spec *project.ProjectSpec, dat
 	ctx := NewProjectContext[T](canon, spec, token, NewProjectApprovalManager(root, id, spec, logf))
 	if dataDir != "" {
 		if err := WriteProjectRegistration(dataDir, ctx.ID, ctx.Token, ctx.Root); err != nil {
-			return nil, fmt.Errorf("创建项目数据目录失败: %w", err)
+			return nil, err
 		}
 	}
 	projects[canon] = ctx
@@ -80,7 +80,8 @@ func (r *ProjectRegistry[T]) Ensure(pjDir string, spec *project.ProjectSpec, dat
 	return ctx, nil
 }
 
-// RefreshSpecIfChanged updates a context spec under its RunMu and bumps runtime generation.
+// RefreshSpecIfChanged updates a context spec and bumps runtime generation.
+// Caller must hold pc.RunMu exclusively (projectRuntime/settings refresh path).
 func (r *ProjectRegistry[T]) RefreshSpecIfChanged(pc *ProjectContext[T], spec *project.ProjectSpec) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

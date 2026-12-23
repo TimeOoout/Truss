@@ -7,6 +7,7 @@
 package host
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -44,10 +45,10 @@ func NewProjectContext[T any](pjDir string, spec *project.ProjectSpec, token str
 func WriteProjectRegistration(dataDir, projectID, token, root string) error {
 	dir := filepath.Join(dataDir, "projects", projectID)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
+		return fmt.Errorf("创建项目数据目录失败: %w", err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "project.token"), []byte(token+"\n"), 0o600); err != nil {
-		return err
+		return fmt.Errorf("写项目 token 失败: %w", err)
 	}
 	_ = os.WriteFile(filepath.Join(dir, "root.txt"), []byte(root+"\n"), 0o644)
 	return nil

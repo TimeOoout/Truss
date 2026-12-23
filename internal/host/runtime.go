@@ -30,6 +30,8 @@ type RuntimeManager[T any] struct {
 }
 
 // Get returns the cached project runtime or builds/replaces it with the CR-278 retry loop.
+// It stops the old runtime before calling Build and never installs a failed build; the old
+// pointer remains in pc.Runtime until a later Get retries Build.
 func (m *RuntimeManager[T]) Get(ctx context.Context, pc *ProjectContext[T]) (T, error) {
 	for {
 		m.Registry.Lock()
@@ -74,6 +76,7 @@ func (m *RuntimeManager[T]) Invalidate() {
 }
 
 // Runtimes returns runtime snapshots while holding the registry lock; include filters (pc, rt).
+// include runs under Registry.Lock and therefore must not call other Registry locking methods.
 func (m *RuntimeManager[T]) Runtimes(include func(pc *ProjectContext[T], rt T) bool) []T {
 	m.Registry.Lock()
 	defer m.Registry.Unlock()

@@ -251,7 +251,9 @@ func TestCR298ActiveRuntimeStaysRoutableWhileStale(t *testing.T) {
 	rt.pluginState.Replace(nil, nil, nil, map[string]string{"tok": "p"})
 	rt.runState.Register("run-1", "", "", nil, "")
 	pc := &projectContext{Runtime: rt, RuntimeGen: 1}
+	st.projectReg().Lock()
 	st.projectReg().ProjectsLocked()["p"] = pc
+	st.projectReg().Unlock()
 	if got := st.stackForPluginToken("tok"); got != rt {
 		t.Fatalf("active run runtime token not routable while stale: %v", got)
 	}
@@ -264,7 +266,9 @@ func TestCR298ActiveRuntimeStaysRoutableWhileStale(t *testing.T) {
 func TestInvalidateProjectRuntimesBumpsGeneration(t *testing.T) {
 	st := newStack(nil, "127.0.0.1:1", nil)
 	pc := &projectContext{Runtime: &stack{}}
+	st.projectReg().Lock()
 	st.projectReg().ProjectsLocked()["p"] = pc
+	st.projectReg().Unlock()
 	st.invalidateProjectRuntimes()
 	if pc.RuntimeGen != 1 || pc.Runtime.runtimeGen == pc.RuntimeGen {
 		t.Fatalf("invalidate: desired=%d runtime=%d", pc.RuntimeGen, pc.Runtime.runtimeGen)

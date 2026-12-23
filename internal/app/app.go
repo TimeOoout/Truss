@@ -17,7 +17,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -223,110 +222,35 @@ func Run(ctx context.Context, cfg Config) error {
 		return out
 	}
 
-	srv := &http.Server{
-		Handler: host.WithLogging(lg, httpapi.LocalHostOnly(newHandler(cfg.Version, store, capDeps,
-			httpapi.WithPluginStatus(statusFn),
-			httpapi.WithLogs(logsFn),
-			httpapi.WithDataDir(dataDir),
-			httpapi.WithPluginOpener(st.open),
-			httpapi.WithPluginCloser(st.close),
-			httpapi.WithProjectRunner(st.runProjectWorkflow),
-			httpapi.WithProjectAsyncRunner(st.startProjectWorkflowAsync),
-			httpapi.WithProjectRoundAction(st.projectRoundAction),
-			httpapi.WithProjectGoalAction(st.projectGoalAction),
-			httpapi.WithStandaloneCall(st.callStandalonePlugin),
-			httpapi.WithRunLister(func() (any, error) { return st.listRuns(), nil }),
-			httpapi.WithRunGetter(func(id string) (any, error) { return st.getRun(id) }),
-			httpapi.WithRunAnswerer(st.answerRun),
-			httpapi.WithTWCPlanner(st.planTWCHTTP),
-			httpapi.WithStopper(func(pid int) error {
-				if pid != os.Getpid() {
-					return fmt.Errorf("pid 不匹配")
-				}
-				cancel()
-				return nil
-			})))),
-
-		// 防慢速攻击（Slowloris）：客户端只发一半请求头就挂着不动，
-		// 不设超时会让连接永久占用 goroutine。
-		ReadHeaderTimeout: 5 * time.Second,
-
-		// ReadTimeout 覆盖「读完整个请求体」的耗时：1 MiB 的清单集合在
-		// 慢网络下也不该拖过 30 秒。
-		ReadTimeout: 30 * time.Second,
-
-		// WriteTimeout 给 /v1/repair 留足时间：它是 CPU 密集操作，
-		// 大图上的贪心 + 前瞻可能跑几百毫秒，但不应无限期占用连接。
-		WriteTimeout: 60 * time.Second,
-
-		// IdleTimeout 控制 keep-alive 空闲连接，避免大量闲置连接堆积。
-		IdleTimeout: 120 * time.Second,
-
-		// 限制请求头大小，避免超大 header 占内存。
-		MaxHeaderBytes: 64 << 10,
-	}
+	srv := host.NewHTTPServer(host.WithLogging(lg, httpapi.LocalHostOnly(newHandler(cfg.Version, store, capDeps,
+		httpapi.WithPluginStatus(statusFn),
+		httpapi.WithLogs(logsFn),
+		httpapi.WithDataDir(dataDir),
+		httpapi.WithPluginOpener(st.open),
+		httpapi.WithPluginCloser(st.close),
+		httpapi.WithProjectRunner(st.runProjectWorkflow),
+		httpapi.WithProjectAsyncRunner(st.startProjectWorkflowAsync),
+		httpapi.WithProjectRoundAction(st.projectRoundAction),
+		httpapi.WithProjectGoalAction(st.projectGoalAction),
+		httpapi.WithStandaloneCall(st.callStandalonePlugin),
+		httpapi.WithRunLister(func() (any, error) { return st.listRuns(), nil }),
+		httpapi.WithRunGetter(func(id string) (any, error) { return st.getRun(id) }),
+		httpapi.WithRunAnswerer(st.answerRun),
+		httpapi.WithTWCPlanner(st.planTWCHTTP),
+		httpapi.WithStopper(func(pid int) error {
+			if pid != os.Getpid() {
+				return fmt.Errorf("pid 不匹配")
+			}
+			cancel()
+			return nil
+		})))))
 
 	slog.Info("truss started", "addr", ln.Addr().String(), "version", cfg.Version)
-
-	// Serve 会一直阻塞，所以放到 goroutine 里。
-	// 缓冲为 1 是必要的：即使主流程已经因 ctx 取消而返回，
-	// 这个 goroutine 也不会因为没人接收而永久阻塞（goroutine 泄漏）。
-	serveErr := make(chan error, 1)
-	go func() {
-		// Serve 在正常 Shutdown 时会返回 http.ErrServerClosed，
-		// 那是预期行为，不是错误，必须过滤掉。
-		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			serveErr <- err
-		}
-	}()
 
 	// v2 按需启动（M21）：启动时不自动启动已安装插件；通过 /v1/plugins/{id}/open
 	// 打开一个插件（含其硬依赖闭包）或由后续项目 workflow 调用。
 	defer func() { st.stop(context.WithoutCancel(ctx)) }()
-	if cfg.IdleTimeout > 0 {
-		go func() {
-			interval := cfg.IdleTimeout / 2
-			if interval < time.Second {
-				interval = time.Second
-			}
-			if interval > time.Minute {
-				interval = time.Minute
-			}
-			ticker := time.NewTicker(interval)
-			defer ticker.Stop()
-			for {
-				select {
-				case <-ctx.Done():
-					return
-				case <-ticker.C:
-					if ids := st.reapIdle(ctx); len(ids) > 0 {
-						lg.Info("plugin.idle.reclaimed", map[string]any{"plugins": ids})
-					}
-				}
-			}
-		}()
-	}
-
-	// 两条退出路径：服务自己挂了，或者外部要求停止。
-	// 用 select 同时等这两件事，谁先来就走谁。
-	select {
-	case err := <-serveErr:
-		return fmt.Errorf("serve: %w", err)
-	case <-ctx.Done():
-	}
-
-	// 优雅关闭：给正在处理的请求留时间处理完。
-	// 用独立的 context（Background）而不是原来的 ctx——
-	// 因为原 ctx 此时已经取消了，拿它做超时会立刻 expire。
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		return fmt.Errorf("shutdown: %w", err)
-	}
-
-	slog.Info("truss stopped")
-	return nil
+	return host.ServeHTTP(ctx, srv, ln, cfg.IdleTimeout, st.reapIdle, lg.Info)
 }
 
 // newHandler 构造整个 HTTP 处理链。

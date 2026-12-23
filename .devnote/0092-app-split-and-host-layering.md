@@ -355,3 +355,10 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - app `app.go` 删除旧 `loggedStore` 类型及全部方法，改用 `host.NewLoggedStore(reg, lg, st.reload, st.stopInstalledRecord)`；删除 sync/manifest/scheduler imports。
 - 测试：新增 `internal/host/plugin_store_test.go` 覆盖激活状态读取、缺失 record 卸载失败与 StopPlugin 回调先于 registry.Uninstall。
 - **仍留在 app**：`Run` 的进程编排、server 配置/serve/shutdown、active run/route 端口注入；`newHandler` 三行适配仍可保留为 composition；下一批收尾 `Run`。
+
+### 切片 12（第二批）：HTTP server 生命周期与收尾清理
+
+- `internal/host/http_server.go` 新增 `NewHTTPServer`（ReadHeaderTimeout/ReadTimeout/WriteTimeout/IdleTimeout/MaxHeaderBytes 原配置）与 `ServeHTTP`（serve goroutine/ErrServerClosed 过滤、空闲插件回收 ticker + log 端口、ctx 取消后的 5s Shutdown、serve/shutdown 错误包装与 truss stopped 日志）。
+- app `Run` 末尾改为 `host.NewHTTPServer(handler)` + `defer st.stop(...)` + `host.ServeHTTP(..., cfg.IdleTimeout, st.reapIdle, lg.Info)`，删去 app 内 server 配置/serveErr/idle ticker/shutdown 块和 errors import；`newHandler` 三行组合 helper 仍保留。
+- 测试：新增 `internal/host/http_server_test.go` 覆盖超时/HeaderBytes 配置与 ctx 取消后的优雅关闭。
+- 顺手清理：`ProjectRegistry.Ensure` 保留 `WriteProjectRegistration` 的细分错误（mkdir 为创建项目数据目录失败，token 写入为写项目 token 失败）；`RefreshSpecIfChanged` 注释明确必须持 RunMu；RuntimeManager `Get` 的 build 失败保留旧指针语义与 `Runtimes` filter 不得回调 Registry 的注释；host/app tests 中对 ProjectsLocked 的直接写入加锁；project_runtime.go 版本头已为 v2.5.8-alpha。

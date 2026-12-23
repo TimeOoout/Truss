@@ -237,20 +237,13 @@ func (s *stack) load(ctx context.Context) error {
 	}
 	s.events.Retain(present) // CR-safe: 卸载插件后清掉它的订阅
 
-	tokens := make(map[string]string, len(manifests))
-	ctl := make(map[string]string, len(manifests))
 	// 令牌在 load 时一次生成，factory 只读；重开实例不会写已发布的 map（P-01）。
-	for _, m := range manifests {
-		if _, exists := tokens[m.Declared.Name]; exists {
-			continue
-		}
-		pt, err := host.NewToken()
-		if err != nil {
-			return fmt.Errorf("生成插件令牌失败: %w", err)
-		}
-		tokens[m.Declared.Name] = pt
-		ctl[pt] = m.Declared.Name
+	tokenSet, err := host.NewPluginTokens(manifests)
+	if err != nil {
+		return err
 	}
+	tokens := tokenSet.Tokens
+	ctl := tokenSet.CTL
 
 	factory := func(m *manifest.Manifest) (runtime.Runtime, error) {
 		name := m.Declared.Name
@@ -380,30 +373,18 @@ func (s *stack) load(ctx context.Context) error {
 		return runtime.NewExecFromManifest(m, opts...)
 	}
 
-	sched, err := scheduler.New(manifests, factory, scheduler.WithContinueOnError(), scheduler.WithDeferredDependencyCheck(),
-		scheduler.WithIdleTimeout(s.idleTimeout))
+	sched, err := host.NewPluginScheduler(manifests, factory, s.idleTimeout)
 	if err != nil {
 		return fmt.Errorf("构造调度器失败: %w", err)
 	}
 
-	dataRoot := func(plugin string) (string, error) {
-		d, ok := dirs[plugin]
-		if !ok {
-			return "", fmt.Errorf("未知插件 %q", plugin)
-		}
-		return d, nil
-	}
-	host := capability.NewHost(capability.NewPolicy(manifests,
-		capability.WithAllowlist(effectiveAllowlist(nil, s.projectSpec())),
-		capability.WithApprovals(s.approvalManager())), dataRoot,
-		capability.WithWorkspaceRoot(""),
-		capability.WithProjectRoot(s.projectRootDir()))
+	capHost := host.NewCapabilityHost(manifests, s.projectSpec(), s.approvalManager(), dirs, s.projectRootDir())
 
 	// 新栈构建成功，先原子替换指针（避免窗口内 open/close 拿到已停止的旧调度器），再停旧栈。
 	s.mu.Lock()
 	old := s.sched
 	s.sched = sched
-	s.host = host
+	s.host = capHost
 	s.tokens = tokens
 	s.ctl = ctl
 	s.mu.Unlock()

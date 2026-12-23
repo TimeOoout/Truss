@@ -283,7 +283,7 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - **交付**：迁出 `loggedStore` 的注册表/日志装饰逻辑、`newHandler`/HTTP handler 组装与可复用启动/关闭步骤到合适的 host/httpapi 端口；`Run` 只保留 Config → 数据目录/锁 → registry/logging/token → stack → HTTP server → shutdown 的 composition 顺序。
 - **测试/验收**：新增 host store decorator/HTTP 组装测试；全量测试、default workflow、文档同步与 CI 双平台通过；最终 `internal/app` 只含 composition/入口适配，不直接持有项目/token/run map 或 scheduler 状态机实现。
 
-状态：切片 8 已交付；切片 9 本轮交付；切片 10–12 待做。
+状态：切片 8、9 已交付；切片 10a 本轮交付；切片 10b/10c 与 11–12 待做。
 
 ### 切片 8：Host ProjectRegistry
 
@@ -299,3 +299,11 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - app `project_runtime.go` 通过 `runtimeManager()` 注入 stack 的 scheduler stop/build/approval manager 端口；`projectRuntime`、`invalidateProjectRuntimes`、`runtimeStacks`、`stackForPluginToken` 改走 RuntimeManager；`buildProjectRuntime`/HTTP+token 回调仍是 app 适配。
 - 测试：新增 `internal/host/runtime_test.go`（缓存、Build 中 generation 变化重试、Invalidate 后旧 runtime Stop、Runtimes 过滤）；原有 app project runtime/CR-278/CR-298 测试继续通过。
 - 文档：`README`、`docs/architecture.md` host 描述更新；依赖不新增（runtime.go 仅标准库 context）。
+
+### 切片 10a（第一批）：插件 runtime 构建的纯装配阶段
+
+- `internal/host/pluginruntime.go` 新增 `PluginTokens`/`NewPluginTokens`（按插件名去重分配 token 与反查 map）、`NewPluginScheduler`（continue-on-error、deferred dependency check、idle timeout 策略集中到 host）、`NewCapabilityHost`（manifests + project spec + approvals + dataDirs + projectRoot → capability.Policy/Host）。
+- app `stack.load` 改用以上 host helper：token 生成、scheduler.New 选项、dataRoot/Policy/Host 构造迁出；runtime factory 的 exec/wasm/python 接线、WASM capability 回调、load 的锁顺序与开始/替换/停止旧栈流程仍在 app（属于 10b/10c）。
+- 测试：新增 `internal/host/pluginruntime_test.go` 覆盖 token 去重/反查、capability host 构造、scheduler 构造。
+- 依赖：host 新增 runtime、scheduler；`docs/architecture.md` 已更新。
+- **仍留在 app**：`stack.load` 中 factory 与旧栈停止/替换（10b/10c）、startErr/reload/close/reapIdle/open/stopAll/stop/statuses/pluginsNow、活动 run 状态（11）、app.go 收尾（12）。

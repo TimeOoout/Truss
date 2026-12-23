@@ -65,10 +65,11 @@ func NewCapabilityHost(manifests []*manifest.Manifest, spec *project.ProjectSpec
 		}
 		return d, nil
 	}
+	// 0082/CR-360：生产 runtime 不绑定 workspace 根，也不读取 workspace permissions；
+	// 仅项目 permissions 参与能力白名单，workspace: 保持 fail closed。
 	return capability.NewHost(capability.NewPolicy(manifests,
-		capability.WithAllowlist(EffectiveAllowlist(nil, spec)),
+		capability.WithAllowlist(EffectiveAllowlist(spec)),
 		capability.WithApprovals(approvals)), dataRoot,
-		capability.WithWorkspaceRoot(""),
 		capability.WithProjectRoot(projectRoot))
 }
 
@@ -98,9 +99,9 @@ func NewPluginRuntimeFactory(deps PluginFactoryDeps, dirs, pluginDirs map[string
 		if !ok {
 			return nil, fmt.Errorf("插件 %s 缺少已分配令牌", name)
 		}
-		// M23：合并插件默认 → 工作区 pluginDefaults → 项目 plugins.<id>.config，
+		// M23：合并插件默认 → 项目 plugins.<id>.config（workspace 已按 0082 解绑），
 		// 通过 TRUSS_PLUGIN_CONFIG 交给插件（sdk.Config() 读取）。
-		cfg, cfgErr := pluginconfig.Resolve(m, nil, deps.ProjectSpec)
+		cfg, cfgErr := pluginconfig.Resolve(m, deps.ProjectSpec)
 		if cfgErr != nil {
 			return nil, cfgErr
 		}

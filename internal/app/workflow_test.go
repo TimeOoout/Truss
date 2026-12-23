@@ -17,7 +17,6 @@ import (
 	"github.com/TimeOoout/truss/internal/storage/registry"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/workflow"
-	"github.com/TimeOoout/truss/twc/workspace"
 )
 
 func writeTestFile(t *testing.T, path, content string) {
@@ -194,18 +193,14 @@ func TestRunProjectConcurrentRuns(t *testing.T) {
 	}
 }
 
-// TestEffectiveAllowlist 验证权限白名单优先级：项目 permissions > 工作区 permissions。
+// TestEffectiveAllowlist 验证运行时只读取项目 permissions；workspace 已按 0082 解绑。
 func TestEffectiveAllowlist(t *testing.T) {
-	ws := &workspace.Workspace{Permissions: []string{"workspace.read"}}
 	proj := &project.ProjectSpec{Permissions: []string{"fs.read"}}
-	if got := effectiveAllowlist(ws, proj); len(got) != 1 || got[0] != "fs.read" {
-		t.Fatalf("项目 permissions 应优先: %v", got)
+	if got := effectiveAllowlist(proj); len(got) != 1 || got[0] != "fs.read" {
+		t.Fatalf("项目 permissions 应生效: %v", got)
 	}
-	if got := effectiveAllowlist(ws, &project.ProjectSpec{}); len(got) != 1 || got[0] != "workspace.read" {
-		t.Fatalf("项目未配置时应用工作区 permissions: %v", got)
-	}
-	if got := effectiveAllowlist(nil, nil); got != nil {
-		t.Fatalf("都未配置应为 nil: %v", got)
+	if got := effectiveAllowlist(nil); got != nil {
+		t.Fatalf("未配置项目 permissions 应为 nil: %v", got)
 	}
 }
 
@@ -284,9 +279,8 @@ func TestLoadReappliesActiveRunRoots(t *testing.T) {
 
 // TestEmptyProjectPermissionsDenyAll 验证显式 [] 与未写的区别（CR-103）。
 func TestEmptyProjectPermissionsDenyAll(t *testing.T) {
-	ws := &workspace.Workspace{Permissions: []string{"fs.read"}}
 	proj := &project.ProjectSpec{Permissions: []string{}}
-	got := effectiveAllowlist(ws, proj)
+	got := effectiveAllowlist(proj)
 	if got == nil || len(got) != 0 {
 		t.Fatalf("显式 [] 应为非 nil 空列表（全拒绝），实际 %#v", got)
 	}

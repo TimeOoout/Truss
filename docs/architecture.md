@@ -74,7 +74,7 @@ internal/support：低耦合工具（bus / logging / contractdocs / repocheck）
 | `internal/platform/toolchain` | 按需下载 Go 工具链：分块并发、内置哈希、解压 | 标准库 |
 | `twc/project` | TWC 内核：项目规格 / workflow 契约（`twc/v1`）、离线 `project check` 与激活闭包检查（P-018） | contract/manifest |
 | `twc/workspace` | TWC 内核：工作区配置（`truss.workspace/workspace.json`）与离线 `workspace check`（引用项目时复用 project 检查） | twc/project |
-| `internal/services/pluginconfig` | 合并插件有效配置：插件默认 < 工作区 pluginDefaults < 项目 `plugins.<id>.config` | contract/manifest, twc/project, twc/workspace |
+| `internal/services/pluginconfig` | 合并插件有效配置：插件默认 < 项目 `plugins.<id>.config`（workspace pluginDefaults 已按 0082 解绑） | contract/manifest, twc/project |
 | `internal/contract/records` | Truss 标准记录契约：ROADMAP/devnote/CR round 解析、枚举与外键类型、内嵌标准模板 | 标准库 |
 | `internal/services/recordsbuiltins` | 标准记录 builtin：ROADMAP/CR 解析、records-validate、index-build、cr-result、CR record 门禁 | contract/records, storage/runstore, twc/round, twc/workflow |
 | `internal/services/devbuiltins` | 开发 workflow builtin：project-check/go-test/go-vet/cross-build/doc-sync/fix(go fmt)/consolidate；合并 recordsbuiltins 的 builtin 表 | services/recordsbuiltins, twc/project, twc/workflow |
@@ -84,14 +84,14 @@ internal/support：低耦合工具（bus / logging / contractdocs / repocheck）
 | `internal/services/goalservice` | Goal 状态机与持久化：GoalState/类型、模板展开、项目 digest、workflow 快照、验收判定、预算/重试与阶段推进；通过函数端口调用 round/run | storage/runstore, twc/project |
 | `internal/services/twcplan` | TWC planner 调用与有限重试、候选 L1/激活检查（临时目录）、真实项目 apply/备份/写后校验回滚；通过函数端口注入 scheduler 调用与已安装清单 | platform/capability, contract/manifest, twc/planner, twc/project |
 | `internal/services/roundhost` | Host round 适配：round action 分派、active run/pendingRuns 互斥、goal 阶段 round gate、run 准入（roundId+fencing）、finish 前 run terminal action reconcile 与 activity 端口 | storage/runstore, twc/project, twc/round |
-| `internal/host` | Host 基础：项目路径/ID 规范化、ProjectContext/ProjectRegistry（上下文/token 锁、ensure/refresh/approvals/authorize）、RuntimeManager（generation 缓存/重试/失效）、PluginRuntimeState（scheduler/host/token 原子状态与生命周期辅助）、RunState（活动 run scope/root 汇总/PreserveIDs）、LoggedStore（安装/卸载日志/激活状态装饰）、项目注册/审批/权限、插件 token/scheduler/capability host/runtime factory 构建、HTTP server 配置/serve/shutdown、`activity.json` 快照、实例锁/端口回退、token、已安装产物校验、HTTP 访问日志中间件 | platform/capability, support/logging, contract/manifest, services/pluginconfig, platform/pythonenv, storage/registry, platform/runtime, platform/scheduler, twc/project, twc/workspace |
+| `internal/host` | Host 基础：项目路径/ID 规范化、ProjectContext/ProjectRegistry（上下文/token 锁、ensure/refresh/approvals/authorize）、RuntimeManager（generation 缓存/重试/失效）、PluginRuntimeState（scheduler/host/token 原子状态与生命周期辅助）、RunState（活动 run scope/root 汇总/PreserveIDs）、LoggedStore（安装/卸载日志/激活状态装饰）、项目注册/审批/权限、插件 token/scheduler/capability host/runtime factory 构建、HTTP server 配置/serve/shutdown、`activity.json` 快照、实例锁/端口回退、token、已安装产物校验、HTTP 访问日志中间件 | platform/capability, support/logging, contract/manifest, services/pluginconfig, platform/pythonenv, storage/registry, platform/runtime, platform/scheduler, twc/project |
 | `twc/workflow` | WorkflowDAG 执行引擎：拓扑顺序、`${node.output}` 绑定、builtin 钩子、运行目录 | twc/project, twc/workspace |
 | `twc/planner` | TWC 规划层契约：TwcPlan 请求/响应类型与 Planner 接口（实现是 SDK 插件） | 标准库 |
 | `twc/round` | M30 检查点协议：项目级 stateVersion + round start/finish + lease/fencing/context/handoff；`round.Store` 固定 canonical 项目根与显式 dataDir，管理 rounds.json 生命周期索引与 rounds/<roundId>.json RoundJournal（原子写/文件锁/事务回滚/冲突拒绝） | twc/project, contract/records |
 | `internal/adapters/mcp` | MCP 治理面（stdio JSON-RPC 2.0）：只读治理工具 + round 检查点 + 可选 -allow-write 具名写工具（workflow/run/planner/plugin lifecycle）+ resources | support/contractdocs, contract/gate, contract/manifest, storage/registry, contract/repair, twc/project, twc/round |
 | `internal/support/contractdocs` | 内嵌 docs 专题与规则查询（truss docs / explain、MCP resources） | 标准库 |
 | `internal/support/repocheck` | 仓库自检门禁：文件头/文档契约/依赖与分层规则（仅测试期 AST/import 解析；非测试文件仅包声明） | 标准库 |
-| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、工作区、插件配置、项目工作流入口、TWC planner 适配、事件总线 | support/bus, platform/capability, services/devbuiltins, services/goalservice, host, adapters/httpapi, support/logging, contract/manifest, services/pluginconfig, platform/pythonenv, storage/registry, services/roundhost, services/runhost, storage/runstore, platform/runtime, platform/scheduler, services/twcplan, twc/planner, twc/project, twc/round, twc/workflow, twc/workspace |
+| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、插件配置、项目工作流入口、TWC planner 适配、事件总线 | support/bus, platform/capability, services/devbuiltins, services/goalservice, host, adapters/httpapi, support/logging, contract/manifest, services/pluginconfig, platform/pythonenv, storage/registry, services/roundhost, services/runhost, storage/runstore, platform/runtime, platform/scheduler, services/twcplan, twc/planner, twc/project, twc/round, twc/workflow, twc/workspace |
 | `sdk`（公开） | 插件作者 API：`Plugin` / `Tool` / `ReadFile` / `WriteFile` / `Call` / `Config` / `Startup` | 标准库 |
 
 **三条硬纪律**（违反即驳回，见 `CONVENTIONS.md`）：
@@ -129,8 +129,8 @@ internal/support：低耦合工具（bus / logging / contractdocs / repocheck）
 ### 4.2 项目与工作区（v2：TWC L1 配置 + M20 运行时切片已落地）
 
 配置 schema 与离线校验已实现：`twc/project`（`project check`）、`twc/workspace`（`workspace check`）。
-运行时已实现（M20 切片）：启动时发现工作区（cwd 向上找 `truss.workspace/`）或创建与 `.truss` 同级的默认 `workspace/`、确保 `shared/` 共享区存在、`workspace:` 逻辑根（`workspace.read` / `workspace.write`）。
-`project:` / `run:` 逻辑根已提供（`project.read/write`、`run.read/write`）；`runs/workflows/<run-id>/` 由工作流引擎创建并作为 `run:` 根；round 不再创建 `runs/rounds/` 目录，生命周期索引在宿主 dataDir 的 `projects/<projectID>/rounds.json`，过程记录在同目录 `rounds/<roundId>.json` RoundJournal；工作区 `permissions` 白名单已在能力网关运行时生效（项目 permissions 优先）；并发多 run 各有独立 runId/目录/记录，但并发期间 `project:`/`run:` 根 fail closed（仅单活动 run 时可用；逐 run 权限路由未做）。
+运行时已按 devnote 0082 将 workspace 解绑：app 不发现/创建默认工作区、不配置 `workspace:` 逻辑根，也不读取工作区 `permissions`、`pluginDefaults`、`twc.planner`；workspace 仅保留自描述配置、离线 `workspace check` 与项目清单语义。
+`project:` / `run:` 逻辑根已提供（`project.read/write`、`run.read/write`）；`runs/workflows/<run-id>/` 由工作流引擎创建并作为 `run:` 根；round 不再创建 `runs/rounds/` 目录，生命周期索引在宿主 dataDir 的 `projects/<projectID>/rounds.json`，过程记录在同目录 `rounds/<roundId>.json` RoundJournal；能力白名单只读取项目 `permissions`（显式 `[]` = 全拒绝）；并发多 run 各有独立 runId/目录/记录，但并发期间 `project:`/`run:` 根 fail closed（仅单活动 run 时可用；逐 run 权限路由未做）。
 
 自描述目录：目录里有 `truss.workspace/workspace.json` 就是工作区根，有 `truss.project/project.json` 就是项目根
 （类似 git 找 `.git`）。`.truss/` 只做运行时目录（插件、`admin.token`、插件数据、`index.json`、工具链、临时文件、日志），
@@ -149,8 +149,8 @@ workspace/                          # 默认工作区，与 .truss 同级；首�
 ```
 
 - `workspace.json` 可以外链任意路径的项目；
-- 插件配置优先级：项目 `plugins.<id>.config` > 工作区 `pluginDefaults` > 插件默认；密钥 / 令牌不进项目配置；
-- 能力路径改为逻辑根 `plugin:` / `project:` / `workspace:` / `run:`，由宿主解析到物理路径；
+- 插件配置优先级：项目 `plugins.<id>.config` > 插件默认；工作区 `pluginDefaults` 字段仅保留 schema，不再参与运行时；密钥 / 令牌不进项目配置；
+- 能力路径使用逻辑根 `plugin:` / `project:` / `run:`，由宿主解析到物理路径；生产 `NewCapabilityHost` 不配置 `workspace:` 根，显式调用该逻辑根 fail closed。
 - TWC 是宿主侧可信组件，通过 API 读写项目 / 工作区，不走插件能力网关；
   普通插件不能读写 `truss.project/`、`workspace.json`、`.truss/`；
 - 多会话：`twc round start/finish` + context pack + stateVersion + lease/fencing（devnote 0019 / 0071）。

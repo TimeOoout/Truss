@@ -8,20 +8,21 @@ import (
 	"testing"
 
 	"github.com/TimeOoout/truss/twc/project"
-	"github.com/TimeOoout/truss/twc/workspace"
 )
 
-func TestEffectiveAllowlistPrecedence(t *testing.T) {
-	ws := &workspace.Workspace{Permissions: []string{"workspace.read"}}
+func TestEffectiveAllowlistProjectOnly(t *testing.T) {
 	proj := &project.ProjectSpec{Permissions: []string{"fs.read"}}
-	if got := EffectiveAllowlist(ws, proj); len(got) != 1 || got[0] != "fs.read" {
-		t.Fatalf("project permissions should win: %v", got)
+	if got := EffectiveAllowlist(proj); len(got) != 1 || got[0] != "fs.read" {
+		t.Fatalf("project permissions should be used: %v", got)
 	}
-	if got := EffectiveAllowlist(ws, &project.ProjectSpec{}); len(got) != 1 || got[0] != "workspace.read" {
-		t.Fatalf("workspace fallback wrong: %v", got)
-	}
-	if got := EffectiveAllowlist(nil, nil); got != nil {
+	if got := EffectiveAllowlist(nil); got != nil {
 		t.Fatalf("nil permissions should be unrestricted: %v", got)
+	}
+	if got := EffectiveAllowlist(&project.ProjectSpec{}); got != nil {
+		t.Fatalf("missing project permissions should be unrestricted: %v", got)
+	}
+	if got := EffectiveAllowlist(&project.ProjectSpec{Permissions: []string{}}); got == nil || len(got) != 0 {
+		t.Fatalf("explicit empty project permissions should deny all: %#v", got)
 	}
 }
 

@@ -5161,15 +5161,14 @@
       "round": "2026-12-23",
       "severity": "P3",
       "title": "NewCapabilityHost 固定空 workspace root / nil allowlist，workspace 级权限未参与",
-      "status": "deferred",
-      "fixed": false,
-      "statusText": "押后（P3 backlog）",
-      "verification": "押后（P3 backlog）：workspace 级权限 allowlist 与 WithWorkspaceRoot 接入 NewCapabilityHost 属历史遗留，按 CR 建议后续单独评估接入或明确废弃，不在本轮改变权限语义。",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（backlog 清理，待独立复验）",
+      "verification": "按 devnote 0082 明确废弃 workspace 运行时权限：EffectiveAllowlist/pluginconfig.Resolve 移除 workspace 入参，NewCapabilityHost 不再传 WithWorkspaceRoot，仅项目 permissions/plugins.config 生效；补 NewCapabilityHost 项目权限+workspace fail-closed 回归测试；同步文档并移除过期 workspace 配置说明。",
       "evidence": [
-        "2026-12-23/README.md"
+        "2026-12-23/README.md",
+        "2026-12-23/02-cr360-backlog-fix.md"
       ],
-      "acceptanceText": "通过",
-      "acceptanceEvidence": "2026-12-23/01-acceptance-1.md",
       "ownerRound": "workspace-permissions-followup"
     },
     {

@@ -39,7 +39,7 @@ func runTWC(args []string) int {
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
-	provider := fs.String("provider", "", "TWC planner 插件短名；留空时宿主按 project.twc.planner > workspace.twc.planner > TRUSS_TWC_PLANNER 解析")
+	provider := fs.String("provider", "", "TWC planner 插件短名；留空时宿主按 project.twc.planner > TRUSS_TWC_PLANNER 解析")
 	intent := fs.String("intent", "", "规划意图（必填）")
 	dir := fs.String("dir", "", "写回目标项目目录（-apply 时可留空 = 宿主启动项目根）")
 	apply := fs.Bool("apply", false, "候选通过 L1 后写回真实项目（宿主先备份、写后校验失败回滚）")

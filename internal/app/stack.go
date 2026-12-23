@@ -24,7 +24,6 @@ import (
 	"github.com/TimeOoout/truss/internal/storage/registry"
 	"github.com/TimeOoout/truss/internal/support/bus"
 	"github.com/TimeOoout/truss/twc/project"
-	"github.com/TimeOoout/truss/twc/workspace"
 )
 
 // stack 持有所有"随安装/卸载变化"的状态。
@@ -93,9 +92,9 @@ func (s *stack) projectSpec() *project.ProjectSpec {
 	return nil
 }
 
-// effectiveAllowlist：项目 permissions 优先，否则工作区 permissions；都为空则无白名单限制。
-func effectiveAllowlist(ws *workspace.Workspace, proj *project.ProjectSpec) []string {
-	return host.EffectiveAllowlist(ws, proj)
+// effectiveAllowlist：运行时只使用项目 permissions；workspace 已按 0082 解绑（CR-360）。
+func effectiveAllowlist(proj *project.ProjectSpec) []string {
+	return host.EffectiveAllowlist(proj)
 }
 
 func newStack(reg *registry.Registry, hostAddr string,

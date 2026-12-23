@@ -149,10 +149,10 @@ func main() {
 |---|---|
 | manifest / plugin | 作者的声明与插件包；`declared` 是声明、`observed` 是构建/安装事实 |
 | TWC L1 | 项目 (`twc/v1`) / 工作区 / 工作流的离线确定性契约；`truss project check` / `workspace check` |
-| workspace / project | 自描述目录 `truss.workspace/`、`truss.project/`；逻辑根 `plugin:` `project:` `workspace:` `run:` |
+| workspace / project | 自描述目录 `truss.workspace/`、`truss.project/`；运行时逻辑根 `plugin:` `project:` `run:`（workspace 已按 0082 解绑） |
 | workflow | 拓扑 DAG，节点是 builtin 或 plugin+tool；输出槽位、运行目录、运行历史 |
 | Gate / Repair | 安装期依赖图与能力规则校验；代价模型确定性修复 |
-| 能力网关 | `fs.*` / `workspace.*` / `project.*` / `run.*` / `plugin.call` / `bus.*`，声明 + permissions + 审计 |
+| 能力网关 | `fs.*` / `project.*` / `run.*` / `plugin.call` / `bus.*`，声明 + 项目 permissions + 审计（通用 capability API 保留 `workspace.*`，生产 runtime 不配置 workspace 根） |
 
 ## 结构
 
@@ -266,7 +266,7 @@ Signed-off-by: Your Real Name <you@example.com>
   （DNS rebinding 加固）；不要把端口暴露到局域网或公网。
 - `admin.token` 是**本机全权凭证**：持有它可以调用 install / build / project run / twc plan apply 等管理端点，
   `dir` 参数可指向任意项目目录；请按本机全权密钥保护它。
-- 插件能力必须先声明 + 通过项目/工作区 permissions 白名单，能力调用写审计日志；
+- 插件能力必须先声明 + 通过项目 permissions 白名单，能力调用写审计日志；workspace 已按 0082 解绑，不参与运行时权限；
 - exec 是子进程（弱隔离，能力网关靠约定 + 审计）；wasm 使用 wazero/WASI，无 preopen/网络（能力经 stdio 桥）；
   Python 插件运行在用户解释器 + 每插件 venv。具体限制见 [docs/sdk-capabilities.md](docs/sdk-capabilities.md)。
 - 安全问题请先私下联系维护者（不要先公开 issue）。

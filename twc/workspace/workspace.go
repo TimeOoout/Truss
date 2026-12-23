@@ -1,8 +1,9 @@
 // 本文件（workspace.go）：TWC L1 的 WorkspaceSpec（truss.workspace/workspace.json）与校验。
 //
 // 职责：定义工作区配置（名称、描述、项目引用、插件默认配置、默认权限），并校验它。
-// 在全局：工作区是 v2 核心基础设施的配置入口（.devnote/0019 §1）；`truss workspace check`
-// 与后续运行时共用本包。当前只做离线校验，不做默认工作区创建与逻辑根解析。
+// 在全局：工作区是 v2 的可选项目清单/离线校验入口（.devnote/0019、0082）；
+// `truss workspace check` 使用本包。生产运行时已按 0082 解绑，不读取工作区 permissions、
+// pluginDefaults、twc.planner，也不配置 workspace: 逻辑根（CR-360）。
 //
 // 技术路线：与 twc/project 相同的严格 JSON 解析与诊断形状（复用 project.Violation），
 // 规则号用 W- 前缀；引用的项目若存在，由 check.go 复用 project.CheckProjectDir 做级联检查。
@@ -40,8 +41,8 @@ type ProjectRef struct {
 	Path string `json:"path"` // 相对工作区根目录，或绝对路径（外链）
 }
 
-// PluginDefault 是工作区级的插件默认配置。
-// 优先级：项目配置 > 工作区 pluginDefaults > 插件默认（0019 §1）。
+// PluginDefault 是工作区级的旧插件默认配置字段（0019/M23 schema）。
+// 0082 已将其与运行时解绑：仅保留 schema/离线校验，运行时忽略（CR-360）。
 type PluginDefault struct {
 	Config json.RawMessage `json:"config,omitempty"`
 }

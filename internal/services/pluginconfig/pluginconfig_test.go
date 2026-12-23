@@ -10,7 +10,6 @@ import (
 
 	"github.com/TimeOoout/truss/internal/contract/manifest"
 	"github.com/TimeOoout/truss/twc/project"
-	"github.com/TimeOoout/truss/twc/workspace"
 )
 
 func sampleManifest() *manifest.Manifest {
@@ -43,14 +42,11 @@ func TestResolvePriorityAndDefaults(t *testing.T) {
 		t.Fatalf("PluginID 错误: %q", id)
 	}
 
-	ws := &workspace.Workspace{PluginDefaults: map[string]workspace.PluginDefault{
-		"github.com/timeooout/reader": {Config: json.RawMessage(`{"limit":20,"label":"workspace","extra":"w"}`)},
-	}}
 	proj := &project.ProjectSpec{Plugins: map[string]project.PluginRef{
 		"github.com/timeooout/reader": {Version: "1.0.0", Config: json.RawMessage(`{"limit":30,"label":"project"}`)},
 	}}
 
-	out, err := Resolve(m, ws, proj)
+	out, err := Resolve(m, proj)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -64,16 +60,16 @@ func TestResolvePriorityAndDefaults(t *testing.T) {
 	if got["keep"].(string) != "from-plugin" {
 		t.Fatalf("未被覆盖的插件默认应保留，实际 %v", got["keep"])
 	}
-	if got["extra"].(string) != "w" {
-		t.Fatalf("工作区新增键应保留，实际 %v", got["extra"])
+	if _, ok := got["extra"]; ok {
+		t.Fatalf("workspace pluginDefaults 已按 0082 解绑，不应出现在有效配置: %v", got["extra"])
 	}
 	if _, ok := got["noDef"]; ok {
 		t.Fatalf("没有 default 的项不应出现在合并结果: %v", got)
 	}
 }
 
-func TestResolveNilWorkspaceProject(t *testing.T) {
-	out, err := Resolve(sampleManifest(), nil, nil)
+func TestResolveNilProject(t *testing.T) {
+	out, err := Resolve(sampleManifest(), nil)
 	if err != nil {
 		t.Fatalf("Resolve: %v", err)
 	}
@@ -83,7 +79,7 @@ func TestResolveNilWorkspaceProject(t *testing.T) {
 	}
 
 	// 完全没有配置声明 → 仍是合法 JSON 对象 "{}"
-	out, err = Resolve(&manifest.Manifest{Declared: manifest.Declared{Name: "x"}}, nil, nil)
+	out, err = Resolve(&manifest.Manifest{Declared: manifest.Declared{Name: "x"}}, nil)
 	if err != nil || string(out) != "{}" {
 		t.Fatalf("无配置应返回 {}，实际 %s %v", out, err)
 	}
@@ -94,10 +90,10 @@ func TestResolveNilWorkspaceProject(t *testing.T) {
 }
 
 func TestResolveRejectsNonObjectConfig(t *testing.T) {
-	ws := &workspace.Workspace{PluginDefaults: map[string]workspace.PluginDefault{
-		"github.com/timeooout/reader": {Config: json.RawMessage(`[1,2]`)},
+	proj := &project.ProjectSpec{Plugins: map[string]project.PluginRef{
+		"github.com/timeooout/reader": {Version: "1.0.0", Config: json.RawMessage(`[1,2]`)},
 	}}
-	if _, err := Resolve(sampleManifest(), ws, nil); err == nil {
+	if _, err := Resolve(sampleManifest(), proj); err == nil {
 		t.Fatal("非对象配置应报错")
 	}
 }
@@ -107,12 +103,9 @@ func TestResolveCaseInsensitivePluginKeys(t *testing.T) {
 		Name: "reader", Publisher: "Example.COM",
 		Config: map[string]manifest.ConfigParam{"lang": {Type: "string", Default: []byte(`"en"`)}},
 	}}
-	ref := project.PluginRef{Config: []byte(`{"lang":"zh"}`)}
-	ws := &workspace.Workspace{PluginDefaults: map[string]workspace.PluginDefault{
-		"example.com/reader": {Config: []byte(`{"extra":1}`)},
-	}}
+	ref := project.PluginRef{Config: []byte(`{"lang":"zh","extra":1}`)}
 	proj := &project.ProjectSpec{Plugins: map[string]project.PluginRef{"Example.COM/Reader": ref}}
-	got, err := Resolve(m, ws, proj)
+	got, err := Resolve(m, proj)
 	if err != nil {
 		t.Fatal(err)
 	}

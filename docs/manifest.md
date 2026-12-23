@@ -154,7 +154,7 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 > 但 `repair` 根本没有对应的操作原语——文档承诺了代码没做的事，比不承诺更糟。
 > 这些规则在 v1 一律走「诊断 + 提示重新生成」，等原语补齐后再改回「是」。
 
-**插件配置声明（M23）**：`declared.config.<name>` = `{type, description, default, required}`；`type` ∈ string/number/boolean/object/array，`default` 必须与 type 一致。宿主合并顺序为 插件默认 < 工作区 `pluginDefaults` < 项目 `plugins.<id>.config`，通过 `TRUSS_PLUGIN_CONFIG` 交付给插件（`sdk.Config()` 读取）；密钥 / 令牌不能写进项目或工作区配置。
+**插件配置声明（M23）**：`declared.config.<name>` = `{type, description, default, required}`；`type` ∈ string/number/boolean/object/array，`default` 必须与 type 一致。宿主合并顺序为 插件默认 < 项目 `plugins.<id>.config`（workspace `pluginDefaults` 已按 devnote 0082 解绑，运行时忽略），通过 `TRUSS_PLUGIN_CONFIG` 交付给插件（`sdk.Config()` 读取）；密钥 / 令牌不能写进项目或工作区配置。
 
 ### 4.1.1 身份字段与可信度
 
@@ -226,7 +226,7 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 
 设计上有意做成**最小信息量**：只看「有没有声明」，不做细粒度参数校验（那是 v2 的事）。
 
-v2 的能力名与逻辑根：SDK 的 `ReadFile`/`WriteFile` 统一以 `capability=fs.read/fs.write` 调宿主；宿主按 path 的逻辑根前缀要求对应声明与白名单：`plugin:`（缺省，插件数据目录）用 `fs.*`，`workspace:` 用 `workspace.read/write`，`project:` 用 `project.read/write`，`run:` 用 `run.read/write`。路径可带逻辑根前缀。
+v2 的能力名与逻辑根：SDK 的 `ReadFile`/`WriteFile` 统一以 `capability=fs.read/fs.write` 调宿主；宿主按 path 的逻辑根前缀要求对应声明与白名单：`plugin:`（缺省，插件数据目录）用 `fs.*`，`project:` 用 `project.read/write`，`run:` 用 `run.read/write`。路径可带逻辑根前缀。通用 capability API 仍支持 `workspace:` / `workspace.*`，但生产 `NewCapabilityHost` 已按 0082 解绑、不配置 workspace 根，显式调用 fail closed。
 
 可选能力 `plugin.call`：声明后插件可用 SDK `Call` 经宿主代理调用其**已声明依赖边**上的插件工具；不声明就只能靠编排注入数据。
 

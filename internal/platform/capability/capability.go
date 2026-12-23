@@ -78,7 +78,8 @@ type Policy struct {
 	// declared[插件名] = 能力集合
 	declared map[string]map[Name]bool
 
-	// allowlist 是项目/工作区的 permissions 白名单；nil 表示没有配置（不额外限制）。
+	// allowlist 是调用方传入的能力白名单；nil 表示没有配置（不额外限制）。
+	// 生产 runtime 仅由项目 permissions 计算（workspace 已按 0082 解绑；CR-360）。
 	allowlist map[Name]bool
 
 	// approvals 是 M32 运行时权限审批管理器；nil 表示未启用。
@@ -88,7 +89,7 @@ type Policy struct {
 // PolicyOption 是可选的策略配置。
 type PolicyOption func(*Policy)
 
-// WithAllowlist 设置能力白名单（project.permissions 优先，其次 workspace.permissions，均未配置时传空）。
+// WithAllowlist 设置调用方计算的能力白名单；nil 不限制、非 nil 空列表全拒绝。
 func WithAllowlist(caps []string) PolicyOption {
 	return func(p *Policy) {
 		if caps == nil {
@@ -136,7 +137,7 @@ func (p *Policy) allow(plugin string, c Name, runID string) error {
 		return fmt.Errorf("%w: 插件 %q 未声明 %q", ErrDenied, plugin, c)
 	}
 	if p.allowlist != nil && !p.allowlist[c] && !(p.approvals != nil && p.approvals.Allow(plugin, string(c), runID)) {
-		return fmt.Errorf("%w: 能力 %q 不在当前项目/工作区 permissions 白名单内", ErrDenied, c)
+		return fmt.Errorf("%w: 能力 %q 不在当前 permissions 白名单内", ErrDenied, c)
 	}
 	return nil
 }
@@ -146,7 +147,7 @@ func (p *Policy) checkOnly(plugin string, c Name, runID string) error {
 		return fmt.Errorf("%w: 插件 %q 未声明 %q", ErrDenied, plugin, c)
 	}
 	if p.allowlist != nil && !p.allowlist[c] && !(p.approvals != nil && p.approvals.Check(plugin, string(c), runID)) {
-		return fmt.Errorf("%w: 能力 %q 不在当前项目/工作区 permissions 白名单内", ErrDenied, c)
+		return fmt.Errorf("%w: 能力 %q 不在当前 permissions 白名单内", ErrDenied, c)
 	}
 	return nil
 }

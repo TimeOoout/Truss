@@ -9,7 +9,6 @@ import (
 
 	"github.com/TimeOoout/truss/internal/platform/capability"
 	"github.com/TimeOoout/truss/twc/project"
-	"github.com/TimeOoout/truss/twc/workspace"
 )
 
 // NewProjectApprovalManager builds a project's approval manager with audit logging.
@@ -29,14 +28,13 @@ func NewProjectApprovalManager(root, projectID string, spec *project.ProjectSpec
 	return capability.NewApprovalManager(enabled, approver, 10*time.Minute, capability.WithApprovalAudit(audit))
 }
 
-// EffectiveAllowlist returns project permissions when present, else workspace permissions.
-// nil means unrestricted; non-nil empty means deny all.
-func EffectiveAllowlist(ws *workspace.Workspace, proj *project.ProjectSpec) []string {
-	if proj != nil && proj.Permissions != nil {
+// EffectiveAllowlist returns the project's explicit permissions.
+// nil means unrestricted; non-nil empty means deny all. Workspace runtime was
+// unbound by devnote 0082; workspace permissions are intentionally not consulted
+// (CR-360 removes the stale fallback).
+func EffectiveAllowlist(proj *project.ProjectSpec) []string {
+	if proj != nil {
 		return proj.Permissions
-	}
-	if ws != nil && ws.Permissions != nil {
-		return ws.Permissions
 	}
 	return nil
 }

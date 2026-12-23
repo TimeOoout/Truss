@@ -45,7 +45,7 @@ func handleTWCPlan(run func(context.Context, string, planner.Request, bool, stri
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "项目令牌无权运行该项目的 planner"})
 			return
 		}
-		// provider 为空时由 app 按 project.twc.planner > workspace.twc.planner > TRUSS_TWC_PLANNER 解析。
+		// provider 为空时由 app 按 project.twc.planner > TRUSS_TWC_PLANNER 解析。
 		res, err := run(r.Context(), req.Provider, req.Request, req.Apply, req.Dir)
 		if err != nil {
 			code := http.StatusConflict

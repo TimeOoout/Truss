@@ -45,8 +45,8 @@ truss.workspace/
 | `description` | string | 是 | 给 agent 理解项目的简介 |
 | `plugins` | map | 否 | 键是插件 id（`publisher/name`），值是 `{version, config}`；`config` 是插件配置 |
 | `acceptance` | string[] | 是 | 至少一条验收标准 |
-| `permissions` | string[] | 否 | 项目级能力白名单；元素非空（P-019）；**显式 `[]` = 全拒绝**（与未写不同；未写才回退工作区 `permissions`） |
-| `twc` | object | 否 | `{planner}`：TWC planner provider（插件短名或 `publisher/name`），覆盖工作区 `twc.planner`（P-020） |
+| `permissions` | string[] | 否 | 项目级能力白名单；元素非空（P-019）；**显式 `[]` = 全拒绝**，未写 = 无白名单限制（不再回退工作区，0082/CR-360） |
+| `twc` | object | 否 | `{planner}`：TWC planner provider（插件短名或 `publisher/name`）；工作区 `twc.planner` 已按 0082 解绑，运行时仅项目配置 > `TRUSS_TWC_PLANNER`（P-020） |
 | `failurePolicy` | string | 否 | `abort`（默认）/ `skip` / `retry` |
 | `runsCacheMaxBytes` | int64 | 否 | `runs/workflows/<run-id>/` 缓存容量上限（字节）；`0`/省略 = 不自动清理。每次新 workflow run 启动时清理最旧目录，保留活动 run 与 active round RoundJournal 已登记的 run。 |
 | `approvals` | object | 否 | M32 运行时权限申请策略：`{enabled: bool, approver: "agent"|"human"}`；默认关闭。approver 省略按 human 处理。启用后插件只能申请已声明但被 allowlist 拦截的能力。 |
@@ -94,9 +94,9 @@ decision 节点：`actor` 只能是 `agent` / `human`，`prompt` 必填；`optio
 | `name` | string | 是 | 小写 slug |
 | `description` | string | 是 | 给 agent 理解工作区的简介 |
 | `projects[]` | `{id, path}` | 否 | `id` 小写 slug 且唯一；`path` 相对工作区根目录（`truss.workspace/` 的父目录），不能向上逃出工作区；外链用绝对路径 |
-| `pluginDefaults` | map | 否 | 插件 id → `{config: JSON object}`；优先级：项目 `plugins.<id>.config` > 工作区 `pluginDefaults` > 插件默认 |
-| `permissions` | string[] | 否 | 工作区默认能力白名单（元素非空） |
-| `twc` | object | 否 | `{planner}`：工作区默认 TWC planner provider（W-009）；项目 `twc.planner` 覆盖 |
+| `pluginDefaults` | map | 否 | 插件 id → `{config: JSON object}`；仅保留 schema/离线校验，运行时已按 0082 解绑不消费（项目 `plugins.<id>.config` 生效） |
+| `permissions` | string[] | 否 | 仅保留 schema/离线校验，运行时已按 0082 解绑不参与能力白名单（元素非空） |
+| `twc` | object | 否 | `{planner}`：仅保留 schema/离线校验；运行时只读项目 `twc.planner` 与环境变量（0082 解绑） |
 
 规则（`workspace check` 除 W-* 外还会把引用项目的 `project check` 诊断级联进来，路径前缀 `projects/<id>/`）：
 
@@ -169,7 +169,7 @@ truss workspace check -json [目录]  # 工作区 Report JSON
 - **0088 inputs**：顶层 `inputs` 声明与节点 `inputs` 引用由 `project check` 静态校验；运行时 preflight 合并 default、拒绝未知 key、缺失必填（错误含名称与 description）及类型不符。CLI 用 `truss run --input key=value` / `--inputs-file <json>`；HTTP/MCP 传 `inputs` 对象；解析后的 inputs 写入 run.json。仅 plugin+tool 节点可配 inputs。
 - **builtin 任务已实现**（`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`，见 `internal/app/workflow.go`）；其中 `doc-sync` 只跑 `go test ./internal/support/repocheck`，不改写文档。
 - **`failurePolicy: retry` 目前仅 schema/校验**（工作流只看节点 `onFailure` 的 abort/skip）。旧 `nodes[].outputs`、`nodes[].slots`、`ProjectSpec.inputs|outputs|workspace` 已按 0088 删除（严格 JSON 遇到会报 P-000）。
-- **运行目录与逻辑根**：`twc/workflow` 引擎创建 `runs/workflows/<run-id>/{input,shared,output,tmp}`；`workspace:` / `project:` / `run:` 已接能力网关（SDK 统一发 `fs.read/write`，宿主按 path 前缀判 `workspace.read/write`、`project.read/write`、`run.read/write`）；`permissions` 白名单已生效（项目优先于工作区；显式 `[]` = 全拒绝）；并发多 run 各用独立 runId/目录/记录，并发期间 `project:`/`run:` 根 fail closed。
+- **运行目录与逻辑根**：`twc/workflow` 引擎创建 `runs/workflows/<run-id>/{input,shared,output,tmp}`；生产 runtime 的 `project:` / `run:` 已接能力网关（SDK 统一发 `fs.read/write`，宿主按 path 前缀判 `project.read/write`、`run.read/write`）；`permissions` 白名单只读项目配置（显式 `[]` = 全拒绝）。`workspace:`/`workspace.*` 仅保留通用 capability API，生产 `NewCapabilityHost` 已按 0082 解绑、不配置 workspace 根。并发多 run 各用独立 runId/目录/记录，并发期间 `project:`/`run:` 根 fail closed。
 - **MCP 工具已实现**：`project_check` / `check` / `repair` dry-run / `status` / `logs` 之外，还有 `twc_context` / `round_start` / `round_finish` / `twc_plan`。
 - **TWC L2 / L2.5**（澄清、候选 DAG 生成、缺口展开）与 `spec.json`：属于 v3。
 - **`failurePolicy: retry` 的运行时动作仍未消费**（slots/workspace 运行时裁剪同）；planner 宿主入口与写回（`/v1/twc/plan`、`twc_plan.go`/`twc_apply.go`，含 workflow id 选择）、SDK 事件总线 / wasm / Python 模式均已实现（见 ROADMAP 的 M22/M25/M10/M11）。

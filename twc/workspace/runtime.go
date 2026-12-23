@@ -1,9 +1,9 @@
-// 本文件（runtime.go）：默认工作区的创建与共享区目录助手（M20 运行时切片）。
+// 本文件（runtime.go）：旧 M20 工作区运行时助手与 run id 生成。
 //
-// 职责：首次启动时在数据目录同级创建 `workspace/`（含 `truss.workspace/workspace.json`
-// 与 `shared/`），以及为已发现的工作区准备共享区。
-// 在全局：.devnote/0019 §1 的默认工作区约定；app 启动时调用，默认工作区落盘后
-// 共享区作为 `workspace:` 逻辑根的物理根（能力网关）。
+// devnote 0082 已将 workspace 从生产运行时解绑：app 不调用 EnsureDefault/共享区助手，
+// 也不为 NewCapabilityHost 配置 workspace: 根。DefaultRoot/EnsureDefault/SharedDir/
+// NewRunDir 仅保留为离线助手兼容导出，不参与启动、权限、配置或 runs 路径。
+// NewRunID 仍被 app 的 run/异步入口使用。
 //
 // 技术路线：只用标准库；已存在配置时做一次校验（非法则报错，不悄悄覆盖用户配置）。
 //

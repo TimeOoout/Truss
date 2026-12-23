@@ -52,7 +52,7 @@ func (s *stack) applyTWCCandidate(dir string, c planner.Candidate) (map[string]a
 }
 
 // planTWCHTTP 是 httpapi 调用的形状：返回 response + violations；失败也带 result 供诊断。
-// provider 为空时按 project > workspace > TRUSS_TWC_PLANNER 解析；apply=true 且候选通过 L1 后写回真实项目。
+// provider 为空时按 project > TRUSS_TWC_PLANNER 解析（workspace 已按 0082 解绑）；apply=true 且候选通过 L1 后写回真实项目。
 func (s *stack) planTWCHTTP(ctx context.Context, provider string, req planner.Request, apply bool, dir string) (any, error) {
 	// 未指定目标 workflow 时，从已有目标项目唯一 workflow 取得 id；多个 workflow 必须显式选择。
 	if strings.TrimSpace(req.Workflow) == "" {
@@ -72,7 +72,7 @@ func (s *stack) planTWCHTTP(ctx context.Context, provider string, req planner.Re
 	}
 	provider = s.resolveTWCProvider(provider)
 	if provider == "" {
-		return nil, fmt.Errorf("%w（请求 provider / project.twc.planner / workspace.twc.planner / TRUSS_TWC_PLANNER 都为空）", httpapi.ErrProviderRequired)
+		return nil, fmt.Errorf("%w（请求 provider / project.twc.planner / TRUSS_TWC_PLANNER 都为空）", httpapi.ErrProviderRequired)
 	}
 	resp, vs, err := s.planTWC(ctx, provider, req)
 	out := map[string]any{"response": resp, "violations": vs}

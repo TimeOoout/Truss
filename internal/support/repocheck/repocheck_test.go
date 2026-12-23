@@ -13,7 +13,7 @@
 //  6. 仓库自己的 truss.project/ 通过 project check（TWC L1 自举）；
 //  7. 仓库自己的 truss.workspace/ 通过 workspace check（含引用项目级联检查）。
 //
-// 运行：`go test ./internal/repocheck`（也包含在 `go test ./...` 中）。
+// 运行：`go test ./internal/support/repocheck`（也包含在 `go test ./...` 中）。
 //
 // truss: v2.0.0-alpha
 
@@ -181,7 +181,7 @@ func TestReadmePackages(t *testing.T) {
 	section := rest[:len("## 结构")+end]
 
 	for _, pkg := range goPackageDirs(t, root, "internal") {
-		if pkg == "internal/repocheck" {
+		if pkg == "internal/support/repocheck" {
 			continue // repocheck 是仓库门禁自身，不必写进面向用户的包列表
 		}
 		if !strings.Contains(section, pkg+"/") {
@@ -307,7 +307,7 @@ func TestArchitectureDeps(t *testing.T) {
 	}
 
 	for _, pkgPath := range goPackageDirs(t, root, "internal") {
-		if pkgPath == "internal/repocheck" {
+		if pkgPath == "internal/support/repocheck" {
 			continue
 		}
 		if !seen[pkgPath] {

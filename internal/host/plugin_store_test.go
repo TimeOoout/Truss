@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/logging"
 	"github.com/TimeOoout/truss/internal/storage/registry"
+	"github.com/TimeOoout/truss/internal/support/logging"
 )
 
 func TestLoggedStoreActivationAndStopCallback(t *testing.T) {

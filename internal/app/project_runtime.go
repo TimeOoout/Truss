@@ -10,8 +10,8 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/TimeOoout/truss/internal/adapters/httpapi"
 	"github.com/TimeOoout/truss/internal/host"
-	"github.com/TimeOoout/truss/internal/httpapi"
 )
 
 func (s *stack) runtimeManager() *host.RuntimeManager[*stack] {

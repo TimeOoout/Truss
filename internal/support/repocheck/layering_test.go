@@ -16,12 +16,9 @@ import (
 	"testing"
 )
 
-// legacyFlatLayer 是切片 1 时尚未迁入分层目录的旧路径 → 目标层。
-// 每完成一个迁移切片就移除对应条目；切片 6 清空并删除本表。
-var legacyFlatLayer = map[string]string{
-	"httpapi": "adapters", "mcp": "adapters",
-	"bus": "support", "contractdocs": "support", "logging": "support", "repocheck": "support",
-}
+// legacyFlatLayer 是迁移期旧扁平路径 allowlist。
+// 切片 5 完成后已清零；切片 6 收口时删除本表与 layerOfPackage 的兼容分支。
+var legacyFlatLayer = map[string]string{}
 
 // layerDeps 是 0094 §1 的跨层依赖允许表（同层既有依赖另见 sameLayerAllowed）。
 var layerDeps = map[string]map[string]bool{

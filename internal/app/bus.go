@@ -10,9 +10,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/bus"
 	"github.com/TimeOoout/truss/internal/platform/capability"
 	"github.com/TimeOoout/truss/internal/platform/runtime"
+	"github.com/TimeOoout/truss/internal/support/bus"
 )
 
 // busSubscribe 注册 caller 对 topic 的订阅（要求声明/白名单允许 bus.subscribe）。

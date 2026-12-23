@@ -235,3 +235,11 @@ python3 truss-plugins/timeooout-cr-ledger/cr_ledger.py check
 - 迁移后路径适配：`repocheck/wiring_test.go` 的 runhost 文件前缀改 `internal/services/runhost/`；`devbuiltins/builtins_test.go` 的 repo root 相对深度从两层改三层（仅测试路径）。
 - `repocheck/layering_test.go`：迁移期 allowlist 移除 services 旧路径，13 → 6（仅剩 httpapi、mcp、bus、contractdocs、logging、repocheck）。
 - 验证：`gofmt` 无输出、`go vet ./...`、`go test ./...`、`GOOS=linux go build ./...` 通过；default workflow run `20261223-123104-1559` 全节点 ok；CI 结果在提交后记录。
+
+### 切片 5：adapters + support 层迁移（2026-12-23）
+
+- 目录迁移：`internal/httpapi`、`internal/mcp` → `internal/adapters/*`；`internal/bus`、`internal/contractdocs`、`internal/logging`、`internal/repocheck` → `internal/support/*`；GO 包名不变。
+- 机械更新 21 个 Go 文件的 import；architecture 包路径/依赖 token、README/CONVENTIONS/CONTRIBUTING 及当前 docs 路径同步；`truss.project/project.json`、timeooout-dev-workflow 的 `plugin.json`/`plugin.py` 中 `go test ./internal/repocheck` 命令改到 support 路径。
+- 适配路径：`repocheck_test.go` 自跳路径与运行注释改为 `internal/support/repocheck`；`devbuiltins/builtins.go` 的 doc-sync 命令改到 `./internal/support/repocheck`。
+- `repocheck/layering_test.go`：legacyFlatLayer allowlist 6 → 0（表暂留，切片 6 删兼容分支）；全部 28 个 internal 包已在 8 层内。
+- 验证：`gofmt` 无输出、`go vet ./...`、`go test ./...`、`GOOS=linux go build ./...` 通过；重新构建/安装 dev-workflow 插件后 default workflow run `20261223-124306-8058` 全节点 ok；CI 结果在提交后记录。

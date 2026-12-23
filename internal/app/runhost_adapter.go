@@ -12,7 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/TimeOoout/truss/internal/httpapi"
+	"github.com/TimeOoout/truss/internal/adapters/httpapi"
 	"github.com/TimeOoout/truss/internal/services/devbuiltins"
 	"github.com/TimeOoout/truss/internal/services/runhost"
 	"github.com/TimeOoout/truss/twc/project"

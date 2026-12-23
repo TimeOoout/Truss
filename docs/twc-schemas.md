@@ -161,13 +161,13 @@ truss workspace check -json [目录]  # 工作区 Report JSON
 示例目录可放在任意位置；把整个 `truss.project/` 纳入版本控制即可共享项目规格。
 本仓库根目录有自己的一份 `truss.project/`（TWC 自举）：`truss project check .`；
 也有一份 `truss.workspace/`（项目 `truss` 指向仓库根目录）：`truss workspace check .`。
-两者都由 `go test ./internal/repocheck` 守着。
+两者都由 `go test ./internal/support/repocheck` 守着。
 
 ## 6. 尚未覆盖 / 运行时未消费
 
 - **`project check` 不检查插件是否已安装、tool 是否存在**；激活期用 `project activate` 做安装/版本/硬依赖闭包检查（P-018，tool 存在性仍未查）。
 - **0088 inputs**：顶层 `inputs` 声明与节点 `inputs` 引用由 `project check` 静态校验；运行时 preflight 合并 default、拒绝未知 key、缺失必填（错误含名称与 description）及类型不符。CLI 用 `truss run --input key=value` / `--inputs-file <json>`；HTTP/MCP 传 `inputs` 对象；解析后的 inputs 写入 run.json。仅 plugin+tool 节点可配 inputs。
-- **builtin 任务已实现**（`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`，见 `internal/app/workflow.go`）；其中 `doc-sync` 只跑 `go test ./internal/repocheck`，不改写文档。
+- **builtin 任务已实现**（`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`，见 `internal/app/workflow.go`）；其中 `doc-sync` 只跑 `go test ./internal/support/repocheck`，不改写文档。
 - **`failurePolicy: retry` 目前仅 schema/校验**（工作流只看节点 `onFailure` 的 abort/skip）。旧 `nodes[].outputs`、`nodes[].slots`、`ProjectSpec.inputs|outputs|workspace` 已按 0088 删除（严格 JSON 遇到会报 P-000）。
 - **运行目录与逻辑根**：`twc/workflow` 引擎创建 `runs/workflows/<run-id>/{input,shared,output,tmp}`；`workspace:` / `project:` / `run:` 已接能力网关（SDK 统一发 `fs.read/write`，宿主按 path 前缀判 `workspace.read/write`、`project.read/write`、`run.read/write`）；`permissions` 白名单已生效（项目优先于工作区；显式 `[]` = 全拒绝）；并发多 run 各用独立 runId/目录/记录，并发期间 `project:`/`run:` 根 fail closed。
 - **MCP 工具已实现**：`project_check` / `check` / `repair` dry-run / `status` / `logs` 之外，还有 `twc_context` / `round_start` / `round_finish` / `twc_plan`。

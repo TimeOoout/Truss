@@ -10,8 +10,8 @@ import (
 	"context"
 	"sync"
 
-	"github.com/TimeOoout/truss/internal/logging"
 	"github.com/TimeOoout/truss/internal/storage/registry"
+	"github.com/TimeOoout/truss/internal/support/logging"
 )
 
 // LoggedStore decorates a plugin registry with event logging, activation tracking and reload hooks.

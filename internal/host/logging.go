@@ -8,7 +8,7 @@ import (
 	"runtime/debug"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/logging"
+	"github.com/TimeOoout/truss/internal/support/logging"
 )
 
 // withLogging 记录每个请求，并在 panic 时写崩溃现场。

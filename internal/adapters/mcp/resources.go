@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/TimeOoout/truss/internal/contractdocs"
+	"github.com/TimeOoout/truss/internal/support/contractdocs"
 )
 
 type resourceDef struct {

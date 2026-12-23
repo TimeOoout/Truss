@@ -45,7 +45,7 @@ func Builtins() map[string]workflow.Builtin {
 		"doc-sync": func(ctx context.Context, env workflow.Env) (json.RawMessage, error) {
 			// 确定性文档同步检查：跑 repocheck（文件头/文档头/包清单/依赖表/自举 spec）。
 			// 不自动改写文档——改写需要人工确认；这里只产出可审阅的校验结果。
-			return runGoTask(ctx, env.ProjectRoot, nil, "test", "./internal/repocheck")
+			return runGoTask(ctx, env.ProjectRoot, nil, "test", "./internal/support/repocheck")
 		},
 		"fix": func(ctx context.Context, env workflow.Env) (json.RawMessage, error) {
 			return runGoFmtFix(ctx, env.ProjectRoot)

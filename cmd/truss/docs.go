@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/TimeOoout/truss/internal/contractdocs"
+	"github.com/TimeOoout/truss/internal/support/contractdocs"
 )
 
 func runDocs(args []string) int {

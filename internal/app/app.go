@@ -24,11 +24,11 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/TimeOoout/truss/internal/adapters/httpapi"
 	"github.com/TimeOoout/truss/internal/host"
-	"github.com/TimeOoout/truss/internal/httpapi"
-	"github.com/TimeOoout/truss/internal/logging"
 	"github.com/TimeOoout/truss/internal/storage/registry"
 	"github.com/TimeOoout/truss/internal/storage/runstore"
+	"github.com/TimeOoout/truss/internal/support/logging"
 )
 
 // Config 是进程级配置。

@@ -159,7 +159,7 @@ func main() {
 ```text
 cmd/truss/             程序入口（serve / build / run / project / workspace / mcp / twc）
 internal/app/          组装与生命周期
-internal/httpapi/      HTTP 层、Host 白名单与内嵌演示页
+internal/adapters/httpapi/      HTTP 层、Host 白名单与内嵌演示页
 internal/contract/manifest/     清单结构、身份字段与校验
 internal/contract/graph/        依赖图算法
 internal/contract/gate/         图规则与批次规则
@@ -168,8 +168,8 @@ internal/platform/runtime/      运行时接口与 exec / wasm / python 实现
 internal/platform/scheduler/    按拓扑分层启停插件（同层并发、失败回滚）
 internal/storage/registry/     安装记录、哈希、zip 解析、Python 附加脚本
 internal/platform/capability/   能力网关（策略、路径约束）
-internal/bus/          事件总线注册表（topic → 订阅插件）
-internal/logging/      会话日志与崩溃现场
+internal/support/bus/          事件总线注册表（topic → 订阅插件）
+internal/support/logging/      会话日志与崩溃现场
 internal/platform/build/        编译、AST 能力扫描、打包（exec/wasm/python）
 internal/platform/toolchain/    Go / Python 工具链下载与解压
 internal/services/pluginconfig/ 插件有效配置合并（默认 < 工作区 < 项目）
@@ -183,8 +183,8 @@ internal/services/goalservice/   Goal 状态机：预算/重试/验收、goal �
 internal/services/twcplan/       TWC planner 调用、候选校验、有限重试、apply/回滚
 internal/services/roundhost/      Host round action、活动 run 互斥与 run 准入适配
 internal/host/          Host 基础：项目路径/ID、ProjectContext/ProjectRegistry、RuntimeManager、PluginRuntimeState、RunState 活动 run、LoggedStore 装饰器、插件 token/scheduler/capability host/runtime factory 构建、token/审批注册、activity 快照、实例锁/HTTP server/日志等进程基础设施
-internal/contractdocs/ 内嵌 docs 专题 / 规则查询（truss docs / explain、MCP resources）
-internal/mcp/          MCP 治理面（stdio JSON-RPC；含 round_start/round_finish/twc_context）
+internal/support/contractdocs/ 内嵌 docs 专题 / 规则查询（truss docs / explain、MCP resources）
+internal/adapters/mcp/          MCP 治理面（stdio JSON-RPC；含 round_start/round_finish/twc_context）
 twc/project/           TWC 内核：项目规格 / WorkflowDAG 契约 + project check / 激活检查
 twc/workspace/         TWC 内核：WorkspaceSpec + workspace check + 默认工作区 / runs
 twc/workflow/          TWC 内核：WorkflowDAG 执行引擎
@@ -201,7 +201,7 @@ docs/                  规格与专题文档
 .codereview/           评审与验收归档（历史记录，不是当前进度）
 ```
 
-依赖方向单向（逐包依赖表见 [docs/architecture.md](docs/architecture.md) §3）。包清单由 `internal/repocheck` 门禁测试
+依赖方向单向（逐包依赖表见 [docs/architecture.md](docs/architecture.md) §3）。包清单由 `internal/support/repocheck` 门禁测试
 保证与 `internal/`、`twc/` 实际目录一致。
 
 ## 参与开发

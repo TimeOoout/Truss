@@ -11,7 +11,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/TimeOoout/truss/internal/mcp"
+	"github.com/TimeOoout/truss/internal/adapters/mcp"
 )
 
 func runMCP(args []string) int {

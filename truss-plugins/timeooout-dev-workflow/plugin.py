@@ -51,7 +51,7 @@ def cross_build(_data):
 
 
 def doc_sync(_data):
-    return checked(run(["go", "test", "./internal/repocheck"]), "doc-sync")
+    return checked(run(["go", "test", "./internal/support/repocheck"]), "doc-sync")
 
 
 serve(Plugin(name="dev-workflow", tools=[

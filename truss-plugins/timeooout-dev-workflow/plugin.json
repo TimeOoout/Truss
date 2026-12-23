@@ -45,7 +45,7 @@
                   },
                   {
                       "name":  "doc-sync",
-                      "description":  "go test ./internal/repocheck",
+                      "description":  "go test ./internal/support/repocheck",
                       "inputSchema":  {
                                           "type":  "object"
                                       },

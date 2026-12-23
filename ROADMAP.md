@@ -85,8 +85,8 @@ Truss 的定位是长期维护的非商业开源项目。CR 验收不承诺抵�
 2. 推进一个里程碑时同时做三件事：改本文件状态 → 改代码标记 → 更新 §3 文档地图里受影响的文件。
 3. 状态取值：`未开始` / `进行中` / `已完成` / `已放弃`（放弃要写原因，不许静默删除）。
 4. 带日期的快照（如 `docs/review-status.md`、`.codereview/audit-2026-12-17.md`）要写明"这是快照"，并指向本文件。
-5. **含 `//go:build` 的文件**：build tag 在第一行，空行后接三段式头（顺序由 `internal/repocheck` 检查）。
-6. **文档里的包清单 / 依赖表 / 版本号 / 用例数等事实必须从代码或命令产出**，由 `go test ./internal/repocheck` 兜底；
+5. **含 `//go:build` 的文件**：build tag 在第一行，空行后接三段式头（顺序由 `internal/support/repocheck` 检查）。
+6. **文档里的包清单 / 依赖表 / 版本号 / 用例数等事实必须从代码或命令产出**，由 `go test ./internal/support/repocheck` 兜底；
    不要靠续写上一版文档（审计 A3/A4/C7）。
 
 ```go
@@ -161,7 +161,7 @@ v3 / v4 主线同理按 `3.0.0` / `4.0.0` 规划；版本号与阶段名不建�
 
 ### 0.3 质量门禁（审计 2026-12-17 后）
 
-- **机械规则的唯一执行点**：`go test ./internal/repocheck` —— 文件头存在与格式、build tag 顺序、文档头版本格式、
+- **机械规则的唯一执行点**：`go test ./internal/support/repocheck` —— 文件头存在与格式、build tag 顺序、文档头版本格式、
   README 包列表、`architecture.md` 依赖表。写文档 / 改结构后先跑它。
 - **可证明度**（D6）：每个里程碑完成时要给出至少 3 条可离线复现的断言，验收看"可证明度"。
 - **跨平台拆两类**（C8）：交叉编译 build（所有 OS）与主平台运行 test（Windows first）；测试必须显式声明平台
@@ -394,6 +394,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 | 2026-12-23 | 0094 切片 2 CI 路径补丁：`.github/workflows/ci.yml` 的 Python archive E2E 与 race 包路径改到 `internal/platform/*`；race 扩为 `go test -race ./internal/... ./twc/... ./cmd/truss`；同步 sdk/app 注释路径；default workflow `20261223-120003-73f0` 通过。 |
 | 2026-12-23 | 0094 切片 3：`internal/{registry,runstore}` 迁至 `internal/storage/*`，同步 38 个 Go import 与 README/architecture 依赖表；分层 allowlist 15→13；gofmt/vet/test/linux build 及 default workflow `20261223-121441-9fcf` 通过。 |
 | 2026-12-23 | 0094 切片 4：七个服务包迁至 `internal/services/*`，同步 import 与 README/architecture/CONVENTIONS 路径/依赖 token；适配 wiring/devbuiltins 测试路径；allowlist 13→6；gofmt/vet/test/linux build 及 default workflow `20261223-123104-1559` 通过。 |
+| 2026-12-23 | 0094 切片 5：httpapi/mcp 迁至 `internal/adapters/*`，bus/contractdocs/logging/repocheck 迁至 `internal/support/*`；同步 21 个 Go import、文档、project.json 与 dev-workflow 插件 doc-sync 命令；迁移期 allowlist 6→0；gofmt/vet/test/linux build 及 default workflow `20261223-124306-8058` 通过。 |
 | 2026-12-22 | 0088/0089 实施：workflow inputs 契约与 CLI/HTTP/MCP 传参、round.json inputs 记录；RoundJournal `truss.round-journal/v1`（dataDir 落盘、slim rounds.json+journalPath、run/decision/check 自动采集、records-validate 校验、CLI/HTTP/MCP 查询）；删除未消费 workflow/project 槽位与 round 空目录；CR round schema `truss.cr-round/v1`；standalone 插件直调 app/HTTP/CLI/MCP/hook 与测试；文档更新。独立验收尚未进行。 |
 | 2026-12-21 | 第十三轮 CR 第五次（最终）验收**通过**：CR-294 修复完成（按 `truss.addr` 实际/fallback 地址与 PID 判断已有 daemon，重复启动保留文件）；CR-230～CR-297 共 68 条全部处理，版本 `v2.5.6-beta.1 → v2.5.6-beta`，见 `.codereview/2026-12-21-01/05-acceptance-5.md` |
 | 2026-12-21 | 第十三轮 CR 第四次修复验收**不通过**：CR-293/295/296/297 通过；CR-294 仅修同地址重复启动，`-addr 127.0.0.1:0`/fallback/不同 addr 的重复启动仍会删运行中 daemon 的 PID 与 `truss.addr`，`truss stop` 失效；版本保持 `v2.5.6-beta.1`，见 `.codereview/2026-12-21-01/04-acceptance-4.md` |

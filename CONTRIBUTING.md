@@ -25,7 +25,7 @@ Signed-off-by: Your Real Name <you@example.com>
 
 - Version and test rules: see `ROADMAP.md` and `CONVENTIONS.md`.
 - Run `gofmt`, `go test ./...`, and keep documentation/architecture dependency tables in sync
-  (`internal/repocheck` has checks).
+  (`internal/support/repocheck` has checks).
 - New third-party dependencies need a `.devnote` justification and license notice update
   (`THIRD_PARTY_NOTICES.md`, `docs/licenses.md`).
 - License of the project: Apache-2.0. See `LICENSE`, `NOTICE`, and `THIRD_PARTY_NOTICES.md`.

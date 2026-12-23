@@ -6,7 +6,7 @@ package app
 import (
 	"context"
 
-	"github.com/TimeOoout/truss/internal/httpapi"
+	"github.com/TimeOoout/truss/internal/adapters/httpapi"
 	"github.com/TimeOoout/truss/internal/services/roundhost"
 )
 

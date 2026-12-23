@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/TimeOoout/truss/internal/adapters/httpapi"
 	"github.com/TimeOoout/truss/internal/contract/manifest"
-	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/internal/platform/capability"
 )
 

@@ -18,7 +18,7 @@
 ```
 cmd/truss        → internal/app
 internal/app     → {httpapi, registry, scheduler, capability, logging, runtime, manifest}
-internal/httpapi → {gate, repair, manifest, registry, capability}
+internal/adapters/httpapi → {gate, repair, manifest, registry, capability}
 internal/contract/repair  → {gate, graph, manifest}
 internal/contract/gate    → {graph, manifest}
 internal/platform/scheduler → {gate, graph, manifest, runtime}
@@ -26,14 +26,14 @@ internal/storage/registry  → {gate, manifest}
 internal/platform/runtime   → manifest
 internal/platform/build     → manifest
 internal/platform/capability→ manifest
-internal/logging   → 标准库
+internal/support/logging   → 标准库
 internal/platform/toolchain → 标准库
 twc/project   → {manifest}
-internal/bus → 标准库
+internal/support/bus → 标准库
 twc/workspace → {twc/project}
 internal/services/pluginconfig → {manifest, twc/project, twc/workspace}
 twc/workflow → {twc/project, twc/workspace}
-internal/mcp → {gate, manifest, project, registry, repair}
+internal/adapters/mcp → {gate, manifest, project, registry, repair}
 sdk（公开）        → 仅标准库
 ```
 
@@ -76,7 +76,7 @@ Gate 的规则都落在对象引用图上：无环、无幻影、版本可满足
 - 构造函数 `NewXxx(...) (*Xxx, error)` 负责不变式校验。
 - 错误用 `fmt.Errorf("...: %w", err)` 包装；对用户的拒绝走**结构化诊断**（规则 ID、级别、路径）。
 - 对外入口（HTTP handler、插件调用）必须有超时与 panic 恢复。
-- 日志用 `log/slog`；事件一律走 `internal/logging`（每条即写即刷）。
+- 日志用 `log/slog`；事件一律走 `internal/support/logging`（每条即写即刷）。
 - **每个文件开头三段式**：本文件在包内/全局的作用 → 技术路线与原因 → `// truss: vX.Y.Z-<stage>`。
   含 `//go:build` 的文件：build tag 放第一行，空行后接三段式头。
   **头里的版本 = 最后实质编辑该文件的版本**，不是当前发布版本：版本升级不批量改；只有改了这个文件才更新。
@@ -88,7 +88,7 @@ Gate 的规则都落在对象引用图上：无环、无幻影、版本可满足
 - 近似质量：与 `repair.Optimal`（状态空间穷举）比对，不引入外部求解器。
 - 涉及进程的测试**直接跑**（`internal/platform/runtime` 会真的起子进程），不靠 `-short` 跳过。
 - 新增或收紧校验规则时，必须同步更新全部样本清单——否则测试会成片失败。
-- 提交前必须 `go vet ./...` 与 `go test ./...` 通过；其中 `internal/repocheck` 检查文件头存在与格式 / build tag 顺序 /
+- 提交前必须 `go vet ./...` 与 `go test ./...` 通过；其中 `internal/support/repocheck` 检查文件头存在与格式 / build tag 顺序 /
   文档头版本格式 / README 包列表 / architecture 依赖表。
 - **测试按平台显式声明**：`runtime.GOOS` guard 或 build tag，不得依赖 Windows 语义（审计 A1）。
 

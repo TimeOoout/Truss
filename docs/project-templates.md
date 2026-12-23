@@ -99,7 +99,7 @@ my-template/
 内置模板源文件在 `cmd/truss/templates/<id>/truss.project/`；`project_templates.go` 用 `go:embed` 内嵌；
 `project.json.tmpl` 中 `{{name}}` 是占位符。`dist/<version>/templates/dev-workflow/` 放独立可读副本（由分发构建脚本从同源复制）。
 
-> `doc-sync` 是 Truss 自举项目专用的 builtin（跑 `go test ./internal/repocheck`），**不在默认模板里**；独立项目需要时可手工加节点或替换成自己的任务。
+> `doc-sync` 是 Truss 自举项目专用的 builtin（跑 `go test ./internal/support/repocheck`），**不在默认模板里**；独立项目需要时可手工加节点或替换成自己的任务。
 > 模板的节点/槽位/schema 变更属于 TWC L1 规则，先按 `docs/twc-schemas.md` 校验。
 
 ## 5. 失败与边界

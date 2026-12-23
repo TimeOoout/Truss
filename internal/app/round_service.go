@@ -1,4 +1,4 @@
-// 本文件（round_service.go）：app 对 internal/roundhost 的项目 round 适配接线。
+// 本文件（round_service.go）：app 对 internal/services/roundhost 的项目 round 适配接线。
 //
 // round action、active-run/pendingRuns 互斥、goal 阶段 round gate、reconcile 调用顺序与
 // activity 发布回调都在 roundhost.Service；这里只解析项目上下文、持 ActMu 并装配回调。

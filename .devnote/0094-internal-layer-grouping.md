@@ -1,7 +1,7 @@
 # 0094 internal 按层分组目录方案
 
 - 日期：2026-12-23
-- 状态：已定（待分片实施）
+- 状态：已落地（切片 0–6 完成，2026-12-23）
 - 相关：0092（internal/app 拆分与宿主分层）、0093（接线修复与门禁）
 
 ```truss-meta
@@ -243,3 +243,11 @@ python3 truss-plugins/timeooout-cr-ledger/cr_ledger.py check
 - 适配路径：`repocheck_test.go` 自跳路径与运行注释改为 `internal/support/repocheck`；`devbuiltins/builtins.go` 的 doc-sync 命令改到 `./internal/support/repocheck`。
 - `repocheck/layering_test.go`：legacyFlatLayer allowlist 6 → 0（表暂留，切片 6 删兼容分支）；全部 28 个 internal 包已在 8 层内。
 - 验证：`gofmt` 无输出、`go vet ./...`、`go test ./...`、`GOOS=linux go build ./...` 通过；重新构建/安装 dev-workflow 插件后 default workflow run `20261223-124306-8058` 全节点 ok；CI 结果在提交后记录。
+
+### 切片 6：收口清理（2026-12-23）
+
+- 删除 `layering_test.go` 的 `legacyFlatLayer` 与 `layerOfPackage` 旧扁平路径兼容分支；`TestLayerOwnership` 冻结 `internal/` 顶层只能有 app/adapters/host/services/storage/platform/contract/support 八个目录，并禁止 internal 根下直接放 Go 文件；分组层内路径保持 `internal/<layer>/<pkg>`。
+- `repocheck` 包表检查去掉对 repocheck 自身的跳过：`internal/support/repocheck` 现已列入 README 与 architecture 依赖表（标准库），28 个 internal 包全部纳入包清单/依赖表核对。
+- 文档：README「结构」按 8 层重排并补全 `support/repocheck`；`docs/architecture.md` 系统总览改为最终分层依赖图，表补 support/repocheck 行，版本头更新为 v2.5.8-alpha（2026-12-23）；CONVENTIONS §2 的分层与依赖方向同步改写。
+- 清理当前 Go 注释里的旧扁平路径引用（17 个文件、仅注释/命令路径）。
+- 验证：`gofmt` 无输出、`go vet ./...`、`go test ./...`、`GOOS=linux go build ./...` 通过（43 个 Go 包、28 个 internal 包）；default workflow run `20261223-125401-265d` 全节点 ok；CI 结果在提交后记录。

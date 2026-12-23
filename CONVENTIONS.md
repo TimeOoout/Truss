@@ -1,6 +1,6 @@
 # Truss 开发约定
 
-> 对应版本：v2.0.0-alpha（最后核对 2026-12-18）
+> 对应版本：v2.5.8-alpha（最后核对 2026-12-23）
 
 本文件是给人**和 AI** 共同遵守的工程约束。改动架构约定时先改这里，再改代码。
 进度与版本规则见 [ROADMAP.md](ROADMAP.md)；决策理由见 `.devnote/`。
@@ -15,32 +15,25 @@
 
 ## 2. 分层与依赖方向
 
-```
-cmd/truss        → internal/app
-internal/app     → {httpapi, registry, scheduler, capability, logging, runtime, manifest}
-internal/adapters/httpapi → {gate, repair, manifest, registry, capability}
-internal/contract/repair  → {gate, graph, manifest}
-internal/contract/gate    → {graph, manifest}
-internal/platform/scheduler → {gate, graph, manifest, runtime}
-internal/storage/registry  → {gate, manifest}
-internal/platform/runtime   → manifest
-internal/platform/build     → manifest
-internal/platform/capability→ manifest
-internal/support/logging   → 标准库
-internal/platform/toolchain → 标准库
-twc/project   → {manifest}
-internal/support/bus → 标准库
-twc/workspace → {twc/project}
-internal/services/pluginconfig → {manifest, twc/project, twc/workspace}
-twc/workflow → {twc/project, twc/workspace}
-internal/adapters/mcp → {gate, manifest, project, registry, repair}
-sdk（公开）        → 仅标准库
+`internal/` 按技术层分组（0094），依赖只能自上而下，跨层规则由 `internal/support/repocheck` 的 `TestLayerDependencyDirections` 守卫：
+
+```text
+cmd/truss ──▶ internal/app（唯一组合根）
+internal/app                 → 所有层 + twc
+internal/adapters/*          → host / services / storage / twc / platform / contract / support
+internal/host                → services / storage / twc / platform / contract / support
+internal/services/*          → storage / twc / platform / contract / support
+internal/storage/*           → twc / platform / contract / support
+internal/platform/*          → contract（同层既有依赖见门禁白名单）
+internal/contract/*          → 同层既有依赖与标准库
+internal/support/*           → 标准库（contractdocs 的内嵌 docs 资源除外）
+twc/*                        → contract（保留 twc 领域内既有依赖）
 ```
 
 四条硬性纪律：
 
 1. **调度层不 import 具体运行时实现**，只依赖 `Runtime` 接口。
-2. **`graph` / `gate` / `repair` 不 import 网络、进程、WASM 包**：纯数据结构 + 纯算法，测试毫秒级。
+2. **`contract/graph` / `contract/gate` / `contract/repair` 不 import 网络、进程、WASM 包**：纯数据结构 + 纯算法，测试毫秒级。
 3. **HTTP 层不承载业务逻辑**：handler 只做解码、调用、编码。
 4. **越界操作的归属按形态区分**（不要一刀切）：
 

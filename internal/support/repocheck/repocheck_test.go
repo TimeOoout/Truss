@@ -181,9 +181,6 @@ func TestReadmePackages(t *testing.T) {
 	section := rest[:len("## 结构")+end]
 
 	for _, pkg := range goPackageDirs(t, root, "internal") {
-		if pkg == "internal/support/repocheck" {
-			continue // repocheck 是仓库门禁自身，不必写进面向用户的包列表
-		}
 		if !strings.Contains(section, pkg+"/") {
 			t.Errorf("README 包结构缺少 %s", pkg)
 		}
@@ -307,9 +304,6 @@ func TestArchitectureDeps(t *testing.T) {
 	}
 
 	for _, pkgPath := range goPackageDirs(t, root, "internal") {
-		if pkgPath == "internal/support/repocheck" {
-			continue
-		}
 		if !seen[pkgPath] {
 			t.Errorf("architecture.md 依赖表缺少 %s", pkgPath)
 		}

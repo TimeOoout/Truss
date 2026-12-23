@@ -1,6 +1,6 @@
-// 本文件（twc_plan.go）：app 对 internal/twcplan 的 HTTP/provider 适配与依赖端口接线。
+// 本文件（twc_plan.go）：app 对 internal/services/twcplan 的 HTTP/provider 适配与依赖端口接线。
 //
-// planner 重试、候选 L1/激活校验、真实写回/回滚都在 internal/twcplan；这里只解析
+// planner 重试、候选 L1/激活校验、真实写回/回滚都在 internal/services/twcplan；这里只解析
 // HTTP 入口的默认 workflow/provider，并把 scheduler/registry 能力注入 twcplan.Service。
 //
 // truss: v2.5.8-alpha

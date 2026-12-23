@@ -157,48 +157,66 @@ func main() {
 ## 结构
 
 ```text
-cmd/truss/             程序入口（serve / build / run / project / workspace / mcp / twc）
-internal/app/          组装与生命周期
-internal/adapters/httpapi/      HTTP 层、Host 白名单与内嵌演示页
-internal/contract/manifest/     清单结构、身份字段与校验
-internal/contract/graph/        依赖图算法
-internal/contract/gate/         图规则与批次规则
-internal/contract/repair/       代价模型、贪心 / 前瞻 / 局部搜索
-internal/platform/runtime/      运行时接口与 exec / wasm / python 实现
-internal/platform/scheduler/    按拓扑分层启停插件（同层并发、失败回滚）
-internal/storage/registry/     安装记录、哈希、zip 解析、Python 附加脚本
-internal/platform/capability/   能力网关（策略、路径约束）
-internal/support/bus/          事件总线注册表（topic → 订阅插件）
-internal/support/logging/      会话日志与崩溃现场
-internal/platform/build/        编译、AST 能力扫描、打包（exec/wasm/python）
-internal/platform/toolchain/    Go / Python 工具链下载与解压
-internal/services/pluginconfig/ 插件有效配置合并（默认 < 工作区 < 项目）
-internal/contract/records/      标准记录契约与内嵌模板（ROADMAP / devnote / CR round）
-internal/services/recordsbuiltins/ 标准记录 builtin（records-validate / index-build / CR record）
-internal/services/devbuiltins/ 开发 workflow builtin（project-check / go-test / go-vet / cross-build / doc-sync / fix / consolidate）
-internal/services/runhost/      workflow 单次 run 执行、异步入口、decision 等待与 journal 采集
-internal/storage/runstore/      workflow run.json 持久化、列表/查找、缓存淘汰与启动恢复
-internal/platform/pythonenv/     Python 解释器解析、版本约束、每插件 venv/pip/uv 与懒启动 runtime
-internal/services/goalservice/   Goal 状态机：预算/重试/验收、goal 持久化与阶段推进服务
-internal/services/twcplan/       TWC planner 调用、候选校验、有限重试、apply/回滚
-internal/services/roundhost/      Host round action、活动 run 互斥与 run 准入适配
-internal/host/          Host 基础：项目路径/ID、ProjectContext/ProjectRegistry、RuntimeManager、PluginRuntimeState、RunState 活动 run、LoggedStore 装饰器、插件 token/scheduler/capability host/runtime factory 构建、token/审批注册、activity 快照、实例锁/HTTP server/日志等进程基础设施
-internal/support/contractdocs/ 内嵌 docs 专题 / 规则查询（truss docs / explain、MCP resources）
-internal/adapters/mcp/          MCP 治理面（stdio JSON-RPC；含 round_start/round_finish/twc_context）
-twc/project/           TWC 内核：项目规格 / WorkflowDAG 契约 + project check / 激活检查
-twc/workspace/         TWC 内核：WorkspaceSpec + workspace check + 默认工作区 / runs
-twc/workflow/          TWC 内核：WorkflowDAG 执行引擎
-twc/planner/           TWC 规划层契约：TwcPlan 请求/响应与 Planner 接口
-twc/round/             M30：项目级 stateVersion + round start/finish + lease/fencing/context/handoff（.truss/rounds.json）
-sdk/                   Go SDK（exec/wasm）与 sdk/python/truss_sdk.py
-templates/             内嵌演示模板（demo-web）与模板源码
-tests/e2e/             手工端到端冒烟脚本
-truss-plugins/timeooout-site-workflow/ 文档站构建/校验 Python 插件（含 MkDocs hook）
-truss-plugins/timeooout-cr-ledger/    CR 台账 render/check/show Python 插件（cr 流）
-truss-plugins/timeooout-dev-workflow/  仓库开发工作流 Python 插件；scripts/ 放自检与分发辅助脚本
-docs/                  规格与专题文档
-.devnote/              决策与理由（为什么这么选）
-.codereview/           评审与验收归档（历史记录，不是当前进度）
+cmd/truss/                          程序入口（serve / build / run / project / workspace / mcp / twc）
+internal/app/                       唯一组合根：启动顺序、生命周期与 stack 装配
+
+# adapters — 外部协议边界
+internal/adapters/httpapi/          HTTP 路由、Host 白名单与内嵌演示页
+internal/adapters/mcp/              MCP 治理面（stdio JSON-RPC；含 round_start/round_finish/twc_context）
+
+# host — 宿主进程与多项目运行时
+internal/host/                      Host 基础：项目路径/ID、ProjectContext/ProjectRegistry、RuntimeManager、PluginRuntimeState、RunState、LoggedStore、能力/调度 host 构建、审批、activity、HTTP server 等
+
+# services — 领域用例与 workflow builtin 服务
+internal/services/devbuiltins/      开发 workflow builtin（project-check / go-test / go-vet / cross-build / doc-sync / fix / consolidate）
+internal/services/goalservice/      Goal 状态机：预算/重试/验收、goal 持久化与阶段推进服务
+internal/services/pluginconfig/     插件有效配置合并（默认 < 工作区 < 项目）
+internal/services/recordsbuiltins/  标准记录 builtin（records-validate / index-build / CR record）
+internal/services/roundhost/         Host round action、活动 run 互斥与 run 准入适配
+internal/services/runhost/          workflow 单次 run 执行、异步入口、decision 等待与 journal 采集
+internal/services/twcplan/          TWC planner 调用、候选校验、有限重试、apply/回滚
+
+# storage — 磁盘布局与持久化
+internal/storage/registry/          安装记录、哈希、zip 解析、Python 附加脚本
+internal/storage/runstore/          workflow run.json 持久化、列表/查找、缓存淘汰与启动恢复
+
+# platform — 运行时、调度与平台能力
+internal/platform/build/            编译、AST 能力扫描、打包（exec/wasm/python）
+internal/platform/capability/       能力网关（策略、路径约束）
+internal/platform/pythonenv/        Python 解释器解析、版本约束、每插件 venv/pip/uv 与懒启动 runtime
+internal/platform/runtime/          运行时接口与 exec / wasm / python 实现
+internal/platform/scheduler/        按拓扑分层启停插件（同层并发、失败回滚）
+internal/platform/toolchain/        Go / Python 工具链下载与解压
+
+# contract — 数据契约与诊断
+internal/contract/manifest/         清单结构、身份字段与校验
+internal/contract/graph/            依赖图算法
+internal/contract/gate/             图规则与批次规则
+internal/contract/repair/           代价模型、贪心 / 前瞻 / 局部搜索
+internal/contract/records/          标准记录契约与内嵌模板（ROADMAP / devnote / CR round）
+
+# support — 低耦合工具
+internal/support/bus/               事件总线注册表（topic → 订阅插件）
+internal/support/contractdocs/      内嵌 docs 专题 / 规则查询（truss docs / explain、MCP resources）
+internal/support/logging/           会话日志与崩溃现场
+internal/support/repocheck/         仓库自检门禁：文件头、文档事实、依赖/分层规则（go test）
+
+# twc — TWC 领域内核（保持原位）
+twc/project/                        TWC 内核：项目规格 / WorkflowDAG 契约 + project check / 激活检查
+twc/workspace/                      TWC 内核：WorkspaceSpec + workspace check + 默认工作区 / runs
+twc/workflow/                       TWC 内核：WorkflowDAG 执行引擎
+twc/planner/                        TWC 规划层契约：TwcPlan 请求/响应与 Planner 接口
+twc/round/                          M30：stateVersion + round start/finish + lease/fencing/context/handoff（dataDir RoundJournal）
+
+sdk/                                Go SDK（exec/wasm）与 sdk/python/truss_sdk.py
+templates/                          内嵌演示模板（demo-web）与模板源码
+tests/e2e/                          手工端到端冒烟脚本
+truss-plugins/timeooout-site-workflow/  文档站构建/校验 Python 插件（含 MkDocs hook）
+truss-plugins/timeooout-cr-ledger/      CR 台账 render/check/show Python 插件（cr 流）
+truss-plugins/timeooout-dev-workflow/   仓库开发工作流 Python 插件；scripts/ 放自检与分发辅助脚本
+docs/                               规格与专题文档
+.devnote/                           决策与理由（为什么这么选）
+.codereview/                        评审与验收归档（历史记录，不是当前进度）
 ```
 
 依赖方向单向（逐包依赖表见 [docs/architecture.md](docs/architecture.md) §3）。包清单由 `internal/support/repocheck` 门禁测试

@@ -1,6 +1,6 @@
 // 本文件（records.go）：标准记录通用 builtin（records-validate / index-build / cr-result）。
 //
-// 记录契约见 .devnote/0087-records-contract-and-workflow-order.md；模板来自 internal/records。
+// 记录契约见 .devnote/0087-records-contract-and-workflow-order.md；模板来自 internal/contract/records。
 //
 // truss: v2.5.8-alpha
 

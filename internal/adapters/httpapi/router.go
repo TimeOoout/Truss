@@ -1,7 +1,7 @@
 // Package httpapi 只负责 HTTP 编解码与路由分发，不承载任何业务逻辑。
 //
 // 这是 CONVENTIONS.md 里定下的第三条纪律：handler 只做「解码 → 调用 → 编码」，
-// 业务规则一律下沉到 internal/gate、internal/repair 等包。
+// 业务规则一律下沉到 internal/contract/gate、internal/contract/repair 等包。
 //
 // v1 使用标准库 net/http 而不是 Web 框架：本服务的路由只有 4 个、流量来自本机界面
 // （当前是内嵌演示页，M16 会换成官方 UI），框架带来的路由性能优势在这里毫无意义，

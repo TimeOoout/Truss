@@ -106,7 +106,7 @@ func Run(ctx context.Context, cfg Config) error {
 	reg.SetVersion(cfg.Version)
 	slog.Info("registry opened", "root", dataDir, "installed", len(reg.List()))
 
-	// 日志按启动时间分组；每条事件即写即刷（见 internal/logging 的说明）。
+	// 日志按启动时间分组；每条事件即写即刷（见 internal/support/logging 的说明）。
 	// meta 里记一份插件快照：崩溃后回看"当时装了什么"，比事后猜有用。
 	snapshot := make([]map[string]any, 0)
 	for _, rec := range reg.List() {

@@ -1,4 +1,4 @@
-// 本文件（layering_test.go）：0094 internal 按层分组的迁移期归属与依赖方向门禁。
+// 本文件（layering_test.go）：0094 internal 按层分组的归属与依赖方向门禁。
 //
 // truss: v2.5.8-alpha
 
@@ -15,10 +15,6 @@ import (
 	"strings"
 	"testing"
 )
-
-// legacyFlatLayer 是迁移期旧扁平路径 allowlist。
-// 切片 5 完成后已清零；切片 6 收口时删除本表与 layerOfPackage 的兼容分支。
-var legacyFlatLayer = map[string]string{}
 
 // layerDeps 是 0094 §1 的跨层依赖允许表（同层既有依赖另见 sameLayerAllowed）。
 var layerDeps = map[string]map[string]bool{
@@ -60,11 +56,8 @@ func layerOfPackage(rel string) (string, bool) {
 	if rel == "app" || rel == "host" {
 		return rel, true
 	}
-	if layer, ok := legacyFlatLayer[rel]; ok {
-		return layer, true
-	}
 	layer, rest, ok := strings.Cut(rel, "/")
-	if !ok || rest == "" {
+	if !ok || rest == "" || strings.Contains(rest, "/") {
 		return "", false
 	}
 	switch layer {
@@ -105,18 +98,29 @@ func packageImportsForLayerGate(t *testing.T, root, relDir string) []string {
 	return out
 }
 
-// TestLayerOwnership 检查 internal 下的包都位于 0094 分层目录或剩余迁移期 allowlist。
+// TestLayerOwnership 检查 internal 顶层只有 0094 的 8 个层目录，包都在分层路径内且不再有旧扁平路径。
 func TestLayerOwnership(t *testing.T) {
 	root := repoRoot(t)
+	entries, err := os.ReadDir(filepath.Join(root, "internal"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	allowedTop := map[string]bool{"app": true, "host": true, "adapters": true, "services": true, "storage": true, "platform": true, "contract": true, "support": true}
+	for _, e := range entries {
+		if !e.IsDir() {
+			if strings.HasSuffix(e.Name(), ".go") {
+				t.Errorf("internal/%s: 不允许直接放在 internal 根下的 Go 文件", e.Name())
+			}
+			continue
+		}
+		if !allowedTop[e.Name()] {
+			t.Errorf("internal/%s: 0094 冻结的分层顶层目录只有 app/adapters/host/services/storage/platform/contract/support", e.Name())
+		}
+	}
 	for _, dir := range goPackageDirs(t, root, "internal") {
 		rel := strings.TrimPrefix(dir, "internal/")
 		if _, ok := layerOfPackage(rel); !ok {
 			t.Errorf("%s: 0094 分层门禁不认识的 internal 包，请迁移到 app/adapters/host/services/storage/platform/contract/support", dir)
-		}
-	}
-	for legacy := range legacyFlatLayer {
-		if _, err := os.Stat(filepath.Join(root, "internal", filepath.FromSlash(legacy))); err != nil {
-			t.Errorf("legacy allowlist 已过时：internal/%s 不存在（迁移后请移除条目）", legacy)
 		}
 	}
 }

@@ -1,6 +1,6 @@
 // 本文件（goal.go）：app 的 goal action 适配器与 runtime 端口接线。
 //
-// 领域状态机、持久化、预算/快照/验收逻辑都在 internal/goalservice；这里只负责
+// 领域状态机、持久化、预算/快照/验收逻辑都在 internal/services/goalservice；这里只负责
 // 项目解析、GoalMu/ActMu 调用顺序，以及把 round/run/activity 适配给 goalservice 端口。
 //
 // truss: v2.5.8-alpha

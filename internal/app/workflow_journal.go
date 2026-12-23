@@ -1,5 +1,5 @@
 // 本文件（workflow_journal.go）：app 对 runhost journal 采集的兼容薄入口。
-// round 收口 reconcile 已迁至 internal/roundhost/reconcile.go。
+// round 收口 reconcile 已迁至 internal/services/roundhost/reconcile.go。
 //
 // truss: v2.5.8-alpha
 

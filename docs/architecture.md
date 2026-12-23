@@ -1,6 +1,6 @@
 # Truss 架构总览
 
-> 对应版本：v2.3.0-alpha（最后核对 2026-12-19）
+> 对应版本：v2.5.8-alpha（最后核对 2026-12-23）
 > 本文回答四个问题：**系统由什么组成、每个包负责什么、状态存在哪、一次操作怎么流动。**
 
 ---
@@ -19,34 +19,39 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 
 ## 2. 系统总览
 
+0094 完成后，`internal/` 按技术层分组；依赖只能自上而下，禁止反向或跨层旁路（`repocheck` 的 `TestLayerOwnership` / `TestLayerDependencyDirections` 守卫）：
+
 ```text
-┌────────────────────────────── truss.exe（宿主，单文件）──────────────────────────────┐
-│                                                                                      │
-│  cmd/truss ──> internal/app ── 组装点：注册表 / 日志 / 调度器 / 能力网关 / HTTP       │
-│                    │                                                                 │
-│    ┌───────────────┼────────────────┬────────────────┬───────────────┐               │
-│    ▼               ▼                ▼                ▼               ▼               │
-│  registry       scheduler        capability       logging        httpapi             │
-│  （安装记录）   （分层启停）      （能力网关）      （会话日志）    （HTTP 路由）       │
-│    │               │                │                                │               │
-│    ▼               ▼                ▼                                ▼               │
-│  gate ──> graph   runtime        manifest                        build/toolchain     │
-│  （校验）  （图）  （子进程）      （清单）                        （构建）             │
-│                    │                                                                 │
-│                    ▼                                                                 │
-│              repair（图编辑：贪心 + 前瞻 + 穷举对照）                                 │
-│                                                                                      │
-└──────────────────────────────────┬───────────────────────────────────────────────────┘
-                                   │ 127.0.0.1 环回 HTTP
-                     ┌─────────────┴─────────────┐
-                     ▼                           ▼
-              exec 插件子进程              wasm（M10 第一版，wazero/wasip1）
-              /health /call ←宿主调用
-              /v1/capability →宿主鉴权
+cmd/truss ──▶ internal/app（唯一组合根：装配、启动与生命周期）
+                  │
+    ┌─────────────┼──────────────┬───────────────┬────────────────┐
+    ▼             ▼              ▼               ▼                ▼
+internal/      internal/     internal/        internal/       internal/
+adapters       host          services         storage         platform
+    │             │              │               │                │
+    └─────────────┴──────────────┴───────────────┘                │
+                  ▼                                               ▼
+            internal/contract ◀───────────────────────────────────┘
+                  ▲
+                  │
+               twc/*（领域内核；只允许依赖 contract）
+
+internal/support：低耦合工具（bus / logging / contractdocs / repocheck），仅标准库（contractdocs 使用内嵌 docs 资源）
 ```
 
-**进程模型**：v1 只有 exec 形态——插件是独立子进程，通过环回 HTTP 与宿主通信。
-宿主启动插件时注入 `TRUSS_HOST_ADDR` / `TRUSS_HOST_TOKEN` / `TRUSS_PLUGIN_DIR` / `TRUSS_PLUGIN_DATA`。
+层间允许依赖（同层只保留基线既有边，完整白名单见 `internal/support/repocheck/layering_test.go`）：
+
+- `internal/app` → 所有层与 `twc/*`
+- `internal/adapters` → host / services / storage / twc / platform / contract / support
+- `internal/host` → services / storage / twc / platform / contract / support
+- `internal/services` → storage / twc / platform / contract / support
+- `internal/storage` → twc / platform / contract / support
+- `internal/platform` → contract（同层既有依赖：pythonenv→runtime/toolchain、runtime→capability、scheduler→runtime）
+- `internal/contract` → 仅同层既有依赖
+- `internal/support` → 仅标准库
+- `twc/*` → contract（保留 twc 领域内的既有依赖）
+
+**进程模型**：exec 插件是独立子进程，通过 127.0.0.1 环回 HTTP 与宿主通信；wasm 插件在宿主 wazero 实例中运行。宿主启动 exec 插件时注入 `TRUSS_HOST_ADDR` / `TRUSS_HOST_TOKEN` / `TRUSS_PLUGIN_DIR` / `TRUSS_PLUGIN_DATA`。
 
 ## 3. 包结构
 
@@ -85,12 +90,13 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 | `twc/round` | M30 检查点协议：项目级 stateVersion + round start/finish + lease/fencing/context/handoff；`round.Store` 固定 canonical 项目根与显式 dataDir，管理 rounds.json 生命周期索引与 rounds/<roundId>.json RoundJournal（原子写/文件锁/事务回滚/冲突拒绝） | twc/project, contract/records |
 | `internal/adapters/mcp` | MCP 治理面（stdio JSON-RPC 2.0）：只读治理工具 + round 检查点 + 可选 -allow-write 具名写工具（workflow/run/planner/plugin lifecycle）+ resources | support/contractdocs, contract/gate, contract/manifest, storage/registry, contract/repair, twc/project, twc/round |
 | `internal/support/contractdocs` | 内嵌 docs 专题与规则查询（truss docs / explain、MCP resources） | 标准库 |
+| `internal/support/repocheck` | 仓库自检门禁：文件头/文档契约/依赖与分层规则（仅测试期 AST/import 解析；非测试文件仅包声明） | 标准库 |
 | `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、工作区、插件配置、项目工作流入口、TWC planner 适配、事件总线 | support/bus, platform/capability, services/devbuiltins, services/goalservice, host, adapters/httpapi, support/logging, contract/manifest, services/pluginconfig, platform/pythonenv, storage/registry, services/roundhost, services/runhost, storage/runstore, platform/runtime, platform/scheduler, services/twcplan, twc/planner, twc/project, twc/round, twc/workflow, twc/workspace |
 | `sdk`（公开） | 插件作者 API：`Plugin` / `Tool` / `ReadFile` / `WriteFile` / `Call` / `Config` / `Startup` | 标准库 |
 
 **三条硬纪律**（违反即驳回，见 `CONVENTIONS.md`）：
 1. 调度层不 import 具体运行时实现
-2. `graph` / `gate` / `repair` 不 import 网络、进程、WASM 包
+2. `contract/graph` / `contract/gate` / `contract/repair` 不 import 网络、进程、WASM 包
 3. HTTP 层不承载业务逻辑
 
 ## 4. 数据布局

@@ -1,6 +1,6 @@
 // 本文件（workflow_runs.go）：工作流运行历史的 app 协调层。
 //
-// 存储、目录、列表、缓存策略和恢复实现已迁到 internal/runstore；本文件保留
+// 存储、目录、列表、缓存策略和恢复实现已迁到 internal/storage/runstore；本文件保留
 // 活动 run 注册表、项目归属过滤、审批注入和 Host run root 协调。
 //
 // truss: v2.5.8-alpha

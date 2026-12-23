@@ -292,7 +292,7 @@ func Call(ctx context.Context, plugin, tool string, input []byte) ([]byte, error
 	return []byte(out.Data), nil
 }
 
-// eventToolName 是 SDK 自动处理的保留工具名，和 internal/bus.EventToolName 一致；用户工具不应使用该名字。
+// eventToolName 是 SDK 自动处理的保留工具名，和 internal/support/bus.EventToolName 一致；用户工具不应使用该名字。
 const eventToolName = "__truss_event"
 
 var eventHandlers = struct {

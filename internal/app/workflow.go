@@ -1,7 +1,7 @@
 // 本文件（workflow.go）：项目工作流入口的宿主适配：项目解析/admission/runtime 分发与 builtin 注册。
 //
 // 职责：加载项目规格与 workflow，校验项目、按项目插件引用找到已安装实例，接到 scheduler.Call，
-// 单次 run 执行（run 记录、插件调用、decision、journal 采集）委托 internal/runhost。
+// 单次 run 执行（run 记录、插件调用、decision、journal 采集）委托 internal/services/runhost。
 //
 // truss: v2.5.8-alpha
 

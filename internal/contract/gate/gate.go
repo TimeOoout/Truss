@@ -1,7 +1,7 @@
 // Package gate 是 TrussGate 的校验层：对一组插件执行结构规则与图规则，
 // 产出结构化的违规清单。
 //
-// 本包只做**判定**，不做修复。修复（Truss Repair）是独立的一层（internal/repair），
+// 本包只做**判定**，不做修复。修复（Truss Repair）是独立的一层（internal/contract/repair），
 // 因为它需要代价模型和搜索算法，混在一起会让这里的每个测试都变慢。
 //
 // 判定分两类，都在本包里按同一套 Violation 结构输出：

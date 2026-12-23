@@ -307,3 +307,11 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - 测试：新增 `internal/host/pluginruntime_test.go` 覆盖 token 去重/反查、capability host 构造、scheduler 构造。
 - 依赖：host 新增 runtime、scheduler；`docs/architecture.md` 已更新。
 - **仍留在 app**：`stack.load` 中 factory 与旧栈停止/替换（10b/10c）、startErr/reload/close/reapIdle/open/stopAll/stop/statuses/pluginsNow、活动 run 状态（11）、app.go 收尾（12）。
+
+### 切片 10b（第一批）：Host PluginRuntimeState
+
+- `internal/host/runtime_state.go` 新增 `PluginRuntimeState`：持有一次 load 的 scheduler、capability host 与不可变 token/ctl map，提供锁安全的 `Scheduler`/`Host`/`Start`/`Replace`/`CTL`（复制）/`HasCTL`；`Replace` 原子替换并返回旧 scheduler，保持“先构建、后替换、锁外 Stop”的契约。
+- app `stack` 删除 `mu`、`sched`、`host`、`ctl`、`tokens` 五个字段，改为 `pluginState *host.PluginRuntimeState`；`hostNow`/`schedNow`/`pluginsNow`/`statuses`/`load`/`startErr` 与 `stackForPluginToken` 改走 host state。测试夹具不再直接构造 `&stack{ctl:...}`，改走 `newStack + pluginState.Replace`。
+- 新增 `internal/host/runtime_state_test.go`：空状态、Replace 返回旧 scheduler、CTL 复制隔离、HasCTL、空 scheduler Start 安全。
+- 顺手更新 `project_runtime.go` 文件头版本到 v2.5.8-alpha。
+- **仍留在 app**：`load` 的 runtime factory 接线、旧 scheduler Stop 后 hook；`reload`/`close`/`reapIdle`/`open`/`stopAll`/`stop` 与 `statuses` 合并/排序策略留 10b 后续/10c。

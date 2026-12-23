@@ -2,7 +2,7 @@
 //
 // 每个项目有自己的 scheduler/host/tokens/runMu；全局 HTTP 端点按插件 token 找到对应项目 stack。
 //
-// truss: v2.5.5-alpha
+// truss: v2.5.8-alpha
 package app
 
 import (
@@ -87,17 +87,11 @@ func (s *stack) stackForPluginToken(token string) *stack {
 		return rt != nil && (rt.runtimeGen == pc.RuntimeGen || rt.hasActiveRuns())
 	})
 	for _, rt := range runtimes {
-		rt.mu.RLock()
-		_, ok := rt.ctl[token]
-		rt.mu.RUnlock()
-		if ok {
+		if rt.pluginState.HasCTL(token) {
 			return rt
 		}
 	}
-	s.mu.RLock()
-	_, ok := s.ctl[token]
-	s.mu.RUnlock()
-	if ok {
+	if s.pluginState.HasCTL(token) {
 		return s
 	}
 	return nil

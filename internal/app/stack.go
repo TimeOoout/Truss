@@ -34,8 +34,6 @@ import (
 
 // stack 持有所有"随安装/卸载变化"的状态。
 type stack struct {
-	mu sync.RWMutex
-
 	// reloadMu 串行化重建：两个并发安装不能同时停旧栈、换新栈（CR-071）。
 	reloadMu sync.Mutex
 
@@ -54,9 +52,10 @@ type stack struct {
 	// runtimeGen is the generation this runtime stack was built for (project runtimes only).
 	runtimeGen uint64
 
-	reg      *registry.Registry
-	hostAddr string
-	logf     func(event string, fields map[string]any)
+	reg         *registry.Registry
+	hostAddr    string
+	logf        func(event string, fields map[string]any)
+	pluginState *host.PluginRuntimeState
 
 	// runStateMu 保护 activeRuns。单个活动 run 时 project:/run: 指向它；
 	// 并发多个 run 时两者 fail closed（空），避免跨 run 串写。
@@ -73,11 +72,6 @@ type stack struct {
 
 	// newRuntime 可注入的运行时工厂：测试用它替换真实子进程（集成测试需要）。
 	newRuntime func(*manifest.Manifest) (runtime.Runtime, error)
-
-	sched  *scheduler.Scheduler
-	host   *capability.Host
-	ctl    map[string]string
-	tokens map[string]string
 
 	// events 是插件事件总线（topic → 订阅插件名）；subscription 生命周期跟进程一致，load 时 prune 已卸载插件。
 	events *bus.Broker
@@ -124,39 +118,29 @@ func effectiveAllowlist(ws *workspace.Workspace, proj *project.ProjectSpec) []st
 func newStack(reg *registry.Registry, hostAddr string,
 	logf func(string, map[string]any)) *stack {
 	return &stack{
-		reg:      reg,
-		hostAddr: hostAddr,
-		logf:     logf,
-		ctl:      map[string]string{},
-		tokens:   map[string]string{},
-		projects: host.NewProjectRegistry[*stack](),
-		events:   bus.New(),
+		reg:         reg,
+		hostAddr:    hostAddr,
+		logf:        logf,
+		pluginState: host.NewPluginRuntimeState(),
+		projects:    host.NewProjectRegistry[*stack](),
+		events:      bus.New(),
 	}
 }
 
 func (s *stack) hostNow() *capability.Host {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.host
+	return s.pluginState.Host()
 }
 
 func (s *stack) pluginsNow() map[string]string {
-	out := map[string]string{}
-	s.mu.RLock()
-	for k, v := range s.ctl {
-		out[k] = v
-	}
-	s.mu.RUnlock()
+	out := s.pluginState.CTL()
 	s.projectReg().Lock()
 	for _, pc := range s.projectReg().ProjectsLocked() {
 		if pc.Runtime == nil || (pc.Runtime.runtimeGen != pc.RuntimeGen && !pc.Runtime.hasActiveRuns()) {
 			continue
 		}
-		pc.Runtime.mu.RLock()
-		for k, v := range pc.Runtime.ctl {
+		for k, v := range pc.Runtime.pluginState.CTL() {
 			out[k] = v
 		}
-		pc.Runtime.mu.RUnlock()
 	}
 	s.projectReg().Unlock()
 	return out
@@ -169,16 +153,12 @@ func (s *stack) hasActiveRuns() bool {
 }
 
 func (s *stack) schedNow() *scheduler.Scheduler {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.sched
+	return s.pluginState.Scheduler()
 }
 
 // statuses 暴露运行状态，供 /v1/plugins/status 与安装响应使用（CR-071）。
 func (s *stack) statuses() []scheduler.Status {
-	s.mu.RLock()
-	sched := s.sched
-	s.mu.RUnlock()
+	sched := s.schedNow()
 	var out []scheduler.Status
 	index := map[string]int{}
 	addStatus := func(items []scheduler.Status) {
@@ -207,10 +187,7 @@ func (s *stack) statuses() []scheduler.Status {
 	s.projectReg().Unlock()
 	sort.Slice(runtimes, func(i, j int) bool { return runtimes[i].projectRootDir() < runtimes[j].projectRootDir() })
 	for _, rt := range runtimes {
-		rt.mu.RLock()
-		rs := rt.sched
-		rt.mu.RUnlock()
-		if rs != nil {
+		if rs := rt.schedNow(); rs != nil {
 			addStatus(rs.Status())
 		}
 	}
@@ -381,13 +358,7 @@ func (s *stack) load(ctx context.Context) error {
 	capHost := host.NewCapabilityHost(manifests, s.projectSpec(), s.approvalManager(), dirs, s.projectRootDir())
 
 	// 新栈构建成功，先原子替换指针（避免窗口内 open/close 拿到已停止的旧调度器），再停旧栈。
-	s.mu.Lock()
-	old := s.sched
-	s.sched = sched
-	s.host = capHost
-	s.tokens = tokens
-	s.ctl = ctl
-	s.mu.Unlock()
+	old := s.pluginState.Replace(sched, capHost, tokens, ctl)
 	if old != nil {
 		_ = old.Stop(context.WithoutCancel(ctx))
 	}
@@ -402,13 +373,7 @@ func (s *stack) load(ctx context.Context) error {
 
 // startErr 启动当前调度器并返回失败原因
 func (s *stack) startErr(ctx context.Context) error {
-	s.mu.RLock()
-	sched := s.sched
-	s.mu.RUnlock()
-	if sched == nil {
-		return nil
-	}
-	return sched.Start(ctx)
+	return s.pluginState.Start(ctx)
 }
 
 // reload 是安装/卸载之后的完整重建：load + 重新打开此前处于 running 的插件。

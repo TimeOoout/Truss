@@ -247,7 +247,8 @@ func TestListenFallbackReturnsDialableActualAddr(t *testing.T) {
 
 func TestCR298ActiveRuntimeStaysRoutableWhileStale(t *testing.T) {
 	st := newStack(nil, "127.0.0.1:1", nil)
-	rt := &stack{ctl: map[string]string{"tok": "p"}}
+	rt := newStack(nil, "127.0.0.1:1", nil)
+	rt.pluginState.Replace(nil, nil, nil, map[string]string{"tok": "p"})
 	rt.activeRuns = map[string]runScope{"run-1": {}}
 	pc := &projectContext{Runtime: rt, RuntimeGen: 1}
 	st.projectReg().ProjectsLocked()["p"] = pc

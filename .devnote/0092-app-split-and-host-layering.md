@@ -322,3 +322,11 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - app `stack.go`：新增 `schedulersNow()` 统一收集主栈+runtime scheduler；`reload` 改 `RunningPluginIDs`/`ReopenRunningPlugins`；`close` 改 `CloseOnSchedulers`；`reapIdle`/`stopAll` 改 host；`statuses` 只按原顺序收集 sets 后交 `MergePluginStatuses`；删除不再使用的 errors import。
 - 测试：新增 `internal/host/plugin_lifecycle_test.go` 覆盖状态 running 优先合并与空 scheduler 集合安全；原 app 安装/重载/关闭/空闲回收测试继续通过。
 - **仍留在 app**：`load` 的 runtime factory 接线、旧 scheduler Stop 后 hook，`open` 的 record→name/version 查找与 host.ResetUsage，`reload`/`stop` 的控制流（调用 host helper 的 app wrapper），`statuses`/`pluginsNow` 的 runtime 收集与排序；后续 10c 端口收口。
+
+### 切片 10c（第一批）：插件 runtime factory 端口化
+
+- `internal/host/pluginruntime.go` 新增 `PluginFactoryDeps` 与 `NewPluginRuntimeFactory`：迁出 exec/wasm/python 的 runtime 构建策略（pluginconfig 合并、exec options/env/timeouts、Python lazy runtime、WASM OpenFile/Capability 的 permission.request/plugin.call/bus.* 分发与审计日志）。
+- app `stack.load` 不再内嵌 factory 大闭包，改为向 host 传 `PluginFactoryDeps` 端口（tokens/spec/hostAddr/projectRoot/logf/newRuntime/pythonInterpreter/preparePythonRuntime/capDeps.OpenFileForPlugin/hostNow/callPlugin/busSubscribe/busPublish/capDeps.ExecForPlugin）；factory 行为保持。
+- 测试：`pluginruntime_test.go` 新增缺 token 的 factory 错误测试；app plugin runtime 现有集成测试验证 factory 路径。
+- 依赖：host 增加 pluginconfig、pythonenv；docs/architecture.md 已更新。
+- **仍在 app**：`stack.load` 中 scheduler 创建后的替换/Stop/applyRunRoots（10c 剩余）、`open`、`reload`、`stop` 控制流；切片 11 Run 状态、12 app.go 收尾。

@@ -8,11 +8,16 @@
 package host
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/TimeOoout/truss/internal/capability"
 	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/pluginconfig"
+	"github.com/TimeOoout/truss/internal/pythonenv"
 	"github.com/TimeOoout/truss/internal/runtime"
 	"github.com/TimeOoout/truss/internal/scheduler"
 	"github.com/TimeOoout/truss/twc/project"
@@ -65,4 +70,150 @@ func NewCapabilityHost(manifests []*manifest.Manifest, spec *project.ProjectSpec
 		capability.WithApprovals(approvals)), dataRoot,
 		capability.WithWorkspaceRoot(""),
 		capability.WithProjectRoot(projectRoot))
+}
+
+// PluginFactoryDeps are the explicit ports needed to construct plugin runtimes.
+type PluginFactoryDeps struct {
+	Tokens               map[string]string
+	ProjectSpec          *project.ProjectSpec
+	HostAddr             string
+	ProjectRoot          string
+	Logf                 func(string, map[string]any)
+	NewRuntime           func(*manifest.Manifest) (runtime.Runtime, error)
+	PythonInterpreter    func(context.Context) (string, error)
+	PreparePythonRuntime func(context.Context, string, *manifest.Manifest, string) (string, error)
+	OpenFileForPlugin    func(string, string, string) (*capability.OpenedFile, error)
+	HostNow              func() *capability.Host
+	CallPlugin           func(context.Context, string, string, string, int, json.RawMessage) (json.RawMessage, error)
+	BusSubscribe         func(context.Context, string, string) error
+	BusPublish           func(context.Context, string, string, json.RawMessage) error
+	ExecForPlugin        func(string, string, map[string]string) (any, error)
+}
+
+// NewPluginRuntimeFactory builds the manifest → runtime factory with the original exec/wasm/python policy.
+func NewPluginRuntimeFactory(deps PluginFactoryDeps, dirs, pluginDirs map[string]string) func(*manifest.Manifest) (runtime.Runtime, error) {
+	return func(m *manifest.Manifest) (runtime.Runtime, error) {
+		name := m.Declared.Name
+		pt, ok := deps.Tokens[name]
+		if !ok {
+			return nil, fmt.Errorf("插件 %s 缺少已分配令牌", name)
+		}
+		// M23：合并插件默认 → 工作区 pluginDefaults → 项目 plugins.<id>.config，
+		// 通过 TRUSS_PLUGIN_CONFIG 交给插件（sdk.Config() 读取）。
+		cfg, cfgErr := pluginconfig.Resolve(m, nil, deps.ProjectSpec)
+		if cfgErr != nil {
+			return nil, cfgErr
+		}
+		if deps.NewRuntime != nil {
+			return deps.NewRuntime(m)
+		}
+		opts := []runtime.ExecOption{
+			runtime.WithWorkDir(pluginDirs[name], dirs[name]),
+			runtime.WithToken(pt),
+			// CI/冷缓存下 go build 类插件工具可能超过 30s；给工具调用 2 分钟预算。
+			runtime.WithTimeouts(0, 0, 2*time.Minute),
+			runtime.WithEnv(
+				"TRUSS_HOST_ADDR="+deps.HostAddr,
+				"TRUSS_HOST_TOKEN="+pt,
+				"TRUSS_PLUGIN_CONFIG="+string(cfg),
+				"TRUSS_PROJECT_ROOT="+deps.ProjectRoot,
+			),
+		}
+		if m.Declared.Mode == manifest.ModePython {
+			// CR-127：解释器解析（含自动下载）与 venv/pip 准备都移到 Open/Start（请求 ctx，最长 10 分钟）；
+			// load 的 factory 只构造懒运行时，不做网络/磁盘重活。
+			pyOpts := append([]runtime.ExecOption{}, opts...)
+			return pythonenv.NewLazyRuntime(name, func(ctx context.Context) (runtime.Runtime, error) {
+				py, perr := deps.PythonInterpreter(ctx)
+				if perr != nil {
+					return nil, perr
+				}
+				prepared, err := deps.PreparePythonRuntime(ctx, name, m, py)
+				if err != nil {
+					return nil, err
+				}
+				return runtime.NewPythonFromManifestWithInterpreter(m, prepared, pyOpts...)
+			}), nil
+		}
+		if m.Declared.Mode == manifest.ModeWasm {
+			return runtime.NewWasmFromManifest(m, runtime.WasmConfig{
+				WorkDir: pluginDirs[name],
+				Env: []string{
+					"TRUSS_PLUGIN_CONFIG=" + string(cfg),
+					"TRUSS_PLUGIN_NAME=" + m.Declared.Name,
+					"TRUSS_PLUGIN_VERSION=" + m.Declared.Version,
+					"TRUSS_PLUGIN_DATA=" + dirs[name],
+					"TRUSS_PROJECT_ROOT=" + deps.ProjectRoot,
+				},
+				OpenFile: func(_ context.Context, path, mode string) (runtime.WasmFile, error) {
+					f, err := deps.OpenFileForPlugin(name, path, mode)
+					if err != nil {
+						return nil, err
+					}
+					return f, nil
+				},
+				Audit: deps.Logf,
+				Capability: func(ctx context.Context, capName string, args map[string]string) (any, error) {
+					switch capName {
+					case "permission.request":
+						h := deps.HostNow()
+						if h == nil {
+							return nil, fmt.Errorf("能力网关未就绪")
+						}
+						ap, err := h.RequestApproval(name, args["capability"], args["reason"])
+						if err != nil {
+							return nil, err
+						}
+						return ap, nil
+					case "plugin.call":
+						input := json.RawMessage(strings.TrimSpace(args["input"]))
+						if len(input) == 0 {
+							input = json.RawMessage("null")
+						}
+						depth := runtime.CallDepth(ctx) + 1
+						if depth < 1 {
+							depth = 1
+						}
+						data, err := deps.CallPlugin(ctx, name, args["target"], args["tool"], depth, input)
+						if err != nil {
+							if deps.Logf != nil {
+								deps.Logf("plugin.call.denied", map[string]any{"caller": name, "target": args["target"], "tool": args["tool"], "error": err.Error(), "via": "wasm"})
+							}
+							return nil, err
+						}
+						if deps.Logf != nil {
+							deps.Logf("plugin.call", map[string]any{"caller": name, "target": args["target"], "tool": args["tool"], "depth": depth, "via": "wasm"})
+						}
+						return json.RawMessage(data), nil
+					case "bus.subscribe":
+						err := deps.BusSubscribe(ctx, name, args["topic"])
+						if deps.Logf != nil {
+							if err != nil {
+								deps.Logf("bus.subscribe.denied", map[string]any{"caller": name, "topic": args["topic"], "error": err.Error(), "via": "wasm"})
+							} else {
+								deps.Logf("bus.subscribe", map[string]any{"caller": name, "topic": args["topic"], "via": "wasm"})
+							}
+						}
+						return nil, err
+					case "bus.publish":
+						data := args["data"]
+						if strings.TrimSpace(data) == "" {
+							data = "null"
+						}
+						err := deps.BusPublish(ctx, name, args["topic"], json.RawMessage(data))
+						if deps.Logf != nil {
+							if err != nil {
+								deps.Logf("bus.publish.denied", map[string]any{"caller": name, "topic": args["topic"], "error": err.Error(), "via": "wasm"})
+							} else {
+								deps.Logf("bus.publish", map[string]any{"caller": name, "topic": args["topic"], "via": "wasm"})
+							}
+						}
+						return nil, err
+					}
+					return deps.ExecForPlugin(name, capName, args)
+				},
+			})
+		}
+		return runtime.NewExecFromManifest(m, opts...)
+	}
 }

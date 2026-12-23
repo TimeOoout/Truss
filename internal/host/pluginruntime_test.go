@@ -5,6 +5,7 @@
 package host
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/TimeOoout/truss/internal/manifest"
@@ -40,5 +41,13 @@ func TestNewPluginScheduler(t *testing.T) {
 	s, err := NewPluginScheduler(nil, func(*manifest.Manifest) (runtime.Runtime, error) { return nil, nil }, 0)
 	if err != nil || s == nil {
 		t.Fatalf("scheduler construction failed: %v", err)
+	}
+}
+
+func TestPluginRuntimeFactoryRequiresToken(t *testing.T) {
+	factory := NewPluginRuntimeFactory(PluginFactoryDeps{Tokens: map[string]string{}}, nil, nil)
+	m := &manifest.Manifest{Declared: manifest.Declared{Name: "x", Version: "1"}}
+	if _, err := factory(m); err == nil || !strings.Contains(err.Error(), "缺少已分配令牌") {
+		t.Fatalf("missing token error = %v", err)
 	}
 }

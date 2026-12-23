@@ -9,11 +9,9 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
@@ -22,8 +20,6 @@ import (
 	"github.com/TimeOoout/truss/internal/host"
 	"github.com/TimeOoout/truss/internal/httpapi"
 	"github.com/TimeOoout/truss/internal/manifest"
-	"github.com/TimeOoout/truss/internal/pluginconfig"
-	"github.com/TimeOoout/truss/internal/pythonenv"
 	"github.com/TimeOoout/truss/internal/registry"
 	"github.com/TimeOoout/truss/internal/runtime"
 	"github.com/TimeOoout/truss/internal/scheduler"
@@ -219,133 +215,22 @@ func (s *stack) load(ctx context.Context) error {
 	tokens := tokenSet.Tokens
 	ctl := tokenSet.CTL
 
-	factory := func(m *manifest.Manifest) (runtime.Runtime, error) {
-		name := m.Declared.Name
-		pt, ok := tokens[name]
-		if !ok {
-			return nil, fmt.Errorf("插件 %s 缺少已分配令牌", name)
-		}
-
-		// M23：合并插件默认 → 工作区 pluginDefaults → 项目 plugins.<id>.config，
-		// 通过 TRUSS_PLUGIN_CONFIG 交给插件（sdk.Config() 读取）。
-		cfg, cfgErr := pluginconfig.Resolve(m, nil, s.projectSpec())
-		if cfgErr != nil {
-			return nil, cfgErr
-		}
-
-		if s.newRuntime != nil {
-			return s.newRuntime(m)
-		}
-
-		opts := []runtime.ExecOption{
-			runtime.WithWorkDir(pluginDirs[name], dirs[name]),
-			runtime.WithToken(pt),
-			// CI/冷缓存下 go build 类插件工具可能超过 30s；给工具调用 2 分钟预算。
-			runtime.WithTimeouts(0, 0, 2*time.Minute),
-			runtime.WithEnv(
-				"TRUSS_HOST_ADDR="+s.hostAddr,
-				"TRUSS_HOST_TOKEN="+pt,
-				"TRUSS_PLUGIN_CONFIG="+string(cfg),
-				"TRUSS_PROJECT_ROOT="+s.projectRootDir(),
-			),
-		}
-		if m.Declared.Mode == manifest.ModePython {
-			// CR-127：解释器解析（含自动下载）与 venv/pip 准备都移到 Open/Start（请求 ctx，最长 10 分钟）；
-			// load 的 factory 只构造懒运行时，不做网络/磁盘重活。
-			pyOpts := append([]runtime.ExecOption{}, opts...)
-			return pythonenv.NewLazyRuntime(name, func(ctx context.Context) (runtime.Runtime, error) {
-				py, perr := s.pythonInterpreter(ctx)
-				if perr != nil {
-					return nil, perr
-				}
-				prepared, err := s.preparePythonRuntime(ctx, name, m, py)
-				if err != nil {
-					return nil, err
-				}
-				return runtime.NewPythonFromManifestWithInterpreter(m, prepared, pyOpts...)
-			}), nil
-		}
-		if m.Declared.Mode == manifest.ModeWasm {
-			return runtime.NewWasmFromManifest(m, runtime.WasmConfig{
-				WorkDir: pluginDirs[name],
-				Env: []string{
-					"TRUSS_PLUGIN_CONFIG=" + string(cfg),
-					"TRUSS_PLUGIN_NAME=" + m.Declared.Name,
-					"TRUSS_PLUGIN_VERSION=" + m.Declared.Version,
-					"TRUSS_PLUGIN_DATA=" + dirs[name],
-					"TRUSS_PROJECT_ROOT=" + s.projectRootDir(),
-				},
-				OpenFile: func(_ context.Context, path, mode string) (runtime.WasmFile, error) {
-					f, err := s.capDeps.OpenFileForPlugin(name, path, mode)
-					if err != nil {
-						return nil, err
-					}
-					return f, nil
-				},
-				Audit: s.logf,
-				Capability: func(ctx context.Context, capName string, args map[string]string) (any, error) {
-					switch capName {
-					case "permission.request":
-						h := s.hostNow()
-						if h == nil {
-							return nil, fmt.Errorf("能力网关未就绪")
-						}
-						ap, err := h.RequestApproval(name, args["capability"], args["reason"])
-						if err != nil {
-							return nil, err
-						}
-						return ap, nil
-					case "plugin.call":
-						input := json.RawMessage(strings.TrimSpace(args["input"]))
-						if len(input) == 0 {
-							input = json.RawMessage("null")
-						}
-						depth := runtime.CallDepth(ctx) + 1
-						if depth < 1 {
-							depth = 1
-						}
-						data, err := s.callPlugin(ctx, name, args["target"], args["tool"], depth, input)
-						if err != nil {
-							if s.logf != nil {
-								s.logf("plugin.call.denied", map[string]any{"caller": name, "target": args["target"], "tool": args["tool"], "error": err.Error(), "via": "wasm"})
-							}
-							return nil, err
-						}
-						if s.logf != nil {
-							s.logf("plugin.call", map[string]any{"caller": name, "target": args["target"], "tool": args["tool"], "depth": depth, "via": "wasm"})
-						}
-						return json.RawMessage(data), nil
-					case "bus.subscribe":
-						err := s.busSubscribe(ctx, name, args["topic"])
-						if s.logf != nil {
-							if err != nil {
-								s.logf("bus.subscribe.denied", map[string]any{"caller": name, "topic": args["topic"], "error": err.Error(), "via": "wasm"})
-							} else {
-								s.logf("bus.subscribe", map[string]any{"caller": name, "topic": args["topic"], "via": "wasm"})
-							}
-						}
-						return nil, err
-					case "bus.publish":
-						data := args["data"]
-						if strings.TrimSpace(data) == "" {
-							data = "null"
-						}
-						err := s.busPublish(ctx, name, args["topic"], json.RawMessage(data))
-						if s.logf != nil {
-							if err != nil {
-								s.logf("bus.publish.denied", map[string]any{"caller": name, "topic": args["topic"], "error": err.Error(), "via": "wasm"})
-							} else {
-								s.logf("bus.publish", map[string]any{"caller": name, "topic": args["topic"], "via": "wasm"})
-							}
-						}
-						return nil, err
-					}
-					return s.capDeps.ExecForPlugin(name, capName, args)
-				},
-			})
-		}
-		return runtime.NewExecFromManifest(m, opts...)
-	}
+	factory := host.NewPluginRuntimeFactory(host.PluginFactoryDeps{
+		Tokens:               tokens,
+		ProjectSpec:          s.projectSpec(),
+		HostAddr:             s.hostAddr,
+		ProjectRoot:          s.projectRootDir(),
+		Logf:                 s.logf,
+		NewRuntime:           s.newRuntime,
+		PythonInterpreter:    s.pythonInterpreter,
+		PreparePythonRuntime: s.preparePythonRuntime,
+		OpenFileForPlugin:    s.capDeps.OpenFileForPlugin,
+		HostNow:              s.hostNow,
+		CallPlugin:           s.callPlugin,
+		BusSubscribe:         s.busSubscribe,
+		BusPublish:           s.busPublish,
+		ExecForPlugin:        s.capDeps.ExecForPlugin,
+	}, dirs, pluginDirs)
 
 	sched, err := host.NewPluginScheduler(manifests, factory, s.idleTimeout)
 	if err != nil {

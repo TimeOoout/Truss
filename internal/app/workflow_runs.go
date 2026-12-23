@@ -134,14 +134,16 @@ func (s *stack) unregisterRun(id string) error {
 			s.logf("round.journal.append_failed", map[string]any{"runId": id, "error": jerr.Error()})
 		}
 	}
-	root := s.rootStack()
-	root.runState.RemoveRootRun(id, scope.ProjectRoot)
 	if s.ownContext != nil {
 		s.projectReg().Lock()
 		gen := s.ownContext.RuntimeGen
 		s.projectReg().Unlock()
 		s.publishActivity(s.ownContext, gen)
 	}
+	// Remove the root-level active marker only after the final activity/journal writes:
+	// tests and cache-protection callers wait on preserveRunIDs, so earlier removal races TempDir cleanup.
+	root := s.rootStack()
+	root.runState.RemoveRootRun(id, scope.ProjectRoot)
 	return jerr
 }
 

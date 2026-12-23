@@ -161,9 +161,9 @@ func yamlPath(s string) string {
 
 func writeDshHookBundle(bundleDir, settingsPath, projectDir, version string) error {
 	files := map[string][]byte{
-		"index.js": []byte("export const name = 'dsh-truss-claude-hooks-bundle'\n"),
+		"index.js": []byte("export const name = 'dsh-truss-hooks-bundle'\n"),
 		"cordis.patch.yml": []byte("- insert:\n" +
-			"    - id: hooks-claude-code-truss\n" +
+			"    - id: truss-dsh-hooks\n" +
 			"      name: '@deepseek-ai/dsh-hooks-claude-code'\n" +
 			"      config:\n" +
 			"        configPath: " + yamlPath(settingsPath) + "\n" +
@@ -174,7 +174,7 @@ func writeDshHookBundle(bundleDir, settingsPath, projectDir, version string) err
 		"icon.svg":       []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#123b4a"/><path d="M16 22h32M16 32h32M16 42h20" stroke="#7de2d1" stroke-width="4" stroke-linecap="round"/><circle cx="45" cy="42" r="5" fill="#f4c95d"/></svg>` + "\n"),
 	}
 	pkg := map[string]any{
-		"name":        "@local/dsh-truss-claude-hooks",
+		"name":        "@local/dsh-truss-hooks-bundle",
 		"version":     "1.0.0",
 		"private":     true,
 		"type":        "module",
@@ -219,7 +219,7 @@ func dshHookPrompt(bundleDir, settingsPath, version string) string {
 - hook 配置：%SETTINGS%
 - 生成时匹配的 DSH bridge 版本：%VERSION%
 
-请先检查 hooks-claude-code-truss 是否已安装并生效；如果已经生效，告知用户并跳过以下步骤。未安装时：
+请先检查 truss-dsh-hooks 是否已安装并生效；如果已经生效，告知用户并跳过以下步骤。如发现旧版 @local/dsh-truss-claude-hooks / hooks-claude-code-truss 或指向 .cache 的验证残留，提醒用户先卸载旧 bundle（通过 plugin_manager 或 Plugins 面板，取得用户同意），不要修改其它 profile 插件。未安装时：
 1. 核对当前 DSH 运行版本（可用 cordis_inspect 的 Runtime.getVersion）。若与本提示中的版本不同，只把 bundle 的 package.json 中 @deepseek-ai/dsh-hooks-claude-code 与 @deepseek-ai/dsh-hook-protocol 两个依赖改成精确匹配的 DSH 版本；不要使用 npm 的 latest 标签。
 2. 只从官方 @deepseek-ai 包安装依赖到该 bundle 目录（在该目录运行 npm install 或等效命令）；如需下载或执行安装脚本，先说明并请求 DSH 的权限/审批。
 3. 调用 plugin_manager 的 install_bundle，target 使用上面的 bundle 绝对路径。若当前 agent 没有 plugin_manager 工具，提示用户打开 DSH 的 Plugins → Add plugin 并选择该目录。

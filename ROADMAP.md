@@ -359,7 +359,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
-| 2026-12-23 | 版本推进 `v2.6.0-beta → v2.6.1-alpha`（PATCH +1，进入新 alpha 周期）：新增 `truss hook install --host dsh`——生成 `.claude/settings.json` 与 `<data>/dsh-hooks/truss-claude-hooks-bundle/` 稳定 DSH bridge bundle，并把带 `TRUSS DSH HOOK SETUP` 标记的首次安装 prompt 写入项目 `AGENTS.md`；重载/新开 DSH 会话后由 agent 读取提示，按 DSH 权限审批自行安装官方 bridge 包，Truss 不改 DSH profile。补 DSH 安装器/幂等提示块/版本检测测试与文档；构建 `Still_Here-v2.6.1-alpha-truss.exe`，default workflow `20261223-155729-cd3e` 通过，用于新项目验证。 |
+| 2026-12-23 | 版本推进 `v2.6.0-beta → v2.6.1-alpha`（PATCH +1，进入新 alpha 周期）：新增 `truss hook install --host dsh`——生成 `.claude/settings.json` 与 `<data>/dsh-hooks/truss-claude-hooks-bundle/` 稳定 DSH bridge bundle（包名 `@local/dsh-truss-hooks-bundle`、行 id `truss-dsh-hooks`，与旧 `.cache` 残留区分），并把带 `TRUSS DSH HOOK SETUP` 标记的首次安装 prompt 写入项目 `AGENTS.md`；重载/新开 DSH 会话后由 agent 读取提示，按 DSH 权限审批自行安装官方 bridge 包，Truss 不改 DSH profile。补 DSH 安装器/幂等提示块/版本检测测试与文档；构建 `Still_Here-v2.6.1-alpha-truss.exe`，default workflow `20261223-160649-081e` 通过，用于新项目验证。 |
 | 2026-12-23 | v2.6.0-beta 版本名定为 **Still_Here**（ledger `project.versionName` 更新并重渲染 ROADMAP；release tag 同步到含该元数据的提交）。 |
 | 2026-12-23 | 修复代码评审归档页第 11 轮起的卡片展示：补全 `REVIEW_PRESENTATION` 的 8 条 title/summary/version（含 RoundJournal 补录），并让 fallback 能解析粗体 `评审版本`；`check_site` 增加缺版本/回退元数据门禁；`site-workflow 1.1.1` |
 | 2026-12-23 | 发布 **v2.6.0-beta**：补齐上一周期漏计的 MINOR +1（`v2.5.9-alpha → v2.6.0-beta`；`v2.5.7`～`v2.5.9` 为未发布的内部 alpha 号，不复用）。第十七轮 CR（CR-361～CR-370）验收通过，P3 backlog CR-360/331/322 清理完成，0092–0094 内部架构重构周期结束；创建 annotated tag `v2.6.0-beta`，准备 v2.6 收口。 |

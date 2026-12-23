@@ -71,7 +71,7 @@ truss hook install --host dsh -dir . [-exe /abs/path/truss] [-data /abs/path/.tr
 它会：
 
 - 写 `.claude/settings.json`（与 Claude Code 同一份 hook 配置，matcher 同时包含 DSH 的 `write` / `edit` / `apply_patch`）；
-- 在 `<data>/dsh-hooks/truss-claude-hooks-bundle/` 生成稳定的本地 DSH bridge bundle：`package.json` 依赖精确锁定 `@deepseek-ai/dsh-hooks-claude-code` 与 `@deepseek-ai/dsh-hook-protocol`，`cordis.patch.yml` 的 `configPath` / `projectDir` 指向当前项目；版本默认从 `DSH_INSTALL_DIR/package.json` 读取，读不到用 `0.3.0-rc.5`，可用 `-dsh-version` 显式覆盖；
+- 在 `<data>/dsh-hooks/truss-claude-hooks-bundle/` 生成稳定的本地 DSH bridge bundle（包名 `@local/dsh-truss-hooks-bundle`，行 id `truss-dsh-hooks`，与旧 `.cache` 残留区分）：`package.json` 依赖精确锁定 `@deepseek-ai/dsh-hooks-claude-code` 与 `@deepseek-ai/dsh-hook-protocol`，`cordis.patch.yml` 的 `configPath` / `projectDir` 指向当前项目；版本默认从 `DSH_INSTALL_DIR/package.json` 读取，读不到用 `0.3.0-rc.5`，可用 `-dsh-version` 显式覆盖；
 - 在项目 `AGENTS.md` 写入带标记的 agent 安装提示块（`<!-- BEGIN TRUSS DSH HOOK SETUP -->` … `<!-- END TRUSS DSH HOOK SETUP -->`），重复安装只替换该块。
 
 然后重载并新开该项目的 DSH 会话。DSH 会自动加载 `AGENTS.md`，agent 按提示先用 `plugin_manager install_bundle` 安装上面的 bundle 绝对路径（缺少的官方 npm 包由 agent 只在 bundle 目录安装），没有 `plugin_manager` 工具时提示用户到 **Plugins → Add plugin** 选择该目录。Truss 不自动修改 DSH profile，也不静默安装插件；下载、安装脚本和 `install_bundle` 都要经过 DSH 的权限/审批。注意 npm 的 `latest` 标签当前不是 0.3 线，必须用与 DSH 运行版本精确匹配的版本。

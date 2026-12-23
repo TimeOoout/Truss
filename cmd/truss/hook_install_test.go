@@ -129,7 +129,7 @@ func TestInstallDSHHooksWritesBundleAndAgentsPrompt(t *testing.T) {
 		Name         string            `json:"name"`
 		Dependencies map[string]string `json:"dependencies"`
 	}
-	if err := json.Unmarshal(pkgRaw, &pkg); err != nil || pkg.Name != "@local/dsh-truss-claude-hooks" {
+	if err := json.Unmarshal(pkgRaw, &pkg); err != nil || pkg.Name != "@local/dsh-truss-hooks-bundle" {
 		t.Fatalf("bundle package.json invalid: %v %s", err, pkgRaw)
 	}
 	for _, dep := range []string{"@deepseek-ai/dsh-hooks-claude-code", "@deepseek-ai/dsh-hook-protocol"} {
@@ -142,7 +142,7 @@ func TestInstallDSHHooksWritesBundleAndAgentsPrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	patch := string(patchRaw)
-	for _, want := range []string{"id: hooks-claude-code-truss", "name: '@deepseek-ai/dsh-hooks-claude-code'", "configPath: '" + filepath.ToSlash(res.SettingsPath) + "'", "projectDir: '" + filepath.ToSlash(project) + "'"} {
+	for _, want := range []string{"id: truss-dsh-hooks", "name: '@deepseek-ai/dsh-hooks-claude-code'", "configPath: '" + filepath.ToSlash(res.SettingsPath) + "'", "projectDir: '" + filepath.ToSlash(project) + "'"} {
 		if !strings.Contains(patch, want) {
 			t.Fatalf("bundle patch missing %q:\n%s", want, patch)
 		}

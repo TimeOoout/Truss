@@ -1,6 +1,6 @@
 // 本文件（recovery.go）：宿主启动时清理上次中断的 ActiveRun/run.json（0082 I11 crash recovery）。
 //
-// truss: v2.5.8-alpha
+// truss: v2.5.9-alpha
 
 package runstore
 
@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// RecoverInterruptedRuns scans dataDir project runs and marks stale running/waiting records failed.
+// RecoverInterruptedRuns scans dataDir project runs and marks stale starting/running/waiting records failed.
 func RecoverInterruptedRuns(dataDir string) int {
 	projectsDir := filepath.Join(dataDir, "projects")
 	ents, err := os.ReadDir(projectsDir)
@@ -36,7 +36,7 @@ func RecoverInterruptedRuns(dataDir string) int {
 			if err != nil {
 				continue
 			}
-			if rec.Status != "running" && rec.Status != "waiting" {
+			if rec.Status != "starting" && rec.Status != "running" && rec.Status != "waiting" {
 				continue
 			}
 			now := time.Now().UTC()

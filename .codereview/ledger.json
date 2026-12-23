@@ -4610,16 +4610,15 @@
       "round": "2026-12-21-02",
       "severity": "P3",
       "title": "异步 3 秒超时后 goroutine 继续运行，重试可能产生额外 run",
-      "status": "deferred",
-      "fixed": false,
-      "statusText": "押后（P3 backlog）：返回预分配 runId/可查询状态，而非只报超时后由后台继续",
-      "verification": "",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（backlog 清理，待独立复验）",
+      "verification": "StartAsync 先写 status=starting 的 canonical-projectRoot run.json，3 秒等待超时返回同一 runId+status=starting 且 error=nil，调用方可 GET /v1/runs/{id} 轮询避免重试造成额外 run；后台 worker 照旧覆盖终态，早错先经 errCh 返回并标记占位 failed；RecoverInterruptedRuns 将 starting 视为中断恢复。新增超时占位、早错失败、starting 恢复回归；同步 MCP/CLI/quickstart 文档。",
       "evidence": [
-        "2026-12-21-02/02-acceptance-1.md"
+        "2026-12-21-02/02-acceptance-1.md",
+        "2026-12-21-02/02-cr322-backlog-fix.md"
       ],
-      "acceptanceText": "通过（P3 backlog 接受）",
-      "ownerRound": "template-and-usage-optimization",
-      "acceptanceEvidence": "2026-12-21-02/03-acceptance-1.md"
+      "ownerRound": "template-and-usage-optimization"
     },
     {
       "id": "CR-323",

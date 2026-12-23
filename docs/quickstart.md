@@ -165,6 +165,7 @@ truss goal abort -reason "手动停止"
 - 插件节点 `inputs` 可写字面量或整值引用：`${inputs.<name>}`、`${project.root}`、`${<node>.output}`；builtin/decision 节点不能写 `inputs`。
 - CLI：`truss run -workflow <id> --input key=value --inputs-file <json> <dir>`（key 重复报错；`--input` 值为字符串）。
 - HTTP sync/async run 与 MCP `workflow_run` 均接受 `inputs` 对象；宿主 preflight 合并 default、拒绝未知 key、缺失必填（错误含名称+description）和类型不符，校验失败不启动 run；解析后的 inputs 记入 run.json。
+- 异步 run 启动超过 3 秒等待窗口时仍返回预分配 `runId` 与 `status:"starting"`；用 `run get <run-id>` 轮询同一个 run，不要因超时重试新建 run。
 
 ## RoundJournal（0088）
 

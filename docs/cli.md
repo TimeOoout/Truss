@@ -14,6 +14,7 @@
 | `POST /v1/check` | `truss check [manifest.json...]`（省略文件从 stdin 读） |
 | `POST /v1/repair` | `truss repair [-budget N] [manifest.json...]` |
 | `POST /v1/project/run` | `truss run [-workflow id] [目录]` |
+| `POST /v1/project/run/async` | MCP `workflow_run` / `truss api`：返回预分配 runId 与状态；启动超过等待窗口仍成功返回该 `runId` + `status:"starting"`，用 `GET /v1/runs/{id}` 轮询，勿重试新建 run |
 | `GET /v1/runs` / `GET /v1/runs/{id}` | `truss run list` / `truss run get <run-id>` |
 | `POST /v1/runs/{id}/answer` | `truss twc answer -run <id> -node <id> -answer <文本>` |
 | `POST /v1/twc/plan` | `truss twc plan ...` |

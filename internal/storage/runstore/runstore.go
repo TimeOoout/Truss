@@ -2,7 +2,7 @@
 //
 // 只负责数据：不持有 stack/Host，不管理活动 run 注册表或审批注入。
 //
-// truss: v2.5.8-alpha
+// truss: v2.5.9-alpha
 
 package runstore
 
@@ -28,7 +28,7 @@ type Record struct {
 	RunID            string                     `json:"runId"`
 	RoundID          string                     `json:"roundId,omitempty"`
 	ProjectRoot      string                     `json:"projectRoot,omitempty"`
-	Status           string                     `json:"status"` // running / waiting / succeeded / failed
+	Status           string                     `json:"status"` // starting / running / waiting / succeeded / failed
 	StartedAt        time.Time                  `json:"startedAt"`
 	FinishedAt       *time.Time                 `json:"finishedAt,omitempty"`
 	Result           *workflow.Result           `json:"result,omitempty"`

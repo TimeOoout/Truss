@@ -18,7 +18,7 @@ truss mcp -data .truss -addr 127.0.0.1:7777 -allow-write
 
 | 工具 | 作用 |
 |---|---|
-| `workflow_run` | 执行项目 workflow（POST `/v1/project/run`）；参数 `dir` / `workflow` |
+| `workflow_run` | 非阻塞启动项目 workflow（POST `/v1/project/run/async`）；参数 `dir` / `workflow` / `roundId` / `fencing` / `inputs` |
 | `run_list` / `run_get` | 查询运行历史与状态（含 `pendingDecision`） |
 | `run_answer` | 回答等待中的 decision：`{run, node, answer}`（POST `/v1/runs/{id}/answer`） |
 | `twc_plan` / `twc_apply` | 调用 TWC planner；`twc_apply` 强制 `apply=true` 写回候选 |
@@ -30,5 +30,5 @@ truss mcp -data .truss -addr 127.0.0.1:7777 -allow-write
 ## 边界
 
 - 未启动宿主 / 没有 `admin.token` 时，写工具返回清晰错误；
-- `workflow_run` 与 HTTP `/v1/project/run` 一样会等待 workflow 完成；遇到 `decision` 节点时返回会在等待中阻塞，需要由另一个 MCP 客户端、CLI（`truss twc answer`）或直接 `POST /v1/runs/{id}/answer` 回答（或在调用前先确认没有需要人工回答的节点）；
+- `workflow_run` 走异步端点，返回预分配 runId 与当前状态（`starting` / `running` / `waiting` / `succeeded` / `failed`）。若启动等待窗口超时，仍返回同一个 `runId` 且 `status=starting`：用 `run_get` 轮询它，**不要因超时重试 workflow_run**（重试会新建 run）。遇到 `decision` 节点后用另一个 MCP 客户端、CLI（`truss twc answer`）或直接 `POST /v1/runs/{id}/answer` 回答；
 - MCP 只做工具层，不托管会话、不自己开子 agent；`truss hook` 负责把 agent 引到 Truss workflow。

@@ -4,7 +4,7 @@
 
 **v2.5.9-alpha** · alpha · 最后核对 2026-12-23
 
-- 最新评审轮：**2026-12-23-02** — **已修（待独立复验）**：CR-361～CR-370 已修并附回归测试；见 [01-fix-report.md](2026-12-23-02/01-fix-report.md)，原始评审见 [README.md](2026-12-23-02/README.md)。
+- 最新评审轮：**2026-12-23-02** — **验收通过（最终）**：CR-361～CR-370 已修并验收；见 [01-acceptance-1.md](2026-12-23-02/01-acceptance-1.md)
 - 新政策未闭合阻塞项（P0–P2 / 契约违背）：**0**
 - P3 backlog：**25** 项 → [BACKLOG.md](BACKLOG.md)
 - 总账：362 条（fixed 305 / partial 29 / deferred 15 / accepted 7 / open 4 / wontfix 1 / recorded 1）

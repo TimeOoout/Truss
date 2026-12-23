@@ -12,7 +12,9 @@
   4. 对仓库既有 CR 台账（CR-001～CR-360，含 `.codereview/ledger.json`、`.codereview/STATUS.md`、`.codereview/BACKLOG.md`）做去重检查，已知 backlog 与既有设计明确接受的边界不重复报。
 - 结论：确认 10 条 finding（**P1 ×4、P2 ×5、P3 ×1**），**全部处于未修状态**，待后续修复与独立复验。
 
-> 说明：`round.json` 中 `round.status = "open"`；因 `truss.cr-round/v1` 的 finding 状态枚举不含 `open`，本轮未修条目在 `round.json` 中统一记为 `status = "deferred"`（含义是**未修待处理**，不是 P3 押后）；台账 `.codereview/ledger.json` 中对应条目的真实状态为 `status = "open"`、`fixed = false`。
+> **收口更新（2026-12-23）**：修复提交 `ae7407e`；CR-361～CR-370 已修并独立验收通过，修复记录见 [01-fix-report.md](01-fix-report.md)，验收记录见 [01-acceptance-1.md](01-acceptance-1.md)。收口后 `round.json` 为 `status = "accepted"`、10 条 findings 均为 `fixed`；原评审结论与下方说明保留如上（“未修”为评审时状态）。
+
+> 说明（评审时）：`round.json` 中 `round.status = "open"`；因 `truss.cr-round/v1` 的 finding 状态枚举不含 `open`，本轮未修条目在 `round.json` 中统一记为 `status = "deferred"`（含义是**未修待处理**，不是 P3 押后）；台账 `.codereview/ledger.json` 中对应条目的真实状态为 `status = "open"`、`fixed = false`。
 
 ## Finding 清单（编号范围 CR-361～CR-370）
 
@@ -67,5 +69,7 @@
 ## 阅读顺序
 
 1. 本文件：范围、方法、结论、排除项
-2. [RESULT.md](RESULT.md)：逐条问题位置、代码证据、根因、触发路径、影响、验证结论、修复与回归建议（全部未修）
-3. [round.json](round.json)：结构化记录（`status=open`，findings 统一 `deferred` 表示未修待处理）
+2. [RESULT.md](RESULT.md)：逐条问题位置、代码证据、根因、触发路径、影响、验证结论、修复与回归建议（原始未修记录）
+3. [01-fix-report.md](01-fix-report.md)：修复提交 `ae7407e` 的修复内容、回归测试与本地验证记录
+4. [01-acceptance-1.md](01-acceptance-1.md)：独立验收记录（CR-361～CR-370 全部验收通过）
+5. [round.json](round.json)：结构化记录（`status=accepted`，findings 均 `fixed`，含 acceptance）

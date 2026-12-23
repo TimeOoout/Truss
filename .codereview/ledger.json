@@ -198,9 +198,9 @@
       "topic": "第十七轮：Truss 全仓独立 CR（CR-361～CR-370）",
       "baseline": "`7cafdfd`（全仓快照）",
       "entry": "2026-12-23-02/README.md",
-      "status": "**已修（待独立复验）**：CR-361～CR-370 已修并附回归测试；见 [01-fix-report.md](2026-12-23-02/01-fix-report.md)，原始评审见 [README.md](2026-12-23-02/README.md)。",
+      "status": "**验收通过（最终）**：CR-361～CR-370 已修并验收；见 [01-acceptance-1.md](2026-12-23-02/01-acceptance-1.md)",
       "legacy": false,
-      "closed": false
+      "closed": true
     }
   ],
   "findings": [
@@ -5179,12 +5179,14 @@
       "title": "`/v1/build` 粘贴源码用未校验的 \"publisher\" 拼目录并先删后写",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待独立复验）",
+      "statusText": "已修",
       "verification": "Files 模式在构造 srcDir / RemoveAll / 写源码之前执行 checkPublisherPath（空 publisher 仍落 unknown），sourceDirFor 断言目录位于 <data>/src/ 内，parseIdentity 拒绝 name \".\"；补非法 publisher 不删除 data 外哨兵目录回归测试。",
       "evidence": [
         "2026-12-23-02/README.md",
         "2026-12-23-02/01-fix-report.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-23-02/01-acceptance-1.md"
     },
     {
       "id": "CR-362",
@@ -5193,12 +5195,14 @@
       "title": "Bash 只读前缀未过滤 shell 元字符，链式命令绕过 pre-tool 守卫",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待独立复验）",
+      "statusText": "已修",
       "verification": "guardedToolEvent 的只读前缀分支要求不含 & | ; < > ` $ ( ) 元字符；补 ;、&&、管道、$() 链式写命令必须触发 round guard 的测试。",
       "evidence": [
         "2026-12-23-02/README.md",
         "2026-12-23-02/01-fix-report.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-23-02/01-acceptance-1.md"
     },
     {
       "id": "CR-363",
@@ -5207,12 +5211,14 @@
       "title": "Python SDK `__truss_event` 分支不写调用深度，发布环检测失效",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待独立复验）",
+      "statusText": "已修",
       "verification": "Python SDK do_POST 在 event/tool 分流前统一解析 X-Truss-Call-Depth 写入线程局部 depth 并删除工具分支重复设置；补真实 Python 子进程 + 假宿主事件自订阅 test，publish 携带深度 2。",
       "evidence": [
         "2026-12-23-02/README.md",
         "2026-12-23-02/01-fix-report.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-23-02/01-acceptance-1.md"
     },
     {
       "id": "CR-364",
@@ -5221,12 +5227,14 @@
       "title": "WASM 自订阅的延迟投递带着重入标记，被 wasm 重入守卫拒绝",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待独立复验）",
+      "statusText": "已修",
       "verification": "runtime 新增 WithoutWasmCallMarker 上下文视图，busPublish 的 AfterCallByName 延迟自订阅 ctx 剥离旧 wasmCallKey 并保留 depth；补上下文回归测试。",
       "evidence": [
         "2026-12-23-02/README.md",
         "2026-12-23-02/01-fix-report.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-23-02/01-acceptance-1.md"
     },
     {
       "id": "CR-365",
@@ -5235,12 +5243,14 @@
       "title": "活动 round 的 journal 损坏后无法自愈，round 协议永久卡死",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待独立复验）",
+      "statusText": "已修",
       "verification": "recoverCrashState 对 active started round 的不可读/非法 journal 备份 .json.corrupt-*，写合法 failed 终态、推进 StateVersion 并清 active；writeJournal 临时文件 Sync；补 OpenStore 恢复后可重新 start 的测试，并调整原以损坏 journal 注入失败的 app 测试。",
       "evidence": [
         "2026-12-23-02/README.md",
         "2026-12-23-02/01-fix-report.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-23-02/01-acceptance-1.md"
     },
     {
       "id": "CR-366",
@@ -5249,12 +5259,14 @@
       "title": "一次性审批 grant 的检查与消费非原子，并发请求可重复放行",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待独立复验）",
+      "statusText": "已修",
       "verification": "Policy.consumeApproved 返回 Consume bool；Host.prepare 只取一次 runID，路径校验后检查 Consume 结果，false 返回 ErrDenied；补 32 goroutine 并发 once 文件能力仅一次成功测试。",
       "evidence": [
         "2026-12-23-02/README.md",
         "2026-12-23-02/01-fix-report.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-23-02/01-acceptance-1.md"
     },
     {
       "id": "CR-367",
@@ -5263,12 +5275,14 @@
       "title": "只读 GET 鉴权中间件只判 GET，HEAD 请求绕过鉴权",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待独立复验）",
+      "statusText": "已修",
       "verification": "requireAdminV1GET 的 /v1/ 保护扩为 GET 与 HEAD；补无 token HEAD 403、带 token 放行的 middleware 回归测试。",
       "evidence": [
         "2026-12-23-02/README.md",
         "2026-12-23-02/01-fix-report.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-23-02/01-acceptance-1.md"
     },
     {
       "id": "CR-368",
@@ -5277,12 +5291,14 @@
       "title": "激活结果存在共享字段，并发安装或卸载会串读导致 activated 误报",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待独立复验）",
+      "statusText": "已修",
       "verification": "httpapi 增加 pluginActivationMu 与 installSerialized/uninstallSerialized，把 install/uninstall→LastActivation 读取放在同一临界区，handleBuild 安装路径也走 helper；补并发安装/卸载 activation 窗口不重叠测试。",
       "evidence": [
         "2026-12-23-02/README.md",
         "2026-12-23-02/01-fix-report.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-23-02/01-acceptance-1.md"
     },
     {
       "id": "CR-369",
@@ -5291,12 +5307,14 @@
       "title": "`AnswerRun` 不校验 run 状态，已终止 run 仍接受回答并成功返回",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待独立复验）",
+      "statusText": "已修",
       "verification": "AnswerRun 先校验 Status==waiting 且 FinishedAt==nil；RecoverInterruptedRuns 恢复失败 run 时清空 PendingDecision；补已终止 run answer 被拒且不写 answer 文件的测试并增强 runstore recovery 断言。",
       "evidence": [
         "2026-12-23-02/README.md",
         "2026-12-23-02/01-fix-report.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-23-02/01-acceptance-1.md"
     },
     {
       "id": "CR-370",
@@ -5305,12 +5323,14 @@
       "title": "run 登记失败被容忍，后续 journal 校验把成功的 run 改判失败",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修（待独立复验）",
+      "statusText": "已修",
       "verification": "runhost.Service.Run 在 RegisterRun 返回错误时持久化 failed run record 并立即返回错误，defer UnregisterRun 清理部分注册，不再执行 workflow 后改判；补 builtin 未执行、unregister 一次、失败记录落盘测试。",
       "evidence": [
         "2026-12-23-02/README.md",
         "2026-12-23-02/01-fix-report.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-23-02/01-acceptance-1.md"
     }
   ]
 }

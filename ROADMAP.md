@@ -6,7 +6,7 @@
   "updatedAt": "2026-12-23",
   "currentVersion": "v2.5.9-alpha",
   "latestRound": "2026-12-23-02",
-  "latestCommit": "664babc"
+  "latestCommit": "ae7407e"
 }
 ```
 
@@ -359,7 +359,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
-| 2026-12-23 | 第十七轮独立 CR（`2026-12-23-02`）CR-361～CR-370 修复：`/v1/build` publisher 校验前移与目录断言；hook Bash 只读前缀元字符过滤；Python SDK 事件分支写调用深度；wasm 自订阅延迟投递剥离重入标记；损坏 active journal 备份并恢复 failed 终态；once 文件能力并发消费只放行一次；HEAD `/v1/` 同样鉴权；install/uninstall 激活结果读取串行化；AnswerRun 拒绝非 waiting run 且恢复清 pendingDecision；RegisterRun 失败即中止并持久化失败记录。回归测试已补，default workflow `20261223-141615-3861` 通过，待独立复验。 |
+| 2026-12-23 | 第十七轮独立 CR（`2026-12-23-02`）CR-361～CR-370 修复：`/v1/build` publisher 校验前移与目录断言；hook Bash 只读前缀元字符过滤；Python SDK 事件分支写调用深度；wasm 自订阅延迟投递剥离重入标记；损坏 active journal 备份并恢复 failed 终态；once 文件能力并发消费只放行一次；HEAD `/v1/` 同样鉴权；install/uninstall 激活结果读取串行化；AnswerRun 拒绝非 waiting run 且恢复清 pendingDecision；RegisterRun 失败即中止并持久化失败记录。回归测试已补，default workflow `20261223-141615-3861` 通过；`2026-12-23-02` 独立验收通过（见 `.codereview/2026-12-23-02/01-acceptance-1.md`）。 |
 | 2026-12-23 | 完成 0094 后按版本规则 PATCH+1：`v2.5.8-alpha → v2.5.9-alpha`；0092 app 拆分、0093 接线修复/门禁、0094 internal 按层分组（切片 0–6）内部重构周期收口。 |
 | 2026-12-22 | CR-334～CR-345 修复：finish 前 journal 校验/读错误不覆盖/空 summary 拒绝/artifact 存在与 roundId 交叉校验/锁内原子错误传播；MCP round_* 统一走 host HTTP；start actor/goal、finish actor/goal/手工 decisions、handoff.next[]；lease 过期不绑定；runs 缓存删除降级归档；ROADMAP 索引链接；null inputs 防 panic；journal 时间/action/rounds 一致性；清理 runs/rounds 死代码与 lockfile；hook matcher 升级。自动化测试通过，待独立复验；推送因 GitHub SSH 443 超时暂留本地。 |
 | 2026-12-22 | CR-346～CR-347 残余修复：start/finish journal 写失败回滚 state；active journal run 缓存保护与降级校验；终态 run 必须 run action；finish 返回手工 decision ID 映射；重建 ROADMAP 索引；真正取消跟踪 .truss 锁文件；文档/注释与 dataDir RoundJournal 对齐；归档 0090 自动上下文包、0091 架构维护、0092 app 拆分。自动化测试通过，待独立复验。 |
@@ -672,7 +672,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-ROUNDS -->
 | roundId | date | resultStatus | crIds | devnoteIds | runId/evidence | roadmapChanges |
 |---|---|---|---|---|---|---|
-| 2026-12-23-02 | 2026-12-23 | open | CR-361, CR-362, CR-363, CR-364, CR-365, CR-366, CR-367, CR-368, CR-369, CR-370 | — | — | — |
+| 2026-12-23-02 | 2026-12-23 | accepted | CR-361, CR-362, CR-363, CR-364, CR-365, CR-366, CR-367, CR-368, CR-369, CR-370 | — | ledger acceptance | — |
 | 2026-12-23 | 2026-12-23 | accepted | CR-355, CR-356, CR-357, CR-358, CR-359, CR-360 | — | ledger acceptance | — |
 | 2026-12-22-02 | 2026-12-22 | open | CR-334, CR-335, CR-336, CR-337, CR-338, CR-339, CR-340, CR-341, CR-342, CR-343, CR-344, CR-345, CR-346, CR-347, CR-348, CR-349, CR-350, CR-351, CR-352, CR-353, CR-354 | — | — | — |
 | 2026-12-22-01 | 2026-12-22 | accepted | CR-323, CR-324, CR-325, CR-326, CR-327, CR-328, CR-329, CR-330, CR-331, CR-332, CR-333 | — | ledger acceptance | — |

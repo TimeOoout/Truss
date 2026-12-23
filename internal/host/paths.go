@@ -15,14 +15,7 @@ import (
 
 // CanonicalProjectDir 返回 truss.project 目录的绝对、解析 symlink 后路径。
 func CanonicalProjectDir(pjDir string) string {
-	abs, err := filepath.Abs(pjDir)
-	if err == nil {
-		pjDir = abs
-	}
-	if real, err := filepath.EvalSymlinks(pjDir); err == nil {
-		pjDir = real
-	}
-	return filepath.Clean(pjDir)
+	return project.CanonicalProjectDir(pjDir)
 }
 
 // ProjectIDFor 是 dataDir/projects/<id> 的项目 ID（canonical truss.project 路径的前 16 hex）。

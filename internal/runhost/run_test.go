@@ -101,3 +101,64 @@ func TestServiceRunRecordsBuiltinFailure(t *testing.T) {
 		t.Fatalf("failed run record wrong: %+v err=%v", rec, gerr)
 	}
 }
+
+func TestServiceValidateRequiredFields(t *testing.T) {
+	if err := (&Service{}).Validate(); err == nil {
+		t.Fatal("missing DataDir and RunsDir should fail validation")
+	}
+	if err := (&Service{DataDir: "data"}).Validate(); err == nil {
+		t.Fatal("missing Store.RunsDir should fail validation")
+	}
+	if err := (&Service{DataDir: "data", Store: runstore.Store{RunsDir: "runs"}}).Validate(); err != nil {
+		t.Fatalf("minimal host wiring should validate: %v", err)
+	}
+	if _, err := (&Service{}).Run(context.Background(), t.TempDir(), nil, testRunDAG(t), nil); err == nil || !strings.Contains(err.Error(), "DataDir") {
+		t.Fatalf("Run should validate before side effects, got %v", err)
+	}
+}
+
+func TestServiceRunWritesNodeInputOutputFiles(t *testing.T) {
+	root := t.TempDir()
+	pjDir := filepath.Join(root, "truss.project")
+	if err := os.MkdirAll(pjDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	data := filepath.Join(root, "data")
+	runsDir := filepath.Join(data, "runs", "workflows")
+	store := runstore.Store{DataDir: data, RunsDir: runsDir}
+	gotEnvDir := ""
+	svc := &Service{
+		DataDir: data,
+		Store:   store,
+		Builtins: func() map[string]workflow.Builtin {
+			return map[string]workflow.Builtin{"echo": func(_ context.Context, env workflow.Env) (json.RawMessage, error) {
+				gotEnvDir = env.RunDir
+				return json.RawMessage(`{"ok":true}`), nil
+			}}
+		},
+		NewRunID: func() string { return "run-files" },
+	}
+	res, err := svc.Run(context.Background(), pjDir, nil, testRunDAG(t), map[string]string{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantDir := filepath.Join(runsDir, "run-files")
+	if res.RunDir != wantDir {
+		t.Fatalf("Result.RunDir=%q want %q", res.RunDir, wantDir)
+	}
+	if gotEnvDir != wantDir {
+		t.Fatalf("builtin Env.RunDir=%q want %q", gotEnvDir, wantDir)
+	}
+	in, err := os.ReadFile(filepath.Join(wantDir, "input", "echo.json"))
+	if err != nil || string(in) != "{}" {
+		t.Fatalf("input file = %q err=%v", in, err)
+	}
+	out, err := os.ReadFile(filepath.Join(wantDir, "output", "echo.json"))
+	if err != nil || string(out) != `{"ok":true}` {
+		t.Fatalf("output file = %q err=%v", out, err)
+	}
+	rec, err := store.Get("run-files")
+	if err != nil || rec.Result == nil || rec.Result.RunDir != wantDir || len(rec.Result.Steps) != 1 || rec.Result.Steps[0].Status != "ok" {
+		t.Fatalf("run.json result not wired to same runDir: %+v err=%v", rec, err)
+	}
+}

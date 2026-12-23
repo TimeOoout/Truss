@@ -167,14 +167,6 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	st.toolchainRoot = tcRoot
 	st.idleTimeout = cfg.IdleTimeout
-	if err := st.load(ctx); err != nil {
-		return err
-	}
-
-	// 只在真的要删旧版本目录前停进程：被拒绝的安装不该打断正在运行的插件（CR-090）。
-	reg.SetBeforeRemove(func() { st.stopAll(context.Background()) })
-
-	store := host.NewLoggedStore(reg, lg, st.reload, st.stopInstalledRecord)
 
 	capDeps := httpapi.CapabilityDeps{
 		Host:                   hostProxy{st},
@@ -198,6 +190,15 @@ func Run(ctx context.Context, cfg Config) error {
 		GetRunForProject:       st.getRunForProject,
 	}
 	st.capDeps = capDeps
+
+	if err := st.load(ctx); err != nil {
+		return err
+	}
+
+	// 只在真的要删旧版本目录前停进程：被拒绝的安装不该打断正在运行的插件（CR-090）。
+	reg.SetBeforeRemove(func() { st.stopAll(context.Background()) })
+
+	store := host.NewLoggedStore(reg, lg, st.reload, st.stopInstalledRecord)
 
 	// 最近事件：演示页读 capability.call 用（只读内存环形缓冲）。
 	logsFn := func(n int) []httpapi.LogEntry {

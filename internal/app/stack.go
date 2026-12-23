@@ -202,22 +202,7 @@ func (s *stack) load(ctx context.Context) error {
 	tokens := tokenSet.Tokens
 	ctl := tokenSet.CTL
 
-	factory := host.NewPluginRuntimeFactory(host.PluginFactoryDeps{
-		Tokens:               tokens,
-		ProjectSpec:          s.projectSpec(),
-		HostAddr:             s.hostAddr,
-		ProjectRoot:          s.projectRootDir(),
-		Logf:                 s.logf,
-		NewRuntime:           s.newRuntime,
-		PythonInterpreter:    s.pythonInterpreter,
-		PreparePythonRuntime: s.preparePythonRuntime,
-		OpenFileForPlugin:    s.capDeps.OpenFileForPlugin,
-		HostNow:              s.hostNow,
-		CallPlugin:           s.callPlugin,
-		BusSubscribe:         s.busSubscribe,
-		BusPublish:           s.busPublish,
-		ExecForPlugin:        s.capDeps.ExecForPlugin,
-	}, dirs, pluginDirs)
+	factory := host.NewPluginRuntimeFactory(s.pluginFactoryDeps(tokens, dirs, pluginDirs), dirs, pluginDirs)
 
 	sched, err := host.NewPluginScheduler(manifests, factory, s.idleTimeout)
 	if err != nil {
@@ -231,6 +216,31 @@ func (s *stack) load(ctx context.Context) error {
 	// CR-101：新 Host 没有运行期根状态，重放 activeRuns，避免安装/卸载丢掉活动 run 的 project:/run:。
 	s.runState.ApplyHostRoots(s.hostNow(), s.projectRootDir())
 	return nil
+}
+
+// pluginFactoryDeps 捕捉当前 stack 的端口。capDeps 两处不能取方法值（CR-356）：
+// 首次 load 发生在 app.Run 装配 capDeps 之前时，方法值会捕获零值副本。
+func (s *stack) pluginFactoryDeps(tokens map[string]string, dirs, pluginDirs map[string]string) host.PluginFactoryDeps {
+	return host.PluginFactoryDeps{
+		Tokens:               tokens,
+		ProjectSpec:          s.projectSpec(),
+		HostAddr:             s.hostAddr,
+		ProjectRoot:          s.projectRootDir(),
+		Logf:                 s.logf,
+		NewRuntime:           s.newRuntime,
+		PythonInterpreter:    s.pythonInterpreter,
+		PreparePythonRuntime: s.preparePythonRuntime,
+		OpenFileForPlugin: func(plugin, path, mode string) (*capability.OpenedFile, error) {
+			return s.capDeps.OpenFileForPlugin(plugin, path, mode)
+		},
+		HostNow:      s.hostNow,
+		CallPlugin:   s.callPlugin,
+		BusSubscribe: s.busSubscribe,
+		BusPublish:   s.busPublish,
+		ExecForPlugin: func(plugin, capName string, args map[string]string) (any, error) {
+			return s.capDeps.ExecForPlugin(plugin, capName, args)
+		},
+	}
 }
 
 // startErr 启动当前调度器并返回失败原因

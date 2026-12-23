@@ -78,7 +78,7 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 | `internal/pythonenv` | Python 解释器解析（TRUSS_PYTHON/托管工具链/PATH/自动下载）、版本约束、每插件 venv/pip/uv 准备与懒启动 runtime | manifest, runtime, toolchain |
 | `internal/goalservice` | Goal 状态机与持久化：GoalState/类型、模板展开、项目 digest、workflow 快照、验收判定、预算/重试与阶段推进；通过函数端口调用 round/run | runstore, twc/project |
 | `internal/twcplan` | TWC planner 调用与有限重试、候选 L1/激活检查（临时目录）、真实项目 apply/备份/写后校验回滚；通过函数端口注入 scheduler 调用与已安装清单 | capability, manifest, twc/planner, twc/project |
-| `internal/roundhost` | Host round 适配：round action 分派、active run/pendingRuns 互斥、goal 阶段 round gate、run 准入（roundId+fencing）、finish 前 run terminal action reconcile 与 activity 端口 | host, runstore, twc/round |
+| `internal/roundhost` | Host round 适配：round action 分派、active run/pendingRuns 互斥、goal 阶段 round gate、run 准入（roundId+fencing）、finish 前 run terminal action reconcile 与 activity 端口 | runstore, twc/project, twc/round |
 | `internal/host` | Host 基础：项目路径/ID 规范化、ProjectContext/ProjectRegistry（上下文/token 锁、ensure/refresh/approvals/authorize）、RuntimeManager（generation 缓存/重试/失效）、PluginRuntimeState（scheduler/host/token 原子状态与生命周期辅助）、RunState（活动 run scope/root 汇总/PreserveIDs）、LoggedStore（安装/卸载日志/激活状态装饰）、项目注册/审批/权限、插件 token/scheduler/capability host/runtime factory 构建、HTTP server 配置/serve/shutdown、`activity.json` 快照、实例锁/端口回退、token、已安装产物校验、HTTP 访问日志中间件 | capability, logging, manifest, pluginconfig, pythonenv, registry, runtime, scheduler, twc/project, twc/workspace |
 | `twc/workflow` | WorkflowDAG 执行引擎：拓扑顺序、`${node.output}` 绑定、builtin 钩子、运行目录 | twc/project, twc/workspace |
 | `twc/planner` | TWC 规划层契约：TwcPlan 请求/响应类型与 Planner 接口（实现是 SDK 插件） | 标准库 |

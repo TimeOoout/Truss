@@ -16,9 +16,11 @@ import (
 
 func TestStartAsyncUsesForcedRunIDAndReturnsRecord(t *testing.T) {
 	root := t.TempDir()
-	store := runstore.Store{RunsDir: filepath.Join(root, "runs", "workflows")}
+	data := filepath.Join(root, "data")
+	store := runstore.Store{DataDir: data, RunsDir: filepath.Join(data, "runs", "workflows")}
 	done := make(chan error, 1)
 	svc := &Service{
+		DataDir:  data,
 		Store:    store,
 		NewRunID: func() string { return "run-async" },
 		RunWorkflow: func(ctx context.Context, dir, workflowID string) (any, error) {

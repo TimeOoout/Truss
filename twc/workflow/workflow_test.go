@@ -10,9 +10,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/workspace"
 )
 
 type fakeCaller struct {
@@ -32,6 +34,10 @@ func (f *fakeCaller) Call(_ context.Context, plugin, tool string, input json.Raw
 
 func TestRunOrderInputsAndRunDir(t *testing.T) {
 	wsRoot := t.TempDir()
+	runDir, err := workspace.NewRunDir(wsRoot, "run-1")
+	if err != nil {
+		t.Fatal(err)
+	}
 	caller := &fakeCaller{inputs: map[string]json.RawMessage{}}
 	dag := &project.WorkflowDAG{SchemaVersion: project.SchemaVersion, Nodes: []project.WorkflowNode{
 		{ID: "read", Plugin: "p/reader", Tool: "ReadNote"},
@@ -40,7 +46,7 @@ func TestRunOrderInputsAndRunDir(t *testing.T) {
 		{ID: "check", Builtin: "noop", After: []string{"write"}},
 	}}
 	res, err := Run(context.Background(), dag, Options{
-		WorkspaceRoot: wsRoot, RunID: "run-1", Caller: caller,
+		RunDir: runDir, RunID: "run-1", Caller: caller,
 		Builtins: map[string]Builtin{"noop": func(context.Context, Env) (json.RawMessage, error) {
 			return json.RawMessage(`{"checked":true}`), nil
 		}},
@@ -64,10 +70,45 @@ func TestRunOrderInputsAndRunDir(t *testing.T) {
 	if string(raw) != `{"ok":"ReadNote"}` {
 		t.Fatalf("${read.output} 应替换为上游输出对象，实际 %s", raw)
 	}
+	if res.RunDir != runDir {
+		t.Fatalf("Result.RunDir=%q want %q", res.RunDir, runDir)
+	}
 	for _, sub := range []string{"input", "shared", "output", "tmp"} {
-		if fi, err := os.Stat(filepath.Join(wsRoot, "runs", "workflows", "run-1", sub)); err != nil || !fi.IsDir() {
+		if fi, err := os.Stat(filepath.Join(runDir, sub)); err != nil || !fi.IsDir() {
 			t.Fatalf("运行目录缺 %s: %v", sub, err)
 		}
+	}
+}
+
+func TestWorkflowRunWritesRunFilesWithExplicitRunDir(t *testing.T) {
+	runDir := filepath.Join(t.TempDir(), "run-files")
+	dag := &project.WorkflowDAG{SchemaVersion: project.SchemaVersion, Nodes: []project.WorkflowNode{
+		{ID: "echo", Builtin: "echo"},
+	}}
+	gotEnvDir := ""
+	res, err := Run(context.Background(), dag, Options{
+		RunDir: runDir, RunID: "run-files",
+		Builtins: map[string]Builtin{"echo": func(_ context.Context, env Env) (json.RawMessage, error) {
+			gotEnvDir = env.RunDir
+			return json.RawMessage(`{"ok":true}`), nil
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.RunDir != runDir {
+		t.Fatalf("Result.RunDir=%q want %q", res.RunDir, runDir)
+	}
+	if gotEnvDir != runDir {
+		t.Fatalf("Env.RunDir=%q want %q", gotEnvDir, runDir)
+	}
+	in, err := os.ReadFile(filepath.Join(runDir, "input", "echo.json"))
+	if err != nil || string(in) != "{}" {
+		t.Fatalf("input file = %q err=%v", in, err)
+	}
+	out, err := os.ReadFile(filepath.Join(runDir, "output", "echo.json"))
+	if err != nil || string(out) != `{"ok":true}` {
+		t.Fatalf("output file = %q err=%v", out, err)
 	}
 }
 
@@ -79,7 +120,7 @@ func TestRunSkipFailureAndDependent(t *testing.T) {
 		{ID: "dep", Plugin: "p/dep", Tool: "Tool", After: []string{"bad"}},
 		{ID: "free", Plugin: "p/free", Tool: "Tool"},
 	}}
-	res, err := Run(context.Background(), dag, Options{Caller: caller})
+	res, err := Run(context.Background(), dag, Options{RunDir: t.TempDir(), Caller: caller})
 	if err != nil {
 		t.Fatalf("skip 失败不应中断整次运行: %v", err)
 	}
@@ -96,32 +137,33 @@ func TestRunSkipFailureAndDependent(t *testing.T) {
 }
 
 func TestRunErrors(t *testing.T) {
+	runDir := t.TempDir()
 	// abort 失败
 	caller := &fakeCaller{inputs: map[string]json.RawMessage{}, fail: map[string]bool{"p/x.T": true}}
 	if _, err := Run(context.Background(), &project.WorkflowDAG{SchemaVersion: project.SchemaVersion, Nodes: []project.WorkflowNode{
 		{ID: "x", Plugin: "p/x", Tool: "T"},
-	}}, Options{Caller: caller}); err == nil {
+	}}, Options{RunDir: runDir, Caller: caller}); err == nil {
 		t.Fatal("abort 失败应返回错误")
 	}
 
 	// 未知 builtin
 	if _, err := Run(context.Background(), &project.WorkflowDAG{SchemaVersion: project.SchemaVersion, Nodes: []project.WorkflowNode{
 		{ID: "x", Builtin: "missing"},
-	}}, Options{}); err == nil {
+	}}, Options{RunDir: runDir}); err == nil {
 		t.Fatal("未注册 builtin 应报错")
 	}
 
 	// 未注册 Caller
 	if _, err := Run(context.Background(), &project.WorkflowDAG{SchemaVersion: project.SchemaVersion, Nodes: []project.WorkflowNode{
 		{ID: "x", Plugin: "p/x", Tool: "T"},
-	}}, Options{}); err == nil {
+	}}, Options{RunDir: runDir}); err == nil {
 		t.Fatal("没有 Caller 时应报错")
 	}
 
 	// 不存在的输出引用
 	if _, err := Run(context.Background(), &project.WorkflowDAG{SchemaVersion: project.SchemaVersion, Nodes: []project.WorkflowNode{
 		{ID: "x", Plugin: "p/x", Tool: "T", Inputs: map[string]json.RawMessage{"a": json.RawMessage(`"${nope.output}"`)}},
-	}}, Options{Caller: &fakeCaller{inputs: map[string]json.RawMessage{}}}); err == nil {
+	}}, Options{RunDir: runDir, Caller: &fakeCaller{inputs: map[string]json.RawMessage{}}}); err == nil {
 		t.Fatal("引用不存在的输出应报错")
 	}
 
@@ -129,8 +171,15 @@ func TestRunErrors(t *testing.T) {
 	if _, err := Run(context.Background(), &project.WorkflowDAG{SchemaVersion: project.SchemaVersion, Nodes: []project.WorkflowNode{
 		{ID: "a", Builtin: "b", After: []string{"b"}},
 		{ID: "b", Builtin: "b", After: []string{"a"}},
-	}}, Options{}); err == nil {
+	}}, Options{RunDir: runDir}); err == nil {
 		t.Fatal("有环应报错")
+	}
+
+	// RunDir 为空必须显式失败，不再静默跳过落盘
+	if _, err := Run(context.Background(), &project.WorkflowDAG{SchemaVersion: project.SchemaVersion, Nodes: []project.WorkflowNode{
+		{ID: "x", Builtin: "missing"},
+	}}, Options{}); err == nil || !strings.Contains(err.Error(), "RunDir") {
+		t.Fatalf("empty RunDir should fail explicitly, got %v", err)
 	}
 }
 
@@ -145,12 +194,14 @@ func (f *fakeInteractor) Ask(_ context.Context, req DecisionRequest) (json.RawMe
 
 func TestDecisionNodePausesAndFeedsOutput(t *testing.T) {
 	interactor := &fakeInteractor{}
+	runDir := t.TempDir()
 	var gotInput string
 	dag := &project.WorkflowDAG{SchemaVersion: project.SchemaVersion, Nodes: []project.WorkflowNode{
 		{ID: "ask", Decision: &project.WorkflowDecision{Actor: "human", Prompt: "选一个", Options: []string{"A", "B"}}},
 		{ID: "after", Builtin: "capture", After: []string{"ask"}, Inputs: map[string]json.RawMessage{"value": json.RawMessage(`"${ask.output}"`)}},
 	}}
 	_, err := Run(context.Background(), dag, Options{
+		RunDir:     runDir,
 		Interactor: interactor,
 		Builtins: map[string]Builtin{"capture": func(_ context.Context, env Env) (json.RawMessage, error) {
 			gotInput = string(env.Steps[0].Output)
@@ -162,6 +213,9 @@ func TestDecisionNodePausesAndFeedsOutput(t *testing.T) {
 	}
 	if interactor.got.NodeID != "ask" || interactor.got.Actor != "human" || len(interactor.got.Options) != 2 {
 		t.Fatalf("decision request 不对: %+v", interactor.got)
+	}
+	if interactor.got.RunDir != runDir {
+		t.Fatalf("DecisionRequest.RunDir=%q want %q", interactor.got.RunDir, runDir)
 	}
 	if gotInput != `{"answer":"A"}` {
 		t.Fatalf("下游应拿到 decision 回答作为输出: %q", gotInput)

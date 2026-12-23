@@ -49,25 +49,24 @@ type Builtin func(ctx context.Context, env Env) (json.RawMessage, error)
 
 // Env 是内置任务可用的路径上下文。
 type Env struct {
-	ProjectRoot   string
-	WorkspaceRoot string
-	DataDir       string
-	RunDir        string
-	RunID         string
-	Inputs        map[string]json.RawMessage
-	Steps         []StepResult // 已完成节点结果（供 consolidate 等汇总型 builtin）
+	ProjectRoot string
+	DataDir     string
+	RunDir      string
+	RunID       string
+	Inputs      map[string]json.RawMessage
+	Steps       []StepResult // 已完成节点结果（供 consolidate 等汇总型 builtin）
 }
 
 // Options 是一次运行的参数。
 type Options struct {
-	ProjectRoot   string
-	WorkspaceRoot string // 工作区根目录；非空时创建 runs/workflows/<run-id>/...
-	DataDir       string // 宿主 dataDir；records-validate 校验 journal 用（空则跳过 journal）
-	RunID         string // 空则自动生成
-	Caller        Caller
-	Interactor    Interactor // decision 节点用；nil 时遇到 decision 节点会失败
-	Builtins      map[string]Builtin
-	Inputs        map[string]json.RawMessage
+	ProjectRoot string
+	RunDir      string // 本次运行的持久化目录（宿主显式提供；空值报错，不再隐式创建）
+	DataDir     string // 宿主 dataDir；records-validate 校验 journal 用（空则跳过 journal）
+	RunID       string // 空则自动生成
+	Caller      Caller
+	Interactor  Interactor // decision 节点用；nil 时遇到 decision 节点会失败
+	Builtins    map[string]Builtin
+	Inputs      map[string]json.RawMessage
 }
 
 // StepResult 是单个节点的执行结果。
@@ -96,13 +95,10 @@ func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, e
 	if res.RunID == "" {
 		res.RunID = workspace.NewRunID()
 	}
-	if opts.WorkspaceRoot != "" {
-		runDir, err := workspace.NewRunDir(opts.WorkspaceRoot, res.RunID)
-		if err != nil {
-			return res, err
-		}
-		res.RunDir = runDir
+	if strings.TrimSpace(opts.RunDir) == "" {
+		return res, fmt.Errorf("workflow: Options.RunDir 为空（必须提供运行目录）")
 	}
+	res.RunDir = opts.RunDir
 
 	order, err := topoOrder(dag)
 	if err != nil {
@@ -115,7 +111,7 @@ func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, e
 	if err != nil {
 		return res, err
 	}
-	env := Env{ProjectRoot: opts.ProjectRoot, WorkspaceRoot: opts.WorkspaceRoot, DataDir: opts.DataDir, RunDir: res.RunDir, RunID: res.RunID, Inputs: inputs}
+	env := Env{ProjectRoot: opts.ProjectRoot, DataDir: opts.DataDir, RunDir: res.RunDir, RunID: res.RunID, Inputs: inputs}
 
 	for _, n := range order {
 		// 依赖被跳过 → 本节点也跳过（避免用缺失的输出调用下游）。
@@ -148,7 +144,7 @@ func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, e
 		in, inputErr := buildInput(n, outputs, env.ProjectRoot, inputs)
 		if inputErr != nil {
 			stepErr = inputErr
-		} else if res.RunDir != "" {
+		} else {
 			if werr := writeRunFile(res.RunDir, "input", n.ID, in); werr != nil {
 				stepErr = werr
 			}
@@ -194,13 +190,11 @@ func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, e
 		if len(out) == 0 {
 			out = json.RawMessage("null")
 		}
-		if res.RunDir != "" {
-			if werr := writeRunFile(res.RunDir, "output", n.ID, out); werr != nil {
-				step.Status = "failed"
-				step.Error = werr.Error()
-				res.Steps = append(res.Steps, step)
-				return res, fmt.Errorf("workflow: 写节点 %s 输出失败: %w", n.ID, werr)
-			}
+		if werr := writeRunFile(res.RunDir, "output", n.ID, out); werr != nil {
+			step.Status = "failed"
+			step.Error = werr.Error()
+			res.Steps = append(res.Steps, step)
+			return res, fmt.Errorf("workflow: 写节点 %s 输出失败: %w", n.ID, werr)
 		}
 		status[n.ID] = "ok"
 		outputs[n.ID] = out

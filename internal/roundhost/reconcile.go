@@ -7,8 +7,8 @@
 package roundhost
 
 import (
-	"github.com/TimeOoout/truss/internal/host"
 	"github.com/TimeOoout/truss/internal/runstore"
+	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/round"
 )
 
@@ -27,7 +27,7 @@ func ReconcileRoundRuns(store *round.Store, runs []runstore.Record) error {
 		if rec.RoundID != st.Round.ID || rec.RunID == "" {
 			continue
 		}
-		if host.CanonicalProjectDir(rec.ProjectRoot) != host.CanonicalProjectDir(store.Root()) {
+		if project.CanonicalProjectDir(rec.ProjectRoot) != project.CanonicalProjectDir(store.Root()) {
 			continue
 		}
 		statuses[rec.RunID] = rec.Status

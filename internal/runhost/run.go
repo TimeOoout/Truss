@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/TimeOoout/truss/internal/runstore"
@@ -21,13 +22,12 @@ import (
 
 // Service 是一次 run 执行所需的显式依赖集合。
 type Service struct {
-	DataDir       string
-	Store         runstore.Store
-	WorkspaceRoot string
-	Builtins      func() map[string]workflow.Builtin
-	Inputs        func(context.Context) map[string]json.RawMessage
-	NewRunID      func() string
-	Now           func() time.Time
+	DataDir  string
+	Store    runstore.Store
+	Builtins func() map[string]workflow.Builtin
+	Inputs   func(context.Context) map[string]json.RawMessage
+	NewRunID func() string
+	Now      func() time.Time
 
 	RegisterRun     func(runID, projectRoot, runDir string) error
 	UnregisterRun   func(runID string)
@@ -36,6 +36,20 @@ type Service struct {
 	MaintainCache   func(spec *project.ProjectSpec, projectRoot string)
 	RunWorkflow     func(ctx context.Context, dir, workflowID string) (any, error)
 	StrictFinalSave bool
+}
+
+// Validate checks the required host wiring before a run starts.
+func (s *Service) Validate() error {
+	if s == nil {
+		return fmt.Errorf("runhost: Service 为空")
+	}
+	if strings.TrimSpace(s.DataDir) == "" {
+		return fmt.Errorf("runhost: Service.DataDir 未设置")
+	}
+	if strings.TrimSpace(s.Store.RunsDir) == "" {
+		return fmt.Errorf("runhost: Service.Store.RunsDir 未设置")
+	}
+	return nil
 }
 
 func (s *Service) now() time.Time {
@@ -92,23 +106,17 @@ func WorkflowUsesPlugins(spec *project.ProjectSpec, dag *project.WorkflowDAG) bo
 
 // Run executes one already-admitted workflow on the runtime stack represented by Service.
 func (s *Service) Run(ctx context.Context, pjDir string, spec *project.ProjectSpec, dag *project.WorkflowDAG, ids map[string]string) (workflow.Result, error) {
+	if err := s.Validate(); err != nil {
+		return workflow.Result{}, err
+	}
 	root := filepath.Dir(pjDir)
 	runID := ForcedRunIDFromContext(ctx)
 	if runID == "" {
 		runID = s.newRunID()
 	}
-	runDir := ""
-	var err error
-	if s.Store.RunsDir != "" {
-		runDir, err = runstore.EnsureRunDir(s.Store.RunsDir, runID)
-		if err != nil {
-			return workflow.Result{}, err
-		}
-	} else if s.WorkspaceRoot != "" {
-		runDir, err = workspace.NewRunDir(s.WorkspaceRoot, runID)
-		if err != nil {
-			return workflow.Result{}, err
-		}
+	runDir, err := runstore.EnsureRunDir(s.Store.RunsDir, runID)
+	if err != nil {
+		return workflow.Result{}, err
 	}
 	regErr := error(nil)
 	if s.RegisterRun != nil {
@@ -148,15 +156,23 @@ func (s *Service) Run(ctx context.Context, pjDir string, spec *project.ProjectSp
 		builtins = s.Builtins()
 	}
 	res, err := workflow.Run(ctx, dag, workflow.Options{
-		ProjectRoot:   root,
-		WorkspaceRoot: s.WorkspaceRoot,
-		DataDir:       s.DataDir,
-		RunID:         runID,
-		Caller:        &pluginCaller{ids: ids, call: s.CallPlugin},
-		Interactor:    interactor,
-		Builtins:      builtins,
-		Inputs:        s.inputs(ctx),
+		ProjectRoot: root,
+		RunDir:      runDir,
+		DataDir:     s.DataDir,
+		RunID:       runID,
+		Caller:      &pluginCaller{ids: ids, call: s.CallPlugin},
+		Interactor:  interactor,
+		Builtins:    builtins,
+		Inputs:      s.inputs(ctx),
 	})
+	if res.RunDir != runDir {
+		dirErr := fmt.Errorf("runhost: workflow.Result.RunDir=%q 与创建的运行目录 %q 不一致", res.RunDir, runDir)
+		if err == nil {
+			err = dirErr
+		} else {
+			err = fmt.Errorf("%w（%v）", err, dirErr)
+		}
+	}
 	fin := s.now().UTC()
 	rec.FinishedAt = &fin
 	if err != nil {

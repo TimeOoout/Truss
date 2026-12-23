@@ -11,6 +11,8 @@ import (
 
 func (s *stack) forkForProject(ctx *projectContext) *stack {
 	rt := newStack(s.reg, s.hostAddr, s.logf)
+	// 项目上下文的 Runtime/RuntimeGen 由主栈项目注册表保护：fork 必须共享同一把锁与同一份视图。
+	rt.projects = s.rootStack().projectReg()
 	if s.root != nil {
 		rt.root = s.root
 	} else {

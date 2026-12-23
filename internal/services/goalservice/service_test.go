@@ -6,6 +6,7 @@ package goalservice
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -96,6 +97,60 @@ func TestServiceStartAndCheckCompletesWithoutHost(t *testing.T) {
 	}
 	if *published == 0 {
 		t.Fatal("PublishActivity port was not called")
+	}
+}
+
+func TestServiceStartRejectsDigestErrorBeforeRound(t *testing.T) {
+	root, pjDir := writeGoalServiceProject(t)
+	svc, _, _ := newFakeGoalService(root, pjDir)
+	started := 0
+	oldStart := svc.StartRound
+	svc.StartRound = func(workflow, node string) (RoundRef, error) {
+		started++
+		return oldStart(workflow, node)
+	}
+	svc.ProjectRoot = filepath.Join(root, "missing-root")
+	_, err := svc.Start(map[string]any{"goal": "digest error", "stages": []any{
+		map[string]any{"id": "dev", "workflow": "default", "acceptanceNodes": []any{"check"}},
+	}})
+	if err == nil || !strings.Contains(err.Error(), "计算 goal 项目摘要失败") {
+		t.Fatalf("start should surface digest error, got %v", err)
+	}
+	if started != 0 {
+		t.Fatalf("start round must not run before digest succeeds, started=%d", started)
+	}
+	if active, _, aerr := svc.Store.Active(); aerr != nil || active != nil {
+		t.Fatalf("failed digest should not persist active goal: %+v err=%v", active, aerr)
+	}
+}
+
+func TestServiceCheckDigestErrorBlocksWithAuditState(t *testing.T) {
+	root, pjDir := writeGoalServiceProject(t)
+	svc, finishes, published := newFakeGoalService(root, pjDir)
+	if _, err := svc.Start(map[string]any{"goal": "digest check error", "stages": []any{
+		map[string]any{"id": "dev", "workflow": "default", "acceptanceNodes": []any{"check"}},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	svc.ProjectRoot = filepath.Join(root, "missing-root")
+	got, err := svc.Check(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "计算 goal 项目进展摘要失败") {
+		t.Fatalf("check should surface digest error, got %v", err)
+	}
+	if got == nil || got.Status != "blocked" || !strings.Contains(got.FinishReason, "摘要失败") ||
+		got.Stages[0].Attempts != 2 || !strings.Contains(got.Stages[0].LastError, "摘要失败") {
+		t.Fatalf("digest failure should block with auditable state: %+v", got)
+	}
+	if len(*finishes) != 1 || (*finishes)[0].Outcome != "failed" {
+		t.Fatalf("digest failure should close stage round as failed: %+v", *finishes)
+	}
+	if *published == 0 {
+		t.Fatal("digest failure should publish activity")
+	}
+	raw, rerr := os.ReadFile(svc.Store.Path(got.ID))
+	var persisted GoalState
+	if rerr != nil || json.Unmarshal(raw, &persisted) != nil || persisted.Status != "blocked" || !strings.Contains(persisted.Stages[0].LastError, "摘要失败") {
+		t.Fatalf("blocked digest failure should be persisted: %s err=%v", raw, rerr)
 	}
 }
 

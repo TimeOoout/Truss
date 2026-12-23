@@ -4746,15 +4746,14 @@
       "round": "2026-12-22-01",
       "severity": "P3",
       "title": "goalProjectDigest 扫描不可靠：任意层级跳过 runs/shared/.git/.truss，忽略错误，全量扫描",
-      "status": "deferred",
-      "fixed": false,
-      "statusText": "押后（P3 backlog）",
-      "verification": "押后（P3 backlog）：按根相对路径排除、记录遍历错误、限制扫描范围留后续优化",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（backlog 清理，待独立复验）",
+      "verification": "GoalProjectDigest 只排除项目根相对 .git/.truss/runs/shared 目录，嵌套同名目录计入；签名改为 (string,error)，WalkDir/读文件/根错误不再吞；改为 io.Copy 流式哈希并保留完整内容摘要。Start 在 StartRound 前计算 digest、失败即返回；Check 的 digest 失败持久化 blocked/LastError/Attempts、failed 收口 round 并返回错误。新增 domain/service 回归测试。",
       "evidence": [
-        "2026-12-22-01/README.md"
+        "2026-12-22-01/README.md",
+        "2026-12-22-01/02-cr331-backlog-fix.md"
       ],
-      "acceptanceText": "通过",
-      "acceptanceEvidence": "2026-12-22-01/03-acceptance-1.md",
       "ownerRound": "template-and-usage-optimization"
     },
     {

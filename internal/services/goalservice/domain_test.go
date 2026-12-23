@@ -14,27 +14,72 @@ import (
 	"github.com/TimeOoout/truss/twc/workflow"
 )
 
+func digestOK(t *testing.T, root string) string {
+	t.Helper()
+	d, err := GoalProjectDigest(root)
+	if err != nil {
+		t.Fatalf("GoalProjectDigest(%q): %v", root, err)
+	}
+	return d
+}
+
 func TestProjectDigestChangesAndExcludesTruss(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "a.txt"), []byte("one"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	d1 := GoalProjectDigest(root)
+	d1 := digestOK(t, root)
 	if err := os.WriteFile(filepath.Join(root, "a.txt"), []byte("two"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	d2 := GoalProjectDigest(root)
+	d2 := digestOK(t, root)
 	if d1 == d2 {
 		t.Fatal("digest should change when project file changes")
 	}
-	if err := os.MkdirAll(filepath.Join(root, ".truss"), 0o755); err != nil {
+	for _, name := range []string{".truss", ".git", "runs", "shared"} {
+		dir := filepath.Join(root, name)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "ignored"), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := digestOK(t, root); got != d2 {
+			t.Fatalf("root-level %s should be excluded from project digest", name)
+		}
+	}
+	// 只排除项目根相对路径：嵌套同名目录（源码/文档中合法命名）必须进入摘要。
+	for _, rel := range []string{
+		filepath.Join("docs", "runs", "keep.txt"),
+		filepath.Join("docs", "shared", "keep.txt"),
+		filepath.Join("docs", ".git", "keep.txt"),
+		filepath.Join("docs", ".truss", "keep.txt"),
+	} {
+		before := digestOK(t, root)
+		path := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("nested"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if after := digestOK(t, root); after == before {
+			t.Fatalf("nested %s must not be excluded from project digest", rel)
+		}
+	}
+}
+
+func TestProjectDigestReturnsTraversalErrors(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "missing")
+	if got, err := GoalProjectDigest(missing); err == nil || got != "" {
+		t.Fatalf("missing project root should fail, got %q err=%v", got, err)
+	}
+	file := filepath.Join(t.TempDir(), "not-a-dir")
+	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, ".truss", "state"), []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if d3 := GoalProjectDigest(root); d3 != d2 {
-		t.Fatal(".truss should be excluded from project digest")
+	if got, err := GoalProjectDigest(file); err == nil || got != "" {
+		t.Fatalf("file project root should fail, got %q err=%v", got, err)
 	}
 }
 

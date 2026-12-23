@@ -359,6 +359,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-23 | 清理 P3 backlog CR-331（`ownerRound=template-and-usage-optimization`）：`GoalProjectDigest` 改为只排除项目根相对 `.git/.truss/runs/shared`（嵌套同名目录计入），返回 `(digest,error)` 并传播遍历/读文件错误；大文件改 `io.Copy` 流式 SHA-256。`Start` 在 `StartRound` 前计算 digest，失败不建 round/不保存 goal；`Check` digest 失败持久化 blocked/LastError/Attempts、failed 收口阶段 round、保存/publish 并返回错误。补 domain/service 回归测试；default workflow `20261223-145738-6061` 通过；待独立复验。 |
 | 2026-12-23 | 清理 P3 backlog CR-360（`ownerRound=workspace-permissions-followup`）：按 devnote 0082 将 workspace 从生产 runtime 解绑落为显式废弃——`EffectiveAllowlist` / `pluginconfig.Resolve` 移除 workspace 入参，`NewCapabilityHost` 不再传 `WithWorkspaceRoot`，运行时仅项目 permissions/plugins.config 生效；补 `NewCapabilityHost` 项目权限与 workspace fail-closed 回归测试；同步 README/docs/twc-schemas/architecture 中误称 workspace 运行时权限、pluginDefaults、twc.planner 生效的说明；default workflow `20261223-144557-088a` 通过；待独立复验。 |
 | 2026-12-23 | 第十七轮独立 CR（`2026-12-23-02`）CR-361～CR-370 修复：`/v1/build` publisher 校验前移与目录断言；hook Bash 只读前缀元字符过滤；Python SDK 事件分支写调用深度；wasm 自订阅延迟投递剥离重入标记；损坏 active journal 备份并恢复 failed 终态；once 文件能力并发消费只放行一次；HEAD `/v1/` 同样鉴权；install/uninstall 激活结果读取串行化；AnswerRun 拒绝非 waiting run 且恢复清 pendingDecision；RegisterRun 失败即中止并持久化失败记录。回归测试已补，default workflow `20261223-141615-3861` 通过；`2026-12-23-02` 独立验收通过（见 `.codereview/2026-12-23-02/01-acceptance-1.md`）。 |
 | 2026-12-23 | 完成 0094 后按版本规则 PATCH+1：`v2.5.8-alpha → v2.5.9-alpha`；0092 app 拆分、0093 接线修复/门禁、0094 internal 按层分组（切片 0–6）内部重构周期收口。 |

@@ -132,6 +132,10 @@ func (svc *Service) Start(payload map[string]any) (*GoalState, error) {
 		seen[st.ID] = true
 		g.Stages = append(g.Stages, st)
 	}
+	progressDigest, derr := GoalProjectDigest(svc.ProjectRoot)
+	if derr != nil {
+		return nil, fmt.Errorf("计算 goal 项目摘要失败: %w", derr)
+	}
 	g.Stages[0].Status = "running"
 	if node := g.Stages[0].RoundNode; node != "" {
 		rr, rerr := svc.StartRound(g.Stages[0].WorkflowID, node)
@@ -144,7 +148,7 @@ func (svc *Service) Start(payload map[string]any) (*GoalState, error) {
 		g.Stages[0].Attempts = 1
 		g.TotalRounds = 1
 	}
-	g.ProgressDigest = GoalProjectDigest(svc.ProjectRoot)
+	g.ProgressDigest = progressDigest
 	if err := svc.Store.Save(g); err != nil {
 		// CR-332: 写 goal 失败时回滚已启动的 round，避免孤儿 active round。
 		if g.Stages[0].RoundID != "" {
@@ -298,9 +302,29 @@ func (svc *Service) Check(ctx context.Context) (*GoalState, error) {
 		return nil, fmt.Errorf("goal check 完成后 stage 已变化")
 	}
 	st.RunIDs = append(st.RunIDs, runID)
-	afterDigest := GoalProjectDigest(svc.ProjectRoot)
+	afterDigest, digestErr := GoalProjectDigest(svc.ProjectRoot)
 	if stage.Attempts > 1 {
 		active.TotalRounds++
+	}
+	if digestErr != nil {
+		// Never continue with an empty/partial digest: that could incorrectly
+		// reset or advance NoProgress. Surface the I/O error and block the goal
+		// with the completed stage run already bound in RunIDs (CR-331).
+		st.Attempts++
+		st.LastError = "计算 goal 项目进展摘要失败: " + digestErr.Error()
+		active.Status = "blocked"
+		active.FinishReason = "goal 项目进展摘要失败"
+		active.UpdatedAt = time.Now().UTC()
+		if cerr := svc.closeGoalStageRoundLocked(active, active.FinishReason); cerr != nil {
+			return nil, cerr
+		}
+		if serr := svc.Store.Save(active); serr != nil {
+			return nil, serr
+		}
+		if svc.PublishActivity != nil {
+			svc.PublishActivity()
+		}
+		return active, fmt.Errorf("计算 goal 项目进展摘要失败: %w", digestErr)
 	}
 	acceptErr := ""
 	if recErr == nil && rec.Status == "succeeded" {

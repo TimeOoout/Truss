@@ -6,8 +6,8 @@
 
 - 最新评审轮：**2026-12-23-02** — **验收通过（最终）**：CR-361～CR-370 已修并验收；见 [01-acceptance-1.md](2026-12-23-02/01-acceptance-1.md)
 - 新政策未闭合阻塞项（P0–P2 / 契约违背）：**0**
-- P3 backlog：**24** 项 → [BACKLOG.md](BACKLOG.md)
-- 总账：362 条（fixed 306 / partial 29 / deferred 14 / accepted 7 / open 4 / wontfix 1 / recorded 1）
+- P3 backlog：**23** 项 → [BACKLOG.md](BACKLOG.md)
+- 总账：362 条（fixed 307 / partial 29 / deferred 13 / accepted 7 / open 4 / wontfix 1 / recorded 1）
 - 读取单条：`python truss-plugins/timeooout-cr-ledger/cr_ledger.py show CR-220`
 - 按编号搜索：`grep -rn 'CR-220' .codereview`
 

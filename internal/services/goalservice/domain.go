@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -22,15 +23,31 @@ func GoalSHA(raw []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func GoalProjectDigest(root string) string {
+// GoalProjectDigest hashes regular files under root for progress detection.
+// Only the generated root-relative directories .git/.truss/runs/shared are
+// excluded; same-named nested directories remain part of the project. Traversal
+// and read errors are returned instead of silently hashing a partial tree.
+func GoalProjectDigest(root string) (string, error) {
+	root = filepath.Clean(root)
+	info, err := os.Stat(root)
+	if err != nil {
+		return "", fmt.Errorf("读取项目根 %q: %w", root, err)
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("项目根不是目录: %s", root)
+	}
 	h := sha256.New()
-	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return nil
+	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
 		}
-		name := d.Name()
+		rel, rerr := filepath.Rel(root, path)
+		if rerr != nil {
+			return rerr
+		}
+		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
-			if path != root && (name == ".truss" || name == ".git" || name == "runs" || name == "shared") {
+			if rel != "." && (rel == ".truss" || rel == ".git" || rel == "runs" || rel == "shared") {
 				return filepath.SkipDir
 			}
 			return nil
@@ -38,21 +55,26 @@ func GoalProjectDigest(root string) string {
 		if !d.Type().IsRegular() {
 			return nil
 		}
-		rel, rerr := filepath.Rel(root, path)
-		if rerr != nil {
-			return nil
+		f, oerr := os.Open(path)
+		if oerr != nil {
+			return fmt.Errorf("读取项目文件 %s: %w", rel, oerr)
 		}
-		raw, rerr := os.ReadFile(path)
-		if rerr != nil {
-			return nil
-		}
-		h.Write([]byte(filepath.ToSlash(rel)))
+		h.Write([]byte(rel))
 		h.Write([]byte{0})
-		h.Write(raw)
+		if _, cerr := io.Copy(h, f); cerr != nil {
+			_ = f.Close()
+			return fmt.Errorf("读取项目文件 %s: %w", rel, cerr)
+		}
+		if cerr := f.Close(); cerr != nil {
+			return fmt.Errorf("关闭项目文件 %s: %w", rel, cerr)
+		}
 		h.Write([]byte{0})
 		return nil
 	})
-	return hex.EncodeToString(h.Sum(nil))
+	if err != nil {
+		return "", fmt.Errorf("扫描项目摘要: %w", err)
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 func ValidateGoalStage(projectDir string, in GoalStageSpec) (GoalStage, error) {

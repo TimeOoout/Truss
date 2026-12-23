@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/TimeOoout/truss/internal/capability"
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // TestCapabilityIdentityFromToken 验证能力请求的身份由令牌解析，而不是请求体自述（CR-027）。

@@ -10,7 +10,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // TestOpenFileReadAtChunksAndEOF 验证句柄式打开、offset/limit 分块与 EOF 语义。

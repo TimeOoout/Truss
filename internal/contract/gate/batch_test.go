@@ -3,7 +3,7 @@ package gate
 import (
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // TestDuplicateManifests 验证重复的 name@version 会得到可操作的诊断。

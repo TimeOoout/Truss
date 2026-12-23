@@ -14,7 +14,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // 安装包的大小上限。zip 炸弹的原理是「压缩后很小、解压后极大」，

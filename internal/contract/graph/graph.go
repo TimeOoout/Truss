@@ -20,7 +20,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // Kind 是边的类型。

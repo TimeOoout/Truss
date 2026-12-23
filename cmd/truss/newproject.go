@@ -18,7 +18,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/TimeOoout/truss/internal/records"
+	"github.com/TimeOoout/truss/internal/contract/records"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/workspace"
 )

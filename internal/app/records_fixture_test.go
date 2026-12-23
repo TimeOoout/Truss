@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/records"
+	"github.com/TimeOoout/truss/internal/contract/records"
 )
 
 func writeStandardProject(t *testing.T) string {

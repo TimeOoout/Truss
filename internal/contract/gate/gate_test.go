@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // mk 构造一个结构合法的清单，测试只关注依赖与观测段。

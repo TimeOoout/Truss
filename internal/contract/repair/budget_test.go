@@ -3,7 +3,7 @@ package repair
 import (
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // TestUnlimitedBudgetIsFeasible 验证「不传 budget」时修复结果是可行的。

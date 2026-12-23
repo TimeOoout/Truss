@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 	"github.com/TimeOoout/truss/internal/httpapi"
-	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/registry"
 	"github.com/TimeOoout/truss/internal/runtime"
 )

@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 func TestWasmRuntimeEcho(t *testing.T) {

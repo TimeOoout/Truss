@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // postRepair 发一个 POST /v1/repair 请求。

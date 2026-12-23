@@ -17,9 +17,9 @@ import (
 
 	"github.com/TimeOoout/truss/internal/bus"
 	"github.com/TimeOoout/truss/internal/capability"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 	"github.com/TimeOoout/truss/internal/host"
 	"github.com/TimeOoout/truss/internal/httpapi"
-	"github.com/TimeOoout/truss/internal/manifest"
 	"github.com/TimeOoout/truss/internal/registry"
 	"github.com/TimeOoout/truss/internal/runtime"
 	"github.com/TimeOoout/truss/internal/scheduler"

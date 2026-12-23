@@ -3,7 +3,7 @@ package repair
 import (
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // TestLookaheadFixesTwoStepCase 验证前瞻能解出「先中性、后改善」的两步修复。

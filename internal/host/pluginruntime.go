@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/TimeOoout/truss/internal/capability"
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 	"github.com/TimeOoout/truss/internal/pluginconfig"
 	"github.com/TimeOoout/truss/internal/pythonenv"
 	"github.com/TimeOoout/truss/internal/runtime"

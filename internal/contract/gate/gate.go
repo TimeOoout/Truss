@@ -29,8 +29,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/TimeOoout/truss/internal/graph"
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/graph"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // 图规则编号。定义成常量而不是散落的字符串字面量，是为了让测试和下游

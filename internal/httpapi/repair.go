@@ -10,8 +10,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/TimeOoout/truss/internal/manifest"
-	"github.com/TimeOoout/truss/internal/repair"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
+	"github.com/TimeOoout/truss/internal/contract/repair"
 )
 
 // repairRequest 是 POST /v1/repair 的请求体。

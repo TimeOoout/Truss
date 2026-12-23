@@ -20,10 +20,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/TimeOoout/truss/internal/gate"
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/gate"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
+	"github.com/TimeOoout/truss/internal/contract/repair"
 	"github.com/TimeOoout/truss/internal/registry"
-	"github.com/TimeOoout/truss/internal/repair"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/round"
 )

@@ -3,7 +3,7 @@ package gate
 import (
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // TestBuildObservedWithoutRefsIsUnverified 验证「构建期只写了产物信息、没扫引用」

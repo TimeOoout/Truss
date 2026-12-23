@@ -10,9 +10,9 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/TimeOoout/truss/internal/gate"
-	"github.com/TimeOoout/truss/internal/graph"
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/gate"
+	"github.com/TimeOoout/truss/internal/contract/graph"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // maxIterations 是贪心循环的硬上限，防止任何意外情况下死循环。

@@ -11,8 +11,8 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/TimeOoout/truss/internal/gate"
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/gate"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // maxBody 限制请求体大小（1 MiB）。

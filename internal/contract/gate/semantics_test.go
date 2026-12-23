@@ -3,7 +3,7 @@ package gate
 import (
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // 这组用例锁定 D1（Kind 权威）与 D3（observed 来源）的语义。

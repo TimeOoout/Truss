@@ -2,7 +2,7 @@
 
 > 对应版本：v1.0.9-beta（最后核对 2026-12-17）
 
-本文记录 `internal/repair` 的修复质量实验：三段算法（贪心 → 前瞻 → 局部搜索）
+本文记录 `internal/contract/repair` 的修复质量实验：三段算法（贪心 → 前瞻 → 局部搜索）
 相对**状态空间穷举最优解**的差距。
 
 实验是通过构建标签 `eval` 隔离的，日常 `go test ./...` 不会跑它。
@@ -11,7 +11,7 @@
 
 | 项 | 取值 |
 |---|---|
-| 样本生成 | `internal/repair/search_test.go` 中的 `randomSet` |
+| 样本生成 | `internal/contract/repair/search_test.go` 中的 `randomSet` |
 | 随机种子 | `20261210`（固定，保证可复现） |
 | 样本规模 | 每组 2–4 个插件 |
 | 缺陷类型 | 随机注入：硬依赖、幻影依赖、版本要求过高、观测引用、能力使用 |
@@ -63,7 +63,7 @@ a 的代码引用 c，b 的代码引用 c，c 依赖 b
 ## 5. 复现
 
 ```bash
-go test -tags eval -run TestAblation -v ./internal/repair
+go test -tags eval -run TestAblation -v ./internal/contract/repair
 ```
 
 输出会打印三行统计与样本数。

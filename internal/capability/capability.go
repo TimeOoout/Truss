@@ -17,7 +17,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // Name 是能力名，与 manifest.capabilities.requires 的取值一一对应。

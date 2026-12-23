@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/records"
+	"github.com/TimeOoout/truss/internal/contract/records"
 	"github.com/TimeOoout/truss/internal/recordsbuiltins"
 )
 

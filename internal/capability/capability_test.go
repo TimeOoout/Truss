@@ -7,7 +7,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 func testManifest(name string, caps ...string) *manifest.Manifest {

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // TestRejectedCarriesViolations 验证 Gate 拒绝时携带结构化诊断（CR-028）。

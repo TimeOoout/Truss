@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/records"
+	"github.com/TimeOoout/truss/internal/contract/records"
 )
 
 type JournalDecision struct {

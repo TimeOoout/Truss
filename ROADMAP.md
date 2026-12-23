@@ -389,6 +389,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 | 2026-12-23 | 0093 / CR-355～359 修复：workflow.Options 显式 RunDir（空值报错）、runhost 传参/断言与真实文件回归测试；runhost.Service.Validate（DataDir/Store.RunsDir）与测试；capDeps 调用期闭包 + 提前装配；forkForProject 共享项目注册表；journal 注释与 canonical path 下沉重构到 twc/project；新增 repocheck 接线规则；CR-360 workspace allowlist 为 P3 暂押。 |
 | 2026-12-23 | CR 台账收口：补录 CR-334～354 原始验收/复验（`2026-12-22-02`，保留 open 待独立复验）并新增 `2026-12-23` 验收记录；CR-355～359 fixed、CR-360 P3 backlog（ownerRound=workspace-permissions-followup）；cr_ledger check、records-validate、default workflow run `20261223-105134-d932` 通过。 |
 | 2026-12-23 | 修 Windows CI 暴露的 CR-321 残余 flake：unregisterRun 把根级 active run 标记移除延后到 activity 发布之后，避免 TempDir cleanup 与后台 activity.json 写入竞争；`TestCR321AsyncFastWorkflowReturnsRunID -count=30`、全量 go test 通过。 |
+| 2026-12-23 | 0094 切片 0+1：记录 43 包/93 internal 依赖边基线并跑 gofmt/vet/test/linux build；`internal/{manifest,records,graph,gate,repair}` 迁至 `internal/contract/*`，同步 twc/platform/storage/services/host/adapters/app 与测试 import；README/docs/architecture 路径更新；repocheck 包表递归识别分层路径，新增包归属与依赖方向门禁（21 条旧扁平路径迁移期 allowlist）。 |
 | 2026-12-22 | 0088/0089 实施：workflow inputs 契约与 CLI/HTTP/MCP 传参、round.json inputs 记录；RoundJournal `truss.round-journal/v1`（dataDir 落盘、slim rounds.json+journalPath、run/decision/check 自动采集、records-validate 校验、CLI/HTTP/MCP 查询）；删除未消费 workflow/project 槽位与 round 空目录；CR round schema `truss.cr-round/v1`；standalone 插件直调 app/HTTP/CLI/MCP/hook 与测试；文档更新。独立验收尚未进行。 |
 | 2026-12-21 | 第十三轮 CR 第五次（最终）验收**通过**：CR-294 修复完成（按 `truss.addr` 实际/fallback 地址与 PID 判断已有 daemon，重复启动保留文件）；CR-230～CR-297 共 68 条全部处理，版本 `v2.5.6-beta.1 → v2.5.6-beta`，见 `.codereview/2026-12-21-01/05-acceptance-5.md` |
 | 2026-12-21 | 第十三轮 CR 第四次修复验收**不通过**：CR-293/295/296/297 通过；CR-294 仅修同地址重复启动，`-addr 127.0.0.1:0`/fallback/不同 addr 的重复启动仍会删运行中 daemon 的 PID 与 `truss.addr`，`truss stop` 失效；版本保持 `v2.5.6-beta.1`，见 `.codereview/2026-12-21-01/04-acceptance-4.md` |
@@ -562,6 +563,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-DECISIONS -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
+| [0094](.devnote/0094-internal-layer-grouping.md) | 2026-12-23 | internal 按层分组目录方案 | accepted |  | — | — |
 | [0093](.devnote/0093-refactor-wiring-reg.md) | 2026-12-23 | 重构接线丢失防护与真实依赖测试 | accepted |  | — | — |
 | [0092](.devnote/0092-app-split-and-host-layering.md) | 2026-12-22 | internal/app 拆分与宿主分层收口 | accepted |  | — | — |
 | [0091](.devnote/0091-architecture-maintenance.md) | 2026-12-22 | 架构维护与周期收口（功能—收口—功能） | accepted |  | — | — |

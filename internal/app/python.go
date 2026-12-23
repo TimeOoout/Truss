@@ -6,7 +6,7 @@ package app
 import (
 	"context"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 	"github.com/TimeOoout/truss/internal/pythonenv"
 )
 

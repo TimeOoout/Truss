@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // TestMain 复用测试二进制自身作为「假插件」。

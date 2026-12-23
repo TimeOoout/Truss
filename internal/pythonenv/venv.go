@@ -26,7 +26,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 type pythonVenvStamp struct {

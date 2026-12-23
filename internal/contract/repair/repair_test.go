@@ -3,8 +3,8 @@ package repair
 import (
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/gate"
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/gate"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // mk 构造一份结构合法的清单，测试只关心依赖与观测段。

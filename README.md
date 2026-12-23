@@ -160,10 +160,10 @@ func main() {
 cmd/truss/             程序入口（serve / build / run / project / workspace / mcp / twc）
 internal/app/          组装与生命周期
 internal/httpapi/      HTTP 层、Host 白名单与内嵌演示页
-internal/manifest/     清单结构、身份字段与校验
-internal/graph/        依赖图算法
-internal/gate/         图规则与批次规则
-internal/repair/       代价模型、贪心 / 前瞻 / 局部搜索
+internal/contract/manifest/     清单结构、身份字段与校验
+internal/contract/graph/        依赖图算法
+internal/contract/gate/         图规则与批次规则
+internal/contract/repair/       代价模型、贪心 / 前瞻 / 局部搜索
 internal/runtime/      运行时接口与 exec / wasm / python 实现
 internal/scheduler/    按拓扑分层启停插件（同层并发、失败回滚）
 internal/registry/     安装记录、哈希、zip 解析、Python 附加脚本
@@ -173,7 +173,7 @@ internal/logging/      会话日志与崩溃现场
 internal/build/        编译、AST 能力扫描、打包（exec/wasm/python）
 internal/toolchain/    Go / Python 工具链下载与解压
 internal/pluginconfig/ 插件有效配置合并（默认 < 工作区 < 项目）
-internal/records/      标准记录契约与内嵌模板（ROADMAP / devnote / CR round）
+internal/contract/records/      标准记录契约与内嵌模板（ROADMAP / devnote / CR round）
 internal/recordsbuiltins/ 标准记录 builtin（records-validate / index-build / CR record）
 internal/devbuiltins/ 开发 workflow builtin（project-check / go-test / go-vet / cross-build / doc-sync / fix / consolidate）
 internal/runhost/      workflow 单次 run 执行、异步入口、decision 等待与 journal 采集

@@ -11,8 +11,8 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/TimeOoout/truss/internal/gate"
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/gate"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // maxImproveRounds 限制局部搜索的轮数。

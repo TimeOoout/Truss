@@ -15,7 +15,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/TimeOoout/truss/internal/records"
+	"github.com/TimeOoout/truss/internal/contract/records"
 	"github.com/TimeOoout/truss/internal/runstore"
 	twcround "github.com/TimeOoout/truss/twc/round"
 	"github.com/TimeOoout/truss/twc/workflow"

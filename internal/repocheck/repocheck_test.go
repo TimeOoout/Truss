@@ -180,20 +180,48 @@ func TestReadmePackages(t *testing.T) {
 	}
 	section := rest[:len("## 结构")+end]
 
-	for _, top := range []string{"internal", "twc"} {
-		entries, err := os.ReadDir(filepath.Join(root, top))
-		if err != nil {
-			t.Fatal(err)
+	for _, pkg := range goPackageDirs(t, root, "internal") {
+		if pkg == "internal/repocheck" {
+			continue // repocheck 是仓库门禁自身，不必写进面向用户的包列表
 		}
-		for _, e := range entries {
-			if !e.IsDir() || (top == "internal" && e.Name() == "repocheck") {
-				continue // repocheck 是仓库门禁自身，不必写进面向用户的包列表
-			}
-			if !strings.Contains(section, top+"/"+e.Name()+"/") {
-				t.Errorf("README 包结构缺少 %s/%s", top, e.Name())
-			}
+		if !strings.Contains(section, pkg+"/") {
+			t.Errorf("README 包结构缺少 %s", pkg)
 		}
 	}
+	for _, pkg := range goPackageDirs(t, root, "twc") {
+		if !strings.Contains(section, pkg+"/") {
+			t.Errorf("README 包结构缺少 %s", pkg)
+		}
+	}
+}
+
+// goPackageDirs 返回 top 下含 Go 文件的包目录（相对仓库根的斜杠路径）。
+func goPackageDirs(t *testing.T, root, top string) []string {
+	t.Helper()
+	seen := map[string]bool{}
+	err := filepath.WalkDir(filepath.Join(root, top), func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !strings.HasSuffix(d.Name(), ".go") || strings.HasSuffix(d.Name(), "_test.go") {
+			return nil
+		}
+		rel, rerr := filepath.Rel(root, filepath.Dir(path))
+		if rerr != nil {
+			return rerr
+		}
+		seen[filepath.ToSlash(rel)] = true
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := make([]string, 0, len(seen))
+	for pkg := range seen {
+		out = append(out, pkg)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // actualDeps 返回包路径（internal/x、twc/x 或 sdk）实际 import 的内包短名集合。
@@ -246,7 +274,7 @@ func TestArchitectureDeps(t *testing.T) {
 	}
 	section := rest[:len("## 3. 包结构")+next]
 
-	rowRE := regexp.MustCompile("(?m)^\\| `(internal/[a-z0-9]+|twc/[a-z0-9]+|sdk)`(?:（公开）)? \\|[^|]*\\| ([^|]+) \\|\\s*$")
+	rowRE := regexp.MustCompile("(?m)^\\| `(internal/[a-z0-9/]+|twc/[a-z0-9/]+|sdk)`(?:（公开）)? \\|[^|]*\\| ([^|]+) \\|\\s*$")
 	rows := rowRE.FindAllStringSubmatch(section, -1)
 	if len(rows) < 10 {
 		t.Fatalf("architecture.md 依赖表解析到的行太少：%d", len(rows))
@@ -278,19 +306,17 @@ func TestArchitectureDeps(t *testing.T) {
 		}
 	}
 
-	for _, top := range []string{"internal", "twc"} {
-		entries, err := os.ReadDir(filepath.Join(root, top))
-		if err != nil {
-			t.Fatal(err)
+	for _, pkgPath := range goPackageDirs(t, root, "internal") {
+		if pkgPath == "internal/repocheck" {
+			continue
 		}
-		for _, e := range entries {
-			if !e.IsDir() || (top == "internal" && e.Name() == "repocheck") {
-				continue
-			}
-			pkgPath := top + "/" + e.Name()
-			if !seen[pkgPath] {
-				t.Errorf("architecture.md 依赖表缺少 %s", pkgPath)
-			}
+		if !seen[pkgPath] {
+			t.Errorf("architecture.md 依赖表缺少 %s", pkgPath)
+		}
+	}
+	for _, pkgPath := range goPackageDirs(t, root, "twc") {
+		if !seen[pkgPath] {
+			t.Errorf("architecture.md 依赖表缺少 %s", pkgPath)
 		}
 	}
 	if !seen["sdk"] {

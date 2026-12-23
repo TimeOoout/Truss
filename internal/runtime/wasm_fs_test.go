@@ -18,8 +18,8 @@ import (
 	"time"
 
 	"github.com/TimeOoout/truss/internal/capability"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 	"github.com/TimeOoout/truss/internal/httpapi"
-	"github.com/TimeOoout/truss/internal/manifest"
 )
 
 const wasmFSPluginSource = `package main

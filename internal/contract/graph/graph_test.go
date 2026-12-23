@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // mk 构造一个最小可用的清单，测试里只关心名字、版本和依赖。

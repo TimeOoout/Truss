@@ -141,7 +141,7 @@ truss goal abort -reason "手动停止"
 
 ## 标准记录契约（0087）
 
-新项目以及 `truss workflow add devnote/cr` 使用同一份内嵌标准模板（`internal/records`）：
+新项目以及 `truss workflow add devnote/cr` 使用同一份内嵌标准模板（`internal/contract/records`）：
 
 - ROADMAP 顶部 ` ```truss-meta ` JSON：`schema: truss.roadmap/v1`、`updatedAt`、`currentVersion`、`latestRound`、`latestCommit`；里程碑/决策索引/轮次表由 `index-build` 重建。
 - devnote：顶部 ` ```truss-meta ` JSON（`schema: truss.devnote/v1`，id/title/date/status/milestones/roundId/crIds/supersedes/supersededBy），正文固定 `## 背景 / ## 备选方案 / ## 决策 / ## 后果`。

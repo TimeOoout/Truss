@@ -2,7 +2,7 @@
 
 > 对应版本：v2.0.0-alpha（最后核对 2026-12-18）
 
-> 本文是 Manifest 的唯一权威定义。`internal/manifest` 的结构体、Gate 的校验规则、
+> 本文是 Manifest 的唯一权威定义。`internal/contract/manifest` 的结构体、Gate 的校验规则、
 > SDK 的代码生成，三者都必须与本文一致；改动先从本文改起。
 
 ## 1. 文件形态
@@ -122,7 +122,7 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 
 规则分两层：**结构规则**（本层，只看单个 Manifest）和**图规则**（Gate 层，看整个依赖图）。
 
-### 4.1 结构规则（`internal/manifest` 负责）
+### 4.1 结构规则（`internal/contract/manifest` 负责）
 
 | ID | 规则 | 可修复 |
 |---|---|---|
@@ -170,7 +170,7 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 之所以不让 LLM 生成 `id`：它会重复、会编造。依赖引用仍以 `name` 为主（可读、不易写错），
 `id` 作为可选的强约束——同时给了就必须匹配，用于防同名冒用。
 
-### 4.2 图规则（`internal/gate` 负责）
+### 4.2 图规则（`internal/contract/gate` 负责）
 
 | ID | 规则 | 可修复 |
 |---|---|---|
@@ -198,7 +198,7 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 `name@version`，或出现 `null` 元素。两者都会产生带 `path`（`manifests[i]`）
 的诊断，而不是让 `graph.Build` 报一个调用方无法处理的错误。
 
-### 4.3 缓存规则（`internal/manifest` 负责）
+### 4.3 缓存规则（`internal/contract/manifest` 负责）
 
 | ID | 规则 | 处理 |
 |---|---|---|

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 func (s *stack) callStandalonePlugin(ctx context.Context, spec, tool string, input json.RawMessage) (any, error) {

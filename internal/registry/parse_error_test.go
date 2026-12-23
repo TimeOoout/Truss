@@ -6,7 +6,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // TestParseFailureCarriesRule 验证清单解析失败返回 M-000 结构化诊断（CR-064）。

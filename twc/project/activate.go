@@ -15,7 +15,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // RuleActivation 是激活期依赖闭包检查的规则号。

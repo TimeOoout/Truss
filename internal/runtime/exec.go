@@ -23,7 +23,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // 协议约定：插件启动后必须向 stdout 打印一行 TRUSS_ADDR=<host:port>。

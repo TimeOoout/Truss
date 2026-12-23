@@ -3,7 +3,7 @@ package repair
 import (
 	"testing"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // TestStagePenaltyRaisesDropCost 验证稳定阶段插件的删边代价更高。

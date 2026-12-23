@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 // PythonCommand 返回用于启动 Python 插件的解释器路径。

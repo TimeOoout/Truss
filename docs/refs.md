@@ -23,7 +23,7 @@
 
 ## 3. 本项目自己的实验（可复现）
 
-- **消融实验**：`go test -tags eval -run TestAblation -v ./internal/repair`
+- **消融实验**：`go test -tags eval -run TestAblation -v ./internal/contract/repair`
   → 190 组样本，183 组三策略交集；贪心均值 6.311、加局部搜索后 6.262，**0 组劣于穷举最优**。
   详见 `docs/repair-eval.md`。
 - **能力证据**：`truss build` 扫源码写 `observed.capabilitiesUsed`，安装期由 Gate 用 G-006 校验。

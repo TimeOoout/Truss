@@ -2,7 +2,7 @@
 
 # P3 Backlog
 
-由 `.codereview/ledger.json` 生成；未修 P3 共 **24** 项。自 `2026-12-21-01` 起的已关闭轮次，未修 P3 必须有 `ownerRound`；历史迁移条目的空责任轮次显示为 `—`。
+由 `.codereview/ledger.json` 生成；未修 P3 共 **25** 项。自 `2026-12-21-01` 起的已关闭轮次，未修 P3 必须有 `ownerRound`；历史迁移条目的空责任轮次显示为 `—`。
 
 | CR | 等级 | 摘要 | 发现轮 | 责任轮次 | 状态 |
 |---|---|---|---|---|---|
@@ -30,3 +30,4 @@
 | CR-209 | P3 | CI -race 只覆盖 4 个包（runtime/httpapi/twc 未加）；staticcheck/gosec/覆盖率未加 | 2026-12-19-03 | — | partial |
 | CR-322 | P3 | 异步 3 秒超时后 goroutine 继续运行，重试可能产生额外 run | 2026-12-21-02 | template-and-usage-optimization | deferred |
 | CR-331 | P3 | goalProjectDigest 扫描不可靠：任意层级跳过 runs/shared/.git/.truss，忽略错误，全量扫描 | 2026-12-22-01 | template-and-usage-optimization | deferred |
+| CR-360 | P3 | NewCapabilityHost 固定空 workspace root / nil allowlist，workspace 级权限未参与 | 2026-12-23 | workspace-permissions-followup | deferred |

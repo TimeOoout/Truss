@@ -1,0 +1,202 @@
+{
+  "schema": "truss.cr-round/v1",
+  "roundId": "2026-12-22-02",
+  "date": "2026-12-22",
+  "baseCommit": "ca3b31b",
+  "headCommit": "d2dbfce",
+  "status": "open",
+  "reviewer": "independent CR",
+  "verifier": "verifier",
+  "notesFile": "README.md",
+  "findings": [
+    {
+      "id": "CR-334",
+      "severity": "P1",
+      "title": "finish 写入 journal 前不校验，读取失败时静默清空既有 journal",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    },
+    {
+      "id": "CR-335",
+      "severity": "P1",
+      "title": "MCP round_journal 在真实宿主 dataDir 模式下不可用",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    },
+    {
+      "id": "CR-336",
+      "severity": "P2",
+      "title": "0088 要求的 actor / goal / finish 手工 decisions / next[] 未实现",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    },
+    {
+      "id": "CR-337",
+      "severity": "P2",
+      "title": "lease 已过期的旧 round 仍会被新 run 绑定",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    },
+    {
+      "id": "CR-338",
+      "severity": "P2",
+      "title": "runs 缓存清理后 journal 校验会永久失败",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    },
+    {
+      "id": "CR-339",
+      "severity": "P2",
+      "title": "index-build 重建的 ROADMAP 决策索引链接全部错误",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    },
+    {
+      "id": "CR-340",
+      "severity": "P2",
+      "title": "--inputs-file null 与 --input 组合导致 CLI panic",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    },
+    {
+      "id": "CR-341",
+      "severity": "P2",
+      "title": "finish 未按 0088 校验 artifacts 存在性与 roundId 交叉匹配",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    },
+    {
+      "id": "CR-342",
+      "severity": "P3",
+      "title": "ValidateJournal / ParseRound 校验不完整",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    },
+    {
+      "id": "CR-343",
+      "severity": "P3",
+      "title": "旧的 runs/rounds 路径仍有死代码写入/清理",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    },
+    {
+      "id": "CR-344",
+      "severity": "P3",
+      "title": "提交了运行时锁文件",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    },
+    {
+      "id": "CR-345",
+      "severity": "P3",
+      "title": "hook install 对已有旧 matcher 不会升级",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    },
+    {
+      "id": "CR-346",
+      "severity": "P2",
+      "title": "start/finish 的 state 与 journal 双写非原子，journal 写失败后状态已提交",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    },
+    {
+      "id": "CR-347",
+      "severity": "P3",
+      "title": "文档与校验细节漂移",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    },
+    {
+      "id": "CR-348",
+      "severity": "P1",
+      "title": "round journal 仍受相对路径和 Host cwd 影响",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    },
+    {
+      "id": "CR-349",
+      "severity": "P2",
+      "title": "过期 round 接管时，回滚只恢复 state，不恢复旧 journal",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    },
+    {
+      "id": "CR-350",
+      "severity": "P2",
+      "title": "终态 run action 写失败只记日志，但 finish 新校验会让 round 无法完成",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    },
+    {
+      "id": "CR-351",
+      "severity": "P3",
+      "title": "CR-347 的文档/注释清理仍不完整",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    },
+    {
+      "id": "CR-352",
+      "severity": "P2",
+      "title": "回滚不会删除“事务开始前不存在”的新 journal",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    },
+    {
+      "id": "CR-353",
+      "severity": "P2",
+      "title": "多文件事务仍缺少崩溃恢复/正确写入顺序",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    },
+    {
+      "id": "CR-354",
+      "severity": "P3",
+      "title": "文档/注释和测试覆盖仍有残留",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修（历史补录，待复验）",
+      "evidence": "2026-12-22-02/README.md"
+    }
+  ]
+}

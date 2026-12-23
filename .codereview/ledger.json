@@ -171,6 +171,26 @@
       "status": "**独立验收通过（最终）**：0084 方案A 切片1–3 通过，阻塞项清零；CR-331 P3 backlog；见 [03-acceptance-1.md](2026-12-22-01/03-acceptance-1.md)",
       "legacy": false,
       "closed": true
+    },
+    {
+      "id": "2026-12-22-02",
+      "date": "2026-12-22",
+      "topic": "0088 RoundJournal 独立验收与复验（CR-334～CR-354 原文补录）",
+      "baseline": "`ca3b31b..d2dbfce`（46 commits）",
+      "entry": "2026-12-22-02/README.md",
+      "status": "**原始验收不通过（历史补录，待复验）**：CR-334～CR-354 已按 ROADMAP 与 .devnote/0088 修复记录标记 fixed；无修复后独立 acceptance 文档。",
+      "legacy": false,
+      "closed": false
+    },
+    {
+      "id": "2026-12-23",
+      "date": "2026-12-23",
+      "topic": "第十六轮：0092 拆分后接线与行为回归专项 CR（CR-355～CR-360）",
+      "baseline": "`a9ee5fd`",
+      "entry": "2026-12-23/README.md",
+      "status": "**验收通过（最终）**：CR-355～CR-359 已修并验收；CR-360 P3 backlog（ownerRound=workspace-permissions-followup）；见 [01-acceptance-1.md](2026-12-23/01-acceptance-1.md)",
+      "legacy": false,
+      "closed": true
     }
   ],
   "findings": [
@@ -4756,6 +4776,391 @@
       ],
       "acceptanceText": "通过",
       "acceptanceEvidence": "2026-12-22-01/03-acceptance-1.md"
+    },
+    {
+      "id": "CR-334",
+      "round": "2026-12-22-02",
+      "severity": "P1",
+      "title": "finish 写入 journal 前不校验，读取失败时静默清空既有 journal",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": "finish 前调用 ValidateJournal；空 summary 拒绝；ReadJournal 失败中止 finish 不再重建空 journal；journal 写错误向上传播；artifact 存在及 roundId 交叉匹配纳入 finish 校验。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-335",
+      "round": "2026-12-22-02",
+      "severity": "P1",
+      "title": "MCP round_journal 在真实宿主 dataDir 模式下不可用",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": "MCP round_* 统一路由到 host HTTP，round_journal 读取 host dataDir 下 journal；补真实宿主 dataDir 模式测试。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-336",
+      "round": "2026-12-22-02",
+      "severity": "P2",
+      "title": "0088 要求的 actor / goal / finish 手工 decisions / next[] 未实现",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": "round start 支持 actor/goal，finish 支持 actor/goal/decisions，handoff.next 为字符串数组，手工 decision 自动分配并随 finish 返回 decisions 映射。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-337",
+      "round": "2026-12-22-02",
+      "severity": "P2",
+      "title": "lease 已过期的旧 round 仍会被新 run 绑定",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": "过期 lease 不再视为可绑定 active round；run 准入与 AppendRunEvent/AppendDecision 仅绑定有效 started round。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-338",
+      "round": "2026-12-22-02",
+      "severity": "P2",
+      "title": "runs 缓存清理后 journal 校验会永久失败",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": "runs 缓存清理保护 active journal 已登记的 run；校验对已有终态 run action 的已归档 run 允许 run.json 被淘汰，active journal 同样降级校验。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-339",
+      "round": "2026-12-22-02",
+      "severity": "P2",
+      "title": "index-build 重建的 ROADMAP 决策索引链接全部错误",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": "devBlock 生成带 .devnote/ 前缀的链接并重新 index-build 提交 ROADMAP。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-340",
+      "round": "2026-12-22-02",
+      "severity": "P2",
+      "title": "--inputs-file null 与 --input 组合导致 CLI panic",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": "--inputs-file 非 JSON object（含 null）显式拒绝；--input 合并前保证 map 非 nil；run 与 plugin call 均补回归。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-341",
+      "round": "2026-12-22-02",
+      "severity": "P2",
+      "title": "finish 未按 0088 校验 artifacts 存在性与 roundId 交叉匹配",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": "finishJournal 落盘前校验 artifact 路径/kind/存在性及 devnote/CR round roundId 交叉匹配。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-342",
+      "round": "2026-12-22-02",
+      "severity": "P3",
+      "title": "ValidateJournal / ParseRound 校验不完整",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": "补 at RFC3339 与时间范围校验、action result 与被引用 run/check/decision 一致性、journal 与 rounds.json 状态一致性；ParseRound 强制 truss.cr-round/v1。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-343",
+      "round": "2026-12-22-02",
+      "severity": "P3",
+      "title": "旧的 runs/rounds 路径仍有死代码写入/清理",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": "删除 finish 写 runs/rounds/<id>/handoff.json 与 start 清理 runs/rounds 缓存的死代码。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-344",
+      "round": "2026-12-22-02",
+      "severity": "P3",
+      "title": "提交了运行时锁文件",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": ".gitignore 补 */.truss/ 并用 git rm --cached 取消跟踪 internal/app/.truss/rounds.lock。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-345",
+      "round": "2026-12-22-02",
+      "severity": "P3",
+      "title": "hook install 对已有旧 matcher 不会升级",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": "installClaudeHooks 对已有 Truss hook 同步校正/升级 matcher 与命令。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-346",
+      "round": "2026-12-22-02",
+      "severity": "P2",
+      "title": "start/finish 的 state 与 journal 双写非原子，journal 写失败后状态已提交",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": "start/finish journal 写失败时按 rounds.json 原始字节回滚 state；补写失败注入一致性测试。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-347",
+      "round": "2026-12-22-02",
+      "severity": "P3",
+      "title": "文档与校验细节漂移",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": "docs/mcp、architecture 与 MCP 工具注释对齐 dataDir RoundJournal；强制每个终态 run 有 run action；清理 RunsCacheMaxBytes 旧缓存注释。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-348",
+      "round": "2026-12-22-02",
+      "severity": "P1",
+      "title": "round journal 仍受相对路径和 Host cwd 影响",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": "引入最小 round.Store，显式 canonical root/dataDir；CLI/Host/MCP round 路径 canonical 化，删除 SetDataDir 与本地 .truss fallback。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-349",
+      "round": "2026-12-22-02",
+      "severity": "P2",
+      "title": "过期 round 接管时，回滚只恢复 state，不恢复旧 journal",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": "过期接管事务快照 state + 旧/新 journal，任一步失败全量回滚；补失败注入测试。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-350",
+      "round": "2026-12-22-02",
+      "severity": "P2",
+      "title": "终态 run action 写失败只记日志，但 finish 新校验会让 round 无法完成",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": "RecordRun 幂等 upsert；finish 前 reconcile 缺失终态 run action；register/unregister journal 写失败记录 run.Error 并返回错误。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-351",
+      "round": "2026-12-22-02",
+      "severity": "P3",
+      "title": "CR-347 的文档/注释清理仍不完整",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": "清理 round.go、round_admission.go、twc_round usage 与 ROADMAP M30 中的旧存储描述。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-352",
+      "round": "2026-12-22-02",
+      "severity": "P2",
+      "title": "回滚不会删除“事务开始前不存在”的新 journal",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": "快照记录事务前不存在的 journal key；restore 删除新写出的 orphan journal；补写入成功后失败回滚测试。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-353",
+      "round": "2026-12-22-02",
+      "severity": "P2",
+      "title": "多文件事务仍缺少崩溃恢复/正确写入顺序",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": "journal 先于 state 落盘；OpenStore 加锁后恢复崩溃中间态（补终态、缺 journal 落 failed、清 orphan）；补崩溃模拟测试。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-354",
+      "round": "2026-12-22-02",
+      "severity": "P3",
+      "title": "文档/注释和测试覆盖仍有残留",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（历史补录，待复验）",
+      "verification": "projects/round_service/twc_round 注释对齐；records-validate 增加 DataDir 入口；Store.Journal 限制 roundID 安全 slug。",
+      "evidence": [
+        "2026-12-22-02/README.md",
+        "2026-12-22-02/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-355",
+      "round": "2026-12-23",
+      "severity": "P1",
+      "title": "RunDir 未传入 workflow.Run，运行目录 input/output 与 result.runDir 一直为空",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": "workflow.Options 必填 RunDir 并移除 WorkspaceRoot 隐式落盘；runhost 传 EnsureRunDir 结果并断言 Result.RunDir；补真实 input/output 文件、Env.RunDir、DecisionRequest.RunDir 与 run.json.result.runDir 一致测试。",
+      "evidence": [
+        "2026-12-23/README.md"
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-23/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-356",
+      "round": "2026-12-23",
+      "severity": "P1",
+      "title": "stack.load 以方法值捕获零值 capDeps，根栈 wasm 能力桥失效",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": "factory 的 OpenFileForPlugin/ExecForPlugin 改为调用期读取 s.capDeps 的闭包；app.Run 将 capDeps 装配提前到首次 st.load 前；补 TestPluginFactoryDepsReadsCapDepsAtCallTime。",
+      "evidence": [
+        "2026-12-23/README.md"
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-23/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-357",
+      "round": "2026-12-23",
+      "severity": "P2",
+      "title": "forkForProject 未与主栈共享项目注册表，rt.registerRun 锁错 registry",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": "forkForProject 改为 rt.projects = s.rootStack().projectReg()；补 TestForkForProjectSharesProjectRegistry。",
+      "evidence": [
+        "2026-12-23/README.md"
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-23/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-358",
+      "round": "2026-12-23",
+      "severity": "P3",
+      "title": "workflow_journal.go 注释仍称 round reconcile 留在此处",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": "更新 workflow_journal.go 文件头注释，明确 reconcile 已迁 internal/roundhost/reconcile.go。",
+      "evidence": [
+        "2026-12-23/README.md"
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-23/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-359",
+      "round": "2026-12-23",
+      "severity": "P3",
+      "title": "internal/roundhost 依赖 internal/host 仅为复用 CanonicalProjectDir",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修",
+      "verification": "canonical 项目目录 helper 下沉至 twc/project/paths.go；roundhost 改用 project.CanonicalProjectDir，不再依赖 internal/host。",
+      "evidence": [
+        "2026-12-23/README.md"
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-23/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-360",
+      "round": "2026-12-23",
+      "severity": "P3",
+      "title": "NewCapabilityHost 固定空 workspace root / nil allowlist，workspace 级权限未参与",
+      "status": "deferred",
+      "fixed": false,
+      "statusText": "押后（P3 backlog）",
+      "verification": "押后（P3 backlog）：workspace 级权限 allowlist 与 WithWorkspaceRoot 接入 NewCapabilityHost 属历史遗留，按 CR 建议后续单独评估接入或明确废弃，不在本轮改变权限语义。",
+      "evidence": [
+        "2026-12-23/README.md"
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-23/01-acceptance-1.md",
+      "ownerRound": "workspace-permissions-followup"
     }
   ]
 }

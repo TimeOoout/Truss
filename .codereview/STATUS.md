@@ -4,10 +4,10 @@
 
 **v2.5.8-alpha** · alpha · 最后核对 2026-12-22
 
-- 最新评审轮：**2026-12-22-01** — **独立验收通过（最终）**：0084 方案A 切片1–3 通过，阻塞项清零；CR-331 P3 backlog；见 [03-acceptance-1.md](2026-12-22-01/03-acceptance-1.md)
+- 最新评审轮：**2026-12-23** — **验收通过（最终）**：CR-355～CR-359 已修并验收；CR-360 P3 backlog（ownerRound=workspace-permissions-followup）；见 [01-acceptance-1.md](2026-12-23/01-acceptance-1.md)
 - 新政策未闭合阻塞项（P0–P2 / 契约违背）：**0**
-- P3 backlog：**24** 项 → [BACKLOG.md](BACKLOG.md)
-- 总账：325 条（fixed 269 / partial 29 / deferred 14 / accepted 7 / open 4 / wontfix 1 / recorded 1）
+- P3 backlog：**25** 项 → [BACKLOG.md](BACKLOG.md)
+- 总账：352 条（fixed 295 / partial 29 / deferred 15 / accepted 7 / open 4 / wontfix 1 / recorded 1）
 - 读取单条：`python truss-plugins/timeooout-cr-ledger/cr_ledger.py show CR-220`
 - 按编号搜索：`grep -rn 'CR-220' .codereview`
 

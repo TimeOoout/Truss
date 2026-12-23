@@ -70,6 +70,8 @@
 | 2026-12-21-01 | 第十三轮：v2.5.6-beta.1 M31–M35 功能面与多项目/并发 runtime 独立评审 | `0a626c7`（评审开始时工作区干净） | [2026-12-21-01/README.md](2026-12-21-01/README.md) | **验收通过（第五次 / 最终）**：CR-230～CR-297 共 68 条本轮 finding 全部处理并验收，CR 闭合；见 [05-acceptance-5.md](2026-12-21-01/05-acceptance-5.md) |
 | 2026-12-21-02 | 第十四轮：v2.5.6-beta 独立复验 + 增量评审（TRAE） | `5696eb8`（v2.5.6-beta） | [2026-12-21-02/README.md](2026-12-21-02/README.md) | **验收通过（第二轮复验，最终）**：CR-321 已修；CR-322 P3 backlog（ownerRound=template-and-usage-optimization）；CR-314～320 及 0082 核心切片通过，闭合。见 [03-acceptance-1.md](2026-12-21-02/03-acceptance-1.md) |
 | 2026-12-22-01 | 第十五轮：0084 Goal 循环独立 CR（CR-323～CR-332） | `bd36554` | [2026-12-22-01/README.md](2026-12-22-01/README.md) | **独立验收通过（最终）**：0084 方案A 切片1–3 通过，阻塞项清零；CR-331 P3 backlog；见 [03-acceptance-1.md](2026-12-22-01/03-acceptance-1.md) |
+| 2026-12-22-02 | 0088 RoundJournal 独立验收与复验（CR-334～CR-354 原文补录） | `ca3b31b..d2dbfce`（46 commits） | [2026-12-22-02/README.md](2026-12-22-02/README.md) | **原始验收不通过（历史补录，待复验）**：CR-334～CR-354 已按 ROADMAP 与 .devnote/0088 修复记录标记 fixed；无修复后独立 acceptance 文档。 |
+| 2026-12-23 | 第十六轮：0092 拆分后接线与行为回归专项 CR（CR-355～CR-360） | `a9ee5fd` | [2026-12-23/README.md](2026-12-23/README.md) | **验收通过（最终）**：CR-355～CR-359 已修并验收；CR-360 P3 backlog（ownerRound=workspace-permissions-followup）；见 [01-acceptance-1.md](2026-12-23/01-acceptance-1.md) |
 <!-- END CR-LEDGER:CODEREVIEW-INDEX -->
 
 最近一次评审（2026-12-20，第十一轮）的快速入口：
@@ -176,6 +178,8 @@
 <!-- BEGIN RECORDS:ROUND-INDEX -->
 | roundId | date | resultStatus | crIds | devnoteIds | runId/evidence | roadmapChanges |
 |---|---|---|---|---|---|---|
+| 2026-12-23 | 2026-12-23 | accepted | CR-355, CR-356, CR-357, CR-358, CR-359, CR-360 | — | ledger acceptance | — |
+| 2026-12-22-02 | 2026-12-22 | open | CR-334, CR-335, CR-336, CR-337, CR-338, CR-339, CR-340, CR-341, CR-342, CR-343, CR-344, CR-345, CR-346, CR-347, CR-348, CR-349, CR-350, CR-351, CR-352, CR-353, CR-354 | — | — | — |
 | 2026-12-22-01 | 2026-12-22 | accepted | CR-323, CR-324, CR-325, CR-326, CR-327, CR-328, CR-329, CR-330, CR-331, CR-332, CR-333 | — | ledger acceptance | — |
 | 2026-12-21-02 | 2026-12-21 | accepted | CR-298, CR-299, CR-300, CR-301, CR-302, CR-303, CR-304, CR-305, CR-306, CR-307, CR-308, CR-309, CR-310, CR-311, CR-312, CR-313, CR-314, CR-315, CR-316, CR-317, CR-318, CR-319, CR-320, CR-321, CR-322 | — | ledger acceptance | — |
 | 2026-12-21-01 | 2026-12-21 | accepted | CR-230, CR-231, CR-232, CR-233, CR-234, CR-235, CR-236, CR-237, CR-238, CR-239, CR-240, CR-241, CR-242, CR-243, CR-244, CR-245, CR-246, CR-247, CR-248, CR-249, CR-250, CR-251, CR-252, CR-253, CR-254, CR-255, CR-256, CR-257, CR-258, CR-259, CR-260, CR-261, CR-262, CR-263, CR-264, CR-265, CR-266, CR-267, CR-268, CR-269, CR-270, CR-271, CR-272, CR-273, CR-274, CR-275, CR-276, CR-277, CR-278, CR-279, CR-280, CR-281, CR-282, CR-283, CR-284, CR-285, CR-286, CR-287, CR-288, CR-289, CR-290, CR-291, CR-292, CR-293, CR-294, CR-295, CR-296, CR-297 | — | ledger acceptance | — |

@@ -3,10 +3,10 @@
 ```truss-meta
 {
   "schema": "truss.roadmap/v1",
-  "updatedAt": "2026-12-22",
+  "updatedAt": "2026-12-23",
   "currentVersion": "v2.5.8-alpha",
-  "latestRound": "2026-12-22-01",
-  "latestCommit": ""
+  "latestRound": "2026-12-23",
+  "latestCommit": "664babc"
 }
 ```
 
@@ -387,6 +387,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 | 2026-12-23 | 0092 新切片 12（第二批）完成：host 新增 NewHTTPServer/ServeHTTP（超时配置、serve/shutdown、idle reaper），app.Run 末尾改 host server/serve helper；http_server 独立测试新增；收紧 ProjectRegistry 错误粒度、RefreshSpecIfChanged/RuntimeManager 注释与测试 ProjectsLocked 加锁；切片 12 收尾。 |
 | 2026-12-23 | 0092 最终清理批：新建 internal/devbuiltins 迁出 builtinTasks/runGoFmtFix/goBin/runGoTask/runConsolidate/硬链接检测，app workflow.go 仅存入口/admission/runtime 分发；roundhost 新增 ReconcileRoundRuns，app workflow_journal 删除 reconcile；删除 app host_adapter.go 与 records_builtins.go 兼容 wrapper并更新全部调用/测试；README/architecture/0092 同步。 |
 | 2026-12-23 | 0093 / CR-355～359 修复：workflow.Options 显式 RunDir（空值报错）、runhost 传参/断言与真实文件回归测试；runhost.Service.Validate（DataDir/Store.RunsDir）与测试；capDeps 调用期闭包 + 提前装配；forkForProject 共享项目注册表；journal 注释与 canonical path 下沉重构到 twc/project；新增 repocheck 接线规则；CR-360 workspace allowlist 为 P3 暂押。 |
+| 2026-12-23 | CR 台账收口：补录 CR-334～354 原始验收/复验（`2026-12-22-02`，保留 open 待独立复验）并新增 `2026-12-23` 验收记录；CR-355～359 fixed、CR-360 P3 backlog（ownerRound=workspace-permissions-followup）；cr_ledger check、records-validate、default workflow run `20261223-105134-d932` 通过。 |
 | 2026-12-22 | 0088/0089 实施：workflow inputs 契约与 CLI/HTTP/MCP 传参、round.json inputs 记录；RoundJournal `truss.round-journal/v1`（dataDir 落盘、slim rounds.json+journalPath、run/decision/check 自动采集、records-validate 校验、CLI/HTTP/MCP 查询）；删除未消费 workflow/project 槽位与 round 空目录；CR round schema `truss.cr-round/v1`；standalone 插件直调 app/HTTP/CLI/MCP/hook 与测试；文档更新。独立验收尚未进行。 |
 | 2026-12-21 | 第十三轮 CR 第五次（最终）验收**通过**：CR-294 修复完成（按 `truss.addr` 实际/fallback 地址与 PID 判断已有 daemon，重复启动保留文件）；CR-230～CR-297 共 68 条全部处理，版本 `v2.5.6-beta.1 → v2.5.6-beta`，见 `.codereview/2026-12-21-01/05-acceptance-5.md` |
 | 2026-12-21 | 第十三轮 CR 第四次修复验收**不通过**：CR-293/295/296/297 通过；CR-294 仅修同地址重复启动，`-addr 127.0.0.1:0`/fallback/不同 addr 的重复启动仍会删运行中 daemon 的 PID 与 `truss.addr`，`truss stop` 失效；版本保持 `v2.5.6-beta.1`，见 `.codereview/2026-12-21-01/04-acceptance-4.md` |
@@ -660,6 +661,8 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-ROUNDS -->
 | roundId | date | resultStatus | crIds | devnoteIds | runId/evidence | roadmapChanges |
 |---|---|---|---|---|---|---|
+| 2026-12-23 | 2026-12-23 | accepted | CR-355, CR-356, CR-357, CR-358, CR-359, CR-360 | — | ledger acceptance | — |
+| 2026-12-22-02 | 2026-12-22 | open | CR-334, CR-335, CR-336, CR-337, CR-338, CR-339, CR-340, CR-341, CR-342, CR-343, CR-344, CR-345, CR-346, CR-347, CR-348, CR-349, CR-350, CR-351, CR-352, CR-353, CR-354 | — | — | — |
 | 2026-12-22-01 | 2026-12-22 | accepted | CR-323, CR-324, CR-325, CR-326, CR-327, CR-328, CR-329, CR-330, CR-331, CR-332, CR-333 | — | ledger acceptance | — |
 | 2026-12-21-02 | 2026-12-21 | accepted | CR-298, CR-299, CR-300, CR-301, CR-302, CR-303, CR-304, CR-305, CR-306, CR-307, CR-308, CR-309, CR-310, CR-311, CR-312, CR-313, CR-314, CR-315, CR-316, CR-317, CR-318, CR-319, CR-320, CR-321, CR-322 | — | ledger acceptance | — |
 | 2026-12-21-01 | 2026-12-21 | accepted | CR-230, CR-231, CR-232, CR-233, CR-234, CR-235, CR-236, CR-237, CR-238, CR-239, CR-240, CR-241, CR-242, CR-243, CR-244, CR-245, CR-246, CR-247, CR-248, CR-249, CR-250, CR-251, CR-252, CR-253, CR-254, CR-255, CR-256, CR-257, CR-258, CR-259, CR-260, CR-261, CR-262, CR-263, CR-264, CR-265, CR-266, CR-267, CR-268, CR-269, CR-270, CR-271, CR-272, CR-273, CR-274, CR-275, CR-276, CR-277, CR-278, CR-279, CR-280, CR-281, CR-282, CR-283, CR-284, CR-285, CR-286, CR-287, CR-288, CR-289, CR-290, CR-291, CR-292, CR-293, CR-294, CR-295, CR-296, CR-297 | — | ledger acceptance | — |

@@ -1,0 +1,73 @@
+{
+  "schema": "truss.cr-round/v1",
+  "roundId": "2026-12-23",
+  "date": "2026-12-23",
+  "baseCommit": "a9ee5fd",
+  "headCommit": "664babc",
+  "status": "accepted",
+  "reviewer": "independent CR",
+  "verifier": "verifier",
+  "notesFile": "README.md",
+  "findings": [
+    {
+      "id": "CR-355",
+      "severity": "P1",
+      "title": "RunDir 未传入 workflow.Run，运行目录 input/output 与 result.runDir 一直为空",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-23/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-356",
+      "severity": "P1",
+      "title": "stack.load 以方法值捕获零值 capDeps，根栈 wasm 能力桥失效",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-23/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-357",
+      "severity": "P2",
+      "title": "forkForProject 未与主栈共享项目注册表，rt.registerRun 锁错 registry",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-23/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-358",
+      "severity": "P3",
+      "title": "workflow_journal.go 注释仍称 round reconcile 留在此处",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-23/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-359",
+      "severity": "P3",
+      "title": "internal/roundhost 依赖 internal/host 仅为复用 CanonicalProjectDir",
+      "files": [],
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-23/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-360",
+      "severity": "P3",
+      "title": "NewCapabilityHost 固定空 workspace root / nil allowlist，workspace 级权限未参与",
+      "files": [],
+      "status": "deferred",
+      "disposition": "押后（P3 backlog），ownerRound=workspace-permissions-followup",
+      "evidence": "2026-12-23/01-acceptance-1.md"
+    }
+  ],
+  "acceptance": {
+    "acceptedByRole": "verifier",
+    "outcome": "accepted",
+    "evidence": "ledger acceptance",
+    "date": "2026-12-23"
+  }
+}

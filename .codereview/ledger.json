@@ -13,13 +13,13 @@
     "note": "Legacy rounds are migrated read-only. New closed rounds may not leave P0–P2 (or promised-contract findings) unfixed; P3 may close only when an ownerRound is recorded."
   },
   "project": {
-    "version": "v2.5.9-alpha",
+    "version": "v2.6.0-beta",
     "versionName": "Where_the_expedition_starts",
-    "stage": "alpha",
-    "stageNote": "v2.5.9-alpha 内部架构重构周期：0092 app 拆分、0093 接线修复与门禁、0094 internal 按层分组（切片0–6）完成",
+    "stage": "beta",
+    "stageNote": "v2.6.0-beta 收口：第十七轮 CR（CR-361～CR-370）验收通过；P3 backlog CR-360/331/322 已清理；0092–0094 内部架构重构周期完成",
     "checked": "2026-12-23",
-    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.5.9-alpha（0092–0094 内部重构收口）",
-    "readmeStatus": "当前为 **v2.5.9-alpha**：0092 app 拆分、0093 接线修复与门禁、0094 internal 按层分组（contract/platform/storage/services/adapters/support）完成；分层门禁与文档通过 CI。"
+    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.6.0-beta（第十七轮 CR 验收通过 + P3 backlog CR-360/331/322 清理）",
+    "readmeStatus": "当前为 **v2.6.0-beta**：第十七轮 CR（CR-361～CR-370）验收通过，P3 backlog CR-360/331/322 已清理；0092–0094 内部架构重构周期完成，准备 v2.6 收口。"
   },
   "rounds": [
     {

@@ -4,7 +4,7 @@
 {
   "schema": "truss.roadmap/v1",
   "updatedAt": "2026-12-23",
-  "currentVersion": "v2.5.9-alpha",
+  "currentVersion": "v2.6.0-beta",
   "latestRound": "2026-12-23-02",
   "latestCommit": "ae7407e"
 }
@@ -14,11 +14,11 @@
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
-- 当前版本：**v2.5.9-alpha**
+- 当前版本：**v2.6.0-beta**
 - 版本名：**Where_the_expedition_starts**
-- 发布阶段：**alpha**（v2.5.9-alpha 内部架构重构周期：0092 app 拆分、0093 接线修复与门禁、0094 internal 按层分组（切片0–6）完成）
+- 发布阶段：**beta**（v2.6.0-beta 收口：第十七轮 CR（CR-361～CR-370）验收通过；P3 backlog CR-360/331/322 已清理；0092–0094 内部架构重构周期完成）
 - 最后核对：2026-12-23
-- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.5.9-alpha（0092–0094 内部重构收口）
+- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.6.0-beta（第十七轮 CR 验收通过 + P3 backlog CR-360/331/322 清理）
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---
@@ -359,6 +359,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-23 | 发布 **v2.6.0-beta**：补齐上一周期漏计的 MINOR +1（`v2.5.9-alpha → v2.6.0-beta`；`v2.5.7`～`v2.5.9` 为未发布的内部 alpha 号，不复用）。第十七轮 CR（CR-361～CR-370）验收通过，P3 backlog CR-360/331/322 清理完成，0092–0094 内部架构重构周期结束；创建 annotated tag `v2.6.0-beta`，准备 v2.6 收口。 |
 | 2026-12-23 | 清理最后一条带 ownerRound 的 P3 backlog CR-322（`template-and-usage-optimization`）：异步 run 先预写可查询的 `status=starting` 占位 run.json（runId/canonical root/inputs）；3 秒等待超时改为返回同一 runId+`status:starting` 且无错误，调用方用 `GET /v1/runs/{id}` 轮询而非重试新建 run；早错仍返回并标记占位 failed；`RecoverInterruptedRuns` 恢复 starting→failed；补超时/早错/恢复回归测试与 MCP/CLI/quickstart 文档；default workflow `20261223-151005-2308` 通过；待独立复验。 |
 | 2026-12-23 | 清理 P3 backlog CR-331（`ownerRound=template-and-usage-optimization`）：`GoalProjectDigest` 改为只排除项目根相对 `.git/.truss/runs/shared`（嵌套同名目录计入），返回 `(digest,error)` 并传播遍历/读文件错误；大文件改 `io.Copy` 流式 SHA-256。`Start` 在 `StartRound` 前计算 digest，失败不建 round/不保存 goal；`Check` digest 失败持久化 blocked/LastError/Attempts、failed 收口阶段 round、保存/publish 并返回错误。补 domain/service 回归测试；default workflow `20261223-145738-6061` 通过；待独立复验。 |
 | 2026-12-23 | 清理 P3 backlog CR-360（`ownerRound=workspace-permissions-followup`）：按 devnote 0082 将 workspace 从生产 runtime 解绑落为显式废弃——`EffectiveAllowlist` / `pluginconfig.Resolve` 移除 workspace 入参，`NewCapabilityHost` 不再传 `WithWorkspaceRoot`，运行时仅项目 permissions/plugins.config 生效；补 `NewCapabilityHost` 项目权限与 workspace fail-closed 回归测试；同步 README/docs/twc-schemas/architecture 中误称 workspace 运行时权限、pluginDefaults、twc.planner 生效的说明；default workflow `20261223-144557-088a` 通过；待独立复验。 |

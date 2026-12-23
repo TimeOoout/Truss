@@ -8,6 +8,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/TimeOoout/truss/internal/registry"
 	"github.com/TimeOoout/truss/internal/scheduler"
 )
 
@@ -31,4 +32,17 @@ func TestEmptySchedulerLifecycleHelpers(t *testing.T) {
 	}
 	StopAllSchedulers(context.Background(), nil)
 	ReopenRunningPlugins(context.Background(), nil, []string{"x"}, nil)
+}
+
+func TestFindInstalledPluginMissing(t *testing.T) {
+	reg, err := registry.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := FindInstalledPlugin(reg, "missing"); err == nil {
+		t.Fatal("missing record should error")
+	}
+	if err := OpenInstalledPlugin(context.Background(), NewPluginRuntimeState(), reg, "missing"); err == nil {
+		t.Fatal("opening missing record should error")
+	}
 }

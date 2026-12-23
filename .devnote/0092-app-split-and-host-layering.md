@@ -330,3 +330,11 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - 测试：`pluginruntime_test.go` 新增缺 token 的 factory 错误测试；app plugin runtime 现有集成测试验证 factory 路径。
 - 依赖：host 增加 pluginconfig、pythonenv；docs/architecture.md 已更新。
 - **仍在 app**：`stack.load` 中 scheduler 创建后的替换/Stop/applyRunRoots（10c 剩余）、`open`、`reload`、`stop` 控制流；切片 11 Run 状态、12 app.go 收尾。
+
+### 切片 10c（第二批）：load 替换与 open 端点收薄
+
+- `internal/host/runtime_state.go` 新增 `ReplaceAndStop`：原子替换后锁外 `Stop(context.WithoutCancel(ctx))` 旧 scheduler，保持 load 的替换顺序。
+- `internal/host/plugin_lifecycle.go` 新增 `FindInstalledPlugin`（recordID→name/version，保留“未找到插件记录”错误）与 `OpenInstalledPlugin`（record 查找、调度器未就绪、Host.ResetUsage、sched.Open 的完整顺序）。
+- app `stack.load` 改 `ReplaceAndStop`；`close`/`open` 的 record 查找与 open 流程改绑 host helper；`reload`/`stop` 仍为 app 控制流（调用已迁 host helper）。
+- 测试：`plugin_lifecycle_test.go` 新增缺失 record 的 Find/Open 错误测试；现有 app 插件生命周期测试覆盖 open/close/reload。
+- **仍留在 app**：`load` 的 scheduler 创建前的 manifest/event 保留与 ID 生成顺序、applyRunRoots activeRun 重放回调、`reload`/`stop` 控制流；下一批为切片 11 Run 状态。

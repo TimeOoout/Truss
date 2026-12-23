@@ -240,10 +240,7 @@ func (s *stack) load(ctx context.Context) error {
 	capHost := host.NewCapabilityHost(manifests, s.projectSpec(), s.approvalManager(), dirs, s.projectRootDir())
 
 	// 新栈构建成功，先原子替换指针（避免窗口内 open/close 拿到已停止的旧调度器），再停旧栈。
-	old := s.pluginState.Replace(sched, capHost, tokens, ctl)
-	if old != nil {
-		_ = old.Stop(context.WithoutCancel(ctx))
-	}
+	s.pluginState.ReplaceAndStop(ctx, sched, capHost, tokens, ctl)
 	// CR-101：新 Host 没有运行期根状态，重放 activeRuns，避免安装/卸载丢掉活动 run 的 project:/run:。
 	s.runStateMu.Lock()
 	if h := s.hostNow(); h != nil {
@@ -277,17 +274,9 @@ func (s *stack) reload(ctx context.Context) error {
 
 // close 关闭一个插件（连同依赖它的 running 插件）。
 func (s *stack) close(ctx context.Context, recordID string) error {
-	var name, version string
-	found := false
-	for _, rec := range s.reg.List() {
-		if rec.ID == recordID {
-			name, version = rec.Name, rec.Version
-			found = true
-			break
-		}
-	}
-	if !found {
-		return fmt.Errorf("未找到插件记录 %s", recordID)
+	name, version, err := host.FindInstalledPlugin(s.reg, recordID)
+	if err != nil {
+		return err
 	}
 	nodeID := manifest.NodeID(name, version)
 	return host.CloseOnSchedulers(ctx, s.schedulersNow(), nodeID)
@@ -300,26 +289,7 @@ func (s *stack) reapIdle(ctx context.Context) []string {
 
 // open 按需打开一个已安装插件（recordID 是安装记录 id），启动其硬依赖闭包。
 func (s *stack) open(ctx context.Context, recordID string) error {
-	var name, version string
-	found := false
-	for _, rec := range s.reg.List() {
-		if rec.ID == recordID {
-			name, version = rec.Name, rec.Version
-			found = true
-			break
-		}
-	}
-	if !found {
-		return fmt.Errorf("未找到插件记录 %s", recordID)
-	}
-	sched := s.schedNow()
-	if sched == nil {
-		return fmt.Errorf("调度器未就绪")
-	}
-	if h := s.hostNow(); h != nil {
-		h.ResetUsage(name)
-	}
-	return sched.Open(ctx, manifest.NodeID(name, version))
+	return host.OpenInstalledPlugin(ctx, s.pluginState, s.reg, recordID)
 }
 
 // stopAll 停掉当前所有实例：升级会删旧产物目录，进程占着文件就删不掉。

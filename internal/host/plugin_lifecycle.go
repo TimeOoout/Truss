@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/TimeOoout/truss/internal/manifest"
+	"github.com/TimeOoout/truss/internal/registry"
 	"github.com/TimeOoout/truss/internal/scheduler"
 )
 
@@ -122,4 +124,30 @@ func MergePluginStatuses(sets [][]scheduler.Status) []scheduler.Status {
 		}
 	}
 	return out
+}
+
+// FindInstalledPlugin resolves an install record ID to plugin name/version.
+func FindInstalledPlugin(reg *registry.Registry, recordID string) (name, version string, err error) {
+	for _, rec := range reg.List() {
+		if rec.ID == recordID {
+			return rec.Name, rec.Version, nil
+		}
+	}
+	return "", "", fmt.Errorf("未找到插件记录 %s", recordID)
+}
+
+// OpenInstalledPlugin opens an installed plugin by record ID on the current scheduler.
+func OpenInstalledPlugin(ctx context.Context, state *PluginRuntimeState, reg *registry.Registry, recordID string) error {
+	name, version, err := FindInstalledPlugin(reg, recordID)
+	if err != nil {
+		return err
+	}
+	sched := state.Scheduler()
+	if sched == nil {
+		return fmt.Errorf("调度器未就绪")
+	}
+	if h := state.Host(); h != nil {
+		h.ResetUsage(name)
+	}
+	return sched.Open(ctx, manifest.NodeID(name, version))
 }

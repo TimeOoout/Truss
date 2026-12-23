@@ -63,6 +63,13 @@ func (p *PluginRuntimeState) Replace(sched *scheduler.Scheduler, host *capabilit
 	return old
 }
 
+// ReplaceAndStop installs a built state and stops the previous scheduler outside the lock.
+func (p *PluginRuntimeState) ReplaceAndStop(ctx context.Context, sched *scheduler.Scheduler, host *capability.Host, tokens, ctl map[string]string) {
+	if old := p.Replace(sched, host, tokens, ctl); old != nil {
+		_ = old.Stop(context.WithoutCancel(ctx))
+	}
+}
+
 // CTL returns a copy of the token → plugin-name map for this load.
 func (p *PluginRuntimeState) CTL() map[string]string {
 	p.mu.RLock()

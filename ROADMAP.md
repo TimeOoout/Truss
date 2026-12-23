@@ -15,7 +15,7 @@
 
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
 - 当前版本：**v2.6.0-beta**
-- 版本名：**Where_the_expedition_starts**
+- 版本名：**Still_Here**
 - 发布阶段：**beta**（v2.6.0-beta 收口：第十七轮 CR（CR-361～CR-370）验收通过；P3 backlog CR-360/331/322 已清理；0092–0094 内部架构重构周期完成）
 - 最后核对：2026-12-23
 - 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.6.0-beta（第十七轮 CR 验收通过 + P3 backlog CR-360/331/322 清理）
@@ -359,6 +359,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-23 | v2.6.0-beta 版本名定为 **Still_Here**（ledger `project.versionName` 更新并重渲染 ROADMAP；release tag 同步到含该元数据的提交）。 |
 | 2026-12-23 | 修复代码评审归档页第 11 轮起的卡片展示：补全 `REVIEW_PRESENTATION` 的 8 条 title/summary/version（含 RoundJournal 补录），并让 fallback 能解析粗体 `评审版本`；`check_site` 增加缺版本/回退元数据门禁；`site-workflow 1.1.1` |
 | 2026-12-23 | 发布 **v2.6.0-beta**：补齐上一周期漏计的 MINOR +1（`v2.5.9-alpha → v2.6.0-beta`；`v2.5.7`～`v2.5.9` 为未发布的内部 alpha 号，不复用）。第十七轮 CR（CR-361～CR-370）验收通过，P3 backlog CR-360/331/322 清理完成，0092–0094 内部架构重构周期结束；创建 annotated tag `v2.6.0-beta`，准备 v2.6 收口。 |
 | 2026-12-23 | 清理最后一条带 ownerRound 的 P3 backlog CR-322（`template-and-usage-optimization`）：异步 run 先预写可查询的 `status=starting` 占位 run.json（runId/canonical root/inputs）；3 秒等待超时改为返回同一 runId+`status:starting` 且无错误，调用方用 `GET /v1/runs/{id}` 轮询而非重试新建 run；早错仍返回并标记占位 failed；`RecoverInterruptedRuns` 恢复 starting→failed；补超时/早错/恢复回归测试与 MCP/CLI/quickstart 文档；default workflow `20261223-151005-2308` 通过；待独立复验。 |

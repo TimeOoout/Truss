@@ -19,7 +19,7 @@ import (
 	"github.com/TimeOoout/truss/internal/platform/pythonenv"
 	"github.com/TimeOoout/truss/internal/platform/runtime"
 	"github.com/TimeOoout/truss/internal/platform/scheduler"
-	"github.com/TimeOoout/truss/internal/pluginconfig"
+	"github.com/TimeOoout/truss/internal/services/pluginconfig"
 	"github.com/TimeOoout/truss/twc/project"
 )
 

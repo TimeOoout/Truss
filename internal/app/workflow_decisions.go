@@ -5,7 +5,7 @@
 // truss: v2.5.8-alpha
 package app
 
-import "github.com/TimeOoout/truss/internal/runhost"
+import "github.com/TimeOoout/truss/internal/services/runhost"
 
 // answerRun 由宿主 HTTP/CLI 调用：向等待中的 run 写入一个字符串答案。
 func (s *stack) answerRun(runID, node, answer string) error {

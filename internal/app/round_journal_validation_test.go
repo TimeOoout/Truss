@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/recordsbuiltins"
+	"github.com/TimeOoout/truss/internal/services/recordsbuiltins"
 	twcproject "github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/round"
 )

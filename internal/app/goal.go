@@ -12,9 +12,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/TimeOoout/truss/internal/goalservice"
 	"github.com/TimeOoout/truss/internal/httpapi"
-	"github.com/TimeOoout/truss/internal/runhost"
+	"github.com/TimeOoout/truss/internal/services/goalservice"
+	"github.com/TimeOoout/truss/internal/services/runhost"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/round"
 	"github.com/TimeOoout/truss/twc/workspace"

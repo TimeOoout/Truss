@@ -7,7 +7,7 @@ import (
 	"context"
 
 	"github.com/TimeOoout/truss/internal/httpapi"
-	"github.com/TimeOoout/truss/internal/roundhost"
+	"github.com/TimeOoout/truss/internal/services/roundhost"
 )
 
 func (s *stack) checkRoundRunAdmission(ctx context.Context, projectRoot string) error {

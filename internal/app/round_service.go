@@ -13,7 +13,7 @@ import (
 	"strings"
 
 	"github.com/TimeOoout/truss/internal/host"
-	"github.com/TimeOoout/truss/internal/roundhost"
+	"github.com/TimeOoout/truss/internal/services/roundhost"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/round"
 )

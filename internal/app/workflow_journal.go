@@ -6,7 +6,7 @@
 package app
 
 import (
-	"github.com/TimeOoout/truss/internal/runhost"
+	"github.com/TimeOoout/truss/internal/services/runhost"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/workflow"
 )

@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/recordsbuiltins"
+	"github.com/TimeOoout/truss/internal/services/recordsbuiltins"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/workflow"
 )

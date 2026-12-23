@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/TimeOoout/truss/internal/contract/records"
-	"github.com/TimeOoout/truss/internal/recordsbuiltins"
+	"github.com/TimeOoout/truss/internal/services/recordsbuiltins"
 )
 
 func TestStandardProjectTemplatesAndWorkflowAddValidateIndex(t *testing.T) {

@@ -172,16 +172,16 @@ internal/bus/          事件总线注册表（topic → 订阅插件）
 internal/logging/      会话日志与崩溃现场
 internal/platform/build/        编译、AST 能力扫描、打包（exec/wasm/python）
 internal/platform/toolchain/    Go / Python 工具链下载与解压
-internal/pluginconfig/ 插件有效配置合并（默认 < 工作区 < 项目）
+internal/services/pluginconfig/ 插件有效配置合并（默认 < 工作区 < 项目）
 internal/contract/records/      标准记录契约与内嵌模板（ROADMAP / devnote / CR round）
-internal/recordsbuiltins/ 标准记录 builtin（records-validate / index-build / CR record）
-internal/devbuiltins/ 开发 workflow builtin（project-check / go-test / go-vet / cross-build / doc-sync / fix / consolidate）
-internal/runhost/      workflow 单次 run 执行、异步入口、decision 等待与 journal 采集
+internal/services/recordsbuiltins/ 标准记录 builtin（records-validate / index-build / CR record）
+internal/services/devbuiltins/ 开发 workflow builtin（project-check / go-test / go-vet / cross-build / doc-sync / fix / consolidate）
+internal/services/runhost/      workflow 单次 run 执行、异步入口、decision 等待与 journal 采集
 internal/storage/runstore/      workflow run.json 持久化、列表/查找、缓存淘汰与启动恢复
 internal/platform/pythonenv/     Python 解释器解析、版本约束、每插件 venv/pip/uv 与懒启动 runtime
-internal/goalservice/   Goal 状态机：预算/重试/验收、goal 持久化与阶段推进服务
-internal/twcplan/       TWC planner 调用、候选校验、有限重试、apply/回滚
-internal/roundhost/      Host round action、活动 run 互斥与 run 准入适配
+internal/services/goalservice/   Goal 状态机：预算/重试/验收、goal 持久化与阶段推进服务
+internal/services/twcplan/       TWC planner 调用、候选校验、有限重试、apply/回滚
+internal/services/roundhost/      Host round action、活动 run 互斥与 run 准入适配
 internal/host/          Host 基础：项目路径/ID、ProjectContext/ProjectRegistry、RuntimeManager、PluginRuntimeState、RunState 活动 run、LoggedStore 装饰器、插件 token/scheduler/capability host/runtime factory 构建、token/审批注册、activity 快照、实例锁/HTTP server/日志等进程基础设施
 internal/contractdocs/ 内嵌 docs 专题 / 规则查询（truss docs / explain、MCP resources）
 internal/mcp/          MCP 治理面（stdio JSON-RPC；含 round_start/round_finish/twc_context）

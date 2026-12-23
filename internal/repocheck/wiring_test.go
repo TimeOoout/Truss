@@ -121,7 +121,7 @@ func TestRunhostServiceHostWiring(t *testing.T) {
 	root := repoRoot(t)
 	files := parseProdFiles(t, root)
 	for rel, f := range files {
-		if !strings.HasPrefix(rel, "twc/workflow/") && !strings.HasPrefix(rel, "internal/runhost/") {
+		if !strings.HasPrefix(rel, "twc/workflow/") && !strings.HasPrefix(rel, "internal/services/runhost/") {
 			continue
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
@@ -135,7 +135,7 @@ func TestRunhostServiceHostWiring(t *testing.T) {
 	hasValidate := false
 	hasValidateCall := false
 	for rel, f := range files {
-		if !strings.HasPrefix(rel, "internal/runhost/") {
+		if !strings.HasPrefix(rel, "internal/services/runhost/") {
 			continue
 		}
 		for _, decl := range f.Decls {

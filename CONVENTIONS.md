@@ -31,7 +31,7 @@ internal/platform/toolchain → 标准库
 twc/project   → {manifest}
 internal/bus → 标准库
 twc/workspace → {twc/project}
-internal/pluginconfig → {manifest, twc/project, twc/workspace}
+internal/services/pluginconfig → {manifest, twc/project, twc/workspace}
 twc/workflow → {twc/project, twc/workspace}
 internal/mcp → {gate, manifest, project, registry, repair}
 sdk（公开）        → 仅标准库

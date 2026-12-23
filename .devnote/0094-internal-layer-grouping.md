@@ -219,3 +219,4 @@ python3 truss-plugins/timeooout-cr-ledger/cr_ledger.py check
 - 当前文档同步：README 包结构、architecture 包路径/依赖 token 改 `platform/<name>`；CONVENTIONS、THIRD_PARTY_NOTICES、docs/licenses 的当前文件引用同步；历史 `.devnote` / `.codereview` 不改写。
 - `repocheck/layering_test.go`：从迁移期 allowlist 移除 6 个 platform 旧路径，allowlist 21 → 15；跨层允许表与 platform 同层既有边白名单保持不变并继续通过。
 - 验证：`gofmt` 无输出、`go vet ./...`、`go test ./...`、`GOOS=linux go build ./...` 通过；default workflow run `20261223-115321-7517` 全节点 ok；CI 的 Ubuntu race 与 Windows 全量在提交后复验。
+- CI 路径补丁：同步 `.github/workflows/ci.yml` 的 Python archive E2E 包路径和 race 包路径，race 扩为 `go test -race ./internal/... ./twc/... ./cmd/truss`；同步 `sdk/serve.go`、`internal/app/python.go` 的当前路径注释。补丁后 default workflow run `20261223-120003-73f0` 全节点 ok。

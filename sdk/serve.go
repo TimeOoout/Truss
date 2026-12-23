@@ -24,7 +24,7 @@ import (
 	"time"
 )
 
-// 与宿主约定的协议路径，和 internal/runtime 保持一致。
+// 与宿主约定的协议路径，和 internal/platform/runtime 保持一致。
 const (
 	pathHealth = "/health"
 	pathCall   = "/call"

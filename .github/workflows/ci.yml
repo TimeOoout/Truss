@@ -30,15 +30,15 @@ jobs:
         if: runner.os == 'Linux'
         env:
           TRUSS_TEST_LINUX_PYTHON: '1'
-        run: go test -count=1 -run '^TestLinuxPythonArchiveReal$' -v ./internal/toolchain
+        run: go test -count=1 -run '^TestLinuxPythonArchiveReal$' -v ./internal/platform/toolchain
       - name: Windows Python archive E2E (standalone archive + venv + pip wheel)
         if: runner.os == 'Windows'
         env:
           TRUSS_TEST_WINDOWS_PYTHON: '1'
-        run: go test -count=1 -run '^TestWindowsPythonArchiveReal$' -v ./internal/toolchain
-      - name: go test -race (Linux core)
+        run: go test -count=1 -run '^TestWindowsPythonArchiveReal$' -v ./internal/platform/toolchain
+      - name: go test -race (Linux internal + twc)
         if: runner.os == 'Linux'
-        run: go test -race ./internal/capability ./internal/bus ./internal/scheduler ./internal/app ./internal/runtime ./internal/httpapi ./twc/project ./twc/round ./twc/workspace ./twc/workflow ./cmd/truss
+        run: go test -race ./internal/... ./twc/... ./cmd/truss
       - name: project check
         run: go run ./cmd/truss project check .
       - name: CR ledger check

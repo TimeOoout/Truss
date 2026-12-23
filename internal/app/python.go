@@ -1,4 +1,4 @@
-// 本文件（python.go）：app 对 internal/pythonenv 的薄适配（解释器解析与 venv 准备）。
+// 本文件（python.go）：app 对 internal/platform/pythonenv 的薄适配（解释器解析与 venv 准备）。
 //
 // truss: v2.5.8-alpha
 package app

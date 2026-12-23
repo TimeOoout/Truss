@@ -315,3 +315,10 @@ C：按职责做分阶段提取，保留现有行为和协议，先拆低耦合�
 - 新增 `internal/host/runtime_state_test.go`：空状态、Replace 返回旧 scheduler、CTL 复制隔离、HasCTL、空 scheduler Start 安全。
 - 顺手更新 `project_runtime.go` 文件头版本到 v2.5.8-alpha。
 - **仍留在 app**：`load` 的 runtime factory 接线、旧 scheduler Stop 后 hook；`reload`/`close`/`reapIdle`/`open`/`stopAll`/`stop` 与 `statuses` 合并/排序策略留 10b 后续/10c。
+
+### 切片 10b（第二批）：scheduler 生命周期辅助
+
+- `internal/host/plugin_lifecycle.go` 新增：`RunningPluginIDs`、`ReopenRunningPlugins`、`CloseOnSchedulers`（ErrStopped/“未找到插件”归并、errors.Join、调度器未就绪错误语义）、`ReapIdleSchedulers`（跨 scheduler 去重）、`StopAllSchedulers`（WithoutCancel 停止）、`MergePluginStatuses`（同 ID running 优先、否则 later runtime 覆盖）。
+- app `stack.go`：新增 `schedulersNow()` 统一收集主栈+runtime scheduler；`reload` 改 `RunningPluginIDs`/`ReopenRunningPlugins`；`close` 改 `CloseOnSchedulers`；`reapIdle`/`stopAll` 改 host；`statuses` 只按原顺序收集 sets 后交 `MergePluginStatuses`；删除不再使用的 errors import。
+- 测试：新增 `internal/host/plugin_lifecycle_test.go` 覆盖状态 running 优先合并与空 scheduler 集合安全；原 app 安装/重载/关闭/空闲回收测试继续通过。
+- **仍留在 app**：`load` 的 runtime factory 接线、旧 scheduler Stop 后 hook，`open` 的 record→name/version 查找与 host.ResetUsage，`reload`/`stop` 的控制流（调用 host helper 的 app wrapper），`statuses`/`pluginsNow` 的 runtime 收集与排序；后续 10c 端口收口。

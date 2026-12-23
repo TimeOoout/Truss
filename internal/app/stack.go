@@ -10,7 +10,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"sort"
@@ -156,26 +155,24 @@ func (s *stack) schedNow() *scheduler.Scheduler {
 	return s.pluginState.Scheduler()
 }
 
-// statuses 暴露运行状态，供 /v1/plugins/status 与安装响应使用（CR-071）。
-func (s *stack) statuses() []scheduler.Status {
-	sched := s.schedNow()
-	var out []scheduler.Status
-	index := map[string]int{}
-	addStatus := func(items []scheduler.Status) {
-		for _, st := range items {
-			if i, ok := index[st.ID]; ok {
-				// 同插件多实例状态确定性合并：任一 running 则 running；否则 later（sorted runtime）覆盖。
-				if out[i].State != scheduler.StateRunning || st.State == scheduler.StateRunning {
-					out[i] = st
-				}
-			} else {
-				index[st.ID] = len(out)
-				out = append(out, st)
-			}
+func (s *stack) schedulersNow() []*scheduler.Scheduler {
+	var out []*scheduler.Scheduler
+	if sched := s.schedNow(); sched != nil {
+		out = append(out, sched)
+	}
+	for _, rt := range s.runtimeStacks() {
+		if rs := rt.schedNow(); rs != nil {
+			out = append(out, rs)
 		}
 	}
-	if sched != nil {
-		addStatus(sched.Status())
+	return out
+}
+
+// statuses 暴露运行状态，供 /v1/plugins/status 与安装响应使用（CR-071）。
+func (s *stack) statuses() []scheduler.Status {
+	var sets [][]scheduler.Status
+	if sched := s.schedNow(); sched != nil {
+		sets = append(sets, sched.Status())
 	}
 	s.projectReg().Lock()
 	var runtimes []*stack
@@ -188,10 +185,10 @@ func (s *stack) statuses() []scheduler.Status {
 	sort.Slice(runtimes, func(i, j int) bool { return runtimes[i].projectRootDir() < runtimes[j].projectRootDir() })
 	for _, rt := range runtimes {
 		if rs := rt.schedNow(); rs != nil {
-			addStatus(rs.Status())
+			sets = append(sets, rs.Status())
 		}
 	}
-	return out
+	return host.MergePluginStatuses(sets)
 }
 
 // load 按注册表重建整套运行时状态（不启动）。
@@ -379,14 +376,7 @@ func (s *stack) startErr(ctx context.Context) error {
 // reload 是安装/卸载之后的完整重建：load + 重新打开此前处于 running 的插件。
 // v2 按需启动：新安装的插件不会自动启动，等用户 Open 或项目 workflow 调用（M21）。
 func (s *stack) reload(ctx context.Context) error {
-	wasRunning := []string{}
-	if old := s.schedNow(); old != nil {
-		for _, st := range old.Status() {
-			if st.State == scheduler.StateRunning {
-				wasRunning = append(wasRunning, st.ID)
-			}
-		}
-	}
+	wasRunning := host.RunningPluginIDs(s.schedNow())
 	if err := s.load(ctx); err != nil {
 		return err
 	}
@@ -396,15 +386,7 @@ func (s *stack) reload(ctx context.Context) error {
 			return err
 		}
 	}
-	sched := s.schedNow()
-	if sched == nil {
-		return nil
-	}
-	for _, id := range wasRunning {
-		if err := sched.Open(ctx, id); err != nil && s.logf != nil {
-			s.logf("plugin.reopen.failed", map[string]any{"plugin": id, "error": err.Error()})
-		}
-	}
+	host.ReopenRunningPlugins(ctx, s.schedNow(), wasRunning, s.logf)
 	return nil
 }
 
@@ -423,68 +405,12 @@ func (s *stack) close(ctx context.Context, recordID string) error {
 		return fmt.Errorf("未找到插件记录 %s", recordID)
 	}
 	nodeID := manifest.NodeID(name, version)
-	var errs []error
-	var notFound error
-	hadScheduler := false
-	closed := false
-	closeOne := func(sc *scheduler.Scheduler) {
-		if sc == nil {
-			return
-		}
-		hadScheduler = true
-		if err := sc.Close(ctx, nodeID); err != nil {
-			if errors.Is(err, scheduler.ErrStopped) || strings.Contains(err.Error(), "未找到插件") {
-				notFound = err
-			} else {
-				errs = append(errs, err)
-			}
-		} else {
-			closed = true
-		}
-	}
-	closeOne(s.schedNow())
-	for _, rt := range s.runtimeStacks() {
-		if rt == s {
-			continue
-		}
-		if rs := rt.schedNow(); rs != nil {
-			closeOne(rs)
-		}
-	}
-	if len(errs) > 0 {
-		return errors.Join(errs...)
-	}
-	if !closed && !hadScheduler {
-		return fmt.Errorf("调度器未就绪")
-	}
-	if !closed && notFound != nil {
-		return notFound
-	}
-	return nil
+	return host.CloseOnSchedulers(ctx, s.schedulersNow(), nodeID)
 }
 
 // reapIdle 回收空闲插件并返回被停止的实例 ID。
 func (s *stack) reapIdle(ctx context.Context) []string {
-	var out []string
-	seen := map[string]bool{}
-	schedulers := []*scheduler.Scheduler{}
-	if sched := s.schedNow(); sched != nil {
-		schedulers = append(schedulers, sched)
-	}
-	for _, rt := range s.runtimeStacks() {
-		if rs := rt.schedNow(); rs != nil {
-			schedulers = append(schedulers, rs)
-		}
-	}
-	for _, sched := range schedulers {
-		for _, id := range sched.ReapIdle(ctx) {
-			if !seen[id] {
-				seen[id] = true
-				out = append(out, id)
-			}
-		}
-	}
-	return out
+	return host.ReapIdleSchedulers(ctx, s.schedulersNow())
 }
 
 // open 按需打开一个已安装插件（recordID 是安装记录 id），启动其硬依赖闭包。
@@ -515,18 +441,7 @@ func (s *stack) open(ctx context.Context, recordID string) error {
 func (s *stack) stopAll(ctx context.Context) {
 	// CR-286：先把项目 runtime 全部失效并递增 generation，再停 scheduler，避免窗口内新 run 拿到已停实例。
 	s.invalidateProjectRuntimes()
-	schedulers := []*scheduler.Scheduler{}
-	if sched := s.schedNow(); sched != nil {
-		schedulers = append(schedulers, sched)
-	}
-	for _, rt := range s.runtimeStacks() {
-		if rs := rt.schedNow(); rs != nil {
-			schedulers = append(schedulers, rs)
-		}
-	}
-	for _, sched := range schedulers {
-		_ = sched.Stop(context.WithoutCancel(ctx))
-	}
+	host.StopAllSchedulers(ctx, s.schedulersNow())
 }
 
 func (s *stack) stop(ctx context.Context) {

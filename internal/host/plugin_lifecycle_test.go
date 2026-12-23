@@ -1,0 +1,34 @@
+// 本文件（plugin_lifecycle_test.go）：Host scheduler 状态合并与空集合辅助测试。
+//
+// truss: v2.5.8-alpha
+
+package host
+
+import (
+	"context"
+	"testing"
+
+	"github.com/TimeOoout/truss/internal/scheduler"
+)
+
+func TestMergePluginStatusesRunningWins(t *testing.T) {
+	got := MergePluginStatuses([][]scheduler.Status{
+		{{ID: "a", State: scheduler.StateRunning}, {ID: "b", State: scheduler.StateStopped}},
+		{{ID: "a", State: scheduler.StateStopped}, {ID: "b", State: scheduler.StateRunning}, {ID: "c", State: scheduler.StateFailed}},
+	})
+	if len(got) != 3 || got[0].ID != "a" || got[0].State != scheduler.StateRunning ||
+		got[1].ID != "b" || got[1].State != scheduler.StateRunning || got[2].ID != "c" {
+		t.Fatalf("merged statuses wrong: %#v", got)
+	}
+}
+
+func TestEmptySchedulerLifecycleHelpers(t *testing.T) {
+	if got := RunningPluginIDs(nil); got != nil {
+		t.Fatalf("nil scheduler running IDs = %v", got)
+	}
+	if got := ReapIdleSchedulers(context.Background(), nil); len(got) != 0 {
+		t.Fatalf("empty reap = %v", got)
+	}
+	StopAllSchedulers(context.Background(), nil)
+	ReopenRunningPlugins(context.Background(), nil, []string{"x"}, nil)
+}

@@ -3,7 +3,7 @@
 ```truss-meta
 {
   "schema": "truss.roadmap/v1",
-  "updatedAt": "2026-12-24",
+  "updatedAt": "2026-12-23",
   "currentVersion": "v2.6.1-alpha",
   "latestRound": "2026-12-23-02",
   "latestCommit": "ae7407e"
@@ -579,6 +579,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-DECISIONS -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
+| [0095](.devnote/0095-dsh-multi-session-hook.md) | 2026-12-24 | 多会话独立 DSH Hook：全局单桥与会话路由 | accepted |  | — | — |
 | [0094](.devnote/0094-internal-layer-grouping.md) | 2026-12-23 | internal 按层分组目录方案 | accepted |  | — | — |
 | [0093](.devnote/0093-refactor-wiring-reg.md) | 2026-12-23 | 重构接线丢失防护与真实依赖测试 | accepted |  | — | — |
 | [0092](.devnote/0092-app-split-and-host-layering.md) | 2026-12-22 | internal/app 拆分与宿主分层收口 | accepted |  | — | — |

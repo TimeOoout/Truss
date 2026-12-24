@@ -11,11 +11,16 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TimeOoout/truss/internal/adapters/httpapi"
 	"github.com/TimeOoout/truss/internal/contract/manifest"
 )
 
 func (s *stack) callStandalonePlugin(ctx context.Context, spec, tool string, input json.RawMessage) (any, error) {
-	return s.callDirectPlugin(ctx, spec, tool, input, "http")
+	caller := httpapi.PluginCallerFromContext(ctx)
+	if caller == "" {
+		caller = "http"
+	}
+	return s.callDirectPlugin(ctx, spec, tool, input, caller)
 }
 
 // callDirectPlugin is the shared direct-call core for CLI/HTTP/MCP/UI. It records

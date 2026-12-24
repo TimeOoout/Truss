@@ -134,6 +134,16 @@ func (s *stack) listPluginUICalls(plugin, instance string) (any, error) {
 		if id == "" || strings.ContainsAny(id, `/\`) {
 			return nil, fmt.Errorf("非法 instance")
 		}
+		allowed := false
+		for _, inst := range s.pluginUIInstances() {
+			if inst.ID == instance && inst.Available {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			return nil, fmt.Errorf("实例不存在、未注册或不可用: %s", instance)
+		}
 		dir = filepath.Join(s.reg.Root(), "projects", id, "runs", "plugins")
 	} else if instance == "standalone" {
 		dir = filepath.Join(s.reg.Root(), "runs", "plugins")

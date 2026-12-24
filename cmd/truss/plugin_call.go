@@ -63,6 +63,7 @@ func runPluginCall(args []string) int {
 	}
 	body, _ := json.Marshal(map[string]any{"plugin": plugin, "tool": tool, "input": inputs})
 	client := &hostHTTP{addr: *addr, dataDir: *dataDir}
+	client.headers = map[string]string{"X-Truss-Caller": "cli"}
 	status, raw, err := client.request(context.Background(), http.MethodPost, "/v1/plugins/call", body, "application/json")
 	if err != nil {
 		// 未启动宿主时复用 hook 的自动拉起行为；日志走 stderr，不污染 stdout。

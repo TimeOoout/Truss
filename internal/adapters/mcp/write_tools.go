@@ -55,6 +55,9 @@ func (s *server) hostDo(ctx context.Context, method, path string, body []byte, c
 		return nil, err
 	}
 	req.Header.Set("X-Truss-Token", strings.TrimSpace(token))
+	if path == "/v1/plugins/call" {
+		req.Header.Set("X-Truss-Caller", "mcp")
+	}
 	if len(project) > 0 && strings.TrimSpace(project[0]) != "" {
 		req.Header.Set("X-Truss-Project", strings.TrimSpace(project[0]))
 	}

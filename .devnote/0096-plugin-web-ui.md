@@ -252,3 +252,7 @@ POST /ui/<plugin>/api/call
 
 - 2026-12-24 UI 调用语义补齐：项目实例 runtime 未建时返回 HTTP 503 `status:"starting"` + Retry-After 并在后台启动唯一 runtime；活动 workflow 占用项目 RunMu 时 409 `runtime_busy` + Retry-After；每次调用进程内上限 4，超出 429 `too_many_requests`；调用 30 秒超时 504 `timeout`；调用后若产生新的 pending approval，返回 409 `approval_required` + `approvalId`，不长时间挂住 HTTP。`/api/calls` 只按 cookie 的作用域插件与实例参数查询。`runs/plugins` 记录成功/失败（审批/超时也记）。
 - 补充：真实 InPrivate Edge 人工 E2E 已通过（管理员 token 登录成功切到工作台、English/中文切换、Build plugins 只读页渲染）；无头 Edge 脚本在当前 DSH 沙箱未稳定启动，不作唯一验证依据。
+
+- 2026-12-24 六个问题修复：① `truss_ui` 会话改为真正 30 分钟滑动（每次授权请求重发 Set-Cookie）并保留 2 小时绝对上限，cleanup 同时检查两者；② RuntimeManager.Get 在 Stop/Build 前清空 pc.Runtime，build 失败后下一次 Get 必须重建，不会返回停止的旧 runtime；③ 插件 UI 新增每会话 CSRF（POST session/GET session 返回，shell 自动带 X-Truss-CSRF），`/api/call` 必须同源 Origin+CSRF，`/api/calls` 必须 CSRF；④ `/api/calls` 只允许 standalone 或已注册且 Available 的项目实例；⑤ caller 通过 `X-Truss-Caller` 区分 CLI/MCP/HTTP/UI；⑥ 审批判断仅在调用出错时才回 409 approval_required，调用成功有数据时保留结果。
+
+- 说明：`input`/`output` 的可选落盘开关仍未实现；当前文档已明确只写元数据，后续要保留敏感输入/大输出策略再补。

@@ -34,6 +34,7 @@ type RuntimeManager[T any] struct {
 // pointer remains in pc.Runtime until a later Get retries Build.
 func (m *RuntimeManager[T]) Get(ctx context.Context, pc *ProjectContext[T]) (T, error) {
 	for {
+		var zero T
 		m.Registry.Lock()
 		if m.Hooks.Valid(pc, pc.Runtime) {
 			rt := pc.Runtime
@@ -45,11 +46,14 @@ func (m *RuntimeManager[T]) Get(ctx context.Context, pc *ProjectContext[T]) (T, 
 			m.Hooks.Prepare(pc)
 		}
 		old := pc.Runtime
+		// Stop the old runtime before building the replacement, and clear the
+		// cache slot first: if Build fails, pc.Runtime must not still point at
+		// the already-stopped runtime (Valid might otherwise return it again).
+		pc.Runtime = zero
 		m.Registry.Unlock()
 		m.Hooks.Stop(ctx, old)
 		rt, err := m.Hooks.Build(ctx, pc)
 		if err != nil {
-			var zero T
 			return zero, err
 		}
 		m.Registry.Lock()

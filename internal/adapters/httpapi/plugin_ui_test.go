@@ -93,15 +93,26 @@ func TestPluginUITicketCookieCrossPluginAndCSP(t *testing.T) {
 		body, _ := io.ReadAll(r.Body)
 		t.Fatalf("exchange failed: %d %s", r.StatusCode, body)
 	}
+	var exchangeBody struct {
+		CSRF string `json:"csrf"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&exchangeBody)
+	r.Body.Close()
 	var uiCookie *http.Cookie
 	for _, c := range r.Cookies() {
 		if c.Name == "truss_ui" {
 			uiCookie = c
 		}
 	}
-	r.Body.Close()
 	if uiCookie == nil || !uiCookie.HttpOnly || uiCookie.SameSite != http.SameSiteStrictMode || uiCookie.Path != "/ui/demo/" {
 		t.Fatalf("bad UI cookie: %+v", uiCookie)
+	}
+	if exchangeBody.CSRF == "" {
+		t.Fatal("session exchange must return per-session CSRF token")
+	}
+	uiWrite := map[string]string{"Content-Type": "application/json", "Origin": srv.URL, "X-Truss-CSRF": exchangeBody.CSRF}
+	if r := do(http.MethodGet, "/ui/demo/session", "", nil); r.StatusCode != 200 {
+		t.Fatalf("existing cookie GET session should return csrf: %d", r.StatusCode)
 	}
 	if r := do(http.MethodPost, "/ui/demo/session", `{"ticket":"`+tk.Ticket+`"}`, nil); r.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("ticket must be single-use: %d", r.StatusCode)
@@ -112,22 +123,34 @@ func TestPluginUITicketCookieCrossPluginAndCSP(t *testing.T) {
 	if r := do(http.MethodGet, "/ui/other/api/instances", "", nil); r.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("cookie must not cross plugins: %d", r.StatusCode)
 	}
-	if r := do(http.MethodPost, "/ui/demo/api/call", `{"instance":"standalone","tool":"forbidden","input":{}}`, nil); r.StatusCode != http.StatusForbidden {
+	if r := do(http.MethodPost, "/ui/demo/api/call", `{"instance":"standalone","tool":"lookup","input":{}}`, map[string]string{"Content-Type": "application/json"}); r.StatusCode != http.StatusForbidden {
+		t.Fatalf("POST without CSRF must be rejected before call: %d", r.StatusCode)
+	}
+	if r := do(http.MethodPost, "/ui/demo/api/call", `{"instance":"standalone","tool":"lookup","input":{}}`, map[string]string{"Content-Type": "application/json", "X-Truss-CSRF": exchangeBody.CSRF, "Origin": "null"}); r.StatusCode != http.StatusForbidden {
+		t.Fatalf("Origin:null must be rejected: %d", r.StatusCode)
+	}
+	if r := do(http.MethodGet, "/ui/demo/api/calls?instance=standalone", "", nil); r.StatusCode != http.StatusForbidden {
+		t.Fatalf("api/calls without CSRF must be rejected: %d", r.StatusCode)
+	}
+	if r := do(http.MethodGet, "/ui/demo/api/calls?instance=standalone", "", map[string]string{"X-Truss-CSRF": exchangeBody.CSRF}); r.StatusCode != 200 {
+		t.Fatalf("api/calls with session CSRF should pass: %d", r.StatusCode)
+	}
+	if r := do(http.MethodPost, "/ui/demo/api/call", `{"instance":"standalone","tool":"forbidden","input":{}}`, uiWrite); r.StatusCode != http.StatusForbidden {
 		t.Fatalf("ui.tools allowlist must reject: %d", r.StatusCode)
 	}
-	cr := do(http.MethodPost, "/ui/demo/api/call", `{"instance":"standalone","tool":"lookup","input":{"word":"moon"}}`, map[string]string{"Content-Type": "application/json"})
+	cr := do(http.MethodPost, "/ui/demo/api/call", `{"instance":"standalone","tool":"lookup","input":{"word":"moon"}}`, uiWrite)
 	cb, _ := io.ReadAll(cr.Body)
 	cr.Body.Close()
 	if cr.StatusCode != 200 || len(called) != 1 || !strings.Contains(called[0], `{"word":"moon"}`) {
 		t.Fatalf("UI call failed: %d %s called=%v", cr.StatusCode, cb, called)
 	}
-	br := do(http.MethodPost, "/ui/demo/api/call", `{"instance":"project:x","tool":"lookup","input":{"mode":"busy"}}`, map[string]string{"Content-Type": "application/json"})
+	br := do(http.MethodPost, "/ui/demo/api/call", `{"instance":"project:x","tool":"lookup","input":{"mode":"busy"}}`, uiWrite)
 	bb, _ := io.ReadAll(br.Body)
 	br.Body.Close()
 	if br.StatusCode != http.StatusConflict || br.Header.Get("Retry-After") != "2" || !strings.Contains(string(bb), `"runtime_busy"`) {
 		t.Fatalf("busy mapping wrong: %d retry=%q body=%s", br.StatusCode, br.Header.Get("Retry-After"), bb)
 	}
-	apr := do(http.MethodPost, "/ui/demo/api/call", `{"instance":"project:x","tool":"lookup","input":{"mode":"approval"}}`, map[string]string{"Content-Type": "application/json"})
+	apr := do(http.MethodPost, "/ui/demo/api/call", `{"instance":"project:x","tool":"lookup","input":{"mode":"approval"}}`, uiWrite)
 	apb, _ := io.ReadAll(apr.Body)
 	apr.Body.Close()
 	if apr.StatusCode != http.StatusConflict || !strings.Contains(string(apb), `"approval_required"`) || !strings.Contains(string(apb), `"approvalId":"ap-1"`) {
@@ -136,7 +159,7 @@ func TestPluginUITicketCookieCrossPluginAndCSP(t *testing.T) {
 	oldTimeout := uiCallTimeout
 	uiCallTimeout = 10 * time.Millisecond
 	defer func() { uiCallTimeout = oldTimeout }()
-	sr := do(http.MethodPost, "/ui/demo/api/call", `{"instance":"project:x","tool":"lookup","input":{"mode":"slow"}}`, map[string]string{"Content-Type": "application/json"})
+	sr := do(http.MethodPost, "/ui/demo/api/call", `{"instance":"project:x","tool":"lookup","input":{"mode":"slow"}}`, uiWrite)
 	sb2, _ := io.ReadAll(sr.Body)
 	sr.Body.Close()
 	if sr.StatusCode != http.StatusGatewayTimeout || !strings.Contains(string(sb2), `"timeout"`) {
@@ -147,5 +170,61 @@ func TestPluginUITicketCookieCrossPluginAndCSP(t *testing.T) {
 	ar.Body.Close()
 	if ar.StatusCode != 200 || !strings.Contains(string(ab), "plugin ui") || !strings.Contains(ar.Header.Get("Content-Security-Policy"), "sandbox allow-scripts") || strings.Contains(ar.Header.Get("Content-Security-Policy"), "allow-same-origin") {
 		t.Fatalf("asset CSP must sandbox top-level HTML too: %d %q", ar.StatusCode, ar.Header)
+	}
+}
+
+func TestPluginUISessionSlidesAndHonorsAbsoluteCap(t *testing.T) {
+	deps := PluginUIDeps{
+		Info: func(string) (PluginUIInfo, error) {
+			return PluginUIInfo{Name: "demo", Version: "1.0.0", AssetEntry: "index.html", Tools: []string{"lookup"}}, nil
+		},
+	}
+	u := newPluginUI(deps)
+	sid, csrf := "sid-slide", "csrf-slide"
+	base := time.Now()
+	absolute := base.Add(2 * time.Hour)
+	u.sessions[sid] = uiGrant{plugin: "demo", version: "1.0.0", tools: toolSet([]string{"lookup"}), csrf: csrf, expires: base.Add(time.Minute), absoluteUntil: absolute}
+	req := httptest.NewRequest(http.MethodGet, "/ui/demo/session", nil)
+	req.AddCookie(&http.Cookie{Name: "truss_ui", Value: sid})
+	rec := httptest.NewRecorder()
+	g, ok := u.grantFromRequest(rec, req, "demo")
+	if !ok {
+		t.Fatal("valid session should pass")
+	}
+	if g.expires.Before(base.Add(29*time.Minute)) || g.expires.After(absolute) {
+		t.Fatalf("idle expiry was not slid and capped: expires=%v absolute=%v", g.expires, absolute)
+	}
+	res := rec.Result()
+	var renewed *http.Cookie
+	for _, c := range res.Cookies() {
+		if c.Name == "truss_ui" {
+			renewed = c
+		}
+	}
+	if renewed == nil || renewed.Path != "/ui/demo/" || !renewed.HttpOnly || renewed.MaxAge < 1790 || renewed.MaxAge > 1800 {
+		t.Fatalf("session should reissue truss_ui cookie with sliding max-age: %+v", renewed)
+	}
+	res.Body.Close()
+	// Sliding can never move past the fixed absolute deadline.
+	u.sessions[sid] = uiGrant{plugin: "demo", version: "1.0.0", tools: toolSet([]string{"lookup"}), csrf: csrf, expires: base.Add(time.Hour), absoluteUntil: base.Add(time.Minute)}
+	rec2 := httptest.NewRecorder()
+	g2, ok := u.grantFromRequest(rec2, req, "demo")
+	if !ok || !g2.expires.Equal(base.Add(time.Minute)) {
+		t.Fatalf("renewal must be capped by absolute deadline: ok=%v expires=%v", ok, g2.expires)
+	}
+	_ = rec2.Result().Body.Close()
+	// Past the absolute deadline, even a live sliding expiry is rejected and removed.
+	sess := u.sessions[sid]
+	sess.absoluteUntil = time.Now().Add(-time.Second)
+	u.sessions[sid] = sess
+	rec3 := httptest.NewRecorder()
+	if _, ok := u.grantFromRequest(rec3, req, "demo"); ok {
+		t.Fatal("session past absolute deadline must be rejected")
+	}
+	u.mu.Lock()
+	_, exists := u.sessions[sid]
+	u.mu.Unlock()
+	if exists {
+		t.Fatal("absolutely expired session should be removed")
 	}
 }

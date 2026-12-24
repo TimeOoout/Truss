@@ -217,7 +217,14 @@ func (s *stack) callUIPlugin(ctx context.Context, plugin, instance, tool string,
 	if pc.Approvals != nil {
 		for _, ap := range pc.Approvals.List("pending") {
 			if !before[ap.ID] {
-				return nil, &httpapi.UIError{Status: 409, Code: "approval_required", Message: "该调用需要审批，请到工作台批准后重试", ApprovalID: ap.ID}
+				// A successful tool that merely registered a pending approval must
+				// still return its data. Only replace an errored call with the
+				// approval-required status (the plugin can also return the approval
+				// object itself as part of its normal result).
+				if callErr != nil {
+					return nil, &httpapi.UIError{Status: 409, Code: "approval_required", Message: "该调用需要审批，请到工作台批准后重试", ApprovalID: ap.ID}
+				}
+				return data, nil
 			}
 		}
 	}

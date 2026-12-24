@@ -14,7 +14,7 @@
 
 1. ticket 来源：CLI `truss plugin ui <name> [-no-open]`（或 `truss workbench`）读本地 `admin.token`；或已登录工作台带 `truss_workbench` cookie + CSRF 调 `POST /v1/plugins/<name>/ui-ticket` 申请。当前宿主也保留了 admin 令牌调用该接口的入口。手动 token 兜底只用于登录页提交换票，提交后清空，不写 storage。
 2. 在新 tab 打开返回的 `url`：`/ui/<name>/#ticket=...`；fragment 不发给服务器。
-3. 薄壳页 `POST /ui/<name>/session` 提交 `{ticket}`：ticket 原子消费、TTL 60 秒、仅内存，成功后签发 `truss_ui` cookie（HttpOnly、SameSite=Strict、Path=/ui/<name>/、默认 30 分钟滑动、2 小时绝对上限；loopback HTTP 不设 Secure），并清掉地址栏 ticket。卸载/升级插件、重启 Host 后旧 ticket/cookie 失效。
+3. 薄壳页 `POST /ui/<name>/session` 提交 `{ticket}`：ticket 原子消费、TTL 60 秒、仅内存，成功后签发 `truss_ui` cookie（HttpOnly、SameSite=Strict、Path=/ui/<name>/、默认 30 分钟滑动、2 小时绝对上限；loopback HTTP 不设 Secure，滑动续期会重新 Set-Cookie），并清掉地址栏 ticket。卸载/升级插件、重启 Host 后旧 ticket/cookie 失效。
 4. 壳页在 `sandbox="allow-scripts"` 的 iframe 中加载 `/ui/<name>/assets/` + `ui.entry` 相对 UI 目录的文件；不带 `allow-same-origin`。插件页顶层访问同样带 `Content-Security-Policy: sandbox allow-scripts`。assets 响应严格 MIME、`X-Content-Type-Options: nosniff`、`Cache-Control: no-store`，禁止目录列表与目录外文件。
 
 壳页与 iframe 只通过 `postMessage` 通信：iframe 页读取 `location.search` 的 `nonce`，向父页发送
@@ -22,9 +22,10 @@
 
 UI API（必须 `truss_ui` cookie）：
 
+- `GET /ui/<name>/session`：验证已有 cookie，返回当前会话的 `csrf` / 过期时间。
 - `GET /ui/<name>/api/instances`：`standalone` + dataDir 已注册项目；不启动 runtime。
-- `POST /ui/<name>/api/call`：`{instance:"standalone"|"project:<id>",tool,input}`；校验 ticket 工具白名单与 JSON 对象，项目实例走该项目 runtime。
-- `GET /ui/<name>/api/calls?instance=...`：当前插件/实例的直接调用摘要。
+- `POST /ui/<name>/api/call`：`{instance:"standalone"|"project:<id>",tool,input}`；校验 ticket 工具白名单与 JSON 对象，项目实例走该项目 runtime。必须同时带同源 `Origin` 和当前会话的 `X-Truss-CSRF`（壳页从 `/session` 响应取得后自动带）。
+- `GET /ui/<name>/api/calls?instance=...`：当前插件/实例的直接调用摘要；要求 `X-Truss-CSRF`，且 `instance` 只能是 standalone 或已注册/可用项目实例。
 
 管理 API/工作台 API 的写请求必须校验 Origin/CSRF，拒绝 `Origin: null`（sandbox iframe）或缺 CSRF 的跨源写。调用语义：审批不挂长连接，返回 `approval_required` + approval id；项目 runtime 未就绪可返回 `starting`/503 + 重试提示；超时/取消/权限拒绝也落 `runs/plugins`。`plugin.call`/bus 不重复写 `runs/plugins`。`ui.tools` 省略时允许插件声明的普通工具，但始终排除 `__truss_event` 等保留工具。
 
@@ -32,4 +33,4 @@ UI API（必须 `truss_ui` cookie）：
 
 插件数据按 runtime 隔离：`<data>/.data/<publisher>/<name>/instances/standalone` 或 `.../instances/projects/<projectID>`；进程环境 `TRUSS_PLUGIN_DATA` / `TRUSS_INSTANCE_ID` 对应注入，项目 workflow 与项目 UI 共用项目目录。
 
-直接插件调用（CLI/HTTP/MCP/UI，含失败）写 `<data>/runs/plugins/<callId>/call.json` 或 `<data>/projects/<projectID>/runs/plugins/<callId>/call.json`，schema 为 `truss.plugin-call/v1`。默认只写元数据，不落 input/output；最多保留每目录最近 500 条。workflow run 仍是 workflow 节点的唯一记录源。
+直接插件调用（CLI/HTTP/MCP/UI，含失败）写 `<data>/runs/plugins/<callId>/call.json` 或 `<data>/projects/<projectID>/runs/plugins/<callId>/call.json`，schema 为 `truss.plugin-call/v1`。`caller` 由 `X-Truss-Caller` 区分：CLI 发 `cli`、MCP 发 `mcp`、UI 直接为 `ui`，其它 HTTP 直调为 `http`。当前只写元数据，不落 input/output（可选 IO 保存开关留待后续）；最多保留每目录最近 500 条。workflow run 仍是 workflow 节点的唯一记录源。

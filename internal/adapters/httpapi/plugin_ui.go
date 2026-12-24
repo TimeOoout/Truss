@@ -9,6 +9,7 @@ package httpapi
 import (
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -50,7 +51,11 @@ type UIError struct {
 
 func (e *UIError) Error() string { return e.Message }
 
-var uiCallTimeout = 30 * time.Second
+var (
+	uiCallTimeout = 30 * time.Second
+	uiIdleTTL     = 30 * time.Minute
+	uiAbsoluteTTL = 2 * time.Hour
+)
 
 type PluginUIDeps struct {
 	Info      func(plugin string) (PluginUIInfo, error)
@@ -65,10 +70,12 @@ func WithPluginUI(deps PluginUIDeps) Option {
 }
 
 type uiGrant struct {
-	plugin  string
-	version string
-	tools   map[string]bool
-	expires time.Time
+	plugin        string
+	version       string
+	tools         map[string]bool
+	csrf          string
+	expires       time.Time // ticket TTL or sliding cookie idle deadline
+	absoluteUntil time.Time // zero for one-time tickets; 2h hard cap for sessions
 }
 
 type pluginUI struct {
@@ -129,34 +136,60 @@ func toolSet(names []string) map[string]bool {
 
 func (u *pluginUI) cleanupLocked(now time.Time) {
 	for k, g := range u.tickets {
-		if now.After(g.expires) {
+		if !now.Before(g.expires) {
 			delete(u.tickets, k)
 		}
 	}
 	for k, g := range u.sessions {
-		if now.After(g.expires) {
+		if !now.Before(g.expires) || (!g.absoluteUntil.IsZero() && !now.Before(g.absoluteUntil)) {
 			delete(u.sessions, k)
 		}
 	}
 }
 
-func (u *pluginUI) grantFromRequest(r *http.Request, plugin string) (uiGrant, bool) {
+func (u *pluginUI) grantFromRequest(w http.ResponseWriter, r *http.Request, plugin string) (uiGrant, bool) {
 	c, err := r.Cookie("truss_ui")
 	if err != nil {
 		return uiGrant{}, false
 	}
 	now := time.Now()
 	u.mu.Lock()
-	u.cleanupLocked(now)
 	g, ok := u.sessions[c.Value]
-	u.mu.Unlock()
-	if !ok || g.plugin != plugin || now.After(g.expires) {
+	if !ok || g.plugin != plugin || !now.Before(g.expires) || (!g.absoluteUntil.IsZero() && !now.Before(g.absoluteUntil)) {
+		if ok {
+			delete(u.sessions, c.Value)
+		}
+		u.mu.Unlock()
 		return uiGrant{}, false
 	}
+	u.mu.Unlock()
 	info, err := u.deps.Info(plugin)
 	if err != nil || info.Version != g.version {
 		return uiGrant{}, false
 	}
+	// 30m sliding idle TTL, capped by the fixed 2h absolute deadline from exchange.
+	now = time.Now()
+	u.mu.Lock()
+	cur, ok := u.sessions[c.Value]
+	if !ok || cur.plugin != plugin || !now.Before(cur.expires) || (!cur.absoluteUntil.IsZero() && !now.Before(cur.absoluteUntil)) {
+		if ok {
+			delete(u.sessions, c.Value)
+		}
+		u.mu.Unlock()
+		return uiGrant{}, false
+	}
+	cur.expires = now.Add(uiIdleTTL)
+	if !cur.absoluteUntil.IsZero() && cur.expires.After(cur.absoluteUntil) {
+		cur.expires = cur.absoluteUntil
+	}
+	u.sessions[c.Value] = cur
+	g = cur
+	u.mu.Unlock()
+	maxAge := int(time.Until(g.expires).Seconds())
+	if maxAge < 1 {
+		maxAge = 1
+	}
+	http.SetCookie(w, &http.Cookie{Name: "truss_ui", Value: c.Value, Path: "/ui/" + url.PathEscape(plugin) + "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: maxAge})
 	return g, true
 }
 
@@ -189,11 +222,22 @@ func (u *pluginUI) handle(w http.ResponseWriter, r *http.Request) {
 		u.exchange(w, r, plugin)
 		return
 	}
-	if tail == "api/instances" && r.Method == http.MethodGet {
-		if _, ok := u.grantFromRequest(r, plugin); !ok {
+	if tail == "session" && r.Method == http.MethodGet {
+		g, ok := u.grantFromRequest(w, r, plugin)
+		if !ok {
 			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "需要 UI 会话"})
 			return
 		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "csrf": g.csrf, "expiresAt": g.expires, "absoluteExpiresAt": g.absoluteUntil})
+		return
+	}
+	if tail == "api/instances" && r.Method == http.MethodGet {
+		g, ok := u.grantFromRequest(w, r, plugin)
+		if !ok {
+			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "需要 UI 会话"})
+			return
+		}
+		w.Header().Set("X-Truss-CSRF", g.csrf)
 		writeJSON(w, http.StatusOK, u.deps.Instances())
 		return
 	}
@@ -202,8 +246,13 @@ func (u *pluginUI) handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if tail == "api/calls" && r.Method == http.MethodGet {
-		if _, ok := u.grantFromRequest(r, plugin); !ok {
+		g, ok := u.grantFromRequest(w, r, plugin)
+		if !ok {
 			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "需要 UI 会话"})
+			return
+		}
+		if !u.validCSRF(r, g) {
+			writeJSON(w, http.StatusForbidden, map[string]any{"error": "UI 查询需要 X-Truss-CSRF"})
 			return
 		}
 		out, err := u.deps.Calls(plugin, r.URL.Query().Get("instance"))
@@ -215,7 +264,7 @@ func (u *pluginUI) handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.HasPrefix(tail, "assets/") && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
-		if _, ok := u.grantFromRequest(r, plugin); !ok {
+		if _, ok := u.grantFromRequest(w, r, plugin); !ok {
 			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "需要 UI 会话"})
 			return
 		}
@@ -260,14 +309,20 @@ func (u *pluginUI) exchange(w http.ResponseWriter, r *http.Request, plugin strin
 	if ok {
 		delete(u.tickets, req.Ticket) // single use, even if version/plugin check below fails
 	}
-	var sid string
+	var sid, sessionCSRF string
 	if ok && g.plugin == plugin && now.Before(g.expires) {
 		info, ierr := u.deps.Info(plugin)
 		if ierr == nil && info.Version == g.version {
 			sid = randomUIKey()
 			s := g
-			s.expires = now.Add(30 * time.Minute)
+			s.expires = now.Add(uiIdleTTL)
+			s.absoluteUntil = now.Add(uiAbsoluteTTL)
+			if s.expires.After(s.absoluteUntil) {
+				s.expires = s.absoluteUntil
+			}
+			s.csrf = randomUIKey()
 			u.sessions[sid] = s
+			sessionCSRF = s.csrf
 		} else {
 			ok = false
 		}
@@ -279,16 +334,32 @@ func (u *pluginUI) exchange(w http.ResponseWriter, r *http.Request, plugin strin
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "ticket 无效、已使用或已过期"})
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: "truss_ui", Value: sid, Path: "/ui/" + url.PathEscape(plugin) + "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: 1800})
+	maxAge := int(uiIdleTTL / time.Second)
+	if absolute := int(uiAbsoluteTTL / time.Second); absolute > 0 && absolute < maxAge {
+		maxAge = absolute
+	}
+	if maxAge < 1 {
+		maxAge = 1
+	}
+	http.SetCookie(w, &http.Cookie{Name: "truss_ui", Value: sid, Path: "/ui/" + url.PathEscape(plugin) + "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: maxAge})
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "csrf": sessionCSRF})
+}
+
+func (u *pluginUI) validCSRF(r *http.Request, g uiGrant) bool {
+	csrf := strings.TrimSpace(r.Header.Get("X-Truss-CSRF"))
+	return csrf != "" && g.csrf != "" && subtle.ConstantTimeCompare([]byte(csrf), []byte(g.csrf)) == 1
 }
 
 func (u *pluginUI) call(w http.ResponseWriter, r *http.Request, plugin string) {
-	g, ok := u.grantFromRequest(r, plugin)
+	g, ok := u.grantFromRequest(w, r, plugin)
 	if !ok {
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "需要 UI 会话"})
+		return
+	}
+	if !sameOriginWrite(r) || !u.validCSRF(r, g) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "UI 调用需要同源 Origin 与 X-Truss-CSRF"})
 		return
 	}
 	var req struct {
@@ -357,11 +428,17 @@ var uiShell = template.Must(template.New("ui-shell").Parse(`<!doctype html>
 const P={{.PluginJS}},BASE='/ui/'+encodeURIComponent(P)+'/',NONCE={{.NonceJS}};
 const statusEl=document.getElementById('status'),frame=document.getElementById('frame');
 try{
+ let csrf='';
  let hash=new URLSearchParams(location.hash.slice(1)),ticket=hash.get('ticket');
  if(ticket){
   const x=await fetch(BASE+'session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket})});
   if(!x.ok) throw new Error('ticket 无效、已使用或已过期；请重新运行 truss plugin ui '+P);
+  csrf=(await x.json()).csrf||'';
   history.replaceState(null,'',location.pathname);
+ }
+ if(!csrf){
+  const s=await fetch(BASE+'session'); if(!s.ok) throw new Error('未登录：请运行 truss plugin ui '+P+'，或从工作台进入');
+  csrf=(await s.json()).csrf||'';
  }
  const ir=await fetch(BASE+'api/instances'); if(!ir.ok) throw new Error('未登录：请运行 truss plugin ui '+P+'，或从工作台进入');
  const instances=await ir.json();
@@ -372,11 +449,11 @@ try{
   const m=ev.data,reply={type:'truss.result',nonce:NONCE,id:m.id,ok:false};
   try{
    if(m.type==='truss.call'){
-    const r=await fetch(BASE+'api/call',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({instance:m.instance||'standalone',tool:m.tool,input:m.input??{}})});
+    const r=await fetch(BASE+'api/call',{method:'POST',headers:{'Content-Type':'application/json','X-Truss-CSRF':csrf},body:JSON.stringify({instance:m.instance||'standalone',tool:m.tool,input:m.input??{}})});
     const j=await r.json(); if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
     reply.ok=true;reply.data=j;
    }else if(m.type==='truss.calls'){
-    const r=await fetch(BASE+'api/calls?instance='+encodeURIComponent(m.instance||'standalone'));
+    const r=await fetch(BASE+'api/calls?instance='+encodeURIComponent(m.instance||'standalone'),{headers:{'X-Truss-CSRF':csrf}});
     const j=await r.json(); if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
     reply.ok=true;reply.data=j;
    }else return;

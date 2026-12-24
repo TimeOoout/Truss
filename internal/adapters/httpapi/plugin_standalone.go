@@ -10,7 +10,19 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 )
+
+type pluginCallerKey struct{}
+
+func WithPluginCaller(ctx context.Context, caller string) context.Context {
+	return context.WithValue(ctx, pluginCallerKey{}, caller)
+}
+
+func PluginCallerFromContext(ctx context.Context) string {
+	v, _ := ctx.Value(pluginCallerKey{}).(string)
+	return v
+}
 
 func handleStandalonePluginCall(call func(context.Context, string, string, json.RawMessage) (any, error), token string, insecure bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -45,7 +57,11 @@ func handleStandalonePluginCall(call func(context.Context, string, string, json.
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "input 必须是 JSON 对象"})
 			return
 		}
-		res, err := call(r.Context(), req.Plugin, req.Tool, req.Input)
+		caller := strings.ToLower(strings.TrimSpace(r.Header.Get("X-Truss-Caller")))
+		if caller != "cli" && caller != "mcp" && caller != "http" {
+			caller = "http"
+		}
+		res, err := call(WithPluginCaller(r.Context(), caller), req.Plugin, req.Tool, req.Input)
 		if err != nil {
 			writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error()})
 			return

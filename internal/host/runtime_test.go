@@ -6,12 +6,69 @@ package host
 
 import (
 	"context"
+	"errors"
 	"testing"
 )
 
 type hostFakeRuntime struct {
 	gen     uint64
 	stopped int
+}
+
+func TestRuntimeManagerClearsStoppedRuntimeOnBuildFailureAndRetries(t *testing.T) {
+	reg := NewProjectRegistry[*hostFakeRuntime]()
+	pc := &ProjectContext[*hostFakeRuntime]{RuntimeGen: 1}
+	reg.Lock()
+	reg.ProjectsLocked()["p"] = pc
+	reg.Unlock()
+	builds := 0
+	failBuild := false
+	var pending *hostFakeRuntime
+	m := &RuntimeManager[*hostFakeRuntime]{
+		Registry: reg,
+		Hooks: RuntimeHooks[*hostFakeRuntime]{
+			Valid: func(pc *ProjectContext[*hostFakeRuntime], rt *hostFakeRuntime) bool {
+				return rt != nil && rt.gen == pc.RuntimeGen
+			},
+			Stop: func(_ context.Context, rt *hostFakeRuntime) {
+				if rt != nil {
+					rt.stopped++
+				}
+			},
+			Build: func(context.Context, *ProjectContext[*hostFakeRuntime]) (*hostFakeRuntime, error) {
+				builds++
+				if failBuild {
+					return nil, errors.New("build failed")
+				}
+				return &hostFakeRuntime{}, nil
+			},
+			SetRuntimeGen: func(rt *hostFakeRuntime, gen uint64) { rt.gen = gen },
+		},
+	}
+	old, err := m.Get(context.Background(), pc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending = old
+	m.Invalidate() // old becomes stale and will be stopped before the rebuild attempt
+	failBuild = true
+	if _, err := m.Get(context.Background(), pc); err == nil {
+		t.Fatal("expected build failure")
+	}
+	if pc.Runtime != nil {
+		t.Fatalf("failed build left stopped runtime cached: %#v", pending)
+	}
+	if pending.stopped != 1 {
+		t.Fatalf("old runtime should be stopped exactly once before failed build, got %d", pending.stopped)
+	}
+	failBuild = false
+	retried, err := m.Get(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Get must retry build after a failed attempt: %v", err)
+	}
+	if retried == old || builds != 3 || pc.Runtime != retried {
+		t.Fatalf("retry did not build a fresh runtime: builds=%d old=%v retried=%v", builds, old, retried)
+	}
 }
 
 func TestRuntimeManagerCachesRetriesAndInvalidates(t *testing.T) {

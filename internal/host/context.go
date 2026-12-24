@@ -18,18 +18,19 @@ import (
 
 // ProjectContext 是项目在 Host 内的身份、审批与调度上下文。
 type ProjectContext[T any] struct {
-	Root        string
-	PjDir       string
-	ID          string
-	Token       string
-	Spec        *project.ProjectSpec
-	Approvals   *capability.ApprovalManager
-	Runtime     T
-	RunMu       sync.Mutex
-	ActMu       sync.Mutex
-	GoalMu      sync.Mutex
-	PendingRuns int
-	RuntimeGen  uint64
+	Root           string
+	PjDir          string
+	ID             string
+	Token          string
+	Spec           *project.ProjectSpec
+	Approvals      *capability.ApprovalManager
+	Runtime        T
+	RunMu          sync.Mutex
+	ActMu          sync.Mutex
+	GoalMu         sync.Mutex
+	PendingRuns    int
+	RuntimeGen     uint64
+	runtimeBuildMu sync.Mutex
 }
 
 // NewProjectContext builds the project context for a canonical truss.project directory.

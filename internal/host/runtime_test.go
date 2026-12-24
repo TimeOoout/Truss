@@ -7,7 +7,9 @@ package host
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
+	"time"
 )
 
 type hostFakeRuntime struct {
@@ -68,6 +70,69 @@ func TestRuntimeManagerClearsStoppedRuntimeOnBuildFailureAndRetries(t *testing.T
 	}
 	if retried == old || builds != 3 || pc.Runtime != retried {
 		t.Fatalf("retry did not build a fresh runtime: builds=%d old=%v retried=%v", builds, old, retried)
+	}
+}
+
+func TestRuntimeManagerConcurrentGetSingleFlight(t *testing.T) {
+	reg := NewProjectRegistry[*hostFakeRuntime]()
+	pc := &ProjectContext[*hostFakeRuntime]{RuntimeGen: 1}
+	reg.Lock()
+	reg.ProjectsLocked()["p"] = pc
+	reg.Unlock()
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var once sync.Once
+	builds := 0
+	m := &RuntimeManager[*hostFakeRuntime]{
+		Registry: reg,
+		Hooks: RuntimeHooks[*hostFakeRuntime]{
+			Valid: func(pc *ProjectContext[*hostFakeRuntime], rt *hostFakeRuntime) bool {
+				return rt != nil && rt.gen == pc.RuntimeGen
+			},
+			Stop: func(context.Context, *hostFakeRuntime) {},
+			Build: func(context.Context, *ProjectContext[*hostFakeRuntime]) (*hostFakeRuntime, error) {
+				builds++
+				once.Do(func() { close(started) })
+				<-release
+				return &hostFakeRuntime{}, nil
+			},
+			SetRuntimeGen: func(rt *hostFakeRuntime, gen uint64) { rt.gen = gen },
+		},
+	}
+	const callers = 12
+	goGate := make(chan struct{})
+	results := make([]*hostFakeRuntime, callers)
+	errs := make(chan error, callers)
+	var wg sync.WaitGroup
+	for i := 0; i < callers; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			<-goGate
+			rt, err := m.Get(context.Background(), pc)
+			results[i] = rt
+			if err != nil {
+				errs <- err
+			}
+		}(i)
+	}
+	close(goGate)
+	<-started
+	// Let all other callers reach Get and wait on the per-project build mutex.
+	time.Sleep(30 * time.Millisecond)
+	close(release)
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Errorf("concurrent Get failed: %v", err)
+	}
+	if builds != 1 {
+		t.Fatalf("concurrent Get started %d builds; want single-flight build=1", builds)
+	}
+	for i, rt := range results {
+		if rt == nil || rt != results[0] {
+			t.Fatalf("caller %d got different runtime: %p want %p", i, rt, results[0])
+		}
 	}
 }
 

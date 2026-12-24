@@ -224,7 +224,12 @@ func (s *stack) callUIPlugin(ctx context.Context, plugin, instance, tool string,
 				if callErr != nil {
 					return nil, &httpapi.UIError{Status: 409, Code: "approval_required", Message: "该调用需要审批，请到工作台批准后重试", ApprovalID: ap.ID}
 				}
-				return data, nil
+				if m, ok := data.(map[string]any); ok {
+					m["approvalRequired"] = true
+					m["approvalId"] = ap.ID
+					return m, nil
+				}
+				return map[string]any{"data": data, "approvalRequired": true, "approvalId": ap.ID}, nil
 			}
 		}
 	}

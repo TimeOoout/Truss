@@ -30,11 +30,23 @@ type RuntimeManager[T any] struct {
 }
 
 // Get returns the cached project runtime or builds/replaces it with the CR-278 retry loop.
-// It stops the old runtime before calling Build and never installs a failed build; the old
-// pointer remains in pc.Runtime until a later Get retries Build.
+// A per-project build mutex makes this single-flight across all callers (UI, workflow, MCP):
+// concurrent Gets wait and re-check the cache instead of starting a second Build/Stop.
+// The old runtime is cleared before Stop and never reinstalled on a failed build.
 func (m *RuntimeManager[T]) Get(ctx context.Context, pc *ProjectContext[T]) (T, error) {
+	var zero T
+	m.Registry.Lock()
+	if m.Hooks.Valid(pc, pc.Runtime) {
+		rt := pc.Runtime
+		m.Registry.Unlock()
+		return rt, nil
+	}
+	m.Registry.Unlock()
+	// Only one goroutine may Stop/Build this project's runtime. Other callers
+	// block here and re-check Valid after the builder finishes or fails.
+	pc.runtimeBuildMu.Lock()
+	defer pc.runtimeBuildMu.Unlock()
 	for {
-		var zero T
 		m.Registry.Lock()
 		if m.Hooks.Valid(pc, pc.Runtime) {
 			rt := pc.Runtime

@@ -256,3 +256,5 @@ POST /ui/<plugin>/api/call
 - 2026-12-24 六个问题修复：① `truss_ui` 会话改为真正 30 分钟滑动（每次授权请求重发 Set-Cookie）并保留 2 小时绝对上限，cleanup 同时检查两者；② RuntimeManager.Get 在 Stop/Build 前清空 pc.Runtime，build 失败后下一次 Get 必须重建，不会返回停止的旧 runtime；③ 插件 UI 新增每会话 CSRF（POST session/GET session 返回，shell 自动带 X-Truss-CSRF），`/api/call` 必须同源 Origin+CSRF，`/api/calls` 必须 CSRF；④ `/api/calls` 只允许 standalone 或已注册且 Available 的项目实例；⑤ caller 通过 `X-Truss-Caller` 区分 CLI/MCP/HTTP/UI；⑥ 审批判断仅在调用出错时才回 409 approval_required，调用成功有数据时保留结果。
 
 - 说明：`input`/`output` 的可选落盘开关仍未实现；当前文档已明确只写元数据，后续要保留敏感输入/大输出策略再补。
+
+- 2026-12-24 并发/限频补丁：RuntimeManager.Get 对每个 ProjectContext 增加 runtimeBuildMu 单飞锁（快速路径只读锁，build 期间同项目其它 Get 等待后重新检查 Valid），因此 UI 启动 helper 与 workflow 同时 Get 不会并发 Stop/Build（新增并发回归测试）；truss_ui 请求每次在内存滑动 expires，但 Set-Cookie 限频为 uiRenewEvery=5m（renewedAt）；插件版本变化拒绝旧 cookie 时删除旧 session；调用成功但新产生 pending approval 时在成功 data 中附 approvalRequired/approvalId，不吞结果。

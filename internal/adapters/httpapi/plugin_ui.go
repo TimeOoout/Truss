@@ -55,6 +55,7 @@ var (
 	uiCallTimeout = 30 * time.Second
 	uiIdleTTL     = 30 * time.Minute
 	uiAbsoluteTTL = 2 * time.Hour
+	uiRenewEvery  = 5 * time.Minute
 )
 
 type PluginUIDeps struct {
@@ -76,6 +77,7 @@ type uiGrant struct {
 	csrf          string
 	expires       time.Time // ticket TTL or sliding cookie idle deadline
 	absoluteUntil time.Time // zero for one-time tickets; 2h hard cap for sessions
+	renewedAt     time.Time // when the browser cookie was last reissued
 }
 
 type pluginUI struct {
@@ -165,6 +167,9 @@ func (u *pluginUI) grantFromRequest(w http.ResponseWriter, r *http.Request, plug
 	u.mu.Unlock()
 	info, err := u.deps.Info(plugin)
 	if err != nil || info.Version != g.version {
+		u.mu.Lock()
+		delete(u.sessions, c.Value)
+		u.mu.Unlock()
 		return uiGrant{}, false
 	}
 	// 30m sliding idle TTL, capped by the fixed 2h absolute deadline from exchange.
@@ -182,14 +187,23 @@ func (u *pluginUI) grantFromRequest(w http.ResponseWriter, r *http.Request, plug
 	if !cur.absoluteUntil.IsZero() && cur.expires.After(cur.absoluteUntil) {
 		cur.expires = cur.absoluteUntil
 	}
+	// Slide in memory on every authorized request, but throttle Set-Cookie:
+	// static assets should not each emit a duplicate cookie header. The
+	// browser cookie's Max-Age is still far longer than uiRenewEvery.
+	reissue := now.Sub(cur.renewedAt) >= uiRenewEvery
+	if reissue {
+		cur.renewedAt = now
+	}
 	u.sessions[c.Value] = cur
 	g = cur
 	u.mu.Unlock()
-	maxAge := int(time.Until(g.expires).Seconds())
-	if maxAge < 1 {
-		maxAge = 1
+	if reissue {
+		maxAge := int(time.Until(g.expires).Seconds())
+		if maxAge < 1 {
+			maxAge = 1
+		}
+		http.SetCookie(w, &http.Cookie{Name: "truss_ui", Value: c.Value, Path: "/ui/" + url.PathEscape(plugin) + "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: maxAge})
 	}
-	http.SetCookie(w, &http.Cookie{Name: "truss_ui", Value: c.Value, Path: "/ui/" + url.PathEscape(plugin) + "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: maxAge})
 	return g, true
 }
 
@@ -321,6 +335,7 @@ func (u *pluginUI) exchange(w http.ResponseWriter, r *http.Request, plugin strin
 				s.expires = s.absoluteUntil
 			}
 			s.csrf = randomUIKey()
+			s.renewedAt = now
 			u.sessions[sid] = s
 			sessionCSRF = s.csrf
 		} else {

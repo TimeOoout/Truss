@@ -205,6 +205,10 @@ func TestPluginUISessionSlidesAndHonorsAbsoluteCap(t *testing.T) {
 		t.Fatalf("session should reissue truss_ui cookie with sliding max-age: %+v", renewed)
 	}
 	res.Body.Close()
+	rec1b := httptest.NewRecorder()
+	if _, ok := u.grantFromRequest(rec1b, req, "demo"); !ok || len(rec1b.Result().Cookies()) != 0 {
+		t.Fatalf("immediate follow-up must not reissue another Set-Cookie: ok=%v cookies=%v", ok, rec1b.Result().Cookies())
+	}
 	// Sliding can never move past the fixed absolute deadline.
 	u.sessions[sid] = uiGrant{plugin: "demo", version: "1.0.0", tools: toolSet([]string{"lookup"}), csrf: csrf, expires: base.Add(time.Hour), absoluteUntil: base.Add(time.Minute)}
 	rec2 := httptest.NewRecorder()

@@ -89,7 +89,7 @@ func (u *pluginUI) register(mux *http.ServeMux, caps CapabilityDeps) {
 			return
 		}
 		ticket := randomUIKey()
-		expires := time.Now().Add(30 * time.Minute)
+		expires := time.Now().Add(60 * time.Second)
 		g := uiGrant{plugin: info.Name, version: info.Version, tools: toolSet(info.Tools), expires: expires}
 		u.mu.Lock()
 		u.cleanupLocked(time.Now())
@@ -172,7 +172,7 @@ func (u *pluginUI) handle(w http.ResponseWriter, r *http.Request) {
 		u.shell(w, r, plugin)
 		return
 	}
-	if tail == "api/session" && r.Method == http.MethodPost {
+	if tail == "session" && r.Method == http.MethodPost {
 		u.exchange(w, r, plugin)
 		return
 	}
@@ -219,6 +219,7 @@ func (u *pluginUI) handle(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", ct)
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Security-Policy", "sandbox allow-scripts; default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; frame-ancestors 'self'")
 		_, _ = w.Write(data)
 		return
@@ -251,7 +252,9 @@ func (u *pluginUI) exchange(w http.ResponseWriter, r *http.Request, plugin strin
 		info, ierr := u.deps.Info(plugin)
 		if ierr == nil && info.Version == g.version {
 			sid = randomUIKey()
-			u.sessions[sid] = g
+			s := g
+			s.expires = now.Add(30 * time.Minute)
+			u.sessions[sid] = s
 		} else {
 			ok = false
 		}
@@ -321,11 +324,11 @@ const statusEl=document.getElementById('status'),frame=document.getElementById('
 try{
  let hash=new URLSearchParams(location.hash.slice(1)),ticket=hash.get('ticket');
  if(ticket){
-  const x=await fetch(BASE+'api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket})});
-  if(!x.ok) throw new Error('ticket 无效、已使用或已过期');
+  const x=await fetch(BASE+'session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket})});
+  if(!x.ok) throw new Error('ticket 无效、已使用或已过期；请重新运行 truss plugin ui '+P);
   history.replaceState(null,'',location.pathname);
  }
- const ir=await fetch(BASE+'api/instances'); if(!ir.ok) throw new Error('需要管理页重新打开界面');
+ const ir=await fetch(BASE+'api/instances'); if(!ir.ok) throw new Error('未登录：请运行 truss plugin ui '+P+'，或从工作台进入');
  const instances=await ir.json();
  frame.addEventListener('load',()=>frame.contentWindow.postMessage({type:'truss.init',nonce:NONCE,plugin:P,instances},'*'));
  frame.src=BASE+'assets/'+{{.EntryJS}}+'?nonce='+encodeURIComponent(NONCE);
@@ -363,6 +366,7 @@ func (u *pluginUI) shell(w http.ResponseWriter, r *http.Request, plugin string) 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 	_ = uiShell.Execute(w, map[string]any{"Plugin": plugin, "PluginJS": template.JS(b), "EntryJS": template.JS(e), "NonceJS": template.JS(n), "Nonce": nonce})
 }

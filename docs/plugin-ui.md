@@ -8,12 +8,14 @@
 
 `ui.entry` 必须是包内子目录中的干净相对路径；构建只收其所在目录的普通文件，安装与重装一起校验哈希。样式/脚本不能外链，页面只做静态 UI，不自启 HTTP 服务。
 
-## 打开流程
+## 打开流程（统一 ticket → cookie）
 
-1. 管理端用 admin 令牌 `POST /v1/plugins/<name>/ui-ticket`，得到一次性 ticket（30 分钟、仅内存、绑定插件版本与工具白名单）。
+受保护 UI 的规则：**有本作用域有效 cookie 直接进入；首次进入/无有效 cookie 用一次性 ticket 换 cookie**。`truss_workbench`（`Path=/`）与 `truss_ui`（`Path=/ui/<name>/`）身份、cookie、TTL 与权限互不复用；插件 UI 路由不得读取 workbench cookie。直接打开网址但无 cookie/ticket 只显示引导（运行 `truss workbench` / `truss plugin ui <name>`，或从工作台进入），不能自动签发 ticket。
+
+1. ticket 来源：CLI `truss plugin ui <name>`（或 `truss workbench`）读本地 `admin.token`；或已登录工作台带 `truss_workbench` cookie + CSRF 调 `POST /v1/plugins/<name>/ui-ticket` 申请。当前宿主也保留了 admin 令牌调用该接口的入口。手动 token 兜底只用于登录页提交换票，提交后清空，不写 storage。
 2. 在新 tab 打开返回的 `url`：`/ui/<name>/#ticket=...`；fragment 不发给服务器。
-3. 薄壳页 POST `/ui/<name>/api/session` 交换 `truss_ui` cookie（HttpOnly、SameSite=Strict、Path=/ui/<name>/、30 分钟），并清掉地址栏 ticket。
-4. 壳页在 `sandbox="allow-scripts"` 的 iframe 中加载 `/ui/<name>/assets/` + `ui.entry` 相对 UI 目录的文件；不带 `allow-same-origin`。插件页顶层访问同样带 `Content-Security-Policy: sandbox allow-scripts`。
+3. 薄壳页 `POST /ui/<name>/session` 提交 `{ticket}`：ticket 原子消费、TTL 60 秒、仅内存，成功后签发 `truss_ui` cookie（HttpOnly、SameSite=Strict、Path=/ui/<name>/、默认 30 分钟滑动、2 小时绝对上限；loopback HTTP 不设 Secure），并清掉地址栏 ticket。卸载/升级插件、重启 Host 后旧 ticket/cookie 失效。
+4. 壳页在 `sandbox="allow-scripts"` 的 iframe 中加载 `/ui/<name>/assets/` + `ui.entry` 相对 UI 目录的文件；不带 `allow-same-origin`。插件页顶层访问同样带 `Content-Security-Policy: sandbox allow-scripts`。assets 响应严格 MIME、`X-Content-Type-Options: nosniff`、`Cache-Control: no-store`，禁止目录列表与目录外文件。
 
 壳页与 iframe 只通过 `postMessage` 通信：iframe 页读取 `location.search` 的 `nonce`，向父页发送
 `{type:"truss.call",nonce,id,instance,tool,input}`（或 `type:"truss.calls"`），父页校验 `event.source` 与 nonce 后回 `{type:"truss.result",id,ok,data|error}`。加载时父页发 `{type:"truss.init",nonce,instances}`，`instances` 来自 `GET /ui/<name>/api/instances`。
@@ -23,6 +25,8 @@ UI API（必须 `truss_ui` cookie）：
 - `GET /ui/<name>/api/instances`：`standalone` + dataDir 已注册项目；不启动 runtime。
 - `POST /ui/<name>/api/call`：`{instance:"standalone"|"project:<id>",tool,input}`；校验 ticket 工具白名单与 JSON 对象，项目实例走该项目 runtime。
 - `GET /ui/<name>/api/calls?instance=...`：当前插件/实例的直接调用摘要。
+
+管理 API/工作台 API 的写请求必须校验 Origin/CSRF，拒绝 `Origin: null`（sandbox iframe）或缺 CSRF 的跨源写。调用语义：审批不挂长连接，返回 `approval_required` + approval id；项目 runtime 未就绪可返回 `starting`/503 + 重试提示；超时/取消/权限拒绝也落 `runs/plugins`。`plugin.call`/bus 不重复写 `runs/plugins`。`ui.tools` 省略时允许插件声明的普通工具，但始终排除 `__truss_event` 等保留工具。
 
 ## 数据与调用记录
 

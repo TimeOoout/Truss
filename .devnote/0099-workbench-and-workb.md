@@ -107,6 +107,13 @@ E. 继续手动粘贴 admin token 到 `sessionStorage`：简单，但页面 JS �
 5. 后续工作台请求自动携带该 cookie，宿主只认 session，不认 admin token；
 6. 页面 `logout` 调用 `POST /v1/workbench/logout`，宿主删除 session 并 `Set-Cookie` 过期清除。
 
+**统一认证与作用域分离：**
+
+- `truss workbench` 申请的一次性 ticket **只用于换 `truss_workbench` cookie**，不能换 `truss_ui`，也不得自动签发 ticket。
+- 工作台登录后，申请插件 UI 时用 `truss_workbench` cookie + CSRF 调插件 ticket 接口（见 0096）；不把 admin token 暴露给页面 JS。
+- `truss_ui`（`Path=/ui/<plugin>/`，默认 30 分钟滑动/2 小时绝对上限）与 `truss_workbench`（`Path=/`，30 天滑动/90 天绝对上限）的 cookie 名、Path、TTL、权限完全分开，互不复用；工作台 cookie 不交给 iframe，插件 UI 路由绝不读取或使用 workbench cookie。
+- 浏览器 cookie 不按端口隔离（同 host 其他端口也收得到）；本方案是单端口但同源脚本仍不能获得管理员会话，所以插件 HTML 必须继续在 0096 的 sandbox iframe 内运行。
+
 兜底登录（无 CLI 场景）：
 
 - 工作台登录页允许手动粘贴 `admin.token`；
@@ -143,9 +150,9 @@ E. 继续手动粘贴 admin token 到 `sessionStorage`：简单，但页面 JS �
 
 - `HttpOnly`：页面 JS 读不到 sessionID；
 - `SameSite=Strict`：跨站请求不携带 cookie；
-- `Path=/`：供 `/v1/*` 请求携带；仅主端口注册 cookie 认证中间件，UI 端口/插件 UI 不识别该 cookie；
+- `Path=/`：供 `/v1/*` 请求携带；仅宿主管理 API 的 cookie 认证中间件识别，插件 UI 路由（同一端口）绝不读取或复用该 cookie；
 - 仅 loopback HTTP 时不能设 `Secure`（不要伪设导致浏览器丢弃）；若未来 HTTPS/远程访问，必须重新设计并启用 `Secure`；
-- 写操作要求 `Origin`/`Host` 校验 + 自定义头（如 `X-Truss-CSRF`）或 CSRF token；拒绝表单式简单跨站 POST；
+- 管理 API/工作台 API 的写操作要求 `Origin`/`Host` 校验 + 自定义头（如 `X-Truss-CSRF`）或 CSRF token，**拒绝 `Origin: null`**（sandbox iframe 的 opaque origin）或缺失 CSRF 的写请求；拒绝表单式简单跨站 POST；只读 API 的 cookie 认证同样不向 iframe/跨源页面开放；
 - 不开放 `Access-Control-Allow-Origin: *`；避免任意网页读取/触发管理操作。
 
 注意：浏览器 cookie 按 host 共享、**不按端口隔离**。因此：
@@ -161,6 +168,7 @@ E. 继续手动粘贴 admin token 到 `sessionStorage`：简单，但页面 JS �
 - 插件 UI：插件包自带页面，0096 沙箱壳/独立作用域，使用**单独的插件 UI ticket/cookie**，只可调用该插件声明并授权的 tool；
 - 两者可以复用 ticket/cookie 的内部实现，但 session 类型、cookie 名称、路径/权限、校验入口必须分开；
 - 工作台可以列出插件并提供“在新页面打开插件 UI”的入口，但不能把管理 cookie 交给插件页面，也不能直接把它塞进无沙箱 iframe。
+- 工作台点击插件 UI 统一走“用 workbench cookie + CSRF 申请一次性 `truss_ui` ticket → 新 tab 打开 `/ui/<plugin>/#ticket=...` → 0096 壳页 `POST /ui/<plugin>/session` 换 cookie”，不要在 0099 另写一套插件 UI ticket/session。
 
 ### 5. 页面实现约束
 

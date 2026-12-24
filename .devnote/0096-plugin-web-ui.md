@@ -16,7 +16,7 @@
 ```
 
 - 日期：2026-12-24
-- 状态：已定，待实现（本稿修订同日初版 0096；初版原文保存在 git 888f02e）
+- 状态：核心已实现；已按 2026-12-24 统一 ticket→cookie 模型修订（本稿修订同日初版 0096，无独立初版文件；初版原文保存在 git 888f02e）
 - 相关：0089（Standalone 插件直调）、0081（多项目共享宿主）、0095（DSH 多会话 hook）
 
 ## 背景
@@ -85,23 +85,42 @@ GET  /ui/<plugin>/                 宿主薄壳页（可信代码，只有壳）
 GET  /ui/<plugin>/assets/...       插件包内静态页面/JS/CSS/图片
 GET  /ui/<plugin>/api/instances    实例列表
 POST /ui/<plugin>/api/call         调用工具
+POST /ui/<plugin>/session          提交一次性 ticket，换 truss_ui cookie
 ```
+
+**认证统一模型：首次进入任何受保护 UI 都用一次性 ticket 换 cookie。**
+
+- 受保护 UI 分两种**互不复用**的作用域：
+  - 工作台：`truss_workbench` cookie；
+  - 插件 UI：`truss_ui` cookie，`Path=/ui/<plugin>/`。
+- 规则统一：
+  - **有本作用域有效 cookie → 直接进入**；
+  - **首次进入 / 无有效 cookie → 一次性 ticket 换 cookie**；
+  - 直接打开网址但既无 cookie 也无 ticket → 只显示引导页（提示运行 `truss workbench` / `truss plugin ui <plugin>`，或从已登录工作台进入），**不能自动签发 ticket**。
+- ticket 来源：
+  1. CLI：`truss plugin ui <plugin>`（或 `truss workbench` 打开工作台）读本地 `<data>/admin.token` 后申请 ticket；
+  2. 已登录工作台：带 `truss_workbench` cookie + CSRF 调用申请插件 ticket，再打开 `/ui/<plugin>/#ticket=...`；
+  3. 手动 token 兜底（登录页）：只在换票/换会话的提交接口接收，提交后清空输入框；不写 `localStorage`/`sessionStorage`，不进入 URL query、历史记录或日志。
+- ticket 绑定：`plugin@version` + `ui.tools` 白名单（可选实例范围）；一次性、**TTL 60 秒**、仅存内存；卸载/升级插件、重启 Host 后失效。原子消费（同一 ticket 并发提交只能成功一次）。
+- 流程：CLI/工作台取 ticket → 打开 `/ui/<plugin>/#ticket=...`（fragment 不发给服务器）→ 壳页 `POST /ui/<plugin>/session` 提交 `{ticket}` → 成功 `Set-Cookie: truss_ui=...; HttpOnly; SameSite=Strict; Path=/ui/<plugin>/` → 清掉 fragment。无有效 cookie 的壳页只显示上述引导，不自动调用签发接口。
+- cookie 过期策略：默认 30 分钟滑动过期（可按部署配置），并设 2 小时绝对上限；loopback HTTP 不设 `Secure`（未来 HTTPS/远程再启用）。`truss_workbench` 与 `truss_ui` 的 cookie 名、Path、TTL、权限互不复用；浏览器 cookie 不按端口隔离，所以插件 UI 路由/页面不得读取或使用 workbench cookie。
+- 管理 API / 工作台 API 的所有写请求校验 `Origin`/CSRF，拒绝 `Origin: null`（sandbox iframe）或无 CSRF 的跨源写请求；插件 UI API 只认本插件作用域的 `truss_ui`，不能借同源 cookie 调 `/v1/*`。
 
 - **插件页面永远在沙箱 iframe 中运行，不作为同源顶层页面打开**：
   ```html
   <iframe sandbox="allow-scripts" src="/ui/<plugin>/assets/index.html"></iframe>
   ```
   不给 `allow-same-origin`（页面变成独立不透明来源）、不给 `allow-top-navigation`/`allow-popups`/`allow-forms`。这样插件 JS 读不到父页面 DOM、`sessionStorage`、`localStorage`、宿主 cookie 或 `/demo/` 里的 admin token。
-- 若有人直接访问 `/ui/<plugin>/assets/index.html`，响应加 `Content-Security-Policy: sandbox allow-scripts`（再加壳页专用路径检查），使其即使顶层打开也不能读取同源存储；推荐只对外暴露 `/ui/<plugin>/` 壳页入口。
+- 静态资源路由：`/ui/<plugin>/assets/<rel>` 映射到包内 `<ui.entry 所在目录>/<rel>`（忽略 `ui.entry` 本身的文件名）；仅允许该目录及子目录中的普通文件，拒绝 `..`、绝对路径、符号链接、目录列表与清单外文件，响应严格 MIME、`X-Content-Type-Options: nosniff`、`Cache-Control: no-store`。直接访问 assets HTML 也强制 `Content-Security-Policy: sandbox allow-scripts`，即使顶层打开也不能读取同源存储；推荐只对外暴露 `/ui/<plugin>/` 壳页入口。
 - **插件页面不能直接 fetch `/v1/*` 或 `/api/*`**，只能通过 `postMessage` 调壳页：
   - 插件页面发送 `{type:"truss.call", tool, input}`；
   - 壳页只接受 `event.source === iframe.contentWindow` 且带每次加载随机 nonce 的消息；
   - 壳页校验 tool 归属/白名单后，用 `truss_ui` cookie 转发到 `POST /ui/<plugin>/api/call`；
   - 壳页把结果回传 iframe；不通过则返回错误。
-- **认证**：管理页点击“打开界面”时，用 admin 身份向主端口申请一次性 UI ticket（绑定 `plugin@version`、允许工具范围、短 TTL，仅存内存）；打开 `/ui/<plugin>/#ticket=...` 薄壳页（fragment 不发给服务器），壳页 POST ticket 换取 `HttpOnly; SameSite=Strict; Path=/ui/<plugin>/` 的 `truss_ui` cookie，随后清掉地址中的 ticket。
-- ticket 单次使用、默认 30 分钟过期；卸载/升级插件、重启 Host 后失效；响应带 `Cache-Control: no-store`、`Referrer-Policy: no-referrer`。UI API 只认 `truss_ui` cookie，只允许当前插件自己的工具；不向页面暴露 admin/project/plugin runtime token。
+- ticket 单次使用、**60 秒**过期（不是 cookie 的 30 分钟会话）；卸载/升级插件、重启 Host 后旧 ticket/cookie 失效；响应带 `Cache-Control: no-store`、`Referrer-Policy: no-referrer`。UI API 只认 `truss_ui` cookie，只允许当前插件自己的工具；不向页面暴露 admin/project/plugin runtime token。
 - 页面响应严格 CSP（默认 `default-src 'self'`，禁止外链；插件沙箱页面额外带 `sandbox allow-scripts`）。管理页打开壳页使用新 tab + `noopener`，避免同 tab 的 `sessionStorage` 共享。
-- 必须测试：iframe 内 JS 读不到父页面 `sessionStorage`/DOM；跨插件调用被拒；无 ticket/cookie 被拒；直接顶层访问插件 HTML 也保持沙箱约束。
+- `/demo/` 的旧说明与 0099 对齐：工作台不再把 admin token 放 `sessionStorage`；但同源页面/脚本仍不能获得管理员会话，所以沙箱 iframe 仍必须保留。
+- **必须测试**：iframe 内 JS 读不到父页面 `sessionStorage`/DOM/cookie，不能调 `/v1` 管理 API；跨插件调用被拒；无 ticket/cookie 首次进入只显示引导或 401；ticket 重放、60 秒 TTL 过期、跨插件使用失败；插件升级/卸载/重启后旧 ticket 与旧 `truss_ui` 失效；有效 `truss_ui` 直接进入不再要 ticket；插件 `truss_ui` 不能换工作台 cookie/其他插件 ticket，而 workbench cookie + CSRF 可以申请插件 ticket；`Origin: null`/CSRF 缺失的管理写请求被拒；直接顶层访问 assets HTML 仍强制 `CSP: sandbox allow-scripts`。
 
 ### 3. 实例列表与调用路由
 
@@ -135,6 +154,14 @@ POST /ui/<plugin>/api/call
 - 每次调用都重新校验：实例存在、`plugin` 与 `tool` 归属该插件、`tool` 在声明及 `ui.tools` 白名单内、`input` 为 JSON 对象、请求体大小/超时限制；不允许页面传入项目路径。
 - 项目 runtime 的插件配置通过现有 `pluginconfig.Resolve`（项目配置 > 插件默认）注入；权限由该 runtime 的 CapabilityHost 按项目 permissions 判定，审批继续走现有 approvals 流程。
 - 项目实例调用不创建 workflow run、round 或 journal；它与 workflow 内插件节点共享同一项目 runtime 与同一实例数据目录，但记录位置不同（见下）。
+
+调用语义与边界：
+
+- **审批**：UI 调用不长时间挂住 HTTP；需要人工审批时立即返回 `approval_required`（含 `approvalId`、状态与提示），页面提示去工作台审批，审批后可重试或查询对应 approval；批准后的重试沿用原 instance/tool 约束。
+- **项目 runtime 启动 / 并发**：runtime 未启动时可返回 `starting`（或 HTTP 503 + `Retry-After`），不把首次冷启动伪装成普通失败；明确调用超时/取消；同一项目 runtime 与 active run 共享 scheduler 时按现有单写者/队列语义排队，超出并发或队列上限明确拒绝（错误码/提示），不得同时启动第二个 runtime。UI 调用失败（含超时）也落 `runs/plugins` 记录。
+- **`/api/calls` 权限**：校验 cookie 对应插件版本，且 query 的 `instance` 必须在 ticket 允许范围内；只能看当前插件/允许实例的调用摘要，不能借 query 枚举其他插件或项目。
+- **插件间调用记录**：`runs/plugins` 只记录外部直接调用（CLI/HTTP/MCP/UI）；`plugin.call` / bus 调用不重复写 `runs/plugins`，仍归 workflow run 与 Host log，避免重复、递归和循环放大。
+- **`ui.tools` 省略**：默认允许该插件声明的所有普通工具，但始终排除 `__truss_event` 等保留前缀/保留工具；白名单里的工具必须已声明。路径只暴露 `ui.entry` 所在目录及其子目录。
 
 ### 4. 按 runtime 隔离的插件数据目录
 
@@ -196,7 +223,7 @@ POST /ui/<plugin>/api/call
 3. **实例路由**：`GET /api/instances`（Host 返回 standalone + 已注册项目，不启动 runtime）；`POST /api/call` 对 standalone 走主 stack、对 project 走项目 runtime（项目 config/permissions/root）；补 token/工具/实例/跨插件越权测试。
 4. **实例数据隔离**：插件 runtime factory/capability dataRoot 改为按 runtime 注入 `instances/standalone` 或 `instances/projects/<projectID>`，注入 `TRUSS_INSTANCE_ID`；补“standalone、项目A、项目B 各自写入互不可见；项目 workflow 与项目 UI 共享同一项目目录”的测试。
 5. **调用记录**：`runs/plugins` 存储与原子写；所有直调路径（standalone、项目 runtime 调用、UI 调用）记录；保留/清理；`/api/calls` 查询；确认 workflow run 列表/恢复不受兄弟目录影响。
-6. **示例与文档**：用演示插件放最小 `ui/index.html`，演示页面请求实例列表 → 选 Standalone/项目 → 调 tool → 看到结果与调用历史；文档说明独立 UI 端口、ticket、数据目录与并发写约定；Gloss 作为 demo 按此迁移。
+6. **示例与文档**：用演示插件放最小 `ui/index.html`，演示页面请求实例列表 → 选 Standalone/项目 → 调 tool → 看到结果与调用历史；文档说明单端口宿主壳、sandbox iframe、ticket/`truss_ui` cookie、数据目录与并发写约定；Gloss 作为 demo 按此迁移。
 
 ### 7. 不做的事
 
@@ -219,3 +246,4 @@ POST /ui/<plugin>/api/call
 
 - 主体已实现：`ui.entry/instances/tools` manifest 校验与 build zip/registry 哈希；`/ui/<plugin>/` 壳页、ticket/HttpOnly cookie、sandbox iframe/postMessage；实例列表/调用（standalone 与 project runtime）；`instances/standalone` / `instances/projects/<id>` + `TRUSS_INSTANCE_ID`；`runs/plugins/<callId>/call.json` 与 `/api/calls`；docs/plugin-ui.md。全量 go test/vet/linux build 与 default workflow 通过。
 - 未完成/后续：真实浏览器 iframe 跨源 DOM/sessionStorage E2E、演示插件示例页面（用新的 bridge 协议）、清理策略更细的字节/TTL 配置与独立安全验收。
+- 2026-12-24 认证模型同步：设计改为两种互不复用的作用域 cookie、首次进入 ticket→cookie、ticket 60 秒/cookie 30 分钟滑动+2 小时绝对上限、`POST /ui/<plugin>/session`；补齐审批/冷启动/CSRF/调用记录边界。代码先从旧 `/api/session` 切到新 `/session`、ticket TTL 60 秒、会话 30 分钟；CLI `truss plugin ui`、工作台 cookie/CSRF 与审批/starting 响应仍随 0099/后续切片落地，不能视为已完成。

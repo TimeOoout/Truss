@@ -78,7 +78,7 @@ func TestPluginUITicketCookieCrossPluginAndCSP(t *testing.T) {
 	if sh.StatusCode != 200 || !strings.Contains(string(sb), `sandbox="allow-scripts"`) || strings.Contains(string(sb), "allow-same-origin") || sh.Header.Get("Cache-Control") != "no-store" {
 		t.Fatalf("unsafe shell: %d %q", sh.StatusCode, sh.Header)
 	}
-	r = do(http.MethodPost, "/ui/demo/api/session", `{"ticket":"`+tk.Ticket+`"}`, map[string]string{"Content-Type": "application/json"})
+	r = do(http.MethodPost, "/ui/demo/session", `{"ticket":"`+tk.Ticket+`"}`, map[string]string{"Content-Type": "application/json"})
 	if r.StatusCode != 200 {
 		body, _ := io.ReadAll(r.Body)
 		t.Fatalf("exchange failed: %d %s", r.StatusCode, body)
@@ -93,7 +93,7 @@ func TestPluginUITicketCookieCrossPluginAndCSP(t *testing.T) {
 	if uiCookie == nil || !uiCookie.HttpOnly || uiCookie.SameSite != http.SameSiteStrictMode || uiCookie.Path != "/ui/demo/" {
 		t.Fatalf("bad UI cookie: %+v", uiCookie)
 	}
-	if r := do(http.MethodPost, "/ui/demo/api/session", `{"ticket":"`+tk.Ticket+`"}`, nil); r.StatusCode != http.StatusUnauthorized {
+	if r := do(http.MethodPost, "/ui/demo/session", `{"ticket":"`+tk.Ticket+`"}`, nil); r.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("ticket must be single-use: %d", r.StatusCode)
 	}
 	if r := do(http.MethodGet, "/ui/demo/api/instances", "", nil); r.StatusCode != 200 {

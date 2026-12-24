@@ -7,6 +7,7 @@
 <!-- BEGIN RECORDS:DEVNOTE-INDEX -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
+| [0101](0101-workbench-control-p.md) | 2026-12-25 | 工作台从只读看板升级为受控控制台 | accepted |  | — | — |
 | [0100](0100-portable-embedding-.md) | 2026-12-24 | 便携嵌入形态、项目插件分发与 Truss 开发包 | accepted |  | — | — |
 | [0099](0099-workbench-and-workb.md) | 2026-12-24 | 工作台页面与工作台登录会话（替代 demo 页） | accepted |  | — | — |
 | [0098](0098-lazy-round-and-acce.md) | 2026-12-24 | Round 惰性启动、access 模式与活跃写提示 | accepted |  | — | — |

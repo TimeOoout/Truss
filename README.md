@@ -292,7 +292,7 @@ Signed-off-by: Your Real Name <you@example.com>
 只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.7.0-beta**：第十八轮 CR-371～CR-374 验收通过；0096 插件 Web UI、0097 rounds.lock 迁移、0098 惰性 round/write+read access、0099 只读工作台（登录/ticket/cookie/双语）已实现；0100 便携开发包设计已归档待后续。
+当前为 **v2.7.0-beta**：第十八轮 CR-371～CR-374 验收通过；0096 插件 Web UI、0097 rounds.lock 迁移、0098 惰性 round/write+read access、0099 只读工作台（登录/ticket/cookie/双语）已实现；0100 便携开发包设计已归档待后续；0101 工作台受控控制台 Slice 1 已实现（审批、停止 active run、自动刷新/反馈）。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 许可与社区

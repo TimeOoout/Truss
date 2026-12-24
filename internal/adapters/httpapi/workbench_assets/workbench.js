@@ -19,7 +19,7 @@
   const $ = (s, root = document) => root.querySelector(s);
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const state = { view: "overview", me: null, snap: null, logQuery: "", lang: "en", signin: {key:"signinDefault", vars:{}, error:false} };
+  const state = { view: "overview", me: null, snap: null, logQuery: "", lang: "en", autoRefresh: true, signin: {key:"signinDefault", vars:{}, error:false} };
   const dict = {
     en: {
       signinEyebrow:"LOCAL ADMIN CONSOLE", signinTitle:"Sign in to Truss Workbench",
@@ -72,6 +72,22 @@
       langButtonTitle:"切换语言"
     }
   };
+  Object.assign(dict.en, {
+    actions:"Actions", stopRun:"Stop run", cancelRunConfirm:"Stop run {id}? The current node will be interrupted and the run will be marked failed.",
+    runCancelRequested:"Cancellation requested for {id}", approveOnce:"Approve once", approveRun:"Approve for run", reject:"Reject",
+    approvalApproved:"Approval approved", approvalDenied:"Approval denied", confirmDenyApproval:"Reject approval {id}?",
+    autoRefreshOn:"Auto-refresh: 2s", autoRefreshOff:"Auto-refresh: paused", actionWorking:"Working…",
+    actionFailed:"Action failed: {message}", runCancelFail:"Could not stop run: {message}", approvalDecisionFail:"Approval action failed: {message}",
+    approvalNoProject:"Approval is missing its project root."
+  });
+  Object.assign(dict.zh, {
+    actions:"操作", stopRun:"停止运行", cancelRunConfirm:"停止运行 {id}？当前节点会被中断，运行记录将标记为失败。",
+    runCancelRequested:"已请求取消 {id}", approveOnce:"批准一次", approveRun:"本轮批准", reject:"拒绝",
+    approvalApproved:"审批已批准", approvalDenied:"审批已拒绝", confirmDenyApproval:"拒绝审批 {id}？",
+    autoRefreshOn:"自动刷新：2 秒", autoRefreshOff:"自动刷新：已暂停", actionWorking:"处理中…",
+    actionFailed:"操作失败：{message}", runCancelFail:"取消运行失败：{message}", approvalDecisionFail:"审批操作失败：{message}",
+    approvalNoProject:"审批缺少项目路径。"
+  });
   const views = ["overview","logs","projects","choreographer","runs","rounds","plugins","build","goals"];
   function L(key, vars = {}) { let s = (dict[state.lang] && dict[state.lang][key]) || dict.en[key] || key; for (const [k,v] of Object.entries(vars)) s = s.split("{" + k + "}").join(String(v)); return s; }
   function pick(en, zh, vars = {}) { let s = state.lang === "zh" ? zh : en; for (const [k,v] of Object.entries(vars)) s = s.split("{" + k + "}").join(String(v)); return s; }
@@ -93,6 +109,7 @@
     $("#logout").textContent = L("signOut");
     $("#theme-toggle").textContent = L("themeToggle");
     $("#refresh").textContent = L("refresh");
+    updateAutoToggle();
     applySigninText();
     if (state.me && state.snap) render();
   }
@@ -110,6 +127,22 @@
     let data = {}; try { data = await r.json(); } catch {}
     if (!r.ok) { const e = new Error(data.error || `HTTP ${r.status}`); e.status = r.status; throw e; }
     return data;
+  }
+  function toast(kind, text) {
+    const el = $("#toast"); if (!el) return;
+    el.textContent = text; el.className = "toast show " + kind;
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(() => { el.className = "toast"; }, 4200);
+  }
+  function actionFailure(e) {
+    if (e && e.status === 401) { state.me = null; state.snap = null; showSignIn("signinExpired", true); return; }
+    toast("bad", L("actionFailed", {message:(e && e.message) || String(e)}));
+  }
+  function updateAutoToggle() {
+    const b = $("#auto-toggle"); if (!b) return;
+    b.textContent = L(state.autoRefresh ? "autoRefreshOn" : "autoRefreshOff");
+    b.classList.toggle("active", state.autoRefresh);
+    b.setAttribute("aria-pressed", String(state.autoRefresh));
   }
   function applySigninText() {
     const el = $("#signin-message"); if (!el) return;
@@ -169,8 +202,8 @@
     const runs = s.runs || [];
     return `<div class="notice">${esc(L("runNotice"))}</div>
       <section class="panel"><div class="panel-head"><h2>${esc(L("runHistory"))}</h2><span class="muted small">${esc(L("runCount",{n:runs.length}))}</span></div>
-      ${runs.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("runId"))}</th><th>${esc(L("status"))}</th><th>${esc(L("projectColumn"))}</th><th>${esc(L("started"))}</th><th>${esc(L("finished"))}</th><th>${esc(L("detail"))}</th></tr></thead><tbody>
-      ${runs.map(r => `<tr><td class="mono">${esc(r.runId)}</td><td><span class="badge ${["failed","error"].includes(r.status) ? "bad" : "ok"}">${esc(r.status)}</span></td><td class="mono">${esc(r.projectRoot || L("noData"))}</td><td>${esc(r.startedAt || "")}</td><td>${esc(r.finishedAt || L("noData"))}</td><td><details><summary>${esc(L("json"))}</summary><pre class="pre">${esc(JSON.stringify(r, null, 2))}</pre></details></td></tr>`).join("")}
+      ${runs.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("runId"))}</th><th>${esc(L("status"))}</th><th>${esc(L("projectColumn"))}</th><th>${esc(L("started"))}</th><th>${esc(L("finished"))}</th><th>${esc(L("actions"))}</th><th>${esc(L("detail"))}</th></tr></thead><tbody>
+      ${runs.map(r => { const active = ["starting","running","waiting"].includes(r.status); return `<tr><td class="mono">${esc(r.runId)}</td><td><span class="badge ${["failed","error"].includes(r.status) ? "bad" : "ok"}">${esc(r.status)}</span></td><td class="mono">${esc(r.projectRoot || L("noData"))}</td><td>${esc(r.startedAt || "")}</td><td>${esc(r.finishedAt || L("noData"))}</td><td><div class="row-actions">${active ? `<button class="ghost danger" data-action="cancel-run" data-run="${esc(r.runId)}">${esc(L("stopRun"))}</button>` : L("noData")}</div></td><td><details><summary>${esc(L("json"))}</summary><pre class="pre">${esc(JSON.stringify(r, null, 2))}</pre></details></td></tr>`; }).join("")}
       </tbody></table></div>` : `<div class="empty">${esc(L("noRuns"))}</div>`}</section>`;
   }
   function renderRounds(s) {
@@ -200,8 +233,8 @@
       <section class="panel"><div class="panel-head"><h2>${esc(L("goals"))}</h2></div>${goals.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("goal"))}</th><th>${esc(L("project"))}</th><th>${esc(L("status"))}</th><th>${esc(L("stages"))}</th><th>${esc(L("roundsColumn"))}</th><th>${esc(L("detail"))}</th></tr></thead><tbody>
       ${goals.map(g => { const x=g.goal||{}; return `<tr><td><strong>${esc(x.goal || x.id)}</strong></td><td class="mono">${esc(g.projectId)}</td><td><span class="badge">${esc(x.status || "")}</span></td><td>${esc(x.currentStage ?? 0)} / ${(x.stages||[]).length}</td><td>${esc(x.totalRounds ?? 0)}</td><td><details><summary>${esc(L("json"))}</summary><pre class="pre">${esc(JSON.stringify(x,null,2))}</pre></details></td></tr>`; }).join("")}
       </tbody></table></div>` : `<div class="empty">${esc(L("noGoalFiles"))}</div>`}</section>
-      <section class="panel"><div class="panel-head"><h2>${esc(L("pendingApprovals"))}</h2></div>${pending.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("approvalId"))}</th><th>${esc(L("plugin"))}</th><th>${esc(L("capability"))}</th><th>${esc(L("run"))}</th><th>${esc(L("reason"))}</th></tr></thead><tbody>
-      ${pending.map(a => `<tr><td class="mono">${esc(a.id)}</td><td>${esc(a.plugin)}</td><td>${esc(a.capability)}</td><td class="mono">${esc(a.runId || L("noData"))}</td><td>${esc(a.reason || L("noData"))}</td></tr>`).join("")}
+      <section class="panel"><div class="panel-head"><h2>${esc(L("pendingApprovals"))}</h2></div>${pending.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("approvalId"))}</th><th>${esc(L("plugin"))}</th><th>${esc(L("capability"))}</th><th>${esc(L("run"))}</th><th>${esc(L("reason"))}</th><th>${esc(L("actions"))}</th></tr></thead><tbody>
+      ${pending.map(a => { const root = a.projectRoot || ((s.projects || []).find(p => p.id === a.projectId) || {}).root || ""; return `<tr><td class="mono">${esc(a.id)}</td><td>${esc(a.plugin)}</td><td>${esc(a.capability)}</td><td class="mono">${esc(a.runId || L("noData"))}</td><td>${esc(a.reason || L("noData"))}</td><td><div class="row-actions">${root ? `<button class="ghost" data-action="approval" data-id="${esc(a.id)}" data-root="${esc(root)}" data-decision="approve" data-scope="once">${esc(L("approveOnce"))}</button><button class="ghost" data-action="approval" data-id="${esc(a.id)}" data-root="${esc(root)}" data-decision="approve" data-scope="run">${esc(L("approveRun"))}</button><button class="ghost danger" data-action="approval" data-id="${esc(a.id)}" data-root="${esc(root)}" data-decision="deny">${esc(L("reject"))}</button>` : esc(L("approvalNoProject"))}</div></td></tr>`; }).join("")}
       </tbody></table></div>` : `<div class="empty">${esc(L("noPending"))}</div>`}</section>
       <section class="panel"><div class="panel-head"><h2>${esc(L("approvalHistory"))}</h2></div>${approvals.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("approvalId"))}</th><th>${esc(L("status"))}</th><th>${esc(L("plugin"))}</th><th>${esc(L("capability"))}</th><th>${esc(L("requested"))}</th></tr></thead><tbody>
       ${approvals.map(a => `<tr><td class="mono">${esc(a.id)}</td><td>${esc(a.status)}</td><td>${esc(a.plugin)}</td><td>${esc(a.capability)}</td><td>${esc(a.requestedAt || "")}</td></tr>`).join("")}
@@ -251,11 +284,48 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     else $("#content").textContent = L("unknownView");
     $$("[data-action=go]").forEach(el => el.onclick = (e) => { e.preventDefault(); state.view = el.dataset.view; render(); });
     $$("[data-action=open-ui]").forEach(el => el.onclick = () => openPluginUI(el.dataset.plugin));
+    $$("[data-action=cancel-run]").forEach(el => el.onclick = () => cancelRun(el));
+    $$("[data-action=approval]").forEach(el => el.onclick = () => decideApproval(el));
     const search = $("#log-search"); if (search) search.oninput = () => { state.logQuery = search.value; render(); const n = $("#log-search"); if(n){ n.focus(); n.setSelectionRange(n.value.length,n.value.length); } };
     renderSignals();
   }
   async function loadSnap() { state.snap = await api("/v1/workbench/snapshot"); }
-  async function refresh() { try { await loadSnap(); render(); } catch(e) { if(e.status === 401) showSignIn("signinExpired", true); else $("#content").innerHTML = `<div class="notice">${esc(L("loadSnapshotFail",{message:e.message}))}</div>`; } }
+  async function refresh() { try { await loadSnap(); render(); } catch(e) { if(e.status === 401) { state.me = null; state.snap = null; showSignIn("signinExpired", true); } else $("#content").innerHTML = `<div class="notice">${esc(L("loadSnapshotFail",{message:e.message}))}</div>`; } }
+  let pollBusy = false;
+  async function pollRefresh() {
+    if (document.hidden || !state.autoRefresh || !state.me || !state.snap || pollBusy) return;
+    pollBusy = true;
+    try { await loadSnap(); render(); }
+    catch(e) { if (e && e.status === 401) { state.me = null; state.snap = null; showSignIn("signinExpired", true); } }
+    finally { pollBusy = false; }
+  }
+  async function cancelRun(el) {
+    const id = el.dataset.run || "";
+    if (!id || !confirm(L("cancelRunConfirm", {id}))) return;
+    const old = el.textContent; el.disabled = true; el.textContent = L("actionWorking");
+    try {
+      await api(`/v1/runs/${encodeURIComponent(id)}/cancel`, {method:"POST", body:"{}"});
+      toast("ok", L("runCancelRequested", {id}));
+      await refresh();
+    } catch(e) {
+      el.disabled = false; el.textContent = old;
+      if (e && e.status === 401) actionFailure(e); else toast("bad", L("runCancelFail", {message:(e && e.message) || String(e)}));
+    }
+  }
+  async function decideApproval(el) {
+    const {id, root, decision, scope} = el.dataset;
+    if (!id || !root) { toast("bad", L("approvalNoProject")); return; }
+    if (decision === "deny" && !confirm(L("confirmDenyApproval", {id}))) return;
+    el.disabled = true;
+    try {
+      await api(`/v1/approvals/${encodeURIComponent(id)}/decision`, {method:"POST", headers:{"X-Truss-Project":root}, body:JSON.stringify({decision, scope: decision === "deny" ? "" : scope})});
+      toast("ok", decision === "deny" ? L("approvalDenied") : L("approvalApproved"));
+      await refresh();
+    } catch(e) {
+      el.disabled = false;
+      if (e && e.status === 401) actionFailure(e); else toast("bad", L("approvalDecisionFail", {message:(e && e.message) || String(e)}));
+    }
+  }
   async function openPluginUI(plugin) {
     try { const d = await api(`/v1/plugins/${encodeURIComponent(plugin)}/ui-ticket`, {method:"POST", body:"{}"}); window.open(d.url, "_blank", "noopener"); }
     catch(e) { alert(L("openUiFail", {message:e.message})); }
@@ -272,6 +342,9 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     state.me = null; state.snap = null; showSignIn("signinLoggedOut", false);
   };
   $("#refresh").onclick = refresh;
+  $("#auto-toggle").onclick = () => { state.autoRefresh = !state.autoRefresh; updateAutoToggle(); if (state.autoRefresh) pollRefresh(); };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) pollRefresh(); });
+  setInterval(pollRefresh, 2000);
   $$(".nav button").forEach(b => b.onclick = () => { state.view = b.dataset.view; render(); });
 
   applyLanguage();

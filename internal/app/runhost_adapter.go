@@ -46,9 +46,11 @@ func (s *stack) runHost(strictFinalSave bool) *runhost.Service {
 				mgr.RevokeRun(runID)
 			}
 		},
-		MaintainCache:   s.maintainRunsCache,
-		RunWorkflow:     s.runProjectWorkflow,
-		StrictFinalSave: strictFinalSave,
+		RegisterCancel:   s.registerRunCancel,
+		UnregisterCancel: s.unregisterRunCancel,
+		MaintainCache:    s.maintainRunsCache,
+		RunWorkflow:      s.runProjectWorkflow,
+		StrictFinalSave:  strictFinalSave,
 	}
 }
 

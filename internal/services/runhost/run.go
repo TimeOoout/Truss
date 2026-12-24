@@ -29,13 +29,15 @@ type Service struct {
 	NewRunID func() string
 	Now      func() time.Time
 
-	RegisterRun     func(runID, projectRoot, runDir string) error
-	UnregisterRun   func(runID string)
-	OpenPlugin      func(ctx context.Context, instanceID string) error
-	CallPlugin      func(ctx context.Context, instanceID, tool string, input json.RawMessage) (json.RawMessage, error)
-	MaintainCache   func(spec *project.ProjectSpec, projectRoot string)
-	RunWorkflow     func(ctx context.Context, dir, workflowID string) (any, error)
-	StrictFinalSave bool
+	RegisterRun      func(runID, projectRoot, runDir string) error
+	UnregisterRun    func(runID string)
+	RegisterCancel   func(runID string, cancel context.CancelFunc)
+	UnregisterCancel func(runID string)
+	OpenPlugin       func(ctx context.Context, instanceID string) error
+	CallPlugin       func(ctx context.Context, instanceID, tool string, input json.RawMessage) (json.RawMessage, error)
+	MaintainCache    func(spec *project.ProjectSpec, projectRoot string)
+	RunWorkflow      func(ctx context.Context, dir, workflowID string) (any, error)
+	StrictFinalSave  bool
 }
 
 // Validate checks the required host wiring before a run starts.
@@ -113,6 +115,14 @@ func (s *Service) Run(ctx context.Context, pjDir string, spec *project.ProjectSp
 	runID := ForcedRunIDFromContext(ctx)
 	if runID == "" {
 		runID = s.newRunID()
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	if s.RegisterCancel != nil {
+		s.RegisterCancel(runID, cancel)
+		if s.UnregisterCancel != nil {
+			defer s.UnregisterCancel(runID)
+		}
 	}
 	runDir, err := runstore.EnsureRunDir(s.Store.RunsDir, runID)
 	if err != nil {

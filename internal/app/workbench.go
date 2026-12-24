@@ -124,6 +124,7 @@ func (s *stack) workbenchSnapshot() (any, error) {
 			var m map[string]any
 			if json.Unmarshal(raw, &m) == nil {
 				m["projectId"] = pc.ID
+				m["projectRoot"] = pc.Root
 				approvals = append(approvals, m)
 			}
 		}

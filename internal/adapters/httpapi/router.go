@@ -67,6 +67,7 @@ type routerDeps struct {
 	listRuns  func() (any, error)
 	getRun    func(string) (any, error)
 	answerRun func(string, string, string) error
+	cancelRun func(string) error
 
 	// planTWC 是 TWC planner 的 HTTP 入口动作（provider 显式传入）；nil → 503。
 	planTWC func(context.Context, string, planner.Request, bool, string) (any, error)
@@ -87,6 +88,11 @@ func WithRunGetter(fn func(string) (any, error)) Option {
 // WithRunAnswerer 注入向等待中的 run 写入 decision 答案的动作。
 func WithRunAnswerer(fn func(string, string, string) error) Option {
 	return func(d *routerDeps) { d.answerRun = fn }
+}
+
+// WithRunCanceller injects cancellation of an active workflow run by id.
+func WithRunCanceller(fn func(string) error) Option {
+	return func(d *routerDeps) { d.cancelRun = fn }
 }
 
 // WithTWCPlanner 注入 TWC planner HTTP 入口的动作。
@@ -288,6 +294,7 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	mux.HandleFunc("GET /v1/runs", handleRunList(deps.listRuns, deps.capability))
 	mux.HandleFunc("GET /v1/runs/{id}", handleRunGet(deps.getRun, deps.capability))
 	mux.HandleFunc("POST /v1/runs/{id}/answer", handleRunAnswer(deps.answerRun, deps.capability.Token, deps.capability.Insecure, deps.capability.AuthorizeRunProject))
+	mux.HandleFunc("POST /v1/runs/{id}/cancel", handleRunCancel(deps.cancelRun, deps.capability.Token, deps.capability.Insecure, deps.capability.AuthorizeRunProject))
 
 	// M32: 插件运行时权限申请（插件令牌）与 admin 审批端点。
 	mux.HandleFunc("POST /v1/permissions/request", handlePermissionRequest(deps.capability))

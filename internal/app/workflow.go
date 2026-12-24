@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/TimeOoout/truss/internal/adapters/httpapi"
 	"github.com/TimeOoout/truss/internal/contract/manifest"
@@ -91,7 +92,9 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 	if projectCtx == nil {
 		projectCtx = admissionPC
 		// CR-238：所有路径（含 builtin-only）都按项目串行；跨项目由独立 runtime 并发。
-		projectCtx.RunMu.Lock()
+		if err := lockProjectRunMu(ctx, projectCtx); err != nil {
+			return nil, err
+		}
 		defer projectCtx.RunMu.Unlock()
 		s.refreshProjectSpecIfChanged(projectCtx, spec)
 		// 无插件依赖的 workflow 用 fork runtime 并发。
@@ -139,6 +142,21 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 		return res, err
 	}
 	return res, nil
+}
+
+// lockProjectRunMu is the context-cancellable project serialization lock used
+// by runs (including async starting placeholders waiting behind another run).
+func lockProjectRunMu(ctx context.Context, pc *projectContext) error {
+	for {
+		if pc.RunMu.TryLock() {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
 }
 
 // maintainRunsCache 在 run 启动段清理旧缓存；preserve 使用宿主级活动 run 注册表，

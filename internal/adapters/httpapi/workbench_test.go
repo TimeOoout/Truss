@@ -5,6 +5,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -13,11 +14,17 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/TimeOoout/truss/internal/platform/capability"
 )
 
 func TestWorkbenchTicketCookieCSRFAndSnapshot(t *testing.T) {
 	dir := t.TempDir()
-	h := NewRouter("test", WithCapability(CapabilityDeps{Token: "admin"}), WithWorkbench(WorkbenchDeps{
+	canceledRun := ""
+	h := NewRouter("test", WithCapability(CapabilityDeps{Token: "admin"}), WithRunCanceller(func(id string) error {
+		canceledRun = id
+		return nil
+	}), WithWorkbench(WorkbenchDeps{
 		DataDir: dir,
 		Snapshot: func() (any, error) {
 			return map[string]any{"projects": []any{}, "runs": []any{}, "plugins": []any{}}, nil
@@ -87,6 +94,9 @@ func TestWorkbenchTicketCookieCSRFAndSnapshot(t *testing.T) {
 	if r := do("GET", "/v1/workbench/snapshot", "", nil); r.StatusCode != 200 {
 		t.Fatalf("snapshot with cookie: %d", r.StatusCode)
 	}
+	if r := do("POST", "/v1/runs/run-wb-cancel/cancel", "{}", map[string]string{"Origin": srv.URL, "X-Truss-CSRF": me.CSRF, "Content-Type": "application/json"}); r.StatusCode != 200 || canceledRun != "run-wb-cancel" {
+		t.Fatalf("workbench-authenticated run cancel: %d canceled=%q", r.StatusCode, canceledRun)
+	}
 	if r := do("POST", "/v1/workbench/logout", "", nil); r.StatusCode != http.StatusForbidden {
 		t.Fatalf("logout without csrf: %d", r.StatusCode)
 	}
@@ -110,6 +120,106 @@ func TestWorkbenchTicketCookieCSRFAndSnapshot(t *testing.T) {
 	r.Body.Close()
 	if r := do("GET", "/v1/workbench/me", "", nil); r.StatusCode != 200 {
 		t.Fatalf("manual token login did not establish session: %d", r.StatusCode)
+	}
+}
+
+func TestWorkbenchApprovalDecisionThroughWorkbenchAuth(t *testing.T) {
+	dir := t.TempDir()
+	projectRoot := "/project-root"
+	m := capability.NewApprovalManager(true, "human", time.Minute)
+	ap, err := m.Request("p", "fs.read", "why", "run-wb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := NewRouter("test", WithCapability(CapabilityDeps{
+		Token: "admin",
+		EnsureProjectApprovals: func(got string) (*capability.ApprovalManager, error) {
+			if got != projectRoot {
+				t.Fatalf("approval routed to %q, want %q", got, projectRoot)
+			}
+			return m, nil
+		},
+	}), WithWorkbench(WorkbenchDeps{DataDir: dir}))
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	jar, _ := cookiejar.New(nil)
+	client := &http.Client{Jar: jar}
+	do := func(method, path, body string, headers map[string]string) *http.Response {
+		req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
+		for k, v := range headers {
+			req.Header.Set(k, v)
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+	r := do("POST", "/v1/workbench/tickets", "", map[string]string{"X-Truss-Token": "admin"})
+	var tk struct {
+		Ticket string `json:"ticket"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&tk)
+	r.Body.Close()
+	if r.StatusCode != 200 || tk.Ticket == "" {
+		t.Fatalf("ticket for approval workflow: %d %+v", r.StatusCode, tk)
+	}
+	r = do("POST", "/v1/workbench/session", `{"ticket":"`+tk.Ticket+`"}`, map[string]string{"Content-Type": "application/json"})
+	r.Body.Close()
+	if r.StatusCode != 200 {
+		t.Fatalf("session for approval workflow: %d", r.StatusCode)
+	}
+	r = do("GET", "/v1/workbench/me", "", nil)
+	var me struct {
+		CSRF string `json:"csrf"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&me)
+	r.Body.Close()
+	decision := `{"decision":"approve","scope":"run"}`
+	if r := do("POST", "/v1/approvals/"+ap.ID+"/decision", decision, map[string]string{"X-Truss-Project": projectRoot, "Origin": srv.URL, "Content-Type": "application/json"}); r.StatusCode != http.StatusForbidden {
+		t.Fatalf("workbench approval without CSRF must be 403: %d", r.StatusCode)
+	}
+	if got, _ := m.Get(ap.ID); got.Status != "pending" {
+		t.Fatalf("CSRF rejection must not decide approval: %+v", got)
+	}
+	r = do("POST", "/v1/approvals/"+ap.ID+"/decision", decision, map[string]string{"X-Truss-Project": projectRoot, "Origin": srv.URL, "X-Truss-CSRF": me.CSRF, "Content-Type": "application/json"})
+	r.Body.Close()
+	if r.StatusCode != 200 {
+		t.Fatalf("workbench approval action: %d", r.StatusCode)
+	}
+	if got, _ := m.Get(ap.ID); got.Status != "approved" || got.Scope != "run" || got.DecidedBy != "human" {
+		t.Fatalf("workbench approval result wrong: %+v", got)
+	}
+}
+
+func TestWorkbenchApprovalDecisionRoutesByProjectAndUsesHumanActor(t *testing.T) {
+	m := capability.NewApprovalManager(true, "human", time.Minute)
+	ap, err := m.Request("p", "fs.read", "why", "run-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var routed string
+	deps := CapabilityDeps{
+		Token: "admin",
+		EnsureProjectApprovals: func(dir string) (*capability.ApprovalManager, error) {
+			routed = dir
+			return m, nil
+		},
+	}
+	h := handleApprovalDecision(deps)
+	req := httptest.NewRequest(http.MethodPost, "/v1/approvals/"+ap.ID+"/decision", strings.NewReader(`{"decision":"approve","scope":"run","by":"agent"}`))
+	req.SetPathValue("id", ap.ID)
+	req.Header.Set("X-Truss-Token", "admin") // what workbench withAuth injects
+	req.Header.Set("X-Truss-Project", "/proj")
+	req = req.WithContext(context.WithValue(req.Context(), wbCtxKey{}, true))
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK || routed != "/proj" {
+		t.Fatalf("workbench approval decision should route to project and pass: %d %s route=%q", rr.Code, rr.Body.String(), routed)
+	}
+	got, err := m.Get(ap.ID)
+	if err != nil || got.Status != "approved" || got.Scope != "run" || got.DecidedBy != "human" {
+		t.Fatalf("workbench approval must be decided by human with requested scope: %+v err=%v", got, err)
 	}
 }
 
@@ -196,5 +306,26 @@ func TestWorkbenchSessionDeletedAfterLookupLosesAdminIdentity(t *testing.T) {
 	h.ServeHTTP(rec, req)
 	if gotToken != "" || rec.Code != http.StatusUnauthorized {
 		t.Fatalf("session revoked in the lookup→relock window must not get admin identity: code=%d token=%q", rec.Code, gotToken)
+	}
+}
+
+func TestWorkbenchAssetsExposeControlPlaneActions(t *testing.T) {
+	js, err := workbenchAssets.ReadFile("workbench_assets/workbench.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`data-action="approval"`, `data-action="cancel-run"`, "pollRefresh", "autoRefresh", "X-Truss-Project", "approveOnce"} {
+		if !strings.Contains(string(js), want) {
+			t.Fatalf("workbench.js missing control-plane marker %q", want)
+		}
+	}
+	html, err := workbenchAssets.ReadFile("workbench_assets/workbench.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`id="auto-toggle"`, `id="toast"`} {
+		if !strings.Contains(string(html), want) {
+			t.Fatalf("workbench.html missing control-plane control %q", want)
+		}
 	}
 }

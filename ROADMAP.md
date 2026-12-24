@@ -3,7 +3,7 @@
 ```truss-meta
 {
   "schema": "truss.roadmap/v1",
-  "updatedAt": "2026-12-25",
+  "updatedAt": "2026-12-24",
   "currentVersion": "v2.7.0-beta",
   "latestRound": "2026-12-24",
   "latestCommit": "ccc19c9"
@@ -16,7 +16,7 @@
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
 - 当前版本：**v2.7.0-beta**
 - 版本名：**Still_Here**
-- 发布阶段：**beta**（v2.7.0-beta 收口：第十八轮 CR（CR-371～CR-374）验收通过；0096 插件 Web UI、0097 rounds.lock、0098 惰性 round/write+read access、0099 只读工作台（登录/ticket/cookie/双语）已实现；0100 便携开发包设计已归档待后续）
+- 发布阶段：**beta**（v2.7.0-beta 收口：第十八轮 CR（CR-371～CR-374）验收通过；0096 插件 Web UI、0097 rounds.lock、0098 惰性 round/write+read access、0099 只读工作台（登录/ticket/cookie/双语）已实现；0100 便携开发包设计已归档待后续；0101 工作台受控控制台 Slice 1（审批 approve/reject、stop run、自动刷新/操作反馈）已实现）
 - 最后核对：2026-12-25
 - 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.7.0-beta（第十八轮 CR-371～CR-374 验收通过 + 插件 Web UI/工作台/双语/round access）
 <!-- END CR-LEDGER:ROADMAP-TOP -->
@@ -276,7 +276,7 @@ ACL 区分不了「框架」和「插件」——两者的权限完全一样。
 
 ### v2.7 阶段：插件 Web UI 与工作台（§0.2.2 显式阶段边界）
 
-- 阶段版本：**v2.7.0-alpha**（由 `v2.6.2-alpha` **MINOR +1**；2026-12-24 在 ROADMAP 显式声明）
+- 阶段版本：**v2.7.0-beta**（由 `v2.6.2-alpha` **MINOR +1**；2026-12-24 在 ROADMAP 显式声明；2026-12-25 beta）
 - 定位：把插件与管理交互从 CLI/JSON 推进到受保护、单端口、可登录的浏览器体验。不是单点修补，而是用户可见能力类别 + 对外契约扩展 + 跨多个切片的阶段交付。
 - 满足 §0.2.2 的依据：
   1. **用户可见的新能力类别**：插件 Web UI（清单内静态页、工作台入口）；只读工作台（Overview / Logs / Projects / Runs / Rounds / Plugins / Goals & approvals / Workflow choreographer / Build plugins，light/dark 与 English/中文）；round 惰性启动与 write/read access 体验。
@@ -291,6 +291,7 @@ ACL 区分不了「框架」和「插件」——两者的权限完全一样。
   - [x] 0096 调用语义：`starting`/503、`runtime_busy`/409、并发上限 429、30 秒超时 504、`approval_required`/409 + approvalId。
   - [x] 全量 `go test ./...`、`go vet ./...`、`GOOS=linux go build ./...` 通过；default workflow 与真实浏览器 smoke 通过。
   - [ ] 后续（不阻塞本次 alpha 起步）：0096 更多安全验收/示例插件；0100 便携开发包与可嵌入运行时。
+- 2026-12-25 续作：归档 accepted `0101`（工作台从只读看板升级为受控控制台）；Slice 1 已实现（待独立验收）：pending approval Approve once / Approve for run / Reject；Stop run `POST /v1/runs/{id}/cancel`（context 取消 + 可取消 RunMu + host-wide cancel 注册）；默认 2s auto-refresh/隐藏暂停/手动暂停、按钮 loading、toast、确认与 401 回登录。Slice 2–5 待后续。
 
 ### v3 —— TWC L2 / L2.5（概率规划）
 
@@ -393,6 +394,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-25 | 归档 0101「工作台从只读看板升级为受控控制台」并实现 Slice 1：审批 approve once/run/reject（复用 `/v1/approvals/{id}/decision`，工作台以 cookie+CSRF+Origin+X-Truss-Project 路由，actor=human）；新增 `POST /v1/runs/{id}/cancel`、host-wide run cancel 注册表（Run/StartAsync 注册、startup 队列 RunMu ctx-aware、workflow ctx 边界检查）；2s 自动刷新/hidden pause/manual toggle、loading/toast/confirm/401；补 handler/auth/取消/UI资产测试。full test/vet/linux 与 default workflow `20261224-234225-0fa1` 通过；Node `--check` 通过；Edge headless E2E 受 DSH 沙箱限制未能启动（未作为通过依据），以 HTTP/路由与 UI 资产 smoke 等价覆盖；重建 v2.7.0-beta exe。 |
 | 2026-12-25 | 首页项目路线改为当前 v2.7 阶段四切片（0096 插件 Web UI / 0097 round 锁迁 dataDir / 0098 惰性 round 与 read access / 0099 只读工作台，状态读阶段验收清单）；删除页首 `open-source / Apache-2.0` eyebrow；`site-workflow 1.1.5` |
 | 2026-12-25 | 补第十八轮评审卡片 `REVIEW_PRESENTATION`（第 18 轮、v2.7.0-alpha）；`site-workflow 1.1.4` |
 | 2026-12-25 | 发布 **v2.7.0-beta**（`v2.7.0-alpha → v2.7.0-beta`）：第十八轮 CR-371～CR-374 验收通过，0096–0099 插件 Web UI/工作台阶段交付；创建 annotated tag `v2.7.0-beta`。验证 full test/vet/linux 与 default workflow `20261224-161121-68ad` 通过；`/healthz`、status 返回 v2.7.0-beta；构建 Still_Here-v2.7.0-beta-truss.exe。 |
@@ -639,6 +641,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-DECISIONS -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
+| [0101](.devnote/0101-workbench-control-p.md) | 2026-12-25 | 工作台从只读看板升级为受控控制台 | accepted |  | — | — |
 | [0100](.devnote/0100-portable-embedding-.md) | 2026-12-24 | 便携嵌入形态、项目插件分发与 Truss 开发包 | accepted |  | — | — |
 | [0099](.devnote/0099-workbench-and-workb.md) | 2026-12-24 | 工作台页面与工作台登录会话（替代 demo 页） | accepted |  | — | — |
 | [0098](.devnote/0098-lazy-round-and-acce.md) | 2026-12-24 | Round 惰性启动、access 模式与活跃写提示 | accepted |  | — | — |
@@ -746,6 +749,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-ROUNDS -->
 | roundId | date | resultStatus | crIds | devnoteIds | runId/evidence | roadmapChanges |
 |---|---|---|---|---|---|---|
+| 2026-12-24 | 2026-12-24 | accepted | CR-371, CR-372, CR-373, CR-374 | — | 2026-12-24/01-acceptance-1.md | — |
 | 2026-12-23-02 | 2026-12-23 | accepted | CR-361, CR-362, CR-363, CR-364, CR-365, CR-366, CR-367, CR-368, CR-369, CR-370 | — | ledger acceptance | — |
 | 2026-12-23 | 2026-12-23 | accepted | CR-355, CR-356, CR-357, CR-358, CR-359, CR-360 | — | ledger acceptance | — |
 | 2026-12-22-02 | 2026-12-22 | open | CR-334, CR-335, CR-336, CR-337, CR-338, CR-339, CR-340, CR-341, CR-342, CR-343, CR-344, CR-345, CR-346, CR-347, CR-348, CR-349, CR-350, CR-351, CR-352, CR-353, CR-354 | — | — | — |

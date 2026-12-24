@@ -72,6 +72,65 @@ func TestServiceRunWritesRecordAndUsesPorts(t *testing.T) {
 	}
 }
 
+func TestServiceRunCancelCallbackStopsActiveWorkflow(t *testing.T) {
+	root := t.TempDir()
+	pjDir := filepath.Join(root, "truss.project")
+	if err := os.MkdirAll(pjDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	data := filepath.Join(root, "data")
+	store := runstore.Store{DataDir: data, RunsDir: filepath.Join(data, "runs", "workflows")}
+	dag, vs := project.ParseWorkflowDAG([]byte(`{"schemaVersion":"twc/v1","nodes":[{"id":"wait","builtin":"wait"}]}`))
+	if dag == nil || len(vs) > 0 {
+		t.Fatalf("bad wait dag: %v", vs)
+	}
+	started := make(chan struct{})
+	cancels := make(chan context.CancelFunc, 1)
+	svc := &Service{
+		DataDir:  data,
+		Store:    store,
+		NewRunID: func() string { return "run-cancel-active" },
+		Builtins: func() map[string]workflow.Builtin {
+			return map[string]workflow.Builtin{"wait": func(ctx context.Context, _ workflow.Env) (json.RawMessage, error) {
+				close(started)
+				<-ctx.Done()
+				return nil, ctx.Err()
+			}}
+		},
+		RegisterCancel: func(id string, cancel context.CancelFunc) {
+			if id == "run-cancel-active" {
+				cancels <- cancel
+			}
+		},
+		UnregisterCancel: func(string) {},
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := svc.Run(context.Background(), pjDir, nil, dag, map[string]string{})
+		done <- err
+	}()
+	<-started
+	var cancel context.CancelFunc
+	select {
+	case cancel = <-cancels:
+	case <-time.After(time.Second):
+		t.Fatal("Run did not register a cancel callback for an active workflow")
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "context canceled") {
+			t.Fatalf("canceled Run should return a cancellation error, got %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("Run did not stop after its cancel callback was called")
+	}
+	rec, err := store.Get("run-cancel-active")
+	if err != nil || rec.Status != "failed" || !strings.Contains(rec.Error, "context canceled") {
+		t.Fatalf("canceled run record wrong: %+v err=%v", rec, err)
+	}
+}
+
 func TestServiceRunRecordsBuiltinFailure(t *testing.T) {
 	root := t.TempDir()
 	pjDir := filepath.Join(root, "truss.project")

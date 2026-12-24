@@ -80,6 +80,35 @@ func TestRunOrderInputsAndRunDir(t *testing.T) {
 	}
 }
 
+func TestRunStopsBeforeNextNodeWhenContextCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	dag := &project.WorkflowDAG{SchemaVersion: project.SchemaVersion, Nodes: []project.WorkflowNode{
+		{ID: "first", Builtin: "cancel"},
+		{ID: "second", Builtin: "after", After: []string{"first"}},
+	}}
+	secondCalled := false
+	_, err := Run(ctx, dag, Options{
+		RunDir: t.TempDir(),
+		Builtins: map[string]Builtin{
+			"cancel": func(context.Context, Env) (json.RawMessage, error) {
+				cancel()
+				return json.RawMessage(`{"ok":true}`), nil
+			},
+			"after": func(context.Context, Env) (json.RawMessage, error) {
+				secondCalled = true
+				return json.RawMessage(`{}`), nil
+			},
+		},
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled workflow should return context.Canceled, got %v", err)
+	}
+	if secondCalled {
+		t.Fatal("workflow must not start the next node after cancellation")
+	}
+}
+
 func TestWorkflowRunWritesRunFilesWithExplicitRunDir(t *testing.T) {
 	runDir := filepath.Join(t.TempDir(), "run-files")
 	dag := &project.WorkflowDAG{SchemaVersion: project.SchemaVersion, Nodes: []project.WorkflowNode{

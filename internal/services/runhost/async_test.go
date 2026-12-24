@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -164,5 +165,61 @@ func TestStartAsyncEarlyFailureNotMaskedWhenPlaceholderMarkedFirst(t *testing.T)
 	res, err := svc.StartAsync(context.Background(), "project-dir", "default")
 	if err == nil || err.Error() != "workflow preflight failed" {
 		t.Fatalf("early failure must preserve original error even after placeholder is failed: result=%#v err=%v", res, err)
+	}
+}
+
+func TestStartAsyncCancelStopsWaitingWorkerAndMarksPlaceholderFailed(t *testing.T) {
+	data := filepath.Join(t.TempDir(), "data")
+	store := runstore.Store{DataDir: data, RunsDir: filepath.Join(data, "runs", "workflows")}
+	oldWait := asyncStartWait
+	asyncStartWait = 30 * time.Millisecond
+	defer func() { asyncStartWait = oldWait }()
+	started := make(chan struct{})
+	cancels := make(chan context.CancelFunc, 1)
+	svc := &Service{
+		DataDir:  data,
+		Store:    store,
+		NewRunID: func() string { return "run-cancel-wait" },
+		RegisterCancel: func(id string, cancel context.CancelFunc) {
+			if id == "run-cancel-wait" {
+				cancels <- cancel
+			}
+		},
+		UnregisterCancel: func(string) {},
+		RunWorkflow: func(ctx context.Context, _, _ string) (any, error) {
+			close(started)
+			<-ctx.Done()
+			return nil, ctx.Err()
+		},
+	}
+	res, err := svc.StartAsync(context.Background(), "project-dir", "default")
+	if err != nil {
+		t.Fatalf("start should return a starting snapshot before the wait window: %v", err)
+	}
+	m, ok := res.(map[string]any)
+	if !ok || m["status"] != "starting" || m["runId"] != "run-cancel-wait" {
+		t.Fatalf("unexpected starting snapshot: %#v", res)
+	}
+	<-started
+	var cancel context.CancelFunc
+	select {
+	case cancel = <-cancels:
+	case <-time.After(time.Second):
+		t.Fatal("active run did not register a cancel handle")
+	}
+	cancel()
+	deadline := time.Now().Add(time.Second)
+	for {
+		rec, gerr := store.Get("run-cancel-wait")
+		if gerr == nil && rec.Status == "failed" {
+			if !strings.Contains(rec.Error, "context canceled") {
+				t.Fatalf("cancel failure should retain the cancellation cause: %+v", rec)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("canceled waiting run was not marked failed: %+v err=%v", rec, gerr)
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 }

@@ -114,6 +114,9 @@ func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, e
 	env := Env{ProjectRoot: opts.ProjectRoot, DataDir: opts.DataDir, RunDir: res.RunDir, RunID: res.RunID, Inputs: inputs}
 
 	for _, n := range order {
+		if err := ctx.Err(); err != nil {
+			return res, err
+		}
 		// 依赖被跳过 → 本节点也跳过（避免用缺失的输出调用下游）。
 		skip := false
 		for _, dep := range n.After {

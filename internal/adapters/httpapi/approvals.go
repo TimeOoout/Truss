@@ -85,6 +85,27 @@ func checkAdminRequest(r *http.Request, token string, insecure bool) bool {
 // resolveApprovalManager 根据项目 token 或 host admin + X-Truss-Project 选择项目级 approval manager。
 // 兼容旧的：admin token 且无项目头时使用 deps.Approvals（当前/启动项目）。
 func resolveApprovalManager(deps CapabilityDeps, r *http.Request) (*capability.ApprovalManager, int, string) {
+	// Workbench sessions are authenticated by withAuth, which sets wbCtxKey and
+	// injects the admin token for the rest of the host API. For the project-scoped
+	// approval endpoints the workbench supplies X-Truss-Project (canonical root)
+	// so the action still routes to that project's approval manager.
+	if wbIsAuth(r) {
+		dir := strings.TrimSpace(r.Header.Get("X-Truss-Project"))
+		if dir == "" {
+			return nil, http.StatusBadRequest, "工作台审批请求需要 X-Truss-Project"
+		}
+		if deps.EnsureProjectApprovals == nil {
+			return nil, http.StatusServiceUnavailable, "项目审批未接入"
+		}
+		m, err := deps.EnsureProjectApprovals(dir)
+		if err != nil {
+			return nil, http.StatusBadRequest, err.Error()
+		}
+		if m == nil {
+			return nil, http.StatusServiceUnavailable, "项目审批未接入"
+		}
+		return m, http.StatusOK, ""
+	}
 	token := r.Header.Get("X-Truss-Token")
 	isAdmin := authorized(r, deps.Token, deps.Insecure)
 	if isAdmin {
@@ -158,7 +179,7 @@ func handleApprovalDecision(deps CapabilityDeps) http.HandlerFunc {
 		}
 		// actor 由宿主认证凭据派生，不采用请求体里的 by 自报身份（CR-234）。
 		actor := "agent"
-		if deps.ApprovalToken != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Truss-Approval-Token")), []byte(deps.ApprovalToken)) == 1 {
+		if wbIsAuth(r) || (deps.ApprovalToken != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Truss-Approval-Token")), []byte(deps.ApprovalToken)) == 1) {
 			actor = "human"
 		}
 		ap, err := m.Decide(r.PathValue("id"), req.Decision, req.Scope, actor, req.Reason)

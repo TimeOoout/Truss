@@ -32,7 +32,7 @@ func ForcedRunIDFromContext(ctx context.Context) string {
 
 func (s *Service) StartAsync(ctx context.Context, dir, workflowID string) (any, error) {
 	runID := s.newRunID()
-	runCtx := WithForcedRunID(context.WithoutCancel(ctx), runID)
+	baseCtx := WithForcedRunID(context.WithoutCancel(ctx), runID)
 	// Pre-write a queryable starting record with the canonical project root so a
 	// project token can GET /v1/runs/{id} even before the worker reaches Run.
 	initial := runstore.Record{
@@ -40,13 +40,23 @@ func (s *Service) StartAsync(ctx context.Context, dir, workflowID string) (any, 
 		ProjectRoot: asyncProjectRoot(dir),
 		Status:      "starting",
 		StartedAt:   s.now().UTC(),
-		Inputs:      s.inputs(runCtx),
+		Inputs:      s.inputs(baseCtx),
 	}
 	if err := s.Store.Save(initial); err != nil {
 		return nil, fmt.Errorf("预写异步 run 初始记录失败（runId=%s）: %w", runID, err)
 	}
+	runCtx, cancel := context.WithCancel(baseCtx)
+	if s.RegisterCancel != nil {
+		s.RegisterCancel(runID, cancel)
+	}
 	errCh := make(chan error, 1)
 	go func() {
+		defer func() {
+			if s.UnregisterCancel != nil {
+				s.UnregisterCancel(runID)
+			}
+			cancel()
+		}()
 		_, err := s.RunWorkflow(runCtx, dir, workflowID)
 		if err != nil {
 			// Send the error before marking the placeholder failed: the waiter

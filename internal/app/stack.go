@@ -58,6 +58,8 @@ type stack struct {
 	// root 指向宿主主 stack（fork/runtime 的 run 在 root 汇总活动 run id，供 runs 缓存 preserve）。
 	root     *stack
 	runState *host.RunState
+	// runCancels 是 host-wide runID → context.CancelFunc（root 持有；fork 通过 rootStack 共享）。
+	runCancels sync.Map
 
 	// idleTimeout 传给 scheduler 的空闲回收阈值（0 关闭）。
 	idleTimeout time.Duration

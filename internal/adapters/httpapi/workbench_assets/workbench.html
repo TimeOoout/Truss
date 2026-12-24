@@ -56,12 +56,13 @@
     <main class="main">
       <header class="topbar">
         <div><p class="eyebrow" data-i18n="mainEyebrow">TRUSS / WORKBENCH</p><h1 id="page-title">Overview</h1></div>
-        <div class="top-actions"><span id="host-badge" class="badge ok">CONNECTED</span><button id="refresh" class="ghost" type="button">Refresh</button></div>
+        <div class="top-actions"><span id="host-badge" class="badge ok">CONNECTED</span><button id="auto-toggle" class="ghost active" type="button" aria-pressed="true">Auto-refresh: 2s</button><button id="refresh" class="ghost" type="button">Refresh</button></div>
       </header>
       <div id="content" class="content"><p class="muted">Loading…</p></div>
       <footer class="footer"><span id="version"></span><span id="stamp"></span></footer>
     </main>
   </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="/workbench/workbench.js"></script>
 </body>
 </html>

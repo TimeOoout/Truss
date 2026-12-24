@@ -235,6 +235,7 @@ func Run(ctx context.Context, cfg Config) error {
 		httpapi.WithRunLister(func() (any, error) { return st.listRuns(), nil }),
 		httpapi.WithRunGetter(func(id string) (any, error) { return st.getRun(id) }),
 		httpapi.WithRunAnswerer(st.answerRun),
+		httpapi.WithRunCanceller(st.cancelRun),
 		httpapi.WithTWCPlanner(st.planTWCHTTP),
 		httpapi.WithStopper(func(pid int) error {
 			if pid != os.Getpid() {

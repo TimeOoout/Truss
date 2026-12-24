@@ -123,3 +123,25 @@ func handleRunAnswer(answer func(string, string, string) error, token string, in
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 	}
 }
+
+// handleRunCancel cancels an active workflow run by id. Admin (including a
+// validated workbench session after withAuth) or the owning project token may call it.
+func handleRunCancel(cancel func(string) error, token string, insecure bool, projectAuth ...func(token, id string) bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+		isAdmin := authorized(r, token, insecure)
+		if !isAdmin && (len(projectAuth) == 0 || projectAuth[0] == nil || !projectAuth[0](r.Header.Get("X-Truss-Token"), id)) {
+			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
+			return
+		}
+		if cancel == nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "运行取消未接入"})
+			return
+		}
+		if err := cancel(id); err != nil {
+			writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "runId": id})
+	}
+}

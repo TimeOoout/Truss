@@ -164,3 +164,32 @@ func (s *stack) preserveRunIDs() map[string]bool {
 	root := s.rootStack()
 	return root.runState.PreserveIDs()
 }
+
+func (s *stack) registerRunCancel(runID string, cancel context.CancelFunc) {
+	if cancel == nil {
+		return
+	}
+	s.rootStack().runCancels.Store(runID, cancel)
+}
+
+func (s *stack) unregisterRunCancel(runID string) {
+	s.rootStack().runCancels.Delete(runID)
+}
+
+// cancelRun cancels the live context for an active run. Completed/unknown run
+// IDs are rejected instead of inventing a successful cancellation.
+func (s *stack) cancelRun(runID string) error {
+	if runID == "" {
+		return fmt.Errorf("缺少 run id")
+	}
+	v, ok := s.rootStack().runCancels.Load(runID)
+	if !ok {
+		return fmt.Errorf("run %s 不是活动运行或已结束，无法取消", runID)
+	}
+	cancel, ok := v.(context.CancelFunc)
+	if !ok || cancel == nil {
+		return fmt.Errorf("run %s 的取消入口不可用", runID)
+	}
+	cancel()
+	return nil
+}

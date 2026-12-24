@@ -358,6 +358,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-24 | 修复 `truss build --target=python` 仍提前解析/下载托管 Go 工具链的 bug：仅在目标为 `exec` / `wasm` 时解析 Go（`buildTargetNeedsGo`），Python 目标直接打包；补目标分派与无 Go 工具链构建回归测试并更新 rc-checklist，default workflow `20261224-043919-c073` 通过。 |
 | 2026-12-24 | 修复托管 Go 工具链跟随 cwd 的 bug：`truss build` 新增 `-data`（默认 `defaultDataDir`，与宿主共享数据目录；REPL 转发宿主 `-data`），`managedGoRoot` 先看 `TRUSS_TOOLCHAIN_DIR`，否则 `<data>/.toolchain`，不再固定在 `cwd/.truss/.toolchain`；更新 rc-checklist 并移除 ROADMAP 技术债项，补路径与 REPL 参数回归测试，default workflow `20261224-042302-6072` 通过。 |
 | 2026-12-23 | 版本推进 `v2.6.0-beta → v2.6.1-alpha`（PATCH +1，进入新 alpha 周期）：新增 `truss hook install --host dsh`——生成 `.claude/settings.json` 与 `<data>/dsh-hooks/truss-claude-hooks-bundle/` 稳定 DSH bridge bundle（包名 `@local/dsh-truss-hooks-bundle`、行 id `truss-dsh-hooks`，与旧 `.cache` 残留区分），并把带 `TRUSS DSH HOOK SETUP` 标记的首次安装 prompt 写入项目 `AGENTS.md`；重载/新开 DSH 会话后由 agent 读取提示，按 DSH 权限审批自行安装官方 bridge 包，Truss 不改 DSH profile。补 DSH 安装器/幂等提示块/版本检测测试与文档；构建 `Still_Here-v2.6.1-alpha-truss.exe`，default workflow `20261223-160649-081e` 通过，用于新项目验证。 |
 | 2026-12-23 | v2.6.0-beta 版本名定为 **Still_Here**（ledger `project.versionName` 更新并重渲染 ROADMAP；release tag 同步到含该元数据的提交）。 |

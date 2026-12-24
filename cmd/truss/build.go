@@ -27,7 +27,7 @@ func runBuild(args []string) int {
 	target := fs.String("target", build.TargetExec, "构建目标：exec、wasm 或 python")
 	out := fs.String("out", "", "输出目录（默认 .truss/.temp）")
 	work := fs.String("work", "", "编译临时目录（默认 .truss/.temp/.work）")
-	goBin := fs.String("go", "", "go 命令路径（默认用托管工具链，取不到则退回 PATH）")
+	goBin := fs.String("go", "", "go 命令路径（仅 exec/wasm；默认用托管工具链，取不到则退回 PATH）")
 	dataDir := fs.String("data", "", "Truss 数据目录（默认 defaultDataDir；托管 Go 工具链位于 <data>/.toolchain）")
 
 	if err := fs.Parse(args); err != nil {
@@ -50,8 +50,9 @@ func runBuild(args []string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	// 没指定 --go 时优先用托管工具链；拿不到就退回 PATH 里的 go。
-	if *goBin == "" {
+	// 只有 Go 目标（exec/wasm）才需要 Go 工具链；python 目标直接打包，
+	// 不能因为“顺手准备 Go”触发托管下载。
+	if buildTargetNeedsGo(*target) && *goBin == "" {
 		if managed, err := managedGo(ctx, resolvedDataDir); err == nil {
 			*goBin = managed
 		} else {
@@ -81,6 +82,11 @@ func runBuild(args []string) int {
 	fmt.Printf("清单:   %s\n", res.ManifestPath)
 	fmt.Printf("产物:   sha256 %s\n", res.Hash)
 	return 0
+}
+
+// buildTargetNeedsGo 只对真正调用 Go 编译器的目标返回 true。
+func buildTargetNeedsGo(target string) bool {
+	return target == build.TargetExec || target == build.TargetWASM
 }
 
 // managedGoRoot：TRUSS_TOOLCHAIN_DIR 显式覆盖 > <data>/.toolchain。

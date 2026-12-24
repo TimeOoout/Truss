@@ -97,6 +97,8 @@ sources/hello/   sources/reader/   sources/writer/
 | 没有网络、也没有 Go | 构建失败，错误里会说明取不到工具链 |
 | 想指定位置 | 环境变量 `TRUSS_TOOLCHAIN_DIR`（优先于 dataDir） |
 
+> `python` 目标只打包 `plugin.py` 与 SDK，不调用 Go 编译器，也不会解析或下载 Go 工具链；只有 `exec` / `wasm` 目标才需要 Go。
+
 > 只想验证「安装 + 运行」的话可以跳过本节——`plugins/` 里的 zip 已经编好。
 
 ## 结果记录

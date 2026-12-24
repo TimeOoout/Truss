@@ -13,13 +13,13 @@
     "note": "Legacy rounds are migrated read-only. New closed rounds may not leave P0–P2 (or promised-contract findings) unfixed; P3 may close only when an ownerRound is recorded."
   },
   "project": {
-    "version": "v2.7.0-alpha",
+    "version": "v2.7.0-beta",
     "versionName": "Still_Here",
-    "stage": "alpha",
-    "stageNote": "v2.7.0-alpha（§0.2.2 显式新阶段：插件 Web UI 与工作台；MINOR +1）：插件 Web UI、工作台登录/只读视图/双语、round 惰性/write+read access、runs/plugins；0096–0099 已实现；0100 归档待后续",
+    "stage": "beta",
+    "stageNote": "v2.7.0-beta 收口：第十八轮 CR（CR-371～CR-374）验收通过；0096 插件 Web UI、0097 rounds.lock、0098 惰性 round/write+read access、0099 只读工作台（登录/ticket/cookie/双语）已实现；0100 便携开发包设计已归档待后续",
     "checked": "2026-12-25",
-    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.7.0-alpha（插件 Web UI、工作台双语、round access）",
-    "readmeStatus": "当前为 **v2.7.0-alpha**（§0.2.2 新阶段：插件 Web UI 与工作台）：0096 插件 Web UI、0097 rounds.lock 迁移、0098 惰性 round/write+read access、0099 只读工作台（登录/ticket/cookie/双语）已实现；0100 便携开发包设计已归档待后续。"
+    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.7.0-beta（第十八轮 CR-371～CR-374 验收通过 + 插件 Web UI/工作台/双语/round access）",
+    "readmeStatus": "当前为 **v2.7.0-beta**：第十八轮 CR-371～CR-374 验收通过；0096 插件 Web UI、0097 rounds.lock 迁移、0098 惰性 round/write+read access、0099 只读工作台（登录/ticket/cookie/双语）已实现；0100 便携开发包设计已归档待后续。"
   },
   "rounds": [
     {

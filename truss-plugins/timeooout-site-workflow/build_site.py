@@ -73,28 +73,29 @@ REPO_TREE = REPO_URL + "/tree/"
 ROADMAP = "ROADMAP.md"
 PUBLISHED_PREFIXES = (".codereview/", ".devnote/", "docs/")
 
-# The four milestones featured on the home page. Statuses are read from the
-# live ROADMAP table; the one-line Chinese descriptions are presentation copy.
-FEATURED_MILESTONES = [
+# Four items from the current stage, featured on the home page. Statuses are
+# read from the stage acceptance checklist in ROADMAP.md; the short titles and
+# one-line Chinese descriptions are presentation copy.
+FEATURED_STAGE_ITEMS = [
     (
-        "M11",
-        "Python SDK",
-        "补齐 Python 执行、环境准备与依赖处理。",
+        "0096",
+        "插件 Web UI",
+        "插件自带页面接入单端口沙箱，以 ticket 换 cookie，并记录调用。",
     ),
     (
-        "M10",
-        "Wasm 运行时",
-        "通过 WASI 运行时运行 WebAssembly 插件。",
+        "0097",
+        "round 锁迁入 dataDir",
+        "round 互斥锁移到宿主数据目录，项目内不再生成 .truss。",
     ),
     (
-        "M25",
-        "开发工作流模板",
-        "为项目提供内置的检查、修复与测试工作流。",
+        "0098",
+        "惰性 round 与 read access",
+        "只读与纯问答无需 round；write/read access 分离。",
     ),
     (
-        "M30",
-        "多会话检查点",
-        "跨开发会话跟踪项目状态并交接工作。",
+        "0099",
+        "只读工作台",
+        "内嵌式管理控制台：登录会话、中英文切换与只读排障视图。",
     ),
 ]
 
@@ -537,34 +538,21 @@ def parse_roadmap() -> dict:
     as_of = date_match.group(1)
     day = dt.date.fromisoformat(as_of)
 
-    overview = raw.split("## 1. 里程碑总览", 1)
-    if len(overview) != 2:
-        raise SiteBuildError("ROADMAP.md: cannot find '## 1. 里程碑总览'")
-    section = overview[1].split("\n## ", 1)[0]
-    scratch: dict[str, str] = {}
-    for line in section.splitlines():
-        if not line.startswith("|"):
-            continue
-        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-        if len(cells) >= 3 and re.fullmatch(r"M\d+", cells[0]):
-            scratch[cells[0]] = plain_text(cells[2])
+    checklist: dict[str, bool] = {}
+    for line in raw.splitlines():
+        match = re.match(r"\s*-\s*\[([ xX])\]\s*(\d{4})\b", line)
+        if match and match.group(2) not in checklist:
+            checklist[match.group(2)] = match.group(1).lower() == "x"
+    phase_match = re.search(r"^### (v[0-9.]+ 阶段：?[^（(\n]+)", raw, re.MULTILINE)
+    phase_label = phase_match.group(1).strip() if phase_match else ""
     milestones = []
-    for milestone_id, title, summary in FEATURED_MILESTONES:
-        raw_status = scratch.get(milestone_id)
-        if not raw_status:
+    for milestone_id, title, summary in FEATURED_STAGE_ITEMS:
+        checked = checklist.get(milestone_id)
+        if checked is None:
             raise SiteBuildError(
-                f"ROADMAP.md: featured milestone {milestone_id} is missing from the milestone table"
+                f"ROADMAP.md: featured stage item {milestone_id} is missing from the acceptance checklist"
             )
-        if raw_status.startswith("已完成"):
-            state = "complete"
-        elif raw_status.startswith("进行中"):
-            state = "progress"
-        elif raw_status.startswith("未开始"):
-            state = "planned"
-        elif raw_status.startswith("已放弃"):
-            state = "dropped"
-        else:
-            state = "other"
+        state = "complete" if checked else "progress"
         milestones.append(
             {
                 "id": milestone_id,
@@ -578,6 +566,7 @@ def parse_roadmap() -> dict:
         "version": version_match.group(1),
         "as_of": as_of,
         "as_of_display": f"{day.year}年{day.month}月{day.day}日",
+        "phase_label": phase_label,
         "milestones": milestones,
     }
 

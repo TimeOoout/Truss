@@ -393,6 +393,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-25 | 首页项目路线改为当前 v2.7 阶段四切片（0096 插件 Web UI / 0097 round 锁迁 dataDir / 0098 惰性 round 与 read access / 0099 只读工作台，状态读阶段验收清单）；删除页首 `open-source / Apache-2.0` eyebrow；`site-workflow 1.1.5` |
 | 2026-12-25 | 补第十八轮评审卡片 `REVIEW_PRESENTATION`（第 18 轮、v2.7.0-alpha）；`site-workflow 1.1.4` |
 | 2026-12-25 | 发布 **v2.7.0-beta**（`v2.7.0-alpha → v2.7.0-beta`）：第十八轮 CR-371～CR-374 验收通过，0096–0099 插件 Web UI/工作台阶段交付；创建 annotated tag `v2.7.0-beta`。验证 full test/vet/linux 与 default workflow `20261224-161121-68ad` 通过；`/healthz`、status 返回 v2.7.0-beta；构建 Still_Here-v2.7.0-beta-truss.exe。 |
 | 2026-12-25 | CR-371～CR-374 独立验收通过（`01-acceptance-1.md`）：round.json=accepted/fixed，ledger round closed=true、4 findings acceptanceText=通过/acceptanceEvidence=2026-12-24/01-acceptance-1.md，ROADMAP latestCommit=ccc19c9；records-validate、cr_ledger check、default workflow `20261224-160854-6e2d` 通过。 |

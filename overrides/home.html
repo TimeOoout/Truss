@@ -9,7 +9,6 @@
   <section class="truss-hero" aria-labelledby="home-title">
     <div class="truss-inner truss-hero__inner">
       <div class="truss-hero__copy">
-        <p class="truss-eyebrow truss-hero__eyebrow"><span class="truss-eyebrow__mark" aria-hidden="true"></span>open-source / Apache-2.0</p>
         <div class="truss-hero__heading">
           <h1 class="truss-hero__title" id="home-title"><span>Truss</span><span class="truss-hero__dot">.</span></h1>
           <p class="truss-hero__tagline">项目治理与架构维护的<br>多插件协作运行时</p>
@@ -46,7 +45,7 @@
         <div class="truss-roadmap__intro">
           <p class="truss-eyebrow">项目进度 <span class="truss-eyebrow__slash">/</span> {{ home.version | upper }}</p>
           <h2 class="truss-section-title" id="roadmap-title">项目路线</h2>
-          <p class="truss-section-sub">截至 {{ home.as_of_display }} 的部分里程碑。</p>
+          <p class="truss-section-sub">{{ home.phase_label }} · 截至 {{ home.as_of_display }}。</p>
         </div>
         <a class="truss-pill-link" href="{{ home.roadmap_url | url }}">
           <span>查看完整路线图</span>

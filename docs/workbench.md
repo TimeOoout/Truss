@@ -14,7 +14,7 @@ truss workbench -no-open        # 只打印 URL
 1. CLI POST `/v1/workbench/tickets`（admin token），ticket 随机、一次性、TTL 60 秒、仅内存；Host 重启后失效。
 2. 浏览器打开 `/workbench/#ticket=...`；页面 POST `/v1/workbench/session` 原子消费 ticket，换 `truss_workbench` cookie（HttpOnly、SameSite=Strict、Path=/，30 天滑动/90 天绝对上限，loopback HTTP 不设 Secure），清空 fragment。
 3. 已有有效 cookie 直接进入；无 cookie/ticket 显示引导页，不自动签发 ticket。手动 token 兜底走 `/v1/workbench/session/token`，提交后清空输入框，不写 storage。
-4. 会话按 dataDir 持久化在 `workbench_sessions.json`（只存 sessionID 哈希 + CSRF/过期时间；admin token 轮换后失效）。POST `/v1/workbench/logout` 退出。
+4. 会话按 dataDir 持久化在 `workbench_sessions.json`（只存 sessionID 哈希 + CSRF/过期时间；admin token 轮换后失效）。宿主启动时已有非空 `admin.token` 会复用，只有停宿主后删除/替换它再启动才会轮换并使旧 session 失效。POST `/v1/workbench/logout` 退出。例行已认证请求的 `lastSeen`/滑动期限最多每分钟落盘一次；登录、logout 与过期清理立即落盘。
 
 `truss_workbench`（Path=/）与 `truss_ui`（Path=/ui/<plugin>/）互不复用。工作台内点“Open UI”用 cookie + `X-Truss-CSRF` 申请插件 ticket 并新 tab 打开，不把 admin token 交给页面。管理 API 的 cookie 写请求必须同源 Origin + CSRF，拒绝 `Origin: null`；插件 UI 路由不读取 workbench cookie。
 

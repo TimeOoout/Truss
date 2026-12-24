@@ -7,8 +7,19 @@ package app
 
 import (
 	"context"
+
+	"github.com/TimeOoout/truss/internal/host"
+	"github.com/TimeOoout/truss/internal/storage/runstore"
 )
 
 func (s *stack) startProjectWorkflowAsync(ctx context.Context, dir, workflowID string) (any, error) {
-	return s.runHost(false).StartAsync(ctx, dir, workflowID)
+	svc := s.runHost(false)
+	// 主 stack 没有自己的 runsDir；starting 占位必须写到目标项目 runtime 将来
+	// 写入的同一个 <data>/projects/<id>/runs/workflows，否则超时分支 Get 不到。
+	if svc.Store.RunsDir == "" && svc.DataDir != "" {
+		if _, pjDir, err := host.CanonicalProjectRoot(dir); err == nil {
+			svc.Store.RunsDir = runstore.ProjectRunsDir(svc.DataDir, host.ProjectIDFor(pjDir))
+		}
+	}
+	return svc.StartAsync(ctx, dir, workflowID)
 }

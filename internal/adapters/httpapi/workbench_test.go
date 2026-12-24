@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestWorkbenchTicketCookieCSRFAndSnapshot(t *testing.T) {
@@ -109,5 +110,91 @@ func TestWorkbenchTicketCookieCSRFAndSnapshot(t *testing.T) {
 	r.Body.Close()
 	if r := do("GET", "/v1/workbench/me", "", nil); r.StatusCode != 200 {
 		t.Fatalf("manual token login did not establish session: %d", r.StatusCode)
+	}
+}
+
+func TestWorkbenchSessionsReloadOnlyWithSameAdminToken(t *testing.T) {
+	dir := t.TempDir()
+	first := newWorkbench(WorkbenchDeps{DataDir: dir}, "admin")
+	now := time.Now()
+	first.mu.Lock()
+	raw, csrf := first.issueSessionLocked(now)
+	first.saveLocked()
+	first.mu.Unlock()
+
+	same := newWorkbench(WorkbenchDeps{DataDir: dir}, "admin")
+	reloaded := same.lookupSession(raw)
+	if reloaded == nil || reloaded.csrf != csrf {
+		t.Fatalf("workbench session must reload with the same admin token across restart: %+v", reloaded)
+	}
+	rotated := newWorkbench(WorkbenchDeps{DataDir: dir}, "new-admin-token")
+	if rotated.lookupSession(raw) != nil {
+		t.Fatal("different admin token must reject persisted sessions")
+	}
+}
+
+func TestWorkbenchWithAuthThrottlesSessionPersistence(t *testing.T) {
+	dir := t.TempDir()
+	w := newWorkbench(WorkbenchDeps{DataDir: dir}, "admin")
+	w.mu.Lock()
+	raw, _ := w.issueSessionLocked(time.Now())
+	w.saveLocked()
+	base := w.saveCount
+	w.mu.Unlock()
+	next := http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) { rw.WriteHeader(http.StatusOK) })
+	h := w.withAuth(next, CapabilityDeps{Token: "admin"})
+	for i := 0; i < 5; i++ {
+		req := httptest.NewRequest(http.MethodGet, "/v1/workbench/snapshot", nil)
+		req.AddCookie(&http.Cookie{Name: "truss_workbench", Value: raw})
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("authenticated request %d: %d", i, rec.Code)
+		}
+	}
+	if w.saveCount != base {
+		t.Fatalf("routine requests inside the save window must not rewrite session storage: saves=%d base=%d", w.saveCount, base)
+	}
+	w.mu.Lock()
+	w.lastSaved = time.Now().Add(-wbSaveEvery - time.Second)
+	w.mu.Unlock()
+	req := httptest.NewRequest(http.MethodGet, "/v1/workbench/snapshot", nil)
+	req.AddCookie(&http.Cookie{Name: "truss_workbench", Value: raw})
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || w.saveCount != base+1 {
+		t.Fatalf("a request after the throttle window must persist once: code=%d saves=%d base=%d", rec.Code, w.saveCount, base)
+	}
+}
+
+func TestWorkbenchSessionDeletedAfterLookupLosesAdminIdentity(t *testing.T) {
+	dir := t.TempDir()
+	w := newWorkbench(WorkbenchDeps{DataDir: dir}, "admin")
+	w.mu.Lock()
+	raw, _ := w.issueSessionLocked(time.Now())
+	w.saveLocked()
+	w.mu.Unlock()
+	w.afterLookup = func() {
+		w.mu.Lock()
+		delete(w.sessions, hashWBValue(raw))
+		w.saveLocked()
+		w.mu.Unlock()
+	}
+	var gotToken string
+	next := http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		gotToken = r.Header.Get("X-Truss-Token")
+		if gotToken == "" {
+			rw.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		rw.WriteHeader(http.StatusOK)
+	})
+	h := w.withAuth(next, CapabilityDeps{Token: "admin"})
+	req := httptest.NewRequest(http.MethodGet, "/v1/workbench/snapshot", nil)
+	req.AddCookie(&http.Cookie{Name: "truss_workbench", Value: raw})
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if gotToken != "" || rec.Code != http.StatusUnauthorized {
+		t.Fatalf("session revoked in the lookup→relock window must not get admin identity: code=%d token=%q", rec.Code, gotToken)
 	}
 }

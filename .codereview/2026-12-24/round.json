@@ -1,0 +1,50 @@
+{
+  "schema": "truss.cr-round/v1",
+  "roundId": "2026-12-24",
+  "date": "2026-12-24",
+  "baseCommit": "b3bb903",
+  "headCommit": "b3bb903",
+  "status": "open",
+  "reviewer": "independent CR (two validators)",
+  "verifier": "verifier A/B (two independent validators)",
+  "notesFile": "README.md",
+  "findings": [
+    {
+      "id": "CR-371",
+      "severity": "P1",
+      "title": "异步启动的 starting 占位记录在主栈写不进去，3 秒等待超时后必然报错",
+      "files": [],
+      "status": "deferred",
+      "disposition": "未修，待修复与独立复验",
+      "evidence": "README.md"
+    },
+    {
+      "id": "CR-372",
+      "severity": "P2",
+      "title": "工作台会话跨重启持久化实际永不生效：admin token 每次启动重新生成",
+      "files": [],
+      "status": "deferred",
+      "disposition": "未修，待修复与独立复验",
+      "evidence": "README.md"
+    },
+    {
+      "id": "CR-373",
+      "severity": "P3",
+      "title": "每个已认证工作台请求在持锁状态下同步重写 workbench_sessions.json",
+      "files": [],
+      "status": "deferred",
+      "disposition": "未修，待修复与独立复验",
+      "evidence": "README.md"
+    },
+    {
+      "id": "CR-374",
+      "severity": "P2",
+      "title": "会话在请求处理中途被删除（如并发 logout）时仍按管理员放行",
+      "files": [],
+      "status": "deferred",
+      "disposition": "未修，待修复与独立复验",
+      "evidence": "README.md"
+    }
+  ],
+  "acceptance": null
+}

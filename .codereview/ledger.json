@@ -201,6 +201,16 @@
       "status": "**验收通过（最终）**：CR-361～CR-370 已修并验收；见 [01-acceptance-1.md](2026-12-23-02/01-acceptance-1.md)",
       "legacy": false,
       "closed": true
+    },
+    {
+      "id": "2026-12-24",
+      "date": "2026-12-24",
+      "topic": "第十八轮：Truss 全仓独立 CR（CR-371～CR-374）",
+      "baseline": "`b3bb903`（全仓快照）",
+      "entry": "2026-12-24/README.md",
+      "status": "**已修，待独立复验**：CR-371～CR-374 已修复，见 [01-fix-report.md](2026-12-24/01-fix-report.md)；尚未独立验收（round 仍 open）",
+      "legacy": false,
+      "closed": false
     }
   ],
   "findings": [
@@ -5328,6 +5338,66 @@
       ],
       "acceptanceText": "通过",
       "acceptanceEvidence": "2026-12-23-02/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-371",
+      "round": "2026-12-24",
+      "severity": "P1",
+      "title": "异步启动的 starting 占位记录在主栈写不进去，3 秒等待超时后必然报错",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，待独立复验",
+      "verification": "startProjectWorkflowAsync 解析目标项目并设置本次 runHost.Store.RunsDir=<data>/projects/<id>/runs/workflows；starting 预写、超时读取、失败标记与 worker 同目录。新增主 stack 仅设 dataDir 且占住 RunMu 的生产接线回归：超时返回 starting+runId，占位可查，释放后 succeeded。",
+      "evidence": [
+        "2026-12-24/README.md",
+        "2026-12-24/RESULT.md",
+        "2026-12-24/01-fix-report.md"
+      ]
+    },
+    {
+      "id": "CR-372",
+      "round": "2026-12-24",
+      "severity": "P2",
+      "title": "工作台会话跨重启持久化实际永不生效：admin token 每次启动重新生成",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，待独立复验",
+      "verification": "新增 ensureAdminToken：已有非空 admin.token 跨重启复用并 chmod 0600，只有停宿主后显式替换/删除才轮换；app.Run 接入。测试两次 ensure 返回同 token、mtime 刷新供 CLI/MCP 重新 ensure project token、显式替换改变 token，同 token newWorkbench 重载 session 成功、不同 token 拒绝。",
+      "evidence": [
+        "2026-12-24/README.md",
+        "2026-12-24/RESULT.md",
+        "2026-12-24/01-fix-report.md"
+      ]
+    },
+    {
+      "id": "CR-373",
+      "round": "2026-12-24",
+      "severity": "P3",
+      "title": "每个已认证工作台请求在持锁状态下同步重写 workbench_sessions.json",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，待独立复验",
+      "verification": "workbench withAuth 只每 60 秒落盘 routine lastSeen/idle 更新（内存仍每请求更新）；login/logout/过期清理 saveLocked 立即。saveCount 仅测试观测；新增快速 5 请求 saveCount 不变、拨过窗口后仅写一次的回归。",
+      "evidence": [
+        "2026-12-24/README.md",
+        "2026-12-24/RESULT.md",
+        "2026-12-24/01-fix-report.md"
+      ]
+    },
+    {
+      "id": "CR-374",
+      "round": "2026-12-24",
+      "severity": "P2",
+      "title": "会话在请求处理中途被删除（如并发 logout）时仍按管理员放行",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，待独立复验",
+      "verification": "workbench withAuth 重新加锁后再次要求 cur 存在且未过期，若 lookup→relock 窗口被 logout/清理删除则走不带 X-Truss-Token 的 next；过期清理立即落盘。新增 afterLookup 测试缝确定性删除会话，断言下游无 admin token 且未认证返回 401。",
+      "evidence": [
+        "2026-12-24/README.md",
+        "2026-12-24/RESULT.md",
+        "2026-12-24/01-fix-report.md"
+      ]
     }
   ]
 }

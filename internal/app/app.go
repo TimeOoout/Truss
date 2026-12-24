@@ -130,17 +130,10 @@ func Run(ctx context.Context, cfg Config) error {
 	// 管理员令牌另外生成并落盘：安装/卸载端点需要它，而它没有别的下发渠道
 	// （插件拿到的是各自的能力令牌）。文件权限 0600；Windows 上 0600 只映射只读位，不是 ACL 隔离，
 	// 不应据此声称同一用户外的进程读不到令牌（见 CONVENTIONS / 安全文档）。
-	token, err := host.NewToken()
-	if err != nil {
-		return fmt.Errorf("生成管理员令牌失败: %w", err)
-	}
 	adminTokenPath := filepath.Join(dataDir, "admin.token")
-	if err := os.WriteFile(adminTokenPath, []byte(token), 0o600); err != nil {
-		return fmt.Errorf("写管理员令牌失败: %w", err)
-	}
-	// WriteFile 不会收紧已存在文件的权限，旧文件可能是 0644（CR-052）。
-	if err := os.Chmod(adminTokenPath, 0o600); err != nil {
-		return fmt.Errorf("设置管理员令牌权限失败: %w", err)
+	token, err := ensureAdminToken(adminTokenPath)
+	if err != nil {
+		return err
 	}
 	lg.Info("admin.token", map[string]any{"path": adminTokenPath})
 	approvalToken, err := host.NewToken()

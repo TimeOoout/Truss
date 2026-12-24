@@ -69,12 +69,17 @@ type workbenchManager struct {
 	tickets   map[string]wbTicket
 	sessions  map[string]*wbSession // key = sha256(raw session id)
 	sessionFP string
+	lastSaved time.Time
+	saveCount int
+	// afterLookup is a test seam for the narrow lookup→re-lock window (CR-374).
+	afterLookup func()
 }
 
 const (
 	wbTicketTTL = 60 * time.Second
 	wbIdleTTL   = 30 * 24 * time.Hour
 	wbAbsTTL    = 90 * 24 * time.Hour
+	wbSaveEvery = time.Minute
 )
 
 type wbCtxKey struct{}
@@ -113,6 +118,8 @@ func (w *workbenchManager) saveLocked() {
 	if w.deps.DataDir == "" {
 		return
 	}
+	w.lastSaved = time.Now()
+	w.saveCount++
 	f := wbStoreFile{AdminFingerprint: w.adminFp, Sessions: map[string]wbStored{}}
 	now := time.Now()
 	for hash, s := range w.sessions {
@@ -137,6 +144,15 @@ func (w *workbenchManager) saveLocked() {
 		_ = tmp.Close()
 	}
 	_ = os.Remove(name)
+}
+
+// saveThrottledLocked persists routine lastSeen/idle expiry updates at most once
+// per wbSaveEvery. Login, logout and explicit expiry cleanup still call saveLocked directly.
+func (w *workbenchManager) saveThrottledLocked(now time.Time) {
+	if w.deps.DataDir == "" || (!w.lastSaved.IsZero() && now.Sub(w.lastSaved) < wbSaveEvery) {
+		return
+	}
+	w.saveLocked()
 }
 
 func randomWBValue() string {
@@ -217,6 +233,9 @@ func (w *workbenchManager) withAuth(next http.Handler, caps CapabilityDeps) http
 			next.ServeHTTP(rw, r)
 			return
 		}
+		if w.afterLookup != nil {
+			w.afterLookup()
+		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
 			csrf := strings.TrimSpace(r.Header.Get("X-Truss-CSRF"))
 			if !sameOriginWrite(r) || csrf == "" || subtle.ConstantTimeCompare([]byte(csrf), []byte(s.csrf)) != 1 {
@@ -226,21 +245,25 @@ func (w *workbenchManager) withAuth(next http.Handler, caps CapabilityDeps) http
 		}
 		now := time.Now()
 		w.mu.Lock()
-		if cur := w.sessions[s.idHash]; cur != nil {
-			cur.lastSeen = now
-			cur.idleExpires = now.Add(wbIdleTTL)
-			if now.After(cur.absoluteExp) {
+		cur := w.sessions[s.idHash]
+		if cur == nil || !now.Before(cur.idleExpires) || !now.Before(cur.absoluteExp) {
+			if cur != nil {
 				delete(w.sessions, s.idHash)
-				w.mu.Unlock()
-				next.ServeHTTP(rw, r)
-				return
+				w.saveLocked()
 			}
-			if now.Sub(cur.renewedAt) > time.Hour {
-				cur.renewedAt = now
-				http.SetCookie(rw, &http.Cookie{Name: "truss_workbench", Value: raw, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: int(wbIdleTTL.Seconds())})
-			}
-			w.saveLocked()
+			w.mu.Unlock()
+			// CR-374: concurrent logout/expiry between lookup and this re-lock must
+			// revoke authentication; do NOT inject the admin token below.
+			next.ServeHTTP(rw, r)
+			return
 		}
+		cur.lastSeen = now
+		cur.idleExpires = now.Add(wbIdleTTL)
+		if now.Sub(cur.renewedAt) > time.Hour {
+			cur.renewedAt = now
+			http.SetCookie(rw, &http.Cookie{Name: "truss_workbench", Value: raw, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: int(wbIdleTTL.Seconds())})
+		}
+		w.saveThrottledLocked(now)
 		w.mu.Unlock()
 		// Reuse the existing admin checks without ever exposing the token to page JS.
 		rr := r.Clone(context.WithValue(r.Context(), wbCtxKey{}, true))

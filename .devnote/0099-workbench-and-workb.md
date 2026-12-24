@@ -236,3 +236,5 @@ E. 继续手动粘贴 admin token 到 `sessionStorage`：简单，但页面 JS �
 - 0099 剩余切片落地（2026-12-24）：English/中文切换覆盖工作台（含 sign-in、导航、所有视图/表格/空状态/提示；默认跟随 navigator.language，localStorage 只存语言）；Build plugins 从占位改为只读显示 dataDir/src 源码目录、CLI 构建步骤与 build 日志；补充工作台 JS 语法检查；新增真实 Edge CDP E2E 脚本（tests/e2e/e2e_workbench_browser.mjs），但本轮 DSH 沙箱下 Edge headless 多次启动失败/退出，未取得浏览器 E2E 通过结果，不能标注完成。
 
 - 浏览器 E2E（真实 InPrivate Edge，CUA 人工驱动）：手动 token 登录后 sign-in 隐藏、工作台显示；English/中文切换成功（标题/导航/视图文本同步变化）；Build plugins 只读页显示 Source folders / Build plan / Build history；HTTP 401→登录后 /v1/workbench/snapshot 200。无头 Edge CDP 脚本保留于 tests/e2e/e2e_workbench_browser.mjs（DSH 沙箱内启动不稳定，未作为通过依据）。
+
+- 2026-12-24 CR-371～CR-374 修复：异步入口把主 stack 的 Store 解析到目标项目 runs/workflows（starting 占位/超时读取/失败落盘）；启动复用已有非空 admin.token，显式替换文件才轮换并使 session 指纹失效；withAuth 的 routine 落盘每 60 秒节流（login/logout/过期清理立即），并在 lookup→relock 后重新检查会话仍存在，删除窗口不再注入 admin 身份；成功调用附审批元数据等前项保持。

@@ -3,10 +3,10 @@
 ```truss-meta
 {
   "schema": "truss.roadmap/v1",
-  "updatedAt": "2026-12-24",
+  "updatedAt": "2026-12-25",
   "currentVersion": "v2.7.0-alpha",
   "latestRound": "2026-12-24",
-  "latestCommit": "b3bb903"
+  "latestCommit": "ccc19c9"
 }
 ```
 
@@ -17,7 +17,7 @@
 - 当前版本：**v2.7.0-alpha**
 - 版本名：**Still_Here**
 - 发布阶段：**alpha**（v2.7.0-alpha（§0.2.2 显式新阶段：插件 Web UI 与工作台；MINOR +1）：插件 Web UI、工作台登录/只读视图/双语、round 惰性/write+read access、runs/plugins；0096–0099 已实现；0100 归档待后续）
-- 最后核对：2026-12-24
+- 最后核对：2026-12-25
 - 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.7.0-alpha（插件 Web UI、工作台双语、round access）
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
@@ -393,6 +393,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-25 | CR-371～CR-374 独立验收通过（`01-acceptance-1.md`）：round.json=accepted/fixed，ledger round closed=true、4 findings acceptanceText=通过/acceptanceEvidence=2026-12-24/01-acceptance-1.md，ROADMAP latestCommit=ccc19c9；records-validate、cr_ledger check、default workflow `20261224-160854-6e2d` 通过。 |
 | 2026-12-24 | 第十八轮 CR-371～CR-374 修复：异步启动 starting 占位写目标项目 runs/workflows（主 stack runsDir 为空也可查）；admin.token 跨重启复用（显式替换/删除才轮换，session 指纹匹配）；工作台 withAuth 落盘按 60s 节流、登录/logout 立即；lookup→relock 会话被并发删除不再注入 admin 身份。补测试与文档，full test/vet/linux 与 default workflow `20261224-155110-ba5a` 通过；重建 v2.7.0-alpha exe。 |
 | 2026-12-24 | 修 UI/workflow runtime 并发边界：RuntimeManager.Get 增加每项目 runtimeBuildMu 单飞（并发 Get 只 Build 一次，失败清缓存后重试），补并发回归；truss_ui Set-Cookie 用 renewedAt 限频（5m，内存仍每请求滑动），版本升级拒绝后清理旧 session；成功调用产生 pending approval 时成功 data 带 approvalRequired/approvalId。full test/vet/linux 与 default workflow `20261224-151137-237f` 通过；重建 v2.7.0-alpha exe。 |
 | 2026-12-24 | 修 0096/0099 六项 UI 安全与生命周期问题：truss_ui 30m 滑动（Set-Cookie 续期）+2h 绝对上限及测试；RuntimeManager 失败前清 pc.Runtime、下次 Get 重试重建及测试；插件 UI 每会话 CSRF（GET/POST session 返回，shell 带 X-Truss-CSRF；/api/call 同源 Origin+CSRF、/api/calls CSRF）；/api/calls 限定 standalone/已注册 Available 项目；caller 通过 X-Truss-Caller 区分 cli/mcp/http/ui；成功调用不再被新 pending approval 强行改 409 approval_required。full test/vet/linux 通过，default workflow `20261224-150506-2272` 通过；重建 v2.7.0-alpha exe。 |

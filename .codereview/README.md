@@ -73,7 +73,7 @@
 | 2026-12-22-02 | 0088 RoundJournal 独立验收与复验（CR-334～CR-354 原文补录） | `ca3b31b..d2dbfce`（46 commits） | [2026-12-22-02/README.md](2026-12-22-02/README.md) | **原始验收不通过（历史补录，待复验）**：CR-334～CR-354 已按 ROADMAP 与 .devnote/0088 修复记录标记 fixed；无修复后独立 acceptance 文档。 |
 | 2026-12-23 | 第十六轮：0092 拆分后接线与行为回归专项 CR（CR-355～CR-360） | `a9ee5fd` | [2026-12-23/README.md](2026-12-23/README.md) | **验收通过（最终）**：CR-355～CR-359 已修并验收；CR-360 P3 backlog（ownerRound=workspace-permissions-followup）；见 [01-acceptance-1.md](2026-12-23/01-acceptance-1.md) |
 | 2026-12-23-02 | 第十七轮：Truss 全仓独立 CR（CR-361～CR-370） | `7cafdfd`（全仓快照） | [2026-12-23-02/README.md](2026-12-23-02/README.md) | **验收通过（最终）**：CR-361～CR-370 已修并验收；见 [01-acceptance-1.md](2026-12-23-02/01-acceptance-1.md) |
-| 2026-12-24 | 第十八轮：Truss 全仓独立 CR（CR-371～CR-374） | `b3bb903`（全仓快照） | [2026-12-24/README.md](2026-12-24/README.md) | **已修，待独立复验**：CR-371～CR-374 已修复，见 [01-fix-report.md](2026-12-24/01-fix-report.md)；尚未独立验收（round 仍 open） |
+| 2026-12-24 | 第十八轮：Truss 全仓独立 CR（CR-371～CR-374） | `b3bb903`（全仓快照） | [2026-12-24/README.md](2026-12-24/README.md) | **验收通过（最终）**：CR-371～CR-374 已修并验收；见 [01-acceptance-1.md](2026-12-24/01-acceptance-1.md) |
 <!-- END CR-LEDGER:CODEREVIEW-INDEX -->
 
 最近一次评审（2026-12-20，第十一轮）的快速入口：

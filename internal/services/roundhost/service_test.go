@@ -76,7 +76,7 @@ func TestServiceActionStartBlockedByPortsAndPublishes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if state, ok := st.(round.State); !ok || state.Round == nil || state.Round.ID != res.Round.ID {
+	if state, ok := st.(stateWithReadRounds); !ok || state.Round == nil || state.Round.ID != res.Round.ID {
 		t.Fatalf("state action wrong: %#v", st)
 	}
 }

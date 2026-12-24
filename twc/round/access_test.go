@@ -5,6 +5,7 @@
 package round
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -39,7 +40,47 @@ func TestRoundAccessWriteAndSameOwnerStartIsIdempotent(t *testing.T) {
 	if _, err := store.StartWithOptions("default", "build", StartOptions{SessionID: "session-a", Access: "bogus"}); err == nil || !strings.Contains(err.Error(), "access") {
 		t.Fatalf("invalid access must be rejected: %v", err)
 	}
-	if _, err := store.StartWithOptions("default", "build", StartOptions{SessionID: "session-a", Access: "read"}); err == nil || !strings.Contains(err.Error(), "尚未实现") {
-		t.Fatalf("read access is explicitly a later slice: %v", err)
+}
+
+func TestReadRoundsAreIndependentConcurrentAndDoNotLockWrite(t *testing.T) {
+	root := mkProject(t)
+	store := newTestStore(t, root)
+	read1, err := store.StartWithOptions("default", "build", StartOptions{SessionID: "reader-a", Access: "read"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read2, err := store.StartWithOptions("default", "build", StartOptions{SessionID: "reader-b", Access: "read"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read1.Round.Access != AccessRead || read1.Round.ID == read2.Round.ID || read1.Round.FencingToken != 0 {
+		t.Fatalf("read rounds not independent: %+v / %+v", read1.Round, read2.Round)
+	}
+	st, err := store.State()
+	if err != nil || st.Round != nil || st.StateVersion != 0 || st.FencingCounter != 0 {
+		t.Fatalf("read round must not occupy write state: %+v err=%v", st, err)
+	}
+	reads, err := store.ReadRounds()
+	if err != nil || len(reads) != 2 {
+		t.Fatalf("read rounds list=%v err=%v", reads, err)
+	}
+	if again, err := store.StartWithOptions("default", "build", StartOptions{SessionID: "reader-a", Access: "read"}); err != nil || again.Round.ID != read1.Round.ID {
+		t.Fatalf("same owner read start should be idempotent: %v / %+v", err, again.Round)
+	}
+	write, err := store.StartWithOptions("default", "build", StartOptions{SessionID: "writer", Access: "write"})
+	if err != nil || write.Round.Access != AccessWrite {
+		t.Fatalf("write must start while read rounds exist: %+v err=%v", write, err)
+	}
+	if _, err := store.StartWithOptions("default", "other", StartOptions{SessionID: "reader-c", Access: "read"}); err != nil {
+		t.Fatalf("read must start while write round active: %v", err)
+	}
+	if cur, _ := store.State(); cur.Round == nil || cur.Round.ID != write.Round.ID {
+		t.Fatalf("read start must not replace write round: %+v", cur.Round)
+	}
+	if _, err := store.Journal(read1.Round.ID); err == nil {
+		t.Fatal("read rounds do not get write-round journals")
+	}
+	if _, err := os.Stat(store.readRoundsPath()); err != nil {
+		t.Fatalf("read_rounds.json missing: %v", err)
 	}
 }

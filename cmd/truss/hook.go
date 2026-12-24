@@ -254,6 +254,31 @@ func activeRoundIn(pjDir string) *activeRound {
 	return st.Round
 }
 
+func activeReadRoundsIn(pjDir string) []activeRound {
+	dataDir := strings.TrimSpace(hookDataDir)
+	if dataDir == "" {
+		dataDir = defaultDataDir()
+	}
+	raw, err := os.ReadFile(filepath.Join(dataDir, "projects", CLIProjectID(pjDir), "read_rounds.json"))
+	if err != nil {
+		return nil
+	}
+	var f struct {
+		Rounds []activeRound `json:"rounds"`
+	}
+	if json.Unmarshal(raw, &f) != nil {
+		return nil
+	}
+	now := time.Now()
+	out := make([]activeRound, 0, len(f.Rounds))
+	for _, r := range f.Rounds {
+		if r.Access == "read" && r.Status == "started" && (r.Lease.IsZero() || now.Before(r.Lease)) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 // eventOwnsRound：--route-by-session 且 payload 带 session_id 时，只允许 owner
 // session 使用该 round；无 session_id 的旧宿主保持项目级兼容语义。
 func eventOwnsRound(event hookEvent, round *activeRound) bool {
@@ -318,6 +343,17 @@ func hookDecision(event hookEvent) hookResult {
 			b.WriteString(fmt.Sprintf("当前活动 write round: %s（workflow=%s node=%s，owner=当前会话）", r.ID, r.Workflow, r.Node))
 		} else if r := writeRound; r != nil {
 			b.WriteString(fmt.Sprintf("另一个会话正在修改这个项目（round %s，owner session %s，lease 到期 %s），读取的文件可能正在变化；只读问答可继续，发现结果异常可等该 round finish 或 lease 过期后重试。", r.ID, r.OwnerSessionID, r.Lease.Format(time.RFC3339)))
+		}
+		if reads := activeReadRoundsIn(pjDir); len(reads) > 0 {
+			owners := make([]string, 0, len(reads))
+			for _, rr := range reads {
+				o := rr.OwnerSessionID
+				if o == "" {
+					o = "unowned"
+				}
+				owners = append(owners, rr.ID+"("+o+")")
+			}
+			b.WriteString(fmt.Sprintf("\n存在 %d 个 active read round（只读，不占写锁、不作为写冲突）：%s。", len(reads), strings.Join(owners, ", ")))
 		}
 		if goal != nil {
 			st := currentHookGoalStage(goal)

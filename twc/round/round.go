@@ -152,9 +152,6 @@ func (s *Store) StartWithOptions(workflow, node string, opts StartOptions) (Star
 	if accessErr != nil {
 		return StartResult{}, accessErr
 	}
-	if access == AccessRead {
-		return StartResult{}, fmt.Errorf("round access=read 尚未实现（0098 后续切片）；当前请使用 write")
-	}
 	if opts.Actor != "" && opts.Actor != "human" && opts.Actor != "agent" && opts.Actor != "system" {
 		return StartResult{}, fmt.Errorf("round start actor 只能是 human / agent / system")
 	}
@@ -212,6 +209,9 @@ func (s *Store) StartWithOptions(workflow, node string, opts StartOptions) (Star
 		}
 	}
 	collect(node)
+	if access == AccessRead {
+		return s.startReadRound(wf.ID, node, opts, proj.Name+" — "+proj.Description, proj.Acceptance, upstream, nodeSpec)
+	}
 	now := time.Now().UTC()
 	unlock, lerr := s.lock()
 	if lerr != nil {

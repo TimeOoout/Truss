@@ -25,6 +25,11 @@ type Service struct {
 	PublishActivity func(projectRoot string)
 }
 
+type stateWithReadRounds struct {
+	round.State
+	ReadRounds []round.Round `json:"readRounds,omitempty"`
+}
+
 func (s *Service) activeBlocked() bool {
 	return (s.HasActiveRun != nil && s.HasActiveRun(s.Root)) || (s.PendingRuns != nil && s.PendingRuns() > 0)
 }
@@ -80,7 +85,15 @@ func (s *Service) Action(action string, payload map[string]any) (any, error) {
 	}
 	switch action {
 	case "state":
-		return store.State()
+		st, err := store.State()
+		if err != nil {
+			return nil, err
+		}
+		reads, err := store.ReadRounds()
+		if err != nil {
+			return nil, err
+		}
+		return stateWithReadRounds{State: st, ReadRounds: reads}, nil
 	case "journal":
 		roundID := stringValue(payload, "round")
 		if roundID == "" {

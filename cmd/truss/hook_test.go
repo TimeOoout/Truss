@@ -142,9 +142,12 @@ func TestHookLazyStartAndWriteConflictHints(t *testing.T) {
 	if blocked.Decision != "block" || !strings.Contains(blocked.Message, "session-a") || !strings.Contains(blocked.Message, "只读问答可继续") {
 		t.Fatalf("other-writer block should name owner and read-only allowance: %+v", blocked)
 	}
-	// 未来 read round 不占写锁、不触发写冲突提示；编辑仍需 write round。
+	// read round 独立存 sidecar，不占写锁、不触发写冲突提示；编辑仍需 write round。
 	dir := filepath.Join(data, "projects", CLIProjectID(filepath.Join(root, "truss.project")))
-	if err := os.WriteFile(filepath.Join(dir, "rounds.json"), []byte(`{"round":{"id":"r-read","workflow":"default","node":"check","access":"read","status":"started","leaseExpiresAt":"`+time.Now().Add(time.Hour).UTC().Format(time.RFC3339)+`"}}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "rounds.json"), []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "read_rounds.json"), []byte(`{"rounds":[{"id":"r-read","workflow":"default","node":"check","ownerSessionId":"reader","access":"read","status":"started","leaseExpiresAt":"`+time.Now().Add(time.Hour).UTC().Format(time.RFC3339)+`"}]}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if got := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Edit", SessionID: "session-b", RouteBySession: true}); got.Decision != "block" || !strings.Contains(got.Message, "no active write round") {
@@ -153,8 +156,8 @@ func TestHookLazyStartAndWriteConflictHints(t *testing.T) {
 	if got := hookDecision(hookEvent{Event: "stop", Dir: root, SessionID: "session-b", RouteBySession: true}); got.Decision != "allow" {
 		t.Fatalf("read round must not block stop: %+v", got)
 	}
-	if got := hookDecision(hookEvent{Event: "session-start", Dir: root, SessionID: "session-b", RouteBySession: true}); strings.Contains(got.Context, "另一个会话正在修改") {
-		t.Fatalf("read round must not be shown as write conflict: %s", got.Context)
+	if got := hookDecision(hookEvent{Event: "session-start", Dir: root, SessionID: "session-b", RouteBySession: true}); strings.Contains(got.Context, "另一个会话正在修改") || !strings.Contains(got.Context, "active read round") {
+		t.Fatalf("read round should be shown only as read-only presence: %s", got.Context)
 	}
 }
 

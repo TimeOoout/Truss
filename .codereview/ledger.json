@@ -13,13 +13,13 @@
     "note": "Legacy rounds are migrated read-only. New closed rounds may not leave P0–P2 (or promised-contract findings) unfixed; P3 may close only when an ownerRound is recorded."
   },
   "project": {
-    "version": "v2.6.1-alpha",
+    "version": "v2.6.2-alpha",
     "versionName": "Still_Here",
     "stage": "alpha",
-    "stageNote": "v2.6.1-alpha DSH hook：profile 级全局 bridge（安装 exe 同级 .truss），按 session_id/cwd 路由 active round 的 ownerSessionId；新项目无需重复安装，多会话按 owner 隔离；桥接包下载/安装仍由 DSH agent 经权限审批；v2.6.0-beta 已 tag 收口",
+    "stageNote": "v2.6.2-alpha（PATCH +1）：多会话 DSH hook 已实现（全局 bridge、session_id/cwd、round ownerSessionId）；新增 0096 插件 Web UI 设计（包内静态页面、实例下拉、UI token；待实现）；v2.6.0-beta 已 tag 收口",
     "checked": "2026-12-24",
-    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.6.1-alpha（DSH 全局 hook + 多会话 session owner 路由）",
-    "readmeStatus": "当前为 **v2.6.1-alpha**：DSH hook 全局安装 + 多会话 owner 路由（一个 profile 一份 bridge，按 session_id/cwd 查各自项目的 active round）；`v2.6.0-beta` 已打 tag 收口，等待项目验证。"
+    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.6.2-alpha（多会话 DSH hook 实现 + 0096 插件 Web UI 设计）",
+    "readmeStatus": "当前为 **v2.6.2-alpha**：DSH 多会话 hook 已实现（全局 bridge、按 session_id/cwd 的 round owner 路由）；新增 0096 插件 Web UI 设计（静态页随插件包、实例下拉、UI token；待实现）；`v2.6.0-beta` 已 tag 收口。"
   },
   "rounds": [
     {

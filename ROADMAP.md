@@ -4,7 +4,7 @@
 {
   "schema": "truss.roadmap/v1",
   "updatedAt": "2026-12-24",
-  "currentVersion": "v2.6.1-alpha",
+  "currentVersion": "v2.6.2-alpha",
   "latestRound": "2026-12-23-02",
   "latestCommit": "ae7407e"
 }
@@ -14,11 +14,11 @@
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
-- 当前版本：**v2.6.1-alpha**
+- 当前版本：**v2.6.2-alpha**
 - 版本名：**Still_Here**
-- 发布阶段：**alpha**（v2.6.1-alpha DSH hook：profile 级全局 bridge（安装 exe 同级 .truss），按 session_id/cwd 路由 active round 的 ownerSessionId；新项目无需重复安装，多会话按 owner 隔离；桥接包下载/安装仍由 DSH agent 经权限审批；v2.6.0-beta 已 tag 收口）
+- 发布阶段：**alpha**（v2.6.2-alpha（PATCH +1）：多会话 DSH hook 已实现（全局 bridge、session_id/cwd、round ownerSessionId）；新增 0096 插件 Web UI 设计（包内静态页面、实例下拉、UI token；待实现）；v2.6.0-beta 已 tag 收口）
 - 最后核对：2026-12-24
-- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.6.1-alpha（DSH 全局 hook + 多会话 session owner 路由）
+- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.6.2-alpha（多会话 DSH hook 实现 + 0096 插件 Web UI 设计）
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---
@@ -358,6 +358,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-24 | 版本推进 `v2.6.1-alpha → v2.6.2-alpha`（PATCH +1）：新增 accepted devnote 0096 插件 Web UI 设计——插件 zip 内可选 `ui` 静态页面，Truss Host 托管静态资源并提供 `/ui/<plugin>/api/instances` 与 `/api/call`（复用 0089 standalone 直调、无项目/round），实例用页面下拉框逻辑选择，UI 使用短时插件作用域 token/cookie、不暴露 admin token；记录同源隔离与实现切片。 |
 | 2026-12-24 | 实现多会话独立 DSH hook（0095）：`truss hook install --host dsh` 改为 profile 级全局安装，dataDir 固定为安装 exe 同级 `.truss`，生成全局 settings/安装提示与不含 `projectDir` 的 bridge bundle；`truss hook --route-by-session` 按 payload `session_id` + `cwd` 路由并校验 active round 的 `ownerSessionId`；`truss twc round start` 默认读取 `DSH_SESSION_ID`，MCP `round_start` 可选 `sessionId`，goal 自动阶段 round 继承 goal owner；保留无 `session_id` 旧宿主兼容与同项目单 active round 边界。补安装器/多会话路由/owner 持久化回归测试及文档，default workflow `20261224-052944-4799` 通过；真实 exe 两项目 smoke：session-a 仅 pa、session-b 仅 pb 的 active round 放行，跨 session 被拒。 |
 | 2026-12-24 | 修复 `truss build --target=python` 仍提前解析/下载托管 Go 工具链的 bug：仅在目标为 `exec` / `wasm` 时解析 Go（`buildTargetNeedsGo`），Python 目标直接打包；补目标分派与无 Go 工具链构建回归测试并更新 rc-checklist，default workflow `20261224-043919-c073` 通过。 |
 | 2026-12-24 | 修复托管 Go 工具链跟随 cwd 的 bug：`truss build` 新增 `-data`（默认 `defaultDataDir`，与宿主共享数据目录；REPL 转发宿主 `-data`），`managedGoRoot` 先看 `TRUSS_TOOLCHAIN_DIR`，否则 `<data>/.toolchain`，不再固定在 `cwd/.truss/.toolchain`；更新 rc-checklist 并移除 ROADMAP 技术债项，补路径与 REPL 参数回归测试，default workflow `20261224-042302-6072` 通过。 |
@@ -580,6 +581,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-DECISIONS -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
+| [0096](.devnote/0096-plugin-web-ui.md) | 2026-12-24 | 插件 Web UI：包内静态页面、实例下拉与 UI token | accepted |  | — | — |
 | [0095](.devnote/0095-dsh-multi-session-hook.md) | 2026-12-24 | 多会话独立 DSH Hook：全局单桥与会话路由 | accepted |  | — | — |
 | [0094](.devnote/0094-internal-layer-grouping.md) | 2026-12-23 | internal 按层分组目录方案 | accepted |  | — | — |
 | [0093](.devnote/0093-refactor-wiring-reg.md) | 2026-12-23 | 重构接线丢失防护与真实依赖测试 | accepted |  | — | — |

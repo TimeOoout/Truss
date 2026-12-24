@@ -4,12 +4,12 @@
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-online-blue?style=flat)](https://timeooout.github.io/Truss/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat)](LICENSE)
 <!-- BEGIN CR-LEDGER:README-VERSION -->
-[![Version](https://img.shields.io/badge/version-v2.6.1--alpha-orange?style=flat)](ROADMAP.md)
+[![Version](https://img.shields.io/badge/version-v2.6.2--alpha-orange?style=flat)](ROADMAP.md)
 <!-- END CR-LEDGER:README-VERSION -->
 [![Go](https://img.shields.io/badge/go-1.27%2B-00ADD8?style=flat)](go.mod)
 
 <!-- BEGIN CR-LEDGER:README-HEADER -->
-> 对应版本：v2.6.1-alpha（最后核对 2026-12-24）
+> 对应版本：v2.6.2-alpha（最后核对 2026-12-24）
 >
 > 进度、里程碑、验收基线的唯一事实来源是 [ROADMAP.md](ROADMAP.md)；本 README 只做入口。
 <!-- END CR-LEDGER:README-HEADER -->
@@ -288,11 +288,11 @@ Signed-off-by: Your Real Name <you@example.com>
 ## 版本与路线图
 
 <!-- BEGIN CR-LEDGER:README-CURRENT -->
-当前 **v2.6.1-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
+当前 **v2.6.2-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
 验收通过后的新周期按 MINOR+1 开始；详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.6.1-alpha**：DSH hook 全局安装 + 多会话 owner 路由（一个 profile 一份 bridge，按 session_id/cwd 查各自项目的 active round）；`v2.6.0-beta` 已打 tag 收口，等待项目验证。
+当前为 **v2.6.2-alpha**：DSH 多会话 hook 已实现（全局 bridge、按 session_id/cwd 的 round owner 路由）；新增 0096 插件 Web UI 设计（静态页随插件包、实例下拉、UI token；待实现）；`v2.6.0-beta` 已 tag 收口。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 许可与社区

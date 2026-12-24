@@ -1,6 +1,6 @@
 // 本文件（repl.go）：宿主启动后的交互 REPL —— 复用同一套 CLI 函数，不重新实现业务逻辑（M33）。
 //
-// truss: v2.5.3-alpha
+// truss: v2.6.1-alpha
 package main
 
 import (
@@ -95,6 +95,9 @@ func hostFlagsForREPL(name string, args []string, addr, dataDir string) []string
 		return append(append([]string{args[0]}, aFlags...), args[1:]...)
 	case "status", "logs", "check", "repair", "api":
 		return prepend(args)
+	case "build":
+		// build 不需要 -addr，但托管工具链应与宿主使用同一个 -data。
+		return append([]string{"-data", dataDir}, args...)
 	default:
 		return args
 	}
@@ -193,7 +196,7 @@ func dispatchREPL(tokens []string, cancel context.CancelFunc, addr, dataDir stri
 	case "workspace":
 		return runWorkspace(args)
 	case "build":
-		return runBuild(args)
+		return runBuild(hostFlagsForREPL("build", args, addr, dataDir))
 	case "mcp", "hook":
 		fmt.Fprintf(os.Stderr, "%s 需要独立 stdio，请在 REPL 外运行 `truss %s`。\n", name, name)
 		return 2

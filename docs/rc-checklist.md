@@ -84,7 +84,7 @@ sources/hello/   sources/reader/   sources/writer/
 在页面「构建」页的「源码目录」里填绝对路径，例如
 `D:\truss-test\rc\sources\hello`，点「构建」。
 
-- [ ] 首次构建会**自动下载 Go 工具链**（go1.27.5，约 100 MB）到 `.truss\.toolchain\`
+- [ ] 首次构建会**自动下载 Go 工具链**（go1.27.5，约 100 MB）到 `<data>\.toolchain\`（默认 exe 同级 `.truss`，可用 `-data` / `TRUSS_DATA` 指定）
 - [ ] 下载完成后构建成功，插件包出现在 `<data>\.temp\<publisher>\<name>\`
 - [ ] 勾选「构建后立即安装」，列表出现新插件
 
@@ -95,7 +95,7 @@ sources/hello/   sources/reader/   sources/writer/
 | 本机没有 Go、有网络 | 自动下载并校验 sha256，之后复用 |
 | 本机 PATH 里有 Go | 托管工具链不可用时退回 PATH 的 `go` |
 | 没有网络、也没有 Go | 构建失败，错误里会说明取不到工具链 |
-| 想指定位置 | 环境变量 `TRUSS_TOOLCHAIN_DIR` |
+| 想指定位置 | 环境变量 `TRUSS_TOOLCHAIN_DIR`（优先于 dataDir） |
 
 > 只想验证「安装 + 运行」的话可以跳过本节——`plugins/` 里的 zip 已经编好。
 
@@ -124,5 +124,5 @@ sources/hello/   sources/reader/   sources/writer/
 - 只验证 **Windows x64**；Linux/macOS 未验证（交叉编译需要单独处理插件产物）。
 - 页面「构建」功能需要本机有 Go（或联网下载工具链）；只做安装演示时用不到。
 - 程序未签名，首次运行可能被 SmartScreen 拦一次，选「仍要运行」。
-- 托管工具链目录固定为**当前工作目录**下的 `.truss\.toolchain`，与 `-data` 指定的数据目录无关；
-  想换位置用环境变量 `TRUSS_TOOLCHAIN_DIR`。
+- 托管 Go 工具链目录跟随 Truss 数据目录的 `<data>\.toolchain`（`truss build` 新增 `-data`，默认与宿主相同的 `defaultDataDir`；REPL 内也会转发宿主 `-data`）；
+  `TRUSS_TOOLCHAIN_DIR` 仍可显式覆盖。

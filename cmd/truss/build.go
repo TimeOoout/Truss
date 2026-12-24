@@ -2,7 +2,7 @@
 //
 // 做成子命令而不是第二个 exe：产物只有一个二进制；托管工具链取不到时退回 PATH，保证“能用”优先于“必须走托管”。
 //
-// truss: v1.0.9-beta
+// truss: v2.6.1-alpha
 
 package main
 
@@ -28,6 +28,7 @@ func runBuild(args []string) int {
 	out := fs.String("out", "", "输出目录（默认 .truss/.temp）")
 	work := fs.String("work", "", "编译临时目录（默认 .truss/.temp/.work）")
 	goBin := fs.String("go", "", "go 命令路径（默认用托管工具链，取不到则退回 PATH）")
+	dataDir := fs.String("data", "", "Truss 数据目录（默认 defaultDataDir；托管 Go 工具链位于 <data>/.toolchain）")
 
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -43,6 +44,7 @@ func runBuild(args []string) int {
 	if *work == "" {
 		*work = filepath.Join(".", ".truss", ".temp", ".work")
 	}
+	resolvedDataDir := effectiveDataDir(*dataDir)
 
 	// Ctrl+C 要能中断下载/编译：把信号接进 ctx（CR-089）。
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -50,7 +52,7 @@ func runBuild(args []string) int {
 
 	// 没指定 --go 时优先用托管工具链；拿不到就退回 PATH 里的 go。
 	if *goBin == "" {
-		if managed, err := managedGo(ctx); err == nil {
+		if managed, err := managedGo(ctx, resolvedDataDir); err == nil {
 			*goBin = managed
 		} else {
 			fmt.Fprintln(os.Stderr, "提示: 托管工具链不可用，改用 PATH 中的 go（"+err.Error()+"）")
@@ -81,18 +83,24 @@ func runBuild(args []string) int {
 	return 0
 }
 
-// managedGo 尝试用框架托管的工具链（.truss/.toolchain）。
-func managedGo(ctx context.Context) (string, error) {
+// managedGoRoot：TRUSS_TOOLCHAIN_DIR 显式覆盖 > <data>/.toolchain。
+// 与宿主 app 的 toolchainRoot 一致，不再依赖 cwd。
+func managedGoRoot(dataDir string) string {
+	if root := strings.TrimSpace(os.Getenv("TRUSS_TOOLCHAIN_DIR")); root != "" {
+		return root
+	}
+	return filepath.Join(dataDir, ".toolchain")
+}
+
+// managedGo 尝试用框架托管的工具链（<data>/.toolchain）。
+func managedGo(ctx context.Context, dataDir string) (string, error) {
 	goos, goarch := toolchain.HostOSArch()
 	a, err := toolchain.Pinned(goos, goarch)
 	if err != nil {
 		return "", err
 	}
 
-	root := os.Getenv("TRUSS_TOOLCHAIN_DIR")
-	if root == "" {
-		root = filepath.Join(".", ".truss", ".toolchain")
-	}
+	root := managedGoRoot(dataDir)
 	if abs, err := filepath.Abs(root); err == nil {
 		root = abs
 	}

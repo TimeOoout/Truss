@@ -393,6 +393,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-25 | 补第十八轮评审卡片 `REVIEW_PRESENTATION`（第 18 轮、v2.7.0-alpha）；`site-workflow 1.1.4` |
 | 2026-12-25 | 发布 **v2.7.0-beta**（`v2.7.0-alpha → v2.7.0-beta`）：第十八轮 CR-371～CR-374 验收通过，0096–0099 插件 Web UI/工作台阶段交付；创建 annotated tag `v2.7.0-beta`。验证 full test/vet/linux 与 default workflow `20261224-161121-68ad` 通过；`/healthz`、status 返回 v2.7.0-beta；构建 Still_Here-v2.7.0-beta-truss.exe。 |
 | 2026-12-25 | CR-371～CR-374 独立验收通过（`01-acceptance-1.md`）：round.json=accepted/fixed，ledger round closed=true、4 findings acceptanceText=通过/acceptanceEvidence=2026-12-24/01-acceptance-1.md，ROADMAP latestCommit=ccc19c9；records-validate、cr_ledger check、default workflow `20261224-160854-6e2d` 通过。 |
 | 2026-12-24 | 第十八轮 CR-371～CR-374 修复：异步启动 starting 占位写目标项目 runs/workflows（主 stack runsDir 为空也可查）；admin.token 跨重启复用（显式替换/删除才轮换，session 指纹匹配）；工作台 withAuth 落盘按 60s 节流、登录/logout 立即；lookup→relock 会话被并发删除不再注入 admin 身份。补测试与文档，full test/vet/linux 与 default workflow `20261224-155110-ba5a` 通过；重建 v2.7.0-alpha exe。 |

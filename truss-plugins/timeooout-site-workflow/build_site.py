@@ -192,6 +192,11 @@ REVIEW_PRESENTATION = {
         "summary": "全仓独立评审（CR-361～CR-370），覆盖运行时、SDK 与插件。",
         "version": "v2.5.9-alpha",
     },
+    "2026-12-24": {
+        "title": "第 18 轮：全仓独立 CR",
+        "summary": "全仓独立评审（CR-371～CR-374），覆盖工作台会话、鉴权与异步启动。",
+        "version": "v2.7.0-alpha",
+    },
 }
 
 # Presentation metadata for the project's docs/ folder. Every tracked Markdown

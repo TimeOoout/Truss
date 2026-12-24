@@ -61,8 +61,12 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("build: 读取 plugin.json 失败: %w", err)
 	}
+	uiFiles, err := collectUIFiles(opts.Dir, metaRaw)
+	if err != nil {
+		return Result{}, err
+	}
 	if opts.Target == TargetPython {
-		return buildPython(opts, metaRaw)
+		return buildPython(opts, metaRaw, uiFiles)
 	}
 
 	// 产物先落到临时目录：编译失败时不会在用户目录里留下半个文件。
@@ -119,7 +123,7 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 		caps = nil // 扫描失败保持"未扫描"，Gate 会标 unverified
 	}
 	refs, _ := ScanPluginRefs(opts.Dir)
-	manifestJSON, archive, err := AssembleWithFilesRefs(metaRaw, data, opts.Target, toolchain, caps, refs, nil)
+	manifestJSON, archive, err := AssembleWithFilesRefs(metaRaw, data, opts.Target, toolchain, caps, refs, uiFiles)
 	if err != nil {
 		return Result{}, err
 	}
@@ -168,7 +172,7 @@ func artifactName(target string) string {
 }
 
 // buildPython 打包 mode=python 插件：plugin.py 为入口，同目录所有其它 .py（含作者带来的 truss_sdk.py）作为附加脚本。
-func buildPython(opts Options, metaRaw []byte) (Result, error) {
+func buildPython(opts Options, metaRaw []byte, uiFiles map[string][]byte) (Result, error) {
 	data, err := os.ReadFile(filepath.Join(opts.Dir, "plugin.py"))
 	if err != nil {
 		return Result{}, fmt.Errorf("build: python 目标需要 plugin.py 入口: %w", err)
@@ -192,6 +196,9 @@ func buildPython(opts Options, metaRaw []byte) (Result, error) {
 	// 自动附上 SDK shim（作者目录已有同名时以作者的为准）。
 	if _, ok := files["truss_sdk.py"]; !ok {
 		files["truss_sdk.py"] = pysdk.SDK
+	}
+	for name, data := range uiFiles {
+		files[name] = data
 	}
 	manifestJSON, archive, err := AssembleWithFiles(metaRaw, data, TargetPython, "python", nil, files)
 	if err != nil {

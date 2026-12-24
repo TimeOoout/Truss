@@ -68,6 +68,13 @@ func TestStandalonePluginCallCore(t *testing.T) {
 	if m["plugin"] != "calc" || m["version"] != "1.2.0" || rt.tool != "Add" || string(rt.input) != `{"a":1,"b":2}` {
 		t.Fatalf("standalone 结果不对: %#v tool=%q input=%s", m, rt.tool, rt.input)
 	}
+	recs, rerr := filepath.Glob(filepath.Join(st.reg.Root(), "runs", "plugins", "*", "call.json"))
+	if rerr != nil || len(recs) != 1 {
+		t.Fatalf("直接调用应在 runs/plugins 留下 call.json: %v %v", recs, rerr)
+	}
+	if raw, rerr := os.ReadFile(recs[0]); rerr != nil || !strings.Contains(string(raw), `"schema": "truss.plugin-call/v1"`) || !strings.Contains(string(raw), `"caller": "http"`) || !strings.Contains(string(raw), `"status": "ok"`) {
+		t.Fatalf("call.json 内容不对: %s %v", raw, rerr)
+	}
 	if ents, rerr := os.ReadDir(dataDir); rerr == nil && len(ents) > 0 {
 		t.Fatalf("standalone 不应创建 run/round/journal 数据: %v", ents)
 	} else if rerr != nil && !os.IsNotExist(rerr) {

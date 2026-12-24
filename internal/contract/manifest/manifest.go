@@ -106,6 +106,7 @@ type Declared struct {
 	Config   ConfigSpec `json:"config,omitempty"`
 	Cache    *Cache     `json:"cache,omitempty"`
 	Tools    []Tool     `json:"tools"`
+	UI       *UISpec    `json:"ui,omitempty"`
 	Runtime  Runtime    `json:"runtime"`
 	Metadata Metadata   `json:"metadata"`
 	// Python 是 mode=python 插件的依赖声明（M11）：版本约束 + 每条 PEP 508 requirements 字符串。
@@ -535,6 +536,22 @@ func (m *Manifest) Validate() []Violation {
 			add("M-006", path, fmt.Sprintf("工具名 %q 重复", t.Name))
 		}
 		seenTool[t.Name] = true
+	}
+	if d.UI != nil {
+		if err := d.UI.Validate(); err != nil {
+			add("M-UI-001", "declared.ui.entry", err.Error())
+		}
+		seenUITool := map[string]bool{}
+		for i, name := range d.UI.Tools {
+			path := fmt.Sprintf("declared.ui.tools[%d]", i)
+			if name == "" || name == "__truss_event" || !seenTool[name] {
+				add("M-UI-002", path, fmt.Sprintf("ui.tools 必须引用已声明的普通工具: %q", name))
+			}
+			if seenUITool[name] {
+				add("M-UI-003", path, fmt.Sprintf("ui.tools 重复工具 %q", name))
+			}
+			seenUITool[name] = true
+		}
 	}
 
 	// M-007 schema 合法性（浅校验：必须是 JSON 对象且带 type 字段）

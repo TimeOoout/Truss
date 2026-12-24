@@ -428,10 +428,17 @@ func (r *Registry) installOne(p Package) (Record, error) {
 		return Record{}, fmt.Errorf("registry: 写入清单失败: %w", err)
 	}
 	for name, data := range p.Files {
-		if name == "" || name == "manifest.json" || name == entry || strings.ContainsAny(name, `/\`) {
+		if name == "" || name == "manifest.json" || name == entry || strings.Contains(name, `\`) || strings.HasPrefix(name, "/") {
 			return Record{}, fmt.Errorf("%w: 非法附加文件 %q", ErrBadPackage, name)
 		}
-		if err := os.WriteFile(filepath.Join(pluginDir, name), data, 0o644); err != nil {
+		if strings.Contains(name, "/") && (d.UI == nil || !d.UI.AllowsFile(name)) {
+			return Record{}, fmt.Errorf("%w: 非法附加文件 %q", ErrBadPackage, name)
+		}
+		dest := filepath.Join(pluginDir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+			return Record{}, fmt.Errorf("registry: 创建静态目录失败: %w", err)
+		}
+		if err := os.WriteFile(dest, data, 0o644); err != nil {
 			return Record{}, fmt.Errorf("registry: 写入附加文件 %s 失败: %w", name, err)
 		}
 	}

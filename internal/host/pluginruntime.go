@@ -76,6 +76,7 @@ func NewCapabilityHost(manifests []*manifest.Manifest, spec *project.ProjectSpec
 // PluginFactoryDeps are the explicit ports needed to construct plugin runtimes.
 type PluginFactoryDeps struct {
 	Tokens               map[string]string
+	InstanceID           string
 	ProjectSpec          *project.ProjectSpec
 	HostAddr             string
 	ProjectRoot          string
@@ -118,6 +119,7 @@ func NewPluginRuntimeFactory(deps PluginFactoryDeps, dirs, pluginDirs map[string
 				"TRUSS_HOST_TOKEN="+pt,
 				"TRUSS_PLUGIN_CONFIG="+string(cfg),
 				"TRUSS_PROJECT_ROOT="+deps.ProjectRoot,
+				"TRUSS_INSTANCE_ID="+deps.InstanceID,
 			),
 		}
 		if m.Declared.Mode == manifest.ModePython {
@@ -145,6 +147,7 @@ func NewPluginRuntimeFactory(deps PluginFactoryDeps, dirs, pluginDirs map[string
 					"TRUSS_PLUGIN_VERSION=" + m.Declared.Version,
 					"TRUSS_PLUGIN_DATA=" + dirs[name],
 					"TRUSS_PROJECT_ROOT=" + deps.ProjectRoot,
+					"TRUSS_INSTANCE_ID=" + deps.InstanceID,
 				},
 				OpenFile: func(_ context.Context, path, mode string) (runtime.WasmFile, error) {
 					f, err := deps.OpenFileForPlugin(name, path, mode)

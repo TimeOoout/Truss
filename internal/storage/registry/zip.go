@@ -110,10 +110,9 @@ func parsePackage(raw []byte) (Package, error) {
 		return Package{}, fmt.Errorf("%w: 缺少产物文件 %q", ErrBadPackage, entryName)
 	}
 
-	pkg := Package{Manifest: m, Entry: entry}
+	pkg := Package{Manifest: m, Entry: entry, Files: map[string][]byte{}}
 	if m.Declared.Mode == manifest.ModePython {
 		// Python 插件可带同目录的附加脚本（如 sdk 文件 truss_sdk.py）：只接受 flat 单层 .py，总量限 32 MiB。
-		pkg.Files = map[string][]byte{}
 		total := 0
 		for _, f := range zr.File {
 			if f.Name == "manifest.json" || f.Name == entryName || !strings.HasSuffix(f.Name, ".py") || strings.Contains(f.Name, "/") {
@@ -128,6 +127,21 @@ func parsePackage(raw []byte) (Package, error) {
 				return Package{}, fmt.Errorf("%w: python 附加脚本总量超过 %d 字节", ErrBadPackage, maxEntryBytes)
 			}
 			pkg.Files[f.Name] = data
+		}
+	}
+	if m.Declared.UI != nil {
+		for _, f := range zr.File {
+			if f.FileInfo().IsDir() || !m.Declared.UI.AllowsFile(f.Name) {
+				continue
+			}
+			data, err := readZipFile(f, maxEntryBytes)
+			if err != nil {
+				return Package{}, err
+			}
+			pkg.Files[f.Name] = data
+		}
+		if _, ok := pkg.Files[m.Declared.UI.Entry]; !ok {
+			return Package{}, fmt.Errorf("%w: 缺少 ui.entry 文件 %q", ErrBadPackage, m.Declared.UI.Entry)
 		}
 	}
 	return pkg, nil

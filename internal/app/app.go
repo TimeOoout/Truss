@@ -234,6 +234,10 @@ func Run(ctx context.Context, cfg Config) error {
 		httpapi.WithProjectRoundAction(st.projectRoundAction),
 		httpapi.WithProjectGoalAction(st.projectGoalAction),
 		httpapi.WithStandaloneCall(st.callStandalonePlugin),
+		httpapi.WithPluginUI(httpapi.PluginUIDeps{
+			Info: st.pluginUIInfo, Asset: st.pluginUIAsset, Instances: st.pluginUIInstances,
+			Call: st.callUIPlugin, Calls: st.listPluginUICalls,
+		}),
 		httpapi.WithRunLister(func() (any, error) { return st.listRuns(), nil }),
 		httpapi.WithRunGetter(func(id string) (any, error) { return st.getRun(id) }),
 		httpapi.WithRunAnswerer(st.answerRun),

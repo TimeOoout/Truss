@@ -213,3 +213,9 @@ POST /ui/<plugin>/api/call
 - 插件数据按 standalone/项目分区，项目 workflow 与项目 UI 共用同一项目实例；迁移旧 `.data/<publisher>/<name>` 平铺数据到 `instances/standalone`，无旧数据兼容层。
 - 新增 `runs/plugins` 后 standalone 调用有可查询历史，不再只依赖宿主 log；代价是磁盘增长、清理策略与输入/输出隐私开关需要维护。
 - 同端口下管理页与 UI 壳页同源，必须遵守“插件 HTML 只能进 sandbox iframe、不能作为同源顶层文档”的约束；若未来要支持复杂插件页面（弹窗/下载/表单），需要逐个评估沙箱放开项。
+
+
+## 实施记录（2026-12-24）
+
+- 主体已实现：`ui.entry/instances/tools` manifest 校验与 build zip/registry 哈希；`/ui/<plugin>/` 壳页、ticket/HttpOnly cookie、sandbox iframe/postMessage；实例列表/调用（standalone 与 project runtime）；`instances/standalone` / `instances/projects/<id>` + `TRUSS_INSTANCE_ID`；`runs/plugins/<callId>/call.json` 与 `/api/calls`；docs/plugin-ui.md。全量 go test/vet/linux build 与 default workflow 通过。
+- 未完成/后续：真实浏览器 iframe 跨源 DOM/sessionStorage E2E、演示插件示例页面（用新的 bridge 协议）、清理策略更细的字节/TTL 配置与独立安全验收。

@@ -60,6 +60,7 @@ type routerDeps struct {
 	roundAction     func(context.Context, string, map[string]any) (any, error)
 	goalAction      func(context.Context, string, map[string]any) (any, error)
 	standaloneCall  func(context.Context, string, string, json.RawMessage) (any, error)
+	pluginUI        *PluginUIDeps
 
 	// listRuns / getRun 返回工作流运行历史（可为 nil → 503）。
 	listRuns  func() (any, error)
@@ -269,6 +270,9 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	mux.HandleFunc("POST /v1/project/run", handleProjectRun(deps.runProject, deps.capability.Token, deps.capability.Insecure, deps.capability.AuthorizeProjectRun))
 	mux.HandleFunc("POST /v1/project/run/async", handleProjectRunAsync(deps.runProjectAsync, deps.capability.Token, deps.capability.Insecure, deps.capability.AuthorizeProjectRun))
 	mux.HandleFunc("POST /v1/plugins/call", handleStandalonePluginCall(deps.standaloneCall, deps.capability.Token, deps.capability.Insecure))
+	if deps.pluginUI != nil {
+		newPluginUI(*deps.pluginUI).register(mux, deps.capability)
+	}
 	mux.HandleFunc("POST /v1/project/round/{action}", handleProjectRound(deps.roundAction, deps.capability))
 	mux.HandleFunc("POST /v1/project/goal/{action}", handleProjectRound(deps.goalAction, deps.capability))
 

@@ -1,0 +1,372 @@
+// 本文件（plugin_ui.go）：0096 插件 Web UI 的单端口壳页、ticket/cookie 与 iframe 桥。
+//
+// 插件 HTML 只进 sandbox iframe；壳页只做认证与受限的 JSON 转发。
+//
+// truss: v2.6.2-alpha
+
+package httpapi
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"html/template"
+	"io"
+	"mime"
+	"net/http"
+	"net/url"
+	"path"
+	"strings"
+	"sync"
+	"time"
+)
+
+type PluginUIInstance struct {
+	ID        string `json:"id"`
+	Kind      string `json:"kind"`
+	Label     string `json:"label"`
+	Available bool   `json:"available"`
+}
+
+type PluginUIInfo struct {
+	Name       string
+	Version    string
+	AssetEntry string
+	Instances  bool
+	Tools      []string
+}
+
+type PluginUIDeps struct {
+	Info      func(plugin string) (PluginUIInfo, error)
+	Asset     func(plugin, rel string) ([]byte, error)
+	Instances func() []PluginUIInstance
+	Call      func(ctx context.Context, plugin, instance, tool string, input json.RawMessage) (any, error)
+	Calls     func(plugin, instance string) (any, error)
+}
+
+func WithPluginUI(deps PluginUIDeps) Option {
+	return func(d *routerDeps) { d.pluginUI = &deps }
+}
+
+type uiGrant struct {
+	plugin  string
+	version string
+	tools   map[string]bool
+	expires time.Time
+}
+
+type pluginUI struct {
+	deps     PluginUIDeps
+	mu       sync.Mutex
+	tickets  map[string]uiGrant
+	sessions map[string]uiGrant
+}
+
+func newPluginUI(deps PluginUIDeps) *pluginUI {
+	return &pluginUI{deps: deps, tickets: map[string]uiGrant{}, sessions: map[string]uiGrant{}}
+}
+
+func randomUIKey() string {
+	var b [24]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		panic("crypto/rand unavailable: " + err.Error())
+	}
+	return hex.EncodeToString(b[:])
+}
+
+func (u *pluginUI) register(mux *http.ServeMux, caps CapabilityDeps) {
+	mux.HandleFunc("POST /v1/plugins/{name}/ui-ticket", func(w http.ResponseWriter, r *http.Request) {
+		if !authorized(r, caps.Token, caps.Insecure) {
+			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
+			return
+		}
+		info, err := u.deps.Info(r.PathValue("name"))
+		if err != nil {
+			writeJSON(w, http.StatusNotFound, map[string]any{"error": err.Error()})
+			return
+		}
+		ticket := randomUIKey()
+		expires := time.Now().Add(30 * time.Minute)
+		g := uiGrant{plugin: info.Name, version: info.Version, tools: toolSet(info.Tools), expires: expires}
+		u.mu.Lock()
+		u.cleanupLocked(time.Now())
+		u.tickets[ticket] = g
+		u.mu.Unlock()
+		p := url.PathEscape(info.Name)
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ticket": ticket, "expiresAt": expires.UTC().Format(time.RFC3339),
+			"url": "/ui/" + p + "/#ticket=" + ticket,
+		})
+	})
+	mux.Handle("/ui/", http.HandlerFunc(u.handle))
+}
+
+func toolSet(names []string) map[string]bool {
+	out := map[string]bool{}
+	for _, n := range names {
+		if n != "" && n != "__truss_event" {
+			out[n] = true
+		}
+	}
+	return out
+}
+
+func (u *pluginUI) cleanupLocked(now time.Time) {
+	for k, g := range u.tickets {
+		if now.After(g.expires) {
+			delete(u.tickets, k)
+		}
+	}
+	for k, g := range u.sessions {
+		if now.After(g.expires) {
+			delete(u.sessions, k)
+		}
+	}
+}
+
+func (u *pluginUI) grantFromRequest(r *http.Request, plugin string) (uiGrant, bool) {
+	c, err := r.Cookie("truss_ui")
+	if err != nil {
+		return uiGrant{}, false
+	}
+	now := time.Now()
+	u.mu.Lock()
+	u.cleanupLocked(now)
+	g, ok := u.sessions[c.Value]
+	u.mu.Unlock()
+	if !ok || g.plugin != plugin || now.After(g.expires) {
+		return uiGrant{}, false
+	}
+	info, err := u.deps.Info(plugin)
+	if err != nil || info.Version != g.version {
+		return uiGrant{}, false
+	}
+	return g, true
+}
+
+func (u *pluginUI) handle(w http.ResponseWriter, r *http.Request) {
+	rest := strings.TrimPrefix(r.URL.Path, "/ui/")
+	slash := strings.IndexByte(rest, '/')
+	if slash < 0 {
+		if rest == "" {
+			http.NotFound(w, r)
+			return
+		}
+		http.Redirect(w, r, r.URL.Path+"/", http.StatusFound)
+		return
+	}
+	plugin, err := url.PathUnescape(rest[:slash])
+	if err != nil || plugin == "" || strings.Contains(plugin, "/") {
+		http.NotFound(w, r)
+		return
+	}
+	tail := rest[slash+1:]
+	if tail == "" {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		u.shell(w, r, plugin)
+		return
+	}
+	if tail == "api/session" && r.Method == http.MethodPost {
+		u.exchange(w, r, plugin)
+		return
+	}
+	if tail == "api/instances" && r.Method == http.MethodGet {
+		if _, ok := u.grantFromRequest(r, plugin); !ok {
+			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "需要 UI 会话"})
+			return
+		}
+		writeJSON(w, http.StatusOK, u.deps.Instances())
+		return
+	}
+	if tail == "api/call" && r.Method == http.MethodPost {
+		u.call(w, r, plugin)
+		return
+	}
+	if tail == "api/calls" && r.Method == http.MethodGet {
+		if _, ok := u.grantFromRequest(r, plugin); !ok {
+			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "需要 UI 会话"})
+			return
+		}
+		out, err := u.deps.Calls(plugin, r.URL.Query().Get("instance"))
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, out)
+		return
+	}
+	if strings.HasPrefix(tail, "assets/") && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+		if _, ok := u.grantFromRequest(r, plugin); !ok {
+			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "需要 UI 会话"})
+			return
+		}
+		rel := strings.TrimPrefix(tail, "assets/")
+		data, err := u.deps.Asset(plugin, rel)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		ct := mime.TypeByExtension(path.Ext(rel))
+		if ct == "" {
+			ct = "application/octet-stream"
+		}
+		w.Header().Set("Content-Type", ct)
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Content-Security-Policy", "sandbox allow-scripts; default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; frame-ancestors 'self'")
+		_, _ = w.Write(data)
+		return
+	}
+	http.NotFound(w, r)
+}
+
+func (u *pluginUI) exchange(w http.ResponseWriter, r *http.Request, plugin string) {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "请求体过大"})
+		return
+	}
+	var req struct {
+		Ticket string `json:"ticket"`
+	}
+	if json.Unmarshal(body, &req) != nil || req.Ticket == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "缺少 ticket"})
+		return
+	}
+	now := time.Now()
+	u.mu.Lock()
+	u.cleanupLocked(now)
+	g, ok := u.tickets[req.Ticket]
+	if ok {
+		delete(u.tickets, req.Ticket) // single use, even if version/plugin check below fails
+	}
+	var sid string
+	if ok && g.plugin == plugin && now.Before(g.expires) {
+		info, ierr := u.deps.Info(plugin)
+		if ierr == nil && info.Version == g.version {
+			sid = randomUIKey()
+			u.sessions[sid] = g
+		} else {
+			ok = false
+		}
+	} else {
+		ok = false
+	}
+	u.mu.Unlock()
+	if !ok || sid == "" {
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "ticket 无效、已使用或已过期"})
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: "truss_ui", Value: sid, Path: "/ui/" + url.PathEscape(plugin) + "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: 1800})
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func (u *pluginUI) call(w http.ResponseWriter, r *http.Request, plugin string) {
+	g, ok := u.grantFromRequest(r, plugin)
+	if !ok {
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "需要 UI 会话"})
+		return
+	}
+	var req struct {
+		Instance string          `json:"instance"`
+		Tool     string          `json:"tool"`
+		Input    json.RawMessage `json:"input"`
+	}
+	dec := json.NewDecoder(io.LimitReader(r.Body, 1<<20))
+	if err := dec.Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "请求体不是合法 JSON"})
+		return
+	}
+	if req.Instance == "" || req.Tool == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "缺少 instance 或 tool"})
+		return
+	}
+	if !g.tools[req.Tool] {
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": "该 UI ticket 不允许调用此工具"})
+		return
+	}
+	if len(req.Input) == 0 {
+		req.Input = json.RawMessage(`{}`)
+	}
+	var obj map[string]any
+	if json.Unmarshal(req.Input, &obj) != nil || obj == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "input 必须是 JSON 对象"})
+		return
+	}
+	data, err := u.deps.Call(r.Context(), plugin, req.Instance, req.Tool, req.Input)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "data": data})
+}
+
+var uiShell = template.Must(template.New("ui-shell").Parse(`<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Truss UI · {{.Plugin}}</title>
+<style nonce="{{.Nonce}}">html,body{margin:0;height:100%;font:14px system-ui}body{display:flex;flex-direction:column;background:#111}#bar{padding:8px 12px;color:#ddd;background:#1b1b1b}#status{color:#f99}#frame{flex:1;width:100%;border:0;background:#fff}</style>
+</head><body><div id="bar">Truss 插件 UI · {{.Plugin}}　<span id="status"></span></div>
+<iframe id="frame" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+<script nonce="{{.Nonce}}">(async()=>{
+const P={{.PluginJS}},BASE='/ui/'+encodeURIComponent(P)+'/',NONCE={{.NonceJS}};
+const statusEl=document.getElementById('status'),frame=document.getElementById('frame');
+try{
+ let hash=new URLSearchParams(location.hash.slice(1)),ticket=hash.get('ticket');
+ if(ticket){
+  const x=await fetch(BASE+'api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket})});
+  if(!x.ok) throw new Error('ticket 无效、已使用或已过期');
+  history.replaceState(null,'',location.pathname);
+ }
+ const ir=await fetch(BASE+'api/instances'); if(!ir.ok) throw new Error('需要管理页重新打开界面');
+ const instances=await ir.json();
+ frame.addEventListener('load',()=>frame.contentWindow.postMessage({type:'truss.init',nonce:NONCE,plugin:P,instances},'*'));
+ frame.src=BASE+'assets/'+{{.EntryJS}}+'?nonce='+encodeURIComponent(NONCE);
+ window.addEventListener('message',async(ev)=>{
+  if(ev.source!==frame.contentWindow||!ev.data||ev.data.nonce!==NONCE)return;
+  const m=ev.data,reply={type:'truss.result',nonce:NONCE,id:m.id,ok:false};
+  try{
+   if(m.type==='truss.call'){
+    const r=await fetch(BASE+'api/call',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({instance:m.instance||'standalone',tool:m.tool,input:m.input??{}})});
+    const j=await r.json(); if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+    reply.ok=true;reply.data=j;
+   }else if(m.type==='truss.calls'){
+    const r=await fetch(BASE+'api/calls?instance='+encodeURIComponent(m.instance||'standalone'));
+    const j=await r.json(); if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+    reply.ok=true;reply.data=j;
+   }else return;
+  }catch(e){reply.error=String(e&&e.message||e)}
+  ev.source.postMessage(reply,'*');
+ });
+}catch(e){statusEl.textContent=String(e&&e.message||e)}
+})();</script></body></html>`))
+
+func (u *pluginUI) shell(w http.ResponseWriter, r *http.Request, plugin string) {
+	if _, err := u.deps.Info(plugin); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	// Re-read after auth check: AssetEntry is part of Info; loading via shell must never use a stale path.
+	// Info is cheap (installed registry lookup).
+	info, _ := u.deps.Info(plugin)
+	b, _ := json.Marshal(plugin)
+	e, _ := json.Marshal(info.AssetEntry)
+	n, _ := json.Marshal(randomUIKey())
+	nonce := randomUIKey()
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+	_ = uiShell.Execute(w, map[string]any{"Plugin": plugin, "PluginJS": template.JS(b), "EntryJS": template.JS(e), "NonceJS": template.JS(n), "Nonce": nonce})
+}
+
+var errNoUI = errors.New("插件没有声明 Web UI")
+
+func UIInfoError(name string) error { return fmt.Errorf("%s: %w", name, errNoUI) }

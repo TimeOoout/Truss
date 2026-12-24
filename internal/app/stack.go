@@ -11,6 +11,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"sync"
 	"time"
@@ -184,6 +185,20 @@ func (s *stack) load(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("读取已安装插件失败: %w", err)
 	}
+	instanceID := "standalone"
+	if s.ownContext != nil {
+		instanceID = s.ownContext.ID
+	}
+	for name, base := range dirs {
+		dir := filepath.Join(base, "instances", "standalone")
+		if s.ownContext != nil {
+			dir = filepath.Join(base, "instances", "projects", instanceID)
+		}
+		dirs[name] = dir
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return fmt.Errorf("创建插件实例数据目录失败: %w", err)
+		}
+	}
 	if s.events == nil {
 		s.events = bus.New()
 	}
@@ -222,6 +237,7 @@ func (s *stack) load(ctx context.Context) error {
 func (s *stack) pluginFactoryDeps(tokens map[string]string, dirs, pluginDirs map[string]string) host.PluginFactoryDeps {
 	return host.PluginFactoryDeps{
 		Tokens:               tokens,
+		InstanceID:           s.instanceID(),
 		ProjectSpec:          s.projectSpec(),
 		HostAddr:             s.hostAddr,
 		ProjectRoot:          s.projectRootDir(),
@@ -240,6 +256,13 @@ func (s *stack) pluginFactoryDeps(tokens map[string]string, dirs, pluginDirs map
 			return s.capDeps.ExecForPlugin(plugin, capName, args)
 		},
 	}
+}
+
+func (s *stack) instanceID() string {
+	if s.ownContext != nil {
+		return s.ownContext.ID
+	}
+	return "standalone"
 }
 
 // startErr 启动当前调度器并返回失败原因

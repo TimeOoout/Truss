@@ -15,6 +15,12 @@ import (
 )
 
 func (s *stack) callStandalonePlugin(ctx context.Context, spec, tool string, input json.RawMessage) (any, error) {
+	return s.callDirectPlugin(ctx, spec, tool, input, "http")
+}
+
+// callDirectPlugin is the shared direct-call core for CLI/HTTP/MCP/UI. It records
+// every attempt under runs/plugins (or the project runtime's sibling directory).
+func (s *stack) callDirectPlugin(ctx context.Context, spec, tool string, input json.RawMessage, caller string) (out any, err error) {
 	start := time.Now()
 	name, version := spec, ""
 	if i := strings.LastIndex(spec, "@"); i > 0 {
@@ -23,6 +29,23 @@ func (s *stack) callStandalonePlugin(ctx context.Context, spec, tool string, inp
 	if strings.TrimSpace(name) == "" || strings.TrimSpace(tool) == "" {
 		return nil, fmt.Errorf("standalone 需要 plugin 与 tool")
 	}
+	rec := pluginCallRecord{
+		Schema: "truss.plugin-call/v1", CallID: newPluginCallID(start), Plugin: name, Version: version,
+		Tool: tool, Instance: s.pluginCallInstance(), Caller: caller, Status: "error", StartedAt: start.UTC(),
+	}
+	defer func() {
+		end := time.Now()
+		rec.FinishedAt = end.UTC()
+		rec.DurationMs = end.Sub(start).Milliseconds()
+		if err != nil {
+			rec.Error = err.Error()
+		} else {
+			rec.Status = "ok"
+		}
+		if serr := s.savePluginCall(rec); serr != nil && s.logf != nil {
+			s.logf("plugin.call_record.failed", map[string]any{"error": serr.Error(), "callId": rec.CallID})
+		}
+	}()
 	if tool == "__truss_event" {
 		return nil, fmt.Errorf("工具 %q 不可直接调用", tool)
 	}
@@ -57,6 +80,7 @@ func (s *stack) callStandalonePlugin(ctx context.Context, spec, tool string, inp
 		}
 		return nil, fmt.Errorf("未找到已安装插件 %s", name)
 	}
+	rec.Version = target.Declared.Version
 	var avail []string
 	found := false
 	for _, t := range target.Declared.Tools {

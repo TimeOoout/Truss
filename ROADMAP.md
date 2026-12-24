@@ -16,7 +16,7 @@
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
 - 当前版本：**v2.6.2-alpha**
 - 版本名：**Still_Here**
-- 发布阶段：**alpha**（v2.6.2-alpha：DSH 多会话 hook 已实现；0097 rounds.lock 迁入 dataDir、项目目录不再因 round 生成 .truss 已实现；0096 插件 Web UI / 0098 round 惰性启动与 access / 0099 工作台设计已归档待实现；版本规则仅新阶段边界才 MINOR+1（§0.2.2）；v2.6.0-beta 已 tag 收口）
+- 发布阶段：**alpha**（v2.6.2-alpha：DSH 多会话 hook、0097 rounds.lock 迁 dataDir、0096 插件 Web UI（manifest/zip UI、ticket+CSP sandbox iframe、standalone/项目实例路由、per-runtime 插件数据、runs/plugins 直接调用记录）已实现；0098/0099 待实现；版本规则仅新阶段边界才 MINOR+1（§0.2.2）；v2.6.0-beta 已 tag 收口）
 - 最后核对：2026-12-24
 - 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.6.2-alpha（多会话 DSH hook 实现 + 0096 插件 Web UI 设计）
 <!-- END CR-LEDGER:ROADMAP-TOP -->
@@ -375,6 +375,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-24 | 实现 0096 插件 Web UI 主体：manifest 可选 `ui.entry/instances/tools` 严格校验，build 将入口目录静态文件打同一 zip，registry 安装/哈希校验；单端口 `/ui/<plugin>/` 薄壳 + ticket 换 HttpOnly SameSite=Strict `truss_ui` cookie + sandbox iframe/postMessage bridge + CSP/no-store/no-referrer；`/api/instances` 返回 standalone + 已注册项目不启动 runtime，`/api/call` standalone 主 stack、project runtime；插件数据改为 `instances/standalone` / `instances/projects/<id>` 并注入 `TRUSS_INSTANCE_ID`；新增 `runs/plugins/<callId>/call.json`（truss.plugin-call/v1，成功失败均记，500 条上限）及 `/api/calls`；新增 manifest/build/HTTP UI 合约测试与 docs/plugin-ui.md；全量 go test/vet/linux build 通过，default workflow `20261224-104637-60d2` 通过。 |
 | 2026-12-24 | 实现 0097：round 跨进程锁 `rounds.lock` 从项目 `.truss/` 迁入 dataDir 的 `projects/<projectID>/`（`Store.lock` 使用 stateDir；Unix/Win 锁语义不变）；round Start/Finish/Renew 不再创建项目 `.truss/`，旧残留不自动清。补 stateDir 锁位置/空锁文件/无项目 .truss 回归测试；更新 architecture/quickstart/README 与 roundselfcheck 注释；保留模板 `.gitignore` 的 `.truss/`（`truss build` 默认 out/work 仍是 cwd `.truss/.temp`，与 round 无关）；default workflow `20261224-103140-c3b5` 通过；新 exe 新建临时项目真实 start/finish smoke：项目目录始终无 `.truss/`，`<data>/projects/<id>/rounds.lock` 存在。 |
 | 2026-12-24 | 修复非默认 `-addr` daemon 下客户端仍连 7777：新增 `resolveHostAddr`，所有运行期 CLI 未显式传 `-addr` 时读取 `<data>/truss.addr`、读不到才回退 `127.0.0.1:7777`；显式 `-addr` 仍最高优先，`hostHTTP`/`api`/`run`/`twc`/MCP 等路径统一走解析，连接失败报错提示核对 `-addr` 与 `<data>/truss.addr`。补解析/HTTP 回归测试并更新 CLI 文档与 README；default workflow `20261224-102529-95cb` 通过；临时宿主 `-addr 127.0.0.1:7797` + 独立 dataDir 真实 exe smoke：不传 `-addr` 的 `status` / `run list` 均成功，错误显式地址报错带 `-addr`/`truss.addr` 提示。 |
 | 2026-12-24 | 归档 0096–0099 四份设计：0096 替换为同日修订稿（Web UI 改为真实项目 runtime 路由、单端口宿主壳 + 沙箱 iframe、UI ticket 与 `runs/plugins` 调用记录），新增 0097（`rounds.lock` 迁入 dataDir、移除项目 `.truss`）、0098（round 惰性启动、`access` 与活跃写提示）、0099（内嵌工作台与 HttpOnly 登录会话，替代 demo）；版本规则 §0.2 改为只有 ROADMAP 显式声明的新阶段边界才 `MINOR+1`，新增 §0.2.2 可核对定义，CR 结束/阶段内小更新只按 PATCH；本次归档不改当前版本号 v2.6.2-alpha。 |

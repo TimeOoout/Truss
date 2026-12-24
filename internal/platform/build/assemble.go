@@ -54,6 +54,7 @@ type pluginMeta struct {
 	Dependencies  manifest.Dependencies `json:"dependencies"`
 	Capabilities  manifest.Capabilities `json:"capabilities"`
 	Tools         []manifest.Tool       `json:"tools"`
+	UI            *manifest.UISpec      `json:"ui,omitempty"`
 	Cache         *manifest.Cache       `json:"cache,omitempty"`
 	Stage         manifest.Stage        `json:"stage,omitempty"`
 	Codename      string                `json:"codename,omitempty"`
@@ -107,6 +108,7 @@ func AssembleWithFilesRefs(metaRaw, artifact []byte, target, toolchain string, c
 			Dependencies:  meta.Dependencies,
 			Capabilities:  meta.Capabilities,
 			Tools:         meta.Tools,
+			UI:            meta.UI,
 			Cache:         meta.Cache,
 			Stage:         meta.Stage,
 			Codename:      meta.Codename,
@@ -173,15 +175,19 @@ func AssembleWithFilesRefs(metaRaw, artifact []byte, target, toolchain string, c
 	if err := addFile(zw, entry, artifact, artifactMode); err != nil {
 		return nil, nil, err
 	}
-	if target == TargetPython {
+	if len(extraFiles) > 0 {
 		names := make([]string, 0, len(extraFiles))
 		for name := range extraFiles {
 			names = append(names, name)
 		}
 		sort.Strings(names)
 		for _, name := range names {
-			if name == "manifest.json" || name == entry || !strings.HasSuffix(name, ".py") || strings.ContainsAny(name, `/\`) {
-				return nil, nil, fmt.Errorf("build: Python 附加脚本名非法 %q", name)
+			if name == "manifest.json" || name == entry || strings.Contains(name, `\`) || strings.HasPrefix(name, "/") {
+				return nil, nil, fmt.Errorf("build: 附加文件路径非法 %q", name)
+			}
+			flatPython := target == TargetPython && strings.HasSuffix(name, ".py") && !strings.Contains(name, "/")
+			if !flatPython && (meta.UI == nil || !meta.UI.AllowsFile(name)) {
+				return nil, nil, fmt.Errorf("build: 附加文件不在 ui.entry 目录或不是 flat Python 脚本 %q", name)
 			}
 			if err := addFile(zw, name, extraFiles[name], 0o644); err != nil {
 				return nil, nil, err

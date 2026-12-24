@@ -137,3 +137,32 @@ func TestStartAsyncEarlyFailureMarksPlaceholderFailed(t *testing.T) {
 		time.Sleep(time.Millisecond)
 	}
 }
+
+func TestStartAsyncEarlyFailureNotMaskedWhenPlaceholderMarkedFirst(t *testing.T) {
+	data := filepath.Join(t.TempDir(), "data")
+	store := runstore.Store{DataDir: data, RunsDir: filepath.Join(data, "runs", "workflows")}
+	svc := &Service{
+		DataDir:  data,
+		Store:    store,
+		NewRunID: func() string { return "run-failed-first" },
+		RunWorkflow: func(context.Context, string, string) (any, error) {
+			rec, err := store.Get("run-failed-first")
+			if err != nil {
+				return nil, err
+			}
+			now := time.Now().UTC()
+			rec.Status, rec.FinishedAt, rec.Error = "failed", &now, "异步启动失败: workflow preflight failed"
+			if err := store.Save(rec); err != nil {
+				return nil, err
+			}
+			// Leave the placeholder marked failed for several poll periods. The old
+			// waiter could observe this before receiving errCh and return (result,nil).
+			time.Sleep(80 * time.Millisecond)
+			return nil, fmt.Errorf("workflow preflight failed")
+		},
+	}
+	res, err := svc.StartAsync(context.Background(), "project-dir", "default")
+	if err == nil || err.Error() != "workflow preflight failed" {
+		t.Fatalf("early failure must preserve original error even after placeholder is failed: result=%#v err=%v", res, err)
+	}
+}

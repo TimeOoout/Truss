@@ -21,8 +21,6 @@ type forcedRunIDKey struct{}
 
 var asyncStartWait = 3 * time.Second
 
-const asyncStartPoll = 20 * time.Millisecond
-
 func WithForcedRunID(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, forcedRunIDKey{}, id)
 }
@@ -60,19 +58,20 @@ func (s *Service) StartAsync(ctx context.Context, dir, workflowID string) (any, 
 		}
 		errCh <- err
 	}()
-	deadline := time.Now().Add(asyncStartWait)
+	// Wait for the worker result or the bounded startup window. Do NOT race the
+	// channel against polling run.json: on an early failure the worker sends on
+	// errCh before marking the placeholder failed, so a poll can observe the
+	// placeholder's "failed" status after the select missed errCh and return
+	// (failed result, nil error), losing the original startup error (CI race).
+	timer := time.NewTimer(asyncStartWait)
+	defer timer.Stop()
 	for {
 		select {
 		case err := <-errCh:
 			return s.finishAsyncStart(runID, err)
-		default:
-		}
-		if rec, err := s.Store.Get(runID); err == nil && rec.Status != "starting" {
-			return asyncRunResult(rec), nil
-		}
-		if time.Now().After(deadline) {
-			// Check errCh before returning a status snapshot: an early failure
-			// must still be reported as an error, not hidden behind "failed".
+		case <-timer.C:
+			// The deadline and an error enqueue can race; check errCh once more
+			// before returning the queryable snapshot.
 			select {
 			case err := <-errCh:
 				return s.finishAsyncStart(runID, err)
@@ -85,11 +84,6 @@ func (s *Service) StartAsync(ctx context.Context, dir, workflowID string) (any, 
 			// status=starting is a success with the preallocated runId; pollers
 			// can call GET /v1/runs/{id} instead of submitting a duplicate run.
 			return asyncRunResult(rec), nil
-		}
-		select {
-		case err := <-errCh:
-			return s.finishAsyncStart(runID, err)
-		case <-time.After(asyncStartPoll):
 		}
 	}
 }

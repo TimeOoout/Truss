@@ -249,3 +249,6 @@ POST /ui/<plugin>/api/call
 - 2026-12-24 认证模型同步：设计改为两种互不复用的作用域 cookie、首次进入 ticket→cookie、ticket 60 秒/cookie 30 分钟滑动+2 小时绝对上限、`POST /ui/<plugin>/session`；补齐审批/冷启动/CSRF/调用记录边界。代码先从旧 `/api/session` 切到新 `/session`、ticket TTL 60 秒、会话 30 分钟；CLI `truss plugin ui`、工作台 cookie/CSRF 与审批/starting 响应仍随 0099/后续切片落地，不能视为已完成。
 
 - 2026-12-24 后续：0099 首版已落地 `truss workbench` / `truss plugin ui`、workbench cookie+CSRF（工作台内申请插件 ticket）、`/v1/workbench/*`；插件 UI ticket 仍 60 秒，`truss_ui` cookie 30 分钟滑动/2 小时绝对。剩余见 0099 实施记录。
+
+- 2026-12-24 UI 调用语义补齐：项目实例 runtime 未建时返回 HTTP 503 `status:"starting"` + Retry-After 并在后台启动唯一 runtime；活动 workflow 占用项目 RunMu 时 409 `runtime_busy` + Retry-After；每次调用进程内上限 4，超出 429 `too_many_requests`；调用 30 秒超时 504 `timeout`；调用后若产生新的 pending approval，返回 409 `approval_required` + `approvalId`，不长时间挂住 HTTP。`/api/calls` 只按 cookie 的作用域插件与实例参数查询。`runs/plugins` 记录成功/失败（审批/超时也记）。
+- 补充：真实 InPrivate Edge 人工 E2E 已通过（管理员 token 登录成功切到工作台、English/中文切换、Build plugins 只读页渲染）；无头 Edge 脚本在当前 DSH 沙箱未稳定启动，不作唯一验证依据。

@@ -1,5 +1,21 @@
 (() => {
   "use strict";
+  window.addEventListener("error", (e) => {
+    try {
+      let pre = document.getElementById("boot-error");
+      if (!pre) { pre = document.createElement("pre"); pre.id = "boot-error"; document.body.appendChild(pre); }
+      pre.style.cssText = "position:fixed;left:16px;top:16px;z-index:99999;color:#fff;background:#8b0000;padding:12px;white-space:pre-wrap;max-width:90vw";
+      pre.textContent = "Workbench JS error: " + e.message + " @ " + (e.filename || "") + ":" + e.lineno + ":" + e.colno;
+    } catch {}
+  });
+  window.addEventListener("unhandledrejection", (e) => {
+    try {
+      let pre = document.getElementById("boot-error");
+      if (!pre) { pre = document.createElement("pre"); pre.id = "boot-error"; document.body.appendChild(pre); }
+      pre.style.cssText = "position:fixed;left:16px;top:16px;z-index:99999;color:#fff;background:#8b0000;padding:12px;white-space:pre-wrap;max-width:90vw";
+      pre.textContent = "Workbench JS rejection: " + (e.reason && (e.reason.stack || e.reason.message) || e.reason);
+    } catch {}
+  });
   const $ = (s, root = document) => root.querySelector(s);
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

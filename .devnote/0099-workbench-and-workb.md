@@ -16,7 +16,7 @@
 ```
 
 - 日期：2026-12-24
-- 状态：首版部分实现（登录/ticket/cookie/CSRF、truss workbench CLI、只读 Overview/Projects/Runs/Logs/Rounds/Plugins；其余见实施记录）
+- 状态：首版实现（登录/ticket/cookie/CSRF、truss workbench CLI、只读 Overview/Projects/Runs/Logs/Rounds/Plugins/Goals/Choreographer/Build、English/中文切换；见实施记录）
 - 相关：0096（插件 Web UI：随插件包分发、沙箱挂载、独立作用域）、0098（round 惰性启动/活跃写提示）、0066（demo 页不再内嵌 admin token）、0082（Host/dataDir 所有权）、0097（rounds.lock 迁入 dataDir）
 
 ## 背景
@@ -234,3 +234,5 @@ E. 继续手动粘贴 admin token 到 `sessionStorage`：简单，但页面 JS �
 - 修正（2026-12-24）：按用户要求恢复 sign-in light/dark 原型；手动 token 登录不跳转原因是 `.signin`/`.shell` 的 display 覆盖 `hidden`，补 `[hidden]{display:none!important}`；手动 token 成功路径已加回归测试。
 
 - 0099 剩余切片落地（2026-12-24）：English/中文切换覆盖工作台（含 sign-in、导航、所有视图/表格/空状态/提示；默认跟随 navigator.language，localStorage 只存语言）；Build plugins 从占位改为只读显示 dataDir/src 源码目录、CLI 构建步骤与 build 日志；补充工作台 JS 语法检查；新增真实 Edge CDP E2E 脚本（tests/e2e/e2e_workbench_browser.mjs），但本轮 DSH 沙箱下 Edge headless 多次启动失败/退出，未取得浏览器 E2E 通过结果，不能标注完成。
+
+- 浏览器 E2E（真实 InPrivate Edge，CUA 人工驱动）：手动 token 登录后 sign-in 隐藏、工作台显示；English/中文切换成功（标题/导航/视图文本同步变化）；Build plugins 只读页显示 Source folders / Build plan / Build history；HTTP 401→登录后 /v1/workbench/snapshot 200。无头 Edge CDP 脚本保留于 tests/e2e/e2e_workbench_browser.mjs（DSH 沙箱内启动不稳定，未作为通过依据）。

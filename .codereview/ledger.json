@@ -16,7 +16,7 @@
     "version": "v2.6.2-alpha",
     "versionName": "Still_Here",
     "stage": "alpha",
-    "stageNote": "v2.6.2-alpha：DSH 多会话 hook、0097 rounds.lock、0096 插件 Web UI、0099 工作台首版+Goals/approvals/Choreographer/Build只读页与 English/中文切换已实现；0096 深层验收（浏览器沙箱 E2E、示例插件、审批/starting 语义等）待后续；版本规则仅新阶段边界才 MINOR+1（§0.2.2）",
+    "stageNote": "v2.6.2-alpha：DSH 多会话 hook、0097 rounds.lock、0096 插件 Web UI 与调用语义（starting/busy/429/timeout/approval_required）、0099 工作台首版（登录/全部只读视图/中英文）已实现；0100 便携嵌入/开发包已归档待实现；0098 待实现；版本规则仅新阶段边界才 MINOR+1（§0.2.2）",
     "checked": "2026-12-24",
     "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.6.2-alpha（多会话 DSH hook 实现 + 0096 插件 Web UI 设计）",
     "readmeStatus": "当前为 **v2.6.2-alpha**：DSH 多会话 hook、0097 rounds.lock 迁移、0096 插件 Web UI、0099 工作台（登录/只读各视图/中英文切换）已实现；0098 惰性 round 与 access 待实现；版本规则仅新阶段边界才 MINOR+1。"

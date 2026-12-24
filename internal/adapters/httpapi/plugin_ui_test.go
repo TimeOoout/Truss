@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestPluginUITicketCookieCrossPluginAndCSP(t *testing.T) {
@@ -35,6 +36,15 @@ func TestPluginUITicketCookieCrossPluginAndCSP(t *testing.T) {
 		},
 		Call: func(_ context.Context, p, instance, tool string, input json.RawMessage) (any, error) {
 			called = append(called, p+"|"+instance+"|"+tool+"|"+string(input))
+			if strings.Contains(string(input), `"busy"`) {
+				return nil, &UIError{Status: 409, Code: "runtime_busy", Message: "busy", RetryAfter: 2}
+			}
+			if strings.Contains(string(input), `"approval"`) {
+				return nil, &UIError{Status: 409, Code: "approval_required", Message: "approval needed", ApprovalID: "ap-1"}
+			}
+			if strings.Contains(string(input), `"slow"`) {
+				return nil, context.DeadlineExceeded
+			}
 			return map[string]any{"echo": input}, nil
 		},
 		Calls: func(_, _ string) (any, error) { return []any{}, nil },
@@ -110,6 +120,27 @@ func TestPluginUITicketCookieCrossPluginAndCSP(t *testing.T) {
 	cr.Body.Close()
 	if cr.StatusCode != 200 || len(called) != 1 || !strings.Contains(called[0], `{"word":"moon"}`) {
 		t.Fatalf("UI call failed: %d %s called=%v", cr.StatusCode, cb, called)
+	}
+	br := do(http.MethodPost, "/ui/demo/api/call", `{"instance":"project:x","tool":"lookup","input":{"mode":"busy"}}`, map[string]string{"Content-Type": "application/json"})
+	bb, _ := io.ReadAll(br.Body)
+	br.Body.Close()
+	if br.StatusCode != http.StatusConflict || br.Header.Get("Retry-After") != "2" || !strings.Contains(string(bb), `"runtime_busy"`) {
+		t.Fatalf("busy mapping wrong: %d retry=%q body=%s", br.StatusCode, br.Header.Get("Retry-After"), bb)
+	}
+	apr := do(http.MethodPost, "/ui/demo/api/call", `{"instance":"project:x","tool":"lookup","input":{"mode":"approval"}}`, map[string]string{"Content-Type": "application/json"})
+	apb, _ := io.ReadAll(apr.Body)
+	apr.Body.Close()
+	if apr.StatusCode != http.StatusConflict || !strings.Contains(string(apb), `"approval_required"`) || !strings.Contains(string(apb), `"approvalId":"ap-1"`) {
+		t.Fatalf("approval mapping wrong: %d %s", apr.StatusCode, apb)
+	}
+	oldTimeout := uiCallTimeout
+	uiCallTimeout = 10 * time.Millisecond
+	defer func() { uiCallTimeout = oldTimeout }()
+	sr := do(http.MethodPost, "/ui/demo/api/call", `{"instance":"project:x","tool":"lookup","input":{"mode":"slow"}}`, map[string]string{"Content-Type": "application/json"})
+	sb2, _ := io.ReadAll(sr.Body)
+	sr.Body.Close()
+	if sr.StatusCode != http.StatusGatewayTimeout || !strings.Contains(string(sb2), `"timeout"`) {
+		t.Fatalf("timeout mapping wrong: %d %s", sr.StatusCode, sb2)
 	}
 	ar := do(http.MethodGet, "/ui/demo/assets/index.html", "", nil)
 	ab, _ := io.ReadAll(ar.Body)

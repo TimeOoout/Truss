@@ -39,6 +39,19 @@ type PluginUIInfo struct {
 	Tools      []string
 }
 
+// UIError 是项目实例调用可预期的状态错误（starting / busy / approval_required / timeout）。
+type UIError struct {
+	Status     int
+	Code       string
+	Message    string
+	ApprovalID string
+	RetryAfter int
+}
+
+func (e *UIError) Error() string { return e.Message }
+
+var uiCallTimeout = 30 * time.Second
+
 type PluginUIDeps struct {
 	Info      func(plugin string) (PluginUIInfo, error)
 	Asset     func(plugin, rel string) ([]byte, error)
@@ -304,8 +317,30 @@ func (u *pluginUI) call(w http.ResponseWriter, r *http.Request, plugin string) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "input 必须是 JSON 对象"})
 		return
 	}
-	data, err := u.deps.Call(r.Context(), plugin, req.Instance, req.Tool, req.Input)
+	ctx, cancel := context.WithTimeout(r.Context(), uiCallTimeout)
+	defer cancel()
+	data, err := u.deps.Call(ctx, plugin, req.Instance, req.Tool, req.Input)
 	if err != nil {
+		var ue *UIError
+		if errors.As(err, &ue) {
+			if ue.RetryAfter > 0 {
+				w.Header().Set("Retry-After", fmt.Sprintf("%d", ue.RetryAfter))
+			}
+			body := map[string]any{"error": ue.Error(), "status": ue.Code}
+			if ue.ApprovalID != "" {
+				body["approvalId"] = ue.ApprovalID
+			}
+			code := ue.Status
+			if code == 0 {
+				code = http.StatusConflict
+			}
+			writeJSON(w, code, body)
+			return
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			writeJSON(w, http.StatusGatewayTimeout, map[string]any{"error": "UI 调用超时，请稍后重试", "status": "timeout"})
+			return
+		}
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}

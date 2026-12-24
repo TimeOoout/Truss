@@ -12,6 +12,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/TimeOoout/truss/internal/adapters/httpapi"
 	"github.com/TimeOoout/truss/internal/contract/manifest"
@@ -162,23 +163,88 @@ func (s *stack) uiProjectContext(id string) (*projectContext, error) {
 }
 
 func (s *stack) callUIPlugin(ctx context.Context, plugin, instance, tool string, input json.RawMessage) (any, error) {
+	s.uiMu.Lock()
+	if s.uiActive == nil {
+		s.uiActive = map[string]int{}
+	}
+	if s.uiActive[instance] >= 4 {
+		s.uiMu.Unlock()
+		return nil, &httpapi.UIError{Status: 429, Code: "too_many_requests", Message: "该实例同时进行的 UI 调用过多，请稍后重试", RetryAfter: 1}
+	}
+	s.uiActive[instance]++
+	s.uiMu.Unlock()
+	defer func() {
+		s.uiMu.Lock()
+		s.uiActive[instance]--
+		s.uiMu.Unlock()
+	}()
 	if instance == "standalone" {
 		return s.callDirectPlugin(ctx, plugin, tool, input, "ui")
 	}
 	if !strings.HasPrefix(instance, "project:") {
-		return nil, fmt.Errorf("未知 instance %q", instance)
+		return nil, &httpapi.UIError{Status: 404, Code: "unknown_instance", Message: fmt.Sprintf("未知 instance %q", instance)}
 	}
 	id := strings.TrimPrefix(instance, "project:")
 	if id == "" || strings.ContainsAny(id, `/\`) {
-		return nil, fmt.Errorf("非法 instance")
+		return nil, &httpapi.UIError{Status: 400, Code: "invalid_instance", Message: "非法 instance"}
 	}
 	pc, err := s.uiProjectContext(id)
 	if err != nil {
-		return nil, err
+		return nil, &httpapi.UIError{Status: 404, Code: "unknown_instance", Message: err.Error()}
+	}
+	if !pc.RunMu.TryLock() {
+		return nil, &httpapi.UIError{Status: 409, Code: "runtime_busy", Message: "项目 workflow 正在运行，请稍后重试", RetryAfter: 2}
+	}
+	pc.RunMu.Unlock()
+	s.projectReg().Lock()
+	hasRuntime := pc.Runtime != nil
+	s.projectReg().Unlock()
+	if !hasRuntime {
+		s.startUIProjectRuntime(pc)
+		return nil, &httpapi.UIError{Status: 503, Code: "starting", Message: "项目 runtime 正在启动，请稍后重试", RetryAfter: 1}
+	}
+	before := map[string]bool{}
+	if pc.Approvals != nil {
+		for _, ap := range pc.Approvals.List("pending") {
+			before[ap.ID] = true
+		}
 	}
 	rt, err := s.projectRuntime(ctx, pc)
 	if err != nil {
-		return nil, fmt.Errorf("项目 runtime 启动失败: %w", err)
+		return nil, &httpapi.UIError{Status: 503, Code: "starting_failed", Message: "项目 runtime 启动失败: " + err.Error(), RetryAfter: 2}
 	}
-	return rt.callDirectPlugin(ctx, plugin, tool, input, "ui")
+	data, callErr := rt.callDirectPlugin(ctx, plugin, tool, input, "ui")
+	if pc.Approvals != nil {
+		for _, ap := range pc.Approvals.List("pending") {
+			if !before[ap.ID] {
+				return nil, &httpapi.UIError{Status: 409, Code: "approval_required", Message: "该调用需要审批，请到工作台批准后重试", ApprovalID: ap.ID}
+			}
+		}
+	}
+	return data, callErr
+}
+
+func (s *stack) startUIProjectRuntime(pc *projectContext) {
+	s.uiMu.Lock()
+	if s.uiStarting == nil {
+		s.uiStarting = map[string]bool{}
+	}
+	if s.uiStarting[pc.ID] {
+		s.uiMu.Unlock()
+		return
+	}
+	s.uiStarting[pc.ID] = true
+	s.uiMu.Unlock()
+	go func() {
+		defer func() {
+			s.uiMu.Lock()
+			delete(s.uiStarting, pc.ID)
+			s.uiMu.Unlock()
+		}()
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		if _, err := s.projectRuntime(ctx, pc); err != nil && s.logf != nil {
+			s.logf("plugin.ui.project_runtime.start_failed", map[string]any{"projectId": pc.ID, "error": err.Error()})
+		}
+	}()
 }

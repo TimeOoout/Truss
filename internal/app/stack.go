@@ -46,6 +46,9 @@ type stack struct {
 	runsDir string
 	// runtimeGen is the generation this runtime stack was built for (project runtimes only).
 	runtimeGen uint64
+	uiMu       sync.Mutex
+	uiActive   map[string]int
+	uiStarting map[string]bool
 
 	reg         *registry.Registry
 	hostAddr    string

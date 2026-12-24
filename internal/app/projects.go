@@ -1,9 +1,9 @@
 // 本文件（projects.go）：app 对 internal/host ProjectRegistry 的项目上下文/token/审批接线。
 //
 // 项目上下文按规范化 truss.project 路径缓存；map、token 注册锁、ensure/approval/authorize
-// 生命周期都在 host.ProjectRegistry；项目目录只由 round Store 创建 .truss/rounds.lock。
+// 生命周期都在 host.ProjectRegistry；round 状态与 rounds.lock 都归 dataDir 的 projects/<id>/，项目目录不因 round 生成 .truss。
 //
-// truss: v2.5.8-alpha
+// truss: v2.6.2-alpha
 package app
 
 import (

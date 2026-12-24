@@ -111,6 +111,7 @@ internal/support：低耦合工具（bus / logging / contractdocs / repocheck）
 ├── .toolchain/go/<version>/        # 按需下载的 Go 工具链
 ├── .toolchain/python/<version>/    # 按需下载的 Python 解释器
 ├── src/<插件名>/                  页面「粘贴构建」写入的源码（长期保留）
+├── projects/<projectID>/          round 状态：rounds.json、rounds.lock、rounds/<roundId>.json、runs/…
 └── .temp/                         构建临时区（装完只删本次的产物目录，回收空父目录）
     ├── .work/                      编译临时目录（go build 的工作目录）
     └── <publisher>/<插件名>/       产物 zip + manifest
@@ -135,6 +136,8 @@ internal/support：低耦合工具（bus / logging / contractdocs / repocheck）
 自描述目录：目录里有 `truss.workspace/workspace.json` 就是工作区根，有 `truss.project/project.json` 就是项目根
 （类似 git 找 `.git`）。`.truss/` 只做运行时目录（插件、`admin.token`、插件数据、`index.json`、工具链、临时文件、日志），
 不再承载项目 / 工作区配置。
+
+round 的 `rounds.json`、`rounds/<roundId>.json` 与跨进程互斥用的 `rounds.lock` 全部归 dataDir 的 `projects/<projectID>/`；项目目录不因 round 创建 `.truss/`。旧开发项目残留的 `<project>/.truss/`（以前只含 `rounds.lock`）不会自动清理，可手动删除。
 
 ```text
 workspace/                          # 默认工作区，与 .truss 同级；首次启动自动创建

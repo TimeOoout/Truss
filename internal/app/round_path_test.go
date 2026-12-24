@@ -1,6 +1,6 @@
 // 本文件（round_path_test.go）：CR-348 CLI 子目录相对路径经 Host 后仍读 canonical Store。
 //
-// truss: v2.5.8-alpha
+// truss: v2.6.2-alpha
 package app
 
 import (
@@ -70,5 +70,11 @@ func TestProjectRoundActionDoesNotWriteLegacyRoundMirror(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(proj, ".truss", "rounds")); !os.IsNotExist(err) {
 		t.Fatalf("round action 不应再写本地 rounds/ mirror: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(proj, ".truss")); !os.IsNotExist(err) {
+		t.Fatalf("round action 不应在项目目录留下 .truss/: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(store.StateDir(), "rounds.lock")); err != nil {
+		t.Fatalf("rounds.lock 应在 dataDir 的 stateDir 中: %v", err)
 	}
 }

@@ -2,9 +2,9 @@
 //
 // round start 之后调用 truss-plugins/timeooout-dev-workflow/scripts/repo_workflow_selfcheck.py（build Python 插件→临时宿主 install→truss run .），
 // 成功才 finish outcome=ok；任何 workflow 失败都会以 outcome=failed 留下 round 记录并返回非 0。
-// 需要 python（可用 TRUSS_PYTHON 指定）和 go；state 写入 gitignored .truss/rounds.json 与 runs/。
+// 需要 python（可用 TRUSS_PYTHON 指定）和 go；state 写入 .truss/projects/<id>/ 的 rounds.json、rounds.lock、journal 与 runs/。
 //
-// truss: v2.3.0-alpha
+// truss: v2.6.2-alpha
 package main
 
 import (

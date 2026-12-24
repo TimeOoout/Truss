@@ -1,6 +1,6 @@
 // 本文件（store.go）：Round Store 的路径与 state 读写；项目根必须由调用方解析后传入。
 //
-// truss: v2.5.8-alpha
+// truss: v2.6.2-alpha
 
 package round
 
@@ -82,7 +82,7 @@ func (s *Store) journalPath(roundID string) string {
 }
 
 func (s *Store) lock() (func(), error) {
-	return acquireRoundLock(s.root)
+	return acquireRoundLock(s.stateDir)
 }
 
 // State reads the lifecycle index; a missing state file means a zero State.

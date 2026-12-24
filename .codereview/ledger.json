@@ -16,10 +16,10 @@
     "version": "v2.6.2-alpha",
     "versionName": "Still_Here",
     "stage": "alpha",
-    "stageNote": "v2.6.2-alpha：多会话 DSH hook 已实现（全局 bridge、按 session_id/cwd 的 round owner 路由）；归档 0096–0099 四份设计（插件 Web UI 真实实例路由/单端口沙箱/调用记录、rounds.lock 迁 dataDir、round 惰性启动与 access、工作台登录会话与只读工作台，均待实现）；版本规则改为只有新阶段边界才 MINOR+1（§0.2.2）；v2.6.0-beta 已 tag 收口",
+    "stageNote": "v2.6.2-alpha：DSH 多会话 hook 已实现；0097 rounds.lock 迁入 dataDir、项目目录不再因 round 生成 .truss 已实现；0096 插件 Web UI / 0098 round 惰性启动与 access / 0099 工作台设计已归档待实现；版本规则仅新阶段边界才 MINOR+1（§0.2.2）；v2.6.0-beta 已 tag 收口",
     "checked": "2026-12-24",
     "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.6.2-alpha（多会话 DSH hook 实现 + 0096 插件 Web UI 设计）",
-    "readmeStatus": "当前为 **v2.6.2-alpha**：DSH 多会话 hook 已实现；0096–0099 四份设计已归档（插件 Web UI/工作台/懒加载 round/rounds.lock 迁移，待实现）；只有满足 ROADMAP §0.2.2 的新阶段边界才按 MINOR+1。"
+    "readmeStatus": "当前为 **v2.6.2-alpha**：DSH 多会话 hook 已实现；0097 rounds.lock 迁入 dataDir 已实现；0096 插件 Web UI / 0098 惰性 round 与 access / 0099 工作台设计已归档待实现；版本规则仅新阶段边界才 MINOR+1。"
   },
   "rounds": [
     {

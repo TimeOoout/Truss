@@ -100,3 +100,9 @@ D. 直接锁 `rounds.json` 本身：省一个文件，但 `rounds.json` 采用�
 - 直接调用 `round.Store` 的测试/脚本仍享有跨进程互斥；锁随进程自动释放，dataDir 中残留空 `rounds.lock` 无害。
 - 旧本地开发项目里的 `.truss/` 不会被自动清理；重新跑 round 时新锁写到 dataDir，旧文件可手动删。
 - 删除旧锁路径无兼容层（尚未正式发布）；如果未来有外部工具依赖项目 `.truss/rounds.lock`，需要另行说明或迁移。
+
+## 实施记录（2026-12-24）
+
+- 已实现：`twc/round` 的 Unix `flock` 与 Windows `LockFileEx` 都以 `<dataDir>/projects/<projectID>/rounds.lock` 为锁路径；`Store.lock()` 改用 `stateDir`，round Start/Finish 不再创建项目 `.truss/`。
+- 回归：新增 `TestRoundLockLivesInStateDirNotProject`（含预先存在空锁文件仍可 Start），并扩展 `TestProjectRoundActionDoesNotWriteLegacyRoundMirror` 断言无项目 `.truss/`、`stateDir/rounds.lock` 存在。
+- 模板 `.gitignore` 的 `.truss/` 条目**保留**：`truss build` 的 `-out` / `-work` 默认仍是 cwd 下的 `.truss/.temp`，项目目录仍可能因 build 产生 `.truss/`（与 round 无关）；待 build 输出路径单独收口后再考虑移除模板条目。

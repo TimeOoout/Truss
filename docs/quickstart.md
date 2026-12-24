@@ -50,6 +50,8 @@ truss stop
 
 后台宿主日志在 `<data>/truss.log`，PID 在 `<data>/truss.pid`。M34 起 data 默认是 **exe 同级的 `.truss`**（可用 `-data` / `TRUSS_DATA` 覆盖），全局插件和宿主状态不再落在用户项目里。
 
+round 状态、RoundJournal 和跨进程锁 `rounds.lock` 都在 `<data>/projects/<projectID>/`；项目目录不会因为 round 生成 `.truss/`（旧项目残留的仅含 `rounds.lock` 的 `.truss/` 可手动删除）。
+
 ### 多项目共享宿主（M34）
 
 一个宿主进程可以按顺序服务多个项目：全局安装的插件共享；每个 `truss run <dir>` 按目标 `project.json` 加载版本/permissions/approvals；项目 token 存在 `<data>/projects/<id>/project.token`，不写项目目录。

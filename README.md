@@ -34,7 +34,7 @@
 - **按需契约/文档**：`truss explain <RULE-ID>` 查规则、`truss docs <topic>` 查专题（plugin/workflow/schema/quickstart…）；MCP 同源 resources。
 - **运行时权限审批（M32）**：`project.json.approvals` 开启后，插件可申请被 allowlist 拦截但已在 manifest 声明的能力；`truss approval list|approve|deny` / HTTP `/v1/approvals` / MCP `approval_list|approval_answer` 审批。
 - **交互 REPL 与后台宿主（M33）**：默认终端启动宿主后进入 `truss> `（`run` / `status` / `plugin install --builtin ...` / `quit` 等复用 CLI）；`truss serve -daemon` 后台宿主（PID `<data>/truss.pid`、日志 `<data>/truss.log`）与 `truss stop`。
-- **多项目共享宿主（M34/M35）**：数据默认在 exe 同级 `.truss`（`-data`/`TRUSS_DATA` 覆盖），全局插件共享；`truss run --project <dir>` 从任意目录按项目加载 permissions/approvals/版本；REPL `project use <dir>`；每个项目独立 runtime（scheduler/host/tokens/approvals），不同项目 workflow（含插件）可并发。
+- **多项目共享宿主（M34/M35）**：数据默认在 exe 同级 `.truss`（`-data`/`TRUSS_DATA` 覆盖），全局插件共享；round 的 `rounds.json`、journal 与 `rounds.lock` 都归 dataDir 的 `projects/<projectID>/`，项目目录不因 round 生成 `.truss/`；`truss run --project <dir>` 从任意目录按项目加载 permissions/approvals/版本；REPL `project use <dir>`；每个项目独立 runtime（scheduler/host/tokens/approvals），不同项目 workflow（含插件）可并发。
 - **独立演示模板**：`templates/demo-web/`（不内嵌令牌，手动填 token 仅存 sessionStorage）。
 
 能力详情与限制：[docs/sdk-capabilities.md](docs/sdk-capabilities.md)、[docs/project-templates.md](docs/project-templates.md)、
@@ -292,7 +292,7 @@ Signed-off-by: Your Real Name <you@example.com>
 只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.6.2-alpha**：DSH 多会话 hook 已实现；0096–0099 四份设计已归档（插件 Web UI/工作台/懒加载 round/rounds.lock 迁移，待实现）；只有满足 ROADMAP §0.2.2 的新阶段边界才按 MINOR+1。
+当前为 **v2.6.2-alpha**：DSH 多会话 hook 已实现；0097 rounds.lock 迁入 dataDir 已实现；0096 插件 Web UI / 0098 惰性 round 与 access / 0099 工作台设计已归档待实现；版本规则仅新阶段边界才 MINOR+1。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 许可与社区

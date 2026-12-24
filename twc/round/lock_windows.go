@@ -2,7 +2,7 @@
 
 // 本文件（lock_windows.go）：round state 的 OS 文件锁（进程退出自动释放，CR-157）。
 //
-// truss: v2.2.1-beta.1
+// truss: v2.6.2-alpha
 package round
 
 import (
@@ -14,12 +14,11 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func acquireRoundLock(root string) (func(), error) {
-	dir := filepath.Join(root, ".truss")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+func acquireRoundLock(stateDir string) (func(), error) {
+	if err := os.MkdirAll(stateDir, 0o755); err != nil {
 		return nil, err
 	}
-	path := filepath.Join(dir, "rounds.lock")
+	path := filepath.Join(stateDir, "rounds.lock")
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err

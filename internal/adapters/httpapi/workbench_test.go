@@ -101,4 +101,13 @@ func TestWorkbenchTicketCookieCSRFAndSnapshot(t *testing.T) {
 	if r := do("POST", "/v1/workbench/session/token", `{"token":"wrong"}`, nil); r.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("bad manual token: %d", r.StatusCode)
 	}
+	r = do("POST", "/v1/workbench/session/token", `{"token":"admin"}`, nil)
+	if r.StatusCode != 200 {
+		b, _ := io.ReadAll(r.Body)
+		t.Fatalf("manual token login: %d %s", r.StatusCode, b)
+	}
+	r.Body.Close()
+	if r := do("GET", "/v1/workbench/me", "", nil); r.StatusCode != 200 {
+		t.Fatalf("manual token login did not establish session: %d", r.StatusCode)
+	}
 }

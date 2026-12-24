@@ -230,3 +230,5 @@ E. 继续手动粘贴 admin token 到 `sessionStorage`：简单，但页面 JS �
 - 尚未完成：Goals & approvals 聚合、Workflow choreographer、Build plugins 只留原型入口；审批/starting 响应与 0096 的剩余安全验收仍待后续。
 
 - 0099 续（2026-12-24）：workbench snapshot 接真实 goals（项目 goals 文件）与 approvals（runtime 内存），新增只读 workflow 定义读取，页面 Goals & approvals / Workflow choreographer 不再占位；Build plugins 仍后续；sign-in 两张原型按用户要求移除，保留实际登录引导与 ticket→cookie 流程。
+
+- 修正（2026-12-24）：按用户要求恢复 sign-in light/dark 原型；手动 token 登录不跳转原因是 `.signin`/`.shell` 的 display 覆盖 `hidden`，补 `[hidden]{display:none!important}`；手动 token 成功路径已加回归测试。

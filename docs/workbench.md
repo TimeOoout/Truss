@@ -1,6 +1,6 @@
 # Truss Workbench（0099）
 
-`/workbench/` 是内嵌在单 exe 里的只读管理控制台，替换 `/demo/`（旧地址 301 到 `/workbench/`）。原型来自 `docs/workbench/prototypes/` 的 18 张 light/dark 静态导出（按用户要求去掉 sign-in 两张；登录引导仍由工作台页面提供）。
+`/workbench/` 是内嵌在单 exe 里的只读管理控制台，替换 `/demo/`（旧地址 301 到 `/workbench/`）。原型来自 `docs/workbench/prototypes/` 的 20 张 light/dark 静态导出（含 sign-in light/dark 两张，按用户要求恢复）。
 
 ## 登录
 

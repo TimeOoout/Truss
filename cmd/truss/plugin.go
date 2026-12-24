@@ -147,6 +147,8 @@ func runPlugin(args []string) int {
 		return runPluginAction(args[0], args[1:])
 	case "call":
 		return runPluginCall(args[1:])
+	case "ui":
+		return runPluginUI(args[1:])
 	default:
 		usagePlugin()
 		return 2

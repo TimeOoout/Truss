@@ -1,0 +1,406 @@
+// 本文件（workbench.go）：0099 工作台的一次性 ticket、持久化 HttpOnly 会话、CSRF 与只读快照入口。
+//
+// truss: v2.6.2-alpha
+
+package httpapi
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"embed"
+	"encoding/hex"
+	"encoding/json"
+	"io"
+	"mime"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+//go:embed workbench_assets/*
+var workbenchAssets embed.FS
+
+type WorkbenchDeps struct {
+	DataDir  string
+	Snapshot func() (any, error)
+}
+
+func WithWorkbench(deps WorkbenchDeps) Option {
+	return func(d *routerDeps) { d.workbench = &deps }
+}
+
+type wbSession struct {
+	idHash      string
+	csrf        string
+	createdAt   time.Time
+	lastSeen    time.Time
+	idleExpires time.Time
+	absoluteExp time.Time
+	renewedAt   time.Time
+}
+
+type wbTicket struct {
+	expires time.Time
+}
+
+type wbStoreFile struct {
+	AdminFingerprint string              `json:"adminFingerprint"`
+	Sessions         map[string]wbStored `json:"sessions"`
+}
+
+type wbStored struct {
+	CSRF        string    `json:"csrf"`
+	CreatedAt   time.Time `json:"createdAt"`
+	LastSeen    time.Time `json:"lastSeen"`
+	IdleExpires time.Time `json:"idleExpiresAt"`
+	AbsExpires  time.Time `json:"absoluteExpiresAt"`
+}
+
+type workbenchManager struct {
+	deps      WorkbenchDeps
+	adminFp   string
+	mu        sync.Mutex
+	tickets   map[string]wbTicket
+	sessions  map[string]*wbSession // key = sha256(raw session id)
+	sessionFP string
+}
+
+const (
+	wbTicketTTL = 60 * time.Second
+	wbIdleTTL   = 30 * 24 * time.Hour
+	wbAbsTTL    = 90 * 24 * time.Hour
+)
+
+type wbCtxKey struct{}
+
+func wbSessionPath(dataDir string) string { return filepath.Join(dataDir, "workbench_sessions.json") }
+
+func newWorkbench(deps WorkbenchDeps, adminToken string) *workbenchManager {
+	w := &workbenchManager{deps: deps, adminFp: tokenFingerprint(adminToken), tickets: map[string]wbTicket{}, sessions: map[string]*wbSession{}}
+	w.loadLocked()
+	return w
+}
+
+func tokenFingerprint(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+func (w *workbenchManager) loadLocked() {
+	raw, err := os.ReadFile(wbSessionPath(w.deps.DataDir))
+	if err != nil {
+		return
+	}
+	var f wbStoreFile
+	if json.Unmarshal(raw, &f) != nil || f.AdminFingerprint != w.adminFp {
+		return
+	}
+	now := time.Now()
+	for hash, s := range f.Sessions {
+		if now.Before(s.IdleExpires) && now.Before(s.AbsExpires) {
+			w.sessions[hash] = &wbSession{idHash: hash, csrf: s.CSRF, createdAt: s.CreatedAt, lastSeen: s.LastSeen, idleExpires: s.IdleExpires, absoluteExp: s.AbsExpires, renewedAt: s.LastSeen}
+		}
+	}
+}
+
+func (w *workbenchManager) saveLocked() {
+	if w.deps.DataDir == "" {
+		return
+	}
+	f := wbStoreFile{AdminFingerprint: w.adminFp, Sessions: map[string]wbStored{}}
+	now := time.Now()
+	for hash, s := range w.sessions {
+		if now.Before(s.idleExpires) && now.Before(s.absoluteExp) {
+			f.Sessions[hash] = wbStored{CSRF: s.csrf, CreatedAt: s.createdAt, LastSeen: s.lastSeen, IdleExpires: s.idleExpires, AbsExpires: s.absoluteExp}
+		}
+	}
+	raw, err := json.MarshalIndent(f, "", "  ")
+	if err != nil {
+		return
+	}
+	_ = os.MkdirAll(w.deps.DataDir, 0o700)
+	tmp, err := os.CreateTemp(w.deps.DataDir, "workbench-sessions-*.tmp")
+	if err != nil {
+		return
+	}
+	name := tmp.Name()
+	if _, err := tmp.Write(append(raw, '\n')); err == nil {
+		_ = tmp.Close()
+		_ = os.Rename(name, wbSessionPath(w.deps.DataDir))
+	} else {
+		_ = tmp.Close()
+	}
+	_ = os.Remove(name)
+}
+
+func randomWBValue() string {
+	var b [32]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		panic(err)
+	}
+	return hex.EncodeToString(b[:])
+}
+
+func hashWBValue(v string) string {
+	sum := sha256.Sum256([]byte(v))
+	return hex.EncodeToString(sum[:])
+}
+
+func (w *workbenchManager) issueSessionLocked(now time.Time) (raw string, csrf string) {
+	raw = randomWBValue()
+	csrf = randomWBValue()
+	h := hashWBValue(raw)
+	s := &wbSession{idHash: h, csrf: csrf, createdAt: now, lastSeen: now, idleExpires: now.Add(wbIdleTTL), absoluteExp: now.Add(wbAbsTTL), renewedAt: now}
+	w.sessions[h] = s
+	return raw, csrf
+}
+
+func (w *workbenchManager) lookupSession(raw string) *wbSession {
+	if raw == "" {
+		return nil
+	}
+	h := hashWBValue(raw)
+	now := time.Now()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	s := w.sessions[h]
+	if s == nil || !now.Before(s.idleExpires) || !now.Before(s.absoluteExp) {
+		if s != nil {
+			delete(w.sessions, h)
+			w.saveLocked()
+		}
+		return nil
+	}
+	cp := *s
+	return &cp
+}
+
+func wbCookie(r *http.Request) string {
+	c, err := r.Cookie("truss_workbench")
+	if err != nil {
+		return ""
+	}
+	return c.Value
+}
+
+func sameOriginWrite(r *http.Request) bool {
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	if origin == "" || origin == "null" {
+		return false
+	}
+	u, err := url.Parse(origin)
+	if err != nil || u.Host != r.Host || (u.Scheme != "http" && u.Scheme != "https") {
+		return false
+	}
+	return true
+}
+
+func (w *workbenchManager) withAuth(next http.Handler, caps CapabilityDeps) http.Handler {
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/v1/") || r.URL.Path == "/v1/workbench/session" || r.URL.Path == "/v1/workbench/session/token" {
+			next.ServeHTTP(rw, r)
+			return
+		}
+		raw := wbCookie(r)
+		if raw == "" {
+			next.ServeHTTP(rw, r)
+			return
+		}
+		s := w.lookupSession(raw)
+		if s == nil {
+			next.ServeHTTP(rw, r)
+			return
+		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
+			csrf := strings.TrimSpace(r.Header.Get("X-Truss-CSRF"))
+			if !sameOriginWrite(r) || csrf == "" || subtle.ConstantTimeCompare([]byte(csrf), []byte(s.csrf)) != 1 {
+				writeJSON(rw, http.StatusForbidden, map[string]any{"error": "工作台写请求需要同源 Origin 与 X-Truss-CSRF"})
+				return
+			}
+		}
+		now := time.Now()
+		w.mu.Lock()
+		if cur := w.sessions[s.idHash]; cur != nil {
+			cur.lastSeen = now
+			cur.idleExpires = now.Add(wbIdleTTL)
+			if now.After(cur.absoluteExp) {
+				delete(w.sessions, s.idHash)
+				w.mu.Unlock()
+				next.ServeHTTP(rw, r)
+				return
+			}
+			if now.Sub(cur.renewedAt) > time.Hour {
+				cur.renewedAt = now
+				http.SetCookie(rw, &http.Cookie{Name: "truss_workbench", Value: raw, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: int(wbIdleTTL.Seconds())})
+			}
+			w.saveLocked()
+		}
+		w.mu.Unlock()
+		// Reuse the existing admin checks without ever exposing the token to page JS.
+		rr := r.Clone(context.WithValue(r.Context(), wbCtxKey{}, true))
+		rr.Header = r.Header.Clone()
+		rr.Header.Set("X-Truss-Token", caps.Token)
+		next.ServeHTTP(rw, rr)
+	})
+}
+
+func wbIsAuth(r *http.Request) bool {
+	v, _ := r.Context().Value(wbCtxKey{}).(bool)
+	return v
+}
+
+func (w *workbenchManager) register(mux *http.ServeMux, deps routerDeps, caps CapabilityDeps) {
+	mux.HandleFunc("GET /workbench", func(rw http.ResponseWriter, r *http.Request) { http.Redirect(rw, r, "/workbench/", http.StatusFound) })
+	mux.HandleFunc("GET /workbench/{$}", w.servePage)
+	mux.HandleFunc("GET /workbench/workbench.css", func(rw http.ResponseWriter, r *http.Request) { w.serveAsset(rw, "workbench_assets/workbench.css") })
+	mux.HandleFunc("GET /workbench/workbench.js", func(rw http.ResponseWriter, r *http.Request) { w.serveAsset(rw, "workbench_assets/workbench.js") })
+	mux.HandleFunc("GET /v1/workbench/me", func(rw http.ResponseWriter, r *http.Request) {
+		raw := wbCookie(r)
+		s := w.lookupSession(raw)
+		if s == nil {
+			writeJSON(rw, http.StatusUnauthorized, map[string]any{"error": "需要工作台会话"})
+			return
+		}
+		writeJSON(rw, http.StatusOK, map[string]any{"ok": true, "csrf": s.csrf, "idleExpiresAt": s.idleExpires, "absoluteExpiresAt": s.absoluteExp})
+	})
+	mux.HandleFunc("POST /v1/workbench/tickets", func(rw http.ResponseWriter, r *http.Request) {
+		if !authorized(r, caps.Token, caps.Insecure) {
+			writeJSON(rw, http.StatusForbidden, map[string]any{"error": "令牌无效"})
+			return
+		}
+		t := randomWBValue()
+		exp := time.Now().Add(wbTicketTTL)
+		w.mu.Lock()
+		for k, v := range w.tickets {
+			if time.Now().After(v.expires) {
+				delete(w.tickets, k)
+			}
+		}
+		w.tickets[t] = wbTicket{expires: exp}
+		w.mu.Unlock()
+		u := "http://" + r.Host + "/workbench/#ticket=" + t
+		writeJSON(rw, http.StatusOK, map[string]any{"ticket": t, "expiresAt": exp.UTC().Format(time.RFC3339), "url": u})
+	})
+	mux.HandleFunc("POST /v1/workbench/session", func(rw http.ResponseWriter, r *http.Request) {
+		if !sameOriginWrite(r) && r.Header.Get("Origin") != "" {
+			writeJSON(rw, http.StatusForbidden, map[string]any{"error": "拒绝跨源/Origin:null"})
+			return
+		}
+		body, _ := io.ReadAll(http.MaxBytesReader(rw, r.Body, 32<<10))
+		var req struct {
+			Ticket string `json:"ticket"`
+		}
+		if json.Unmarshal(body, &req) != nil || req.Ticket == "" {
+			writeJSON(rw, http.StatusBadRequest, map[string]any{"error": "缺少 ticket"})
+			return
+		}
+		now := time.Now()
+		w.mu.Lock()
+		t, ok := w.tickets[req.Ticket]
+		if ok {
+			delete(w.tickets, req.Ticket)
+		}
+		var raw, csrf string
+		if ok && now.Before(t.expires) {
+			raw, csrf = w.issueSessionLocked(now)
+			w.saveLocked()
+		}
+		w.mu.Unlock()
+		if raw == "" {
+			writeJSON(rw, http.StatusUnauthorized, map[string]any{"error": "ticket 无效、已使用或已过期"})
+			return
+		}
+		http.SetCookie(rw, &http.Cookie{Name: "truss_workbench", Value: raw, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: int(wbIdleTTL.Seconds())})
+		writeJSON(rw, http.StatusOK, map[string]any{"ok": true, "csrf": csrf})
+	})
+	mux.HandleFunc("POST /v1/workbench/session/token", func(rw http.ResponseWriter, r *http.Request) {
+		if !sameOriginWrite(r) && r.Header.Get("Origin") != "" {
+			writeJSON(rw, http.StatusForbidden, map[string]any{"error": "拒绝跨源/Origin:null"})
+			return
+		}
+		body, _ := io.ReadAll(http.MaxBytesReader(rw, r.Body, 32<<10))
+		var req struct {
+			Token string `json:"token"`
+		}
+		if json.Unmarshal(body, &req) != nil {
+			writeJSON(rw, http.StatusBadRequest, map[string]any{"error": "请求体不合法"})
+			return
+		}
+		if caps.Token == "" || subtle.ConstantTimeCompare([]byte(strings.TrimSpace(req.Token)), []byte(caps.Token)) != 1 {
+			time.Sleep(150 * time.Millisecond)
+			writeJSON(rw, http.StatusUnauthorized, map[string]any{"error": "admin token 不正确"})
+			return
+		}
+		now := time.Now()
+		w.mu.Lock()
+		raw, csrf := w.issueSessionLocked(now)
+		w.saveLocked()
+		w.mu.Unlock()
+		http.SetCookie(rw, &http.Cookie{Name: "truss_workbench", Value: raw, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: int(wbIdleTTL.Seconds())})
+		writeJSON(rw, http.StatusOK, map[string]any{"ok": true, "csrf": csrf})
+	})
+	mux.HandleFunc("POST /v1/workbench/logout", func(rw http.ResponseWriter, r *http.Request) {
+		raw := wbCookie(r)
+		if raw != "" {
+			w.mu.Lock()
+			delete(w.sessions, hashWBValue(raw))
+			w.saveLocked()
+			w.mu.Unlock()
+		}
+		http.SetCookie(rw, &http.Cookie{Name: "truss_workbench", Value: "", Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: -1})
+		writeJSON(rw, http.StatusOK, map[string]any{"ok": true})
+	})
+	mux.HandleFunc("GET /v1/workbench/snapshot", func(rw http.ResponseWriter, r *http.Request) {
+		if !wbIsAuth(r) && !authorized(r, caps.Token, caps.Insecure) {
+			writeJSON(rw, http.StatusUnauthorized, map[string]any{"error": "需要工作台会话"})
+			return
+		}
+		if deps.workbench == nil || deps.workbench.Snapshot == nil {
+			writeJSON(rw, http.StatusServiceUnavailable, map[string]any{"error": "工作台数据未接入"})
+			return
+		}
+		v, err := deps.workbench.Snapshot()
+		if err != nil {
+			writeJSON(rw, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+			return
+		}
+		m, ok := v.(map[string]any)
+		if !ok {
+			m = map[string]any{"data": v}
+		}
+		m["version"] = deps.version
+		m["dataDir"] = deps.dataDir
+		if deps.logs != nil {
+			m["logs"] = deps.logs(200)
+		}
+		writeJSON(rw, http.StatusOK, m)
+	})
+}
+
+func (w *workbenchManager) servePage(rw http.ResponseWriter, _ *http.Request) {
+	w.serveAsset(rw, "workbench_assets/workbench.html")
+}
+
+func (w *workbenchManager) serveAsset(rw http.ResponseWriter, name string) {
+	data, err := workbenchAssets.ReadFile(name)
+	if err != nil {
+		http.NotFound(rw, nil)
+		return
+	}
+	ct := mime.TypeByExtension(filepath.Ext(name))
+	if ct == "" {
+		ct = "application/octet-stream"
+	}
+	rw.Header().Set("Content-Type", ct)
+	rw.Header().Set("Cache-Control", "no-store")
+	rw.Header().Set("Referrer-Policy", "no-referrer")
+	rw.Header().Set("X-Content-Type-Options", "nosniff")
+	rw.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+	_, _ = rw.Write(data)
+}

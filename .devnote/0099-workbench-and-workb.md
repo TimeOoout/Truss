@@ -16,7 +16,7 @@
 ```
 
 - 日期：2026-12-24
-- 状态：已定，待实现（收口前时间允许则进第一切片；不阻塞已定 beta 主线）
+- 状态：首版部分实现（登录/ticket/cookie/CSRF、truss workbench CLI、只读 Overview/Projects/Runs/Logs/Rounds/Plugins；其余见实施记录）
 - 相关：0096（插件 Web UI：随插件包分发、沙箱挂载、独立作用域）、0098（round 惰性启动/活跃写提示）、0066（demo 页不再内嵌 admin token）、0082（Host/dataDir 所有权）、0097（rounds.lock 迁入 dataDir）
 
 ## 背景
@@ -221,3 +221,10 @@ E. 继续手动粘贴 admin token 到 `sessionStorage`：简单，但页面 JS �
 - 本机使用需要一次 `truss workbench` 登录，之后较长时间免登录；过期或宿主/凭证变化后重新运行即可；
 - 增加会话存储、CSRF/Origin 校验、cookie 认证中间件和页面维护成本；需要持续注意 cookie 不按端口隔离的边界，以及插件 UI 不得共享 admin 凭证；
 - 工作台若纳入本轮收口，会扩大 beta 的改动面；按切片控制：至少 A+B 只读版可进 beta，C 的写操作不阻塞发布。
+
+
+## 实施记录（2026-12-24）
+
+- 原型：20 张 light/dark HTML 已归档 `docs/workbench/prototypes/`。
+- 已实现：`/workbench/` 嵌入原生 HTML/CSS/JS（light/dark），替换 `/demo/` 重定向；`truss workbench`/`truss plugin ui` 读 admin.token 申请 60 秒 ticket 并打开 URL；`/v1/workbench/tickets|session|session/token|logout|me|snapshot`；`truss_workbench` HttpOnly/SameSite=Strict/Path=/，30 天滑动/90 天绝对，dataDir 持久化哈希 session+CSRF，admin token 指纹轮换失效；cookie 认证管理 API，写请求要求同源 Origin + `X-Truss-CSRF` 并拒绝 `Origin: null`；工作台内 Open UI 用 cookie+CSRF 申请插件 ticket 新 tab 打开。只读页面覆盖 Overview、Log viewer、Projects、Workflow runs、Rounds & journal、Plugin manager。
+- 尚未完成：Goals & approvals 聚合、Workflow choreographer、Build plugins 只留原型入口；审批/starting 响应与 0096 的剩余安全验收仍待后续。

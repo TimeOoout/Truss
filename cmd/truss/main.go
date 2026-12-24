@@ -96,6 +96,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "plugin" {
 		os.Exit(runPlugin(os.Args[2:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "workbench" {
+		os.Exit(runWorkbench(os.Args[2:]))
+	}
 	// `truss status` / `truss logs`：宿主级观测 CLI。
 	if len(os.Args) > 1 && os.Args[1] == "status" {
 		os.Exit(runStatus(os.Args[2:]))

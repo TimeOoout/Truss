@@ -238,6 +238,7 @@ func Run(ctx context.Context, cfg Config) error {
 			Info: st.pluginUIInfo, Asset: st.pluginUIAsset, Instances: st.pluginUIInstances,
 			Call: st.callUIPlugin, Calls: st.listPluginUICalls,
 		}),
+		httpapi.WithWorkbench(httpapi.WorkbenchDeps{DataDir: dataDir, Snapshot: st.workbenchSnapshot}),
 		httpapi.WithRunLister(func() (any, error) { return st.listRuns(), nil }),
 		httpapi.WithRunGetter(func(id string) (any, error) { return st.getRun(id) }),
 		httpapi.WithRunAnswerer(st.answerRun),

@@ -32,6 +32,7 @@ var topLevelHelp = []helpEntry{
 	{"hook", "agent 宿主 hook（session-start / pre-tool / post-tool；-host claude-code）"},
 	{"mcp", "stdio MCP 治理面（默认只读；-allow-write 启用写工具）"},
 	{"plugin", "install（zip/目录 bundle）、list、status、manifest、open/close/uninstall"},
+	{"workbench", "登录只读工作台（读 admin.token 申请一次性 ticket 并打开浏览器）"},
 	{"status", "宿主健康与插件状态"},
 	{"logs", "宿主最近事件（-lines N / -json）"},
 	{"check", "通过宿主调用 /v1/check（manifest JSON 文件或 stdin）"},
@@ -62,7 +63,9 @@ func helpFor(name string) (string, bool) {
 	case "run":
 		return "用法:\n  truss run [-addr 地址] [-data 目录] [-workflow id] [项目目录]\n  truss run list [-addr 地址] [-data 目录] [-json]\n  truss run get <run-id> [-addr 地址] [-data 目录] [-json]", true
 	case "plugin":
-		return "用法:\n  truss plugin install [-addr 地址] [-data 目录] [--builtin id,id] [<zip | 含 *.zip 的目录>...]\n  truss plugin list|status|manifest <id>|open|close|uninstall ...\n内嵌 bundle: dev-workflow / site-workflow / cr-ledger（--builtin）。插件运维通过运行中的宿主 HTTP + admin.token 执行。", true
+		return "用法:\n  truss plugin install [-addr 地址] [-data 目录] [--builtin id,id] [<zip | 含 *.zip 的目录>...]\n  truss plugin list|status|manifest <id>|open|close|uninstall ...\n  truss plugin ui <plugin> [-no-open]\n内嵌 bundle: dev-workflow / site-workflow / cr-ledger（--builtin）。插件运维通过运行中的宿主 HTTP + admin.token 执行。", true
+	case "workbench":
+		return "用法: truss workbench [-addr 地址] [-data 目录] [-no-open]\n读 <data>/admin.token 申请一次性 60 秒 ticket，打开 /workbench/#ticket=...，由工作台页面换 HttpOnly truss_workbench cookie。", true
 	case "status":
 		return "用法: truss status [-addr 地址] [-data 目录] [-json]", true
 	case "logs":

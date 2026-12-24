@@ -12,7 +12,7 @@
 
 受保护 UI 的规则：**有本作用域有效 cookie 直接进入；首次进入/无有效 cookie 用一次性 ticket 换 cookie**。`truss_workbench`（`Path=/`）与 `truss_ui`（`Path=/ui/<name>/`）身份、cookie、TTL 与权限互不复用；插件 UI 路由不得读取 workbench cookie。直接打开网址但无 cookie/ticket 只显示引导（运行 `truss workbench` / `truss plugin ui <name>`，或从工作台进入），不能自动签发 ticket。
 
-1. ticket 来源：CLI `truss plugin ui <name>`（或 `truss workbench`）读本地 `admin.token`；或已登录工作台带 `truss_workbench` cookie + CSRF 调 `POST /v1/plugins/<name>/ui-ticket` 申请。当前宿主也保留了 admin 令牌调用该接口的入口。手动 token 兜底只用于登录页提交换票，提交后清空，不写 storage。
+1. ticket 来源：CLI `truss plugin ui <name> [-no-open]`（或 `truss workbench`）读本地 `admin.token`；或已登录工作台带 `truss_workbench` cookie + CSRF 调 `POST /v1/plugins/<name>/ui-ticket` 申请。当前宿主也保留了 admin 令牌调用该接口的入口。手动 token 兜底只用于登录页提交换票，提交后清空，不写 storage。
 2. 在新 tab 打开返回的 `url`：`/ui/<name>/#ticket=...`；fragment 不发给服务器。
 3. 薄壳页 `POST /ui/<name>/session` 提交 `{ticket}`：ticket 原子消费、TTL 60 秒、仅内存，成功后签发 `truss_ui` cookie（HttpOnly、SameSite=Strict、Path=/ui/<name>/、默认 30 分钟滑动、2 小时绝对上限；loopback HTTP 不设 Secure），并清掉地址栏 ticket。卸载/升级插件、重启 Host 后旧 ticket/cookie 失效。
 4. 壳页在 `sandbox="allow-scripts"` 的 iframe 中加载 `/ui/<name>/assets/` + `ui.entry` 相对 UI 目录的文件；不带 `allow-same-origin`。插件页顶层访问同样带 `Content-Security-Policy: sandbox allow-scripts`。assets 响应严格 MIME、`X-Content-Type-Options: nosniff`、`Cache-Control: no-store`，禁止目录列表与目录外文件。

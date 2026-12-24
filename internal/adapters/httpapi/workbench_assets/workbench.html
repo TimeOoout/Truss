@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Truss Workbench</title>
+  <link rel="stylesheet" href="/workbench/workbench.css">
+</head>
+<body>
+  <main id="signin" class="signin">
+    <section class="signin-card">
+      <div class="brand"><span class="mark">T</span><span>Truss Workbench</span></div>
+      <p class="eyebrow">LOCAL ADMIN CONSOLE</p>
+      <h1>登录 Truss Workbench</h1>
+      <p id="signin-message" class="muted">请运行 <code>truss workbench</code> 打开已签票的页面，或从本机工作台入口进入。</p>
+      <p class="muted small">首次进入需要一次性 ticket 换 <code>truss_workbench</code> HttpOnly 会话；页面不会自动签发 ticket，也不会保存管理员 token。</p>
+      <form id="token-form" class="token-form">
+        <label for="token-input">手动 token 兜底（仅用于登录换会话）</label>
+        <div class="row">
+          <input id="token-input" name="token" type="password" autocomplete="off" placeholder="粘贴 &lt;data&gt;/admin.token">
+          <button class="primary" type="submit">登录</button>
+        </div>
+      </form>
+      <p id="signin-error" class="error" role="alert"></p>
+      <div class="theme-row">
+        <button class="ghost" data-theme-toggle="light" type="button">Light</button>
+        <button class="ghost" data-theme-toggle="dark" type="button">Dark</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="app" class="shell" hidden>
+    <aside class="sidebar">
+      <div class="sidebar-brand"><span class="mark">T</span><strong>Truss</strong><span class="muted">Workbench</span></div>
+      <nav class="nav" aria-label="Workbench navigation">
+        <p class="nav-label">HOST</p>
+        <button data-view="overview">01 <span>Overview</span></button>
+        <button data-view="logs">02 <span>Log viewer</span></button>
+        <button data-view="projects">03 <span>Projects</span></button>
+        <p class="nav-label">BUILD</p>
+        <button data-view="choreographer">04 <span>Workflow choreographer</span></button>
+        <button data-view="runs">05 <span>Workflow runs</span></button>
+        <button data-view="rounds">06 <span>Rounds &amp; journal</span></button>
+        <button data-view="plugins">07 <span>Plugin manager</span></button>
+        <button data-view="build">08 <span>Build plugins</span></button>
+        <p class="nav-label">OPERATE</p>
+        <button data-view="goals">09 <span>Goals &amp; approvals</span></button>
+      </nav>
+      <div class="sidebar-foot">
+        <button id="theme-toggle" class="ghost" type="button">Light / Dark</button>
+        <button id="logout" class="ghost danger" type="button">Sign out</button>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div><p class="eyebrow">TRUSS / WORKBENCH</p><h1 id="page-title">Overview</h1></div>
+        <div class="top-actions"><span id="host-badge" class="badge ok">CONNECTED</span><button id="refresh" class="ghost" type="button">Refresh</button></div>
+      </header>
+      <div id="content" class="content"><p class="muted">Loading…</p></div>
+      <footer class="footer"><span id="version"></span><span id="stamp"></span></footer>
+    </main>
+  </div>
+  <script src="/workbench/workbench.js"></script>
+</body>
+</html>

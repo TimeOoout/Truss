@@ -247,3 +247,5 @@ POST /ui/<plugin>/api/call
 - 主体已实现：`ui.entry/instances/tools` manifest 校验与 build zip/registry 哈希；`/ui/<plugin>/` 壳页、ticket/HttpOnly cookie、sandbox iframe/postMessage；实例列表/调用（standalone 与 project runtime）；`instances/standalone` / `instances/projects/<id>` + `TRUSS_INSTANCE_ID`；`runs/plugins/<callId>/call.json` 与 `/api/calls`；docs/plugin-ui.md。全量 go test/vet/linux build 与 default workflow 通过。
 - 未完成/后续：真实浏览器 iframe 跨源 DOM/sessionStorage E2E、演示插件示例页面（用新的 bridge 协议）、清理策略更细的字节/TTL 配置与独立安全验收。
 - 2026-12-24 认证模型同步：设计改为两种互不复用的作用域 cookie、首次进入 ticket→cookie、ticket 60 秒/cookie 30 分钟滑动+2 小时绝对上限、`POST /ui/<plugin>/session`；补齐审批/冷启动/CSRF/调用记录边界。代码先从旧 `/api/session` 切到新 `/session`、ticket TTL 60 秒、会话 30 分钟；CLI `truss plugin ui`、工作台 cookie/CSRF 与审批/starting 响应仍随 0099/后续切片落地，不能视为已完成。
+
+- 2026-12-24 后续：0099 首版已落地 `truss workbench` / `truss plugin ui`、workbench cookie+CSRF（工作台内申请插件 ticket）、`/v1/workbench/*`；插件 UI ticket 仍 60 秒，`truss_ui` cookie 30 分钟滑动/2 小时绝对。剩余见 0099 实施记录。

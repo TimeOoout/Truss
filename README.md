@@ -292,7 +292,7 @@ Signed-off-by: Your Real Name <you@example.com>
 只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.6.2-alpha**：DSH 多会话 hook、0097 rounds.lock 迁移、0096 插件 Web UI 已实现；0098 惰性 round 与 access / 0099 工作台设计已归档待实现；版本规则仅新阶段边界才 MINOR+1。
+当前为 **v2.6.2-alpha**：DSH 多会话 hook、0097 rounds.lock 迁移、0096 插件 Web UI、0099 工作台登录与只读首版已实现；0098 惰性 round 与 access 待实现；版本规则仅新阶段边界才 MINOR+1。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 许可与社区

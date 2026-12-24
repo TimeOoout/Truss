@@ -16,7 +16,7 @@
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
 - 当前版本：**v2.6.2-alpha**
 - 版本名：**Still_Here**
-- 发布阶段：**alpha**（v2.6.2-alpha：DSH 多会话 hook、0097 rounds.lock 迁 dataDir、0096 插件 Web UI（manifest/zip UI、ticket+CSP sandbox iframe、standalone/项目实例路由、per-runtime 插件数据、runs/plugins 直接调用记录）已实现；0098/0099 待实现；版本规则仅新阶段边界才 MINOR+1（§0.2.2）；v2.6.0-beta 已 tag 收口）
+- 发布阶段：**alpha**（v2.6.2-alpha：DSH 多会话 hook、0097 rounds.lock、0096 插件 Web UI、0099 工作台登录/只读首版（/workbench、truss workbench、ticket→持久 cookie、CSRF、嵌入页面）已实现；0098 待实现；工作台 goals/approvals 聚合与 choreographer/build 交互后续；版本规则仅新阶段边界才 MINOR+1（§0.2.2））
 - 最后核对：2026-12-24
 - 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.6.2-alpha（多会话 DSH hook 实现 + 0096 插件 Web UI 设计）
 <!-- END CR-LEDGER:ROADMAP-TOP -->
@@ -375,6 +375,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-24 | 实现 0099 工作台首版：归档 20 张 light/dark 原型到 docs/workbench/prototypes；`/workbench/` 嵌入单页替换 `/demo/`，`truss workbench` 申请一次性 60 秒 ticket 换 `truss_workbench` HttpOnly cookie（30 天滑动/90 天绝对、持久化哈希 session、admin token 轮换失效）、手动 token 兜底、logout、`/v1/workbench/me|snapshot`；cookie 认证管理 API，写请求同源 Origin+CSRF 拒绝 Origin:null；`truss plugin ui` 与工作台 Open UI 申请插件 ticket；只读 Overview/Projects/Runs/Logs/Rounds/Plugin manager，Goals/approvals、choreographer/build 为原型入口后续。全量 test/vet/linux build 与 default workflow `20261224-133317-b3dc` 通过；重建 exe 真实 smoke：`truss workbench -no-open` → ticket → cookie session → `/me` → snapshot 200（projects=1 plugins=3 runs=70 logs=10）→ `/workbench/` 200。 |
 | 2026-12-24 | 同步 0096/0099 统一认证模型：作用域 cookie `truss_workbench`/`truss_ui` 互不复用、首次进入 ticket→cookie、无 cookie/ticket 只显示引导不自动签发、ticket 60秒/cookie 30分钟滑动+2小时绝对、`POST /ui/<plugin>/session`、CLI/工作台 ticket 来源与 manual token 兜底、Origin:null/CSRF 边界、审批/starting/超时调用语义、calls 权限与 plugin.call/bus 不进 runs/plugins、ui.tools 保留工具、静态资源 nosniff/无目录列表/映射规则、修正独立端口笔误。代码先把旧 `/api/session` 迁到 `/session`、ticket TTL 60s 与会话30m；CLI/工作台/审批响应后续落地；全量 go test/vet/linux build 与 default workflow `20261224-125817-e8a9` 通过。 |
 | 2026-12-24 | 实现 0096 插件 Web UI 主体：manifest 可选 `ui.entry/instances/tools` 严格校验，build 将入口目录静态文件打同一 zip，registry 安装/哈希校验；单端口 `/ui/<plugin>/` 薄壳 + ticket 换 HttpOnly SameSite=Strict `truss_ui` cookie + sandbox iframe/postMessage bridge + CSP/no-store/no-referrer；`/api/instances` 返回 standalone + 已注册项目不启动 runtime，`/api/call` standalone 主 stack、project runtime；插件数据改为 `instances/standalone` / `instances/projects/<id>` 并注入 `TRUSS_INSTANCE_ID`；新增 `runs/plugins/<callId>/call.json`（truss.plugin-call/v1，成功失败均记，500 条上限）及 `/api/calls`；新增 manifest/build/HTTP UI 合约测试与 docs/plugin-ui.md；全量 go test/vet/linux build 通过，default workflow `20261224-104637-60d2` 通过。 |
 | 2026-12-24 | 实现 0097：round 跨进程锁 `rounds.lock` 从项目 `.truss/` 迁入 dataDir 的 `projects/<projectID>/`（`Store.lock` 使用 stateDir；Unix/Win 锁语义不变）；round Start/Finish/Renew 不再创建项目 `.truss/`，旧残留不自动清。补 stateDir 锁位置/空锁文件/无项目 .truss 回归测试；更新 architecture/quickstart/README 与 roundselfcheck 注释；保留模板 `.gitignore` 的 `.truss/`（`truss build` 默认 out/work 仍是 cwd `.truss/.temp`，与 round 无关）；default workflow `20261224-103140-c3b5` 通过；新 exe 新建临时项目真实 start/finish smoke：项目目录始终无 `.truss/`，`<data>/projects/<id>/rounds.lock` 存在。 |

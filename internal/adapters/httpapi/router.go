@@ -61,6 +61,7 @@ type routerDeps struct {
 	goalAction      func(context.Context, string, map[string]any) (any, error)
 	standaloneCall  func(context.Context, string, string, json.RawMessage) (any, error)
 	pluginUI        *PluginUIDeps
+	workbench       *WorkbenchDeps
 
 	// listRuns / getRun 返回工作流运行历史（可为 nil → 503）。
 	listRuns  func() (any, error)
@@ -195,18 +196,22 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	}
 
 	mux := http.NewServeMux()
+	var wb *workbenchManager
+	if deps.workbench != nil {
+		wb = newWorkbench(*deps.workbench, deps.capability.Token)
+		wb.register(mux, deps, deps.capability)
+	}
 
-	// 演示页：独立模板同源托管；/ 重定向到 /demo/（页面不再内嵌 admin token）。
+	// 0099：工作台替代演示页；旧 /demo/ 保留重定向。
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/demo/", http.StatusFound)
+		http.Redirect(w, r, "/workbench/", http.StatusFound)
 	})
 	mux.HandleFunc("GET /demo", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/demo/", http.StatusFound)
+		http.Redirect(w, r, "/workbench/", http.StatusMovedPermanently)
 	})
-	mux.HandleFunc("GET /demo/{$}", handleDemo(pageInfo{
-		Version: deps.version,
-		DataDir: deps.dataDir,
-	}))
+	mux.HandleFunc("GET /demo/{$}", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/workbench/", http.StatusMovedPermanently)
+	})
 
 	// 健康检查：给托盘、外部探活和运维用。
 	// 不挂 /v1 前缀，因为它描述的是进程本身，不是业务资源。
@@ -307,22 +312,32 @@ func NewRouter(version string, opts ...Option) http.Handler {
 
 	// panic 统一只由最外层 withLogging 处理（它既回 500 又写 crash 现场）；这里不再包 recover（CR-073）。
 	// 只读 GET /v1/*（插件列表/状态/清单、日志、runs）统一要求管理员令牌（CR-182）。
+	if wb != nil {
+		return wb.withAuth(requireAdminV1GET(mux, deps.capability), deps.capability)
+	}
 	return requireAdminV1GET(mux, deps.capability)
 }
 
 func requireAdminV1GET(next http.Handler, deps CapabilityDeps) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && strings.HasPrefix(r.URL.Path, "/v1/") {
+			// 0099 workbench: /me returns 401 itself; /snapshot checks cookie/admin itself.
+			if strings.HasPrefix(r.URL.Path, "/v1/workbench/") {
+				next.ServeHTTP(w, r)
+				return
+			}
 			projectScope := strings.HasPrefix(r.URL.Path, "/v1/approvals") || strings.HasPrefix(r.URL.Path, "/v1/runs")
 			if projectScope {
 				// 0082 token 方案 B：项目端点只认 project token，admin 不再借 X-Truss-Project 进入。
-				if deps.ProjectTokenDir == nil {
+				if !wbIsAuth(r) && deps.ProjectTokenDir == nil {
 					writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
 					return
 				}
-				if _, ok := deps.ProjectTokenDir(r.Header.Get("X-Truss-Token")); !ok {
-					writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效（项目端点需要 project token）"})
-					return
+				if !wbIsAuth(r) {
+					if _, ok := deps.ProjectTokenDir(r.Header.Get("X-Truss-Token")); !ok {
+						writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效（项目端点需要 project token）"})
+						return
+					}
 				}
 			} else if !authorized(r, deps.Token, deps.Insecure) {
 				writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})

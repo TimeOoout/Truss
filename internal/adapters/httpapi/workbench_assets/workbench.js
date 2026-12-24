@@ -108,9 +108,22 @@
   }
   function renderGoals(s) {
     const goals = s.goals || [], approvals = s.approvals || [];
-    return `<div class="notice">Goals and approvals aggregation is reserved for the next workbench slice. Existing host approval APIs remain authoritative.</div>
-      <div class="cards"><div class="card"><div class="label">Goals</div><div class="value">${goals.length}</div></div><div class="card"><div class="label">Pending approvals</div><div class="value">${approvals.length}</div></div></div>
-      <section class="panel"><div class="empty">${goals.length || approvals.length ? "Data returned by host." : "No goals or pending approvals exposed in this snapshot."}</div></section>`;
+    const pending = approvals.filter(a => a.status === "pending");
+    return `<div class="cards"><div class="card"><div class="label">Goals</div><div class="value">${goals.length}</div></div><div class="card"><div class="label">Pending approvals</div><div class="value">${pending.length}</div></div><div class="card"><div class="label">Approval history</div><div class="value">${approvals.length}</div></div></div>
+      <section class="panel"><div class="panel-head"><h2>Goals</h2></div>${goals.length ? `<div class="table-wrap"><table><thead><tr><th>Goal</th><th>Project</th><th>Status</th><th>Stages</th><th>Rounds</th><th>Detail</th></tr></thead><tbody>
+      ${goals.map(g => { const x=g.goal||{}; return `<tr><td><strong>${esc(x.goal || x.id)}</strong></td><td class="mono">${esc(g.projectId)}</td><td><span class="badge">${esc(x.status || "")}</span></td><td>${esc(x.currentStage ?? 0)} / ${(x.stages||[]).length}</td><td>${esc(x.totalRounds ?? 0)}</td><td><details><summary>JSON</summary><pre class="pre">${esc(JSON.stringify(x,null,2))}</pre></details></td></tr>`; }).join("")}
+      </tbody></table></div>` : `<div class="empty">No goal files under dataDir/projects/&lt;id&gt;/goals.</div>`}</section>
+      <section class="panel"><div class="panel-head"><h2>Pending approvals</h2></div>${pending.length ? `<div class="table-wrap"><table><thead><tr><th>ID</th><th>Plugin</th><th>Capability</th><th>Run</th><th>Reason</th></tr></thead><tbody>
+      ${pending.map(a => `<tr><td class="mono">${esc(a.id)}</td><td>${esc(a.plugin)}</td><td>${esc(a.capability)}</td><td class="mono">${esc(a.runId || "—")}</td><td>${esc(a.reason || "—")}</td></tr>`).join("")}
+      </tbody></table></div>` : `<div class="empty">No pending approvals in loaded project runtimes.</div>`}</section>
+      <section class="panel"><div class="panel-head"><h2>Approval history</h2></div>${approvals.length ? `<div class="table-wrap"><table><thead><tr><th>ID</th><th>Status</th><th>Plugin</th><th>Capability</th><th>Requested</th></tr></thead><tbody>
+      ${approvals.map(a => `<tr><td class="mono">${esc(a.id)}</td><td>${esc(a.status)}</td><td>${esc(a.plugin)}</td><td>${esc(a.capability)}</td><td>${esc(a.requestedAt || "")}</td></tr>`).join("")}
+      </tbody></table></div>` : `<div class="empty">No approval records in memory.</div>`}</section>`;
+  }
+  function renderChoreographer(s) {
+    const ws = s.workflows || [];
+    return `<div class="notice">Workflow definitions are read from each registered project's truss.project/workflows/ directory. Editing remains file/CLI based in this slice.</div>
+      ${ws.length ? ws.map(w => { const x=w.workflow||{}; const nodes=x.nodes||x.steps||[]; return `<section class="panel"><div class="panel-head"><h2>${esc(w.id)} <span class="muted small">· ${esc(w.project)}</span></h2><span class="badge">${nodes.length} nodes</span></div><div class="panel-body"><div class="muted small mono">${esc(w.projectId)}</div><ol>${nodes.map(n => `<li><strong>${esc(n.id || "node")}</strong> <span class="muted">${esc(n.builtin || (n.plugin ? n.plugin + " · " + (n.tool||"") : ""))}</span></li>`).join("")}</ol><details><summary>Workflow JSON</summary><pre class="pre">${esc(JSON.stringify(x,null,2))}</pre></details></div></section>`; }).join("") : `<section class="panel"><div class="empty">No workflow definitions found for registered projects.</div></section>`}`;
   }
   function renderLogs(s) {
     const logs = s.logs || [];
@@ -136,7 +149,7 @@
     else if (v === "plugins") $("#content").innerHTML = renderPlugins(s);
     else if (v === "goals") $("#content").innerHTML = renderGoals(s);
     else if (v === "logs") $("#content").innerHTML = renderLogs(s);
-    else if (v === "choreographer") $("#content").innerHTML = renderPlaceholder("Workflow choreographer", "The static prototype has been imported as design source. Interactive editing is deferred to a later slice; existing workflows remain editable via files and truss project tools.");
+    else if (v === "choreographer") $("#content").innerHTML = renderChoreographer(s);
     else if (v === "build") $("#content").innerHTML = renderPlaceholder("Build plugins", "Plugin build remains available through truss build. The workbench build workflow UI is deferred to a later slice.");
     else $("#content").textContent = "Unknown view.";
     $$("[data-action=go]").forEach(el => el.onclick = (e) => { e.preventDefault(); state.view = el.dataset.view; render(); });

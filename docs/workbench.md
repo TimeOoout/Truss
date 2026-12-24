@@ -1,6 +1,6 @@
 # Truss Workbench（0099）
 
-`/workbench/` 是内嵌在单 exe 里的只读管理控制台，替换 `/demo/`（旧地址 301 到 `/workbench/`）。原型来自 `docs/workbench/prototypes/` 的 20 张 light/dark 静态导出。
+`/workbench/` 是内嵌在单 exe 里的只读管理控制台，替换 `/demo/`（旧地址 301 到 `/workbench/`）。原型来自 `docs/workbench/prototypes/` 的 18 张 light/dark 静态导出（按用户要求去掉 sign-in 两张；登录引导仍由工作台页面提供）。
 
 ## 登录
 
@@ -24,6 +24,8 @@ truss workbench -no-open        # 只打印 URL
 - Log viewer：最近宿主事件与过滤
 - Rounds & journal：各项目 rounds.json 当前/最近 round 摘要
 - Plugin manager：已安装插件；有 UI 的插件可申请 ticket 打开
-- Goals & approvals、Workflow choreographer、Build plugins：原型入口已留，聚合与交互仍是后续切片（不伪造数据）
+- Goals & approvals：从各项目 goals/*.json 读取目标；从已加载的项目 runtime 读取 pending/历史审批
+- Workflow choreographer：只读读取已注册项目的 truss.project/workflows/*.json 与节点列表
+- Build plugins：原型入口已留，构建仍走 `truss build`，交互是后续切片
 
 页面只用嵌入的 `/workbench/workbench.css`、`/workbench/workbench.js`，无 CDN/外链；CSP `default-src 'self'`，no-store/no-referrer/nosniff。支持 light/dark。

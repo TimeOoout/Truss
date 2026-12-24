@@ -87,8 +87,61 @@ func (s *stack) workbenchSnapshot() (any, error) {
 	if len(runs) > 200 {
 		runs = runs[:200]
 	}
+	goals := []map[string]any{}
+	approvals := []map[string]any{}
+	workflows := []map[string]any{}
+	s.projectReg().Lock()
+	for _, pc := range s.projectReg().ProjectsLocked() {
+		if pc == nil || pc.Approvals == nil {
+			continue
+		}
+		for _, ap := range pc.Approvals.List("") {
+			raw, _ := json.Marshal(ap)
+			var m map[string]any
+			if json.Unmarshal(raw, &m) == nil {
+				m["projectId"] = pc.ID
+				approvals = append(approvals, m)
+			}
+		}
+	}
+	s.projectReg().Unlock()
+	for id, p := range projects {
+		if rawDir, ok := p["root"].(string); ok && rawDir != "" {
+			wfDir := filepath.Join(rawDir, "truss.project", "workflows")
+			if ents, err := os.ReadDir(wfDir); err == nil {
+				for _, e := range ents {
+					if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
+						continue
+					}
+					raw, rerr := os.ReadFile(filepath.Join(wfDir, e.Name()))
+					if rerr != nil {
+						continue
+					}
+					var wf any
+					if json.Unmarshal(raw, &wf) == nil {
+						workflows = append(workflows, map[string]any{"projectId": id, "project": p["name"], "id": strings.TrimSuffix(e.Name(), ".json"), "workflow": wf})
+					}
+				}
+			}
+		}
+		if ents, err := os.ReadDir(filepath.Join(s.dataDir, "projects", id, "goals")); err == nil {
+			for _, e := range ents {
+				if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
+					continue
+				}
+				raw, rerr := os.ReadFile(filepath.Join(s.dataDir, "projects", id, "goals", e.Name()))
+				if rerr != nil {
+					continue
+				}
+				var goal any
+				if json.Unmarshal(raw, &goal) == nil {
+					goals = append(goals, map[string]any{"projectId": id, "goal": goal})
+				}
+			}
+		}
+	}
 	return map[string]any{
 		"projects": projectList, "rounds": rounds, "plugins": plugins, "runs": runs,
-		"goals": []any{}, "approvals": []any{},
+		"goals": goals, "approvals": approvals, "workflows": workflows,
 	}, nil
 }

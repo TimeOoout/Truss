@@ -228,3 +228,5 @@ E. 继续手动粘贴 admin token 到 `sessionStorage`：简单，但页面 JS �
 - 原型：20 张 light/dark HTML 已归档 `docs/workbench/prototypes/`。
 - 已实现：`/workbench/` 嵌入原生 HTML/CSS/JS（light/dark），替换 `/demo/` 重定向；`truss workbench`/`truss plugin ui` 读 admin.token 申请 60 秒 ticket 并打开 URL；`/v1/workbench/tickets|session|session/token|logout|me|snapshot`；`truss_workbench` HttpOnly/SameSite=Strict/Path=/，30 天滑动/90 天绝对，dataDir 持久化哈希 session+CSRF，admin token 指纹轮换失效；cookie 认证管理 API，写请求要求同源 Origin + `X-Truss-CSRF` 并拒绝 `Origin: null`；工作台内 Open UI 用 cookie+CSRF 申请插件 ticket 新 tab 打开。只读页面覆盖 Overview、Log viewer、Projects、Workflow runs、Rounds & journal、Plugin manager。
 - 尚未完成：Goals & approvals 聚合、Workflow choreographer、Build plugins 只留原型入口；审批/starting 响应与 0096 的剩余安全验收仍待后续。
+
+- 0099 续（2026-12-24）：workbench snapshot 接真实 goals（项目 goals 文件）与 approvals（runtime 内存），新增只读 workflow 定义读取，页面 Goals & approvals / Workflow choreographer 不再占位；Build plugins 仍后续；sign-in 两张原型按用户要求移除，保留实际登录引导与 ticket→cookie 流程。

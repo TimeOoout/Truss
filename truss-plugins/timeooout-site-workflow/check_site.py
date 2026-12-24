@@ -6,7 +6,7 @@ Checks performed:
 * the generated home page carries the live ROADMAP version and milestone state,
   and its footer links to the repository and the author's email;
 * both archive landing pages list local (not GitHub) pages for every entry;
-* the Docs tab includes every Markdown document and asset from docs/;
+* the Docs tab includes every Markdown document and publishable web asset from docs/;
 * every page carries Open Graph / Twitter metadata and the local 1200×630
   sharing image, with no external Google Fonts dependency;
 * local links and images inside the built HTML resolve to files in the site;
@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_site import (  # noqa: E402
     ROOT,
     generated_path,
+    is_docs_asset,
     parse_devnote_index,
     parse_roadmap,
     public_url,
@@ -377,9 +378,7 @@ def check_site(site_dir: Path) -> tuple[list[str], dict[str, int]]:
     docs_pages = sorted(
         path for path in tracked if path.startswith("docs/") and path.endswith(".md")
     )
-    docs_assets = sorted(
-        path for path in tracked if path.startswith("docs/") and not path.endswith(".md")
-    )
+    docs_assets = sorted(path for path in tracked if is_docs_asset(path))
     docs_landing = site_dir / "docs" / "index.html"
     docs_parser = pages.get(docs_landing.resolve())
     if docs_parser is None:

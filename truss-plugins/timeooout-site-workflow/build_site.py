@@ -305,12 +305,28 @@ def head_revision() -> str:
     return (os.environ.get("GITHUB_SHA") or git_output("rev-parse", "HEAD")).strip()
 
 
+def is_docs_asset(source: str) -> bool:
+    """Return whether a non-Markdown docs/ file is a public web asset.
+
+    ``docs/embed.go`` is Go source for the binary's embedded documentation
+    (it uses ``//go:embed *.md``); copying it into ``site/docs`` would make
+    ``go test ./...`` compile the generated tree and fail.
+    """
+    return (
+        source.startswith("docs/")
+        and not source.endswith(".md")
+        and not source.endswith(".go")
+    )
+
+
 def published_sources(tracked: set[str]) -> list[str]:
-    selected = [
-        name
-        for name in tracked
-        if name == ROADMAP or name.startswith(PUBLISHED_PREFIXES)
-    ]
+    selected = []
+    for name in tracked:
+        if name != ROADMAP and not name.startswith(PUBLISHED_PREFIXES):
+            continue
+        if name.startswith("docs/") and not name.endswith(".md") and not is_docs_asset(name):
+            continue
+        selected.append(name)
     return sorted(selected)
 
 
@@ -908,7 +924,7 @@ def collect_docs_data(
 
     assets: list[dict] = []
     for source in sorted(tracked):
-        if not source.startswith("docs/") or source.endswith(".md"):
+        if not is_docs_asset(source):
             continue
         name = source[len("docs/") :]
         info = DOCS_ASSET_PRESENTATION.get(name)

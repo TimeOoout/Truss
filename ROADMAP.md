@@ -375,6 +375,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-24 | 修复 workbench 文档接入：排除 `docs/embed.go`（Go embed 源文件）进入站点与 Docs 资产列表，避免生成 `site/docs` 被 `go test ./...` 编译报 `*.md: no matching files found`；`site-workflow 1.1.3` |
 | 2026-12-24 | 站点支持 0099 工作台静态原型：`docs/**/*.html` 在 MkDocs hook 中注入 SEO/OG/Twitter 元数据并去 Google Fonts 外链（源文件不改）；Docs 页把原型按 `工作台原型` 展示并显示 HTML 徽标；`site-workflow 1.1.2`；site check 285 HTML 页全通过 |
 | 2026-12-24 | 0096 调用语义补齐：project runtime 未启动→503 starting + Retry-After + 后台启动；active workflow→409 runtime_busy；UI 并发上限4→429；30s超时→504；新 pending approval→409 approval_required+approvalId；UI调用失败/超时仍写runs/plugins。真实InPrivate Edge E2E通过：手动token登录切换、English/中文、Build只读页（CUA驱动）。归档0100《便携嵌入形态、项目插件分发与 Truss 开发包》（原样，devnote/README与ROADMAP索引已重建；当前不改实现）。全量test/vet/linux通过，default workflow `20261224-141136-5b96` 通过；0100 records-validate + index-build 通过。 |
 | 2026-12-24 | 0099 剩余切片：新增工作台 English/中文切换（所有导航/视图/表格/空状态/提示/sign-in 文本；默认跟随浏览器语言，localStorage 只存语言）；Build plugins 接只读数据：`<dataDir>/src` 源码目录、CLI 构建步骤、build 相关日志；`docs/workbench.md` 更新。全量 test/vet/linux 与 default workflow `20261224-135857-25f0` 通过；smoke snapshot buildSources=0 workflows=4、双语资产served。浏览器 E2E 脚本已写但 DSH 沙箱下 Edge headless 启动失败，未验证。 |

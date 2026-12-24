@@ -6,9 +6,11 @@ package app
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/TimeOoout/truss/internal/contract/manifest"
 	"github.com/TimeOoout/truss/internal/host"
@@ -90,6 +92,28 @@ func (s *stack) workbenchSnapshot() (any, error) {
 	goals := []map[string]any{}
 	approvals := []map[string]any{}
 	workflows := []map[string]any{}
+	buildSources := []map[string]any{}
+	if entries, err := os.ReadDir(filepath.Join(s.dataDir, "src")); err == nil {
+		for _, e := range entries {
+			if !e.IsDir() {
+				continue
+			}
+			dir := filepath.Join(s.dataDir, "src", e.Name())
+			files := 0
+			var latest time.Time
+			_ = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+				if err != nil || d.IsDir() {
+					return nil
+				}
+				files++
+				if info, ierr := d.Info(); ierr == nil && info.ModTime().After(latest) {
+					latest = info.ModTime()
+				}
+				return nil
+			})
+			buildSources = append(buildSources, map[string]any{"name": e.Name(), "files": files, "updatedAt": latest.UTC().Format(time.RFC3339)})
+		}
+	}
 	s.projectReg().Lock()
 	for _, pc := range s.projectReg().ProjectsLocked() {
 		if pc == nil || pc.Approvals == nil {
@@ -142,6 +166,6 @@ func (s *stack) workbenchSnapshot() (any, error) {
 	}
 	return map[string]any{
 		"projects": projectList, "rounds": rounds, "plugins": plugins, "runs": runs,
-		"goals": goals, "approvals": approvals, "workflows": workflows,
+		"goals": goals, "approvals": approvals, "workflows": workflows, "buildSources": buildSources,
 	}, nil
 }

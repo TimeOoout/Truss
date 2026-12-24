@@ -16,7 +16,7 @@
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
 - 当前版本：**v2.6.2-alpha**
 - 版本名：**Still_Here**
-- 发布阶段：**alpha**（v2.6.2-alpha：DSH 多会话 hook、0097 rounds.lock、0096 插件 Web UI、0099 工作台登录/只读首版（/workbench、truss workbench、ticket→持久 cookie、CSRF、嵌入页面）已实现；0098 待实现；工作台 goals/approvals 聚合与 choreographer/build 交互后续；版本规则仅新阶段边界才 MINOR+1（§0.2.2））
+- 发布阶段：**alpha**（v2.6.2-alpha：DSH 多会话 hook、0097 rounds.lock、0096 插件 Web UI、0099 工作台首版+Goals/approvals/Choreographer/Build只读页与 English/中文切换已实现；0096 深层验收（浏览器沙箱 E2E、示例插件、审批/starting 语义等）待后续；版本规则仅新阶段边界才 MINOR+1（§0.2.2））
 - 最后核对：2026-12-24
 - 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.6.2-alpha（多会话 DSH hook 实现 + 0096 插件 Web UI 设计）
 <!-- END CR-LEDGER:ROADMAP-TOP -->
@@ -375,6 +375,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-24 | 0099 剩余切片：新增工作台 English/中文切换（所有导航/视图/表格/空状态/提示/sign-in 文本；默认跟随浏览器语言，localStorage 只存语言）；Build plugins 接只读数据：`<dataDir>/src` 源码目录、CLI 构建步骤、build 相关日志；`docs/workbench.md` 更新。全量 test/vet/linux 与 default workflow `20261224-135857-25f0` 通过；smoke snapshot buildSources=0 workflows=4、双语资产served。浏览器 E2E 脚本已写但 DSH 沙箱下 Edge headless 启动失败，未验证。 |
 | 2026-12-24 | 恢复 light/dark sign-in 原型；修复手动 token 登录成功后页面不切到工作台：`.shell`/`.signin` 的 display 覆盖了 hidden 属性，补 `[hidden]{display:none!important}`；补手动 token 成功换 session 回归测试（/v1/workbench/session/token → me 200）；全量 test/vet 与 default workflow `20261224-134506-5fb4` 通过；重建 exe smoke session/me 200、hidden CSS 已 served、sign-in原型2张。 |
 | 2026-12-24 | 0099 续：工作台快照新增真实 Goals（goals/*.json）与 approvals（已加载项目 runtime）、只读 Workflow choreographer（已注册项目 workflows/*.json 与节点）；页面接上 Goals/approvals 与 Choreographer，Build plugins 仍为后续原型入口；按用户要求删除 light/dark sign-in 两张原型（余18张），实际登录引导仍保留；全量 test/vet/linux build 与 default workflow `20261224-133830-6768` 通过；真实snapshot smoke projects=1 plugins=3 runs=71 workflows=4。 |
 | 2026-12-24 | 实现 0099 工作台首版：归档 20 张 light/dark 原型到 docs/workbench/prototypes；`/workbench/` 嵌入单页替换 `/demo/`，`truss workbench` 申请一次性 60 秒 ticket 换 `truss_workbench` HttpOnly cookie（30 天滑动/90 天绝对、持久化哈希 session、admin token 轮换失效）、手动 token 兜底、logout、`/v1/workbench/me|snapshot`；cookie 认证管理 API，写请求同源 Origin+CSRF 拒绝 Origin:null；`truss plugin ui` 与工作台 Open UI 申请插件 ticket；只读 Overview/Projects/Runs/Logs/Rounds/Plugin manager，Goals/approvals、choreographer/build 为原型入口后续。全量 test/vet/linux build 与 default workflow `20261224-133317-b3dc` 通过；重建 exe 真实 smoke：`truss workbench -no-open` → ticket → cookie session → `/me` → snapshot 200（projects=1 plugins=3 runs=70 logs=10）→ `/workbench/` 200。 |

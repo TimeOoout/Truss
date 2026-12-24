@@ -26,6 +26,6 @@ truss workbench -no-open        # 只打印 URL
 - Plugin manager：已安装插件；有 UI 的插件可申请 ticket 打开
 - Goals & approvals：从各项目 goals/*.json 读取目标；从已加载的项目 runtime 读取 pending/历史审批
 - Workflow choreographer：只读读取已注册项目的 truss.project/workflows/*.json 与节点列表
-- Build plugins：原型入口已留，构建仍走 `truss build`，交互是后续切片
+- Build plugins：只读显示 `<dataDir>/src` 源码目录、CLI 构建步骤与相关 build 日志；实际构建仍走 `truss build`
 
-页面只用嵌入的 `/workbench/workbench.css`、`/workbench/workbench.js`，无 CDN/外链；CSP `default-src 'self'`，no-store/no-referrer/nosniff。支持 light/dark。
+页面只用嵌入的 `/workbench/workbench.css`、`/workbench/workbench.js`，无 CDN/外链；CSP `default-src 'self'`，no-store/no-referrer/nosniff。支持 light/dark 与 English/中文切换（默认跟随浏览器语言，选择保存在 `localStorage`，不保存任何 token）；页面内所有导航、表格、空状态、提示和 sign-in 文本均随语言切换。

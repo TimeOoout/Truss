@@ -232,3 +232,5 @@ E. 继续手动粘贴 admin token 到 `sessionStorage`：简单，但页面 JS �
 - 0099 续（2026-12-24）：workbench snapshot 接真实 goals（项目 goals 文件）与 approvals（runtime 内存），新增只读 workflow 定义读取，页面 Goals & approvals / Workflow choreographer 不再占位；Build plugins 仍后续；sign-in 两张原型按用户要求移除，保留实际登录引导与 ticket→cookie 流程。
 
 - 修正（2026-12-24）：按用户要求恢复 sign-in light/dark 原型；手动 token 登录不跳转原因是 `.signin`/`.shell` 的 display 覆盖 `hidden`，补 `[hidden]{display:none!important}`；手动 token 成功路径已加回归测试。
+
+- 0099 剩余切片落地（2026-12-24）：English/中文切换覆盖工作台（含 sign-in、导航、所有视图/表格/空状态/提示；默认跟随 navigator.language，localStorage 只存语言）；Build plugins 从占位改为只读显示 dataDir/src 源码目录、CLI 构建步骤与 build 日志；补充工作台 JS 语法检查；新增真实 Edge CDP E2E 脚本（tests/e2e/e2e_workbench_browser.mjs），但本轮 DSH 沙箱下 Edge headless 多次启动失败/退出，未取得浏览器 E2E 通过结果，不能标注完成。

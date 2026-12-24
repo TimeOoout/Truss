@@ -16,7 +16,7 @@
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
 - 当前版本：**v2.6.2-alpha**
 - 版本名：**Still_Here**
-- 发布阶段：**alpha**（v2.6.2-alpha：DSH 多会话 hook、0097 rounds.lock、0096 插件 Web UI 与调用语义（starting/busy/429/timeout/approval_required）、0099 工作台首版（登录/全部只读视图/中英文）已实现；0100 便携嵌入/开发包已归档待实现；0098 待实现；版本规则仅新阶段边界才 MINOR+1（§0.2.2））
+- 发布阶段：**alpha**（v2.6.2-alpha：DSH 多会话 hook、0097 rounds.lock、0096 插件 Web UI、0098 Round 惰性启动/access write 语义/活跃写提示/同 owner 幂等 start、0099 工作台首版与中英文、0100 归档已实现/归档；0098 read round 存储与并发为后续切片；版本规则仅新阶段边界才 MINOR+1（§0.2.2））
 - 最后核对：2026-12-24
 - 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.6.2-alpha（多会话 DSH hook 实现 + 0096 插件 Web UI 设计）
 <!-- END CR-LEDGER:ROADMAP-TOP -->
@@ -375,6 +375,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-24 | 实现 0098（write/惰性切片）：hook SessionStart/UserPromptSubmit 改“纯问答只读不需要 round，写前才 start”；其它 session 的 active write round 注入只读提示，编辑 PreToolUse 按 owner/round/lease 拒绝，Stop 只拦 own write；Round/Journal/activity 加 `access`（默认 write；read 值冻结、当前拒绝创建为后续）；CLI/MCP/HTTP start 透传，同 session 相同 workflow/node 幂等复用现有 round；AGENTS/quickstart/agent-hooks/help 同步；新增回归测试。全量 test/vet/linux 通过；default workflow `20261224-142423-92d7` 通过；重建 exe 的 CLI smoke：同 session 重复 start 返回现有 round=20261224T142019-5351b0c3/fencing=65，未新建第二个。 |
 | 2026-12-24 | 修复 workbench 文档接入：排除 `docs/embed.go`（Go embed 源文件）进入站点与 Docs 资产列表，避免生成 `site/docs` 被 `go test ./...` 编译报 `*.md: no matching files found`；`site-workflow 1.1.3` |
 | 2026-12-24 | 站点支持 0099 工作台静态原型：`docs/**/*.html` 在 MkDocs hook 中注入 SEO/OG/Twitter 元数据并去 Google Fonts 外链（源文件不改）；Docs 页把原型按 `工作台原型` 展示并显示 HTML 徽标；`site-workflow 1.1.2`；site check 285 HTML 页全通过 |
 | 2026-12-24 | 0096 调用语义补齐：project runtime 未启动→503 starting + Retry-After + 后台启动；active workflow→409 runtime_busy；UI 并发上限4→429；30s超时→504；新 pending approval→409 approval_required+approvalId；UI调用失败/超时仍写runs/plugins。真实InPrivate Edge E2E通过：手动token登录切换、English/中文、Build只读页（CUA驱动）。归档0100《便携嵌入形态、项目插件分发与 Truss 开发包》（原样，devnote/README与ROADMAP索引已重建；当前不改实现）。全量test/vet/linux通过，default workflow `20261224-141136-5b96` 通过；0100 records-validate + index-build 通过。 |

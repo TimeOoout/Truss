@@ -31,6 +31,7 @@ type StartOptions struct {
 	Actor     string
 	Goal      string
 	SessionID string
+	Access    string
 }
 
 // DecisionInput is a caller-supplied human/agent decision recorded at finish.
@@ -49,6 +50,27 @@ type FinishOptions struct {
 	Decisions []DecisionInput
 }
 
+const (
+	AccessWrite = "write"
+	AccessRead  = "read"
+)
+
+// NormalizeAccess 冻结 access 字段语义；空值按 write（兼容旧状态）。
+func NormalizeAccess(v string) (string, error) {
+	switch x := strings.ToLower(strings.TrimSpace(v)); x {
+	case "", AccessWrite:
+		return AccessWrite, nil
+	case AccessRead:
+		return AccessRead, nil
+	default:
+		return "", fmt.Errorf("round access 只能是 write 或 read，实际 %q", v)
+	}
+}
+
+func (r *Round) IsWrite() bool {
+	return r == nil || r.Access == "" || r.Access == AccessWrite
+}
+
 type Round struct {
 	ID              string     `json:"id"`
 	Workflow        string     `json:"workflow,omitempty"`
@@ -64,6 +86,7 @@ type Round struct {
 	CheckViolations int        `json:"-"`
 	FencingToken    uint64     `json:"fencingToken"`
 	LeaseExpiresAt  time.Time  `json:"leaseExpiresAt"`
+	Access          string     `json:"access,omitempty"`
 	Handoff         *Handoff   `json:"-"`
 	JournalPath     string     `json:"journalPath,omitempty"`
 }
@@ -125,6 +148,13 @@ func (s *Store) StartWithOptions(workflow, node string, opts StartOptions) (Star
 	}
 	opts.Actor = strings.TrimSpace(opts.Actor)
 	opts.Goal = strings.TrimSpace(opts.Goal)
+	access, accessErr := NormalizeAccess(opts.Access)
+	if accessErr != nil {
+		return StartResult{}, accessErr
+	}
+	if access == AccessRead {
+		return StartResult{}, fmt.Errorf("round access=read 尚未实现（0098 后续切片）；当前请使用 write")
+	}
 	if opts.Actor != "" && opts.Actor != "human" && opts.Actor != "agent" && opts.Actor != "system" {
 		return StartResult{}, fmt.Errorf("round start actor 只能是 human / agent / system")
 	}
@@ -196,7 +226,20 @@ func (s *Store) StartWithOptions(workflow, node string, opts StartOptions) (Star
 	var oldJournal Journal
 	if st.Round != nil && st.Round.Status == "started" {
 		if now.Before(st.Round.LeaseExpiresAt) {
-			return StartResult{}, fmt.Errorf("项目已有进行中的 round %s（node=%s，lease 到 %s）；先 finish", st.Round.ID, st.Round.Node, st.Round.LeaseExpiresAt.Format(time.RFC3339))
+			// 同 session 的相同 start 重试幂等返回现有 round（不创建第二个、不换 fencing）。
+			if strings.TrimSpace(opts.SessionID) != "" && strings.TrimSpace(st.Round.OwnerSessionID) == strings.TrimSpace(opts.SessionID) && st.Round.Workflow == wf.ID && st.Round.Node == node {
+				existing := *st.Round
+				ctxPack := Context{Node: existing.Node, Workflow: existing.Workflow, RoundID: existing.ID, StateVersion: st.StateVersion, ProjectDir: root, Brief: proj.Name + " — " + proj.Description, Acceptance: proj.Acceptance, Upstream: upstream, NodeSpec: nodeSpec}
+				return StartResult{Round: existing, Context: ctxPack}, nil
+			}
+			owner := strings.TrimSpace(st.Round.OwnerSessionID)
+			if owner == "" {
+				owner = "unowned"
+			}
+			if owner != strings.TrimSpace(opts.SessionID) {
+				return StartResult{}, fmt.Errorf("项目已有其他会话的 active write round %s（owner session %s，node=%s，lease 到 %s）；只读问答可继续，若要编辑请等待该 round finish 或 lease 过期，不要自动开第二个", st.Round.ID, owner, st.Round.Node, st.Round.LeaseExpiresAt.Format(time.RFC3339))
+			}
+			return StartResult{}, fmt.Errorf("当前 session 已有 active write round %s（node=%s，lease 到 %s）；请先 finish，或继续使用该 round", st.Round.ID, st.Round.Node, st.Round.LeaseExpiresAt.Format(time.RFC3339))
 		}
 		// lease 过期：允许接管；旧 round 标记 expired，其 fencingToken 已失效。
 		old := *st.Round
@@ -217,9 +260,9 @@ func (s *Store) StartWithOptions(workflow, node string, opts StartOptions) (Star
 	if idErr != nil {
 		return StartResult{}, idErr
 	}
-	r := Round{ID: rid, Workflow: wf.ID, Node: node, OwnerSessionID: strings.TrimSpace(opts.SessionID), Status: "started", BaseVersion: st.StateVersion, StartedAt: now, FencingToken: st.FencingCounter, LeaseExpiresAt: now.Add(time.Hour), JournalPath: journalRelPath(rid)}
+	r := Round{ID: rid, Workflow: wf.ID, Node: node, OwnerSessionID: strings.TrimSpace(opts.SessionID), Status: "started", BaseVersion: st.StateVersion, StartedAt: now, FencingToken: st.FencingCounter, LeaseExpiresAt: now.Add(time.Hour), JournalPath: journalRelPath(rid), Access: access}
 	st.Round = &r
-	newJournal := Journal{RoundID: r.ID, Workflow: r.Workflow, Node: r.Node, OwnerSessionID: r.OwnerSessionID, Actor: opts.Actor, Goal: opts.Goal, BaseVersion: r.BaseVersion, StartedAt: r.StartedAt.Format(time.RFC3339)}
+	newJournal := Journal{RoundID: r.ID, Workflow: r.Workflow, Node: r.Node, OwnerSessionID: r.OwnerSessionID, Access: access, Actor: opts.Actor, Goal: opts.Goal, BaseVersion: r.BaseVersion, StartedAt: r.StartedAt.Format(time.RFC3339)}
 	ids := []string{rid}
 	if oldExpired != nil {
 		ids = append(ids, oldExpired.ID)

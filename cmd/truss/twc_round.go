@@ -90,13 +90,14 @@ func runTWCRound(args []string) int {
 		actor := fs.String("actor", "", "round actor：human / agent / system")
 		goal := fs.String("goal", "", "本轮 goal 文本（可选）")
 		sessionID := fs.String("session", defaultRoundSessionID(), "round 所属 session ID（默认读取 DSH_SESSION_ID；空=unowned）")
+		access := fs.String("access", "write", "round access：write（默认；占项目写锁）或 read（后续切片，目前拒绝创建）")
 		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
 		addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 		dataDir := fs.String("data", defaultDataDir(), "数据目录")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
 		}
-		return hostRoundCall(*addr, *dataDir, dir, "start", map[string]any{"dir": dir, "workflow": *workflow, "node": *node, "actor": *actor, "goal": *goal, "sessionId": strings.TrimSpace(*sessionID)})
+		return hostRoundCall(*addr, *dataDir, dir, "start", map[string]any{"dir": dir, "workflow": *workflow, "node": *node, "actor": *actor, "goal": *goal, "sessionId": strings.TrimSpace(*sessionID), "access": strings.TrimSpace(*access)})
 	case "renew":
 		fs := flag.NewFlagSet("truss twc round renew", flag.ContinueOnError)
 		fs.SetOutput(os.Stderr)

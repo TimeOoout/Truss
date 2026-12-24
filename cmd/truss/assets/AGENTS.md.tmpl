@@ -5,10 +5,10 @@
 ## 每次工作
 
 1. 先读 `ROADMAP.md`，再运行 `truss workflow list` 查看当前启用的 workflow（新项目初始只有 `default`；`devnote` / `cr` / `release` 可通过 `truss workflow add` 加入）。
-2. 选择 workflow 与入口节点后：
-   - `truss twc context -workflow <id> -node <入口节点>`
-   - `truss twc round start -workflow <id> -node <节点>`
-3. 工作完成后运行 `truss run -workflow <id> .`；失败时只读失败节点输出并修复；完成后 `truss twc round finish ...`。不要把已编排的检查手工重放一遍。
+2. 先判断这次会话是否需要写文件：
+   - 纯问答 / 只读排查：**不需要 round**，也不要为了聊天先 `round start`；如果项目已有其它会话的 active write round，可继续只读，但注意读取的文件可能正在变化。
+   - 准备修改项目文件时：先选 workflow 与入口节点，运行 `truss twc context -workflow <id> -node <入口节点>`，再运行 `truss twc round start -workflow <id> -node <节点> --access write`（access 默认 write）。同一 session 已有相同 active write round 时 start 幂等返回现有 round；其它 session 的 active write round 存在时等待其 finish 或 lease 过期，不要抢占、不要自动开第二个。
+3. 真正修改文件后运行 `truss run -workflow <id> .`；失败时只读失败节点输出并修复；完成后 `truss twc round finish ...`。不要把已编排的检查手工重放一遍。
 4. 需要 schema/规则时按需查询：校验与构建输出的 `ruleId` 可用 `truss explain <RULE-ID>`（或 MCP resource `truss://rule/<ID>`）查；写插件前读 `truss docs plugin` / `truss://guide/plugin`。不要凭记忆猜规则编号或把整本手册塞进上下文。
 
 ## 长任务与决策

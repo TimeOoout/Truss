@@ -16,7 +16,7 @@
 ```
 
 - 日期：2026-12-24
-- 状态：已定，待实现
+- 状态：write 语义已实现；read 字段已冻结，read round 存储/并发为后续切片
 - 相关：0095（DSH 多会话 hook 按 owner session 路由）、0083（同项目并发草案：worktree 隔离优先）、0096（插件 Web UI 的实例选择）
 
 ## 背景
@@ -131,3 +131,10 @@ Truss 不控制系统文件写入，也不承诺快照隔离：
 - 新增 `access` 概念后，hook、CLI/MCP/HTTP `round start`、state 查询、journal、AGENTS 模板、文档和测试都要同步；`read` 模式的存储与并发细节可在后续切片实现，但字段语义先冻结为 write/read；
 - 潜在风险：如果 agent 不遵守惰性启动提示，直接报告“已完成修改”但实际没写文件，需靠现有检查/验收发现；惰性启动只减少误建 round，不替代真实检查；
 - 待定项：`kind` 枚举、只读会话是否持久记录（tracked/journal）、CR 报告的写归属，等实际使用样本明确后再写后续 devnote。
+
+
+## 实施记录（2026-12-24）
+
+- 实现惰性 round 提示：SessionStart/UserPromptSubmit 明确纯问答/只读无需 round，准备写文件才 start；其它 session 有 active write round 时只提示“文件可能变化、只读可继续、等待 finish/lease”，PreToolUse 编辑仍按 owner/write 拒绝，Stop 只拦本会话 own write round。
+- `Round`/`Journal`/`activity.json` 新增 `access`，默认/空值按 write；`twc round start --access write`（CLI/MCP/HTTP）透传；`read` 值已校验保留但当前明确拒绝创建（后续切片）。同 session 相同 workflow/node 的重复 start 幂等返回现有 round id/fencing，不增 fencing、不新建第二个；其它 owner 错误带 round id、owner、lease 和只读可继续提示。
+- AGENTS.md 模板、quickstart、agent-hooks、CLI help 同步。新增 access_test 与 hook 冲突提示测试。

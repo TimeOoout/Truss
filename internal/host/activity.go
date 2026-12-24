@@ -20,6 +20,7 @@ type activityRound struct {
 	OwnerSessionID string    `json:"ownerSessionId,omitempty"`
 	Status         string    `json:"status"`
 	LeaseExpiresAt time.Time `json:"leaseExpiresAt"`
+	Access         string    `json:"access,omitempty"`
 }
 
 type activitySnapshot struct {

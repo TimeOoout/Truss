@@ -113,6 +113,11 @@ type activeRound struct {
 	OwnerSessionID string    `json:"ownerSessionId,omitempty"`
 	Status         string    `json:"status"`
 	Lease          time.Time `json:"leaseExpiresAt"`
+	Access         string    `json:"access,omitempty"`
+}
+
+func isWriteRound(r *activeRound) bool {
+	return r != nil && (r.Access == "" || r.Access == "write")
 }
 
 var hookDataDir string
@@ -264,9 +269,9 @@ func eventOwnsRound(event hookEvent, round *activeRound) bool {
 
 func roundOwnerBlockMessage(round *activeRound) string {
 	if strings.TrimSpace(round.OwnerSessionID) == "" {
-		return fmt.Sprintf("当前项目的 active round %s 未绑定 owner session（可能由旧版本或非 DSH 终端启动）；请在当前 DSH 会话重新运行 truss twc round start。（truss hook: active round has no session owner）", round.ID)
+		return fmt.Sprintf("当前项目的 active write round %s 未绑定 owner session（lease 到 %s；可能由旧版本或非 DSH 终端启动）；只读问答可继续，编辑请等待该 round finish 或 lease 过期。（truss hook: active round has no session owner）", round.ID, round.Lease.Format(time.RFC3339))
 	}
-	return fmt.Sprintf("当前项目的 active round %s 属于另一个 DSH 会话；同一项目同时只允许 round owner 编辑，请等待该 round finish 后再操作。（truss hook: active round owned by another session）", round.ID)
+	return fmt.Sprintf("当前项目的 active write round %s 属于另一个 DSH 会话（owner session %s，lease 到 %s）；只读问答可继续，编辑请等待该 round finish 或 lease 过期，不要抢占、不要自动开第二个。（truss hook: active round owned by another session）", round.ID, round.OwnerSessionID, round.Lease.Format(time.RFC3339))
 }
 
 func hookDecision(event hookEvent) hookResult {
@@ -283,12 +288,16 @@ func hookDecision(event hookEvent) hookResult {
 		return res
 	}
 	round := activeRoundIn(pjDir)
-	ownedRound := round
-	if round != nil && !eventOwnsRound(event, round) {
-		ownedRound = nil
+	writeRound := round
+	if !isWriteRound(writeRound) {
+		writeRound = nil
+	}
+	ownedWriteRound := writeRound
+	if writeRound != nil && !eventOwnsRound(event, writeRound) {
+		ownedWriteRound = nil
 	}
 	goal := activeGoalIn(pjDir)
-	if round != nil && ownedRound == nil {
+	if writeRound != nil && ownedWriteRound == nil {
 		goal = nil
 	}
 	switch strings.ToLower(strings.TrimSpace(event.Event)) {
@@ -302,11 +311,13 @@ func hookDecision(event hookEvent) hookResult {
 		b.WriteString("[Truss hook] 本项目使用 Truss workflow 治理：不要自己反复重放检查步骤。\n")
 		if len(ids) > 0 {
 			b.WriteString("可用 workflow: " + strings.Join(ids, ", ") + "\n")
-			b.WriteString("先运行 `truss twc context -workflow <id> -node <入口节点>`，再 `truss twc round start -workflow <id> -node <节点>`；")
+			b.WriteString("纯问答/只读不需要 round，也不受项目 active write round 阻塞；准备修改项目文件时，再运行 `truss twc context -workflow <id> -node <入口节点>` + `truss twc round start -workflow <id> -node <节点> --access write`。\n")
 		}
 		b.WriteString("修改后用 `truss run -workflow <id> .` 执行编排，失败时只读失败节点输出再修。\n")
-		if r := ownedRound; r != nil {
-			b.WriteString(fmt.Sprintf("当前活动 round: %s（workflow=%s node=%s）", r.ID, r.Workflow, r.Node))
+		if r := ownedWriteRound; r != nil {
+			b.WriteString(fmt.Sprintf("当前活动 write round: %s（workflow=%s node=%s，owner=当前会话）", r.ID, r.Workflow, r.Node))
+		} else if r := writeRound; r != nil {
+			b.WriteString(fmt.Sprintf("另一个会话正在修改这个项目（round %s，owner session %s，lease 到期 %s），读取的文件可能正在变化；只读问答可继续，发现结果异常可等该 round finish 或 lease 过期后重试。", r.ID, r.OwnerSessionID, r.Lease.Format(time.RFC3339)))
 		}
 		if goal != nil {
 			st := currentHookGoalStage(goal)
@@ -322,16 +333,16 @@ func hookDecision(event hookEvent) hookResult {
 		res.Context = b.String()
 	case "pre-tool", "pretooluse":
 		if guardedToolEvent(event) {
-			if round == nil {
+			if writeRound == nil {
 				res.Decision = "block"
-				res.Message = "编辑前先走 Truss 检查点：运行 `truss twc context -workflow <id> -node <节点>` 并 `truss twc round start -workflow <id> -node <节点>`，然后按该 workflow 执行（truss hook: no active round）。"
-			} else if ownedRound == nil {
+				res.Message = "编辑前先走 Truss 检查点：运行 `truss twc context -workflow <id> -node <节点>` 并 `truss twc round start -workflow <id> -node <节点> --access write`，然后按该 workflow 执行（truss hook: no active write round）。"
+			} else if ownedWriteRound == nil {
 				res.Decision = "block"
-				res.Message = roundOwnerBlockMessage(round)
+				res.Message = roundOwnerBlockMessage(writeRound)
 			} else if goal != nil {
-				if st := currentHookGoalStage(goal); st != nil && st.RoundID != "" && st.RoundID != ownedRound.ID {
+				if st := currentHookGoalStage(goal); st != nil && st.RoundID != "" && st.RoundID != ownedWriteRound.ID {
 					res.Decision = "block"
-					res.Message = fmt.Sprintf("当前 round %s 不属于 goal %s 的阶段 %s（应为 %s）；运行 truss goal context 查看下一步。", ownedRound.ID, goal.ID, st.ID, st.RoundID)
+					res.Message = fmt.Sprintf("当前 round %s 不属于 goal %s 的阶段 %s（应为 %s）；运行 truss goal context 查看下一步。", ownedWriteRound.ID, goal.ID, st.ID, st.RoundID)
 				}
 			}
 		}
@@ -392,7 +403,7 @@ func hookDecision(event hookEvent) hookResult {
 					res.Message = msg
 				}
 			}
-		} else if r := ownedRound; r != nil {
+		} else if r := ownedWriteRound; r != nil {
 			res.Decision = "block"
 			res.Message = fmt.Sprintf("active round %s 尚未 finish；先完成 truss run 并用 `truss twc round finish` 收口后再停止。", r.ID)
 		}

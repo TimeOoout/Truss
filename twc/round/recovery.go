@@ -95,6 +95,7 @@ func (s *Store) recoverCrashState() error {
 				Workflow:       done.Workflow,
 				Node:           done.Node,
 				OwnerSessionID: done.OwnerSessionID,
+				Access:         done.Access,
 				BaseVersion:    done.BaseVersion,
 				StartedAt:      done.StartedAt.UTC().Format(time.RFC3339),
 				Outcome:        "failed",

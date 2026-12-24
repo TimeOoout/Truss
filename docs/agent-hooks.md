@@ -22,8 +22,8 @@ echo '{"event":"session-start","dir":"."}' | truss hook
 {"decision":"block","event":"pre-tool","message":"编辑前先走 Truss 检查点..."}
 ```
 
-- `session-start` / `userpromptsubmit`：列出项目 `workflows/<id>.json`，提示先 `truss twc context` / `round start`，再用 `truss run -workflow <id> .`；有活动 round 时附上 round 信息。
-- `pre-tool`：`Write` / `Edit` / `MultiEdit` / `NotebookEdit` / `apply_patch` 等编辑类工具若没有活动且未过期的 round，返回 `decision:"block"` 并以退出码 2 结束；只读工具和不在项目中的路径放行。
+- `session-start` / `userpromptsubmit`：列出项目 `workflows/<id>.json`；明确**纯问答/只读不需要 round**，准备修改项目文件时才 `truss twc context` + `truss twc round start --access write`，再用 `truss run -workflow <id> .`。若存在其他 session 的 active write round，只注入“文件可能正在变化、只读可继续、等 finish/lease 过期再写”的提示，不阻止只读；自己的 round 会附上 round 信息。
+- `pre-tool`：`Write` / `Edit` / `MultiEdit` / `NotebookEdit` / `apply_patch` 等编辑类工具若没有活动且未过期的 **write** round，返回 `decision:"block"` 并以退出码 2 结束；其他 session 的 active write round 会带 owner/session/round/lease 信息拒绝编辑；只读工具和不在项目中的路径放行。
 - `post-tool`：编辑后返回提醒消息，要求用 `truss run -workflow <id> .` 验证，不要手工重放已编排的检查步骤。
 
 宿主适配器（例如 Claude Code / 自定义 CLI 包装）只需把宿主的会话事件映射到 `session-start` / `pre-tool` / `post-tool`，把 `decision:"block"` 当作拒绝编辑即可；Truss 本身不做会话编排。
@@ -81,7 +81,7 @@ truss hook install --host dsh [-exe /abs/path/truss] [-data /abs/path/.truss] [-
 
 安装成功后对整个 DSH profile 生效，新项目不需要再次安装；bridge 在 DSH 进程启动时读取，若未生效可重载/重启 DSH。验证通过后可以删除 `truss-dsh-setup.md`。
 
-多会话路由规则：每条 hook 用 `cwd` 解析当前 Truss 项目，用 `session_id` 校验 active round 的 `ownerSessionId`。`truss twc round start` 默认读取 DSH shell 注入的 `DSH_SESSION_ID` 并记录下来，也可用 `--session <id>` 显式指定；goal 自动开始的阶段 round 继承 goal 的 owner session。没有 `truss.project` 的 cwd 直接放行；没有 `session_id` 的旧宿主 payload 维持原来“项目有 active round”的兼容语义；带 `session_id` 但 round 未绑定 owner 或属于其它 session 时拒绝编辑。当前同一项目仍只允许一个 active round；同项目第二个 session 需要等 owner finish。
+多会话路由规则：每条 hook 用 `cwd` 解析当前 Truss 项目，用 `session_id` 校验 active round 的 `ownerSessionId`。`truss twc round start --access write` 默认读取 DSH shell 注入的 `DSH_SESSION_ID` 并记录下来，也可用 `--session <id>` 显式指定；同 session 对同一 workflow/node 重复 start 会幂等返回现有 round id/fencing，不会开第二个；其它 session 有 active write round 时只读继续、编辑等待其 finish 或 lease 过期。`access` 默认 `write`；`read` 字段语义已冻结但存储/并发是后续切片（当前 `--access read` 明确拒绝，不会被当成 write）。没有 `truss.project` 的 cwd 直接放行；没有 `session_id` 的旧宿主 payload 维持原来“项目有 active round”的兼容语义；带 `session_id` 但 round 未绑定 owner 或属于其它 session 时拒绝编辑。当前同一项目仍只允许一个 active write round。
 
 ## workflow decision 节点
 

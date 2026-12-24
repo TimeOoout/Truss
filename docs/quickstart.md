@@ -96,7 +96,7 @@ truss workspace check my-ws
 ## Agent 路径
 
 1. `truss new project` 生成 `AGENTS.md`；把这个文件（以及 `ROADMAP.md`）交给 agent 即可开始。
-2. agent 按 `AGENTS.md` 走：`truss twc context` → `truss twc round start` → 工作 → `truss run -workflow <id> .` → `round finish`。
+2. agent 按 `AGENTS.md` 走：纯问答/只读排查**不需要 round**；准备修改项目文件时才 `truss twc context` → `truss twc round start --access write`（默认 write）→ 工作 → `truss run -workflow <id> .` → `round finish`。同 session 相同 start 幂等返回现有 round；其他 session 有 active write round 时只读继续、编辑等待 finish/lease 过期。
 3. 校验/构建失败带 `ruleId` / `path`：查 `truss explain <RULE-ID>` 或 MCP resource `truss://rule/<ID>`。写插件前读 `truss docs plugin`（也支持 `truss docs workflow|schema|quickstart`）；MCP resources 同样按需提供这些文档内容。
 4. 需要 `devnote` / `cr` / `release` 流程时先 `truss workflow add <id>`。其中的 `decision(agent|human)` 节点会暂停 run：用 `truss twc answer -run <run-id> -node <node> -answer "<文本>"` 或 `POST /v1/runs/{id}/answer` 回答（等待时从另一终端/客户端操作）。
 5. 需要防 agent 绕过 round 时运行 `truss hook install --host claude-code -dir .`（写入/合并项目 `.claude/settings.json`）。DSH 用户运行一次 `truss hook install --host dsh`：它把 dataDir 固定为安装版 exe 同级的 `.truss`，生成全局 settings 与 bridge bundle，并写出 `<data>/dsh-hooks/truss-dsh-setup.md` 交给 DSH agent 按提示安装；安装后对整个 profile 的会话生效，按 `session_id`/`cwd` 路由各项目的 active round（Truss 不改 DSH profile；详见 `docs/agent-hooks.md`）。需要 MCP 写工具时 `truss mcp -allow-write`。

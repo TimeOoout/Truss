@@ -71,7 +71,7 @@ func helpFor(name string) (string, bool) {
 	case "logs":
 		return "用法: truss logs [-addr 地址] [-data 目录] [-lines 50] [-json]", true
 	case "twc":
-		return "用法:\n  truss twc context -node <节点> [-workflow id] [-dir 目录]\n  truss twc round start|renew|finish ...\n  truss twc plan -provider <插件> -intent <意图> [-workflow id] [-dir 目录] [-apply]\n  truss twc answer -run <run-id> -node <节点> -answer <文本>", true
+		return "用法:\n  truss twc context -node <节点> [-workflow id] [-dir 目录]\n  truss twc round start ... [--access write|read]（默认 write；read 为后续切片）\n  truss twc round renew|finish ...\n  truss twc plan -provider <插件> -intent <意图> [-workflow id] [-dir 目录] [-apply]\n  truss twc answer -run <run-id> -node <节点> -answer <文本>\n仅准备修改项目文件时才需要 round start；纯问答/只读不需要 round。", true
 	case "hook":
 		return "用法: truss hook --event session-start|pre-tool|post-tool|stop [--dir 目录] [--host claude-code] [--route-by-session]（或 stdin JSON）\n      truss hook install --host claude-code [-dir 项目目录] [-exe truss 路径] [-data 数据目录]\n      truss hook install --host dsh [-exe truss 路径] [-data 全局数据目录] [-dsh-version 版本]（全局安装，默认 dataDir=安装 exe 同级 .truss）", true
 	case "mcp":

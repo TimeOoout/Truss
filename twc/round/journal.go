@@ -73,6 +73,7 @@ type Journal struct {
 	Workflow       string            `json:"workflow"`
 	Node           string            `json:"node"`
 	OwnerSessionID string            `json:"ownerSessionId,omitempty"`
+	Access         string            `json:"access,omitempty"`
 	Actor          string            `json:"actor,omitempty"`
 	Goal           string            `json:"goal,omitempty"`
 	BaseVersion    int               `json:"baseVersion"`

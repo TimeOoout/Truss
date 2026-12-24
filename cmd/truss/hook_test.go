@@ -119,6 +119,45 @@ func TestHookSessionStartContextAndEditGuard(t *testing.T) {
 	}
 }
 
+func TestHookLazyStartAndWriteConflictHints(t *testing.T) {
+	root := writeHookProject(t)
+	data := t.TempDir()
+	old := hookDataDir
+	hookDataDir = data
+	defer func() { hookDataDir = old }()
+	noRound := hookDecision(hookEvent{Event: "session-start", Dir: root, SessionID: "session-b", RouteBySession: true})
+	if !strings.Contains(noRound.Context, "纯问答/只读不需要 round") || !strings.Contains(noRound.Context, "准备修改项目文件时") {
+		t.Fatalf("session-start must explain lazy rounds: %s", noRound.Context)
+	}
+	// 其他会话的 active write round：提示但允许只读/聊天，编辑被带着 owner 信息拒绝。
+	writeHookOwnedRound(t, data, root, "session-a")
+	hint := hookDecision(hookEvent{Event: "user-prompt-submit", Dir: root, SessionID: "session-b", RouteBySession: true})
+	if !strings.Contains(hint.Context, "另一个会话正在修改") || !strings.Contains(hint.Context, "只读问答可继续") {
+		t.Fatalf("other session's write round should inject warning: %s", hint.Context)
+	}
+	if got := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Read", SessionID: "session-b", RouteBySession: true}); got.Decision != "allow" {
+		t.Fatalf("read-only should stay allowed under other writer: %+v", got)
+	}
+	blocked := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Edit", SessionID: "session-b", RouteBySession: true})
+	if blocked.Decision != "block" || !strings.Contains(blocked.Message, "session-a") || !strings.Contains(blocked.Message, "只读问答可继续") {
+		t.Fatalf("other-writer block should name owner and read-only allowance: %+v", blocked)
+	}
+	// 未来 read round 不占写锁、不触发写冲突提示；编辑仍需 write round。
+	dir := filepath.Join(data, "projects", CLIProjectID(filepath.Join(root, "truss.project")))
+	if err := os.WriteFile(filepath.Join(dir, "rounds.json"), []byte(`{"round":{"id":"r-read","workflow":"default","node":"check","access":"read","status":"started","leaseExpiresAt":"`+time.Now().Add(time.Hour).UTC().Format(time.RFC3339)+`"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Edit", SessionID: "session-b", RouteBySession: true}); got.Decision != "block" || !strings.Contains(got.Message, "no active write round") {
+		t.Fatalf("read round must not grant editing: %+v", got)
+	}
+	if got := hookDecision(hookEvent{Event: "stop", Dir: root, SessionID: "session-b", RouteBySession: true}); got.Decision != "allow" {
+		t.Fatalf("read round must not block stop: %+v", got)
+	}
+	if got := hookDecision(hookEvent{Event: "session-start", Dir: root, SessionID: "session-b", RouteBySession: true}); strings.Contains(got.Context, "另一个会话正在修改") {
+		t.Fatalf("read round must not be shown as write conflict: %s", got.Context)
+	}
+}
+
 func TestHookClaudeCodeOutputShape(t *testing.T) {
 	root := writeHookProject(t)
 	start := hookDecision(hookEvent{Event: "SessionStart", Dir: root})

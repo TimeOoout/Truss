@@ -100,7 +100,7 @@ func (s *Service) Action(action string, payload map[string]any) (any, error) {
 		if s.activeBlocked() {
 			return nil, fmt.Errorf("项目有活动 run，不能开始新 round")
 		}
-		res, err := store.StartWithOptions(stringValue(payload, "workflow"), stringValue(payload, "node"), round.StartOptions{Actor: stringValue(payload, "actor"), Goal: stringValue(payload, "goal"), SessionID: stringValue(payload, "sessionId")})
+		res, err := store.StartWithOptions(stringValue(payload, "workflow"), stringValue(payload, "node"), round.StartOptions{Actor: stringValue(payload, "actor"), Goal: stringValue(payload, "goal"), SessionID: stringValue(payload, "sessionId"), Access: stringValue(payload, "access")})
 		if err == nil {
 			s.publish()
 		}

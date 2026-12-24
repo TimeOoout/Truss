@@ -29,6 +29,7 @@ func (s *server) hostRoundTool(ctx context.Context, name string, raw json.RawMes
 			Goal      string `json:"goal"`
 			Dir       string `json:"dir"`
 			SessionID string `json:"sessionId"`
+			Access    string `json:"access"`
 		}
 		if err := decodeStrict(raw, &a); err != nil {
 			return nil, fmt.Errorf("参数不合法: %w", err)
@@ -40,7 +41,7 @@ func (s *server) hostRoundTool(ctx context.Context, name string, raw json.RawMes
 		if sessionID == "" {
 			sessionID = strings.TrimSpace(os.Getenv("DSH_SESSION_ID"))
 		}
-		action, body = "start", map[string]any{"dir": dir, "workflow": a.Workflow, "node": a.Node, "actor": a.Actor, "goal": a.Goal, "sessionId": sessionID}
+		action, body = "start", map[string]any{"dir": dir, "workflow": a.Workflow, "node": a.Node, "actor": a.Actor, "goal": a.Goal, "sessionId": sessionID, "access": a.Access}
 	case "round_finish":
 		var a struct {
 			Round         string           `json:"round"`

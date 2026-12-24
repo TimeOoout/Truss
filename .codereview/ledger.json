@@ -16,10 +16,10 @@
     "version": "v2.6.1-alpha",
     "versionName": "Still_Here",
     "stage": "alpha",
-    "stageNote": "v2.6.1-alpha DSH hook 首装引导：truss hook install --host dsh 生成稳定 bridge bundle 并把首次安装提示写入项目 AGENTS.md；桥接包下载/安装交给 DSH agent 并经权限审批；v2.6.0-beta 已 tag 收口",
+    "stageNote": "v2.6.1-alpha DSH hook：profile 级全局 bridge（安装 exe 同级 .truss），按 session_id/cwd 路由 active round 的 ownerSessionId；新项目无需重复安装，多会话按 owner 隔离；桥接包下载/安装仍由 DSH agent 经权限审批；v2.6.0-beta 已 tag 收口",
     "checked": "2026-12-24",
-    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.6.1-alpha（DSH hook 安装 prompt + bridge bundle）",
-    "readmeStatus": "当前为 **v2.6.1-alpha**：新增 `truss hook install --host dsh`（稳定 bridge bundle + AGENTS.md 首装 prompt，由 DSH agent 自行安装官方 bridge）；`v2.6.0-beta` 已打 tag 收口，等待项目验证。"
+    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.6.1-alpha（DSH 全局 hook + 多会话 session owner 路由）",
+    "readmeStatus": "当前为 **v2.6.1-alpha**：DSH hook 全局安装 + 多会话 owner 路由（一个 profile 一份 bridge，按 session_id/cwd 查各自项目的 active round）；`v2.6.0-beta` 已打 tag 收口，等待项目验证。"
   },
   "rounds": [
     {

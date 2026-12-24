@@ -96,31 +96,65 @@ func TestInstallClaudeHooksUpgradesLegacyMatcher(t *testing.T) {
 	}
 }
 
-func TestInstallDSHHooksWritesBundleAndAgentsPrompt(t *testing.T) {
+func TestInstallDSHHooksWritesGlobalSettingsBundleAndPrompt(t *testing.T) {
 	project := t.TempDir()
 	data := t.TempDir()
+	exe := filepath.Join(t.TempDir(), "truss.exe")
 	agentsPath := filepath.Join(project, "AGENTS.md")
-	if err := os.WriteFile(agentsPath, []byte("# AGENTS.md — demo\n\nkeep me\n"), 0o644); err != nil {
+	agentsBefore := []byte("# AGENTS.md — demo\n\nkeep me\n")
+	if err := os.WriteFile(agentsPath, agentsBefore, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	res, err := installDSHHooks(project, "/opt/truss", data, "0.3.0-rc.5")
+	projectSettings := filepath.Join(project, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(projectSettings), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	settingsBefore := []byte(`{"theme":"dark"}`)
+	if err := os.WriteFile(projectSettings, settingsBefore, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := installDSHHooks(exe, data, "0.3.0-rc.5")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.HooksAdded != 6 || !res.PromptUpdated || res.BridgeVersion != "0.3.0-rc.5" {
+	if res.HooksAdded != 6 || res.BridgeVersion != "0.3.0-rc.5" {
 		t.Fatalf("unexpected install result: %+v", res)
 	}
-	wantBundle := filepath.Join(data, "dsh-hooks", "truss-claude-hooks-bundle")
-	if filepath.Clean(res.BundleDir) != filepath.Clean(wantBundle) {
-		t.Fatalf("bundle dir=%q want %q", res.BundleDir, wantBundle)
+	if res.SettingsPath != filepath.Join(data, "dsh-hooks", "truss-claude-settings.json") {
+		t.Fatalf("global settings path=%q", res.SettingsPath)
 	}
-	if _, err := os.Stat(res.SettingsPath); err != nil {
-		t.Fatalf("Claude-compatible settings missing: %v", err)
+	if res.PromptPath != filepath.Join(data, "dsh-hooks", "truss-dsh-setup.md") {
+		t.Fatalf("global prompt path=%q", res.PromptPath)
 	}
-	settingsRaw, _ := os.ReadFile(res.SettingsPath)
-	if !strings.Contains(string(settingsRaw), "hook --host claude-code") || len(settingsRaw) == 0 {
-		t.Fatalf("DSH hooks settings not generated: %s", settingsRaw)
+	if filepath.Clean(res.BundleDir) != filepath.Clean(filepath.Join(data, "dsh-hooks", "truss-claude-hooks-bundle")) {
+		t.Fatalf("bundle dir=%q", res.BundleDir)
 	}
+	settingsRaw, err := os.ReadFile(res.SettingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := string(settingsRaw)
+	for _, want := range []string{"hook --host claude-code --route-by-session --data", "--data"} {
+		if !strings.Contains(settings, want) {
+			t.Fatalf("global DSH settings missing %q: %s", want, settings)
+		}
+	}
+	if strings.Contains(settings, filepath.ToSlash(project)) {
+		t.Fatalf("global DSH settings must not contain a project path: %s", settings)
+	}
+	for _, ev := range []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SubagentStop"} {
+		if !strings.Contains(settings, `"`+ev+`"`) {
+			t.Fatalf("global DSH settings missing event %s", ev)
+		}
+	}
+	if got, _ := os.ReadFile(agentsPath); string(got) != string(agentsBefore) {
+		t.Fatalf("project AGENTS.md should not be touched by DSH install: %s", got)
+	}
+	if got, _ := os.ReadFile(projectSettings); string(got) != string(settingsBefore) {
+		t.Fatalf("project .claude/settings.json should not be touched by DSH install: %s", got)
+	}
+
 	pkgRaw, err := os.ReadFile(filepath.Join(res.BundleDir, "package.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -142,61 +176,74 @@ func TestInstallDSHHooksWritesBundleAndAgentsPrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	patch := string(patchRaw)
-	for _, want := range []string{"id: truss-dsh-hooks", "name: '@deepseek-ai/dsh-hooks-claude-code'", "configPath: '" + filepath.ToSlash(res.SettingsPath) + "'", "projectDir: '" + filepath.ToSlash(project) + "'"} {
+	for _, want := range []string{"id: truss-dsh-hooks", "name: '@deepseek-ai/dsh-hooks-claude-code'", "configPath: '" + filepath.ToSlash(res.SettingsPath) + "'"} {
 		if !strings.Contains(patch, want) {
 			t.Fatalf("bundle patch missing %q:\n%s", want, patch)
 		}
+	}
+	if strings.Contains(patch, "projectDir:") {
+		t.Fatalf("global bundle must not pin a projectDir:\n%s", patch)
 	}
 	for _, rel := range []string{"index.js", "icon.svg", "locale/en.json", "locale/zh.json"} {
 		if _, err := os.Stat(filepath.Join(res.BundleDir, filepath.FromSlash(rel))); err != nil {
 			t.Fatalf("bundle file %s missing: %v", rel, err)
 		}
 	}
-	agentsRaw, err := os.ReadFile(agentsPath)
+	promptRaw, err := os.ReadFile(res.PromptPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	agents := string(agentsRaw)
-	if !strings.Contains(agents, "# AGENTS.md — demo") || !strings.Contains(agents, "keep me") {
-		t.Fatalf("existing AGENTS.md content lost: %s", agents)
-	}
-	if strings.Count(agents, dshHookPromptBegin) != 1 || strings.Count(agents, dshHookPromptEnd) != 1 {
-		t.Fatalf("DSH prompt block markers wrong: %s", agents)
-	}
-	for _, want := range []string{res.BundleDir, res.SettingsPath, "plugin_manager", "install_bundle", "0.3.0-rc.5", "不要使用 npm 的 latest"} {
-		if !strings.Contains(agents, want) {
-			t.Fatalf("AGENTS.md prompt missing %q", want)
+	prompt := string(promptRaw)
+	for _, want := range []string{res.BundleDir, res.SettingsPath, "plugin_manager", "install_bundle", "0.3.0-rc.5", "不要使用 npm 的 latest", "全局", "session_id"} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("DSH global setup prompt missing %q", want)
 		}
 	}
-	// Re-running must replace the marked block and bundle in place, not duplicate them.
-	res2, err := installDSHHooks(project, "/opt/truss", data, "0.3.0-rc.6")
+
+	res2, err := installDSHHooks(exe, data, "0.3.0-rc.6")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res2.HooksAdded != 0 || !res2.PromptUpdated {
-		t.Fatalf("second DSH install should only refresh the prompt: %+v", res2)
+	if res2.HooksAdded != 0 || res2.SettingsPath != res.SettingsPath || res2.PromptPath != res.PromptPath {
+		t.Fatalf("second DSH install should update in place: %+v", res2)
 	}
-	agentsRaw, _ = os.ReadFile(agentsPath)
-	if strings.Count(string(agentsRaw), dshHookPromptBegin) != 1 || !strings.Contains(string(agentsRaw), "0.3.0-rc.6") || strings.Contains(string(agentsRaw), "生成时匹配的 DSH bridge 版本：0.3.0-rc.5") {
-		t.Fatalf("prompt block not replaced idempotently: %s", agentsRaw)
+	promptRaw, _ = os.ReadFile(res.PromptPath)
+	if !strings.Contains(string(promptRaw), "0.3.0-rc.6") || strings.Contains(string(promptRaw), "生成时匹配的 DSH bridge 版本：0.3.0-rc.5") {
+		t.Fatalf("global prompt not refreshed: %s", promptRaw)
 	}
 }
 
-func TestRunHookInstallDSHHost(t *testing.T) {
+func TestRunHookInstallDSHHostUsesExeSiblingDataDir(t *testing.T) {
+	installDir := filepath.Join(t.TempDir(), "install")
+	if err := os.MkdirAll(installDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(installDir, "truss.exe")
 	project := t.TempDir()
-	data := t.TempDir()
-	code := runHookInstall([]string{"--host", "dsh", "-dir", project, "-data", data, "-exe", "/opt/truss", "-dsh-version", "0.3.0-rc.5"})
+	other := t.TempDir()
+	t.Setenv("TRUSS_DATA", other)
+	code := runHookInstall([]string{"--host", "dsh", "-dir", project, "-exe", exe, "-dsh-version", "0.3.0-rc.5"})
 	if code != 0 {
 		t.Fatalf("hook install --host dsh exit=%d", code)
 	}
+	data := filepath.Join(installDir, ".truss")
 	for _, p := range []string{
-		filepath.Join(project, ".claude", "settings.json"),
+		filepath.Join(data, "dsh-hooks", "truss-claude-settings.json"),
 		filepath.Join(data, "dsh-hooks", "truss-claude-hooks-bundle", "package.json"),
-		filepath.Join(project, "AGENTS.md"),
+		filepath.Join(data, "dsh-hooks", "truss-dsh-setup.md"),
 	} {
 		if _, err := os.Stat(p); err != nil {
-			t.Fatalf("expected file %s: %v", p, err)
+			t.Fatalf("expected DSH global file %s: %v", p, err)
 		}
+	}
+	if _, err := os.Stat(filepath.Join(project, "AGENTS.md")); !os.IsNotExist(err) {
+		t.Fatalf("DSH install must not create project AGENTS.md: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(project, ".claude", "settings.json")); !os.IsNotExist(err) {
+		t.Fatalf("DSH install must not create project .claude/settings.json: %v", err)
+	}
+	if entries, _ := os.ReadDir(other); len(entries) != 0 {
+		t.Fatalf("DSH install should ignore TRUSS_DATA and use the installed exe sibling .truss: %v", entries)
 	}
 }
 

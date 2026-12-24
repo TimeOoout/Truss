@@ -4,7 +4,7 @@
 // RoundJournal 在 projects/<id>/rounds/<roundId>.json；不再有本地 .truss fallback。
 // 原子写 + baseVersion 冲突检测 + 多文件事务回滚。
 //
-// truss: v2.2.0-alpha
+// truss: v2.6.1-alpha
 package round
 
 import (
@@ -28,8 +28,9 @@ type Handoff struct {
 
 // StartOptions carries optional journal metadata for a new round (0088).
 type StartOptions struct {
-	Actor string
-	Goal  string
+	Actor     string
+	Goal      string
+	SessionID string
 }
 
 // DecisionInput is a caller-supplied human/agent decision recorded at finish.
@@ -52,6 +53,7 @@ type Round struct {
 	ID              string     `json:"id"`
 	Workflow        string     `json:"workflow,omitempty"`
 	Node            string     `json:"node"`
+	OwnerSessionID  string     `json:"ownerSessionId,omitempty"`
 	Status          string     `json:"status"` // started / finished
 	Outcome         string     `json:"outcome,omitempty"`
 	Summary         string     `json:"-"`
@@ -215,9 +217,9 @@ func (s *Store) StartWithOptions(workflow, node string, opts StartOptions) (Star
 	if idErr != nil {
 		return StartResult{}, idErr
 	}
-	r := Round{ID: rid, Workflow: wf.ID, Node: node, Status: "started", BaseVersion: st.StateVersion, StartedAt: now, FencingToken: st.FencingCounter, LeaseExpiresAt: now.Add(time.Hour), JournalPath: journalRelPath(rid)}
+	r := Round{ID: rid, Workflow: wf.ID, Node: node, OwnerSessionID: strings.TrimSpace(opts.SessionID), Status: "started", BaseVersion: st.StateVersion, StartedAt: now, FencingToken: st.FencingCounter, LeaseExpiresAt: now.Add(time.Hour), JournalPath: journalRelPath(rid)}
 	st.Round = &r
-	newJournal := Journal{RoundID: r.ID, Workflow: r.Workflow, Node: r.Node, Actor: opts.Actor, Goal: opts.Goal, BaseVersion: r.BaseVersion, StartedAt: r.StartedAt.Format(time.RFC3339)}
+	newJournal := Journal{RoundID: r.ID, Workflow: r.Workflow, Node: r.Node, OwnerSessionID: r.OwnerSessionID, Actor: opts.Actor, Goal: opts.Goal, BaseVersion: r.BaseVersion, StartedAt: r.StartedAt.Format(time.RFC3339)}
 	ids := []string{rid}
 	if oldExpired != nil {
 		ids = append(ids, oldExpired.ID)

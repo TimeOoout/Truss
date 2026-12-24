@@ -54,29 +54,34 @@ echo '{"event":"session-start","dir":"."}' | truss hook
 truss hook install --host claude-code -dir . [-exe /abs/path/truss] [-data /abs/path/.truss]
 ```
 
-安装会写入 `SessionStart`、`UserPromptSubmit`、`PreToolUse`、`PostToolUse`、`Stop`、`SubagentStop` 六类事件；只有在宿主实际加载 `.claude/settings.json` 后 hook 才会自动触发（普通 CLI/未安装 DSH bridge 的 DSH 会话仍按 `AGENTS.md` 手动走 round）。
+安装会写入 `SessionStart`、`UserPromptSubmit`、`PreToolUse`、`PostToolUse`、`Stop`、`SubagentStop` 六类事件；这是 Claude Code 的项目级配置路径，只有在宿主实际加载 `.claude/settings.json` 后 hook 才会自动触发。
 
-Claude Code 会把 hook 的 stdin JSON 原样传给命令；Truss 读取其中的 `cwd`、`hook_event_name`、`tool_name`。`--event` 显式事件仍可用于自定义包装脚本。
+Claude Code 会把 hook 的 stdin JSON 原样传给命令；Truss 读取其中的 `cwd`、`hook_event_name`、`tool_name`。DSH 的全局配置还会用 `session_id` 做 round owner 校验（见下）。`--event` 显式事件仍可用于自定义包装脚本。
 
-### DeepSeek Harness（DSH）首次安装
+### DeepSeek Harness（DSH）全局安装与多会话路由
 
 DSH 不直接读 `.claude/settings.json`；它需要官方实验包 `@deepseek-ai/dsh-hooks-claude-code`（+ peer `@deepseek-ai/dsh-hook-protocol`）作为 bridge。DSH Desktop 默认不带这两个包。
 
-在项目里运行：
+DSH bridge 的配置是**进程级**的：启动时只读取一次，并在整个 DSH profile 的所有会话中生效；因此不能在每个项目里各装一份，否则最后安装的项目会覆盖前一个。DSH 的 hook payload 同时带 `session_id` 和 `cwd`（该 session 的当前工作目录），所以安装一次全局 bridge，并在每次 hook 调用时按 payload 动态路由。
+
+运行一次全局安装：
 
 ```bash
-truss hook install --host dsh -dir . [-exe /abs/path/truss] [-data /abs/path/.truss] [-dsh-version 0.3.0-rc.5]
+truss hook install --host dsh [-exe /abs/path/truss] [-data /abs/path/.truss] [-dsh-version 0.3.0-rc.5]
 ```
 
 它会：
 
-- 写 `.claude/settings.json`（与 Claude Code 同一份 hook 配置，matcher 同时包含 DSH 的 `write` / `edit` / `apply_patch`）；
-- 在 `<data>/dsh-hooks/truss-claude-hooks-bundle/` 生成稳定的本地 DSH bridge bundle（包名 `@local/dsh-truss-hooks-bundle`，行 id `truss-dsh-hooks`，与旧 `.cache` 残留区分）：`package.json` 依赖精确锁定 `@deepseek-ai/dsh-hooks-claude-code` 与 `@deepseek-ai/dsh-hook-protocol`，`cordis.patch.yml` 的 `configPath` / `projectDir` 指向当前项目；版本默认从 `DSH_INSTALL_DIR/package.json` 读取，读不到用 `0.3.0-rc.5`，可用 `-dsh-version` 显式覆盖；
-- 在项目 `AGENTS.md` 写入带标记的 agent 安装提示块（`<!-- BEGIN TRUSS DSH HOOK SETUP -->` … `<!-- END TRUSS DSH HOOK SETUP -->`），重复安装只替换该块。
+- 把数据目录固定为**安装版 truss.exe 同级的 `.truss`**（默认按 `-exe` 所在目录计算；未显式传 `-exe` 时就是当前可执行文件）；`-data` 可显式改整个安装实例的共享 dataDir，但它不再是某个项目的数据目录；
+- 写 `<data>/dsh-hooks/truss-claude-settings.json`（六类事件，命令含 `--host claude-code --route-by-session --data <绝对 dataDir>`，不含任何项目路径；matcher 同时包含 DSH 的 `write` / `edit` / `apply_patch`）；
+- 在 `<data>/dsh-hooks/truss-claude-hooks-bundle/` 生成稳定的本地 DSH bridge bundle（包名 `@local/dsh-truss-hooks-bundle`，行 id `truss-dsh-hooks`）：`package.json` 依赖精确锁定 `@deepseek-ai/dsh-hooks-claude-code` 与 `@deepseek-ai/dsh-hook-protocol`，`cordis.patch.yml` 的 `configPath` 指向全局 settings 且 **不设置 `projectDir`**（所以 bridge 使用每个 session 自己的 cwd）；版本默认从 `DSH_INSTALL_DIR/package.json` 读取，读不到用 `0.3.0-rc.5`，可用 `-dsh-version` 显式覆盖；
+- 写全局安装提示 `<data>/dsh-hooks/truss-dsh-setup.md`；DSH 安装器不再写项目的 `.claude/settings.json` 或 `AGENTS.md`（`--host claude-code` 仍走项目级路径）。
 
-然后重载并新开该项目的 DSH 会话。DSH 会自动加载 `AGENTS.md`，agent 按提示先用 `plugin_manager install_bundle` 安装上面的 bundle 绝对路径（缺少的官方 npm 包由 agent 只在 bundle 目录安装），没有 `plugin_manager` 工具时提示用户到 **Plugins → Add plugin** 选择该目录。Truss 不自动修改 DSH profile，也不静默安装插件；下载、安装脚本和 `install_bundle` 都要经过 DSH 的权限/审批。注意 npm 的 `latest` 标签当前不是 0.3 线，必须用与 DSH 运行版本精确匹配的版本。
+把 `truss-dsh-setup.md` 的提示交给 DSH agent：它按提示核对 DSH 版本、只在 bundle 目录安装官方依赖，然后用 `plugin_manager install_bundle` 安装 bundle 绝对路径；没有 `plugin_manager` 工具时提示用户到 **Plugins → Add plugin** 选择该目录。Truss 不自动修改 DSH profile，也不静默安装插件；下载、安装脚本和 `install_bundle` 都要经过 DSH 的权限/审批。注意 npm 的 `latest` 标签当前不是 0.3 线，必须用与 DSH 运行版本精确匹配的版本。安装前请先卸载旧版只绑定单个项目的 `@local/dsh-truss-hooks-bundle` / 旧 `@local/dsh-truss-claude-hooks` 残留。
 
-bridge 配置在 DSH 进程启动时读取，安装后要重载 DSH 或新开会话。安装成功并验证后可以从 `AGENTS.md` 删除该提示块。当前本机验证用的 `.cache` bundle 不是发行方案；对外用户以 `truss hook install --host dsh` 生成的稳定 bundle 为准。
+安装成功后对整个 DSH profile 生效，新项目不需要再次安装；bridge 在 DSH 进程启动时读取，若未生效可重载/重启 DSH。验证通过后可以删除 `truss-dsh-setup.md`。
+
+多会话路由规则：每条 hook 用 `cwd` 解析当前 Truss 项目，用 `session_id` 校验 active round 的 `ownerSessionId`。`truss twc round start` 默认读取 DSH shell 注入的 `DSH_SESSION_ID` 并记录下来，也可用 `--session <id>` 显式指定；goal 自动开始的阶段 round 继承 goal 的 owner session。没有 `truss.project` 的 cwd 直接放行；没有 `session_id` 的旧宿主 payload 维持原来“项目有 active round”的兼容语义；带 `session_id` 但 round 未绑定 owner 或属于其它 session 时拒绝编辑。当前同一项目仍只允许一个 active round；同项目第二个 session 需要等 owner finish。
 
 ## workflow decision 节点
 

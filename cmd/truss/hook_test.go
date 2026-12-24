@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,6 +11,72 @@ import (
 	"testing"
 	"time"
 )
+
+func writeHookOwnedRound(t *testing.T, dataDir, root, owner string) {
+	t.Helper()
+	dir := filepath.Join(dataDir, "projects", CLIProjectID(filepath.Join(root, "truss.project")))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	raw := fmt.Sprintf(`{"round":{"id":"r-owned","workflow":"default","node":"check","ownerSessionId":%q,"status":"started","leaseExpiresAt":%q}}`, owner, time.Now().Add(time.Hour).UTC().Format(time.RFC3339))
+	if err := os.WriteFile(filepath.Join(dir, "rounds.json"), []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestHookRouteBySessionUsesOwnedRound(t *testing.T) {
+	rootA := writeHookProject(t)
+	rootB := writeHookProject(t)
+	data := t.TempDir()
+	old := hookDataDir
+	hookDataDir = data
+	defer func() { hookDataDir = old }()
+	writeHookOwnedRound(t, data, rootA, "session-a")
+	writeHookOwnedRound(t, data, rootB, "session-b")
+
+	event := func(root, session string) hookEvent {
+		return hookEvent{Event: "pre-tool", Dir: root, Tool: "Edit", SessionID: session, RouteBySession: true}
+	}
+	if got := hookDecision(event(rootA, "session-a")); got.Decision != "allow" {
+		t.Fatalf("owner session should edit in its own project: %+v", got)
+	}
+	if got := hookDecision(event(rootB, "session-b")); got.Decision != "allow" {
+		t.Fatalf("other project's owner should edit there: %+v", got)
+	}
+	if got := hookDecision(event(rootA, "session-b")); got.Decision != "block" || !strings.Contains(got.Message, "另一个 DSH 会话") {
+		t.Fatalf("non-owner in same project must block with owner reason: %+v", got)
+	}
+	if got := hookDecision(event(rootA, "")); got.Decision != "allow" {
+		t.Fatalf("missing session_id should keep legacy project-level allow: %+v", got)
+	}
+	legacy := event(rootA, "session-b")
+	legacy.RouteBySession = false
+	if got := hookDecision(legacy); got.Decision != "allow" {
+		t.Fatalf("without route-by-session the legacy behavior should stay: %+v", got)
+	}
+	if got := hookDecision(hookEvent{Event: "Stop", Dir: rootA, SessionID: "session-b", RouteBySession: true}); got.Decision != "allow" {
+		t.Fatalf("other session's stop should not be blocked by this project's owned round: %+v", got)
+	}
+	if got := hookDecision(hookEvent{Event: "session-start", Dir: rootA, SessionID: "session-b", RouteBySession: true}); strings.Contains(got.Context, "当前活动 round") {
+		t.Fatalf("non-owner session context must not claim the active round: %s", got.Context)
+	}
+}
+
+func TestHookRouteBySessionRejectsUnownedRound(t *testing.T) {
+	root := writeHookProject(t)
+	data := t.TempDir()
+	old := hookDataDir
+	hookDataDir = data
+	defer func() { hookDataDir = old }()
+	writeHookOwnedRound(t, data, root, "")
+	got := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Edit", SessionID: "session-a", RouteBySession: true})
+	if got.Decision != "block" || !strings.Contains(got.Message, "未绑定 owner session") {
+		t.Fatalf("unowned round must block session-routed edits: %+v", got)
+	}
+	if legacy := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Edit"}); legacy.Decision != "allow" {
+		t.Fatalf("legacy payload should still accept unowned round: %+v", legacy)
+	}
+}
 
 func writeHookProject(t *testing.T) string {
 	t.Helper()

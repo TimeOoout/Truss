@@ -1,6 +1,6 @@
 // 本文件（service_test.go）：goalservice 阶段推进/预算的独立测试（假 round/run 端口，不启动 Host HTTP）。
 //
-// truss: v2.5.8-alpha
+// truss: v2.6.1-alpha
 
 package goalservice
 
@@ -46,7 +46,7 @@ func newFakeGoalService(root, pjDir string) (*Service, *[]FinishRoundRequest, *i
 		ProjectRoot: root,
 		ProjectDir:  pjDir,
 		ActLock:     &sync.Mutex{},
-		StartRound: func(workflow, node string) (RoundRef, error) {
+		StartRound: func(workflow, node, ownerSessionID string) (RoundRef, error) {
 			mu.Lock()
 			defer mu.Unlock()
 			started++
@@ -105,9 +105,9 @@ func TestServiceStartRejectsDigestErrorBeforeRound(t *testing.T) {
 	svc, _, _ := newFakeGoalService(root, pjDir)
 	started := 0
 	oldStart := svc.StartRound
-	svc.StartRound = func(workflow, node string) (RoundRef, error) {
+	svc.StartRound = func(workflow, node, ownerSessionID string) (RoundRef, error) {
 		started++
-		return oldStart(workflow, node)
+		return oldStart(workflow, node, ownerSessionID)
 	}
 	svc.ProjectRoot = filepath.Join(root, "missing-root")
 	_, err := svc.Start(map[string]any{"goal": "digest error", "stages": []any{

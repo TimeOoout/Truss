@@ -3,7 +3,7 @@
 // 通过函数端口调用 round/run/activity，不持有 app stack 或 projectContext；
 // 调用方负责 GoalMu，ActLock 用于 Check 内读取/更新状态的互斥。
 //
-// truss: v2.5.8-alpha
+// truss: v2.6.1-alpha
 
 package goalservice
 
@@ -55,7 +55,7 @@ type Service struct {
 	ProjectRoot     string
 	ProjectDir      string
 	ActLock         sync.Locker
-	StartRound      func(workflow, node string) (RoundRef, error)
+	StartRound      func(workflow, node, ownerSessionID string) (RoundRef, error)
 	FinishRound     func(FinishRoundRequest) error
 	RunStage        func(context.Context, RunStageRequest) StageRunResult
 	PublishActivity func()
@@ -77,6 +77,7 @@ func (svc *Service) Start(payload map[string]any) (*GoalState, error) {
 		Stages      []GoalStageSpec `json:"stages"`
 		Template    string          `json:"template"`
 		Workflow    string          `json:"workflow"`
+		SessionID   string          `json:"sessionId"`
 	}
 	raw, _ := json.Marshal(payload)
 	if err := json.Unmarshal(raw, &req); err != nil {
@@ -119,7 +120,7 @@ func (svc *Service) Start(payload map[string]any) (*GoalState, error) {
 		}
 	}
 	now := time.Now().UTC()
-	g := &GoalState{SchemaVersion: "twc-goal/v1", ID: newGoalID(), Goal: req.Goal, Inputs: req.Inputs, Outputs: req.Outputs, Acceptance: req.Acceptance, Constraints: req.Constraints, Budget: budget, Status: "running", CreatedAt: now, UpdatedAt: now, DeadlineAt: now.Add(time.Duration(budget.TimeBudgetMinutes) * time.Minute)}
+	g := &GoalState{SchemaVersion: "twc-goal/v1", ID: newGoalID(), Goal: req.Goal, Inputs: req.Inputs, Outputs: req.Outputs, Acceptance: req.Acceptance, Constraints: req.Constraints, Budget: budget, OwnerSessionID: strings.TrimSpace(req.SessionID), Status: "running", CreatedAt: now, UpdatedAt: now, DeadlineAt: now.Add(time.Duration(budget.TimeBudgetMinutes) * time.Minute)}
 	seen := map[string]bool{}
 	for _, sp := range req.Stages {
 		st, err := ValidateGoalStage(svc.ProjectDir, sp)
@@ -138,7 +139,7 @@ func (svc *Service) Start(payload map[string]any) (*GoalState, error) {
 	}
 	g.Stages[0].Status = "running"
 	if node := g.Stages[0].RoundNode; node != "" {
-		rr, rerr := svc.StartRound(g.Stages[0].WorkflowID, node)
+		rr, rerr := svc.StartRound(g.Stages[0].WorkflowID, node, g.OwnerSessionID)
 		if rerr != nil {
 			return nil, fmt.Errorf("自动开始阶段 round 失败: %w", rerr)
 		}
@@ -378,7 +379,7 @@ func (svc *Service) Check(ctx context.Context) (*GoalState, error) {
 						active.Status = "blocked"
 						active.FinishReason = "下一阶段 workflow 快照不一致，需要迁移 goal"
 					} else {
-						rr, rerr := svc.StartRound(next.WorkflowID, next.RoundNode)
+						rr, rerr := svc.StartRound(next.WorkflowID, next.RoundNode, active.OwnerSessionID)
 						if rerr != nil {
 							st.LastError = "开始下一阶段 round 失败: " + rerr.Error()
 							active.NoProgress++

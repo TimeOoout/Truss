@@ -1,7 +1,7 @@
-// 本文件（hook_install.go）：`truss hook install`——把 Truss hook 合并写入 Claude Code 项目设置；
-// `--host dsh` 额外生成稳定的本地 bridge bundle，并把首装提示写入项目 AGENTS.md 交给 DSH agent。
+// 本文件（hook_install.go）：`truss hook install`——Claude Code 写项目设置；
+// DSH 安装一次性 profile 级全局 settings/bundle（安装 exe 同级 .truss），提示写到全局安装文件。
 //
-// 只处理项目级 .claude/settings.json，保留已有键与用户自己的 hook；重复安装幂等。
+// 合并时保留已有键与用户自己的 hook；重复安装幂等。
 //
 // truss: v2.6.1-alpha
 
@@ -21,50 +21,61 @@ const claudeHookMatcher = "Write|Edit|MultiEdit|NotebookEdit|write|edit|apply_pa
 
 const (
 	dshHookBridgeFallbackVersion = "0.3.0-rc.5"
-	dshHookPromptBegin           = "<!-- BEGIN TRUSS DSH HOOK SETUP -->"
-	dshHookPromptEnd             = "<!-- END TRUSS DSH HOOK SETUP -->"
 )
 
 type dshHookInstallResult struct {
 	SettingsPath  string
 	BundleDir     string
-	AgentsPath    string
+	PromptPath    string
 	BridgeVersion string
 	HooksAdded    int
-	PromptUpdated bool
+}
+
+func quoteHookArg(s string) string {
+	// 路径没有空白时不加引号：PowerShell 会把 `"exe" hook ...` 解析成意外 token，
+	// 而 DSH 的 Claude Code hook bridge 在 Windows 上用 PowerShell 执行命令。
+	s = filepath.ToSlash(s)
+	if strings.ContainsAny(s, " \t\"'") {
+		return `"` + strings.ReplaceAll(s, `"`, `\"`) + `"`
+	}
+	return s
 }
 
 func hookCommand(exe, dataDir string) string {
-	// 路径没有空白时不加引号：PowerShell 会把 `"exe" hook ...` 解析成意外 token，
-	// 而 DSH 的 Claude Code hook bridge 在 Windows 上用 PowerShell 执行命令。
-	quote := func(s string) string {
-		s = filepath.ToSlash(s)
-		if strings.ContainsAny(s, " \t\"'") {
-			return `"` + strings.ReplaceAll(s, `"`, `\"`) + `"`
-		}
-		return s
-	}
-	return fmt.Sprintf("%s hook --host claude-code --data %s", quote(exe), quote(dataDir))
+	return fmt.Sprintf("%s hook --host claude-code --data %s", quoteHookArg(exe), quoteHookArg(dataDir))
+}
+
+func dshRouteHookCommand(exe, dataDir string) string {
+	return fmt.Sprintf("%s hook --host claude-code --route-by-session --data %s", quoteHookArg(exe), quoteHookArg(dataDir))
 }
 
 func installClaudeHooks(projectDir, exe, dataDir string) (string, int, error) {
 	settingsPath := filepath.Join(projectDir, ".claude", "settings.json")
+	added, err := installHookSettings(settingsPath, hookCommand(exe, dataDir))
+	if err != nil {
+		return settingsPath, 0, err
+	}
+	return settingsPath, added, nil
+}
+
+// installHookSettings merges the six Truss hook events into an existing settings file.
+// It returns the number of newly added events; existing Truss commands are updated in place.
+func installHookSettings(settingsPath, cmd string) (int, error) {
 	root := map[string]any{}
 	if raw, err := os.ReadFile(settingsPath); err == nil {
 		if strings.TrimSpace(string(raw)) != "" {
 			if err := json.Unmarshal(raw, &root); err != nil {
-				return settingsPath, 0, fmt.Errorf("已有 .claude/settings.json 不是合法 JSON: %w", err)
+				return 0, fmt.Errorf("已有 hook settings 文件 %s 不是合法 JSON: %w", settingsPath, err)
 			}
 		}
 	} else if !os.IsNotExist(err) {
-		return settingsPath, 0, err
+		return 0, err
 	}
 	hooks, ok := root["hooks"].(map[string]any)
 	if !ok {
 		hooks = map[string]any{}
 		root["hooks"] = hooks
 	}
-	cmd := hookCommand(exe, dataDir)
 	type spec struct {
 		event   string
 		matcher string
@@ -111,28 +122,28 @@ func installClaudeHooks(projectDir, exe, dataDir string) (string, int, error) {
 	}
 	raw, err := json.MarshalIndent(root, "", "  ")
 	if err != nil {
-		return settingsPath, 0, err
+		return 0, err
 	}
 	if err := os.MkdirAll(filepath.Dir(settingsPath), 0o755); err != nil {
-		return settingsPath, 0, err
+		return 0, err
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(settingsPath), "settings-*.tmp")
 	if err != nil {
-		return settingsPath, 0, err
+		return 0, err
 	}
 	name := tmp.Name()
 	defer os.Remove(name)
 	if _, err := tmp.Write(append(raw, '\n')); err != nil {
 		_ = tmp.Close()
-		return settingsPath, 0, err
+		return 0, err
 	}
 	if err := tmp.Close(); err != nil {
-		return settingsPath, 0, err
+		return 0, err
 	}
 	if err := os.Rename(name, settingsPath); err != nil {
-		return settingsPath, 0, err
+		return 0, err
 	}
-	return settingsPath, added, nil
+	return added, nil
 }
 
 // dshHookBridgeVersion returns the exact DSH bridge package version. Using the
@@ -159,7 +170,7 @@ func yamlPath(s string) string {
 	return "'" + strings.ReplaceAll(filepath.ToSlash(s), "'", "''") + "'"
 }
 
-func writeDshHookBundle(bundleDir, settingsPath, projectDir, version string) error {
+func writeDshHookBundle(bundleDir, settingsPath, version string) error {
 	files := map[string][]byte{
 		"index.js": []byte("export const name = 'dsh-truss-hooks-bundle'\n"),
 		"cordis.patch.yml": []byte("- insert:\n" +
@@ -167,7 +178,6 @@ func writeDshHookBundle(bundleDir, settingsPath, projectDir, version string) err
 			"      name: '@deepseek-ai/dsh-hooks-claude-code'\n" +
 			"      config:\n" +
 			"        configPath: " + yamlPath(settingsPath) + "\n" +
-			"        projectDir: " + yamlPath(projectDir) + "\n" +
 			"        defaultTimeoutMs: 900000\n"),
 		"locale/en.json": []byte(`{"meta":{"title":"Truss Claude Code hooks bridge","description":"Runs the Truss Claude Code hook config on DeepSeek Harness tool and agent seams."}}` + "\n"),
 		"locale/zh.json": []byte(`{"meta":{"title":"Truss Claude Code 钩子桥","description":"在 DeepSeek Harness 的工具与代理事件接缝上运行 Truss Claude Code hook 配置。"}}` + "\n"),
@@ -210,60 +220,29 @@ func writeDshHookBundle(bundleDir, settingsPath, projectDir, version string) err
 }
 
 func dshHookPrompt(bundleDir, settingsPath, version string) string {
-	block := dshHookPromptBegin + `
-## Truss DSH hook 首次安装（DSH agent 执行）
+	block := `# Truss DSH hook 全局安装提示
 
-本项目的 Truss hook 配置已生成，但 DSH 需要本地 bridge bundle 才能执行它。
+这份 Truss hook 配置是 **DSH profile 级全局配置**，安装后对同一 profile 下的所有项目和会话生效；新项目不再需要单独安装。DSH 需要本地 bridge bundle 才能执行它。
 
 - 本地 bridge bundle：%BUNDLE%
-- hook 配置：%SETTINGS%
+- 全局 hook 配置：%SETTINGS%
 - 生成时匹配的 DSH bridge 版本：%VERSION%
 
-请先检查 truss-dsh-hooks 是否已安装并生效；如果已经生效，告知用户并跳过以下步骤。如发现旧版 @local/dsh-truss-claude-hooks / hooks-claude-code-truss 或指向 .cache 的验证残留，提醒用户先卸载旧 bundle（通过 plugin_manager 或 Plugins 面板，取得用户同意），不要修改其它 profile 插件。未安装时：
+请先检查 truss-dsh-hooks 是否已安装并生效；如果已经生效，告知用户并跳过以下步骤。如发现旧版 @local/dsh-truss-hooks-bundle 指向某个项目的 .claude/settings.json，或 @local/dsh-truss-claude-hooks / hooks-claude-code-truss 是旧验证残留，提醒用户先卸载旧 bundle（通过 plugin_manager 或 Plugins 面板，取得用户同意），不要修改其它 profile 插件。未安装时：
 1. 核对当前 DSH 运行版本（可用 cordis_inspect 的 Runtime.getVersion）。若与本提示中的版本不同，只把 bundle 的 package.json 中 @deepseek-ai/dsh-hooks-claude-code 与 @deepseek-ai/dsh-hook-protocol 两个依赖改成精确匹配的 DSH 版本；不要使用 npm 的 latest 标签。
 2. 只从官方 @deepseek-ai 包安装依赖到该 bundle 目录（在该目录运行 npm install 或等效命令）；如需下载或执行安装脚本，先说明并请求 DSH 的权限/审批。
 3. 调用 plugin_manager 的 install_bundle，target 使用上面的 bundle 绝对路径。若当前 agent 没有 plugin_manager 工具，提示用户打开 DSH 的 Plugins → Add plugin 并选择该目录。
-4. 安装成功后告知用户：hook 配置在 DSH 进程启动时读取，需要重载 DSH 或新开会话；之后没有 active round 的编辑工具应被 Truss hook 拒绝。
-5. 不要修改 DSH profile 中的其它插件；安装失败时保留本提示并说明原因。全部完成后可在告知用户后删除本提示块。
-` + dshHookPromptEnd
+4. 安装成功后告知用户：这是 profile 级全局 hook，所有项目的 DSH 会话共用一份配置；hook 配置在 DSH 进程启动时读取，如未生效需要重载/重启 DSH 或新开会话。之后按 session_id 路由，没有 owner round 的编辑工具应被 Truss hook 拒绝。
+5. 不要修改 DSH profile 中的其它插件；安装失败时保留本提示并说明原因。完成后可在告知用户后删除本提示文件。
+`
 	block = strings.ReplaceAll(block, "%BUNDLE%", bundleDir)
 	block = strings.ReplaceAll(block, "%SETTINGS%", settingsPath)
 	return strings.ReplaceAll(block, "%VERSION%", version)
 }
 
-func writeAgentsPrompt(path, block string) (bool, error) {
-	raw, err := os.ReadFile(path)
-	if err != nil && !os.IsNotExist(err) {
-		return false, err
-	}
-	old := string(raw)
-	start := strings.Index(old, dshHookPromptBegin)
-	end := strings.Index(old, dshHookPromptEnd)
-	var next string
-	switch {
-	case start >= 0 && end >= start:
-		next = old[:start] + block + old[end+len(dshHookPromptEnd):]
-	case start >= 0:
-		next = old[:start] + block + "\n"
-	default:
-		next = old
-		if strings.TrimSpace(next) != "" {
-			next += "\n\n"
-		}
-		next += block + "\n"
-	}
-	if next == old {
-		return false, nil
-	}
-	if err := os.WriteFile(path, []byte(next), 0o644); err != nil {
-		return false, err
-	}
-	return true, nil
-}
-
-func installDSHHooks(projectDir, exe, dataDir, bridgeVersion string) (dshHookInstallResult, error) {
+func installDSHHooks(exe, dataDir, bridgeVersion string) (dshHookInstallResult, error) {
 	var out dshHookInstallResult
-	absProject, err := filepath.Abs(projectDir)
+	absExe, err := filepath.Abs(exe)
 	if err != nil {
 		return out, err
 	}
@@ -272,22 +251,23 @@ func installDSHHooks(projectDir, exe, dataDir, bridgeVersion string) (dshHookIns
 		return out, err
 	}
 	version := dshHookBridgeVersion(bridgeVersion)
-	settingsPath, added, err := installClaudeHooks(absProject, exe, absData)
+	hookDir := filepath.Join(absData, "dsh-hooks")
+	settingsPath := filepath.Join(hookDir, "truss-claude-settings.json")
+	added, err := installHookSettings(settingsPath, dshRouteHookCommand(absExe, absData))
 	if err != nil {
 		return out, err
 	}
-	bundleDir := filepath.Join(absData, "dsh-hooks", "truss-claude-hooks-bundle")
-	if err := writeDshHookBundle(bundleDir, settingsPath, absProject, version); err != nil {
+	bundleDir := filepath.Join(hookDir, "truss-claude-hooks-bundle")
+	if err := writeDshHookBundle(bundleDir, settingsPath, version); err != nil {
 		return out, err
 	}
-	agentsPath := filepath.Join(absProject, "AGENTS.md")
-	changed, err := writeAgentsPrompt(agentsPath, dshHookPrompt(bundleDir, settingsPath, version))
-	if err != nil {
+	promptPath := filepath.Join(hookDir, "truss-dsh-setup.md")
+	if err := os.WriteFile(promptPath, []byte(dshHookPrompt(bundleDir, settingsPath, version)), 0o644); err != nil {
 		return out, err
 	}
 	return dshHookInstallResult{
-		SettingsPath: settingsPath, BundleDir: bundleDir, AgentsPath: agentsPath,
-		BridgeVersion: version, HooksAdded: added, PromptUpdated: changed,
+		SettingsPath: settingsPath, BundleDir: bundleDir, PromptPath: promptPath,
+		BridgeVersion: version, HooksAdded: added,
 	}, nil
 }
 
@@ -295,7 +275,7 @@ func runHookInstall(args []string) int {
 	fs := flag.NewFlagSet("truss hook install", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	host := fs.String("host", "claude-code", "宿主适配（claude-code / dsh）")
-	dir := fs.String("dir", ".", "项目目录")
+	dir := fs.String("dir", ".", "项目目录（仅 --host claude-code）")
 	exe := fs.String("exe", "", "hook 使用的 truss 可执行文件路径（默认当前进程）")
 	dataDir := fs.String("data", "", "传递给 hook 的 Truss 数据目录（默认 defaultDataDir）")
 	dshVersion := fs.String("dsh-version", "", "DSH bridge 依赖版本（默认读取 DSH_INSTALL_DIR/package.json 或 0.3.0-rc.5）")
@@ -317,18 +297,27 @@ func runHookInstall(args []string) int {
 		return 1
 	}
 	if *dataDir == "" {
-		*dataDir = defaultDataDir()
+		if hostName == "dsh" {
+			absExe, absErr := filepath.Abs(*exe)
+			if absErr != nil {
+				fmt.Fprintln(os.Stderr, "truss hook install:", absErr)
+				return 1
+			}
+			*dataDir = filepath.Join(filepath.Dir(absExe), ".truss")
+		} else {
+			*dataDir = defaultDataDir()
+		}
 	}
 	if hostName == "dsh" {
-		res, err := installDSHHooks(*dir, *exe, *dataDir, *dshVersion)
+		res, err := installDSHHooks(*exe, *dataDir, *dshVersion)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "truss hook install:", err)
 			return 1
 		}
-		fmt.Printf("已安装/确认 DSH hooks 配置：%s（新增 %d 个事件）\n", res.SettingsPath, res.HooksAdded)
+		fmt.Printf("已生成 DSH 全局 hooks 配置：%s（新增 %d 个事件）\n", res.SettingsPath, res.HooksAdded)
 		fmt.Printf("已生成 DSH bridge bundle：%s（bridge 依赖 %s）\n", res.BundleDir, res.BridgeVersion)
-		fmt.Printf("已写入 agent 安装提示：%s（%s 标记块）\n", res.AgentsPath, dshHookPromptBegin)
-		fmt.Println("本命令不修改 DSH profile；请重载并新开 DSH 会话，让 agent 按 AGENTS.md 提示用 plugin_manager 安装该 bundle。")
+		fmt.Printf("已写入 DSH 全局安装提示：%s\n", res.PromptPath)
+		fmt.Println("DSH hook 是 profile 级全局配置，数据目录固定为安装 exe 同级 .truss；本命令不修改 DSH profile，请把安装提示交给 DSH agent 用 plugin_manager 安装该 bundle。")
 		return 0
 	}
 	path, added, err := installClaudeHooks(*dir, *exe, *dataDir)

@@ -3,7 +3,7 @@
 // round action、active-run/pendingRuns 互斥、goal 阶段 round gate、reconcile 调用顺序与
 // activity 发布回调都在 roundhost.Service；这里只解析项目上下文、持 ActMu 并装配回调。
 //
-// truss: v2.5.8-alpha
+// truss: v2.6.1-alpha
 package app
 
 import (
@@ -40,8 +40,8 @@ func (s *stack) roundHost(pc *projectContext, root string) *roundhost.Service {
 }
 
 // roundStartLocked is the single Host round-start gate for Goal stages (caller holds pc.ActMu).
-func (s *stack) roundStartLocked(pc *projectContext, workflow, node string) (round.StartResult, error) {
-	return s.roundHost(pc, pc.Root).StartLocked(workflow, node)
+func (s *stack) roundStartLocked(pc *projectContext, workflow, node, ownerSessionID string) (round.StartResult, error) {
+	return s.roundHost(pc, pc.Root).StartLocked(workflow, node, ownerSessionID)
 }
 
 // roundFinishLocked is the single Host round-finish gate for Goal stages (caller holds pc.ActMu).

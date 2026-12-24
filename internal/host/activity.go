@@ -2,7 +2,7 @@
 //
 // 快照数据由调用方提供 activeRunID/generation；round 当前状态读取自 dataDir 的 round.Store 文件。
 //
-// truss: v2.5.8-alpha
+// truss: v2.6.1-alpha
 
 package host
 
@@ -17,6 +17,7 @@ type activityRound struct {
 	ID             string    `json:"id"`
 	Workflow       string    `json:"workflow,omitempty"`
 	Node           string    `json:"node"`
+	OwnerSessionID string    `json:"ownerSessionId,omitempty"`
 	Status         string    `json:"status"`
 	LeaseExpiresAt time.Time `json:"leaseExpiresAt"`
 }

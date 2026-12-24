@@ -1,6 +1,6 @@
 // 本文件（recovery.go）：打开 Store 时修复 journal 先写、state 后写事务的崩溃中间态。
 //
-// truss: v2.5.8-alpha
+// truss: v2.6.1-alpha
 
 package round
 
@@ -90,15 +90,16 @@ func (s *Store) recoverCrashState() error {
 			done.FinishedAt = &now
 			done.Summary = "round recovery: active round journal invalid (backup: " + backupRel + ")"
 			jr := Journal{
-				Schema:      "truss.round-journal/v1",
-				RoundID:     done.ID,
-				Workflow:    done.Workflow,
-				Node:        done.Node,
-				BaseVersion: done.BaseVersion,
-				StartedAt:   done.StartedAt.UTC().Format(time.RFC3339),
-				Outcome:     "failed",
-				FinishedAt:  now.Format(time.RFC3339),
-				Handoff:     &JournalHandoff{Summary: done.Summary},
+				Schema:         "truss.round-journal/v1",
+				RoundID:        done.ID,
+				Workflow:       done.Workflow,
+				Node:           done.Node,
+				OwnerSessionID: done.OwnerSessionID,
+				BaseVersion:    done.BaseVersion,
+				StartedAt:      done.StartedAt.UTC().Format(time.RFC3339),
+				Outcome:        "failed",
+				FinishedAt:     now.Format(time.RFC3339),
+				Handoff:        &JournalHandoff{Summary: done.Summary},
 			}
 			if werr := s.writeJournal(jr); werr != nil {
 				return fmt.Errorf("round recovery: write replacement journal %s: %w", id, werr)

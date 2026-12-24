@@ -3,7 +3,7 @@
 // Service 绑定一个规范项目根，通过回调获取活动 run / pendingRuns / reconcile / activity 发布；
 // 不持有 app stack/projectContext。调用方负责项目 ActMu（StartLocked/FinishLocked 的锁约定）。
 //
-// truss: v2.5.8-alpha
+// truss: v2.6.1-alpha
 
 package roundhost
 
@@ -36,7 +36,7 @@ func (s *Service) publish() {
 }
 
 // StartLocked is the single Host round-start gate for Goal stages (caller holds project ActMu).
-func (s *Service) StartLocked(workflow, node string) (round.StartResult, error) {
+func (s *Service) StartLocked(workflow, node, ownerSessionID string) (round.StartResult, error) {
 	if s.activeBlocked() {
 		return round.StartResult{}, fmt.Errorf("项目有活动 run，不能开始新 round")
 	}
@@ -44,7 +44,7 @@ func (s *Service) StartLocked(workflow, node string) (round.StartResult, error) 
 	if err != nil {
 		return round.StartResult{}, err
 	}
-	res, err := store.StartWithWorkflow(workflow, node)
+	res, err := store.StartWithOptions(workflow, node, round.StartOptions{SessionID: ownerSessionID})
 	if err == nil {
 		s.publish()
 	}
@@ -100,7 +100,7 @@ func (s *Service) Action(action string, payload map[string]any) (any, error) {
 		if s.activeBlocked() {
 			return nil, fmt.Errorf("项目有活动 run，不能开始新 round")
 		}
-		res, err := store.StartWithOptions(stringValue(payload, "workflow"), stringValue(payload, "node"), round.StartOptions{Actor: stringValue(payload, "actor"), Goal: stringValue(payload, "goal")})
+		res, err := store.StartWithOptions(stringValue(payload, "workflow"), stringValue(payload, "node"), round.StartOptions{Actor: stringValue(payload, "actor"), Goal: stringValue(payload, "goal"), SessionID: stringValue(payload, "sessionId")})
 		if err == nil {
 			s.publish()
 		}

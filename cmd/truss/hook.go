@@ -3,7 +3,7 @@
 // 从一个规范化 JSON 事件（stdin）或 --event 读取会话事件：session-start 注入 workflow 约定，
 // pre-tool 在编辑工具前要求存在活动 round；输出 JSON（decision allow/block + context/message）。
 //
-// truss: v2.5.0-alpha
+// truss: v2.6.1-alpha
 package main
 
 import (
@@ -32,6 +32,8 @@ type hookEvent struct {
 	ToolName       string          `json:"tool_name,omitempty"`
 	ToolInput      json.RawMessage `json:"tool_input,omitempty"`
 	StopHookActive bool            `json:"stop_hook_active,omitempty"`
+	SessionID      string          `json:"session_id,omitempty"`
+	RouteBySession bool            `json:"-"`
 }
 
 func isGuardedWriteTool(tool string) bool {
@@ -105,11 +107,12 @@ func isEditTool(tool string) bool {
 }
 
 type activeRound struct {
-	ID       string    `json:"id"`
-	Workflow string    `json:"workflow"`
-	Node     string    `json:"node"`
-	Status   string    `json:"status"`
-	Lease    time.Time `json:"leaseExpiresAt"`
+	ID             string    `json:"id"`
+	Workflow       string    `json:"workflow"`
+	Node           string    `json:"node"`
+	OwnerSessionID string    `json:"ownerSessionId,omitempty"`
+	Status         string    `json:"status"`
+	Lease          time.Time `json:"leaseExpiresAt"`
 }
 
 var hookDataDir string
@@ -246,6 +249,26 @@ func activeRoundIn(pjDir string) *activeRound {
 	return st.Round
 }
 
+// eventOwnsRound：--route-by-session 且 payload 带 session_id 时，只允许 owner
+// session 使用该 round；无 session_id 的旧宿主保持项目级兼容语义。
+func eventOwnsRound(event hookEvent, round *activeRound) bool {
+	if round == nil || !event.RouteBySession {
+		return true
+	}
+	sessionID := strings.TrimSpace(event.SessionID)
+	if sessionID == "" {
+		return true
+	}
+	return strings.TrimSpace(round.OwnerSessionID) == sessionID
+}
+
+func roundOwnerBlockMessage(round *activeRound) string {
+	if strings.TrimSpace(round.OwnerSessionID) == "" {
+		return fmt.Sprintf("当前项目的 active round %s 未绑定 owner session（可能由旧版本或非 DSH 终端启动）；请在当前 DSH 会话重新运行 truss twc round start。（truss hook: active round has no session owner）", round.ID)
+	}
+	return fmt.Sprintf("当前项目的 active round %s 属于另一个 DSH 会话；同一项目同时只允许 round owner 编辑，请等待该 round finish 后再操作。（truss hook: active round owned by another session）", round.ID)
+}
+
 func hookDecision(event hookEvent) hookResult {
 	res := hookResult{Decision: "allow", Event: event.Event}
 	start := strings.TrimSpace(event.Dir)
@@ -259,7 +282,15 @@ func hookDecision(event hookEvent) hookResult {
 	if err != nil {
 		return res
 	}
+	round := activeRoundIn(pjDir)
+	ownedRound := round
+	if round != nil && !eventOwnsRound(event, round) {
+		ownedRound = nil
+	}
 	goal := activeGoalIn(pjDir)
+	if round != nil && ownedRound == nil {
+		goal = nil
+	}
 	switch strings.ToLower(strings.TrimSpace(event.Event)) {
 	case "session-start", "sessionstart", "userpromptsubmit", "user-prompt-submit":
 		files, _ := project.ListWorkflowFiles(pjDir)
@@ -274,7 +305,7 @@ func hookDecision(event hookEvent) hookResult {
 			b.WriteString("先运行 `truss twc context -workflow <id> -node <入口节点>`，再 `truss twc round start -workflow <id> -node <节点>`；")
 		}
 		b.WriteString("修改后用 `truss run -workflow <id> .` 执行编排，失败时只读失败节点输出再修。\n")
-		if r := activeRoundIn(pjDir); r != nil {
+		if r := ownedRound; r != nil {
 			b.WriteString(fmt.Sprintf("当前活动 round: %s（workflow=%s node=%s）", r.ID, r.Workflow, r.Node))
 		}
 		if goal != nil {
@@ -291,14 +322,16 @@ func hookDecision(event hookEvent) hookResult {
 		res.Context = b.String()
 	case "pre-tool", "pretooluse":
 		if guardedToolEvent(event) {
-			round := activeRoundIn(pjDir)
 			if round == nil {
 				res.Decision = "block"
 				res.Message = "编辑前先走 Truss 检查点：运行 `truss twc context -workflow <id> -node <节点>` 并 `truss twc round start -workflow <id> -node <节点>`，然后按该 workflow 执行（truss hook: no active round）。"
+			} else if ownedRound == nil {
+				res.Decision = "block"
+				res.Message = roundOwnerBlockMessage(round)
 			} else if goal != nil {
-				if st := currentHookGoalStage(goal); st != nil && st.RoundID != "" && st.RoundID != round.ID {
+				if st := currentHookGoalStage(goal); st != nil && st.RoundID != "" && st.RoundID != ownedRound.ID {
 					res.Decision = "block"
-					res.Message = fmt.Sprintf("当前 round %s 不属于 goal %s 的阶段 %s（应为 %s）；运行 truss goal context 查看下一步。", round.ID, goal.ID, st.ID, st.RoundID)
+					res.Message = fmt.Sprintf("当前 round %s 不属于 goal %s 的阶段 %s（应为 %s）；运行 truss goal context 查看下一步。", ownedRound.ID, goal.ID, st.ID, st.RoundID)
 				}
 			}
 		}
@@ -359,7 +392,7 @@ func hookDecision(event hookEvent) hookResult {
 					res.Message = msg
 				}
 			}
-		} else if r := activeRoundIn(pjDir); r != nil {
+		} else if r := ownedRound; r != nil {
 			res.Decision = "block"
 			res.Message = fmt.Sprintf("active round %s 尚未 finish；先完成 truss run 并用 `truss twc round finish` 收口后再停止。", r.ID)
 		}
@@ -416,6 +449,7 @@ func runHook(args []string) int {
 	eventName := fs.String("event", "", "事件：session-start / pre-tool / post-tool / stop")
 	dir := fs.String("dir", "", "项目目录（默认 stdin.cwd 或当前目录）")
 	host := fs.String("host", "", "宿主适配：generic / claude-code（默认从 hook_event_name 自动判断）")
+	routeBySession := fs.Bool("route-by-session", false, "DSH 多会话路由：按 session_id 校验 active round owner")
 	fs.StringVar(&hookDataDir, "data", defaultDataDir(), "Truss 数据目录")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -443,6 +477,7 @@ func runHook(args []string) int {
 	if *dir != "" {
 		ev.Dir = *dir
 	}
+	ev.RouteBySession = *routeBySession
 	selectedHost := strings.TrimSpace(*host)
 	if selectedHost == "" {
 		selectedHost = strings.TrimSpace(ev.Host)

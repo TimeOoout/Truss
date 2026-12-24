@@ -3,7 +3,7 @@
 // 领域状态机、持久化、预算/快照/验收逻辑都在 internal/services/goalservice；这里只负责
 // 项目解析、GoalMu/ActMu 调用顺序，以及把 round/run/activity 适配给 goalservice 端口。
 //
-// truss: v2.5.8-alpha
+// truss: v2.6.1-alpha
 package app
 
 import (
@@ -36,8 +36,8 @@ func (s *stack) goalService(pc *projectContext) *goalservice.Service {
 		ProjectRoot: pc.Root,
 		ProjectDir:  pc.PjDir,
 		ActLock:     &pc.ActMu,
-		StartRound: func(workflow, node string) (goalservice.RoundRef, error) {
-			rr, err := s.roundStartLocked(pc, workflow, node)
+		StartRound: func(workflow, node, ownerSessionID string) (goalservice.RoundRef, error) {
+			rr, err := s.roundStartLocked(pc, workflow, node, ownerSessionID)
 			if err != nil {
 				return goalservice.RoundRef{}, err
 			}

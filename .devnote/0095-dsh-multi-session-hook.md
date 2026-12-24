@@ -71,12 +71,13 @@ D：DSH profile 只装一个全局 Claude-hook bridge，所有事件调用一个
 
 - `round.StartOptions` 增加可选的 `SessionID`；`round.Round`（以及 RoundJournal 的元数据）增加 `ownerSessionId`，可由 `--session` 显式指定。
 - DSH 的 shell 工具会注入 `DSH_SESSION_ID`。`truss twc round start` 在未显式传 `--session` 时自动读取它并随 round start 请求传给 Host；Host 存入 Round。这样 agent 在同一 DSH session 里执行现有 CLI 就会自动成为本轮 owner，不需要手工抄 UUID。
+- MCP `round_start` 同样接受可选 `sessionId`（缺省读 `DSH_SESSION_ID`）；`truss goal start` 把 sessionId 存入 GoalState，goal 自动开始的阶段 round 以及后续阶段切换继承同一个 owner session，避免 goal round 在 DSH 路由下无主。
 - 当前仍保持**每个项目最多一个 active round**。同一项目的另一个 session 不能借用已有 round，也不能在其未结束时再开一轮；它会在项目 round 未结束期间被拒绝，切到其它项目则各自拥有独立 round。同项目同时多 round 属于 0083 的更大改造，本决策不做。
 - `finish` / `renew` 仍以 round id + fencing token 为准，不要求 session 一致；owner 只用于 hook 准入与审计归属，不替代 fencing。
 
 ### 4. 实现与验证
 
-- 回归测试覆盖：无 `truss.project` 的 cwd 放行；两个项目各自有/没有 round 的组合；同项目非 owner session 被拒；无 session_id 的旧 payload 兼容；`ownerSessionId` 在 round 状态和 journal 中持久化；CLI 读取 `DSH_SESSION_ID`。
+- 回归测试覆盖：无 `truss.project` 的 cwd 放行；两个项目各自有/没有 round 的组合；同项目非 owner session 被拒；无 session_id 的旧 payload 兼容；`ownerSessionId` 在 round 状态和 journal 中持久化；CLI/MCP 读取 `DSH_SESSION_ID`，goal 自动阶段 round 继承 owner。
 - 真实 DSH 验证需要两个会话同时打开不同 Truss 项目：A 在 active round、B 无 round 时，A 编辑放行、B 被拒；反过来同样成立；随后同一项目内 B 不能复用 A 的 round，finish 后 B 才能 start 自己的 round。
 - 安装端测试要断言 global settings 不再写项目路径、bundle 不设 `projectDir`，且 dataDir 固定为安装 exe 同级 `.truss`；`--host claude-code` 的原有项目级安装不回归。
 

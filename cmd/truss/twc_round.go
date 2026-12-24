@@ -1,6 +1,6 @@
 // 本文件（twc_round.go）：M30 CLI —— truss twc round start/state/journal/renew/finish 与 context（lease/fencing/context/handoff）。
 //
-// truss: v2.2.0-alpha
+// truss: v2.6.1-alpha
 package main
 
 import (
@@ -10,7 +10,13 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 )
+
+// defaultRoundSessionID 是 round 归属的默认 session：DSH shell 会注入 DSH_SESSION_ID。
+func defaultRoundSessionID() string {
+	return strings.TrimSpace(os.Getenv("DSH_SESSION_ID"))
+}
 
 func hostRoundCall(addr, dataDir, projectDir, action string, payload map[string]any) int {
 	root, _, err := cliProjectContext(projectDir)
@@ -38,7 +44,7 @@ func hostRoundCall(addr, dataDir, projectDir, action string, payload map[string]
 
 func runTWCRound(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "用法: truss twc round start -node <节点> [-workflow id] [-dir 项目目录]\n      truss twc round state [-dir 项目目录]\n      truss twc round journal [-round <id>] [-dir 项目目录]\n      truss twc round renew -round <id> -fencing <token> [-dir 项目目录]\n      truss twc round finish -round <id> [-outcome ok|failed] [-summary 文本] [-dir 项目目录]\n      truss twc context -node <节点> [-workflow id] [-dir 项目目录]")
+		fmt.Fprintln(os.Stderr, "用法: truss twc round start -node <节点> [-workflow id] [-dir 项目目录] [-session <session-id>]\n      truss twc round state [-dir 项目目录]\n      truss twc round journal [-round <id>] [-dir 项目目录]\n      truss twc round renew -round <id> -fencing <token> [-dir 项目目录]\n      truss twc round finish -round <id> [-outcome ok|failed] [-summary 文本] [-dir 项目目录]\n      truss twc context -node <节点> [-workflow id] [-dir 项目目录]")
 		return 2
 	}
 	dir := "."
@@ -83,13 +89,14 @@ func runTWCRound(args []string) int {
 		workflow := fs.String("workflow", "", "workflow id（省略时仅在唯一 workflow 时自动选择；多个必须指定）")
 		actor := fs.String("actor", "", "round actor：human / agent / system")
 		goal := fs.String("goal", "", "本轮 goal 文本（可选）")
+		sessionID := fs.String("session", defaultRoundSessionID(), "round 所属 session ID（默认读取 DSH_SESSION_ID；空=unowned）")
 		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
 		addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
 		dataDir := fs.String("data", defaultDataDir(), "数据目录")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
 		}
-		return hostRoundCall(*addr, *dataDir, dir, "start", map[string]any{"dir": dir, "workflow": *workflow, "node": *node, "actor": *actor, "goal": *goal})
+		return hostRoundCall(*addr, *dataDir, dir, "start", map[string]any{"dir": dir, "workflow": *workflow, "node": *node, "actor": *actor, "goal": *goal, "sessionId": strings.TrimSpace(*sessionID)})
 	case "renew":
 		fs := flag.NewFlagSet("truss twc round renew", flag.ContinueOnError)
 		fs.SetOutput(os.Stderr)

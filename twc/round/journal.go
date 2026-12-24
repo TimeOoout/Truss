@@ -1,6 +1,6 @@
 // 本文件（journal.go）：0088 RoundJournal（truss.round-journal/v1，dataDir projects/<id>/rounds/<roundId>.json）。
 //
-// truss: v2.5.8-alpha
+// truss: v2.6.1-alpha
 
 package round
 
@@ -68,22 +68,23 @@ type RunCheckInput struct {
 }
 
 type Journal struct {
-	Schema      string            `json:"schema"`
-	RoundID     string            `json:"roundId"`
-	Workflow    string            `json:"workflow"`
-	Node        string            `json:"node"`
-	Actor       string            `json:"actor,omitempty"`
-	Goal        string            `json:"goal,omitempty"`
-	BaseVersion int               `json:"baseVersion"`
-	StartedAt   string            `json:"startedAt"`
-	FinishedAt  string            `json:"finishedAt,omitempty"`
-	Outcome     string            `json:"outcome,omitempty"`
-	RunIDs      []string          `json:"runIds"`
-	Decisions   []JournalDecision `json:"decisions"`
-	Actions     []JournalAction   `json:"actions"`
-	Artifacts   []JournalArtifact `json:"artifacts"`
-	Checks      []JournalCheck    `json:"checks"`
-	Handoff     *JournalHandoff   `json:"handoff,omitempty"`
+	Schema         string            `json:"schema"`
+	RoundID        string            `json:"roundId"`
+	Workflow       string            `json:"workflow"`
+	Node           string            `json:"node"`
+	OwnerSessionID string            `json:"ownerSessionId,omitempty"`
+	Actor          string            `json:"actor,omitempty"`
+	Goal           string            `json:"goal,omitempty"`
+	BaseVersion    int               `json:"baseVersion"`
+	StartedAt      string            `json:"startedAt"`
+	FinishedAt     string            `json:"finishedAt,omitempty"`
+	Outcome        string            `json:"outcome,omitempty"`
+	RunIDs         []string          `json:"runIds"`
+	Decisions      []JournalDecision `json:"decisions"`
+	Actions        []JournalAction   `json:"actions"`
+	Artifacts      []JournalArtifact `json:"artifacts"`
+	Checks         []JournalCheck    `json:"checks"`
+	Handoff        *JournalHandoff   `json:"handoff,omitempty"`
 }
 
 func journalRelPath(roundID string) string {

@@ -1,6 +1,6 @@
 // 本文件（round_http.go）：MCP round_* 工具统一经宿主 HTTP 读写（真实 dataDir / active-run / mirror）。
 //
-// truss: v2.5.8-alpha
+// truss: v2.6.1-alpha
 
 package mcp
 
@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -22,11 +23,12 @@ func (s *server) hostRoundTool(ctx context.Context, name string, raw json.RawMes
 	switch name {
 	case "round_start":
 		var a struct {
-			Node     string `json:"node"`
-			Workflow string `json:"workflow"`
-			Actor    string `json:"actor"`
-			Goal     string `json:"goal"`
-			Dir      string `json:"dir"`
+			Node      string `json:"node"`
+			Workflow  string `json:"workflow"`
+			Actor     string `json:"actor"`
+			Goal      string `json:"goal"`
+			Dir       string `json:"dir"`
+			SessionID string `json:"sessionId"`
 		}
 		if err := decodeStrict(raw, &a); err != nil {
 			return nil, fmt.Errorf("参数不合法: %w", err)
@@ -34,7 +36,11 @@ func (s *server) hostRoundTool(ctx context.Context, name string, raw json.RawMes
 		if strings.TrimSpace(a.Dir) != "" {
 			dir = a.Dir
 		}
-		action, body = "start", map[string]any{"dir": dir, "workflow": a.Workflow, "node": a.Node, "actor": a.Actor, "goal": a.Goal}
+		sessionID := strings.TrimSpace(a.SessionID)
+		if sessionID == "" {
+			sessionID = strings.TrimSpace(os.Getenv("DSH_SESSION_ID"))
+		}
+		action, body = "start", map[string]any{"dir": dir, "workflow": a.Workflow, "node": a.Node, "actor": a.Actor, "goal": a.Goal, "sessionId": sessionID}
 	case "round_finish":
 		var a struct {
 			Round         string           `json:"round"`

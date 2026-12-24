@@ -292,7 +292,7 @@ Signed-off-by: Your Real Name <you@example.com>
 验收通过后的新周期按 MINOR+1 开始；详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.6.1-alpha**：新增 `truss hook install --host dsh`（稳定 bridge bundle + AGENTS.md 首装 prompt，由 DSH agent 自行安装官方 bridge）；`v2.6.0-beta` 已打 tag 收口，等待项目验证。
+当前为 **v2.6.1-alpha**：DSH hook 全局安装 + 多会话 owner 路由（一个 profile 一份 bridge，按 session_id/cwd 查各自项目的 active round）；`v2.6.0-beta` 已打 tag 收口，等待项目验证。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 许可与社区

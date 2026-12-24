@@ -1,6 +1,6 @@
 // 本文件（goal.go）：0084 方案 A 的 Goal CLI（Host API 客户端）。
 //
-// truss: v2.5.7-alpha
+// truss: v2.6.1-alpha
 package main
 
 import (
@@ -11,11 +11,12 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 )
 
 func runGoal(args []string) int {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
-		fmt.Fprintln(os.Stderr, "用法: truss goal start -file <goal.json> [-dir 目录] [-addr 地址] [-data 目录]\n      truss goal status|context|next|check|finish|abort [-dir 目录] [-addr 地址] [-data 目录]")
+		fmt.Fprintln(os.Stderr, "用法: truss goal start -file <goal.json> [-dir 目录] [-addr 地址] [-data 目录] [-session <session-id>]\n      truss goal status|context|next|check|finish|abort [-dir 目录] [-addr 地址] [-data 目录]")
 		if len(args) == 0 {
 			return 2
 		}
@@ -30,6 +31,7 @@ func runGoal(args []string) int {
 	file := fs.String("file", "", "goal start 的 JSON 表单文件")
 	outcome := fs.String("outcome", "done", "finish 的 outcome：done / failed")
 	reason := fs.String("reason", "", "finish/abort 原因")
+	sessionID := fs.String("session", defaultRoundSessionID(), "goal 阶段 round 所属 session ID（默认读取 DSH_SESSION_ID）")
 	if err := fs.Parse(reorderFlagsFor(fs, args[1:])); err != nil {
 		return 2
 	}
@@ -56,6 +58,11 @@ func runGoal(args []string) int {
 	}
 	if *reason != "" {
 		payload["reason"] = *reason
+	}
+	if action == "start" {
+		if sid := strings.TrimSpace(*sessionID); sid != "" {
+			payload["sessionId"] = sid
+		}
 	}
 	body, _ := json.Marshal(payload)
 	client := &hostHTTP{addr: *addr, dataDir: *dataDir, projectDir: *dir}

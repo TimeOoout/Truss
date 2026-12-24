@@ -70,7 +70,7 @@ func helpFor(name string) (string, bool) {
 	case "twc":
 		return "用法:\n  truss twc context -node <节点> [-workflow id] [-dir 目录]\n  truss twc round start|renew|finish ...\n  truss twc plan -provider <插件> -intent <意图> [-workflow id] [-dir 目录] [-apply]\n  truss twc answer -run <run-id> -node <节点> -answer <文本>", true
 	case "hook":
-		return "用法: truss hook --event session-start|pre-tool|post-tool|stop [--dir 目录] [--host claude-code]（或 stdin JSON）\n      truss hook install --host claude-code|dsh [-dir 项目目录] [-exe truss 路径] [-data 数据目录] [-dsh-version 版本]", true
+		return "用法: truss hook --event session-start|pre-tool|post-tool|stop [--dir 目录] [--host claude-code] [--route-by-session]（或 stdin JSON）\n      truss hook install --host claude-code [-dir 项目目录] [-exe truss 路径] [-data 数据目录]\n      truss hook install --host dsh [-exe truss 路径] [-data 全局数据目录] [-dsh-version 版本]（全局安装，默认 dataDir=安装 exe 同级 .truss）", true
 	case "mcp":
 		return "用法: truss mcp [-data 目录] [-addr 地址] [-allow-write]\n默认只读治理工具 + round 检查点；-allow-write 才暴露 workflow/run/answer/plan/plugin 写工具。", true
 	case "api":

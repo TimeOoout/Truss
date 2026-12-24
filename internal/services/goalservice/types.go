@@ -1,6 +1,6 @@
 // 本文件（types.go）：goal 领域类型：预算、stage 规格/状态、goal 状态（JSON schema 保持不变）。
 //
-// truss: v2.5.8-alpha
+// truss: v2.6.1-alpha
 
 package goalservice
 
@@ -49,6 +49,7 @@ type GoalStage struct {
 type GoalState struct {
 	SchemaVersion  string      `json:"schemaVersion"`
 	ID             string      `json:"id"`
+	OwnerSessionID string      `json:"ownerSessionId,omitempty"`
 	Goal           string      `json:"goal"`
 	Inputs         []string    `json:"inputs,omitempty"`
 	Outputs        []string    `json:"outputs,omitempty"`

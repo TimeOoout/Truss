@@ -289,10 +289,10 @@ Signed-off-by: Your Real Name <you@example.com>
 
 <!-- BEGIN CR-LEDGER:README-CURRENT -->
 当前 **v2.6.2-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
-验收通过后的新周期按 MINOR+1 开始；详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
+只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.6.2-alpha**：DSH 多会话 hook 已实现（全局 bridge、按 session_id/cwd 的 round owner 路由）；新增 0096 插件 Web UI 设计（静态页随插件包、实例下拉、UI token；待实现）；`v2.6.0-beta` 已 tag 收口。
+当前为 **v2.6.2-alpha**：DSH 多会话 hook 已实现；0096–0099 四份设计已归档（插件 Web UI/工作台/懒加载 round/rounds.lock 迁移，待实现）；只有满足 ROADMAP §0.2.2 的新阶段边界才按 MINOR+1。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 许可与社区

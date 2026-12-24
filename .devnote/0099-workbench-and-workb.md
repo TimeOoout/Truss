@@ -1,0 +1,215 @@
+# 0099 工作台页面与工作台登录会话（替代 demo 页）
+
+```truss-meta
+{
+  "schema": "truss.devnote/v1",
+  "id": "0099",
+  "title": "工作台页面与工作台登录会话（替代 demo 页）",
+  "date": "2026-12-24",
+  "status": "accepted",
+  "milestones": [],
+  "roundId": "",
+  "crIds": [],
+  "supersedes": [],
+  "supersededBy": []
+}
+```
+
+- 日期：2026-12-24
+- 状态：已定，待实现（收口前时间允许则进第一切片；不阻塞已定 beta 主线）
+- 相关：0096（插件 Web UI：随插件包分发、沙箱挂载、独立作用域）、0098（round 惰性启动/活跃写提示）、0066（demo 页不再内嵌 admin token）、0082（Host/dataDir 所有权）、0097（rounds.lock 迁入 dataDir）
+
+## 背景
+
+当前宿主只有一个 `/demo/` 演示页：
+
+- 主要用于演示/自检，不是完整的运维界面；
+- 页面让用户手动粘贴 admin token，并保存在 `sessionStorage`；
+- 缺少对项目、workflow、run、round/journal、插件、goal、审批等状态的统一查看入口；
+- 真实使用（尤其 beta 后重构大项目、多插件协作）时，只能看 CLI/JSON/日志，排查不直观。
+
+同时需要把两个角色分清楚：
+
+1. **工作台（workbench）**：管理员使用的可信控制台，看宿主与项目状态，后续做受控操作；
+2. **插件 Web UI**（0096）：插件包自带、由宿主挂载、页面不可信，必须沙箱隔离，不能拿到工作台/admin 凭证。
+
+用户希望：**收口前顺便把 `/demo/` 升级成正经工作台**，并补齐安全的登录方式，而不是继续把 admin token 放 `sessionStorage`。
+
+## 备选方案
+
+A. 保留 `/demo/` 演示页，人工查 CLI/JSON：实现最省事，但真实使用排查体验差，也无法承载后续 `runs/plugins`、插件、goal、审批等视图；放弃。
+
+B. 单独建前端工程（React/Vite/等）构建后嵌入：界面能力强，但引入 Node 构建链、产物和依赖管理，不符合单 exe、零前端依赖的维护目标；放弃（至少第一版不做）。
+
+C. 单 exe 内嵌原生 HTML/CSS/JS 工作台 + 工作台登录会话（采用）：
+- 由 Go `embed` 提供页面与静态脚本，无 CDN、无外部框架、无运行时网络依赖；
+- 替换 `/demo/` 为 `/workbench/`（旧 `/demo/` 保留重定向即可）；
+- 使用一次性 ticket + HttpOnly cookie + 滑动过期，页面不长期持有 admin token。
+
+D. 凡是本机 `127.0.0.1` 访问就自动登录 admin：零操作，但任意浏览器网页都可能向 loopback 发起请求，跨站请求/CSRF/本地端口暴露风险高；拒绝。
+
+E. 继续手动粘贴 admin token 到 `sessionStorage`：简单，但页面 JS 可长期读取总钥匙，XSS/扩展风险大，也不适合作为正式工作台；只作为登录兜底。
+
+## 决策
+
+采用 C：**做内嵌单 exe 工作台；工作台登录用一次性 ticket 换 HttpOnly 会话 cookie，支持滑动过期 + 绝对上限 + 手动 token 兜底。**
+
+### 1. 页面定位与路由
+
+- 新入口：`GET /workbench/`，提供工作台单页与静态资源；
+- 原 `GET /demo/` 改为 `302 -> /workbench/`（不再维护旧 demo 页面逻辑）；
+- 仍由主监听（默认 `127.0.0.1:7777`）提供，与 admin API 同源；
+- 不在工作台里加载第三方脚本/样式，所有资源从二进制内嵌提供；
+- 页面响应加 `Cache-Control: no-store`、`Referrer-Policy: no-referrer`、严格 `Content-Security-Policy`（只允许 self 脚本/样式/连接，禁止外部资源与内联脚本时优先使用外置打包 JS）。
+
+第一版仅做**只读工作台**：
+
+- 宿主概览：版本、运行状态、dataDir、监听地址、当前 active run/write round；
+- 项目列表：项目名、canonical root、projectID、project check 状态；
+- workflow 列表；
+- run 列表与详情：状态、创建/结束时间、节点步骤、失败节点、`input`/`output` 文件、错误、`runDir`；
+- round 列表与 journal：active write round（owner session、node、lease 到期）、历史 round 的 summary/next/actions/checks；
+- 已安装插件：名称/版本/状态/权限摘要/配置摘要（敏感值打码）；
+- goal 状态、pending approvals；
+- 数据读取仅通过现有 Host API；确实需要聚合时再加少量只读接口（如 `GET /v1/workbench/overview`），避免页面拼太多请求。
+
+第二版再做受控写操作（需单独切片和确认）：
+
+- 停止 run、审批 approve/reject、round finish/abort（写操作受 fencing/权限约束）、插件安装/开关；
+- 所有破坏性操作二次确认并写入审计/事件；
+- 可加 `runs/plugins` 视图、事件流（先轮询，后续 SSE）。
+
+### 2. 登录凭证：一次性 ticket 换 HttpOnly cookie
+
+`<dataDir>/admin.token` 继续作为唯一管理总凭证（0600），不进入页面、不进入 `localStorage`/`sessionStorage`、不放到 URL query。
+
+流程：
+
+1. 用户运行 `truss workbench`（或 `truss workbench login`）；
+2. CLI 本地读取 `<dataDir>/admin.token`，以 Bearer admin token 调用宿主申请一次性登录 ticket：
+   ```http
+   POST /v1/workbench/tickets
+   Authorization: Bearer <admin.token>
+   ```
+   响应 `{ticket, expiresAt}`；ticket 随机、一次性、TTL 60 秒（可配置），只存内存或短期存储；
+3. CLI 打开浏览器：
+   ```text
+   http://127.0.0.1:7777/workbench/#ticket=<ticket>
+   ```
+   ticket 放在 URL fragment，不随请求发到服务器日志/Referer；
+4. 工作台页面读取 fragment，立即 `POST /v1/workbench/session` 提交 `{ticket}`：
+   - 宿主校验 ticket 属于 workbench、未过期、未使用（原子消耗）；
+   - 成功后签发随机 `sessionID`，返回：
+     ```text
+     Set-Cookie: truss_workbench=<sessionID>; HttpOnly; SameSite=Strict; Path=/
+     ```
+   - 清理地址栏 fragment（`history.replaceState`），避免驻留历史记录；
+5. 后续工作台请求自动携带该 cookie，宿主只认 session，不认 admin token；
+6. 页面 `logout` 调用 `POST /v1/workbench/logout`，宿主删除 session 并 `Set-Cookie` 过期清除。
+
+兜底登录（无 CLI 场景）：
+
+- 工作台登录页允许手动粘贴 `admin.token`；
+- 仅 loopback 且同源校验通过时，`POST /v1/workbench/session/token` 校验 token 后同样换发 session cookie；
+- 输入框提交后清空，页面不保存 token；
+- 加失败限速，避免本地暴力尝试。
+
+### 3. 会话存储、过期与滑动续期
+
+会话保存在宿主 dataDir 内，重启后仍可保持登录：
+
+```text
+<dataDir>/workbench_sessions.json   # 0600，建议按文件锁或单进程写
+```
+
+每条会话只存：
+
+- `idHash`：sessionID 的哈希（不存明文 sessionID）；
+- `createdAt`、`lastSeenAt`；
+- `idleExpiresAt`；
+- `absoluteExpiresAt`；
+- `adminTokenFingerprint`（可选：admin.token 轮换后自动失效旧会话）。
+
+过期策略（本机 loopback 默认值）：
+
+- **空闲过期 30 天**：每次成功请求续期至 `now + 30d`；
+- **绝对上限 90 天**：无论怎么活跃，达到绝对上限必须重新登录；
+- 续期时不需要每个请求都反复 `Set-Cookie`；可限制为距上次刷新超过一定间隔（如 1 小时）再下发新 cookie，减少请求头开销；
+- 过期/无效时 API 返回 401，工作台页面停止轮询，展示“登录已过期，请重新运行 `truss workbench`”，并显示手动 token 登录入口；
+- 提供显式退出登录，删除当前 session；admin.token 轮换时使全部旧 session 失效；
+- 宿主重启后读取持久化 session；若读取失败或文件损坏，全部拒绝并记录日志，不影响宿主启动。
+
+安全属性：
+
+- `HttpOnly`：页面 JS 读不到 sessionID；
+- `SameSite=Strict`：跨站请求不携带 cookie；
+- `Path=/`：供 `/v1/*` 请求携带；仅主端口注册 cookie 认证中间件，UI 端口/插件 UI 不识别该 cookie；
+- 仅 loopback HTTP 时不能设 `Secure`（不要伪设导致浏览器丢弃）；若未来 HTTPS/远程访问，必须重新设计并启用 `Secure`；
+- 写操作要求 `Origin`/`Host` 校验 + 自定义头（如 `X-Truss-CSRF`）或 CSRF token；拒绝表单式简单跨站 POST；
+- 不开放 `Access-Control-Allow-Origin: *`；避免任意网页读取/触发管理操作。
+
+注意：浏览器 cookie 按 host 共享、**不按端口隔离**。因此：
+
+- 同机另一端口（如插件 UI 端口）若同 host，浏览器也可能把 `truss_workbench` cookie 发给该端口；
+- 插件 UI 监听器不注册/不读取 admin/workbench 认证；响应不依赖该 cookie；
+- 插件页面必须在沙箱 iframe/独立作用域（按 0096），不能同源顶层打开；不允许其读取宿主 DOM/sessionStorage；
+- 若未来需要更强隔离，可进一步用不同 loopback hostname 或独立 domain。
+
+### 4. 与 0096 插件 UI 的边界
+
+- 工作台：管理员可信页面，主端口，admin/workbench session cookie；
+- 插件 UI：插件包自带页面，0096 沙箱壳/独立作用域，使用**单独的插件 UI ticket/cookie**，只可调用该插件声明并授权的 tool；
+- 两者可以复用 ticket/cookie 的内部实现，但 session 类型、cookie 名称、路径/权限、校验入口必须分开；
+- 工作台可以列出插件并提供“在新页面打开插件 UI”的入口，但不能把管理 cookie 交给插件页面，也不能直接把它塞进无沙箱 iframe。
+
+### 5. 页面实现约束
+
+- 原生 HTML/CSS/JS，Go `//go:embed` 嵌入；不引入 Node/npm 构建链；
+- 路由：工作台静态页 + 现有 `/v1/*` admin API（同时接受 Bearer admin token 与 workbench session cookie）；
+- 页面轮询刷新状态（如 2～5 秒）即可，第一版不需要 WebSocket/SSE；
+- 大列表做分页/限制与截断，避免一次读出大量 run/input/output 拖垮浏览器；
+- 输出中可能包含插件密钥、审批信息等，展示前按字段脱敏/截断；
+- 只读视图不能绕过原有权限：goal/round/run/plugin 的读取仍走现有 store/service，不直接读任意文件路径（防路径穿越）。
+
+### 6. 需要补/复用的接口（示意）
+
+- `GET /workbench/`：嵌入页面与静态资源；
+- `POST /v1/workbench/tickets`：admin Bearer 申请一次性 ticket；
+- `POST /v1/workbench/session`：ticket 换 session cookie；
+- `POST /v1/workbench/session/token`：手动 admin token 兜底换 cookie；
+- `POST /v1/workbench/logout`：退出登录；
+- `GET /v1/workbench/me`：会话状态/过期时间（页面探测登录）；
+- 只读列表/详情尽量复用现有 `/v1/projects`、`/v1/project/...`、`/v1/runs`、插件、goal、审批 API；缺聚合时加少量只读接口；
+- 旧 `/demo/`：302 到 `/workbench/`。
+
+### 7. 切片
+
+切片 A（登录基础，先做）：
+
+1. workbench session store（哈希存储、滑动+绝对过期、持久化、admin token 轮换失效）；
+2. `truss workbench` CLI 申请 ticket 并打开 URL；
+3. Host ticket/session/cookie/CSRF/401 中间件；
+4. 手动 token 兜底登录、logout、`me`；
+5. 测试：ticket 一次性/TTL/重放、cookie 属性、续期与绝对上限、重启保持、退出/轮换失效、UI 端口不接受 admin cookie。
+
+切片 B（只读工作台 + 替换 demo）：
+
+1. 嵌入 `/workbench/` 页面：登录/过期提示、概览、项目、workflow、run 列表/详情、round/journal、插件、goal、审批；
+2. 需要时增加只读聚合接口；
+3. `/demo/` -> `/workbench/` 重定向；
+4. 页面 CSP/no-store/no-referrer、输出截断/脱敏；
+5. 测试：静态资源、登录后读取、401 过期行为、基本 E2E/页面冒烟。
+
+切片 C（可选，beta 后）：
+
+- 受控写操作（确认框 + CSRF + 审计）；
+- `runs/plugins` 视图、事件轮询/SSE、插件 UI 新页入口；
+- 更细的筛选、搜索与错误诊断展示。
+
+## 后果
+
+- `/demo/` 从演示壳升级为可日常使用的工作台，人类排查/验收不再完全依赖 CLI/JSON；
+- admin token 不再长期停留在页面 `sessionStorage`，改为 HttpOnly 会话 cookie，且支持滑动过期/绝对上限/退出/轮换失效；
+- 本机使用需要一次 `truss workbench` 登录，之后较长时间免登录；过期或宿主/凭证变化后重新运行即可；
+- 增加会话存储、CSRF/Origin 校验、cookie 认证中间件和页面维护成本；需要持续注意 cookie 不按端口隔离的边界，以及插件 UI 不得共享 admin 凭证；
+- 工作台若纳入本轮收口，会扩大 beta 的改动面；按切片控制：至少 A+B 只读版可进 beta，C 的写操作不阻塞发布。

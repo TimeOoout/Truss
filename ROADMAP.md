@@ -16,7 +16,7 @@
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
 - 当前版本：**v2.6.2-alpha**
 - 版本名：**Still_Here**
-- 发布阶段：**alpha**（v2.6.2-alpha（PATCH +1）：多会话 DSH hook 已实现（全局 bridge、session_id/cwd、round ownerSessionId）；新增 0096 插件 Web UI 设计（包内静态页面、实例下拉、UI token；待实现）；v2.6.0-beta 已 tag 收口）
+- 发布阶段：**alpha**（v2.6.2-alpha：多会话 DSH hook 已实现（全局 bridge、按 session_id/cwd 的 round owner 路由）；归档 0096–0099 四份设计（插件 Web UI 真实实例路由/单端口沙箱/调用记录、rounds.lock 迁 dataDir、round 惰性启动与 access、工作台登录会话与只读工作台，均待实现）；版本规则改为只有新阶段边界才 MINOR+1（§0.2.2）；v2.6.0-beta 已 tag 收口）
 - 最后核对：2026-12-24
 - 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.6.2-alpha（多会话 DSH hook 实现 + 0096 插件 Web UI 设计）
 <!-- END CR-LEDGER:ROADMAP-TOP -->
@@ -112,7 +112,7 @@ MAJOR.MINOR.PATCH[-STAGE[.N]]
 | 一轮 CR 结束 + 验收 | 去掉 `.N`，保留 `-beta` | **本轮 CR 的最终版**，如 `1.0.9-beta` |
 | 发布前 | 改 `-rc.1` | **每次进 rc 从 `.1` 开始**；同一轮内每修订一次 `N +1`（`rc.1 → rc.2`） |
 | 发布 | 去掉 `.N`、改 `-release` 并打 git tag | `1.0.9-release`，**不留裸版本号** |
-| 发布后新周期 | `MINOR +1`，起 `-alpha` | 如 `1.1.0-alpha`，**验收版永远不复用号码** |
+| 进入新阶段（§0.2.2） | `MINOR +1`，起 `-alpha` | 如 `1.1.0-alpha`；阶段边界须在 ROADMAP 显式声明并有独立验收条件，**验收版永远不复用号码** |
 
 **四条约束**：
 
@@ -131,6 +131,8 @@ MAJOR.MINOR.PATCH[-STAGE[.N]]
 > 当前这一轮 CR 结束后版本落到 `1.0.9-beta`，M9 验收通过后进入 `1.1.0-alpha`。
 
 > **v1 不单独发 release**：在 `1.0.9-rc.N` 系列中继续，直到决定进入 v2（`2.0.0-alpha`）。
+>
+> 一轮 CR 结束或验收通过本身不触发 MINOR；阶段内的小更新/修复按 `PATCH +1`。只有满足 §0.2.2 的新阶段边界才升 MINOR；不确定时按 PATCH。
 
 
 ### 0.2.1 与 ROADMAP 阶段的关系
@@ -142,13 +144,28 @@ ROADMAP 的 **v1 / v2 / v3 是产品代际**（做什么）；`MAJOR.MINOR.PATCH
 |---|---|
 | 产品进入下一个代际（v2 阶段） | **不自动**升 MAJOR |
 | 破坏性变更（清单字段语义、HTTP 契约、数据布局） | **必须**升 MAJOR |
-| 新增能力、向后兼容 | 升 MINOR |
-| **内部存储布局变更，且提供自动迁移** | **升 MINOR**（对作者与 API 契约无影响） |
+| 满足 §0.2.2 的新阶段边界，且向后兼容 | 升 MINOR |
+| 阶段内新增能力、修复、**内部存储布局变更且提供自动迁移** | 升 PATCH +1（对作者与 API 契约无影响） |
 
-判断口径：**看"用户/作者要不要动手"**。
+判断口径：先按 §0.2.2 判断是不是新阶段；不是新阶段就留在当前阶段内按 PATCH 处理。若变更破坏了对外契约，则仍按上行升 MAJOR。
 
-- 只是我们自己搬目录、改索引格式，启动时自动迁移 → MINOR
+- 只是我们自己搬目录、改索引格式，启动时自动迁移 → PATCH +1（除非整体同时构成 §0.2.2 的新阶段）
 - 要求作者改清单、或调用方改请求、或旧数据无法自动迁移 → MAJOR
+
+### 0.2.2 “新阶段”怎么定义
+
+不要靠“功能大不大、代码多不多、时间长短”这种主观判断，用可核对的标准：
+
+**新阶段 = ROADMAP 中显式声明的一个阶段边界，包含新的用户可见能力或对外契约扩展，并有独立验收条件。**
+
+满足以下至少两点，且已在 ROADMAP 写成阶段条目：
+
+1. **用户可见的新能力类别**：例如引入插件 Web UI、工作台、惰性 round 行为、新的运行时模式；不是已有功能的修补/润色。
+2. **对外契约扩展**：CLI 新命令族、HTTP API 新能力域、插件协议/manifest 扩展、数据 schema 新增字段等。
+3. **有独立验收条件**：ROADMAP 里写清这一阶段哪些能力/测试算完成，而不是“顺便修点东西”。
+4. **跨多个内部切片/CR**：不是一轮 CR 的修复集合。
+
+不满足就是当前阶段内的小更新/修复 → `PATCH +1`；不确定时按 PATCH 处理，不开新 MINOR。是否进入新阶段不看 CR 是否结束；CR 验收只是当前阶段的收口证据之一，不会自动产生新的 MINOR 版本号。
 
 当前对应关系：**ROADMAP 阶段一 ↔ `1.x`（已收尾于 v1.0.9-rc.4）；阶段二 ↔ `2.x`（当前 `v2.2.1-beta`）**。
 
@@ -358,6 +375,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-24 | 归档 0096–0099 四份设计：0096 替换为同日修订稿（Web UI 改为真实项目 runtime 路由、单端口宿主壳 + 沙箱 iframe、UI ticket 与 `runs/plugins` 调用记录），新增 0097（`rounds.lock` 迁入 dataDir、移除项目 `.truss`）、0098（round 惰性启动、`access` 与活跃写提示）、0099（内嵌工作台与 HttpOnly 登录会话，替代 demo）；版本规则 §0.2 改为只有 ROADMAP 显式声明的新阶段边界才 `MINOR+1`，新增 §0.2.2 可核对定义，CR 结束/阶段内小更新只按 PATCH；本次归档不改当前版本号 v2.6.2-alpha。 |
 | 2026-12-24 | 版本推进 `v2.6.1-alpha → v2.6.2-alpha`（PATCH +1）：新增 accepted devnote 0096 插件 Web UI 设计——插件 zip 内可选 `ui` 静态页面，Truss Host 托管静态资源并提供 `/ui/<plugin>/api/instances` 与 `/api/call`（复用 0089 standalone 直调、无项目/round），实例用页面下拉框逻辑选择，UI 使用短时插件作用域 token/cookie、不暴露 admin token；记录同源隔离与实现切片。 |
 | 2026-12-24 | 实现多会话独立 DSH hook（0095）：`truss hook install --host dsh` 改为 profile 级全局安装，dataDir 固定为安装 exe 同级 `.truss`，生成全局 settings/安装提示与不含 `projectDir` 的 bridge bundle；`truss hook --route-by-session` 按 payload `session_id` + `cwd` 路由并校验 active round 的 `ownerSessionId`；`truss twc round start` 默认读取 `DSH_SESSION_ID`，MCP `round_start` 可选 `sessionId`，goal 自动阶段 round 继承 goal owner；保留无 `session_id` 旧宿主兼容与同项目单 active round 边界。补安装器/多会话路由/owner 持久化回归测试及文档，default workflow `20261224-052944-4799` 通过；真实 exe 两项目 smoke：session-a 仅 pa、session-b 仅 pb 的 active round 放行，跨 session 被拒。 |
 | 2026-12-24 | 修复 `truss build --target=python` 仍提前解析/下载托管 Go 工具链的 bug：仅在目标为 `exec` / `wasm` 时解析 Go（`buildTargetNeedsGo`），Python 目标直接打包；补目标分派与无 Go 工具链构建回归测试并更新 rc-checklist，default workflow `20261224-043919-c073` 通过。 |
@@ -581,7 +599,10 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-DECISIONS -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
-| [0096](.devnote/0096-plugin-web-ui.md) | 2026-12-24 | 插件 Web UI：包内静态页面、实例下拉与 UI token | accepted |  | — | — |
+| [0099](.devnote/0099-workbench-and-workb.md) | 2026-12-24 | 工作台页面与工作台登录会话（替代 demo 页） | accepted |  | — | — |
+| [0098](.devnote/0098-lazy-round-and-acce.md) | 2026-12-24 | Round 惰性启动、access 模式与活跃写提示 | accepted |  | — | — |
+| [0097](.devnote/0097-round-lock-in-datad.md) | 2026-12-24 | rounds.lock 迁入 dataDir，移除项目 .truss 目录 | accepted |  | — | — |
+| [0096](.devnote/0096-plugin-web-ui.md) | 2026-12-24 | 插件 Web UI：包内静态页、真实实例路由、单端口沙箱与调用记录 | accepted |  | — | — |
 | [0095](.devnote/0095-dsh-multi-session-hook.md) | 2026-12-24 | 多会话独立 DSH Hook：全局单桥与会话路由 | accepted |  | — | — |
 | [0094](.devnote/0094-internal-layer-grouping.md) | 2026-12-23 | internal 按层分组目录方案 | accepted |  | — | — |
 | [0093](.devnote/0093-refactor-wiring-reg.md) | 2026-12-23 | 重构接线丢失防护与真实依赖测试 | accepted |  | — | — |

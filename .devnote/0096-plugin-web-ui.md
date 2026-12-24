@@ -1,10 +1,10 @@
-# 0096 插件 Web UI：包内静态页面、实例下拉与 UI token
+# 0096 插件 Web UI：包内静态页、真实实例路由、单端口沙箱与调用记录
 
 ```truss-meta
 {
   "schema": "truss.devnote/v1",
   "id": "0096",
-  "title": "插件 Web UI：包内静态页面、实例下拉与 UI token",
+  "title": "插件 Web UI：包内静态页、真实实例路由、单端口沙箱与调用记录",
   "date": "2026-12-24",
   "status": "accepted",
   "milestones": [],
@@ -16,114 +16,200 @@
 ```
 
 - 日期：2026-12-24
-- 状态：设计已定，待实现
-- 相关：0089（Standalone 插件直调契约）、0081（多项目共享宿主）
-- 范围：Truss 插件可选的 Web 界面挂载；不改 DSH hook，也不做 DSH 原生 Client 插件
+- 状态：已定，待实现（本稿修订同日初版 0096；初版原文保存在 git 888f02e）
+- 相关：0089（Standalone 插件直调）、0081（多项目共享宿主）、0095（DSH 多会话 hook）
 
 ## 背景
 
-Truss 插件已经有 manifest、工具协议和项目无关的 standalone 直调（0089）：`POST /v1/plugins/call` 走主 stack 的 scheduler，按插件名/版本解析目标，不建 run/round/journal，只记宿主审计。Gloss 这类只需收数据、调工具、返回结果的插件就是 root/standalone 用法。
+插件需要随包分发一个可选 Web 页面，且只由 Truss 托管，不另起插件服务器、不把页面拆成第二个包。初版 0096 把“实例”简化成逻辑数据命名空间：页面选项目只改 `instance` 字段，调用仍落到主 stack 的 `callStandalonePlugin`。这不符合实际预期：
 
-但插件目前只有工具清单，没有自己的界面。若想给插件加 GUI，又要求另发一个前端包，会让插件的分享、安装和版本管理都变成两份：插件 zip 与 GUI 包要分别安装、分别升级，还容易版本不匹配。
+- 选了项目实例，就应当使用该项目的插件配置、权限、项目根和项目 runtime；否则“选项目”只是换数据目录，项目级 config/permissions 不生效；
+- 插件的 standalone/UI 调用目前没有持久调用记录：workflow 节点调用记录在 `runs/workflows/<runId>/run.json`，而 `callStandalonePlugin` 只写宿主日志 `plugin.standalone_call`，没有可查询的输入/输出/错误历史；
+- 初版把“插件 UI 与 `/demo/` 同源隔离”推迟到最后一个切片，但 `/demo/` 把 admin token 存在 `sessionStorage`，同源顶层插件 JS 可以直接读走；不能先开放再补隔离。
 
-目标：**一个插件包既能带工具，也能按需带一个 Web 界面，不需要第二个包，也不需要额外服务器。**
+本稿把这三件事一次定清：**真实实例路由、`runs/plugins` 调用记录、单端口下从第一天就使用宿主壳 + 沙箱 iframe 隔离。**
 
 ## 备选方案
 
-A：每个插件写一个 DSH 原生 Client 插件。能复用 DSH 主题/槽位，但每个插件都要再带一份 JavaScript/Client bundle，强绑定 DSH API 和版本，也让纯 Go/wasm/Python 插件作者必须写 DSH 前端；不符合“插件包只要能复用”的方向。
+### 实例语义
 
-B：插件自己启动 HTTP 服务器，在 Truss 界面里链接过去。进程生命周期、端口、反向代理、鉴权、开机/并发都要 Truss 另外管理，插件作者负担也大；排除。
+A. 逻辑命名空间（初版）：只切换 `instance` id 和插件 dataDir，所有调用走主 stack。实现小，但选项目不生效项目 config/permissions，容易误导。排除。
 
-C：由 Truss Host 直接托管插件 zip 里的静态页面，页面通过 Truss 的插件作用域 API 调用自己的工具；选 C。页面只是 UI 外壳，状态和真正的逻辑仍在 Truss 和插件工具里。
+B. 真实 runtime 路由（采用）：`standalone` 走主 stack；`project:<id>` 走对应项目 runtime 的 stack/scheduler，项目配置、权限、审批和 project 根全部生效。
 
-实例上下文方面：曾考虑让页面从 DSH session/cwd 自动绑定项目，但这会把 standalone Web UI 重新绑回项目解析、round 和宿主上下文；用户明确选择了更简单的模型：**页面顶部一个下拉框，显式选实例**。实例只是逻辑数据命名空间，不新建 runtime，也不要求项目或 round。
+C. 每个实例独立插件进程/独立桥接服务。隔离最强，但与现有“每项目一个 Project Runtime”重复，生命周期和 token 管理成本高。排除。
+
+### UI 隔离
+
+A. 插件页面作为同源顶层文档直接打开，最后再加隔离。实现最省事，但 admin token 在 sessionStorage 中可被插件 JS 读取，不能接受。排除。
+
+B. 从第一天使用独立 loopback 监听器和端口：隔离最强、实现直观，但多一个监听器，后续只暴露一个端口/隧道时也麻烦。未采用。
+
+C. 单端口 + 宿主薄壳页 + `sandbox` iframe（采用）：插件 HTML 永远放在不带 `allow-same-origin` 的沙箱 iframe 中运行，页面 JS 无法读父页面/`sessionStorage`/cookie；页面只通过 `postMessage` 让壳页代为调用 Truss API。只需现有单端口。
+
+### 调用记录
+
+A. 只依赖宿主 log。实现零成本，但无法按插件/实例/状态查询，也会随日志轮转丢失。排除。
+
+B. 复用 `runs/workflows`。会强迫 standalone 调用走 workflow/run/round/journal，违反 0089 的轻量直调语义。排除。
+
+C. 新增 `runs/plugins`（采用）：作为 workflow runs 的兄弟目录，只记录直接插件调用；workflow 节点仍保留在 workflow run 中。
 
 ## 决策
 
-### 1. Manifest 增加可选 `ui`
+### 1. 包内静态页面与 manifest
 
-`plugin.json` 增加可选段（没有 `ui` 的插件行为完全不变）：
+`plugin.json` 可选：
 
 ```json
 {
   "ui": {
     "entry": "ui/index.html",
-    "instances": true
+    "instances": true,
+    "tools": ["lookup", "translate"]
   }
 }
 ```
 
-- `entry`：插件 zip 内静态 HTML 入口，使用相对路径；同一目录下的 JS/CSS/图片随包分发。校验必须限制在包内，拒绝绝对路径、`..` 和指向包外的符号链接。
-- `instances`：可选布尔值；`true` 表示该插件的 UI 显示实例下拉框。无状态插件可以省略或写 `false`，页面直接用 global。
-- `ui` 是插件包的一部分：`truss build` 只负责把它打进原来的 zip，`truss plugin install` 只校验/安装一份包，不产生“插件包 + GUI 包”。
-- `truss build --target=python|exec|wasm` 都适用；UI 是静态文件，与插件运行语言无关。
-- 第一版可有可选的 `ui.tools` allowlist（省略=该插件声明的全部工具，但始终不允许 `__truss_event` 等保留工具）。
+- `ui.entry` 为插件 zip 内相对路径；只允许暴露 `ui.entry` 所在目录及其子目录的静态文件，禁止读取 `plugin.py`、源码目录、`.venv`、清单外文件。
+- 校验拒绝绝对路径、`..`、指向包外的符号链接；构建时把 `ui/` 打进同一个 zip；安装时随插件包校验文件哈希，升级/卸载与插件一致。
+- `instances` 为 true 时页面显示实例下拉框；`tools` 省略表示该插件声明的工具，但始终排除 `__truss_event` 等保留工具。
+- 页面只做静态 UI；不执行服务端代码、不自启 HTTP 服务。
 
-### 2. Host 托管静态页面并且只暴露小型 UI API
+### 2. 单端口宿主壳、沙箱 iframe 与认证
 
-Host 根据已安装插件的 `<ui.entry>` 提供三个入口（路径为设计约定，实现可按路由表落定）：
+仍只用现有主端口（默认 7777），不新增监听器：
 
 ```text
-GET  /ui/<plugin>/...             静态 HTML / JS / CSS / 图片
-GET  /ui/<plugin>/api/instances   实例列表（下拉菜单数据）
-POST /ui/<plugin>/api/call        调用本插件的工具
+GET  /ui/<plugin>/                 宿主薄壳页（可信代码，只有壳）
+GET  /ui/<plugin>/assets/...       插件包内静态页面/JS/CSS/图片
+GET  /ui/<plugin>/api/instances    实例列表
+POST /ui/<plugin>/api/call         调用工具
 ```
 
-- `<plugin>` 固定解析已安装插件（默认同 standalone：最高版本；不允许闭门路径跨插件）。
-- 静态页面普通相对路径 `fetch('./api/call')` 即可访问同一挂载点下的 UI API，不需要 CORS。
-- `GET /api/instances` 第一版由 Host 给列表：固定 `global` 加已注册项目实例（`id` 用 projectId，`label` 用项目名）。实例只是逻辑选择项，不解析/不启动项目 runtime。
-- `POST /api/call` 请求体：
-
-  ```json
-  {"instance":"global","tool":"SomeTool","input":{}}
+- **插件页面永远在沙箱 iframe 中运行，不作为同源顶层页面打开**：
+  ```html
+  <iframe sandbox="allow-scripts" src="/ui/<plugin>/assets/index.html"></iframe>
   ```
+  不给 `allow-same-origin`（页面变成独立不透明来源）、不给 `allow-top-navigation`/`allow-popups`/`allow-forms`。这样插件 JS 读不到父页面 DOM、`sessionStorage`、`localStorage`、宿主 cookie 或 `/demo/` 里的 admin token。
+- 若有人直接访问 `/ui/<plugin>/assets/index.html`，响应加 `Content-Security-Policy: sandbox allow-scripts`（再加壳页专用路径检查），使其即使顶层打开也不能读取同源存储；推荐只对外暴露 `/ui/<plugin>/` 壳页入口。
+- **插件页面不能直接 fetch `/v1/*` 或 `/api/*`**，只能通过 `postMessage` 调壳页：
+  - 插件页面发送 `{type:"truss.call", tool, input}`；
+  - 壳页只接受 `event.source === iframe.contentWindow` 且带每次加载随机 nonce 的消息；
+  - 壳页校验 tool 归属/白名单后，用 `truss_ui` cookie 转发到 `POST /ui/<plugin>/api/call`；
+  - 壳页把结果回传 iframe；不通过则返回错误。
+- **认证**：管理页点击“打开界面”时，用 admin 身份向主端口申请一次性 UI ticket（绑定 `plugin@version`、允许工具范围、短 TTL，仅存内存）；打开 `/ui/<plugin>/#ticket=...` 薄壳页（fragment 不发给服务器），壳页 POST ticket 换取 `HttpOnly; SameSite=Strict; Path=/ui/<plugin>/` 的 `truss_ui` cookie，随后清掉地址中的 ticket。
+- ticket 单次使用、默认 30 分钟过期；卸载/升级插件、重启 Host 后失效；响应带 `Cache-Control: no-store`、`Referrer-Policy: no-referrer`。UI API 只认 `truss_ui` cookie，只允许当前插件自己的工具；不向页面暴露 admin/project/plugin runtime token。
+- 页面响应严格 CSP（默认 `default-src 'self'`，禁止外链；插件沙箱页面额外带 `sandbox allow-scripts`）。管理页打开壳页使用新 tab + `noopener`，避免同 tab 的 `sessionStorage` 共享。
+- 必须测试：iframe 内 JS 读不到父页面 `sessionStorage`/DOM；跨插件调用被拒；无 ticket/cookie 被拒；直接顶层访问插件 HTML 也保持沙箱约束。
 
-  `instance` 省略时按 `global`；`tool` 必须是该插件已声明的工具（且命中 `ui.tools` allowlist，如有）；`input` 必须是 JSON 对象。
-- Host 校验后固定插件名并调用现有主 stack 的 `callStandalonePlugin`（0089），响应保持 `{plugin, version, data}`。**不创建 run/workflow/round/journal**，不要求项目 token，不经过 round 准入。
-- 没有 `ui` 的插件不注册页面；插件列表里不显示“打开界面”。有 `ui` 的插件在安装记录/插件详情中标记，并可由内置页面或后续 DSH Workbench 给出入口。
+### 3. 实例列表与调用路由
 
-### 3. 实例：显式下拉选择的状态命名空间
+页面加载时先向 Truss 请求实例列表，不自行拼接项目：
 
-- “实例”不是新的进程、runtime 或 scheduler；所有 standalone UI 调用仍落到主 stack 的同一个插件实例/调度器。
-- `global` 是默认实例；项目实例用 Truss 的 projectId（不是可读项目名/路径，避免路径穿越与改名）。
-- 有状态插件把每个实例的数据写到自己的插件 dataDir 下：
+```http
+GET /ui/<plugin>/api/instances
+```
 
-  ```text
-  <data>/.data/<publisher>/<name>/instances/<instanceId>/...
-  ```
+返回：
 
-  不需要 Truss 为每个实例建目录结构；`instanceId` 只能来自 Host 校验过的列表。
-- UI 切换下拉框时改 URL（例如 `?instance=<id>`）并重新加载/请求；所有 call 显式带当前 instance，页面不根据 host/session/cwd 自行猜项目。
-- 同一实例可能同时被 root standalone 与项目 workflow 的插件实例使用（它们共享同一 dataDir）；跨进程并发写需要插件自己用原子写/锁或 SQLite。不同实例天然按目录隔离。
-- 无状态插件不显示下拉框，也不关心 instance；有实例划分的插件必须在每个工具里稳定使用这个 instance id。
+```json
+[
+  {"id": "standalone", "kind": "standalone", "label": "Standalone"},
+  {"id": "project:841c527d07975dc7", "kind": "project", "label": "my-app", "available": true}
+]
+```
 
-### 4. UI token：不把 admin token 交给页面
+- 列表由 Host 从已注册项目生成；`projectId` 使用 canonical `truss.project` 路径哈希；`label` 用项目名；只返回逻辑元信息，不把可执行的任意路径交给页面。
+- 列出项目**不启动**其 runtime；如果项目 runtime 未构建，`/api/instances` 仍可返回，调用时再按需启动并在响应中暴露 starting/error 状态。
 
-现有 `POST /v1/plugins/call` 只认 admin token，所以 UI 不能直接拿它。为 UI 增加单独的短时插件作用域授权：
+调用：
 
-1. 用户在 Truss 管理页/插件详情点“打开界面”时，用已有 admin 身份向 Host 申请一次性 UI ticket；
-2. Host 生成短时随机 ticket，绑定插件（name@version）和允许的工具范围，只存内存；
-3. 浏览器用 ticket 打开 `/ui/<plugin>/`，Host 验证后设置 `HttpOnly; SameSite=Strict; Path=/ui/<plugin>/` 的 `truss_ui` cookie 并跳回不带 ticket 的地址；
-4. `/ui/<plugin>/api/*` 只认这个 UI cookie；Host 校验通过后直接调用 `callStandalonePlugin`，**不向页面暴露 admin token、project token 或插件运行时 token**；
-5. ticket/cookie 默认短过期（例如 30 分钟），可撤销；卸载/升级插件或重启 Host 后失效，用户重新打开界面即可。
+```http
+POST /ui/<plugin>/api/call
+{"instance": "project:841c527d07975dc7", "tool": "lookup", "input": {"word": "moon"}}
+```
 
-UI token 只允许该插件自己的 UI API，不等于 admin：它不能安装/卸载插件、停宿主、调用 `/v1/admin/*` 或其他插件工具。所有 UI 调用仍走 root stack 的 standalone 审计（`plugin.standalone_call`）。
+- `standalone`：走主 stack，复用 0089 的 standalone 调度语义；使用全局插件 defaults（无项目 spec）；不创建 run/round/journal。
+- `project:<id>`：Host 校验项目已注册，解析/获取该项目的 Project Runtime（`RuntimeManager`/ProjectContext），在该 runtime 的 stack/scheduler 调用插件；使用该项目的 `ProjectSpec` 配置、permissions/approvals、`TRUSS_PROJECT_ROOT`、项目 runtime 自己的插件实例与 scheduler。
+- 每次调用都重新校验：实例存在、`plugin` 与 `tool` 归属该插件、`tool` 在声明及 `ui.tools` 白名单内、`input` 为 JSON 对象、请求体大小/超时限制；不允许页面传入项目路径。
+- 项目 runtime 的插件配置通过现有 `pluginconfig.Resolve`（项目配置 > 插件默认）注入；权限由该 runtime 的 CapabilityHost 按项目 permissions 判定，审批继续走现有 approvals 流程。
+- 项目实例调用不创建 workflow run、round 或 journal；它与 workflow 内插件节点共享同一项目 runtime 与同一实例数据目录，但记录位置不同（见下）。
 
-同源风险必须写清：当前 `/demo/` 把 admin token 存在浏览器 `sessionStorage`，如果插件页面与它同源，任意插件 JS 都能读到 admin token。**在允许非内置/不可信插件 UI 前，插件 UI 必须与 admin 页面隔离**（独立 loopback origin/端口最直接，或等价的沙箱 origin）；第一版只能用于仓库自带的受信任示例时也要在文档标明。长期建议把 UI 静态资源做成独立 origin，同样设置 scoped cookie，而不是把插件 JS 与 `/demo/` 放同一 origin。
+### 4. 按 runtime 隔离的插件数据目录
 
-## 实施切片
+```text
+<data>/.data/<publisher>/<name>/
+  instances/
+    standalone/
+    projects/
+      <projectID>/
+```
 
-1. **Manifest/构建**：`plugin.json` 增加 `ui.entry`、`ui.instances`（可选 `ui.tools`）；`truss build` 复制静态 UI 进同一个插件 zip；补入口存在、路径穿越、拒绝 symlink、旧插件兼容测试。
-2. **Host 静态托管**：注册 `/ui/<plugin>/...`，MIME/Cache/404、防止越权；插件列表/详情显示“打开界面”。先只读演示一个 `ui/index.html`。
-3. **UI token**：管理页“打开界面”申请 ticket → scoped cookie → `/api/instances`、`/api/call`；补过期、跨插件、错误 token、admin token 不可替代 UI token 的测试。
-4. **实例与 standalone 调用**：`GET /api/instances` 返回 `global` + 已注册项目；`POST /api/call` 校验实例/tool/input 后调用 `callStandalonePlugin`；补无项目、无 run/round/journal、无 projectToken 的测试。
-5. **示例与文档**：给 hello/演示插件放一个最小 `ui/index.html`，演示从下拉框选实例 → 调工具 → 显示返回数据；文档写插件数据目录 `instances/<id>/` 与并发写约束。
-6. **安全收口**：把 UI 静态资源隔离到独立 origin（或等价隔离方案），明确 admin 页面不再共享可被插件 JS 读取的凭据；之后再开放给可分享的第三方插件。
+- 插件 `TRUSS_PLUGIN_DATA` 与 capability dataRoot 都指向当前 runtime 对应的实例目录：主 stack/standalone → `instances/standalone`；项目 runtime → `instances/projects/<projectID>`。
+- Host 在构造插件 runtime factory 时按当前 stack 注入对应目录；项目 workflow 内插件节点与项目 UI 调用自然共用同一项目实例目录；standalone 与项目互不共享。
+- Host 向插件注入 `TRUSS_INSTANCE_ID`（`standalone` 或 `projectID`）作为稳定标识；插件写数据仍相对 `TRUSS_PLUGIN_DATA`，不需要自己拼绝对路径。**不允许写 `.plugin/` 产物目录**（哈希校验且升级换目录）。
+- 无状态插件可以忽略实例目录；有状态插件按当前 `TRUSS_PLUGIN_DATA` 写入即可；同一实例并发写由插件原子写/锁/SQLite 保证，Host 不做跨进程数据合并。
+- 现有 `.data/<publisher>/<name>/` 直接平铺数据的布局未正式发布，迁移为 `instances/standalone/` 作为旧全局数据；不保留旧根目录兼容层。
+
+### 5. 插件调用记录：新增 `runs/plugins`
+
+现状确认：workflow 的插件节点记录在 workflow run（`runs/workflows/<runId>/run.json` + input/output），standalone 调用只写宿主日志 `plugin.standalone_call`，没有持久记录。新增 `runs/plugins` 记录**直接插件调用**（CLI/HTTP/MCP/UI 调 `/v1/plugins/call`、`/ui/.../api/call`、以及项目实例的直调）；workflow 节点的执行仍以 workflow run 为唯一事实源，不重复落盘。
+
+布局与 workflow runs 平行：
+
+```text
+<dataDir>/runs/plugins/<callId>/call.json
+  # standalone / global 调用
+<dataDir>/projects/<projectID>/runs/plugins/<callId>/call.json
+  # project runtime 的直调（含 UI 选项目实例）
+```
+
+`call.json`（schema `truss.plugin-call/v1`）最小字段：
+
+```json
+{
+  "schema": "truss.plugin-call/v1",
+  "callId": "20261224-...",
+  "plugin": "youdao-interface",
+  "version": "0.1.0",
+  "tool": "lookup",
+  "instance": "project:841c...",
+  "caller": "ui",
+  "status": "ok",
+  "startedAt": "...",
+  "finishedAt": "...",
+  "durationMs": 123,
+  "error": ""
+}
+```
+
+- 可选同目录写 `input.json` / `output.json`（与 workflow run 一致，按大小上限截断/标注），默认只写元数据，避免默认落敏感输入/大输出；保留配置开关。
+- 记录写入由 Host 的 runstore 负责，不写入插件数据目录，不依赖插件自觉上报；成功、失败、超时、权限拒绝都要落记录（失败调用也要可查）。
+- 写入原子化（临时文件 + rename）；`callId` 校验 slug；不把 `plugins` 误当作 workflow runId：`runstore` 的 workflow 列表/恢复/缓存只扫 `runs/workflows`，新增独立的 plugin-call 存储与清理策略（条数/字节/TTL，避免 UI 调用无限增长）。
+- 查询入口：UI 的 `GET /ui/<plugin>/api/calls?instance=...` 返回当前实例的调用摘要；管理/CLI 可后续加 `truss plugin calls`。宿主日志仍保留作审计，但不作为历史查询源。
+
+### 6. 实施切片
+
+1. **Manifest/构建**：`ui.entry/instances/tools` 严格校验；`truss build` 打进同一个 zip；安装/哈希校验；只暴露 `ui.entry` 目录静态文件。
+2. **单端口宿主壳、沙箱 iframe 与认证（先做安全基线）**：`/ui/<plugin>/` 壳页、`/ui/<plugin>/assets/` 静态托管；ticket 签发/一次性交换/`truss_ui` HttpOnly cookie/CSP/no-store；iframe `sandbox="allow-scripts"` + postMessage bridge；顶层 plugins HTML 也加沙箱 CSP；测试 iframe 无法读取父页面 `sessionStorage`/DOM。
+3. **实例路由**：`GET /api/instances`（Host 返回 standalone + 已注册项目，不启动 runtime）；`POST /api/call` 对 standalone 走主 stack、对 project 走项目 runtime（项目 config/permissions/root）；补 token/工具/实例/跨插件越权测试。
+4. **实例数据隔离**：插件 runtime factory/capability dataRoot 改为按 runtime 注入 `instances/standalone` 或 `instances/projects/<projectID>`，注入 `TRUSS_INSTANCE_ID`；补“standalone、项目A、项目B 各自写入互不可见；项目 workflow 与项目 UI 共享同一项目目录”的测试。
+5. **调用记录**：`runs/plugins` 存储与原子写；所有直调路径（standalone、项目 runtime 调用、UI 调用）记录；保留/清理；`/api/calls` 查询；确认 workflow run 列表/恢复不受兄弟目录影响。
+6. **示例与文档**：用演示插件放最小 `ui/index.html`，演示页面请求实例列表 → 选 Standalone/项目 → 调 tool → 看到结果与调用历史；文档说明独立 UI 端口、ticket、数据目录与并发写约定；Gloss 作为 demo 按此迁移。
+
+### 7. 不做的事
+
+- 不做 DSH 原生 Client 插件、不让插件自启服务器、不把 GUI 拆成第二个安装包；
+- 不把项目实例调用变成 workflow run/round/journal，也不复用 workflow runs 目录存插件调用；
+- 不做远程公网暴露/隧道（本方案只解决同机 loopback 上的多 Origin 与实例选择，远程访问另行处理）；
+- 不解决同项目多 active round/并发权限（仍由 0083 处理）。
 
 ## 后果
 
-- 插件只有一个 zip：带 `ui` 的包同时也含页面，分享/安装/升级/卸载都是一份；无 `ui` 的旧插件完全不受影响。
-- Web UI 不依赖项目、workflow、round、project token；它复用 0089 的 standalone 调用与主 stack，实例只是显式的逻辑数据命名空间。
-- 页面无需自己的后端，调用链只有 `静态页 → Truss UI API → 插件 tool`；所有数据读写仍由 Truss Host 校验并审计。
-- 安全增量是必须的：UI token 的签发/过期/作用域、静态文件路径、插件工具 allowlist、跨 origin 隔离都要有测试，不能把 admin token 暴露给浏览器脚本。
-- 本决策不做 DSH 原生 slot Client 插件，也不做每个插件自定义服务器；DSH 若未来提供入口，只是打开同一个 `/ui/<plugin>/`（或用独立 origin URL），不是另一套 UI 包。
+- “选项目”会真正进入项目 runtime：项目 config、permissions、approvals、项目根生效；代价是项目 runtime 可能按需启动，UI 调用延迟/错误需显式呈现。
+- 插件 UI 从第一天就运行在单端口下的沙箱 iframe 中（opaque origin），插件 JS 拿不到 admin token 所在存储；未来远程开放仍需额外访问控制，不能只靠 loopback。
+- 单端口方案不增加 listener，后续只暴露一个端口/隧道更容易；代价是壳页、postMessage bridge、nonce/CSP、顶层访问防护需要实现并测试。
+- 插件数据按 standalone/项目分区，项目 workflow 与项目 UI 共用同一项目实例；迁移旧 `.data/<publisher>/<name>` 平铺数据到 `instances/standalone`，无旧数据兼容层。
+- 新增 `runs/plugins` 后 standalone 调用有可查询历史，不再只依赖宿主 log；代价是磁盘增长、清理策略与输入/输出隐私开关需要维护。
+- 同端口下管理页与 UI 壳页同源，必须遵守“插件 HTML 只能进 sandbox iframe、不能作为同源顶层文档”的约束；若未来要支持复杂插件页面（弹窗/下载/表单），需要逐个评估沙箱放开项。

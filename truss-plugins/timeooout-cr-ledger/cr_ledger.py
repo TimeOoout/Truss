@@ -114,7 +114,7 @@ def render_readme_current(ledger: dict) -> str:
     return "\n".join(
         [
             f"当前 **{version}**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，",
-            "验收通过后的新周期按 MINOR+1 开始；详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。",
+            "只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。",
         ]
     )
 

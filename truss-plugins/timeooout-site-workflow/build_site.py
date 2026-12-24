@@ -831,6 +831,52 @@ def collect_archive_data(
     return devnotes, reviews
 
 
+def _html_document_title(content: str, fallback: str) -> str:
+    match = re.search(r"<title\b[^>]*>(.*?)</title\s*>", content, re.I | re.S)
+    if not match:
+        return fallback
+    title = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", match.group(1)))).strip()
+    return title or fallback
+
+
+def rewrite_static_html_document(content: str, generated: str, site_url: str) -> str:
+    """Give a raw HTML document in docs/ the site SEO contract and local fonts.
+
+    The workbench prototypes are exported static HTML, kept verbatim in the
+    repository.  The site copy adds the same sharing metadata as rendered
+    MkDocs pages and drops their remote Google Fonts links; the CSS font
+    fallback chains continue to work with locally installed/system fonts.
+    """
+    site = (site_url or "").rstrip("/")
+    title = html.escape(_html_document_title(content, generated.rsplit("/", 1)[-1]), quote=True)
+    description = html.escape(
+        f"Truss Workbench 工作台静态设计原型：{html.unescape(title)}。", quote=True
+    )
+    absolute = lambda path: f"{site}/{path.lstrip('/')}" if site else f"/{path.lstrip('/')}"
+    head = re.search(r"<head\b[^>]*>", content, re.I)
+    if head and not re.search(r'<meta\b[^>]*\bname=["\']description["\']', content, re.I):
+        meta = "\n".join(
+            [
+                '  <!-- Truss docs: standard sharing metadata for a static HTML document. -->',
+                f'  <meta name="description" content="{description}">',
+                f'  <meta property="og:title" content="{title}">',
+                f'  <meta property="og:description" content="{description}">',
+                f'  <meta property="og:url" content="{html.escape(absolute(generated), quote=True)}">',
+                f'  <meta property="og:image" content="{html.escape(absolute("assets/images/og-image.png"), quote=True)}">',
+                '  <meta name="twitter:card" content="summary_large_image">',
+                "",
+            ]
+        )
+        content = content[: head.end()] + "\n" + meta + content[head.end() :]
+    content = re.sub(
+        r"[ \t]*<link\b[^>]*(?:fonts\.googleapis\.com|fonts\.gstatic\.com)[^>]*>[ \t]*\r?\n?",
+        "",
+        content,
+        flags=re.I,
+    )
+    return content
+
+
 def collect_docs_data(
     tracked: set[str], mapping: dict[str, str]
 ) -> tuple[list[dict], list[dict]]:
@@ -865,16 +911,30 @@ def collect_docs_data(
         if not source.startswith("docs/") or source.endswith(".md"):
             continue
         name = source[len("docs/") :]
-        info = DOCS_ASSET_PRESENTATION.get(
-            name,
-            {"title": name, "summary": "docs/ 目录中的资源文件。", "category": "资源"},
-        )
+        info = DOCS_ASSET_PRESENTATION.get(name)
+        if (
+            info is None
+            and name.startswith("workbench/prototypes/")
+            and name.endswith(".html")
+        ):
+            raw = (ROOT / source).read_text(encoding="utf-8")
+            title = _html_document_title(raw, name)
+            title = re.sub(r"^Truss Workbench\s*/\s*", "", title)
+            title = " · ".join(part.strip() for part in title.split("/"))
+            info = {
+                "title": title,
+                "summary": "Truss Workbench 工作台静态设计原型（HTML 存档）。",
+                "category": "工作台原型",
+            }
+        if info is None:
+            info = {"title": name, "summary": "docs/ 目录中的资源文件。", "category": "资源"}
         assets.append(
             {
                 "file": name,
                 "title": info["title"],
                 "summary": info["summary"],
                 "category": info["category"],
+                "kind": name.rsplit(".", 1)[-1].upper() if "." in name else "FILE",
                 "url": public_url(mapping[source]),
             }
         )

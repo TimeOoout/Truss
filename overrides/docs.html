@@ -44,11 +44,11 @@
 
       {% if docs.assets %}
       <div class="truss-docs__assets">
-        <h3 class="truss-docs__assets-title">图示资源</h3>
+        <h3 class="truss-docs__assets-title">图示与原型</h3>
         {% for asset in docs.assets %}
         <a class="truss-doc-asset" href="{{ asset.url | url }}">
           <span class="truss-doc-card__top">
-            <span class="truss-doc-card__index">SVG</span>
+            <span class="truss-doc-card__index">{{ asset.kind }}</span>
             <span class="truss-chip">{{ asset.category }}</span>
           </span>
           <span class="truss-doc-card__title">{{ asset.title }}</span>

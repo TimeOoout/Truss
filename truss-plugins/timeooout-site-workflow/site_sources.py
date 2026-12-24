@@ -46,6 +46,12 @@ def on_files(files, config):
                 tracked,
                 revision,
             )
+        elif source.startswith("docs/") and source.endswith(".html"):
+            content = build_site.rewrite_static_html_document(
+                original.read_text(encoding="utf-8"),
+                generated,
+                str(config.get("site_url") or ""),
+            )
         else:
             content = original.read_bytes()
         files.append(File.generated(config, generated, content=content))

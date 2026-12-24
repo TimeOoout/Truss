@@ -1,6 +1,7 @@
 // 本文件（plugin.go）：`truss plugin ...` —— 插件安装、状态与生命周期 CLI（M14 收口）。
 //
-// 通过运行中的 Truss 宿主 HTTP 端点执行；读取 -data/admin.token，默认地址 127.0.0.1:7777。
+// 通过运行中的 Truss 宿主 HTTP 端点执行；读取 -data/admin.token。
+// 客户端地址优先 -addr，否则读取 <data>/truss.addr，最后回退 127.0.0.1:7777。
 // `plugin install` 支持 zip 文件与目录（展开目录下 *.zip，按名字排序），可一次传多个实现 bundle 安装。
 //
 // truss: v2.5.0-alpha
@@ -33,6 +34,10 @@ type hostHTTP struct {
 	headers map[string]string
 }
 
+func (c *hostHTTP) effectiveAddr() string {
+	return resolveHostAddr(c.addr, c.dataDir)
+}
+
 func (c *hostHTTP) token() (string, error) {
 	if c.projectDir != "" {
 		_, pjDir, err := cliProjectContext(c.projectDir)
@@ -52,7 +57,7 @@ func (c *hostHTTP) token() (string, error) {
 			}
 		}
 		// 0082 route B：项目作用域绝不回退 admin；缺失/过期时通过宿主级 ensure 重建。
-		tok, terr := ensureCLIProjectToken(c.addr, c.dataDir, pjDir)
+		tok, terr := ensureCLIProjectToken(c.effectiveAddr(), c.dataDir, pjDir)
 		if terr != nil {
 			return "", fmt.Errorf("项目 token 不可用且无法重建: %w", terr)
 		}
@@ -71,7 +76,7 @@ func (c *hostHTTP) request(ctx context.Context, method, path string, body []byte
 		return 0, nil, err
 	}
 	tokens := []string{tok}
-	base := strings.TrimSpace(c.addr)
+	base := strings.TrimSpace(c.effectiveAddr())
 	if !strings.HasPrefix(base, "http://") && !strings.HasPrefix(base, "https://") {
 		base = "http://" + base
 	}
@@ -97,7 +102,7 @@ func (c *hostHTTP) request(ctx context.Context, method, path string, body []byte
 		}
 		resp, err := client.Do(req)
 		if err != nil {
-			return 0, nil, err
+			return 0, nil, hostRequestError(base, c.dataDir, err)
 		}
 		raw, rerr := io.ReadAll(resp.Body)
 		resp.Body.Close()
@@ -151,7 +156,7 @@ func runPlugin(args []string) int {
 func runPluginManifest(args []string) int {
 	fs := flag.NewFlagSet("truss plugin manifest", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	if err := fs.Parse(reorderFlagsFor(fs, args)); err != nil {
 		return 2
@@ -210,7 +215,7 @@ func pluginZipArgs(args []string) ([]string, error) {
 func runPluginInstall(args []string) int {
 	fs := flag.NewFlagSet("truss plugin install", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	builtin := fs.String("builtin", "", "安装 exe 内嵌 bundle（dev-workflow / site-workflow / cr-ledger，逗号分隔；无需本地 zip）")
 	if err := fs.Parse(reorderFlagsFor(fs, args)); err != nil {
@@ -273,7 +278,7 @@ func runPluginInstall(args []string) int {
 func runPluginGet(args []string, kind string) int {
 	fs := flag.NewFlagSet("truss plugin "+kind, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	if err := fs.Parse(reorderFlagsFor(fs, args)); err != nil {
 		return 2
@@ -299,7 +304,7 @@ func runPluginGet(args []string, kind string) int {
 func runPluginAction(action string, args []string) int {
 	fs := flag.NewFlagSet("truss plugin "+action, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	if err := fs.Parse(reorderFlagsFor(fs, args)); err != nil {
 		return 2

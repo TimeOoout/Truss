@@ -30,7 +30,7 @@ func (h *headerList) Set(v string) error {
 func runAPI(args []string) int {
 	fs := flag.NewFlagSet("truss api", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（默认读取 admin.token）")
 	token := fs.String("token", "", "覆盖 X-Truss-Token（插件端点传插件令牌；默认 admin.token）")
 	bodyArg := fs.String("body", "", "JSON 请求体或 @文件路径")
@@ -40,6 +40,7 @@ func runAPI(args []string) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	*addr = resolveHostAddr(*addr, *dataDir)
 	if fs.NArg() != 2 {
 		fmt.Fprintln(os.Stderr, "用法: truss api [-addr 地址] [-data 目录] [-token 令牌] [-body JSON|@file] [-header 'K: V']... METHOD PATH")
 		return 2
@@ -100,7 +101,7 @@ func runAPI(args []string) int {
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "truss api:", err)
+		fmt.Fprintln(os.Stderr, "truss api:", hostRequestError(*addr, *dataDir, err))
 		return 1
 	}
 	defer resp.Body.Close()

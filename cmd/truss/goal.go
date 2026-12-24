@@ -26,7 +26,7 @@ func runGoal(args []string) int {
 	fs := flag.NewFlagSet("truss goal "+action, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	dir := fs.String("dir", ".", "项目目录")
-	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录")
 	file := fs.String("file", "", "goal start 的 JSON 表单文件")
 	outcome := fs.String("outcome", "done", "finish 的 outcome：done / failed")

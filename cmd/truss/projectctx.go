@@ -87,7 +87,7 @@ func ensureCLIProjectToken(addr, dataDir, pjDir string) (string, error) {
 	req.Header.Set("X-Truss-Token", strings.TrimSpace(string(adminRaw)))
 	resp, err := ctxClient.Do(req)
 	if err != nil {
-		return "", err
+		return "", hostRequestError(addr, dataDir, err)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)

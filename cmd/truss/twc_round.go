@@ -54,7 +54,7 @@ func runTWCRound(args []string) int {
 		fs.SetOutput(os.Stderr)
 		id := fs.String("round", "", "round id（省略=当前 round）")
 		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
-		addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+		addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 		dataDir := fs.String("data", defaultDataDir(), "数据目录")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
@@ -64,7 +64,7 @@ func runTWCRound(args []string) int {
 		fs := flag.NewFlagSet("truss twc round state", flag.ContinueOnError)
 		fs.SetOutput(os.Stderr)
 		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
-		addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+		addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 		dataDir := fs.String("data", defaultDataDir(), "数据目录")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
@@ -76,7 +76,7 @@ func runTWCRound(args []string) int {
 		node := fs.String("node", "", "workflow 节点 id")
 		workflow := fs.String("workflow", "", "workflow id（省略时仅在唯一 workflow 时自动选择；多个必须指定）")
 		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
-		addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+		addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 		dataDir := fs.String("data", defaultDataDir(), "数据目录")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
@@ -91,7 +91,7 @@ func runTWCRound(args []string) int {
 		goal := fs.String("goal", "", "本轮 goal 文本（可选）")
 		sessionID := fs.String("session", defaultRoundSessionID(), "round 所属 session ID（默认读取 DSH_SESSION_ID；空=unowned）")
 		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
-		addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+		addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 		dataDir := fs.String("data", defaultDataDir(), "数据目录")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
@@ -103,7 +103,7 @@ func runTWCRound(args []string) int {
 		id := fs.String("round", "", "当前 round id")
 		fencing := fs.Uint64("fencing", 0, "start 返回的 fencingToken")
 		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
-		addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+		addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 		dataDir := fs.String("data", defaultDataDir(), "数据目录")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
@@ -127,7 +127,7 @@ func runTWCRound(args []string) int {
 		fs.Func("artifact", "产物路径（可重复）", func(v string) error { artifacts = append(artifacts, v); return nil })
 		fs.Func("open-question", "未决问题（可重复）", func(v string) error { questions = append(questions, v); return nil })
 		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
-		addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+		addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 		dataDir := fs.String("data", defaultDataDir(), "数据目录")
 		if err := fs.Parse(args[1:]); err != nil {
 			return 2
@@ -169,7 +169,7 @@ func runTWCContext(args []string) int {
 	node := fs.String("node", "", "workflow 节点 id")
 	workflow := fs.String("workflow", "", "workflow id（省略时仅在唯一 workflow 时自动选择；多个必须指定）")
 	dir := fs.String("dir", ".", "项目目录（含 truss.project/）")
-	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录")
 	if err := fs.Parse(args); err != nil {
 		return 2

@@ -18,7 +18,7 @@ import (
 func runPluginCall(args []string) int {
 	fs := flag.NewFlagSet("truss plugin call", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	inputsFile := fs.String("inputs-file", "", "input JSON 对象文件")
 	var inputRaw []string
@@ -26,6 +26,7 @@ func runPluginCall(args []string) int {
 	if err := fs.Parse(reorderFlagsFor(fs, args)); err != nil {
 		return 2
 	}
+	*addr = resolveHostAddr(*addr, *dataDir)
 	if fs.NArg() != 2 {
 		fmt.Fprintln(os.Stderr, "用法: truss plugin call <plugin[@version]> <tool> [--input key=value ...] [--inputs-file <json>] [-addr 地址] [-data 目录]")
 		return 2

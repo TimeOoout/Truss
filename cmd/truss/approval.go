@@ -57,7 +57,7 @@ func reorderValueFlags(args []string) []string {
 func runApprovalList(args []string) int {
 	fs := flag.NewFlagSet("truss approval list", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	status := fs.String("status", "", "过滤状态：pending / approved / denied / expired / consumed")
 	project := fs.String("project", "", "项目目录（省略时从 cwd 向上查找）")
@@ -88,7 +88,7 @@ func runApprovalList(args []string) int {
 func runApprovalShow(args []string) int {
 	fs := flag.NewFlagSet("truss approval show", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	project := fs.String("project", "", "项目目录（省略时从 cwd 向上查找）")
 	if err := fs.Parse(reorderValueFlags(args)); err != nil {
@@ -118,7 +118,7 @@ func runApprovalShow(args []string) int {
 func runApprovalDecision(action string, args []string) int {
 	fs := flag.NewFlagSet("truss approval "+action, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	scope := fs.String("scope", "once", "批准范围：once / run")
 	by := fs.String("by", "human", "human 时附带 TRUSS_APPROVAL_TOKEN 人类确认；agent 时不带（服务端按凭据派生 actor）")

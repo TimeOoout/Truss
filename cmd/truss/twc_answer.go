@@ -22,7 +22,7 @@ import (
 func runTWCAnswer(args []string) int {
 	fs := flag.NewFlagSet("truss twc answer", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	runID := fs.String("run", "", "等待中的 workflow run id")
 	node := fs.String("node", "", "decision 节点 id")
@@ -30,6 +30,7 @@ func runTWCAnswer(args []string) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	*addr = resolveHostAddr(*addr, *dataDir)
 	if strings.TrimSpace(*runID) == "" || strings.TrimSpace(*node) == "" {
 		fmt.Fprintln(os.Stderr, "用法: truss twc answer -run <run-id> -node <节点> -answer <文本> [-addr 地址] [-data 数据目录]")
 		return 2
@@ -52,7 +53,7 @@ func runTWCAnswer(args []string) int {
 	req.Header.Set("X-Truss-Token", strings.TrimSpace(string(rawTok)))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "truss twc answer:", err)
+		fmt.Fprintln(os.Stderr, "truss twc answer:", hostRequestError(*addr, *dataDir, err))
 		return 1
 	}
 	defer resp.Body.Close()

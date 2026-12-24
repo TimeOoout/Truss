@@ -37,7 +37,7 @@ func runTWC(args []string) int {
 	}
 	fs := flag.NewFlagSet("truss twc plan", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	provider := fs.String("provider", "", "TWC planner 插件短名；留空时宿主按 project.twc.planner > TRUSS_TWC_PLANNER 解析")
 	intent := fs.String("intent", "", "规划意图（必填）")
@@ -48,6 +48,7 @@ func runTWC(args []string) int {
 	if err := fs.Parse(args[1:]); err != nil {
 		return 2
 	}
+	*addr = resolveHostAddr(*addr, *dataDir)
 	if strings.TrimSpace(*intent) == "" {
 		fmt.Fprintln(os.Stderr, "缺少 -intent")
 		return 2
@@ -86,7 +87,7 @@ func runTWC(args []string) int {
 	req.Header.Set("X-Truss-Token", strings.TrimSpace(string(rawTok)))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "truss twc plan:", err)
+		fmt.Fprintln(os.Stderr, "truss twc plan:", hostRequestError(*addr, *dataDir, err))
 		return 1
 	}
 	defer resp.Body.Close()

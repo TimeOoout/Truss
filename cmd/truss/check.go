@@ -62,7 +62,7 @@ func readManifestInputs(files []string) ([]any, error) {
 func runGateCLI(kind string, args []string) int {
 	fs := flag.NewFlagSet("truss "+kind, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	budget := fs.Int("budget", 0, "repair 预算上限（0 使用宿主默认）")
 	if err := fs.Parse(args); err != nil {

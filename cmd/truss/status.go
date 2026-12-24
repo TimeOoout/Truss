@@ -18,12 +18,13 @@ import (
 func runStatus(args []string) int {
 	fs := flag.NewFlagSet("truss status", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	jsonOut := fs.Bool("json", false, "输出原始 JSON")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	*addr = resolveHostAddr(*addr, *dataDir)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	client := &hostHTTP{addr: *addr, dataDir: *dataDir}
@@ -87,13 +88,14 @@ func runStatus(args []string) int {
 func runLogs(args []string) int {
 	fs := flag.NewFlagSet("truss logs", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	lines := fs.Int("lines", 50, "最近事件条数（1..500）")
 	jsonOut := fs.Bool("json", false, "输出原始 JSON")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	*addr = resolveHostAddr(*addr, *dataDir)
 	if *lines < 1 || *lines > 500 {
 		fmt.Fprintln(os.Stderr, "truss logs: -lines 必须在 1..500")
 		return 2

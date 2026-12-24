@@ -1,6 +1,7 @@
 // 本文件（run.go）：`truss run [目录]` —— 通过运行中的 Truss 宿主执行项目工作流（M21 CLI 入口）。
 //
-// 用法：先启动 truss（默认 127.0.0.1:7777），再在另一终端运行 `truss run [项目目录]`。
+// 用法：先启动 truss，再在另一终端运行 `truss run [项目目录]`。
+// 客户端地址优先 -addr，否则读取 <data>/truss.addr，最后回退 127.0.0.1:7777。
 // 从 -data 目录的 admin.token 读取管理员令牌，POST /v1/project/run，并把结果 JSON 打到 stdout。
 //
 // truss: v2.0.0-alpha
@@ -27,7 +28,7 @@ func runWorkflowCLI(args []string) int {
 	}
 	fs := flag.NewFlagSet("truss run", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	addr := fs.String("addr", "127.0.0.1:7777", "运行中的 Truss 宿主地址")
+	addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	workflowID := fs.String("workflow", "", "要执行的 workflow id（省略时仅在唯一 workflow 时自动选择；多个必须指定）")
 	project := fs.String("project", "", "项目目录（优先于位置参数；默认 cwd）")
@@ -37,6 +38,7 @@ func runWorkflowCLI(args []string) int {
 	if err := fs.Parse(reorderFlagsFor(fs, args)); err != nil {
 		return 2
 	}
+	*addr = resolveHostAddr(*addr, *dataDir)
 	dir := "."
 	if fs.NArg() > 1 {
 		fmt.Fprintln(os.Stderr, "用法: truss run [-addr 地址] [-data 目录] [-workflow id] [项目目录]\n      truss run list [-addr 地址] [-data 目录] [-json]\n      truss run get <run-id> [-addr 地址] [-data 目录] [-json]")
@@ -122,7 +124,7 @@ func runWorkflowCLI(args []string) int {
 	client := &http.Client{Timeout: 0}
 	resp, err := client.Do(req)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "truss run:", err)
+		fmt.Fprintln(os.Stderr, "truss run:", hostRequestError(*addr, *dataDir, err))
 		return 1
 	}
 	defer resp.Body.Close()

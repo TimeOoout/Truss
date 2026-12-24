@@ -105,7 +105,7 @@ go build -trimpath -ldflags "-s -w" -o bin\truss.exe .\cmd\truss
 ./bin/truss plugin open <name@version>
 ```
 
-`plugin install` 也接受目录（按文件名排序安装其中全部 `*.zip`）或多个 zip，用于 bundle 安装；`plugin uninstall|close` 同样可用。命令通过运行中的宿主与 `-data` 的 `admin.token` 执行，默认 `-addr 127.0.0.1:7777`。
+`plugin install` 也接受目录（按文件名排序安装其中全部 `*.zip`）或多个 zip，用于 bundle 安装；`plugin uninstall|close` 同样可用。命令通过运行中的宿主与 `-data` 的 `admin.token` 执行；未显式传 `-addr` 时先读取 `<data>/truss.addr`，读不到才回退 `127.0.0.1:7777`（显式 `-addr` 始终优先）。
 
 **观测宿主与运行历史（宿主保持运行）：**
 

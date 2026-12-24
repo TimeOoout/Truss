@@ -3,8 +3,8 @@
 ```truss-meta
 {
   "schema": "truss.roadmap/v1",
-  "updatedAt": "2026-12-23",
-  "currentVersion": "v2.6.2-alpha",
+  "updatedAt": "2026-12-24",
+  "currentVersion": "v2.7.0-alpha",
   "latestRound": "2026-12-23-02",
   "latestCommit": "ae7407e"
 }
@@ -14,11 +14,11 @@
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
-- 当前版本：**v2.6.2-alpha**
+- 当前版本：**v2.7.0-alpha**
 - 版本名：**Still_Here**
-- 发布阶段：**alpha**（v2.6.2-alpha：DSH 多会话 hook、0097 rounds.lock、0096 插件 Web UI、0098 Round 惰性启动/access write/read read-round 独立存储与活跃写提示、0099 工作台首版与中英文、0100 归档已实现/归档；版本规则仅新阶段边界才 MINOR+1（§0.2.2））
+- 发布阶段：**alpha**（v2.7.0-alpha（§0.2.2 显式新阶段：插件 Web UI 与工作台；MINOR +1）：插件 Web UI、工作台登录/只读视图/双语、round 惰性/write+read access、runs/plugins；0096–0099 已实现；0100 归档待后续）
 - 最后核对：2026-12-24
-- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.6.2-alpha（多会话 DSH hook 实现 + 0096 插件 Web UI 设计）
+- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.7.0-alpha（插件 Web UI、工作台双语、round access）
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---
@@ -274,6 +274,24 @@ ACL 区分不了「框架」和「插件」——两者的权限完全一样。
 | M34 | 多项目共享宿主（先串行） | **已完成** | 单宿主、全局数据/插件、项目 token、项目选择与 registry；默认 data 目录 exe 同级 `.truss`（`-data`/`TRUSS_DATA` 覆盖）；按项目加载 ProjectSpec/permissions/approvals/approver；一个全局 run 互斥锁串行；REPL `project use`、CLI `-project`；0081。 | **已落地（2026-12-21）**：默认 data 目录 exe 同级 `.truss`（`-data`/`TRUSS_DATA` 覆盖）；全局插件 registry + 项目上下文缓存（ProjectSpec/workspace/approval manager/project token）；`truss run --project` 从任意目录加载目标项目并按项目 permissions/approvals；审批 HTTP 按项目 token 或 admin + X-Truss-Project 选择项目 manager；CLI auto project token（403 回退 admin）；REPL `project use`（会话 chdir）；`run list/get` 汇总/查找已登记项目；全局 run 互斥锁串行（M35 再做并发）；测试/文档。
 | M35 | 多项目并发 run | **已完成** | 项目级 runtime stack：每项目独立 scheduler/host/plugin tokens/Policy/approvals/runMu（项目内串行、跨项目并发）；主 HTTP 按插件 token 路由 capability/plugin.call/bus/permission.request 到所属项目 runtime；builtin-only workflow 保留 fork runtime 并发；插件安装/卸载 reload 后重建已缓存项目 runtime；并发/refresh 测试（0081）。 |
 
+### v2.7 阶段：插件 Web UI 与工作台（§0.2.2 显式阶段边界）
+
+- 阶段版本：**v2.7.0-alpha**（由 `v2.6.2-alpha` **MINOR +1**；2026-12-24 在 ROADMAP 显式声明）
+- 定位：把插件与管理交互从 CLI/JSON 推进到受保护、单端口、可登录的浏览器体验。不是单点修补，而是用户可见能力类别 + 对外契约扩展 + 跨多个切片的阶段交付。
+- 满足 §0.2.2 的依据：
+  1. **用户可见的新能力类别**：插件 Web UI（清单内静态页、工作台入口）；只读工作台（Overview / Logs / Projects / Runs / Rounds / Plugins / Goals & approvals / Workflow choreographer / Build plugins，light/dark 与 English/中文）；round 惰性启动与 write/read access 体验。
+  2. **对外契约扩展**：manifest 可选 `ui.entry/instances/tools`；`/ui/<plugin>/` 静态 UI、ticket→cookie、`/session`、实例/调用/记录 API；`/v1/workbench/*` 与 `truss workbench` / `truss plugin ui`；`runs/plugins` 调用记录；round `access` 字段。
+  3. **独立验收条件**：见下。
+  4. **跨多个内部切片**：0096（Web UI）、0097（round 锁迁 dataDir）、0098（惰性 round/access）、0099（工作台与登录）、0100（归档，后续开发包）。
+- **阶段验收条件**（全部满足才完成本阶段）：
+  - [x] 0096：manifest `ui` 校验/打包/安装哈希；ticket 60 秒一次性 + `truss_ui` HttpOnly cookie；单端口壳页 + sandbox iframe + CSP；实例/工具白名单；per-runtime 数据隔离；`runs/plugins` 调用记录。
+  - [x] 0097：`rounds.lock` 位于 dataDir 的 stateDir，round 不再创建项目 `.truss`。
+  - [x] 0098：纯问答/只读无需 round；active write round 提示与 owner 隔离；同 owner start 幂等；write/read access 字段及独立 read round。
+  - [x] 0099：`/workbench/` 替换 demo；`truss workbench` ticket 换持久化 HttpOnly cookie；Origin/CSRF；只读工作台全部页面与 English/中文切换；浏览器 E2E 通过。
+  - [x] 0096 调用语义：`starting`/503、`runtime_busy`/409、并发上限 429、30 秒超时 504、`approval_required`/409 + approvalId。
+  - [x] 全量 `go test ./...`、`go vet ./...`、`GOOS=linux go build ./...` 通过；default workflow 与真实浏览器 smoke 通过。
+  - [ ] 后续（不阻塞本次 alpha 起步）：0096 更多安全验收/示例插件；0100 便携开发包与可嵌入运行时。
+
 ### v3 —— TWC L2 / L2.5（概率规划）
 
 目标：TWC 把模糊需求收敛成 ProjectSpec 与候选 DAG；概率规划的正确性由 Gate 与 `project check` 兜底。
@@ -375,6 +393,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-24 | 版本推进 `v2.6.2-alpha → v2.7.0-alpha`（MINOR +1，§0.2.2 新阶段边界）：声明 v2.7「插件 Web UI 与工作台」阶段；用户可见新能力类别（插件 Web UI、只读工作台/双语、惰性 round/write+read）；对外契约扩展（manifest ui、/ui ticket+cookie、/v1/workbench/*、truss workbench / plugin ui、runs/plugins、round access）；阶段验收条列于 v2.7 阶段小节；0096/0097/0098/0099 与其测试为成员切片。验证：full test/vet/linux、default workflow `20261224-143901-17be`、`/healthz`/status报告 v2.7.0-alpha。 |
 | 2026-12-24 | 0098 后续：实现 read round 独立 `read_rounds.json`（不写 rounds.json/journal、不增 stateVersion/fencing）；多个 read 并发、可与 write 并存、不占写锁、不授权编辑、Stop 不拦、30m lease 过期；同 owner 同 workflow/node start 幂等；`round state` 返回 readRounds；hook SessionStart 只提示 read 会话，编辑仍要求 write。全量 test/vet/linux、default workflow `20261224-143246-0892` 通过；CLI smoke：write round 活跃时 `--access read` 成功两次（不改变 write state/fencing，state 返回 readRounds=2）；重建 exe 后已删除该 smoke sidecar。 |
 | 2026-12-24 | 实现 0098（write/惰性切片）：hook SessionStart/UserPromptSubmit 改“纯问答只读不需要 round，写前才 start”；其它 session 的 active write round 注入只读提示，编辑 PreToolUse 按 owner/round/lease 拒绝，Stop 只拦 own write；Round/Journal/activity 加 `access`（默认 write；read 值冻结、当前拒绝创建为后续）；CLI/MCP/HTTP start 透传，同 session 相同 workflow/node 幂等复用现有 round；AGENTS/quickstart/agent-hooks/help 同步；新增回归测试。全量 test/vet/linux 通过；default workflow `20261224-142423-92d7` 通过；重建 exe 的 CLI smoke：同 session 重复 start 返回现有 round=20261224T142019-5351b0c3/fencing=65，未新建第二个。 |
 | 2026-12-24 | 修复 workbench 文档接入：排除 `docs/embed.go`（Go embed 源文件）进入站点与 Docs 资产列表，避免生成 `site/docs` 被 `go test ./...` 编译报 `*.md: no matching files found`；`site-workflow 1.1.3` |

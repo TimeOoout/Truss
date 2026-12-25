@@ -6,6 +6,8 @@
 
 `truss workbench [-no-open]` 读本地 admin token 申请一次性 60 秒 ticket 并打开 `/workbench/#ticket=...`；`truss plugin ui <plugin> [-no-open]` 同理申请插件 UI ticket（`truss_ui` cookie）。详见 [docs/workbench.md](workbench.md) 与 [docs/plugin-ui.md](plugin-ui.md)。
 
+不带子命令启动前台宿主时会进入 `truss>` REPL。REPL 与顶层 CLI 共用命令表：直接输入 `status`、`run ...`、`plugin ...`、`workflow ...`、`goal ...`、`workbench ...`、`hook install ...`、`version` 等（不要写 `truss` 前缀）；`help` 只列出 REPL 实际可用的命令，并单独注明 `serve` / `stop` / `mcp` 等必须在 REPL 外运行及原因。`pwd`、`project use <目录>`、`quit` / `exit` 是 REPL 专用命令；运行期 `hook` 事件模式需要独立 stdio。新增顶层命令时要同时同步 REPL 命令表、help 和 `repl_sync_test.go`。
+
 | HTTP | CLI |
 |---|---|
 | `GET /healthz` + `GET /v1/plugins/status` | `truss status`（`-json`） |

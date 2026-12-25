@@ -75,6 +75,8 @@ truss status
 
 需要浏览器控制台时，在本地服务运行后执行 `truss workbench`。
 
+也可以直接运行 exe（不带子命令）在前台启动本地服务并进入 `truss>` 交互模式。交互模式里直接输入 `status`、`run -workflow default .`、`workflow list`、`goal status`、`workbench -no-open`、`hook install ...` 或 `version`（**不要加 `truss` 前缀**）；输入 `help` 只会显示 REPL 实际支持的命令，`serve` / `stop` / `mcp` 及 hook 事件模式需要在 REPL 外运行。`pwd`、`project use <目录>` 和 `quit` / `exit` 仅在 REPL 内使用。
+
 ### 4. 确认 Hook 真的生效
 
 - 新 agent 会话启动时，应该能看到 `[Truss hook]` 的工作约定。

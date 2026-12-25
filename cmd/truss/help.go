@@ -1,6 +1,6 @@
 // 本文件（help.go）：`truss help` 与顶层 `--help` 的统一命令目录（M31）。
 //
-// truss: v2.7.0-beta
+// truss: v2.7.1-alpha
 package main
 
 import (
@@ -23,6 +23,7 @@ var topLevelHelp = []helpEntry{
 	{"docs", "docs <topic>（内嵌专题文档：plugin/workflow/schema/quickstart 等）"},
 	{"explain", "explain <RULE-ID>（查单条校验规则：含义、来源）"},
 	{"approval", "list/show/approve/deny 运行时权限审批（M32）"},
+	{"goal", "goal start/status/context/next/check/finish/abort（项目目标状态机）"},
 	{"project", "project check / init / activate"},
 	{"workspace", "workspace check"},
 	{"run", "执行项目 workflow；run list / run get <id> 查历史"},
@@ -61,6 +62,12 @@ func helpFor(name string) (string, bool) {
 		return "用法: truss explain <RULE-ID>\n例: truss explain P-017 / M-000 / W-009（读取内嵌 docs 的规则表）。", true
 	case "approval":
 		return "用法:\n  truss approval list [-status pending]\n  truss approval show <id>\n  truss approval approve|deny <id> [-scope once|run] [-by human|agent] [-reason 文本]", true
+	case "goal":
+		return "用法: truss goal start -file <goal.json> [-dir 目录] [-addr 地址] [-data 目录] [-session <session-id>]\n      truss goal status|context|next|check|finish|abort [-dir 目录] [-addr 地址] [-data 目录]\n      truss goal finish -outcome done|failed [-reason 文本]", true
+	case "project":
+		return "用法: truss project check [-json] [目录]\n      truss project init [-force] [-template <名字|目录>] [-templates-dir <根>] [-list] [项目目录]\n      truss project activate [-data 目录] [项目目录]", true
+	case "workspace":
+		return "用法: truss workspace check [-json] [目录]", true
 	case "run":
 		return "用法:\n  truss run [-addr 地址] [-data 目录] [-workflow id] [项目目录]\n  truss run list [-addr 地址] [-data 目录] [-json]\n  truss run get <run-id> [-addr 地址] [-data 目录] [-json]", true
 	case "plugin":
@@ -89,8 +96,60 @@ func helpFor(name string) (string, bool) {
 		return "用法: truss serve [-addr 地址] [-data 目录] [-idle-timeout 时长] [-daemon|-stop] [-repl=true|false]\n无子命令启动宿主等价于 truss serve；终端默认启动 REPL，-daemon 脱离终端并写 data/truss.pid 与 data/truss.log。", true
 	case "stop":
 		return "用法: truss stop [-data 数据目录]\n停止 daemon 启动的宿主并清理 PID 文件。", true
+	case "build":
+		return "用法: truss build [--target=exec|wasm|python] [--out 目录] [--work 目录] [--go go路径] [--data 数据目录] [插件源码目录]\n构建插件包；默认输出到 .truss/.temp。", true
+	case "help":
+		return "用法: truss help [command]\n不带参数列出顶层命令；带 command 显示该命令的用法。在 REPL 内输入 help 只列出 REPL 可用的命令。", true
 	}
 	return "", false
+}
+
+// replUnavailableHelp keeps top-level CLI commands that cannot run inside the
+// in-process REPL visible with a specific reason. Every other topLevelHelp
+// command must be present in replDispatch (guarded by repl_sync_test.go).
+var replUnavailableHelp = map[string]string{
+	"serve": "当前 REPL 已经在一个前台本地服务里；后台启动宿主请在 REPL 外运行 truss serve -daemon",
+	"stop":  "stop 用于停止 truss serve -daemon 启动的宿主，请在 REPL 外运行；退出当前前台宿主请输入 quit",
+	"mcp":   "MCP 需要独立的 stdio 会话，请在 REPL 外运行 truss mcp",
+}
+
+// runREPLHelp prints only commands the REPL actually dispatches and lists the
+// commands that must run in a separate process. `truss>` already selects the
+// interpreter, so interactive input is entered without a `truss` prefix.
+func runREPLHelp(args []string) int {
+	if len(args) > 0 {
+		name := strings.TrimSpace(args[0])
+		if reason, ok := replUnavailableHelp[name]; ok {
+			fmt.Fprintf(os.Stderr, "%s 不能在 REPL 中运行：%s\n", name, reason)
+			return 2
+		}
+		return runHelp(args)
+	}
+	fmt.Println("Truss REPL — 直接输入命令，不需要 `truss` 前缀。")
+	fmt.Println()
+	fmt.Println("可用命令：")
+	for _, e := range topLevelHelp {
+		if _, ok := replDispatch[e.Name]; !ok {
+			continue
+		}
+		desc := e.Desc
+		if e.Name == "hook" {
+			desc += "；REPL 中仅支持 hook install"
+		}
+		fmt.Printf("  %-12s %s\n", e.Name, desc)
+	}
+	fmt.Printf("  %-12s %s\n", "pwd", "显示当前目录或 project use 选中的项目")
+	fmt.Printf("  %-12s %s\n", "quit/exit", "退出 REPL 并停止当前前台宿主")
+	fmt.Println()
+	fmt.Println("请在 REPL 外运行：")
+	for _, e := range topLevelHelp {
+		if reason, ok := replUnavailableHelp[e.Name]; ok {
+			fmt.Printf("  %-12s %s\n", e.Name, reason)
+		}
+	}
+	fmt.Println()
+	fmt.Println("更多: help <command>；输入命令时不要加 `truss` 前缀。")
+	return 0
 }
 
 func runHelp(args []string) int {

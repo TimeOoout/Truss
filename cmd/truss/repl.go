@@ -1,6 +1,6 @@
 // 本文件（repl.go）：宿主启动后的交互 REPL —— 复用同一套 CLI 函数，不重新实现业务逻辑（M33）。
 //
-// truss: v2.6.1-alpha
+// truss: v2.7.1-alpha
 package main
 
 import (
@@ -93,7 +93,17 @@ func hostFlagsForREPL(name string, args []string, addr, dataDir string) []string
 			aFlags = append(aFlags, "-project", replCurrentProject)
 		}
 		return append(append([]string{args[0]}, aFlags...), args[1:]...)
-	case "status", "logs", "check", "repair", "api":
+	case "goal":
+		if len(args) == 0 {
+			return args
+		}
+		return append(append([]string{args[0]}, flags...), args[1:]...)
+	case "hook":
+		if len(args) > 0 && args[0] == "install" {
+			return append([]string{"install", "-data", dataDir}, args[1:]...)
+		}
+		return args
+	case "status", "logs", "check", "repair", "api", "workbench":
 		return prepend(args)
 	case "build":
 		// build 不需要 -addr，但托管工具链应与宿主使用同一个 -data。
@@ -123,67 +133,105 @@ func replRunExplicitDir(args []string) bool {
 	return false
 }
 
+// replDispatch is the single REPL command table. runREPLHelp reads the same
+// table so help, topLevelHelp and actual dispatch stay in sync; unavailable
+// commands must have an explicit reason in replUnavailableHelp.
+var replDispatch map[string]func(args []string, addr, dataDir string) int
+
+func init() {
+	replDispatch = map[string]func(args []string, addr, dataDir string) int{
+		"help": func(args []string, _, _ string) int { return runREPLHelp(args) },
+		"version": func(_ []string, _, _ string) int {
+			fmt.Printf("truss version %s\n", version)
+			return 0
+		},
+		"new":        func(args []string, _, _ string) int { return runNew(args) },
+		"quickstart": func(args []string, _, _ string) int { return runQuickstart(args) },
+		"workflow": func(args []string, _, _ string) int {
+			if replCurrentProject != "" && len(args) > 0 && (args[0] == "list" || args[0] == "add") {
+				return runWorkflowCommand(append([]string{args[0], "-dir", replCurrentProject}, args[1:]...))
+			}
+			return runWorkflowCommand(args)
+		},
+		"template": func(args []string, _, _ string) int { return runTemplate(args) },
+		"roadmap":  func(args []string, _, _ string) int { return runRoadmap(args) },
+		"docs":     func(args []string, _, _ string) int { return runDocs(args) },
+		"explain":  func(args []string, _, _ string) int { return runExplain(args) },
+		"approval": func(args []string, addr, dataDir string) int {
+			return runApproval(hostFlagsForREPL("approval", args, addr, dataDir))
+		},
+		"goal": func(args []string, addr, dataDir string) int {
+			return runGoal(hostFlagsForREPL("goal", args, addr, dataDir))
+		},
+		"project": func(args []string, _, _ string) int {
+			if len(args) > 0 && args[0] == "use" {
+				if len(args) != 2 {
+					fmt.Fprintln(os.Stderr, "用法: project use <项目目录>")
+					return 2
+				}
+				root, _, err := cliProjectContext(args[1])
+				if err != nil {
+					fmt.Fprintln(os.Stderr, "project use:", err)
+					return 1
+				}
+				replCurrentProject = root
+				fmt.Println("当前项目:", root)
+				return 0
+			}
+			return runProject(args)
+		},
+		"workspace": func(args []string, _, _ string) int { return runWorkspace(args) },
+		"run": func(args []string, addr, dataDir string) int {
+			return runWorkflowCLI(hostFlagsForREPL("run", args, addr, dataDir))
+		},
+		"twc": func(args []string, addr, dataDir string) int {
+			return runTWC(hostFlagsForREPL("twc", args, addr, dataDir))
+		},
+		"hook": func(args []string, addr, dataDir string) int {
+			if len(args) > 0 && args[0] == "install" {
+				return runHook(hostFlagsForREPL("hook", args, addr, dataDir))
+			}
+			fmt.Fprintln(os.Stderr, "hook 事件模式需要独立 stdio，请在 REPL 外运行 `truss hook ...`；REPL 中仅支持 `hook install ...`。")
+			return 2
+		},
+		"plugin": func(args []string, addr, dataDir string) int {
+			return runPlugin(hostFlagsForREPL("plugin", args, addr, dataDir))
+		},
+		"workbench": func(args []string, addr, dataDir string) int {
+			return runWorkbench(hostFlagsForREPL("workbench", args, addr, dataDir))
+		},
+		"status": func(args []string, addr, dataDir string) int {
+			return runStatus(hostFlagsForREPL("status", args, addr, dataDir))
+		},
+		"logs": func(args []string, addr, dataDir string) int {
+			return runLogs(hostFlagsForREPL("logs", args, addr, dataDir))
+		},
+		"check": func(args []string, addr, dataDir string) int {
+			return runGateCLI("check", hostFlagsForREPL("check", args, addr, dataDir))
+		},
+		"repair": func(args []string, addr, dataDir string) int {
+			return runGateCLI("repair", hostFlagsForREPL("repair", args, addr, dataDir))
+		},
+		"build": func(args []string, addr, dataDir string) int {
+			return runBuild(hostFlagsForREPL("build", args, addr, dataDir))
+		},
+		"api": func(args []string, addr, dataDir string) int {
+			return runAPI(hostFlagsForREPL("api", args, addr, dataDir))
+		},
+	}
+}
+
 func dispatchREPL(tokens []string, cancel context.CancelFunc, addr, dataDir string) int {
+	if len(tokens) == 0 {
+		return 0
+	}
 	name := tokens[0]
 	args := tokens[1:]
-	switch name {
-	case "quit", "exit":
+	if name == "quit" || name == "exit" {
 		cancel()
 		return 0
-	case "help":
-		return runHelp(args)
-	case "status":
-		return runStatus(hostFlagsForREPL("status", args, addr, dataDir))
-	case "logs":
-		return runLogs(hostFlagsForREPL("logs", args, addr, dataDir))
-	case "run":
-		return runWorkflowCLI(hostFlagsForREPL("run", args, addr, dataDir))
-	case "plugin":
-		return runPlugin(hostFlagsForREPL("plugin", args, addr, dataDir))
-	case "workflow":
-		if replCurrentProject != "" && len(args) > 0 && (args[0] == "list" || args[0] == "add") {
-			return runWorkflowCommand(append([]string{args[0], "-dir", replCurrentProject}, args[1:]...))
-		}
-		return runWorkflowCommand(args)
-	case "approval":
-		return runApproval(hostFlagsForREPL("approval", args, addr, dataDir))
-	case "check":
-		return runGateCLI("check", hostFlagsForREPL("check", args, addr, dataDir))
-	case "repair":
-		return runGateCLI("repair", hostFlagsForREPL("repair", args, addr, dataDir))
-	case "api":
-		return runAPI(hostFlagsForREPL("api", args, addr, dataDir))
-	case "twc":
-		return runTWC(hostFlagsForREPL("twc", args, addr, dataDir))
-	case "docs":
-		return runDocs(args)
-	case "explain":
-		return runExplain(args)
-	case "roadmap":
-		return runRoadmap(args)
-	case "new":
-		return runNew(args)
-	case "quickstart":
-		return runQuickstart(args)
-	case "template":
-		return runTemplate(args)
-	case "project":
-		if len(args) > 0 && args[0] == "use" {
-			if len(args) != 2 {
-				fmt.Fprintln(os.Stderr, "用法: project use <项目目录>")
-				return 2
-			}
-			root, _, err := cliProjectContext(args[1])
-			if err != nil {
-				fmt.Fprintln(os.Stderr, "project use:", err)
-				return 1
-			}
-			replCurrentProject = root
-			fmt.Println("当前项目:", root)
-			return 0
-		}
-		return runProject(args)
-	case "pwd":
+	}
+	if name == "pwd" {
 		if len(args) != 0 {
 			return 2
 		}
@@ -193,17 +241,16 @@ func dispatchREPL(tokens []string, cancel context.CancelFunc, addr, dataDir stri
 			fmt.Println(wd)
 		}
 		return 0
-	case "workspace":
-		return runWorkspace(args)
-	case "build":
-		return runBuild(hostFlagsForREPL("build", args, addr, dataDir))
-	case "mcp", "hook":
-		fmt.Fprintf(os.Stderr, "%s 需要独立 stdio，请在 REPL 外运行 `truss %s`。\n", name, name)
-		return 2
-	default:
-		fmt.Fprintf(os.Stderr, "未知命令 %q；输入 help 查看。\n", name)
+	}
+	if fn, ok := replDispatch[name]; ok {
+		return fn(args, addr, dataDir)
+	}
+	if reason, ok := replUnavailableHelp[name]; ok {
+		fmt.Fprintf(os.Stderr, "%s 不能在 REPL 中运行：%s\n", name, reason)
 		return 2
 	}
+	fmt.Fprintf(os.Stderr, "未知命令 %q；输入 help 查看。\n", name)
+	return 2
 }
 
 func splitREPLLine(line string) []string {

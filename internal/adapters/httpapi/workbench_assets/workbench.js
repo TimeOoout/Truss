@@ -553,6 +553,13 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     });
   }
   function hookProjectLabel(scope) { return scope === "project" ? L("hookScopeProject") : L("hookScopeGlobal"); }
+  function hookMutationURL(scope, pid) {
+    // The response is a full workbench hooks view. Global writes must still
+    // carry the selected project so the returned project layer isn't empty
+    // and can't poison the cached view when switching back to Project scope.
+    const path = scope === "project" ? "/v1/workbench/hooks/project" : "/v1/workbench/hooks/global";
+    return path + (pid ? "?project=" + encodeURIComponent(pid) : "");
+  }
   async function saveHooks() {
     const h = state.hookData, scope = state.hookScope === "project" && state.hookProjectId ? "project" : "global", pid = state.hookProjectId || "";
     if (!h) return;
@@ -567,7 +574,7 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     if (scope === "global") {
       if (!confirm(L("hookGlobalSaveConfirm", {path: h.globalPath || L("hookScopeGlobal")}))) return;
     } else if (!confirm(L("hookProjectSaveConfirm", {path: h.projectPath || ""}))) return;
-    const url = scope === "project" ? "/v1/workbench/hooks/project?project=" + encodeURIComponent(pid) : "/v1/workbench/hooks/global";
+    const url = hookMutationURL(scope, pid);
     try {
       const d = await api(url, {method:"PUT", body:JSON.stringify({prompts})});
       state.hookData = d.hooks || d; state.hookLoadedKey = pid || "__global__"; state.hookDraft = null; state.hookDirty = false; toast("ok", L("hookSaved")); render();
@@ -576,7 +583,7 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
   async function resetHooks() {
     const scope = state.hookScope === "project" && state.hookProjectId ? "project" : "global", pid = state.hookProjectId || "";
     if (!confirm(L("hookResetConfirm", {scope:hookProjectLabel(scope)}))) return;
-    const url = scope === "project" ? "/v1/workbench/hooks/project?project=" + encodeURIComponent(pid) : "/v1/workbench/hooks/global";
+    const url = hookMutationURL(scope, pid);
     try {
       const d = await api(url, {method:"DELETE"});
       state.hookData = d.hooks || d; state.hookLoadedKey = pid || "__global__"; state.hookDraft = null; state.hookDirty = false; toast("ok", L("hookResetDone")); render();

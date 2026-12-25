@@ -65,6 +65,7 @@ truss workbench -no-open        # 只打印 URL
 - 编辑器继承与预览口径：Global 作用域未覆盖项继承内置默认模板（`defaults`），Project 作用域未覆盖项继承 `global.prompts`（无则 `defaults`）；不把项目覆盖后的 `effective` 误当 Global 值。输入、勾选/取消覆盖、插入参数时只更新预览节点文本，不丢 textarea 焦点/光标。保存前二次确认影响范围（Global 提示影响当前 dataDir 下所有项目含未来项目；Project 提示写入 `truss.project/hooks.json` 需随项目提交），请求体只提交当前作用域勾选覆盖的 key。
 - 修改只影响文本与占位符渲染，**不改变** `allow/block` 判定或退出码；每次 hook 事件都会重新读取配置，因此保存后下一次调用立即生效，不需要重启。
 - 工作台接口：`GET /v1/workbench/hooks?project=<id>`、`PUT/DELETE /v1/workbench/hooks/global`、`PUT/DELETE /v1/workbench/hooks/project?project=<id>`；cookie 请求走既有 Origin + X-Truss-CSRF，项目作用域必须已注册/可用。响应含 defaults/global/project/effective/sources/paths/keys/params/warnings/install 状态（Claude Code settings 与 DSH setup files 检测）。
+- Global 保存/重置请求也携带当前 `project=<id>`，服务端返回的完整视图包含最新 project 层；Hooks 页因此不会把仅含 global 的响应误缓存为项目视图，切回 Project 或继续保存时不会丢失既有项目覆盖。
 
 ### Goals 与实时体验（Slice 5）
 

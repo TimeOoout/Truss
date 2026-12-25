@@ -78,7 +78,7 @@ func runTWC(args []string) int {
 	})
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+*addr+"/v1/twc/plan", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, hostBaseURL(*addr)+"/v1/twc/plan", bytes.NewReader(body))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "truss twc plan:", err)
 		return 1

@@ -43,7 +43,7 @@ func waitHostReady(addr string, timeout time.Duration) {
 	deadline := time.Now().Add(timeout)
 	client := &http.Client{Timeout: 400 * time.Millisecond}
 	for time.Now().Before(deadline) {
-		resp, err := client.Get("http://" + addr + "/healthz")
+		resp, err := client.Get(hostBaseURL(addr) + "/healthz")
 		if err == nil {
 			resp.Body.Close()
 			if resp.StatusCode == http.StatusOK {

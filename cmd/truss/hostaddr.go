@@ -13,6 +13,17 @@ import (
 
 const fallbackHostAddr = "127.0.0.1:7777"
 
+// hostBaseURL returns a scheme-qualified base URL without a trailing slash.
+// All HTTP clients must accept both host:port and http(s)://host:port forms.
+func hostBaseURL(addr string) string {
+	base := strings.TrimSpace(addr)
+	lower := strings.ToLower(base)
+	if !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
+		base = "http://" + base
+	}
+	return strings.TrimRight(base, "/")
+}
+
 // resolveHostAddr 解析客户端要连接的宿主地址。
 // 仅当 addr 为空时读取 <dataDir>/truss.addr；文件不存在或为空才回退 fallbackHostAddr。
 func resolveHostAddr(addr, dataDir string) string {

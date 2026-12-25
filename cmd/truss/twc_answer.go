@@ -43,7 +43,7 @@ func runTWCAnswer(args []string) int {
 	body, _ := json.Marshal(map[string]string{"node": *node, "answer": *answer})
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	u := "http://" + *addr + "/v1/runs/" + url.PathEscape(*runID) + "/answer"
+	u := hostBaseURL(*addr) + "/v1/runs/" + url.PathEscape(*runID) + "/answer"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(body))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "truss twc answer:", err)

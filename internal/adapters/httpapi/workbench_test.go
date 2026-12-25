@@ -353,7 +353,7 @@ func TestWorkbenchProjectActionUsesHeaderDir(t *testing.T) {
 func TestWorkbenchHooksRoutesUseSessionCSRFAndCallbacks(t *testing.T) {
 	savedScope, savedProject := "", ""
 	saved := map[string]string{}
-	resetScope := ""
+	resetScope, resetProject := "", ""
 	h := NewRouter("test", WithCapability(CapabilityDeps{Token: "admin"}), WithWorkbench(WorkbenchDeps{
 		DataDir:  t.TempDir(),
 		HooksGet: func(pid string) (any, error) { return map[string]any{"projectId": pid}, nil },
@@ -361,7 +361,10 @@ func TestWorkbenchHooksRoutesUseSessionCSRFAndCallbacks(t *testing.T) {
 			savedScope, savedProject, saved = scope, pid, prompts
 			return map[string]any{"projectId": pid}, nil
 		},
-		HooksReset: func(scope, pid string) (any, error) { resetScope = scope; return map[string]any{"projectId": pid}, nil },
+		HooksReset: func(scope, pid string) (any, error) {
+			resetScope, resetProject = scope, pid
+			return map[string]any{"projectId": pid}, nil
+		},
 	}))
 	srv := httptest.NewServer(h)
 	defer srv.Close()
@@ -406,10 +409,20 @@ func TestWorkbenchHooksRoutesUseSessionCSRFAndCallbacks(t *testing.T) {
 	if r.StatusCode != 200 || savedScope != "project" || savedProject != "p1" || saved["sessionStartIntro"] != "hi {{workflow_ids}}" {
 		t.Fatalf("hooks save callback wrong: %d scope=%q project=%q saved=%v", r.StatusCode, savedScope, savedProject, saved)
 	}
+	r = do("PUT", "/v1/workbench/hooks/global?project=p1", `{"prompts":{"sessionStartIntro":""}}`, headers)
+	r.Body.Close()
+	if r.StatusCode != 200 || savedScope != "global" || savedProject != "p1" || saved["sessionStartIntro"] != "" {
+		t.Fatalf("global hooks save must return the selected project view: %d scope=%q project=%q saved=%v", r.StatusCode, savedScope, savedProject, saved)
+	}
 	r = do("DELETE", "/v1/workbench/hooks/project?project=p1", "", map[string]string{"Origin": srv.URL, "X-Truss-CSRF": me.CSRF})
 	r.Body.Close()
-	if r.StatusCode != 200 || resetScope != "project" {
-		t.Fatalf("hooks reset callback wrong: %d scope=%q", r.StatusCode, resetScope)
+	if r.StatusCode != 200 || resetScope != "project" || resetProject != "p1" {
+		t.Fatalf("hooks reset callback wrong: %d scope=%q project=%q", r.StatusCode, resetScope, resetProject)
+	}
+	r = do("DELETE", "/v1/workbench/hooks/global?project=p1", "", map[string]string{"Origin": srv.URL, "X-Truss-CSRF": me.CSRF})
+	r.Body.Close()
+	if r.StatusCode != 200 || resetScope != "global" || resetProject != "p1" {
+		t.Fatalf("global hooks reset must return the selected project view: %d scope=%q project=%q", r.StatusCode, resetScope, resetProject)
 	}
 }
 

@@ -53,7 +53,7 @@ const rawJs = fs.readFileSync(__WORKBENCH_JS_PATH__, 'utf8');
 const trimmed = rawJs.trimEnd();
 assert.ok(trimmed.endsWith('})();'), 'workbench.js must end with IIFE close');
 const inner = trimmed.slice(0, trimmed.length - '})();'.length);
-const code = inner + '\nglobalThis.__wb = { state, render, renderHooks, hookPreviewText, hookRowView, hookInheritedValue, saveHooks, insertHookParam, updateHookPreview };\n})();';
+const code = inner + '\nglobalThis.__wb = { state, render, renderHooks, hookPreviewText, hookRowView, hookInheritedValue, saveHooks, resetHooks, hookMutationURL, insertHookParam, updateHookPreview };\n})();';
 
 const els = new Map();
 function makeEl(tag = 'div') {
@@ -70,7 +70,7 @@ function makeEl(tag = 'div') {
 }
 function getEl(key) { if (!els.has(key)) els.set(key, makeEl()); return els.get(key); }
 
-const harness = { textareas: [], checkboxes: [], confirmResult: true, confirmCalls: [], fetchCalls: [] };
+const harness = { textareas: [], checkboxes: [], confirmResult: true, confirmCalls: [], fetchCalls: [], clearProjectOnUnscopedGlobalMutation: true };
 const doc = {
   title: '', hidden: false, documentElement: { dataset: {}, lang: '' }, body: makeEl('body'),
   getElementById: (id) => getEl('id:' + id),
@@ -99,7 +99,17 @@ const sandbox = {
   confirm: (msg) => { harness.confirmCalls.push(msg); return harness.confirmResult; },
   fetch: async (url, opts = {}) => {
     harness.fetchCalls.push({ url: String(url), opts: { method: opts.method || 'GET', body: opts.body || '' } });
-    return { ok: true, status: 200, json: async () => ({ ok: true, csrf: 'csrf', projects: [], hooks: __data || {} }) };
+    // Reproduce the real PUT/DELETE response: a global mutation without a
+    // project query returns a view with an empty project layer. Caching that
+    // under a real project id makes Project scope look empty and a later
+    // save silently replaces the existing project hooks file.
+    const u = new URL(String(url), 'http://localhost');
+    let hooks = __data || {};
+    if (harness.clearProjectOnUnscopedGlobalMutation && String(opts.method || 'GET') !== 'GET'
+        && u.pathname === '/v1/workbench/hooks/global' && !u.searchParams.get('project')) {
+      hooks = Object.assign({}, hooks, { project: { prompts: {} } });
+    }
+    return { ok: true, status: 200, json: async () => ({ ok: true, csrf: 'csrf', projects: [], hooks }) };
   },
 };
 sandbox.addEventListener = () => {};
@@ -111,7 +121,7 @@ vm.runInContext(code, sandbox, { filename: 'workbench.js' });
 
 (async () => {
   await new Promise(r => setTimeout(r, 20));
-  const { state, render, renderHooks, hookPreviewText, hookRowView, saveHooks, insertHookParam } = sandbox.__wb;
+  const { state, render, renderHooks, hookPreviewText, hookRowView, saveHooks, resetHooks, insertHookParam } = sandbox.__wb;
   const H = {
     defaults: { kA: 'DEFAULT_A {{tool}}', kB: 'DEFAULT_B', kC: 'DEFAULT_C', kD: 'DEFAULT_D' },
     global: { prompts: { kB: 'GLOBAL_B', kD: 'GLOBAL_D' } },
@@ -207,10 +217,26 @@ vm.runInContext(code, sandbox, { filename: 'workbench.js' });
   harness.confirmResult = true;
   await saveHooks();
   const lastCall = harness.fetchCalls[harness.fetchCalls.length - 1];
-  assert.strictEqual(lastCall.url, '/v1/workbench/hooks/global');
+  const lastURL = new URL(lastCall.url, 'http://localhost');
+  assert.strictEqual(lastURL.pathname, '/v1/workbench/hooks/global');
+  assert.strictEqual(lastURL.searchParams.get('project'), 'p1', 'global save response must include the selected project view');
   assert.strictEqual(lastCall.opts.method, 'PUT');
   const sent = JSON.parse(lastCall.opts.body);
   assert.deepStrictEqual(sent.prompts, { kB: 'GLOBAL_B', kD: 'GLOBAL_D', kC: 'GLOBAL_KC_EDIT' }, 'payload submits only current scope checked overrides');
+  state.hookScope = 'project'; state.hookDraft = null; state.hookDirty = false;
+  assert.strictEqual(hookRowView(state.hookData, 'kA').enabled, true, 'saving Global must not wipe cached Project overrides');
+  assert.strictEqual(hookRowView(state.hookData, 'kA').value, 'PROJECT_A');
+  state.hookScope = 'global'; state.hookDraft = null; state.hookDirty = false;
+  harness.confirmCalls.length = 0;
+  await resetHooks();
+  const resetCall = harness.fetchCalls[harness.fetchCalls.length - 1];
+  const resetURL = new URL(resetCall.url, 'http://localhost');
+  assert.strictEqual(resetCall.opts.method, 'DELETE');
+  assert.strictEqual(resetURL.pathname, '/v1/workbench/hooks/global');
+  assert.strictEqual(resetURL.searchParams.get('project'), 'p1', 'global reset response must include the selected project view');
+  state.hookScope = 'project';
+  assert.strictEqual(hookRowView(state.hookData, 'kA').enabled, true, 'resetting Global must not wipe cached Project overrides');
+  assert.strictEqual(hookRowView(state.hookData, 'kA').value, 'PROJECT_A');
   console.log('WORKBENCH_HOOKS_JS_TEST_OK');
 })().catch(e => { console.error(e && e.stack || e); process.exit(1); });
 `

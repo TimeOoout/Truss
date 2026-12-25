@@ -14,6 +14,34 @@ import (
 	"testing"
 )
 
+func TestHostBaseURLNormalizesSchemeAndTrailingSlash(t *testing.T) {
+	cases := map[string]string{
+		"127.0.0.1:7777":           "http://127.0.0.1:7777",
+		" http://127.0.0.1:7777/ ": "http://127.0.0.1:7777",
+		"https://truss.example/":   "https://truss.example",
+		"HTTP://127.0.0.1:7777":    "HTTP://127.0.0.1:7777",
+	}
+	for in, want := range cases {
+		if got := hostBaseURL(in); got != want {
+			t.Fatalf("hostBaseURL(%q)=%q want %q", in, got, want)
+		}
+	}
+}
+
+func TestHostHealthAcceptsSchemePrefixedAddr(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/healthz" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
+	}))
+	defer ts.Close()
+	if !hostHealthy(ts.URL) {
+		t.Fatalf("hostHealthy rejected scheme-prefixed addr %q", ts.URL)
+	}
+}
+
 func TestResolveHostAddrPrefersExplicitThenAddrFileThenDefault(t *testing.T) {
 	data := t.TempDir()
 	if got := resolveHostAddr("", data); got != fallbackHostAddr {

@@ -76,10 +76,7 @@ func (c *hostHTTP) request(ctx context.Context, method, path string, body []byte
 		return 0, nil, err
 	}
 	tokens := []string{tok}
-	base := strings.TrimSpace(c.effectiveAddr())
-	if !strings.HasPrefix(base, "http://") && !strings.HasPrefix(base, "https://") {
-		base = "http://" + base
-	}
+	base := hostBaseURL(c.effectiveAddr())
 	client := &http.Client{Timeout: 90 * time.Second}
 	for i, candidate := range tokens {
 		var rdr io.Reader

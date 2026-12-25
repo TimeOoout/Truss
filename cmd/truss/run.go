@@ -111,7 +111,7 @@ func runWorkflowCLI(args []string) int {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+*addr+"/v1/project/run", bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, hostBaseURL(*addr)+"/v1/project/run", bytes.NewReader(body))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "truss run:", err)
 		return 1

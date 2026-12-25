@@ -1,6 +1,6 @@
 # CLI ↔ HTTP API 对照
 
-宿主的运行期命令通过 `-addr` + `-data` 下 `admin.token` 调用；**未显式传 `-addr` 时，先读取 `<data>/truss.addr`**（宿主启动时写入的实际监听地址），文件不存在或为空才回退 `127.0.0.1:7777`。显式 `-addr` 永远优先；若连不上，报错会提示检查 `-addr` 与 `<data>/truss.addr`。`serve` / 无子命令的宿主监听地址默认仍是 `127.0.0.1:7777`（可用 `-addr` 改）。离线校验/检查点命令直接读文件，不走 HTTP。
+宿主的运行期命令通过 `-addr` + `-data` 下 `admin.token` 调用；**未显式传 `-addr` 时，先读取 `<data>/truss.addr`**（宿主启动时写入的实际监听地址），文件不存在或为空才回退 `127.0.0.1:7777`。显式 `-addr` 永远优先；客户端 `-addr` 同时接受 `host:port` 与 `http://` / `https://` 前缀（统一归一化，不会重复拼 scheme）；若连不上，报错会提示检查 `-addr` 与 `<data>/truss.addr`。`serve` / 无子命令的宿主监听地址默认仍是 `127.0.0.1:7777`（可用 `-addr` 改）。离线校验/检查点命令直接读文件，不走 HTTP。
 
 `truss version`（或 `truss --version` / `truss -version`）离线打印版本号（构建时 `-ldflags "-X main.version=..."` 注入，源码直接 `go build` 默认为 `dev`）并 `exit 0`，不启动宿主、不监听端口、不创建 dataDir、不读取项目；不支持 `-v`（避免与 verbose 冲突）。`truss help version` 查看说明。
 

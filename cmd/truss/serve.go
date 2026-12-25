@@ -22,7 +22,7 @@ func hostHealthy(addr string) bool {
 		addr = "127.0.0.1:7777"
 	}
 	client := &http.Client{Timeout: 400 * time.Millisecond}
-	resp, err := client.Get("http://" + addr + "/healthz")
+	resp, err := client.Get(hostBaseURL(addr) + "/healthz")
 	if err != nil {
 		return false
 	}

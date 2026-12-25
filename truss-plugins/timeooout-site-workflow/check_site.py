@@ -337,7 +337,7 @@ def check_site(site_dir: Path) -> tuple[list[str], dict[str, int]]:
                 errors.append("code review archive has entries without a review version")
             if "的代码评审归档。" in landing_html:
                 errors.append(
-                    "code review archive uses fallback presentation metadata; add REVIEW_PRESENTATION entries"
+                    "code review archive still has placeholder summary metadata"
                 )
         else:
             found = {text.split(" ", 1)[0] for _, text, _ in parser.entries}

@@ -99,9 +99,9 @@ FEATURED_STAGE_ITEMS = [
     ),
 ]
 
-# Chinese presentation metadata for the archive cards. The underlying review
-# documents remain the source of truth; a newly added review without an entry
-# here gets a sensible generated fallback (the generator never drops it).
+# Curated Chinese presentation overrides for archive cards. New reviews without
+# an entry derive their title, summary and version from their README (the first
+# heading, 结论 line and 评审/评审时版本 field) so adding a round needs no map edit.
 REVIEW_PRESENTATION = {
     "2026-12-11": {
         "title": "第 1 轮：契约与 API",
@@ -752,6 +752,85 @@ def emit_pages(out: Path, directory: str, data: dict) -> None:
 # ---------------------------------------------------------------------------
 
 
+_CN_DIGITS = {
+    "零": 0, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
+    "六": 6, "七": 7, "八": 8, "九": 9,
+}
+
+
+def _round_number(token: str) -> int | None:
+    digits = token.strip()
+    if digits.isdigit():
+        return int(digits)
+    if "十" in digits:
+        left, right = digits.split("十", 1)
+        if (left and left not in _CN_DIGITS) or (right and right not in _CN_DIGITS):
+            return None
+        return (10 * _CN_DIGITS[left] if left else 10) + (_CN_DIGITS[right] if right else 0)
+    if len(digits) == 1 and digits in _CN_DIGITS:
+        return _CN_DIGITS[digits]
+    return None
+
+
+def _review_title_from_readme(raw: str, ref: str) -> str:
+    heading = plain_text(first_heading(raw))
+    heading = re.sub(
+        r"^Truss Code Review\s*[·-]\s*" + re.escape(ref) + r"\s*", "", heading
+    ).strip()
+    if heading.startswith(("（", "(")) and heading.endswith(("）", ")")):
+        heading = heading[1:-1].strip()
+    match = re.match(
+        r"^第\s*([0-9零一二三四五六七八九十]+)\s*轮\s*[：:]\s*(.+)$", heading
+    )
+    if match:
+        number = _round_number(match.group(1))
+        if number is not None:
+            rest = re.sub(
+                r"\s*[（(][^（）()]*CR-\d+[^（）()]*[）)]\s*$", "", match.group(2)
+            ).strip()
+            return f"第 {number} 轮：{rest}"
+    return heading or f"代码评审 {ref}"
+
+
+def _review_version_from_readme(raw: str) -> str:
+    match = re.search(
+        r"评审(?:时)?版本[^\n：:]{0,16}[：:][^\n`]*`([^`]+)`", raw
+    )
+    if match:
+        return match.group(1).strip()
+    match = re.search(
+        r"(?m)^\s*(?:[-*+]\s+)?(?:\*\*)?基线(?:\*\*)?\s*[：:][^\n]*?`(v[^`]+)`",
+        raw,
+    )
+    return match.group(1).strip() if match else "—"
+
+
+def _review_summary_from_readme(raw: str, title: str) -> str:
+    candidate = ""
+    match = re.search(
+        r"(?m)^\s*(?:[-*+]\s+)?(?:\*\*)?结论(?:\*\*)?\s*[：:]\s*(.+?)\s*$", raw
+    )
+    if match:
+        candidate = plain_text(match.group(1))
+    if not candidate:
+        block = re.search(
+            r"(?ms)^#{2,4}\s*结论(?:摘要)?\s*\n+(.+?)(?=^#{1,4}\s|\Z)", raw
+        )
+        if block:
+            for paragraph in re.split(r"\n\s*\n", block.group(1)):
+                candidate = plain_text(paragraph)
+                if candidate:
+                    break
+    if not candidate:
+        candidate = plain_text(first_paragraph(raw))
+    if not candidate:
+        candidate = f"{title}的评审记录与验收归档。"
+    lead, separator, _tail = candidate.partition("：")
+    if separator and 12 <= len(lead) <= 64 and len(candidate) > 100:
+        candidate = lead
+    return trim_summary(candidate)
+
+
 def collect_archive_data(
     tracked: set[str], mapping: dict[str, str]
 ) -> tuple[list[dict], list[dict]]:
@@ -809,14 +888,11 @@ def collect_archive_data(
         raw = (ROOT / readme).read_text(encoding="utf-8")
         info = REVIEW_PRESENTATION.get(ref)
         if info is None:
-            h1 = plain_text(first_heading(raw))
-            title = re.sub(r"^Truss Code Review\s*[·-]\s*" + re.escape(ref) + r"\s*", "", h1)
-            title = title.strip("（）() ") or f"代码评审 {ref}"
-            vm = re.search(r"评审版本[^\n：:]{0,16}[：:][^\n`]*`([^`]+)`", raw)
+            title = _review_title_from_readme(raw, ref)
             info = {
                 "title": title,
-                "summary": f"{ref} 的代码评审归档。",
-                "version": vm.group(1) if vm else "—",
+                "summary": _review_summary_from_readme(raw, title),
+                "version": _review_version_from_readme(raw),
             }
         files = sorted(
             source[len(f".codereview/{ref}/") :]

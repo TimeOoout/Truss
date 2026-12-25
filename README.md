@@ -14,35 +14,22 @@
 > 进度、里程碑、验收基线的唯一事实来源是 [ROADMAP.md](ROADMAP.md)；本 README 只做入口。
 <!-- END CR-LEDGER:README-HEADER -->
 
-**Truss 是项目治理与架构维护的脚手架 + 多插件协作运行时。** 它把项目规格做成可校验的 TWC ( Truss Workflow Composer ) 契约，
-用 Gate/Repair 做确定性治理，用 Core 调度插件、工作流与能力网关，再用 MCP/轮次协议让多会话开发可治理、可交接。
+**Truss 是一个本地运行的项目治理和工作流工具，给使用 coding agent 的项目加一层可验证的工程约束。**
 
-它不是：代码生成器、通用 Agent 平台 / 会话编排者、聊天机器人。
+它把项目规则写进 `truss.project/`，把开发步骤写成可执行的 workflow。coding agent 按同一套流程工作：先开 round，再改代码，用 `truss run` 执行约定好的检查，并留下可查的 round / run 记录。ROADMAP、devnote、评审记录也不再只是口头约定，而是能被校验的真实文件。
 
-## 现在能做什么
+Truss 不是代码生成器，也不是聊天机器人或通用的 agent 平台。
 
-- **插件契约与治理**：manifest 校验、安装期 Gate 修复、能力白名单与路径约束；
-- **项目 / 工作区 / 工作流**：`truss.project/` 与 `truss.workspace/` 的 TWC L1 契约，`WorkflowDAG` 执行与运行历史；
-- **按需插件运行时**：安装后按 Open/Close/ReapIdle 启停；跨插件调用 `plugin.call`、SDK 事件总线；
-- **TWC planner**：`POST /v1/twc/plan`、`truss twc plan`、provider 配置、显式 `-apply`（备份/校验/回滚）；
-- **三种 SDK 执行模式**：Go exec、Go wasm（wazero wasip1，stdio NDJSON 能力桥）、Python（标准库 SDK、
-  自动下载/托管解释器、每插件 venv 依赖自检）；
-- **开发流程模板**：`truss project init`（内置 `dev-workflow` / `minimal`，也支持外部目录模板）；
-- **MCP 治理面**：`truss mcp`（project_check / check / repair dry-run / status / logs，以及 M30 round_start / round_finish / round_state / round_renew / twc_context）。
-- **MCP 写工具（显式授权）**：`truss mcp -allow-write -addr 127.0.0.1:7777 -data .truss` 启用 workflow_run / run_list / run_get / run_answer / twc_plan / twc_apply / plugin_install / plugin_uninstall / plugin_open / plugin_close。
-- **agent hook 与中途决策**：`truss hook`（session-start / pre-tool / post-tool 的 opt-in 防绕过 hook）与 workflow `decision` 节点（agent/human 暂停决策，`truss twc answer`）；见 [docs/agent-hooks.md](docs/agent-hooks.md)。
-- **按需契约/文档**：`truss explain <RULE-ID>` 查规则、`truss docs <topic>` 查专题（plugin/workflow/schema/quickstart…）；MCP 同源 resources。
-- **运行时权限审批（M32）**：`project.json.approvals` 开启后，插件可申请被 allowlist 拦截但已在 manifest 声明的能力；`truss approval list|approve|deny` / HTTP `/v1/approvals` / MCP `approval_list|approval_answer` 审批。
-- **交互 REPL 与后台宿主（M33）**：默认终端启动宿主后进入 `truss> `（`run` / `status` / `plugin install --builtin ...` / `quit` 等复用 CLI）；`truss serve -daemon` 后台宿主（PID `<data>/truss.pid`、日志 `<data>/truss.log`）与 `truss stop`。
-- **多项目共享宿主（M34/M35）**：数据默认在 exe 同级 `.truss`（`-data`/`TRUSS_DATA` 覆盖），全局插件共享；round 的 `rounds.json`、journal 与 `rounds.lock` 都归 dataDir 的 `projects/<projectID>/`，项目目录不因 round 生成 `.truss/`；`truss run --project <dir>` 从任意目录按项目加载 permissions/approvals/版本；REPL `project use <dir>`；每个项目独立 runtime（scheduler/host/tokens/approvals），不同项目 workflow（含插件）可并发。
-- **独立演示模板**：`templates/demo-web/`（不内嵌令牌，手动填 token 仅存 sessionStorage）。
+## 它解决什么问题
 
-能力详情与限制：[docs/sdk-capabilities.md](docs/sdk-capabilities.md)、[docs/project-templates.md](docs/project-templates.md)、
-[docs/agent-hooks.md](docs/agent-hooks.md)、[docs/mcp.md](docs/mcp.md)、[docs/cli.md](docs/cli.md)、[docs/architecture.md](docs/architecture.md)。
+- **规则只写在提示词里**：`AGENTS.md` 给 agent 一个简短入口，详细规则由 `truss project check` 检查。
+- **agent 忘了跑检查**：把测试、vet、构建等步骤写成 workflow 节点，由 `truss run` 执行并记录结果。
+- **多个会话互相覆盖**：round 是项目级的编辑检查点，能看出谁正在改、进行到哪一步。
+- **出了问题不好查**：run 历史、round journal、插件调用记录都保存在本地，也可以用浏览器工作台查看。
 
-## 快速开始（Release / 单 exe）
+## 快速开始：5 分钟接上 agent
 
-下载 `truss` / `truss.exe` 后，不需要先 clone 仓库或安装 Go 就能创建语言无关项目。主路径是**创建骨架后交给 coding agent**：
+### 1. 创建项目
 
 ```bash
 truss version
@@ -51,116 +38,203 @@ cd my-app
 truss project check .
 ```
 
-把项目里的 `AGENTS.md` + `ROADMAP.md` 交给 coding agent 即可开始：agent 会按 `AGENTS.md` 的短协议推进（只读问答不需要 round，修改前 `truss twc context` → `round start`，改后 `truss run -workflow <id> .` → `round finish`）。需要常驻宿主或浏览器控制台时（由 agent 或你执行）：
+`truss quickstart` 会生成 `truss.project/`、`ROADMAP.md`、`AGENTS.md`、`.devnote/` 和 `.codereview/` 骨架；不需要先 clone Truss 仓库，也不会替你生成业务代码。
+
+### 2. 安装 Hook：把约定变成强制拦截
+
+只把 `AGENTS.md` 交给 agent 时，它仍然只是提示词约定。安装 Hook 后，agent 的写文件工具在没有有效 write round 时会被拒绝，其他会话持有写 round 时也不能抢写。**建议在让 agent 第一次改代码前就装好。**
+
+**Claude Code：**
 
 ```bash
-truss serve -daemon           # 后台常驻宿主（前台交互可直接运行 truss）
-truss status                  # 检查宿主与插件状态
-truss workbench               # 登录并打开浏览器工作台
+truss hook install --host claude-code -dir .
 ```
 
-手动验证（进阶，可选）：宿主运行中执行 `truss run -workflow default .` 与 `truss run list`。
+这条命令会写入或合并项目的 `.claude/settings.json`，保留已有设置和其他 Hook；安装后重新打开或重载该项目的 Claude Code 会话，让宿主读取新的 Hook 配置。
 
-首次启动无子命令（当前目录没有 `truss.project`）会打印 `quickstart` / `help` 提示；未知子命令会报错退出（exit 2），不会静默启动宿主。`truss version`（或 `--version` / `-version`）离线打印版本。
+**DSH（DeepSeek Harness）：**
 
-- 初始只有内置 `default`（`project-check`），零网络零插件可运行
-- `devnote` / `cr` / `release` 通过 `truss workflow list --available` / `truss workflow add <id>` 选用
-- 第一方插件可离线安装：`truss plugin install --builtin dev-workflow|site-workflow|cr-ledger`
-- agent：把项目根 `AGENTS.md` + `ROADMAP.md` 交给它；规则用 `truss explain <RULE-ID>`、文档用 `truss docs <topic>`
-- 完整步骤与模板导入导出见 [docs/quickstart.md](docs/quickstart.md)
-
-## 从源码构建（开发）
-
-需要 **Go 1.27+**（macOS 尚未验证，不在当前支持矩阵）。宿主只应监听本机回环地址。
-
-**Linux：**
+DSH 不读取 `.claude/settings.json`，默认也不带把 Hook 事件转给 Truss 的桥接插件。**必须再安装 DSH 插件，Hook 才会生效：**
 
 ```bash
-go build -trimpath -ldflags "-s -w" -o bin/truss ./cmd/truss
-./bin/truss                 # 默认 127.0.0.1:7777
+truss hook install --host dsh
 ```
 
-**Windows（PowerShell）：**
+这条命令在默认数据目录（安装版 exe 同级的 `.truss`）的 `dsh-hooks/` 下生成一份全局 Hook 配置、一个 DSH 桥接插件包（bundle），以及安装提示 `truss-dsh-setup.md`。**Truss 不会自动修改 DSH profile**：把 `truss-dsh-setup.md` 交给 DSH agent，或者按提示到 **Plugins → Add plugin** 选择生成的插件包目录安装，然后重启或重新加载 DSH。安装后对整个 DSH profile 生效，新项目不需要重复安装。
 
-```powershell
-go build -trimpath -ldflags "-s -w" -o bin\truss.exe .\cmd\truss
-.\bin\truss.exe             # 默认 127.0.0.1:7777
-```
+**其他 agent：** 需要宿主支持 Hook，并把会话事件接到 `truss hook --event ...`。接入方式见 [docs/agent-hooks.md](docs/agent-hooks.md)。
 
-打开 <http://127.0.0.1:7777/demo/>（`/` 会 302 到 `/demo/`）可以直接在页面里校验/修复清单；平台命令与更多入口见 [docs/architecture.md](docs/architecture.md)。
-
-**第一个项目（另开一个终端，宿主保持运行）：**
+### 3. 启动本地服务，打开 agent
 
 ```bash
-./bin/truss project init -template minimal ./hello-truss
-./bin/truss project check ./hello-truss
-./bin/truss run ./hello-truss
+truss serve -daemon
+truss status
 ```
 
-`truss project init` 默认生成 `dev-workflow` 模板（`check → fix → test`）；`-template minimal` 只生成 `project-check` 节点。
-模板接口与自定义模板见 [docs/project-templates.md](docs/project-templates.md)。
+在 `my-app/` 目录里打开你的 coding agent：Claude Code 直接使用该目录，DSH 新会话把工作目录设为 `my-app`。把项目根的 `AGENTS.md` 和 `ROADMAP.md` 交给它——前者说明工作规则，后者是进度和验收依据。
 
-**构建并安装插件（宿主保持运行）：**
+需要浏览器控制台时，在本地服务运行后执行 `truss workbench`。
+
+### 4. 确认 Hook 真的生效
+
+- 新 agent 会话启动时，应该能看到 `[Truss hook]` 的工作约定。
+- 不先开 round，让 agent 修改一个无关文件：编辑工具应该被拒绝，并提示先运行 `truss twc context` 和 `truss twc round start ...`。如果直接改成功，说明 Hook 没有加载。
+- 按提示开好 write round 后再试，编辑应该被放行。改完要运行 `truss run -workflow default .`，再 finish round。
+- 工作台的 **Hooks** 页可以确认 Claude Code settings 文件或 DSH 生成文件已被检测到。但它只能证明文件存在，**不能证明 DSH 插件已经安装并被加载**；最终以“未开 round 的写操作被拦住”为准。
+
+如果 Claude Code 没有拦截，检查是否重新加载了项目会话；如果 DSH 没有拦截，检查桥接插件（`@local/dsh-truss-hooks-bundle`）是否已安装、DSH 是否已重启。
+
+### 5. 在 agent 里怎么开发
+
+纯问答或只读排查不需要 round。准备修改文件时，agent 按 `AGENTS.md` 执行这个循环：
+
+1. `truss twc context -workflow default -node check`：读取本次任务的检查点上下文
+2. `truss twc round start -workflow default -node check --access write`：取得 round id 和 fencing token，开始写 round
+3. 修改代码
+4. `truss run -workflow default .`：运行约定的 workflow；失败时只读失败节点的错误并修复，再重跑
+5. `truss twc round finish -round <round-id> -fencing <token> -outcome ok -summary "<完成摘要>"`：确认验收并结束 round
+
+你不需要手动替 agent 跑这些命令；agent 读完 `AGENTS.md` 后会自己执行。你主要确认两件事：**没有 round 的编辑会被 Hook 拦住，以及每轮修改最终有通过的 run 记录。**
+
+同一项目同一时间只允许一个 write round；只读会话可以继续工作，写操作需要等待当前 round 结束或 lease 过期。当前 stop hook 也会阻止带着未完成 round 提前结束会话。
+
+## 常用 workflow 与命令
+
+新项目的 `quickstart` 初始只启用 `default`，它包含 `project-check`。本仓库自己的 `default` 则配置了 `check → test → vet → cross-build → doc-sync → cr → cr-fix → consolidate`。workflow 的定义放在项目的 `truss.project/workflows/` 里，可以按项目需要调整。
 
 ```bash
-./bin/truss build --target=python --out .truss/.temp truss-plugins/timeooout-site-workflow
-./bin/truss plugin install .truss/.temp/<生成的插件包>.zip
-./bin/truss plugin install --builtin site-workflow   # exe 内嵌 bundle，无需本地 zip
-./bin/truss plugin list
-./bin/truss plugin status
-./bin/truss plugin open <name@version>
+truss workflow list
+truss workflow list --available
+truss workflow add devnote
+truss run -workflow devnote .
 ```
 
-`plugin install` 也接受目录（按文件名排序安装其中全部 `*.zip`）或多个 zip，用于 bundle 安装；`plugin uninstall|close` 同样可用。命令通过运行中的宿主与 `-data` 的 `admin.token` 执行；未显式传 `-addr` 时先读取 `<data>/truss.addr`，读不到才回退 `127.0.0.1:7777`（显式 `-addr` 始终优先）。
+内置可选 workflow：
 
-**观测宿主与运行历史（宿主保持运行）：**
+| workflow | 用途 |
+|---|---|
+| `default` | 新项目的默认检查流程；初始只有 `project-check`，可按项目扩展 |
+| `devnote` | 写一份决策记录，校验格式，再重建 `.devnote/README.md` 索引 |
+| `cr` | 记录审查发现，经过人工确认后生成评审台账 |
+| `release` | 更新版本说明和变更记录，人工确认后复核 |
 
-```bash
-./bin/truss status                 # /healthz + 插件运行状态
-./bin/truss logs -lines 50         # 最近事件（-json 可输出原始 JSON）
-./bin/truss run list               # 运行历史
-./bin/truss run get <run-id>       # 单个 run 详情（含 pendingDecision）
-```
+`devnote`、`cr`、`release` 已经内嵌在 exe 中，不默认加入每个项目，也不需要额外插件。运行 `truss workflow add <id>` 就会把内置模板复制到当前项目。
 
-## 写一个插件
+常用定位命令：
 
-Go SDK 的最小插件（exec / wasm 共用源码）：
+| 我想…… | 命令 |
+|---|---|
+| 看本地服务状态 | `truss status` |
+| 看最近的运行记录 | `truss run list`、`truss run get <run-id>` |
+| 查一条规则 | `truss explain P-018` |
+| 查一个主题的内置文档 | `truss docs quickstart` |
+| 看最近事件 | `truss logs -lines 50` |
 
-```go
-package main
+## 本地工作台
 
-import (
-	"context"
-	"github.com/TimeOoout/truss/sdk"
-)
+本地服务运行时执行 `truss workbench`，会申请一次性登录并打开浏览器控制台。它只监听本机，不会把 admin token 放进页面。
 
-func main() {
-	sdk.Serve(sdk.Plugin{
-		Name: "hello",
-		Tools: []sdk.Tool{{Name: "Echo", Run: func(ctx context.Context, in []byte) ([]byte, error) {
-			return in, nil
-		}}},
-	})
-}
-```
-
-- `plugin.json` 里声明 `name`、`version`、`tools` 等，然后 `truss build --target=exec|wasm|python`；
-- Python 插件入口固定为 `plugin.py`，同目录的 `sdk/python/truss_sdk.py` 可随构建打包；
-- 三种模式的能力、venv `python.requiresPython/dependencies`、限制见 [docs/sdk-capabilities.md](docs/sdk-capabilities.md)
-  与 [docs/manifest.md](docs/manifest.md)。
+工作台可以查看项目的 round、run 步骤详情、日志和待审批请求；也可以在页面上批准或拒绝权限申请、停止运行、安装/卸载/启停插件、管理 Hook 提示词模板和全局/项目配置，以及启动、推进、完成或中止 Goal。详细说明见 [docs/workbench.md](docs/workbench.md)。
 
 ## 核心概念
 
-| 词 | 含义 |
+| 概念 | 简单解释 |
 |---|---|
-| manifest / plugin | 作者的声明与插件包；`declared` 是声明、`observed` 是构建/安装事实 |
-| TWC L1 | 项目 (`twc/v1`) / 工作区 / 工作流的离线确定性契约；`truss project check` / `workspace check` |
-| workspace / project | 自描述目录 `truss.workspace/`、`truss.project/`；运行时逻辑根 `plugin:` `project:` `run:`（workspace 已按 0082 解绑） |
-| workflow | 拓扑 DAG，节点是 builtin 或 plugin+tool；输出槽位、运行目录、运行历史 |
-| Gate / Repair | 安装期依赖图与能力规则校验；代价模型确定性修复 |
-| 能力网关 | `fs.*` / `project.*` / `run.*` / `plugin.call` / `bus.*`，声明 + 项目 permissions + 审计（通用 capability API 保留 `workspace.*`，生产 runtime 不配置 workspace 根） |
+| 项目规则（`truss.project/`） | 项目声明、权限和 workflow 定义；用 `truss project check` 检查 |
+| workflow | 一组按顺序执行的工作步骤，节点可以是内置检查或插件工具；用 `truss run -workflow <id> .` 执行 |
+| round | 一次编辑回合的检查点；write round 表示当前正在修改项目，用 `truss twc round start` / `finish` 管理 |
+| run | 一次 workflow 执行的历史记录，包含每个步骤的状态、输出和错误 |
+| host（本地服务） | `truss serve` 启动的本机后台进程，负责执行 workflow、加载插件和提供工作台 |
+| plugin | 可选扩展，给项目增加工具、检查或界面；用 `truss plugin` 管理 |
+
+`twc` 是管理 workflow 上下文和 round 的 CLI 子命令。更完整的数据格式和规则见 [docs/twc-schemas.md](docs/twc-schemas.md)。
+
+## 插件与扩展
+
+第一方插件可以直接从 exe 内嵌源码离线安装（需要本地服务运行）：
+
+```bash
+truss plugin install --builtin dev-workflow
+truss plugin list
+truss plugin status
+```
+
+内置插件包括：
+
+- `dev-workflow`：Truss 仓库的 Go 检查工具（`project-check`、`go-test`、`go-vet`、`cross-build`、`doc-sync`）
+- `site-workflow`：Truss 仓库文档站的生成和校验工具
+- `cr-ledger`：评审台账的生成和检查工具
+
+第三方插件可以声明工具、所需权限和运行方式（Go 可执行文件、Wasm 或 Python）。写插件所需的清单格式、SDK 和能力说明见 [docs/manifest.md](docs/manifest.md)、[docs/sdk-capabilities.md](docs/sdk-capabilities.md)。插件能力需要项目允许并经过审计，详见下方安全说明。
+
+## 从源码构建
+
+需要 **Go 1.27+**（macOS 尚未验证，不在当前支持矩阵）。
+
+Linux：
+
+```bash
+go build -trimpath -ldflags "-s -w" -o bin/truss ./cmd/truss
+./bin/truss version
+```
+
+Windows PowerShell：
+
+```powershell
+go build -trimpath -ldflags "-s -w" -o bin\truss.exe .\cmd\truss
+.\bin\truss.exe version
+```
+
+## 参与开发
+
+```bash
+gofmt -l cmd internal twc sdk truss-plugins   # 应为空
+go vet ./...
+go test ./...
+go run ./cmd/truss project check .
+go run ./cmd/truss workspace check .
+```
+
+完整贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)，开发约定见 [CONVENTIONS.md](CONVENTIONS.md)，仓库结构和依赖方向见 [docs/architecture.md](docs/architecture.md)。提交必须带 DCO 签名，用 `git commit -s` 自动追加。
+
+## 安全与信任边界
+
+- 本地服务只应监听 `127.0.0.1`；内置 Host 校验只允许 `127.0.0.1`、`localhost` 和 `[::1]`。
+- `admin.token` 是本机全权凭证，持有它可以安装插件、运行 workflow、修改项目状态；不要泄露或把服务暴露到公网。
+- Go 可执行文件和 Python 插件拥有当前用户权限，不要运行不可信插件。Wasm 插件没有预开放文件系统或网络访问，具体限制见 [docs/sdk-capabilities.md](docs/sdk-capabilities.md)。
+- 插件调用能力前需要先声明、通过项目允许并写入审计日志。
+
+## 文档地图
+
+| 文档 | 内容 |
+|---|---|
+| [ROADMAP.md](ROADMAP.md) | 版本、里程碑、验收基线（唯一进度来源） |
+| [docs/quickstart.md](docs/quickstart.md) | 更详细的安装、项目、agent 和模板说明 |
+| [docs/agent-hooks.md](docs/agent-hooks.md) | Claude Code / DSH Hook 安装、事件格式、模板配置 |
+| [docs/workbench.md](docs/workbench.md) | 本地工作台的页面和操作 |
+| [docs/cli.md](docs/cli.md) | CLI 命令与参数 |
+| [docs/architecture.md](docs/architecture.md) | 代码结构、数据布局、请求生命周期 |
+| [docs/twc-schemas.md](docs/twc-schemas.md) | 项目、工作区和 workflow 的格式与规则 |
+| [docs/manifest.md](docs/manifest.md) | 插件清单字段与规则 |
+| [docs/sdk-capabilities.md](docs/sdk-capabilities.md) | 插件 SDK 与运行方式 |
+| [docs/project-templates.md](docs/project-templates.md) | 项目模板与自定义模板 |
+| [docs/mcp.md](docs/mcp.md) | MCP 工具接入 |
+| [CONTRIBUTING.md](CONTRIBUTING.md) / [AGENTS.md](AGENTS.md) | 贡献流程、DCO 与 agent 工作约定 |
+
+## 版本与路线图
+
+<!-- BEGIN CR-LEDGER:README-CURRENT -->
+当前 **v2.7.1-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
+只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
+<!-- END CR-LEDGER:README-CURRENT -->
+<!-- BEGIN CR-LEDGER:README-SUMMARY -->
+当前为 **v2.7.1-alpha**：0101 工作台受控控制台 Slice 1–5（审批/取消、Rounds/Run 控制与详情、插件管理、Hooks 提示词配置、Goals、SSE/过滤/快捷键）已实现；第十九轮 CR-375～CR-383 及 Hooks 全局保存缓存污染、dev-workflow 1.0.1 外部 dataDir 根、CLI -addr scheme 修复已提交，待独立验收；`v2.7.0-beta` tag 为上一收口版本。
+<!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 结构
+
+<details>
+<summary>点击展开包结构（开发参考）</summary>
 
 ```text
 cmd/truss/                          程序入口（serve / build / run / project / workspace / mcp / twc）
@@ -226,81 +300,7 @@ docs/                               规格与专题文档
 .codereview/                        评审与验收归档（历史记录，不是当前进度）
 ```
 
-依赖方向单向（逐包依赖表见 [docs/architecture.md](docs/architecture.md) §3）。包清单由 `internal/support/repocheck` 门禁测试
-保证与 `internal/`、`twc/` 实际目录一致。
-
-## 参与开发
-
-### 开发环境与提交前检查
-
-Linux：
-
-```bash
-gofmt -l cmd internal twc sdk        # 应为空
-go vet ./...
-go test ./...
-go run ./cmd/truss project check .
-go run ./cmd/truss workspace check .
-```
-
-Windows 命令相同（`gofmt`、`go` 在 PATH 中即可）。CI（`.github/workflows/ci.yml`）在 `ubuntu-latest` 与
-`windows-latest` 跑 `go vet`、`go test`、`gofmt -l`（Linux）和 `project check` / `workspace check`。
-手工 E2E 脚本在 [tests/e2e/README.md](tests/e2e/README.md)（不随 `go test` 自动跑，会写 `.cache/e2e-*`）。
-
-### DCO 与提交
-
-本项目采用 **Developer Certificate of Origin 1.1**（不要求 CLA）：每个提交都必须带
-
-```text
-Signed-off-by: Your Real Name <you@example.com>
-```
-
-用 `git commit -s` 自动追加；push 和 PR 的每个新 commit 都会由 `.github/workflows/ci.yml` 的 DCO job 检查。
-详见 [CONTRIBUTING.md](CONTRIBUTING.md)、[AGENTS.md](AGENTS.md)。PR 模板在 `.github/pull_request_template.md`。
-
-### 改代码时的约定
-
-- 工程约束（文件头、测试、版本规则）见 [CONVENTIONS.md](CONVENTIONS.md) 与 [ROADMAP.md](ROADMAP.md) §0；
-- 契约 / 规则变化同时更新 `ROADMAP.md`、[docs/twc-schemas.md](docs/twc-schemas.md) 或 [docs/manifest.md](docs/manifest.md)；
-- 大决策写 `.devnote/`；评审 / 验收记录只追加编号，不覆盖历史；
-- 新增第三方依赖必须在 `.devnote/` 论证并同步 `THIRD_PARTY_NOTICES.md` / `LICENSES/`。
-
-## 安全与信任模型
-
-> 安全边界提示：exec/Python 插件继承宿主环境变量（仅过滤 4 个 TRUSS_* 敏感键），python.dependencies 的 pip 构建钩子会以宿主当前用户权限执行；不要运行不可信插件/manifest，详见 docs/sdk-capabilities.md。
-
-- HTTP 服务只应绑定 `127.0.0.1`；内置 `LocalHostOnly` 校验 `Host` 仅允许 `127.0.0.1` / `localhost` / `[::1]`
-  （DNS rebinding 加固）；不要把端口暴露到局域网或公网。
-- `admin.token` 是**本机全权凭证**：持有它可以调用 install / build / project run / twc plan apply 等管理端点，
-  `dir` 参数可指向任意项目目录；请按本机全权密钥保护它。
-- 插件能力必须先声明 + 通过项目 permissions 白名单，能力调用写审计日志；workspace 已按 0082 解绑，不参与运行时权限；
-- exec 是子进程（弱隔离，能力网关靠约定 + 审计）；wasm 使用 wazero/WASI，无 preopen/网络（能力经 stdio 桥）；
-  Python 插件运行在用户解释器 + 每插件 venv。具体限制见 [docs/sdk-capabilities.md](docs/sdk-capabilities.md)。
-- 安全问题请先私下联系维护者（不要先公开 issue）。
-
-## 文档地图
-
-| 文档 | 内容 |
-|---|---|
-| [ROADMAP.md](ROADMAP.md) | 版本、里程碑、验收基线（唯一进度来源） |
-| [docs/architecture.md](docs/architecture.md) | 包结构、数据布局、请求生命周期 |
-| [docs/manifest.md](docs/manifest.md) | 清单字段与规则 |
-| [docs/twc-schemas.md](docs/twc-schemas.md) | 项目 / 工作区 / 工作流 TWC schema 与 P-*/W-* 规则 |
-| [docs/sdk-capabilities.md](docs/sdk-capabilities.md) | Go exec / wasm / Python SDK 能力矩阵 |
-| [docs/project-templates.md](docs/project-templates.md) | `truss project init` 模板接口 |
-| [docs/licenses.md](docs/licenses.md) | 许可证与第三方依赖记录 |
-| [CONTRIBUTING.md](CONTRIBUTING.md) / [AGENTS.md](AGENTS.md) | 贡献流程与 DCO |
-| [.devnote/](.devnote/) / [.codereview/](.codereview/) | 决策与理由 / 评审与验收归档 |
-
-## 版本与路线图
-
-<!-- BEGIN CR-LEDGER:README-CURRENT -->
-当前 **v2.7.1-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
-只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
-<!-- END CR-LEDGER:README-CURRENT -->
-<!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.7.1-alpha**：0101 工作台受控控制台 Slice 1–5（审批/取消、Rounds/Run 控制与详情、插件管理、Hooks 提示词配置、Goals、SSE/过滤/快捷键）已实现；第十九轮 CR-375～CR-383 及 Hooks 全局保存缓存污染、dev-workflow 1.0.1 外部 dataDir 根、CLI -addr scheme 修复已提交，待独立验收；`v2.7.0-beta` tag 为上一收口版本。
-<!-- END CR-LEDGER:README-SUMMARY -->
+</details>
 
 ## 许可与社区
 

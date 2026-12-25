@@ -37,7 +37,7 @@ func runHost(opts hostOptions) int {
 	if opts.Repl {
 		go runREPLReady(ctx, stop, opts.Addr, addrReady, dataDir)
 	}
-	if err := app.Run(ctx, app.Config{Addr: opts.Addr, Version: version, DataDir: opts.DataDir, IdleTimeout: opts.Idle, OnReady: onReady}); err != nil {
+	if err := app.Run(ctx, app.Config{Addr: opts.Addr, Version: version, DataDir: opts.DataDir, IdleTimeout: opts.Idle, OnReady: onReady, BuiltinBundleIDs: builtinBundleIDs(), BuiltinBundleZip: builtinBundleZip}); err != nil {
 		fmt.Fprintln(os.Stderr, "truss:", err)
 		return 1
 	}

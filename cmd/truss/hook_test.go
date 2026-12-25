@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/TimeOoout/truss/internal/services/hookconfig"
 )
 
 func writeHookOwnedRound(t *testing.T, dataDir, root, owner string) {
@@ -21,6 +23,52 @@ func writeHookOwnedRound(t *testing.T, dataDir, root, owner string) {
 	raw := fmt.Sprintf(`{"round":{"id":"r-owned","workflow":"default","node":"check","ownerSessionId":%q,"status":"started","leaseExpiresAt":%q}}`, owner, time.Now().Add(time.Hour).UTC().Format(time.RFC3339))
 	if err := os.WriteFile(filepath.Join(dir, "rounds.json"), []byte(raw), 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestHookPromptConfigMergePreviewAndDecisionInvariance(t *testing.T) {
+	root := writeHookProject(t)
+	data := t.TempDir()
+	old := hookDataDir
+	hookDataDir = data
+	defer func() { hookDataDir = old }()
+	if err := hookconfig.SaveFile(hookconfig.GlobalPath(data), map[string]string{
+		"preToolNoRound": "GLOBAL {{hook_event}} {{project_name}}",
+		"postToolVerify": "",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := hookconfig.SaveFile(hookconfig.ProjectPath(root), map[string]string{
+		"preToolNoRound": "PROJECT {{project_name}} {{hook_event}}",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Edit"})
+	if got.Decision != "block" || got.Message != "PROJECT p pre-tool" {
+		t.Fatalf("project override must render on the next hook call without changing block decision: %+v", got)
+	}
+	post := hookDecision(hookEvent{Event: "post-tool", Dir: root, Tool: "Edit"})
+	if post.Decision != "allow" || post.Message != "" {
+		t.Fatalf("explicit empty global template must clear only the text: %+v", post)
+	}
+	other := writeHookProject(t)
+	globalOnly := hookDecision(hookEvent{Event: "pre-tool", Dir: other, Tool: "Edit"})
+	if globalOnly.Decision != "block" || globalOnly.Message != "GLOBAL pre-tool p" {
+		t.Fatalf("other project must inherit global template: %+v", globalOnly)
+	}
+	if err := hookconfig.ResetFile(hookconfig.ProjectPath(root)); err != nil {
+		t.Fatal(err)
+	}
+	fallback := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Edit"})
+	if fallback.Decision != "block" || fallback.Message != "GLOBAL pre-tool p" {
+		t.Fatalf("reset must restore global inheritance: %+v", fallback)
+	}
+	if err := os.WriteFile(hookconfig.ProjectPath(root), []byte("{broken"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	safe := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Edit"})
+	if safe.Decision != "block" || safe.Message != "GLOBAL pre-tool p" {
+		t.Fatalf("invalid project hooks file must fall back to the valid global layer without crashing: %+v", safe)
 	}
 }
 

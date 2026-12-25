@@ -16,7 +16,7 @@
 ```
 
 - 日期：2026-12-25
-- 状态：已定；Slice 1 已实现，Slice 2–5 待后续
+- 状态：已定；Slice 1–5 已实现（待独立验收）
 - 相关：0099（工作台与登录会话）、0096（插件 Web UI 与审批调用语义）、0098（惰性 round / read round）、0079（运行时权限审批）、0082（Host/dataDir 所有权）
 
 ## 背景
@@ -276,3 +276,5 @@ Hook 配置额外验收：
 - 2026-12-25 Slice 1 已实现：工作台 Goals & approvals 页对 pending approval 提供 Approve once / Approve for run / Reject，复用 `/v1/approvals/{id}/decision`（workbench cookie + Origin + X-Truss-CSRF + X-Truss-Project；actor 由服务端派生为 human）；Workflow runs 页对 starting/running/waiting 提供 Stop run，新增 `POST /v1/runs/{id}/cancel` 和 host-wide run cancel 注册表（活动 Run/StartAsync 注册 context.CancelFunc、项目 RunMu 获取支持 ctx 取消、workflow 节点循环检查 ctx.Err）；默认 2 秒自动刷新（页面隐藏暂停、可手动暂停）、操作按钮 loading/disabled、toast、401 回登录、Stop/Reject 确认。回归覆盖 handler auth、workbench withAuth+CSRF 路由、runhost Run/StartAsync 取消、runHost 接线、workflow 取消边界和 UI 资产 smoke。其余 Slice 2–5 仍未实现。
 
 - 验证记录（2026-12-25）：full `go test ./...`、`go vet ./...`、Linux build、default workflow `20261224-234225-0fa1` 通过；Node `--check` 通过；Edge headless E2E 在 DSH 沙箱下 CDP 启动失败，未取得浏览器 E2E 通过结果，以 HTTP 路由/CSRF 测试与 UI 资产 smoke 等价覆盖。
+
+- 2026-12-25 Slice 2–5 实现记录：Slice 2 增补 active read rounds、projectRoot，run details（steps/inputs/output/error/runDir/duration）；Rounds 页 Finish/Abort/Copy CLI、按需加载 journal；Round/Goal project 端点接受工作台 cookie + X-Truss-Project 并保留非工作台 token 校验。Slice 3 增补 plugin runtime state、capabilities、config schema、项目级 masked effective config、最近 pluginCalls；本地 zip 安装复用 /v1/plugins/install，builtin 安装 `/v1/workbench/plugins/install-builtin` 复用同一打包与 installSerialized Gate/激活路径；启停/卸载/OpenUI 与调用记录 UI。Slice 4 新增 internal/services/hookconfig：16 模板 key + 参数白名单、default<global<project 合并、显式空清空、原子保存/reset、非法层回退 warning、默认模板与原 hook 提示等价；hook.go 全量改模板渲染且 allow/block 不变；`GET/PUT/DELETE /v1/workbench/hooks*` 与 Hooks 页编辑/参数插入/预览/安装状态。Slice 5 Goals 页 start 表单与 Advance/Check/Finish/Abort（复用 /v1/project/goal/*）；新增 `/v1/workbench/events` SSE snapshot 流 + EventSource（失败回退 2s polling，hidden/dirty/suspend 处理），Logs level/project 过滤与快捷键。已补 Go/JS 测试；full go test ./...、go vet ./...、GOOS=linux go build ./... 通过；default workflow `20261225-000533-3b68` 通过；Node --check 通过；实际 host smoke 验证 snapshot 新字段、hooks 16 key + 23 params、SSE event: snapshot；重建 exe（SHA-256 944EE5747AF3E9BB19DEBB2300E743B5A2D2EE667AB2A3737A5CFC9C69F0B08C）。真实浏览器 E2E 本切片未重试（前序 Edge headless 受 DSH 沙箱限制），以 HTTP 路由/权限/CSRF 测试与 UI 资产 smoke/Node --check 等价覆盖。

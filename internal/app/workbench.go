@@ -9,12 +9,15 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/TimeOoout/truss/internal/contract/manifest"
 	"github.com/TimeOoout/truss/internal/host"
+	"github.com/TimeOoout/truss/internal/services/pluginconfig"
 	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/round"
 )
 
 func (s *stack) workbenchSnapshot() (any, error) {
@@ -70,20 +73,110 @@ func (s *stack) workbenchSnapshot() (any, error) {
 			}
 			var st any
 			if json.Unmarshal(raw, &st) == nil {
-				rounds = append(rounds, map[string]any{"projectId": e.Name(), "state": st})
+				entry := map[string]any{"projectId": e.Name(), "state": st}
+				if p := projects[e.Name()]; p != nil {
+					entry["projectRoot"] = p["root"]
+				}
+				readRounds := []round.Round{}
+				if rawReads, rerr := os.ReadFile(filepath.Join(s.dataDir, "projects", e.Name(), "read_rounds.json")); rerr == nil {
+					var rf struct {
+						Rounds []round.Round `json:"rounds"`
+					}
+					if json.Unmarshal(rawReads, &rf) == nil {
+						now := time.Now().UTC()
+						for _, rr := range rf.Rounds {
+							if rr.Status == "started" && now.Before(rr.LeaseExpiresAt) {
+								readRounds = append(readRounds, rr)
+							}
+						}
+					}
+				}
+				entry["readRounds"] = readRounds
+				rounds = append(rounds, entry)
 			}
 		}
 	}
 	plugins := []map[string]any{}
+	runtimeStates := map[string]string{}
+	runtimeErrors := map[string]string{}
+	for _, stt := range s.statuses() {
+		runtimeStates[stt.ID] = string(stt.State)
+		if stt.Error != "" {
+			runtimeErrors[stt.ID] = stt.Error
+		}
+	}
+	installedByConfigID := map[string]*manifest.Manifest{}
 	for _, rec := range s.reg.List() {
 		hasUI := false
-		if m, _, err := manifest.Parse(rec.Manifest); err == nil && m != nil && m.Declared.UI != nil {
+		m, _, _ := manifest.Parse(rec.Manifest)
+		if m != nil && m.Declared.UI != nil {
 			hasUI = true
 		}
-		plugins = append(plugins, map[string]any{
+		entry := map[string]any{
 			"id": rec.ID, "name": rec.Name, "version": rec.Version, "publisher": rec.Publisher,
 			"installedAt": rec.InstalledAt, "hash": rec.Hash, "hasUi": hasUI,
-		})
+		}
+		if m != nil {
+			nodeID := manifest.NodeID(m.Declared.Name, m.Declared.Version)
+			entry["runtimeState"] = runtimeStates[nodeID]
+			if runtimeStates[nodeID] == "" {
+				entry["runtimeState"] = "stopped"
+			}
+			entry["runtimeError"] = runtimeErrors[nodeID]
+			entry["provides"] = m.Declared.Capabilities.Provides
+			entry["requires"] = m.Declared.Capabilities.Requires
+			configID := pluginconfig.PluginID(m)
+			entry["configId"] = configID
+			installedByConfigID[strings.ToLower(configID)] = m
+			keys := make([]string, 0, len(m.Declared.Config))
+			for k := range m.Declared.Config {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			schema := make([]map[string]any, 0, len(keys))
+			for _, k := range keys {
+				param := m.Declared.Config[k]
+				schema = append(schema, map[string]any{
+					"key": k, "type": param.Type, "description": param.Description, "required": param.Required,
+					"default": maskConfigValue(k, param.Default),
+				})
+			}
+			entry["configSchema"] = schema
+		}
+		plugins = append(plugins, entry)
+	}
+	pluginConfigs := []map[string]any{}
+	for id, p := range projects {
+		root, _ := p["root"].(string)
+		if root == "" {
+			continue
+		}
+		raw, rerr := os.ReadFile(filepath.Join(root, "truss.project", "project.json"))
+		if rerr != nil {
+			continue
+		}
+		spec, _ := project.ParseProjectSpec(raw)
+		if spec == nil {
+			continue
+		}
+		for key, ref := range spec.Plugins {
+			m := installedByConfigID[strings.ToLower(key)]
+			if m == nil {
+				continue
+			}
+			effective, rerr := pluginconfig.Resolve(m, spec)
+			if rerr != nil {
+				continue
+			}
+			var values map[string]any
+			if json.Unmarshal(effective, &values) != nil {
+				continue
+			}
+			pluginConfigs = append(pluginConfigs, map[string]any{
+				"projectId": id, "plugin": key, "config": maskConfigAny("", values),
+				"hasProjectOverrides": len(ref.Config) > 0 && strings.TrimSpace(string(ref.Config)) != "",
+			})
+		}
 	}
 	runs := s.listRuns()
 	if len(runs) > 200 {
@@ -160,7 +253,7 @@ func (s *stack) workbenchSnapshot() (any, error) {
 				}
 				var goal any
 				if json.Unmarshal(raw, &goal) == nil {
-					goals = append(goals, map[string]any{"projectId": id, "goal": goal})
+					goals = append(goals, map[string]any{"projectId": id, "projectRoot": p["root"], "goal": goal})
 				}
 			}
 		}
@@ -168,5 +261,43 @@ func (s *stack) workbenchSnapshot() (any, error) {
 	return map[string]any{
 		"projects": projectList, "rounds": rounds, "plugins": plugins, "runs": runs,
 		"goals": goals, "approvals": approvals, "workflows": workflows, "buildSources": buildSources,
+		"pluginConfigs": pluginConfigs, "pluginCalls": s.listWorkbenchPluginCalls(),
 	}, nil
+}
+
+func maskConfigValue(key string, raw json.RawMessage) any {
+	if len(raw) == 0 {
+		return nil
+	}
+	var v any
+	if json.Unmarshal(raw, &v) != nil {
+		return nil
+	}
+	return maskConfigAny(key, v)
+}
+
+func maskConfigAny(key string, v any) any {
+	lower := strings.ToLower(key)
+	for _, s := range []string{"secret", "token", "password", "passwd", "credential", "private"} {
+		if strings.Contains(lower, s) {
+			return "***"
+		}
+	}
+	if strings.HasSuffix(lower, "key") || strings.HasSuffix(lower, "apikey") {
+		return "***"
+	}
+	switch t := v.(type) {
+	case map[string]any:
+		for k, child := range t {
+			t[k] = maskConfigAny(k, child)
+		}
+		return t
+	case []any:
+		for i, child := range t {
+			t[i] = maskConfigAny("", child)
+		}
+		return t
+	default:
+		return v
+	}
 }

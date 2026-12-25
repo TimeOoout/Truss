@@ -22,11 +22,12 @@ truss workbench -no-open        # 只打印 URL
 
 - Overview：项目/插件/run/round 计数、活动 run、最近 round、dataDir
 - Projects：已注册项目 id/name/root/source
-- Workflow runs：run 列表与详情 JSON；`starting` / `running` / `waiting` 的 run 可点 Stop run 取消
-- Log viewer：最近宿主事件与过滤
-- Rounds & journal：各项目 rounds.json 当前/最近 round 摘要
-- Plugin manager：已安装插件；有 UI 的插件可申请 ticket 打开
-- Goals & approvals：从各项目 goals/*.json 读取目标；从已加载的项目 runtime 读取 pending/历史审批；pending approval 可 Approve once / Approve for run / Reject
+- Workflow runs：run 列表；Details 展示步骤/每步输出/错误/耗时/inputs/runDir；`starting` / `running` / `waiting` 的 run 可点 Stop run 取消
+- Log viewer：最近宿主事件；关键字、level、project 过滤
+- Rounds & journal：各项目 rounds.json 当前/最近 round 摘要；活动 read rounds；加载 journal 摘要/next/actions/checks/decisions/原始 JSON；活动 write round 可 Finish round / Abort round / 复制 CLI 命令
+- Plugin manager：已安装插件、runtime 状态/错误、提供/依赖能力、config schema、项目级 effective config 摘要（敏感键打码）；安装内嵌包或本地 zip、启动/关闭、卸载、打开插件 UI；最近 runs/plugins 直接调用记录（含失败）
+- Goals & approvals：从各项目 goals/*.json 读取目标；Start a goal 表单（dev/test/cr 模板、workflow 覆盖、预算、可选 owner session）；每个 goal 可 Advance / Check、Finish、Abort；pending approval 可 Approve once / Approve for run / Reject
+- Hooks：按全局/项目作用域查看默认模板、覆盖内容和最终生效内容、继承来源、参数表、配置路径、安装状态；编辑文本、插入参数、保存、重置覆盖；保存后立即显示渲染预览与警告
 - Workflow choreographer：只读读取已注册项目的 truss.project/workflows/*.json 与节点列表
 - Build plugins：只读显示 `<dataDir>/src` 源码目录、CLI 构建步骤与相关 build 日志；实际构建仍走 `truss build`
 
@@ -37,4 +38,34 @@ truss workbench -no-open        # 只打印 URL
 - Approve once / Approve for run / Reject 调用既有 `POST /v1/approvals/{id}/decision`；工作台 cookie 请求带 `X-Truss-Project: <projectRoot>` 指向 snapshot 中该审批所属项目，服务端从工作台认证派生 `decidedBy=human`（请求体里的 by 自报不生效）。工作台仍不接触 admin token。
 - Stop run 调用 `POST /v1/runs/{id}/cancel`（admin token、拥有该 run 的项目 token 或工作台 cookie 均可）。活动 run 使用可取消 context；运行中的节点会收到取消，排队等待项目 RunMu 的 starting run 也会被 context 唤醒，终态记录以 failed + context canceled 记录；已完成/不存在 run 返回 409，不再伪装成功。后台取消在下一轮刷新显示。
 - 页面默认每 2 秒自动刷新，页面不可见时暂停；顶栏 Auto-refresh 按钮可手动暂停/恢复，Refresh 可立即刷新。操作按钮请求中禁用，成功/失败以 toast 提示；401 回到登录引导。Stop run 与 Reject approval 需确认。
-- Slice 1 只覆盖审批与 run 控制；Rounds finish/abort、插件安装/卸载、Hooks 配置、Goals 控制、SSE 等仍按 0101 §6 后续切片。
+- Slice 1 覆盖审批与 run 控制；Slice 2–5 在其上补齐 round 控制、run/journal 详情、插件管理、Hooks 配置、Goals 控制和 SSE 实时流。
+
+## 后续切片（0101 Slice 2–5）
+
+### Rounds / Runs（Slice 2）
+
+- `/v1/project/round/{state|journal|finish}` 对工作台 cookie 请求生效：带 `X-Truss-Project: <projectRoot>`；非工作台调用仍只接受对应 project token。Finish 使用 `outcome=ok`，Abort 用 `outcome=failed` 并写入用户填写的 summary/reason；两者都需要确认并释放当前 write round。
+- `round state` snapshot 增加 `projectRoot` 与 active `readRounds`（从 read_rounds.json 过滤 started 且 lease 未过期）；Rounds 页展示它们。
+- Run 记录来自既有 snapshot runstore 记录；Details 在浏览器端渲染 `result.steps[].status/output/error/durationMs`、result.runDir、inputs、pendingDecision 和错误；原始 JSON 仍可展开。
+- Logs 支持 level 与 project 过滤。
+
+### Plugins（Slice 3）
+
+- Snapshot plugins 增加 runtimeState/runtimeError、provides/requires、configSchema（声明摘要）和 configId；另增 pluginConfigs（项目级 effective config，敏感 key/value 已打码）与 pluginCalls（standalone + 各项目 runs/plugins 最近 100 条）。
+- 本地 zip 安装沿用 `POST /v1/plugins/install` 原始 zip 字节（工作台 cookie + Origin + X-Truss-CSRF）；启动/关闭/卸载沿用 `/v1/plugins/{id}/open|close` 与 `DELETE /v1/plugins/{id}`。
+- 内嵌包安装：`GET /v1/workbench/snapshot` 的 `builtinBundles` 列出单 exe 注入的 ID；`POST /v1/workbench/plugins/install-builtin` 使用与 CLI `truss plugin install --builtin <id>` 同一 source bundle 打包并复用 installSerialized 的 Gate/激活结果。
+- Plugin manager 页提供本地 zip 文件选择、内嵌包安装按钮、启动/关闭/卸载确认、Open UI，以及配置摘要、遗漏和最近调用记录查看。
+
+### Hooks 模板配置（Slice 4）
+
+- 配置 schema：`truss.hook-config/v1`，`{"schema":"truss.hook-config/v1","version":1,"prompts":{"<key>":"..."}}`；全局文件 `<dataDir>/hooks/config.json`，项目文件 `<projectRoot>/truss.project/hooks.json`。
+- 16 个 key：`sessionStartIntro`、`sessionStartWorkflows`、`sessionStartOwnedRound`、`sessionStartOtherWriteRound`、`sessionStartReadRounds`、`sessionStartGoal`、`preToolNoRound`、`preToolOtherOwner`、`preToolGoalStageMismatch`、`postToolVerify`、`stopRoundOpen`、`stopGoalBlocked`、`stopGoalExhausted`、`stopGoalDone`、`stopGoalHalted`、`stopGoalHostError`。
+- 占位符白名单：`hook_event`、`host`、`tool`、`project_name`、`project_root`、`workflow_ids`、`active_round_id`、`active_round_workflow`、`active_round_node`、`owner_session`、`lease_expires_at`、`read_rounds`、`goal_id`、`goal_text`、`goal_stage`、`goal_rounds`、`goal_max_rounds`、`goal_no_progress`、`goal_instructions`、`goal_last_error`、`goal_reason`、`stop_hook_active`、`goal_status`。未知 key/占位符、单模板 >16 KiB、总 >64 KiB 均拒绝。
+- 合并优先级 default < global < project（按 key）；scope 中存在空字符串即显式清空该段，删除 key 则恢复继承。非法手工配置文件不会让 hook 崩溃：该层被忽略并在 API warnings 中记录；保存采用校验后原子 rename，失败不会破坏旧文件。
+- 修改只影响文本与占位符渲染，**不改变** `allow/block` 判定或退出码；每次 hook 事件都会重新读取配置，因此保存后下一次调用立即生效，不需要重启。
+- 工作台接口：`GET /v1/workbench/hooks?project=<id>`、`PUT/DELETE /v1/workbench/hooks/global`、`PUT/DELETE /v1/workbench/hooks/project?project=<id>`；cookie 请求走既有 Origin + X-Truss-CSRF，项目作用域必须已注册/可用。响应含 defaults/global/project/effective/sources/paths/keys/params/warnings/install 状态（Claude Code settings 与 DSH setup files 检测）。
+
+### Goals 与实时体验（Slice 5）
+
+- Goals 页提供模板化 start 表单，以及活跃 goal 的 Advance / Check（调用现有 `/v1/project/goal/check`，运行当前 stage workflow 并确定性验收）、Finish（outcome=done + reason）与 Abort（reason）；`X-Truss-Project` 路由对应项目，写请求沿用工作台 cookie/CSRF。
+- `GET /v1/workbench/events`：认证后的 SSE 事件流，每 2 秒推 `event: snapshot` + 最新 snapshot JSON（同普通 snapshot shape）；前端优先使用 EventSource，失败自动回退原有 2 秒 fetch 轮询；页面隐藏/手动暂停也暂停事件流。日志页新增快捷 `/` 聚焦搜索，`R` 刷新、`P` 暂停/恢复实时、`?` 显示快捷键提示。

@@ -96,50 +96,60 @@ func handleInstall(store PluginStore, token string, insecure bool) http.HandlerF
 			return
 		}
 
-		recs, err, activationErr, reportsActivation := installSerialized(store, raw)
-		if err != nil { // Gate 拒绝：400 + 结构化诊断，调用方可以按规则 ID 自修。
-			var rejected *registry.RejectedError
-			if errors.As(err, &rejected) {
-				writeJSON(w, http.StatusBadRequest, map[string]any{
-					"error":      err.Error(),
-					"violations": nonNil(rejected.Violations),
-				})
-				return
-			}
-			// 解析类错误没有 violations，但仍然是"输入有问题"，不是服务器故障。
-			if errors.Is(err, registry.ErrRejected) {
-				writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
-				return
-			}
+		writeInstallZipResponse(w, store, raw)
+	}
+}
 
-			code := http.StatusInternalServerError
-			switch {
-			case errors.Is(err, registry.ErrBadPackage),
-				errors.Is(err, registry.ErrInvalidEntry),
-				errors.Is(err, registry.ErrHashMismatch),
-				errors.Is(err, registry.ErrUnsupportedEnv):
-				code = http.StatusBadRequest
-			case errors.Is(err, registry.ErrAlreadyInstalled),
-				errors.Is(err, registry.ErrNameConflict),
-				errors.Is(err, registry.ErrNotFound):
-				code = http.StatusConflict
-			}
-			writeJSON(w, code, map[string]any{"error": err.Error()})
+// writeInstallZipResponse 安装 zip 并返回与 /v1/plugins/install 相同的响应；
+// 工作台 builtin 安装也复用这条路径，保证激活状态与 Gate 错误处理一致。
+func writeInstallZipResponse(w http.ResponseWriter, store PluginStore, raw []byte) {
+	if store == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "注册表未接入，无法安装"})
+		return
+	}
+	recs, err, activationErr, reportsActivation := installSerialized(store, raw)
+	if err != nil { // Gate 拒绝：400 + 结构化诊断，调用方可以按规则 ID 自修。
+		var rejected *registry.RejectedError
+		if errors.As(err, &rejected) {
+			writeJSON(w, http.StatusBadRequest, map[string]any{
+				"error":      err.Error(),
+				"violations": nonNil(rejected.Violations),
+			})
+			return
+		}
+		// 解析类错误没有 violations，但仍然是"输入有问题"，不是服务器故障。
+		if errors.Is(err, registry.ErrRejected) {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 			return
 		}
 
-		resp := map[string]any{"installed": toEntries(recs)}
-		// 安装成功不等于插件起来了：激活失败要随响应返回（CR-071）。
-		if reportsActivation {
-			if activationErr != nil {
-				resp["activated"] = false
-				resp["activationError"] = activationErr.Error()
-			} else {
-				resp["activated"] = true
-			}
+		code := http.StatusInternalServerError
+		switch {
+		case errors.Is(err, registry.ErrBadPackage),
+			errors.Is(err, registry.ErrInvalidEntry),
+			errors.Is(err, registry.ErrHashMismatch),
+			errors.Is(err, registry.ErrUnsupportedEnv):
+			code = http.StatusBadRequest
+		case errors.Is(err, registry.ErrAlreadyInstalled),
+			errors.Is(err, registry.ErrNameConflict),
+			errors.Is(err, registry.ErrNotFound):
+			code = http.StatusConflict
 		}
-		writeJSON(w, http.StatusOK, resp)
+		writeJSON(w, code, map[string]any{"error": err.Error()})
+		return
 	}
+
+	resp := map[string]any{"installed": toEntries(recs)}
+	// 安装成功不等于插件起来了：激活失败要随响应返回（CR-071）。
+	if reportsActivation {
+		if activationErr != nil {
+			resp["activated"] = false
+			resp["activationError"] = activationErr.Error()
+		} else {
+			resp["activated"] = true
+		}
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 // handleUninstall 卸载指定 ID 的插件。

@@ -5,6 +5,7 @@
 package httpapi
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"io"
@@ -314,7 +315,7 @@ func TestWorkbenchAssetsExposeControlPlaneActions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`data-action="approval"`, `data-action="cancel-run"`, "pollRefresh", "autoRefresh", "X-Truss-Project", "approveOnce"} {
+	for _, want := range []string{`data-action="approval"`, `data-action="cancel-run"`, `data-action="round-finish"`, `data-action="goal-check"`, `data-action="install-builtin"`, "pollRefresh", "autoRefresh", "EventSource", "X-Truss-Project", "hook-save", "log-level"} {
 		if !strings.Contains(string(js), want) {
 			t.Fatalf("workbench.js missing control-plane marker %q", want)
 		}
@@ -328,4 +329,120 @@ func TestWorkbenchAssetsExposeControlPlaneActions(t *testing.T) {
 			t.Fatalf("workbench.html missing control-plane control %q", want)
 		}
 	}
+}
+
+func TestWorkbenchProjectActionUsesHeaderDir(t *testing.T) {
+	gotAction, gotPayload := "", map[string]any{}
+	h := handleProjectRound(func(_ context.Context, action string, payload map[string]any) (any, error) {
+		gotAction, gotPayload = action, payload
+		return map[string]any{"ok": true}, nil
+	}, CapabilityDeps{Token: "admin"})
+	req := httptest.NewRequest(http.MethodPost, "/v1/project/round/finish", strings.NewReader(`{"dir":"/wrong","round":"r1","fencing":7}`))
+	req.SetPathValue("action", "finish")
+	req.Header.Set("X-Truss-Project", "/project-root")
+	req = req.WithContext(context.WithValue(req.Context(), wbCtxKey{}, true))
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK || gotAction != "finish" || gotPayload["dir"] != "/project-root" {
+		t.Fatalf("workbench round action should route by X-Truss-Project: %d action=%q payload=%+v", rr.Code, gotAction, gotPayload)
+	}
+}
+
+func TestWorkbenchHooksRoutesUseSessionCSRFAndCallbacks(t *testing.T) {
+	savedScope, savedProject := "", ""
+	saved := map[string]string{}
+	resetScope := ""
+	h := NewRouter("test", WithCapability(CapabilityDeps{Token: "admin"}), WithWorkbench(WorkbenchDeps{
+		DataDir:  t.TempDir(),
+		HooksGet: func(pid string) (any, error) { return map[string]any{"projectId": pid}, nil },
+		HooksSave: func(scope, pid string, prompts map[string]string) (any, error) {
+			savedScope, savedProject, saved = scope, pid, prompts
+			return map[string]any{"projectId": pid}, nil
+		},
+		HooksReset: func(scope, pid string) (any, error) { resetScope = scope; return map[string]any{"projectId": pid}, nil },
+	}))
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	jar, _ := cookiejar.New(nil)
+	client := &http.Client{Jar: jar}
+	do := func(method, path, body string, headers map[string]string) *http.Response {
+		req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
+		for k, v := range headers {
+			req.Header.Set(k, v)
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+	r := do("POST", "/v1/workbench/session/token", `{"token":"admin"}`, map[string]string{"Content-Type": "application/json"})
+	r.Body.Close()
+	if r.StatusCode != 200 {
+		t.Fatalf("manual workbench login: %d", r.StatusCode)
+	}
+	r = do("GET", "/v1/workbench/me", "", nil)
+	var me struct {
+		CSRF string `json:"csrf"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&me)
+	r.Body.Close()
+	r = do("GET", "/v1/workbench/hooks?project=p1", "", nil)
+	r.Body.Close()
+	if r.StatusCode != 200 {
+		t.Fatalf("hooks get through workbench cookie: %d", r.StatusCode)
+	}
+	body := `{"prompts":{"sessionStartIntro":"hi {{workflow_ids}}"}}`
+	r = do("PUT", "/v1/workbench/hooks/project?project=p1", body, map[string]string{"Content-Type": "application/json"})
+	r.Body.Close()
+	if r.StatusCode != http.StatusForbidden {
+		t.Fatalf("hooks save without CSRF must be 403: %d", r.StatusCode)
+	}
+	headers := map[string]string{"Content-Type": "application/json", "Origin": srv.URL, "X-Truss-CSRF": me.CSRF}
+	r = do("PUT", "/v1/workbench/hooks/project?project=p1", body, headers)
+	r.Body.Close()
+	if r.StatusCode != 200 || savedScope != "project" || savedProject != "p1" || saved["sessionStartIntro"] != "hi {{workflow_ids}}" {
+		t.Fatalf("hooks save callback wrong: %d scope=%q project=%q saved=%v", r.StatusCode, savedScope, savedProject, saved)
+	}
+	r = do("DELETE", "/v1/workbench/hooks/project?project=p1", "", map[string]string{"Origin": srv.URL, "X-Truss-CSRF": me.CSRF})
+	r.Body.Close()
+	if r.StatusCode != 200 || resetScope != "project" {
+		t.Fatalf("hooks reset callback wrong: %d scope=%q", r.StatusCode, resetScope)
+	}
+}
+
+func TestWorkbenchEventsStreamsSnapshot(t *testing.T) {
+	h := NewRouter("test", WithCapability(CapabilityDeps{Token: "admin"}), WithWorkbench(WorkbenchDeps{
+		DataDir: t.TempDir(), Snapshot: func() (any, error) { return map[string]any{"marker": "sse-ok"}, nil },
+	}))
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/v1/workbench/events", nil)
+	req.Header.Set("X-Truss-Token", "admin")
+	resp, err := (&http.Client{}).Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
+		t.Fatalf("event stream content type: %q", resp.Header.Get("Content-Type"))
+	}
+	br := bufio.NewReader(resp.Body)
+	data := ""
+	for i := 0; i < 8; i++ {
+		line, rerr := br.ReadString('\n')
+		if rerr != nil {
+			t.Fatalf("read event: %v", rerr)
+		}
+		if strings.HasPrefix(line, "data: ") {
+			data = strings.TrimSpace(strings.TrimPrefix(line, "data: "))
+			break
+		}
+	}
+	if !strings.Contains(data, "sse-ok") {
+		t.Fatalf("snapshot event missing marker: %q", data)
+	}
+	cancel()
 }

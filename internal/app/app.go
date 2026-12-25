@@ -50,6 +50,11 @@ type Config struct {
 	IdleTimeout time.Duration
 	// OnReady 在监听地址确定后调用（真实 addr 可能因端口占用 fallback；CR-247）。
 	OnReady func(addr string)
+
+	// BuiltinBundleIDs / BuiltinBundleZip 由单 exe CLI 注入第一方内嵌插件包，
+	// 供工作台插件管理的内嵌安装入口使用（命令包 main 负责打包实现）。
+	BuiltinBundleIDs []string
+	BuiltinBundleZip func(id string) ([]byte, error)
 }
 
 // Run 启动框架，阻塞直到 ctx 被取消或发生不可恢复的错误。
@@ -231,7 +236,15 @@ func Run(ctx context.Context, cfg Config) error {
 			Info: st.pluginUIInfo, Asset: st.pluginUIAsset, Instances: st.pluginUIInstances,
 			Call: st.callUIPlugin, Calls: st.listPluginUICalls,
 		}),
-		httpapi.WithWorkbench(httpapi.WorkbenchDeps{DataDir: dataDir, Snapshot: st.workbenchSnapshot}),
+		httpapi.WithWorkbench(httpapi.WorkbenchDeps{
+			DataDir: dataDir, Snapshot: st.workbenchSnapshot,
+			BuiltinBundles: cfg.BuiltinBundleIDs, BuiltinZip: cfg.BuiltinBundleZip,
+			HooksGet: st.workbenchHooks,
+			HooksSave: func(scope, projectID string, prompts map[string]string) (any, error) {
+				return st.saveWorkbenchHooks(scope, projectID, prompts)
+			},
+			HooksReset: st.resetWorkbenchHooks,
+		}),
 		httpapi.WithRunLister(func() (any, error) { return st.listRuns(), nil }),
 		httpapi.WithRunGetter(func(id string) (any, error) { return st.getRun(id) }),
 		httpapi.WithRunAnswerer(st.answerRun),

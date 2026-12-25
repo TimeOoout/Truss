@@ -75,6 +75,7 @@ internal/support：低耦合工具（bus / logging / contractdocs / repocheck）
 | `twc/project` | TWC 内核：项目规格 / workflow 契约（`twc/v1`）、离线 `project check` 与激活闭包检查（P-018） | contract/manifest |
 | `twc/workspace` | TWC 内核：工作区配置（`truss.workspace/workspace.json`）与离线 `workspace check`（引用项目时复用 project 检查） | twc/project |
 | `internal/services/pluginconfig` | 合并插件有效配置：插件默认 < 项目 `plugins.<id>.config`（workspace pluginDefaults 已按 0082 解绑） | contract/manifest, twc/project |
+| `internal/services/hookconfig` | 0101 Hook 提示词模板配置：默认模板、`truss.hook-config/v1` 校验、global/project 覆盖合并、占位符渲染、原子存取；不参与 allow/block 决策 | 标准库 |
 | `internal/contract/records` | Truss 标准记录契约：ROADMAP/devnote/CR round 解析、枚举与外键类型、内嵌标准模板 | 标准库 |
 | `internal/services/recordsbuiltins` | 标准记录 builtin：ROADMAP/CR 解析、records-validate、index-build、cr-result、CR record 门禁 | contract/records, storage/runstore, twc/round, twc/workflow |
 | `internal/services/devbuiltins` | 开发 workflow builtin：project-check/go-test/go-vet/cross-build/doc-sync/fix(go fmt)/consolidate；合并 recordsbuiltins 的 builtin 表 | services/recordsbuiltins, twc/project, twc/workflow |
@@ -91,7 +92,7 @@ internal/support：低耦合工具（bus / logging / contractdocs / repocheck）
 | `internal/adapters/mcp` | MCP 治理面（stdio JSON-RPC 2.0）：只读治理工具 + round 检查点 + 可选 -allow-write 具名写工具（workflow/run/planner/plugin lifecycle）+ resources | support/contractdocs, contract/gate, contract/manifest, storage/registry, contract/repair, twc/project, twc/round |
 | `internal/support/contractdocs` | 内嵌 docs 专题与规则查询（truss docs / explain、MCP resources） | 标准库 |
 | `internal/support/repocheck` | 仓库自检门禁：文件头/文档契约/依赖与分层规则（仅测试期 AST/import 解析；非测试文件仅包声明） | 标准库 |
-| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、插件配置、项目工作流入口、TWC planner 适配、事件总线 | support/bus, platform/capability, services/devbuiltins, services/goalservice, host, adapters/httpapi, support/logging, contract/manifest, services/pluginconfig, platform/pythonenv, storage/registry, services/roundhost, services/runhost, storage/runstore, platform/runtime, platform/scheduler, services/twcplan, twc/planner, twc/project, twc/round, twc/workflow, twc/workspace |
+| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、插件配置、项目工作流入口、TWC planner 适配、事件总线 | support/bus, platform/capability, services/devbuiltins, services/goalservice, services/hookconfig, host, adapters/httpapi, support/logging, contract/manifest, services/pluginconfig, platform/pythonenv, storage/registry, services/roundhost, services/runhost, storage/runstore, platform/runtime, platform/scheduler, services/twcplan, twc/planner, twc/project, twc/round, twc/workflow, twc/workspace |
 | `sdk`（公开） | 插件作者 API：`Plugin` / `Tool` / `ReadFile` / `WriteFile` / `Call` / `Config` / `Startup` | 标准库 |
 
 **三条硬纪律**（违反即驳回，见 `CONVENTIONS.md`）：

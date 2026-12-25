@@ -152,3 +152,33 @@ func (s *stack) listPluginUICalls(plugin, instance string) (any, error) {
 	}
 	return listPluginCalls(dir, plugin, instance)
 }
+
+// listWorkbenchPluginCalls aggregates recent direct plugin calls across standalone
+// and every registered project runs/plugins directory (newest first, bounded).
+func (s *stack) listWorkbenchPluginCalls() []pluginCallRecord {
+	root := s.reg.Root()
+	out := []pluginCallRecord{}
+	if recs, err := listPluginCalls(filepath.Join(root, "runs", "plugins"), "", ""); err == nil {
+		out = append(out, recs...)
+	}
+	if entries, err := os.ReadDir(filepath.Join(root, "projects")); err == nil {
+		for _, e := range entries {
+			if !e.IsDir() {
+				continue
+			}
+			if recs, rerr := listPluginCalls(filepath.Join(root, "projects", e.Name(), "runs", "plugins"), "", ""); rerr == nil {
+				out = append(out, recs...)
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].StartedAt.Equal(out[j].StartedAt) {
+			return out[i].CallID > out[j].CallID
+		}
+		return out[i].StartedAt.After(out[j].StartedAt)
+	})
+	if len(out) > 100 {
+		out = out[:100]
+	}
+	return out
+}

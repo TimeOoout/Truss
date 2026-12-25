@@ -19,7 +19,7 @@
   const $ = (s, root = document) => root.querySelector(s);
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const state = { view: "overview", me: null, snap: null, logQuery: "", lang: "en", autoRefresh: true, signin: {key:"signinDefault", vars:{}, error:false} };
+  const state = { view: "overview", me: null, snap: null, logQuery: "", logLevel: "", logProject: "", lang: "en", autoRefresh: true, journals: {}, hookProjectId: "", hookScope: "project", hookData: null, hookLoading: "", hookLoadedKey: "", hookError: "", hookDirty: false, hookActiveKey: "", signin: {key:"signinDefault", vars:{}, error:false} };
   const dict = {
     en: {
       signinEyebrow:"LOCAL ADMIN CONSOLE", signinTitle:"Sign in to Truss Workbench",
@@ -37,7 +37,7 @@
       localProjects:"Local projects", projectRegistry:"Project registry", project:"Project", id:"ID", root:"Root", source:"Source", noProjects:"No projects registered in this dataDir. Run truss run --project <dir> once.",
       runNotice:"Read-only run history from runstore. Result details may contain potentially sensitive output; review before sharing.", runHistory:"Run history", runCount:"{n} runs", runId:"Run ID", status:"Status", projectColumn:"Project", started:"Started", finished:"Finished", detail:"Detail", json:"JSON", noRuns:"No workflow runs.",
       roundNotice:"Active write round is shown per project with its state version, fencing token, node and lease expiry. Journal actions and checks are read-only.", activeCurrent:"Active / current", lastFinished:"Last finished", round:"Round", workflowNode:"Workflow / node", ownerSession:"Owner session", fencing:"Fencing", leaseExpires:"Lease expires", outcome:"Outcome", journal:"Journal", noRoundObject:"No round object.", noLastRound:"No last round.", rawRounds:"Raw rounds state", noRounds:"No rounds.json under dataDir/projects.",
-      installedPlugins:"Installed plugins", installedCount:"{n} installed", publisher:"Publisher", installed:"Installed", ui:"UI", hash:"Hash", openUI:"Open UI ↗", noPlugins:"No plugins installed.", pluginNotice:"Direct plugin calls are stored under runs/plugins; this read-only workbench slice shows the installed inventory and opens UI via a fresh ticket.",
+      installedPlugins:"Installed plugins", installedCount:"{n} installed", publisher:"Publisher", installed:"Installed", ui:"UI", hash:"Hash", openUI:"Open UI ↗", noPlugins:"No plugins installed.", pluginNotice:"Plugin actions reuse the host plugin APIs with workbench cookie + CSRF; direct plugin calls are stored under runs/plugins. Config values are masked before rendering.",
       noGoalFiles:"No goal files under dataDir/projects/<id>/goals.", goal:"Goal", stages:"Stages", roundsColumn:"Rounds", noPending:"No pending approvals in loaded project runtimes.", approvalId:"ID", plugin:"Plugin", capability:"Capability", run:"Run", reason:"Reason", approvalHistory:"Approval history", requested:"Requested", noApprovalRecords:"No approval records in memory.",
       filterPlaceholder:"Filter events…", eventsCount:"{n} / {total} events", time:"Time", level:"Level", event:"Event", fields:"Fields", fieldsTitle:"fields", noLogs:"No recent events.",
       workflowNotice:"Workflow definitions are read from each registered project's truss.project/workflows/ directory. Editing remains file/CLI based in this slice.", nodes:"{n} nodes", workflowJson:"Workflow JSON", noWorkflows:"No workflow definitions found for registered projects.", node:"node",
@@ -62,7 +62,7 @@
       localProjects:"本机项目", projectRegistry:"项目注册表", project:"项目", id:"ID", root:"根目录", source:"来源", noProjects:"这个 dataDir 下还没有已注册项目。请先运行 truss run --project <dir>。",
       runNotice:"这是 runstore 的只读运行历史。结果详情可能包含敏感输出，分享前请确认。", runHistory:"运行历史", runCount:"{n} 个 run", runId:"Run ID", status:"状态", projectColumn:"项目", started:"开始", finished:"结束", detail:"详情", json:"JSON", noRuns:"没有 workflow 运行记录。",
       roundNotice:"按项目显示当前写入 round 的状态版本、fencing token、节点和 lease 到期时间。Journal 操作与检查均为只读。", activeCurrent:"活动 / 当前", lastFinished:"上次结束", round:"Round", workflowNode:"Workflow / 节点", ownerSession:"Owner session", fencing:"Fencing", leaseExpires:"Lease 到期", outcome:"结果", journal:"Journal", noRoundObject:"当前没有 round 对象。", noLastRound:"没有已结束的 round。", rawRounds:"原始 round 状态", noRounds:"dataDir/projects 下没有 rounds.json。",
-      installedPlugins:"已安装插件", installedCount:"已安装 {n} 个", publisher:"发布者", installed:"安装时间", ui:"UI", hash:"哈希", openUI:"打开 UI ↗", noPlugins:"还没有安装插件。", pluginNotice:"直接插件调用记录存放在 runs/plugins；本版只读工作台显示已安装清单，并可用新 ticket 打开插件 UI。",
+      installedPlugins:"已安装插件", installedCount:"已安装 {n} 个", publisher:"发布者", installed:"安装时间", ui:"UI", hash:"哈希", openUI:"打开 UI ↗", noPlugins:"还没有安装插件。", pluginNotice:"插件操作通过工作台 cookie + CSRF 复用宿主插件 API；直接调用记录在 runs/plugins。配置值在渲染前已打码。",
       noGoalFiles:"dataDir/projects/<id>/goals 下没有目标文件。", goal:"目标", stages:"阶段", roundsColumn:"Round 数", noPending:"已加载的项目 runtime 中没有待审批项。", approvalId:"ID", plugin:"插件", capability:"能力", run:"Run", reason:"原因", approvalHistory:"审批历史", requested:"申请时间", noApprovalRecords:"内存中没有审批记录。",
       filterPlaceholder:"过滤事件…", eventsCount:"{n} / {total} 条事件", time:"时间", level:"级别", event:"事件", fields:"字段", fieldsTitle:"字段", noLogs:"没有最近事件。",
       workflowNotice:"Workflow 定义从每个已注册项目的 truss.project/workflows/ 目录只读读取。本切片仍通过文件 / CLI 编辑。", nodes:"{n} 个节点", workflowJson:"Workflow JSON", noWorkflows:"已注册项目中没有找到 workflow 定义。", node:"节点",
@@ -88,7 +88,63 @@
     actionFailed:"操作失败：{message}", runCancelFail:"取消运行失败：{message}", approvalDecisionFail:"审批操作失败：{message}",
     approvalNoProject:"审批缺少项目路径。"
   });
-  const views = ["overview","logs","projects","choreographer","runs","rounds","plugins","build","goals"];
+  Object.assign(dict.en, {
+    activeReadRounds:"Active read rounds", noReadRounds:"No active read rounds.", loadJournal:"Load journal", finishRound:"Finish round", abortRound:"Abort round", copyCli:"Copy CLI",
+    roundFinishPrompt:"Finish summary for {id}:", roundFinishDefault:"Completed from Workbench", roundAbortPrompt:"Abort reason for {id}:", roundAbortDefault:"Aborted from Workbench",
+    confirmRoundFinish:"Finish round {id}? This releases the project write lock.", confirmRoundAbort:"Abort round {id}? It will finish as failed and release the write lock.",
+    roundFinishSuccess:"Round {id} finished.", roundAbortSuccess:"Round {id} aborted.", roundActionFail:"Round action failed: {message}",
+    journalSummary:"Summary", journalNext:"Next", journalActions:"Actions", journalChecks:"Checks", journalDecisions:"Decisions", journalOutcome:"Outcome", journalRaw:"Raw journal",
+    journalLoadFail:"Cannot load journal: {message}", copyCliSuccess:"CLI command copied.", copyCliFail:"Cannot copy command: {message}", copyCliPrompt:"Run in terminal: {command}",
+    runDetailToggle:"Details", runSteps:"Steps", noSteps:"No step details recorded yet.", runInputs:"Inputs", runOutput:"Output", runResult:"Result", runPendingDecision:"Pending decision",
+    runDuration:"Duration (ms)", runDir:"Run directory", runError:"Error"
+  });
+  Object.assign(dict.zh, {
+    activeReadRounds:"活动 read round", noReadRounds:"没有活动 read round。", loadJournal:"加载 journal", finishRound:"完成 round", abortRound:"中止 round", copyCli:"复制 CLI",
+    roundFinishPrompt:"填写 {id} 的完成摘要：", roundFinishDefault:"已从工作台完成", roundAbortPrompt:"填写 {id} 的中止原因：", roundAbortDefault:"已从工作台中止",
+    confirmRoundFinish:"完成 round {id}？这会释放项目写锁。", confirmRoundAbort:"中止 round {id}？它会以 failed 结束并释放写锁。",
+    roundFinishSuccess:"Round {id} 已完成。", roundAbortSuccess:"Round {id} 已中止。", roundActionFail:"Round 操作失败：{message}",
+    journalSummary:"摘要", journalNext:"下一步", journalActions:"操作", journalChecks:"检查", journalDecisions:"决策", journalOutcome:"结果", journalRaw:"原始 journal",
+    journalLoadFail:"加载 journal 失败：{message}", copyCliSuccess:"已复制 CLI 命令。", copyCliFail:"无法复制命令：{message}", copyCliPrompt:"请在终端运行：{command}",
+    runDetailToggle:"详情", runSteps:"步骤", noSteps:"尚未记录步骤详情。", runInputs:"输入", runOutput:"输出", runResult:"结果", runPendingDecision:"待回答决策",
+    runDuration:"耗时（毫秒）", runDir:"运行目录", runError:"错误"
+  });
+  Object.assign(dict.en, {
+    pluginRuntime:"Runtime", pluginProvides:"Provides", pluginRequires:"Requires", pluginConfigSchema:"Config schema", pluginConfigSummary:"Project plugin config (masked)", noPluginConfigs:"No effective project plugin config loaded.", recentPluginCalls:"Recent plugin calls", noPluginCalls:"No direct plugin call records.", caller:"Caller", instance:"Instance", pluginTool:"Tool", duration:"Duration", startPlugin:"Start", closePlugin:"Close", uninstallPlugin:"Uninstall", installZip:"Install local zip", installBuiltin:"Install builtin", builtinReady:"Built-in bundles", pluginInstalled:"Plugin installation requested.", pluginUninstalled:"Plugin uninstalled: {name}", pluginActionFailed:"Plugin action failed: {message}", confirmUninstall:"Uninstall plugin {name}? Its runtime and files will be removed.", pluginActivationFailed:"Plugin installed but activation failed: {message}", chooseZip:"Choose a plugin .zip file", pluginConfigNone:"No config declarations.", pluginDetails:"Details"
+  });
+  Object.assign(dict.zh, {
+    pluginRuntime:"运行时", pluginProvides:"提供能力", pluginRequires:"依赖能力", pluginConfigSchema:"配置声明", pluginConfigSummary:"项目插件配置（已打码）", noPluginConfigs:"没有加载到项目级有效插件配置。", recentPluginCalls:"最近插件调用", noPluginCalls:"没有直接插件调用记录。", caller:"调用方", instance:"实例", pluginTool:"工具", duration:"耗时", startPlugin:"启动", closePlugin:"关闭", uninstallPlugin:"卸载", installZip:"安装本地 zip", installBuiltin:"安装内嵌包", builtinReady:"内嵌插件包", pluginInstalled:"插件安装已完成。", pluginUninstalled:"插件已卸载：{name}", pluginActionFailed:"插件操作失败：{message}", confirmUninstall:"卸载插件 {name}？其运行时和文件会被移除。", pluginActivationFailed:"插件已安装但激活失败：{message}", chooseZip:"选择插件 .zip 文件", pluginConfigNone:"没有配置声明。", pluginDetails:"详情"
+  });
+  Object.assign(dict.en, {
+    title_hooks:"Hooks", hookIntro:"Prompt templates only change what hooks tell the agent; allow/block decisions remain code-owned.", hookProject:"Project", hookScopeGlobal:"Global", hookScopeProject:"Project",
+    hookSave:"Save templates", hookReset:"Reset override", hookSaved:"Hook templates saved; next hook call uses them.", hookResetDone:"Hook override removed; inherited/default templates restored.", hookLoadFail:"Cannot load hook config: {message}",
+    hookParams:"Parameters", hookParamHint:"Focus a template textarea first.", hookPreview:"Preview with sample values", hookWarnings:"Warnings", hookOverride:"Override", hookInherit:"Inherit",
+    hookClearHint:"Checked with an empty value explicitly clears this section; unchecked restores inheritance.", hookResetConfirm:"Delete the {scope} hook config file? Inherited/default templates will apply.",
+    hookNoProjects:"No registered project; only global scope is available.", hookInstalled:"Hook installation", hookClaudeInstalled:"Claude Code settings detected", hookClaudeMissing:"Claude Code settings not detected",
+    hookDshPrompt:"DSH setup prompt", hookDshSettings:"DSH settings file", hookPresent:"present", hookAbsent:"missing", hookGlobalPath:"Global config path", hookProjectPath:"Project config path",
+    hookLoading:"Loading hook config…", hookNoData:"No hook config data.", hookLoadBtn:"Reload hook config", hookUnsaved:"Unsaved hook edits; save or reload before refresh."
+  });
+  Object.assign(dict.zh, {
+    title_hooks:"Hooks", hookIntro:"提示词模板只改变 hook 告诉 agent 的文本；allow/block 判定仍由代码决定。", hookProject:"项目", hookScopeGlobal:"全局", hookScopeProject:"项目",
+    hookSave:"保存模板", hookReset:"重置覆盖", hookSaved:"Hook 模板已保存，下一次 hook 调用立即生效。", hookResetDone:"已移除覆盖，恢复继承/默认模板。", hookLoadFail:"加载 hook 配置失败：{message}",
+    hookParams:"参数", hookParamHint:"请先聚焦一个模板文本框。", hookPreview:"用示例值预览", hookWarnings:"警告", hookOverride:"覆盖", hookInherit:"继承",
+    hookClearHint:"勾选后留空表示显式清空该段；取消勾选会恢复继承。", hookResetConfirm:"删除 {scope} 的 hook 配置文件？继承/默认模板将生效。",
+    hookNoProjects:"没有已注册项目，只可编辑全局作用域。", hookInstalled:"Hook 安装状态", hookClaudeInstalled:"检测到 Claude Code settings", hookClaudeMissing:"未检测到 Claude Code settings",
+    hookDshPrompt:"DSH 安装提示", hookDshSettings:"DSH settings 文件", hookPresent:"存在", hookAbsent:"缺失", hookGlobalPath:"全局配置路径", hookProjectPath:"项目配置路径",
+    hookLoading:"正在加载 hook 配置…", hookNoData:"没有 hook 配置数据。", hookLoadBtn:"重新加载 hook 配置", hookUnsaved:"有未保存的 hook 编辑；请先保存或重新加载再刷新。"
+  });
+  Object.assign(dict.en, {
+    goalStartTitle:"Start a goal", goalDescription:"Goal", goalTemplate:"Template", goalWorkflow:"Workflow override (optional)", goalMaxRounds:"Max rounds", goalOwner:"Owner session (optional)",
+    goalStartBtn:"Start goal", goalStarted:"Goal started.", goalAdvance:"Advance / Check", goalFinish:"Finish", goalAbort:"Abort goal", goalFinishPrompt:"Reason for finishing the goal done:", goalFinishDefault:"Completed from Workbench",
+    goalAbortPrompt:"Reason for aborting the goal:", goalAbortDefault:"Aborted from Workbench", goalDoneToast:"Goal marked done.", goalAbortedToast:"Goal aborted.", goalCheckRequested:"Goal check requested.", goalActionFail:"Goal action failed: {message}", goalConfirmFinish:"Mark this goal done? The active stage round will be closed.", goalConfirmAbort:"Abort this goal? The active stage round will be closed."
+  });
+  Object.assign(dict.zh, {
+    goalStartTitle:"启动 Goal", goalDescription:"目标", goalTemplate:"模板", goalWorkflow:"Workflow 覆盖（可选）", goalMaxRounds:"最大轮数", goalOwner:"Owner session（可选）",
+    goalStartBtn:"启动 Goal", goalStarted:"Goal 已启动。", goalAdvance:"推进 / 验收", goalFinish:"完成", goalAbort:"中止 Goal", goalFinishPrompt:"完成 goal 的原因：", goalFinishDefault:"已从工作台完成",
+    goalAbortPrompt:"中止 goal 的原因：", goalAbortDefault:"已从工作台中止", goalDoneToast:"Goal 已标记完成。", goalAbortedToast:"Goal 已中止。", goalCheckRequested:"已请求 goal 验收。", goalActionFail:"Goal 操作失败：{message}", goalConfirmFinish:"把这个 goal 标记完成？当前 stage round 会被收口。", goalConfirmAbort:"中止这个 goal？当前 stage round 会被收口。"
+  });
+  Object.assign(dict.en, {allLevels:"All levels", allProjects:"All projects", shortcutsHint:"Shortcuts: R refresh · P pause/resume live · / filter logs · ? help"});
+  Object.assign(dict.zh, {allLevels:"全部级别", allProjects:"全部项目", shortcutsHint:"快捷键：R 刷新 · P 暂停/恢复实时 · / 过滤日志 · ? 帮助"});
+  const views = ["overview","logs","projects","choreographer","runs","rounds","plugins","build","goals","hooks"];
   function L(key, vars = {}) { let s = (dict[state.lang] && dict[state.lang][key]) || dict.en[key] || key; for (const [k,v] of Object.entries(vars)) s = s.split("{" + k + "}").join(String(v)); return s; }
   function pick(en, zh, vars = {}) { let s = state.lang === "zh" ? zh : en; for (const [k,v] of Object.entries(vars)) s = s.split("{" + k + "}").join(String(v)); return s; }
   function pageTitle(v) { return L("title_" + v); }
@@ -150,6 +206,7 @@
     $("#signin-error").textContent = state.signin.error && state.signin.error !== true ? state.signin.error : "";
   }
   function showSignIn(key = "signinDefault", error = false) {
+    stopLive();
     state.signin = {key, vars:{}, error};
     applySigninText();
     $("#app").hidden = true; $("#signin").hidden = false;
@@ -198,40 +255,79 @@
       ${ps.map(p => `<tr><td><strong>${esc(p.name)}</strong></td><td class="mono">${esc(p.id)}</td><td class="mono">${esc(p.root)}</td><td>${esc(p.source)}</td></tr>`).join("")}
       </tbody></table></div></section>`;
   }
+  function renderRunDetail(r) {
+    const result = r.result || {};
+    const steps = Array.isArray(result.steps) ? result.steps : [];
+    const inputs = r.inputs && Object.keys(r.inputs).length ? `<details><summary>${esc(L("runInputs"))}</summary><pre class="pre">${esc(JSON.stringify(r.inputs, null, 2))}</pre></details>` : "";
+    const pending = r.pendingDecision ? `<div class="notice"><strong>${esc(L("runPendingDecision"))}:</strong> ${esc(r.pendingDecision.prompt || "")} <span class="muted small">${esc(r.pendingDecision.nodeId || "")}</span></div>` : "";
+    const err = r.error ? `<div class="notice">${esc(L("runError"))}: ${esc(r.error)}</div>` : "";
+    const stepHtml = steps.length ? `<ol>${steps.map(st => `<li><strong>${esc(st.id)}</strong> <span class="badge">${esc(st.status)}</span> <span class="muted small">${esc(st.durationMs ?? 0)} ms</span>${st.error ? ` <span class="error">${esc(st.error)}</span>` : ""}${st.output !== undefined ? `<details><summary>${esc(L("runOutput"))}</summary><pre class="pre">${esc(JSON.stringify(st.output, null, 2))}</pre></details>` : ""}</li>`).join("")}</ol>` : `<p class="muted">${esc(L("noSteps"))}</p>`;
+    return `<div class="panel-body run-detail-body">${err}${pending}<dl class="kv"><dt>${esc(L("runDir"))}</dt><dd class="mono">${esc(result.runDir || L("noData"))}</dd><dt>${esc(L("runDuration"))}</dt><dd>${esc(r.startedAt && r.finishedAt ? Math.max(0, new Date(r.finishedAt) - new Date(r.startedAt)) : L("noData"))}</dd></dl>${inputs}<h4>${esc(L("runSteps"))}</h4>${stepHtml}</div>`;
+  }
   function renderRuns(s) {
     const runs = s.runs || [];
     return `<div class="notice">${esc(L("runNotice"))}</div>
       <section class="panel"><div class="panel-head"><h2>${esc(L("runHistory"))}</h2><span class="muted small">${esc(L("runCount",{n:runs.length}))}</span></div>
       ${runs.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("runId"))}</th><th>${esc(L("status"))}</th><th>${esc(L("projectColumn"))}</th><th>${esc(L("started"))}</th><th>${esc(L("finished"))}</th><th>${esc(L("actions"))}</th><th>${esc(L("detail"))}</th></tr></thead><tbody>
-      ${runs.map(r => { const active = ["starting","running","waiting"].includes(r.status); return `<tr><td class="mono">${esc(r.runId)}</td><td><span class="badge ${["failed","error"].includes(r.status) ? "bad" : "ok"}">${esc(r.status)}</span></td><td class="mono">${esc(r.projectRoot || L("noData"))}</td><td>${esc(r.startedAt || "")}</td><td>${esc(r.finishedAt || L("noData"))}</td><td><div class="row-actions">${active ? `<button class="ghost danger" data-action="cancel-run" data-run="${esc(r.runId)}">${esc(L("stopRun"))}</button>` : L("noData")}</div></td><td><details><summary>${esc(L("json"))}</summary><pre class="pre">${esc(JSON.stringify(r, null, 2))}</pre></details></td></tr>`; }).join("")}
+      ${runs.map(r => { const active = ["starting","running","waiting"].includes(r.status); return `<tr><td class="mono">${esc(r.runId)}</td><td><span class="badge ${["failed","error"].includes(r.status) ? "bad" : "ok"}">${esc(r.status)}</span></td><td class="mono">${esc(r.projectRoot || L("noData"))}</td><td>${esc(r.startedAt || "")}</td><td>${esc(r.finishedAt || L("noData"))}</td><td><div class="row-actions">${active ? `<button class="ghost danger" data-action="cancel-run" data-run="${esc(r.runId)}">${esc(L("stopRun"))}</button>` : L("noData")}</div></td><td><details><summary>${esc(L("runDetailToggle"))}</summary>${renderRunDetail(r)}<details><summary>${esc(L("json"))}</summary><pre class="pre">${esc(JSON.stringify(r, null, 2))}</pre></details></details></td></tr>`; }).join("")}
       </tbody></table></div>` : `<div class="empty">${esc(L("noRuns"))}</div>`}</section>`;
+  }
+  function journalKey(projectId, roundId) { return projectId + "::" + roundId; }
+  function renderJournal(j) {
+    const handoff = j.handoff || {};
+    const checks = Array.isArray(j.checks) ? j.checks : [];
+    const actions = Array.isArray(j.actions) ? j.actions : [];
+    const decisions = Array.isArray(j.decisions) ? j.decisions : [];
+    return `<div class="panel-body"><dl class="kv"><dt>${esc(L("journalSummary"))}</dt><dd>${esc(handoff.summary || j.outcome || L("noData"))}</dd><dt>${esc(L("journalOutcome"))}</dt><dd>${esc(j.outcome || L("noData"))}</dd></dl>
+      <p><strong>${esc(L("journalNext"))}:</strong> ${esc((handoff.next || []).join(" · ") || L("noData"))}</p>
+      <p><strong>${esc(L("journalActions"))}:</strong> ${esc(actions.length)} · <strong>${esc(L("journalDecisions"))}:</strong> ${esc(decisions.length)} · <strong>${esc(L("journalChecks"))}:</strong> ${esc(checks.length)}</p>
+      ${checks.length ? `<ul>${checks.map(c => `<li><span class="badge ${c.passed ? "ok" : "bad"}">${c.passed ? "pass" : "fail"}</span> ${esc(c.id)} <span class="muted small">${esc(c.kind || "")} · ${esc(c.evidence || "")}</span></li>`).join("")}</ul>` : ""}
+      <details><summary>${esc(L("journalRaw"))}</summary><pre class="pre">${esc(JSON.stringify(j, null, 2))}</pre></details></div>`;
   }
   function renderRounds(s) {
     const rs = s.rounds || [];
     if (!rs.length) return `<section class="panel"><div class="empty">${esc(L("noRounds"))}</div></section>`;
     return `<div class="notice">${esc(L("roundNotice"))}</div>` + rs.map(rp => {
-        const a = rp.state?.round, last = rp.state?.last;
+        const a = rp.state?.round, last = rp.state?.last, root = rp.projectRoot || "";
+        const active = a && (a.access || "write") === "write";
+        const actions = active ? `<div class="row-actions">
+          <button class="ghost" data-action="load-journal" data-project="${esc(rp.projectId)}" data-round="${esc(a.id)}" data-root="${esc(root)}">${esc(L("loadJournal"))}</button>
+          <button class="ghost" data-action="round-finish" data-project="${esc(rp.projectId)}" data-round="${esc(a.id)}" data-fencing="${esc(a.fencingToken)}" data-root="${esc(root)}">${esc(L("finishRound"))}</button>
+          <button class="ghost danger" data-action="round-abort" data-project="${esc(rp.projectId)}" data-round="${esc(a.id)}" data-fencing="${esc(a.fencingToken)}" data-root="${esc(root)}">${esc(L("abortRound"))}</button>
+          <button class="ghost" data-action="copy-cli" data-round="${esc(a.id)}" data-fencing="${esc(a.fencingToken)}" data-root="${esc(root)}">${esc(L("copyCli"))}</button></div>` : "";
+        const read = Array.isArray(rp.readRounds) ? rp.readRounds : [];
+        const journal = state.journals[journalKey(rp.projectId, active ? a.id : (last && last.id))];
         return `<section class="panel"><div class="panel-head"><h2>${esc(rp.projectId)}</h2><span class="muted small">stateVersion ${esc(rp.state?.stateVersion ?? L("noData"))}</span></div><div class="panel-body">
           <h3>${esc(L("activeCurrent"))}</h3>${a ? `<dl class="kv"><dt>${esc(L("round"))}</dt><dd class="mono">${esc(a.id)}</dd><dt>${esc(L("status"))}</dt><dd>${esc(a.status)} ${esc(a.outcome||"")}</dd><dt>${esc(L("workflowNode"))}</dt><dd>${esc(a.workflow||"default")} / ${esc(a.node||"")}</dd><dt>${esc(L("ownerSession"))}</dt><dd class="mono">${esc(a.ownerSessionId||L("noData"))}</dd><dt>${esc(L("fencing"))}</dt><dd>${esc(a.fencingToken)}</dd><dt>${esc(L("leaseExpires"))}</dt><dd>${esc(a.leaseExpiresAt||"")}</dd></dl>` : `<p class="muted">${esc(L("noRoundObject"))}</p>`}
+          ${actions}
+          <h3>${esc(L("activeReadRounds"))}</h3>${read.length ? `<ul>${read.map(rr => `<li class="mono">${esc(rr.id)} <span class="muted small">${esc(rr.workflow||"default")} / ${esc(rr.node||"")} · ${esc(rr.ownerSessionId||L("noData"))} · ${esc(rr.leaseExpiresAt||"")}</span></li>`).join("")}</ul>` : `<p class="muted">${esc(L("noReadRounds"))}</p>`}
           <h3>${esc(L("lastFinished"))}</h3>${last ? `<dl class="kv"><dt>${esc(L("round"))}</dt><dd class="mono">${esc(last.id)}</dd><dt>${esc(L("outcome"))}</dt><dd>${esc(last.outcome||"")}</dd><dt>${esc(L("finished"))}</dt><dd>${esc(last.finishedAt||"")}</dd><dt>${esc(L("journal"))}</dt><dd class="mono">${esc(last.journalPath||"")}</dd></dl>` : `<p class="muted">${esc(L("noLastRound"))}</p>`}
+          ${journal ? renderJournal(journal) : ""}
           <details><summary>${esc(L("rawRounds"))}</summary><pre class="pre">${esc(JSON.stringify(rp.state, null, 2))}</pre></details>
         </div></section>`;
       }).join("");
   }
   function renderPlugins(s) {
-    const ps = s.plugins || [];
+    const ps = s.plugins || [], configs = s.pluginConfigs || [], calls = s.pluginCalls || [], bundles = s.builtinBundles || [];
     return `<section class="panel"><div class="panel-head"><h2>${esc(L("installedPlugins"))}</h2><span class="muted small">${esc(L("installedCount",{n:ps.length}))}</span></div>
-      ${ps.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("plugin"))}</th><th>${esc(L("version"))}</th><th>${esc(L("publisher"))}</th><th>${esc(L("installed"))}</th><th>${esc(L("ui"))}</th><th>${esc(L("hash"))}</th></tr></thead><tbody>
-      ${ps.map(p => `<tr><td><strong>${esc(p.name)}</strong><div class="muted small mono">${esc(p.id)}</div></td><td>${esc(p.version)}</td><td>${esc(p.publisher || L("noData"))}</td><td>${esc(p.installedAt || "")}</td><td>${p.hasUi ? `<button class="ghost" data-action="open-ui" data-plugin="${esc(p.name)}">${esc(L("openUI"))}</button>` : L("noData")}</td><td class="mono">${esc((p.hash||"").slice(0,12))}…</td></tr>`).join("")}
+      ${ps.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("plugin"))}</th><th>${esc(L("version"))}</th><th>${esc(L("pluginRuntime"))}</th><th>${esc(L("actions"))}</th><th>${esc(L("pluginDetails"))}</th></tr></thead><tbody>
+      ${ps.map(p => { const st=p.runtimeState || "stopped"; const cls=st === "failed" ? "bad" : (st === "running" ? "ok" : ""); return `<tr><td><strong>${esc(p.name)}</strong><div class="muted small mono">${esc(p.id)}</div></td><td>${esc(p.version)}</td><td><span class="badge ${cls}">${esc(st)}</span>${p.runtimeError ? `<div class="error small">${esc(p.runtimeError)}</div>` : ""}</td><td><div class="row-actions">${p.hasUi ? `<button class="ghost" data-action="open-ui" data-plugin="${esc(p.name)}">${esc(L("openUI"))}</button>` : ""}<button class="ghost" data-action="start-plugin" data-id="${esc(p.id)}">${esc(L("startPlugin"))}</button><button class="ghost" data-action="close-plugin" data-id="${esc(p.id)}">${esc(L("closePlugin"))}</button><button class="ghost danger" data-action="uninstall-plugin" data-id="${esc(p.id)}" data-name="${esc(p.name)}">${esc(L("uninstallPlugin"))}</button></div></td><td><details><summary>${esc(L("pluginDetails"))}</summary><dl class="kv"><dt>${esc(L("publisher"))}</dt><dd>${esc(p.publisher || L("noData"))}</dd><dt>${esc(L("installed"))}</dt><dd>${esc(p.installedAt || "")}</dd><dt>${esc(L("hash"))}</dt><dd class="mono">${esc(p.hash || "")}</dd><dt>${esc(L("pluginProvides"))}</dt><dd>${esc((p.provides || []).join(", ") || L("noData"))}</dd><dt>${esc(L("pluginRequires"))}</dt><dd>${esc((p.requires || []).join(", ") || L("noData"))}</dd></dl>${(p.configSchema || []).length ? `<h4>${esc(L("pluginConfigSchema"))}</h4><pre class="pre">${esc(JSON.stringify(p.configSchema, null, 2))}</pre>` : `<p class="muted">${esc(L("pluginConfigNone"))}</p>`}</details></td></tr>`; }).join("")}
       </tbody></table></div>` : `<div class="empty">${esc(L("noPlugins"))}</div>`}</section>
+      <section class="panel"><div class="panel-head"><h2>${esc(L("installZip"))}</h2></div><div class="panel-body"><div class="row"><input id="plugin-file" type="file" accept=".zip,application/zip" aria-label="${esc(L("chooseZip"))}"><button id="plugin-upload" class="primary" type="button">${esc(L("installZip"))}</button></div>
+      ${bundles.length ? `<h3>${esc(L("builtinReady"))}</h3><div class="row-actions">${bundles.map(id => `<button class="ghost" data-action="install-builtin" data-id="${esc(id)}">${esc(L("installBuiltin"))} · ${esc(id)}</button>`).join("")}</div>` : ""}</div></section>
+      <section class="panel"><div class="panel-head"><h2>${esc(L("pluginConfigSummary"))}</h2></div>${configs.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("project"))}</th><th>${esc(L("plugin"))}</th><th>${esc(L("json"))}</th></tr></thead><tbody>${configs.map(c => `<tr><td class="mono">${esc(c.projectId)}</td><td>${esc(c.plugin)}</td><td><details><summary>${esc(L("json"))}</summary><pre class="pre">${esc(JSON.stringify(c.config || {}, null, 2))}</pre></details></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">${esc(L("noPluginConfigs"))}</div>`}</section>
+      <section class="panel"><div class="panel-head"><h2>${esc(L("recentPluginCalls"))}</h2></div>${calls.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("time"))}</th><th>${esc(L("plugin"))}</th><th>${esc(L("pluginTool"))}</th><th>${esc(L("instance"))}</th><th>${esc(L("caller"))}</th><th>${esc(L("status"))}</th><th>${esc(L("duration"))}</th></tr></thead><tbody>${calls.map(c => `<tr><td>${esc(c.startedAt || "")}</td><td>${esc(c.plugin)}</td><td>${esc(c.tool)}</td><td class="mono">${esc(c.instance)}</td><td>${esc(c.caller)}</td><td><span class="badge ${c.status === "failed" ? "bad" : "ok"}">${esc(c.status)}</span>${c.error ? `<div class="error small">${esc(c.error)}</div>` : ""}</td><td>${esc(c.durationMs ?? "")}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">${esc(L("noPluginCalls"))}</div>`}</section>
       <div class="notice">${esc(L("pluginNotice"))}</div>`;
   }
   function renderGoals(s) {
-    const goals = s.goals || [], approvals = s.approvals || [];
+    const projects = s.projects || [], goals = s.goals || [], approvals = s.approvals || [];
     const pending = approvals.filter(a => a.status === "pending");
+    const projectOptions = projects.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.id)})</option>`).join("");
+    const startPanel = `<section class="panel"><div class="panel-head"><h2>${esc(L("goalStartTitle"))}</h2></div><div class="panel-body"><div class="row"><label>${esc(L("project"))}<select id="goal-project">${projectOptions}</select></label><label>${esc(L("goalTemplate"))}<select id="goal-template"><option value="dev">dev</option><option value="test">test</option><option value="cr">cr</option></select></label><label>${esc(L("goalWorkflow"))}<input id="goal-workflow" placeholder="default"></label><label>${esc(L("goalMaxRounds"))}<input id="goal-max" type="number" min="1" value="15"></label><label>${esc(L("goalOwner"))}<input id="goal-session" placeholder="optional"></label></div><div class="row"><input id="goal-text" placeholder="${esc(L("goalDescription"))}"><button class="primary" id="goal-start" type="button" ${projects.length ? "" : "disabled"}>${esc(L("goalStartBtn"))}</button></div></div></section>`;
     return `<div class="cards"><div class="card"><div class="label">${esc(L("goals"))}</div><div class="value">${goals.length}</div></div><div class="card"><div class="label">${esc(L("pendingApprovals"))}</div><div class="value">${pending.length}</div></div><div class="card"><div class="label">${esc(L("approvalHistory"))}</div><div class="value">${approvals.length}</div></div></div>
-      <section class="panel"><div class="panel-head"><h2>${esc(L("goals"))}</h2></div>${goals.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("goal"))}</th><th>${esc(L("project"))}</th><th>${esc(L("status"))}</th><th>${esc(L("stages"))}</th><th>${esc(L("roundsColumn"))}</th><th>${esc(L("detail"))}</th></tr></thead><tbody>
-      ${goals.map(g => { const x=g.goal||{}; return `<tr><td><strong>${esc(x.goal || x.id)}</strong></td><td class="mono">${esc(g.projectId)}</td><td><span class="badge">${esc(x.status || "")}</span></td><td>${esc(x.currentStage ?? 0)} / ${(x.stages||[]).length}</td><td>${esc(x.totalRounds ?? 0)}</td><td><details><summary>${esc(L("json"))}</summary><pre class="pre">${esc(JSON.stringify(x,null,2))}</pre></details></td></tr>`; }).join("")}
+      ${projects.length ? startPanel : ""}
+      <section class="panel"><div class="panel-head"><h2>${esc(L("goals"))}</h2></div>${goals.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("goal"))}</th><th>${esc(L("project"))}</th><th>${esc(L("status"))}</th><th>${esc(L("stages"))}</th><th>${esc(L("roundsColumn"))}</th><th>${esc(L("actions"))}</th><th>${esc(L("detail"))}</th></tr></thead><tbody>
+      ${goals.map(g => { const x=g.goal||{}; const root=g.projectRoot || ((projects.find(p => p.id === g.projectId) || {}).root) || ""; const terminal=["done","failed","aborted"].includes(x.status || ""); const actions = root ? `<div class="row-actions">${x.status === "running" ? `<button class="ghost" data-action="goal-check" data-root="${esc(root)}">${esc(L("goalAdvance"))}</button>` : ""}${!terminal ? `<button class="ghost" data-action="goal-finish" data-root="${esc(root)}">${esc(L("goalFinish"))}</button><button class="ghost danger" data-action="goal-abort" data-root="${esc(root)}">${esc(L("goalAbort"))}</button>` : ""}</div>` : L("noData"); return `<tr><td><strong>${esc(x.goal || x.id)}</strong></td><td class="mono">${esc(g.projectId)}</td><td><span class="badge">${esc(x.status || "")}</span></td><td>${esc(x.currentStage ?? 0)} / ${(x.stages||[]).length}</td><td>${esc(x.totalRounds ?? 0)}</td><td>${actions}</td><td><details><summary>${esc(L("json"))}</summary><pre class="pre">${esc(JSON.stringify(x,null,2))}</pre></details></td></tr>`; }).join("")}
       </tbody></table></div>` : `<div class="empty">${esc(L("noGoalFiles"))}</div>`}</section>
       <section class="panel"><div class="panel-head"><h2>${esc(L("pendingApprovals"))}</h2></div>${pending.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("approvalId"))}</th><th>${esc(L("plugin"))}</th><th>${esc(L("capability"))}</th><th>${esc(L("run"))}</th><th>${esc(L("reason"))}</th><th>${esc(L("actions"))}</th></tr></thead><tbody>
       ${pending.map(a => { const root = a.projectRoot || ((s.projects || []).find(p => p.id === a.projectId) || {}).root || ""; return `<tr><td class="mono">${esc(a.id)}</td><td>${esc(a.plugin)}</td><td>${esc(a.capability)}</td><td class="mono">${esc(a.runId || L("noData"))}</td><td>${esc(a.reason || L("noData"))}</td><td><div class="row-actions">${root ? `<button class="ghost" data-action="approval" data-id="${esc(a.id)}" data-root="${esc(root)}" data-decision="approve" data-scope="once">${esc(L("approveOnce"))}</button><button class="ghost" data-action="approval" data-id="${esc(a.id)}" data-root="${esc(root)}" data-decision="approve" data-scope="run">${esc(L("approveRun"))}</button><button class="ghost danger" data-action="approval" data-id="${esc(a.id)}" data-root="${esc(root)}" data-decision="deny">${esc(L("reject"))}</button>` : esc(L("approvalNoProject"))}</div></td></tr>`; }).join("")}
@@ -248,8 +344,16 @@
   function renderLogs(s) {
     const logs = s.logs || [];
     const q = state.logQuery.toLowerCase();
-    const list = logs.map((l,i)=>({l,i})).filter(({l}) => !q || JSON.stringify(l).toLowerCase().includes(q));
-    return `<div class="filters"><input id="log-search" placeholder="${esc(L("filterPlaceholder"))}" value="${esc(state.logQuery)}"><span class="muted small">${esc(L("eventsCount",{n:list.length,total:logs.length}))}</span></div>
+    const levels = [...new Set(logs.map(l => l.Level || l.level).filter(Boolean))].sort();
+    const projects = s.projects || [];
+    const chosenProject = projects.find(p => p.id === state.logProject);
+    const list = logs.map((l,i)=>({l,i})).filter(({l}) => {
+      if (q && !JSON.stringify(l).toLowerCase().includes(q)) return false;
+      if (state.logLevel && String(l.Level || l.level || "") !== state.logLevel) return false;
+      if (chosenProject) { const text = JSON.stringify(l).toLowerCase(); if (!text.includes(String(chosenProject.name).toLowerCase()) && !text.includes(String(chosenProject.id).toLowerCase())) return false; }
+      return true;
+    });
+    return `<div class="filters"><input id="log-search" placeholder="${esc(L("filterPlaceholder"))}" value="${esc(state.logQuery)}"><select id="log-level"><option value="">${esc(L("allLevels"))}</option>${levels.map(lv => `<option value="${esc(lv)}"${lv === state.logLevel ? " selected" : ""}>${esc(lv)}</option>`).join("")}</select><select id="log-project-filter"><option value="">${esc(L("allProjects"))}</option>${projects.map(p => `<option value="${esc(p.id)}"${p.id === state.logProject ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select><span class="muted small">${esc(L("eventsCount",{n:list.length,total:logs.length}))}</span></div>
       <section class="panel"><div class="panel-head"><h2>${esc(L("title_logs"))}</h2></div>${list.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("time"))}</th><th>${esc(L("level"))}</th><th>${esc(L("event"))}</th><th>${esc(L("fields"))}</th></tr></thead><tbody>
       ${list.map(({l})=>`<tr><td>${esc(l.TS || l.ts || "")}</td><td>${esc(l.Level || l.level || "")}</td><td><strong>${esc(l.Name || l.name || "")}</strong></td><td><details><summary>${esc(L("fieldsTitle"))}</summary><pre class="pre">${esc(JSON.stringify(l.Fields || l.fields || {}, null, 2))}</pre></details></td></tr>`).join("")}
       </tbody></table></div>` : `<div class="empty">${esc(L("noLogs"))}</div>`}</section>`;
@@ -266,6 +370,43 @@
 truss plugin install &lt;generated.zip&gt;</pre></div></section>
       <section class="panel"><div class="panel-head"><h2>${esc(L("buildHistory"))}</h2><span class="muted small">${esc(L("eventsCount",{n:logs.length,total:logs.length}))}</span></div>${logs.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("time"))}</th><th>${esc(L("event"))}</th><th>${esc(L("fields"))}</th></tr></thead><tbody>${logs.map(l=>`<tr><td>${esc(l.TS||l.ts||"")}</td><td>${esc(l.Name||l.name||"")}</td><td><details><summary>${esc(L("fieldsTitle"))}</summary><pre class="pre">${esc(JSON.stringify(l.Fields||l.fields||{},null,2))}</pre></details></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">${esc(L("noBuildEvents"))}</div>`}</section>`;
   }
+  function hookPreviewText(h) {
+    const p = {hook_event:"session-start",host:"claude-code",tool:"Edit",project_name:"demo",project_root:h.projectRoot || "/project",workflow_ids:"default",active_round_id:"round-example",active_round_workflow:"default",active_round_node:"check",owner_session:"session-example",lease_expires_at:"2026-01-01T01:00:00Z",read_rounds:"round-read(owner)",goal_id:"goal-example",goal_text:"Finish the task",goal_stage:"dev",goal_rounds:"1",goal_max_rounds:"15",goal_no_progress:"0",goal_instructions:"；下一步：实现并验证",goal_last_error:"",goal_reason:"预算耗尽",stop_hook_active:"true",goal_status:"blocked"};
+    return (h.keys || []).map(k => `[${k}]\n` + String((h.effective || {})[k] || "").replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (m, name) => Object.prototype.hasOwnProperty.call(p, name) ? p[name] : m)).join("\n\n");
+  }
+  function renderHooks(s) {
+    const h = state.hookData, projects = s.projects || [];
+    if (!h) {
+      if (state.hookLoading) return `<section class="panel"><div class="empty">${esc(L("hookLoading"))}</div></section>`;
+      if (state.hookError) return `<section class="panel"><div class="notice">${esc(L("hookLoadFail", {message:state.hookError}))}</div></section>`;
+      return `<section class="panel"><div class="empty">${esc(L("hookNoData"))}</div></section>`;
+    }
+    const scopeName = state.hookScope === "project" && state.hookProjectId ? "project" : "global";
+    const scope = scopeName === "project" ? h.project : h.global;
+    const raw = scope.prompts || {}, effective = h.effective || {}, sources = h.sources || {}, draft = state.hookDraft || {};
+    const keys = h.keys || [], params = h.params || [], pid = state.hookProjectId || "";
+    const projectOptions = projects.map(p => `<option value="${esc(p.id)}"${p.id === pid ? " selected" : ""}>${esc(p.name)} (${esc(p.id)})</option>`).join("");
+    const claude = (h.install || {}).claudeCode || {}, dsh = (h.install || {}).dsh || {};
+    const rows = keys.map(key => {
+      let enabled = Object.prototype.hasOwnProperty.call(raw, key);
+      let value = enabled ? (raw[key] ?? "") : (effective[key] ?? "");
+      if (Object.prototype.hasOwnProperty.call(draft, key)) { enabled = draft[key].enabled; value = draft[key].value; }
+      return `<div class="hook-row"><div class="hook-row-head"><span class="mono">${esc(key)}</span><span class="badge">${esc(sources[key] || "default")}</span><label class="small"><input type="checkbox" data-hook-enabled="${esc(key)}" ${enabled ? "checked" : ""}> ${esc(L("hookOverride"))}</label></div><textarea class="hook-template" data-hook-key="${esc(key)}" rows="2" ${enabled ? "" : "disabled"}>${esc(value)}</textarea></div>`;
+    }).join("");
+    const warnings = (h.warnings || []).map(w => `<li>${esc(w)}</li>`).join("");
+    return `<div class="notice">${esc(L("hookIntro"))}</div>
+      ${state.hookDirty ? `<div class="notice">${esc(L("hookUnsaved"))}</div>` : ""}
+      <section class="panel"><div class="panel-body"><div class="row"><label>${esc(L("hookProject"))}: ${projects.length ? `<select id="hook-project">${projectOptions}</select>` : esc(L("hookNoProjects"))}</label><div class="row-actions"><button class="ghost${scopeName === "global" ? " active" : ""}" data-hook-scope="global" type="button">${esc(L("hookScopeGlobal"))}</button><button class="ghost${scopeName === "project" ? " active" : ""}" data-hook-scope="project" type="button" ${pid ? "" : "disabled"}>${esc(L("hookScopeProject"))}</button><button class="ghost" id="hook-reload" type="button">${esc(L("hookLoadBtn"))}</button></div></div>
+        <dl class="kv"><dt>${esc(L("hookGlobalPath"))}</dt><dd class="mono">${esc(h.globalPath || "")}</dd><dt>${esc(L("hookProjectPath"))}</dt><dd class="mono">${esc(h.projectPath || "")}</dd></dl>
+        ${warnings ? `<h3>${esc(L("hookWarnings"))}</h3><ul>${warnings}</ul>` : ""}
+        ${scope.error ? `<div class="notice">${esc(scope.error)}</div>` : ""}
+        <h3>${esc(L("hookInstalled"))}</h3><ul><li>${esc(L("hookClaudeInstalled"))}: ${claude.installed ? esc(L("hookPresent")) : esc(L("hookAbsent"))} <span class="mono muted small">${esc(claude.path || "")}</span></li><li>${esc(L("hookDshSettings"))}: ${dsh.settingsPresent ? esc(L("hookPresent")) : esc(L("hookAbsent"))} <span class="mono muted small">${esc(dsh.settingsPath || "")}</span></li><li>${esc(L("hookDshPrompt"))}: ${dsh.promptPresent ? esc(L("hookPresent")) : esc(L("hookAbsent"))} <span class="mono muted small">${esc(dsh.promptPath || "")}</span></li></ul>
+      </div></section>
+      <section class="panel"><div class="panel-head"><h2>${esc(L("hookParams"))}</h2></div><div class="panel-body"><p class="muted small">${esc(L("hookParamHint"))}</p><div class="row-actions">${params.map(p => `<button class="ghost" type="button" data-hook-param="${esc(p)}">{{${esc(p)}}}</button>`).join("")}</div><p class="muted small">${esc(L("hookClearHint"))}</p></div></section>
+      <section class="panel"><div class="panel-head"><h2>${esc(L("title_hooks"))} · ${esc(scopeName === "project" ? L("hookScopeProject") : L("hookScopeGlobal"))}</h2><div class="row-actions"><button class="primary" id="hook-save" type="button">${esc(L("hookSave"))}</button><button class="ghost danger" id="hook-reset" type="button">${esc(L("hookReset"))}</button></div></div><div class="panel-body">${rows}</div></section>
+      <section class="panel"><div class="panel-head"><h2>${esc(L("hookPreview"))}</h2></div><div class="panel-body"><pre class="pre">${esc(hookPreviewText(h))}</pre></div></section>`;
+  }
+
   function render() {
     const s = state.snap || {};
     const v = state.view;
@@ -281,19 +422,128 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     else if (v === "logs") $("#content").innerHTML = renderLogs(s);
     else if (v === "choreographer") $("#content").innerHTML = renderChoreographer(s);
     else if (v === "build") $("#content").innerHTML = renderBuild(s);
+    else if (v === "hooks") $("#content").innerHTML = renderHooks(s);
     else $("#content").textContent = L("unknownView");
-    $$("[data-action=go]").forEach(el => el.onclick = (e) => { e.preventDefault(); state.view = el.dataset.view; render(); });
+    $$("[data-action=go]").forEach(el => el.onclick = (e) => { e.preventDefault(); setView(el.dataset.view); });
     $$("[data-action=open-ui]").forEach(el => el.onclick = () => openPluginUI(el.dataset.plugin));
     $$("[data-action=cancel-run]").forEach(el => el.onclick = () => cancelRun(el));
     $$("[data-action=approval]").forEach(el => el.onclick = () => decideApproval(el));
+    $$("[data-action=load-journal]").forEach(el => el.onclick = () => loadRoundJournal(el));
+    $$("[data-action=round-finish]").forEach(el => el.onclick = () => roundAction(el, "finish"));
+    $$("[data-action=round-abort]").forEach(el => el.onclick = () => roundAction(el, "abort"));
+    $$("[data-action=copy-cli]").forEach(el => el.onclick = () => copyRoundCLI(el));
+    $$("[data-action=install-builtin]").forEach(el => el.onclick = () => installBuiltinPlugin(el));
+    $$("[data-action=uninstall-plugin]").forEach(el => el.onclick = () => uninstallPlugin(el));
+    $$("[data-action=start-plugin]").forEach(el => el.onclick = () => pluginLifecycle(el, "open"));
+    $$("[data-action=close-plugin]").forEach(el => el.onclick = () => pluginLifecycle(el, "close"));
+    const pluginUpload = $("#plugin-upload"); if (pluginUpload) pluginUpload.onclick = installPluginZip;
+    $$("[data-hook-scope]").forEach(el => el.onclick = () => { if (el.disabled) return; state.hookScope = el.dataset.hookScope; state.hookDraft = null; state.hookDirty = false; state.hookActiveKey = ""; render(); });
+    const hp = $("#hook-project"); if (hp) hp.onchange = () => { state.hookProjectId = hp.value; state.hookLoadedKey = ""; state.hookData = null; state.hookDraft = null; state.hookDirty = false; ensureHooks(true); render(); };
+    const hr = $("#hook-reload"); if (hr) hr.onclick = () => ensureHooks(true);
+    $$("[data-hook-enabled]").forEach(cb => cb.onchange = () => {
+      const key = cb.dataset.hookEnabled, ta = document.querySelector(`textarea[data-hook-key="${key}"]`); if (!ta) return;
+      ta.disabled = !cb.checked; state.hookDirty = true; state.hookDraft = state.hookDraft || {};
+      state.hookDraft[key] = {enabled:cb.checked, value:ta.value};
+      if (cb.checked) ta.focus();
+    });
+    $$(".hook-template").forEach(ta => {
+      ta.onfocus = () => { state.hookActiveKey = ta.dataset.hookKey; };
+      ta.oninput = () => { state.hookDirty = true; state.hookDraft = state.hookDraft || {}; state.hookDraft[ta.dataset.hookKey] = {enabled:!ta.disabled, value:ta.value}; };
+    });
+    $$("[data-hook-param]").forEach(b => b.onclick = () => insertHookParam(b.dataset.hookParam));
+    const hs = $("#hook-save"); if (hs) hs.onclick = saveHooks;
+    const hreset = $("#hook-reset"); if (hreset) hreset.onclick = resetHooks;
+    const goalStartBtn = $("#goal-start"); if (goalStartBtn) goalStartBtn.onclick = startGoal;
+    $$("[data-action=goal-check]").forEach(el => el.onclick = () => goalAction(el, "check"));
+    $$("[data-action=goal-finish]").forEach(el => el.onclick = () => goalAction(el, "finish"));
+    $$("[data-action=goal-abort]").forEach(el => el.onclick = () => goalAction(el, "abort"));
     const search = $("#log-search"); if (search) search.oninput = () => { state.logQuery = search.value; render(); const n = $("#log-search"); if(n){ n.focus(); n.setSelectionRange(n.value.length,n.value.length); } };
+    const logLevel = $("#log-level"); if (logLevel) logLevel.onchange = () => { state.logLevel = logLevel.value; render(); };
+    const logProject = $("#log-project-filter"); if (logProject) logProject.onchange = () => { state.logProject = logProject.value; render(); };
     renderSignals();
   }
-  async function loadSnap() { state.snap = await api("/v1/workbench/snapshot"); }
-  async function refresh() { try { await loadSnap(); render(); } catch(e) { if(e.status === 401) { state.me = null; state.snap = null; showSignIn("signinExpired", true); } else $("#content").innerHTML = `<div class="notice">${esc(L("loadSnapshotFail",{message:e.message}))}</div>`; } }
+  async function loadSnap() { state.snap = await api("/v1/workbench/snapshot"); startLive(); }
+  let liveES = null, liveReady = false;
+  function stopLive() { if (liveES) { liveES.close(); liveES = null; } liveReady = false; }
+  function startLive() {
+    if (liveES || !state.autoRefresh || !state.me || !state.snap || typeof EventSource === "undefined" || document.hidden) return;
+    const es = new EventSource("/v1/workbench/events");
+    liveES = es;
+    es.onopen = () => { if (liveES === es) liveReady = true; };
+    es.addEventListener("snapshot", ev => {
+      if (liveES !== es) return;
+      try { state.snap = JSON.parse(ev.data); if (!(state.view === "hooks" && state.hookDirty)) render(); } catch {}
+    });
+    es.onerror = () => { if (liveES === es) { es.close(); liveES = null; liveReady = false; } };
+  }
+  async function refresh(force) {
+    if (state.view === "hooks" && state.hookDirty && force !== true) { toast("bad", L("hookUnsaved")); return; }
+    try { await loadSnap(); render(); } catch(e) { if(e.status === 401) { state.me = null; state.snap = null; showSignIn("signinExpired", true); } else $("#content").innerHTML = `<div class="notice">${esc(L("loadSnapshotFail",{message:e.message}))}</div>`; }
+  }
+  function setView(v) {
+    if (state.view === "hooks" && v !== "hooks") { state.hookDraft = null; state.hookDirty = false; state.hookActiveKey = ""; }
+    state.view = v;
+    if (v === "hooks") ensureHooks();
+    render();
+  }
+  function ensureHooks(force = false) {
+    const projects = (state.snap || {}).projects || [];
+    let pid = state.hookProjectId || "";
+    if (pid && !projects.some(p => p.id === pid)) { pid = ""; state.hookProjectId = ""; state.hookLoadedKey = ""; state.hookData = null; state.hookDraft = null; state.hookDirty = false; }
+    if (!pid && projects.length && !state.hookLoadedKey) { pid = projects[0].id; state.hookProjectId = pid; }
+    if (!pid) state.hookScope = "global";
+    const key = pid || "__global__";
+    if (!force && state.hookLoadedKey === key && state.hookData) return;
+    state.hookLoading = key; state.hookError = "";
+    api("/v1/workbench/hooks?project=" + encodeURIComponent(pid)).then(d => {
+      if ((state.hookProjectId || "") !== pid) return;
+      state.hookData = d.hooks || d; state.hookLoadedKey = key; state.hookLoading = ""; state.hookDirty = false; state.hookDraft = null; render();
+    }).catch(e => {
+      if ((state.hookProjectId || "") !== pid) return;
+      state.hookLoading = ""; state.hookError = (e && e.message) || String(e); render();
+      if (e && e.status === 401) actionFailure(e);
+    });
+  }
+  function hookProjectLabel(scope) { return scope === "project" ? L("hookScopeProject") : L("hookScopeGlobal"); }
+  async function saveHooks() {
+    const h = state.hookData, scope = state.hookScope === "project" && state.hookProjectId ? "project" : "global", pid = state.hookProjectId || "";
+    if (!h) return;
+    const prompts = {};
+    $$("[data-hook-enabled]").forEach(cb => {
+      if (!cb.checked) return;
+      const key = cb.dataset.hookEnabled, ta = document.querySelector(`textarea[data-hook-key="${key}"]`);
+      if (ta) prompts[key] = ta.value;
+    });
+    if (scope === "project" && !pid) { toast("bad", L("hookNoProjects")); return; }
+    const url = scope === "project" ? "/v1/workbench/hooks/project?project=" + encodeURIComponent(pid) : "/v1/workbench/hooks/global";
+    try {
+      const d = await api(url, {method:"PUT", body:JSON.stringify({prompts})});
+      state.hookData = d.hooks || d; state.hookLoadedKey = pid || "__global__"; state.hookDraft = null; state.hookDirty = false; toast("ok", L("hookSaved")); render();
+    } catch(e) { if (e && e.status === 401) actionFailure(e); else toast("bad", L("hookLoadFail", {message:(e && e.message) || String(e)})); }
+  }
+  async function resetHooks() {
+    const scope = state.hookScope === "project" && state.hookProjectId ? "project" : "global", pid = state.hookProjectId || "";
+    if (!confirm(L("hookResetConfirm", {scope:hookProjectLabel(scope)}))) return;
+    const url = scope === "project" ? "/v1/workbench/hooks/project?project=" + encodeURIComponent(pid) : "/v1/workbench/hooks/global";
+    try {
+      const d = await api(url, {method:"DELETE"});
+      state.hookData = d.hooks || d; state.hookLoadedKey = pid || "__global__"; state.hookDraft = null; state.hookDirty = false; toast("ok", L("hookResetDone")); render();
+    } catch(e) { if (e && e.status === 401) actionFailure(e); else toast("bad", L("hookLoadFail", {message:(e && e.message) || String(e)})); }
+  }
+  function insertHookParam(param) {
+    const key = state.hookActiveKey;
+    if (!key) { toast("bad", L("hookParamHint")); return; }
+    const ta = document.querySelector(`textarea[data-hook-key="${key}"]`);
+    if (!ta || ta.disabled) { toast("bad", L("hookParamHint")); return; }
+    const token = "{{" + param + "}}", start = ta.selectionStart ?? ta.value.length, end = ta.selectionEnd ?? start;
+    ta.value = ta.value.slice(0, start) + token + ta.value.slice(end);
+    ta.focus(); ta.selectionStart = ta.selectionEnd = start + token.length;
+    ta.dispatchEvent(new Event("input", {bubbles:true}));
+  }
   let pollBusy = false;
   async function pollRefresh() {
-    if (document.hidden || !state.autoRefresh || !state.me || !state.snap || pollBusy) return;
+    if (document.hidden || !state.autoRefresh || !state.me || !state.snap || pollBusy || liveReady) return;
+    if (state.view === "hooks" && state.hookDirty) return;
     pollBusy = true;
     try { await loadSnap(); render(); }
     catch(e) { if (e && e.status === 401) { state.me = null; state.snap = null; showSignIn("signinExpired", true); } }
@@ -326,6 +576,129 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
       if (e && e.status === 401) actionFailure(e); else toast("bad", L("approvalDecisionFail", {message:(e && e.message) || String(e)}));
     }
   }
+  async function loadRoundJournal(el) {
+    const {project, round, root} = el.dataset;
+    if (!round || !root) { toast("bad", L("roundActionFail", {message:L("approvalNoProject")})); return; }
+    el.disabled = true;
+    try {
+      const d = await api("/v1/project/round/journal", {method:"POST", headers:{"X-Truss-Project":root}, body:JSON.stringify({dir:root, round})});
+      state.journals[journalKey(project, round)] = d.result || d;
+      render();
+    } catch(e) {
+      el.disabled = false;
+      if (e && e.status === 401) actionFailure(e); else toast("bad", L("journalLoadFail", {message:(e && e.message) || String(e)}));
+    }
+  }
+  async function roundAction(el, kind) {
+    const {round, fencing, root} = el.dataset;
+    if (!round || !root) { toast("bad", L("roundActionFail", {message:L("approvalNoProject")})); return; }
+    const summary = prompt(L(kind === "finish" ? "roundFinishPrompt" : "roundAbortPrompt", {id:round}), L(kind === "finish" ? "roundFinishDefault" : "roundAbortDefault"));
+    if (summary === null) return;
+    if (!summary.trim()) { toast("bad", L("roundActionFail", {message:"summary required"})); return; }
+    if (!confirm(L(kind === "finish" ? "confirmRoundFinish" : "confirmRoundAbort", {id:round}))) return;
+    el.disabled = true;
+    try {
+      await api("/v1/project/round/finish", {method:"POST", headers:{"X-Truss-Project":root}, body:JSON.stringify({dir:root, round, fencing:Number(fencing), outcome:kind === "finish" ? "ok" : "failed", summary, actor:"human"})});
+      toast("ok", L(kind === "finish" ? "roundFinishSuccess" : "roundAbortSuccess", {id:round}));
+      await refresh();
+    } catch(e) {
+      el.disabled = false;
+      if (e && e.status === 401) actionFailure(e); else toast("bad", L("roundActionFail", {message:(e && e.message) || String(e)}));
+    }
+  }
+  function copyRoundCLI(el) {
+    const {round, fencing, root} = el.dataset;
+    const command = `truss twc round finish -round ${round} -fencing ${fencing} -outcome ok -summary "Completed" -dir "${root || "."}"`;
+    const fallback = () => { toast("ok", L("copyCliPrompt", {command})); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(command).then(() => toast("ok", L("copyCliSuccess"))).catch(fallback);
+    } else fallback();
+  }
+  function pluginActionFailure(e) {
+    if (e && e.status === 401) actionFailure(e); else toast("bad", L("pluginActionFailed", {message:(e && e.message) || String(e)}));
+  }
+  function pluginInstalledToast(d) {
+    toast("ok", L("pluginInstalled"));
+    if (d && d.activated === false) toast("bad", L("pluginActivationFailed", {message:d.activationError || ""}));
+  }
+  async function installPluginZip() {
+    const input = $("#plugin-file"), btn = $("#plugin-upload");
+    const file = input && input.files && input.files[0];
+    if (!file) { toast("bad", L("chooseZip")); return; }
+    if (btn) btn.disabled = true;
+    try {
+      const d = await api("/v1/plugins/install", {method:"POST", headers:{"Content-Type":"application/zip"}, body:await file.arrayBuffer()});
+      input.value = "";
+      pluginInstalledToast(d);
+      await refresh();
+    } catch(e) { pluginActionFailure(e); }
+    finally { if (btn) btn.disabled = false; }
+  }
+  async function installBuiltinPlugin(el) {
+    const id = el.dataset.id || "";
+    if (!id) return;
+    el.disabled = true; el.textContent = L("actionWorking");
+    try {
+      const d = await api("/v1/workbench/plugins/install-builtin", {method:"POST", body:JSON.stringify({id})});
+      pluginInstalledToast(d);
+      await refresh();
+    } catch(e) { el.disabled = false; pluginActionFailure(e); }
+  }
+  async function uninstallPlugin(el) {
+    const id = el.dataset.id || "", name = el.dataset.name || id;
+    if (!id || !confirm(L("confirmUninstall", {name}))) return;
+    el.disabled = true;
+    try {
+      await api(`/v1/plugins/${encodeURIComponent(id)}`, {method:"DELETE"});
+      toast("ok", L("pluginUninstalled", {name}));
+      await refresh();
+    } catch(e) { el.disabled = false; pluginActionFailure(e); }
+  }
+  async function pluginLifecycle(el, action) {
+    const id = el.dataset.id || "";
+    if (!id) return;
+    el.disabled = true; el.textContent = L("actionWorking");
+    try {
+      await api(`/v1/plugins/${encodeURIComponent(id)}/${action}`, {method:"POST", body:"{}"});
+      await refresh();
+    } catch(e) { el.disabled = false; pluginActionFailure(e); }
+  }
+  async function startGoal() {
+    const btn = $("#goal-start"), text = ($("#goal-text") && $("#goal-text").value || "").trim(), projectId = $("#goal-project") && $("#goal-project").value || "";
+    const project = (state.snap && state.snap.projects || []).find(p => p.id === projectId);
+    if (!text || !project || !project.root) { toast("bad", L("goalActionFail", {message:"goal text and project are required"})); return; }
+    const payload = {goal:text, template:$("#goal-template") && $("#goal-template").value || "dev", workflow:($("#goal-workflow") && $("#goal-workflow").value || "").trim(), budget:{maxRounds:Number($("#goal-max") && $("#goal-max").value) || 15}};
+    const sid = ($("#goal-session") && $("#goal-session").value || "").trim(); if (sid) payload.sessionId = sid;
+    if (btn) { btn.disabled = true; btn.textContent = L("actionWorking"); }
+    try {
+      await api("/v1/project/goal/start", {method:"POST", headers:{"X-Truss-Project":project.root}, body:JSON.stringify(payload)});
+      toast("ok", L("goalStarted")); await refresh();
+    } catch(e) {
+      if (btn) { btn.disabled = false; btn.textContent = L("goalStartBtn"); }
+      if (e && e.status === 401) actionFailure(e); else toast("bad", L("goalActionFail", {message:(e && e.message) || String(e)}));
+    }
+  }
+  async function goalAction(el, action) {
+    const root = el.dataset.root || "";
+    if (!root) { toast("bad", L("goalActionFail", {message:"missing project root"})); return; }
+    const payload = {dir:root};
+    if (action === "finish" || action === "abort") {
+      const finish = action === "finish";
+      const reason = prompt(L(finish ? "goalFinishPrompt" : "goalAbortPrompt"), L(finish ? "goalFinishDefault" : "goalAbortDefault"));
+      if (reason === null) return;
+      if (!confirm(L(finish ? "goalConfirmFinish" : "goalConfirmAbort"))) return;
+      payload.reason = reason; if (finish) payload.outcome = "done";
+    }
+    const old = el.textContent; el.disabled = true; el.textContent = L("actionWorking");
+    try {
+      await api(`/v1/project/goal/${action}`, {method:"POST", headers:{"X-Truss-Project":root}, body:JSON.stringify(payload)});
+      toast("ok", action === "finish" ? L("goalDoneToast") : action === "abort" ? L("goalAbortedToast") : L("goalCheckRequested"));
+      await refresh();
+    } catch(e) {
+      el.disabled = false; el.textContent = old;
+      if (e && e.status === 401) actionFailure(e); else toast("bad", L("goalActionFail", {message:(e && e.message) || String(e)}));
+    }
+  }
   async function openPluginUI(plugin) {
     try { const d = await api(`/v1/plugins/${encodeURIComponent(plugin)}/ui-ticket`, {method:"POST", body:"{}"}); window.open(d.url, "_blank", "noopener"); }
     catch(e) { alert(L("openUiFail", {message:e.message})); }
@@ -342,10 +715,18 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     state.me = null; state.snap = null; showSignIn("signinLoggedOut", false);
   };
   $("#refresh").onclick = refresh;
-  $("#auto-toggle").onclick = () => { state.autoRefresh = !state.autoRefresh; updateAutoToggle(); if (state.autoRefresh) pollRefresh(); };
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) pollRefresh(); });
+  $("#auto-toggle").onclick = () => { state.autoRefresh = !state.autoRefresh; updateAutoToggle(); if (state.autoRefresh) { startLive(); pollRefresh(); } else stopLive(); };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { startLive(); pollRefresh(); } else stopLive(); });
+  document.addEventListener("keydown", (e) => {
+    const tag = String((e.target && e.target.tagName) || "").toUpperCase();
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "r") { e.preventDefault(); refresh(); }
+    else if (e.key === "p") { e.preventDefault(); $("#auto-toggle").click(); }
+    else if (e.key === "/" && state.view === "logs") { const el = $("#log-search"); if (el) { e.preventDefault(); el.focus(); } }
+    else if (e.key === "?") { toast("ok", L("shortcutsHint")); }
+  });
   setInterval(pollRefresh, 2000);
-  $$(".nav button").forEach(b => b.onclick = () => { state.view = b.dataset.view; render(); });
+  $$(".nav button").forEach(b => b.onclick = () => setView(b.dataset.view));
 
   applyLanguage();
   (async () => {

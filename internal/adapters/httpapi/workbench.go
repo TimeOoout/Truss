@@ -12,6 +12,7 @@ import (
 	"embed"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -27,8 +28,13 @@ import (
 var workbenchAssets embed.FS
 
 type WorkbenchDeps struct {
-	DataDir  string
-	Snapshot func() (any, error)
+	DataDir        string
+	Snapshot       func() (any, error)
+	BuiltinBundles []string
+	BuiltinZip     func(id string) ([]byte, error)
+	HooksGet       func(projectID string) (any, error)
+	HooksSave      func(scope, projectID string, prompts map[string]string) (any, error)
+	HooksReset     func(scope, projectID string) (any, error)
 }
 
 func WithWorkbench(deps WorkbenchDeps) Option {
@@ -402,7 +408,167 @@ func (w *workbenchManager) register(mux *http.ServeMux, deps routerDeps, caps Ca
 		if deps.logs != nil {
 			m["logs"] = deps.logs(200)
 		}
+		bundles := w.deps.BuiltinBundles
+		if bundles == nil {
+			bundles = []string{}
+		}
+		m["builtinBundles"] = bundles
 		writeJSON(rw, http.StatusOK, m)
+	})
+	mux.HandleFunc("GET /v1/workbench/events", func(rw http.ResponseWriter, r *http.Request) {
+		if !wbIsAuth(r) && !authorized(r, caps.Token, caps.Insecure) {
+			writeJSON(rw, http.StatusUnauthorized, map[string]any{"error": "需要工作台会话"})
+			return
+		}
+		if deps.workbench == nil || deps.workbench.Snapshot == nil {
+			writeJSON(rw, http.StatusServiceUnavailable, map[string]any{"error": "工作台数据未接入"})
+			return
+		}
+		flusher, ok := rw.(http.Flusher)
+		if !ok {
+			writeJSON(rw, http.StatusInternalServerError, map[string]any{"error": "当前响应不支持事件流"})
+			return
+		}
+		_ = http.NewResponseController(rw).SetWriteDeadline(time.Time{})
+		rw.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
+		rw.Header().Set("Cache-Control", "no-store")
+		rw.Header().Set("Connection", "keep-alive")
+		rw.Header().Set("X-Accel-Buffering", "no")
+		send := func() bool {
+			v, err := deps.workbench.Snapshot()
+			if err != nil {
+				return false
+			}
+			m, ok := v.(map[string]any)
+			if !ok {
+				m = map[string]any{"data": v}
+			}
+			m["version"] = deps.version
+			m["dataDir"] = deps.dataDir
+			if deps.logs != nil {
+				m["logs"] = deps.logs(200)
+			}
+			bundles := w.deps.BuiltinBundles
+			if bundles == nil {
+				bundles = []string{}
+			}
+			m["builtinBundles"] = bundles
+			raw, jerr := json.Marshal(m)
+			if jerr != nil {
+				return false
+			}
+			if _, werr := fmt.Fprintf(rw, "event: snapshot\ndata: %s\n\n", raw); werr != nil {
+				return false
+			}
+			flusher.Flush()
+			return true
+		}
+		if !send() {
+			return
+		}
+		ticker := time.NewTicker(2 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-r.Context().Done():
+				return
+			case <-ticker.C:
+				if !send() {
+					return
+				}
+			}
+		}
+	})
+	hooksAllowed := func(r *http.Request) bool {
+		return wbIsAuth(r) || authorized(r, caps.Token, caps.Insecure)
+	}
+	mux.HandleFunc("GET /v1/workbench/hooks", func(rw http.ResponseWriter, r *http.Request) {
+		if !hooksAllowed(r) {
+			writeJSON(rw, http.StatusUnauthorized, map[string]any{"error": "需要工作台会话"})
+			return
+		}
+		if w.deps.HooksGet == nil {
+			writeJSON(rw, http.StatusServiceUnavailable, map[string]any{"error": "hooks 配置未接入"})
+			return
+		}
+		v, err := w.deps.HooksGet(strings.TrimSpace(r.URL.Query().Get("project")))
+		if err != nil {
+			writeJSON(rw, http.StatusBadRequest, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(rw, http.StatusOK, map[string]any{"ok": true, "hooks": v})
+	})
+	saveHooks := func(scope string) http.HandlerFunc {
+		return func(rw http.ResponseWriter, r *http.Request) {
+			if !hooksAllowed(r) {
+				writeJSON(rw, http.StatusUnauthorized, map[string]any{"error": "需要工作台会话"})
+				return
+			}
+			if w.deps.HooksSave == nil {
+				writeJSON(rw, http.StatusServiceUnavailable, map[string]any{"error": "hooks 配置未接入"})
+				return
+			}
+			var req struct {
+				Prompts map[string]string `json:"prompts"`
+			}
+			dec := json.NewDecoder(http.MaxBytesReader(rw, r.Body, 64<<10))
+			dec.DisallowUnknownFields()
+			if err := dec.Decode(&req); err != nil {
+				writeJSON(rw, http.StatusBadRequest, map[string]any{"error": "提示词配置请求非法: " + err.Error()})
+				return
+			}
+			v, err := w.deps.HooksSave(scope, strings.TrimSpace(r.URL.Query().Get("project")), req.Prompts)
+			if err != nil {
+				writeJSON(rw, http.StatusBadRequest, map[string]any{"error": err.Error()})
+				return
+			}
+			writeJSON(rw, http.StatusOK, map[string]any{"ok": true, "hooks": v})
+		}
+	}
+	mux.HandleFunc("PUT /v1/workbench/hooks/global", saveHooks("global"))
+	mux.HandleFunc("PUT /v1/workbench/hooks/project", saveHooks("project"))
+	resetHooks := func(scope string) http.HandlerFunc {
+		return func(rw http.ResponseWriter, r *http.Request) {
+			if !hooksAllowed(r) {
+				writeJSON(rw, http.StatusUnauthorized, map[string]any{"error": "需要工作台会话"})
+				return
+			}
+			if w.deps.HooksReset == nil {
+				writeJSON(rw, http.StatusServiceUnavailable, map[string]any{"error": "hooks 配置未接入"})
+				return
+			}
+			v, err := w.deps.HooksReset(scope, strings.TrimSpace(r.URL.Query().Get("project")))
+			if err != nil {
+				writeJSON(rw, http.StatusBadRequest, map[string]any{"error": err.Error()})
+				return
+			}
+			writeJSON(rw, http.StatusOK, map[string]any{"ok": true, "hooks": v})
+		}
+	}
+	mux.HandleFunc("DELETE /v1/workbench/hooks/global", resetHooks("global"))
+	mux.HandleFunc("DELETE /v1/workbench/hooks/project", resetHooks("project"))
+	mux.HandleFunc("POST /v1/workbench/plugins/install-builtin", func(rw http.ResponseWriter, r *http.Request) {
+		if !wbIsAuth(r) && !authorized(r, caps.Token, caps.Insecure) {
+			writeJSON(rw, http.StatusUnauthorized, map[string]any{"error": "需要工作台会话"})
+			return
+		}
+		if w.deps.BuiltinZip == nil {
+			writeJSON(rw, http.StatusServiceUnavailable, map[string]any{"error": "未接入内嵌插件包"})
+			return
+		}
+		var req struct {
+			ID string `json:"id"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(rw, r.Body, 16<<10)).Decode(&req); err != nil || strings.TrimSpace(req.ID) == "" {
+			writeJSON(rw, http.StatusBadRequest, map[string]any{"error": "需要 builtin id"})
+			return
+		}
+		raw, err := w.deps.BuiltinZip(strings.TrimSpace(req.ID))
+		if err != nil {
+			writeJSON(rw, http.StatusBadRequest, map[string]any{"error": err.Error()})
+			return
+		}
+		writeInstallZipResponse(rw, deps.store, raw)
 	})
 }
 

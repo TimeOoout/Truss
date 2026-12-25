@@ -170,6 +170,7 @@ internal/host/                      Host 基础：项目路径/ID、ProjectConte
 # services — 领域用例与 workflow builtin 服务
 internal/services/devbuiltins/      开发 workflow builtin（project-check / go-test / go-vet / cross-build / doc-sync / fix / consolidate）
 internal/services/goalservice/      Goal 状态机：预算/重试/验收、goal 持久化与阶段推进服务
+internal/services/hookconfig/       Hook 提示词模板配置（默认模板、校验、global/project 合并、渲染、原子存取）
 internal/services/pluginconfig/     插件有效配置合并（默认 < 工作区 < 项目）
 internal/services/recordsbuiltins/  标准记录 builtin（records-validate / index-build / CR record）
 internal/services/roundhost/         Host round action、活动 run 互斥与 run 准入适配
@@ -292,7 +293,7 @@ Signed-off-by: Your Real Name <you@example.com>
 只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.7.0-beta**：第十八轮 CR-371～CR-374 验收通过；0096 插件 Web UI、0097 rounds.lock 迁移、0098 惰性 round/write+read access、0099 只读工作台（登录/ticket/cookie/双语）已实现；0100 便携开发包设计已归档待后续；0101 工作台受控控制台 Slice 1 已实现（审批、停止 active run、自动刷新/反馈）。
+当前为 **v2.7.0-beta**：第十八轮 CR-371～CR-374 验收通过；0096 插件 Web UI、0097 rounds.lock 迁移、0098 惰性 round/write+read access、0099 只读工作台（登录/ticket/cookie/双语）已实现；0100 便携开发包设计已归档待后续；0101 工作台受控控制台 Slice 1 已实现（审批、停止 active run、自动刷新/反馈）；0101 Slice 2–5 已实现（Rounds/Run 详情与控制、插件管理、Hooks 提示词模板配置、Goals 控制与 SSE）。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 许可与社区

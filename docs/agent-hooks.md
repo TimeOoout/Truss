@@ -110,3 +110,12 @@ WorkflowDAG 节点新增可选 `decision` 字段，用于长任务中途让 agen
 - 回答字符串以 JSON 字符串成为该节点输出，下游可用 `${choose-approach.output}`；继续后 run 回到 `running`；
 - `timeoutSeconds` 省略时 decision 节点不设自动超时（等待人/agent）；显式设置则按超时失败；
 - `decision` 节点需要宿主正在执行该 run（进程存活），回答文件写入 `runs/workflows/<run-id>/decision/<node>.answer.json`。
+
+## 提示词模板配置（0101 Slice 4）
+
+`truss hook` 的提示文本拆为 16 个模板 key（sessionStartIntro / sessionStartWorkflows / sessionStartOwnedRound / sessionStartOtherWriteRound / sessionStartReadRounds / sessionStartGoal / preToolNoRound / preToolOtherOwner / preToolGoalStageMismatch / postToolVerify / stopRoundOpen / stopGoalBlocked / stopGoalExhausted / stopGoalDone / stopGoalHalted / stopGoalHostError）。未配置时使用 `internal/services/hookconfig` 的内置默认模板，与 0101 前的提示文本等价；配置只替换提示文本，**不改变** allow/block 判定和退出码。
+
+- 全局：`<dataDir>/hooks/config.json`；项目：`<projectRoot>/truss.project/hooks.json`。
+- 文件 schema：`truss.hook-config/v1`，`prompts` 是允许 key → 字符串。占位符白名单与 0101 devnote 一致（`{{hook_event}}`、`{{project_name}}`、`{{workflow_ids}}`、`{{active_round_id}}`、`{{owner_session}}`、`{{goal_id}}`、`{{goal_stage}}` 等）；未知 key/占位符、单模板 >16 KiB、总 >64 KiB 拒绝保存。空字符串表示显式清空该段；删除 key 则恢复继承。
+- 合并顺序 default < global < project（按 key）；每次 hook 事件重新读取配置，保存后下一次调用立即生效。手工破坏/非法的配置层会被忽略并回退到下层/默认模板，不崩溃；warning 在 `GET /v1/workbench/hooks` 返回。
+- 工作台 Hooks 页可查看默认/全局/项目/最终生效模板、来源、参数、配置路径和 Claude Code/DSH 安装文件状态；编辑保存或重置覆盖使用工作台 cookie + Origin + X-Truss-CSRF；也可用 `PUT/DELETE /v1/workbench/hooks/{global|project}` 与 `GET /v1/workbench/hooks?project=<id>`（admin token 或工作台会话）。

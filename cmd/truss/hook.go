@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TimeOoout/truss/internal/services/hookconfig"
 	"github.com/TimeOoout/truss/twc/project"
 )
 
@@ -292,11 +293,39 @@ func eventOwnsRound(event hookEvent, round *activeRound) bool {
 	return strings.TrimSpace(round.OwnerSessionID) == sessionID
 }
 
-func roundOwnerBlockMessage(round *activeRound) string {
-	if strings.TrimSpace(round.OwnerSessionID) == "" {
-		return fmt.Sprintf("当前项目的 active write round %s 未绑定 owner session（lease 到 %s；可能由旧版本或非 DSH 终端启动）；只读问答可继续，编辑请等待该 round finish 或 lease 过期。（truss hook: active round has no session owner）", round.ID, round.Lease.Format(time.RFC3339))
+func currentHookConfig(pjDir string) hookconfig.Resolved {
+	dataDir := strings.TrimSpace(hookDataDir)
+	if dataDir == "" {
+		dataDir = defaultDataDir()
 	}
-	return fmt.Sprintf("当前项目的 active write round %s 属于另一个 DSH 会话（owner session %s，lease 到 %s）；只读问答可继续，编辑请等待该 round finish 或 lease 过期，不要抢占、不要自动开第二个。（truss hook: active round owned by another session）", round.ID, round.OwnerSessionID, round.Lease.Format(time.RFC3339))
+	return hookconfig.Load(dataDir, filepath.Dir(pjDir))
+}
+
+func currentHookProjectName(pjDir string) string {
+	root := filepath.Dir(pjDir)
+	if raw, err := os.ReadFile(filepath.Join(pjDir, "project.json")); err == nil {
+		var p struct {
+			Name string `json:"name"`
+		}
+		if json.Unmarshal(raw, &p) == nil && strings.TrimSpace(p.Name) != "" {
+			return p.Name
+		}
+	}
+	return filepath.Base(root)
+}
+
+func hookRoundParams(round *activeRound) map[string]string {
+	if round == nil {
+		return map[string]string{}
+	}
+	owner := strings.TrimSpace(round.OwnerSessionID)
+	if owner == "" {
+		owner = "未绑定"
+	}
+	return map[string]string{
+		"active_round_id": round.ID, "active_round_workflow": round.Workflow, "active_round_node": round.Node,
+		"owner_session": owner, "lease_expires_at": round.Lease.Format(time.RFC3339),
+	}
 }
 
 func hookDecision(event hookEvent) hookResult {
@@ -325,6 +354,23 @@ func hookDecision(event hookEvent) hookResult {
 	if writeRound != nil && ownedWriteRound == nil {
 		goal = nil
 	}
+	cfg := currentHookConfig(pjDir)
+	params := map[string]string{
+		"hook_event": strings.TrimSpace(event.Event), "host": strings.TrimSpace(event.Host),
+		"tool": strings.TrimSpace(event.Tool), "project_name": currentHookProjectName(pjDir),
+		"project_root": filepath.Dir(pjDir),
+	}
+	if params["tool"] == "" {
+		params["tool"] = strings.TrimSpace(event.ToolName)
+	}
+	renderPrompt := func(key string) string {
+		return hookconfig.Render(cfg.Effective[key], params)
+	}
+	mergeRoundParams := func(round *activeRound) {
+		for k, v := range hookRoundParams(round) {
+			params[k] = v
+		}
+	}
 	switch strings.ToLower(strings.TrimSpace(event.Event)) {
 	case "session-start", "sessionstart", "userpromptsubmit", "user-prompt-submit":
 		files, _ := project.ListWorkflowFiles(pjDir)
@@ -333,16 +379,17 @@ func hookDecision(event hookEvent) hookResult {
 			ids = append(ids, wf.ID)
 		}
 		var b strings.Builder
-		b.WriteString("[Truss hook] 本项目使用 Truss workflow 治理：不要自己反复重放检查步骤。\n")
+		params["workflow_ids"] = strings.Join(ids, ", ")
+		b.WriteString(renderPrompt("sessionStartIntro"))
 		if len(ids) > 0 {
-			b.WriteString("可用 workflow: " + strings.Join(ids, ", ") + "\n")
-			b.WriteString("纯问答/只读不需要 round，也不受项目 active write round 阻塞；准备修改项目文件时，再运行 `truss twc context -workflow <id> -node <入口节点>` + `truss twc round start -workflow <id> -node <节点> --access write`。\n")
+			b.WriteString(renderPrompt("sessionStartWorkflows"))
 		}
-		b.WriteString("修改后用 `truss run -workflow <id> .` 执行编排，失败时只读失败节点输出再修。\n")
 		if r := ownedWriteRound; r != nil {
-			b.WriteString(fmt.Sprintf("当前活动 write round: %s（workflow=%s node=%s，owner=当前会话）", r.ID, r.Workflow, r.Node))
+			mergeRoundParams(r)
+			b.WriteString(renderPrompt("sessionStartOwnedRound"))
 		} else if r := writeRound; r != nil {
-			b.WriteString(fmt.Sprintf("另一个会话正在修改这个项目（round %s，owner session %s，lease 到期 %s），读取的文件可能正在变化；只读问答可继续，发现结果异常可等该 round finish 或 lease 过期后重试。", r.ID, r.OwnerSessionID, r.Lease.Format(time.RFC3339)))
+			mergeRoundParams(r)
+			b.WriteString(renderPrompt("sessionStartOtherWriteRound"))
 		}
 		if reads := activeReadRoundsIn(pjDir); len(reads) > 0 {
 			owners := make([]string, 0, len(reads))
@@ -353,7 +400,8 @@ func hookDecision(event hookEvent) hookResult {
 				}
 				owners = append(owners, rr.ID+"("+o+")")
 			}
-			b.WriteString(fmt.Sprintf("\n存在 %d 个 active read round（只读，不占写锁、不作为写冲突）：%s。", len(reads), strings.Join(owners, ", ")))
+			params["read_rounds"] = strings.Join(owners, ", ")
+			b.WriteString(renderPrompt("sessionStartReadRounds"))
 		}
 		if goal != nil {
 			st := currentHookGoalStage(goal)
@@ -361,36 +409,53 @@ func hookDecision(event hookEvent) hookResult {
 			if st != nil {
 				sid = st.ID
 			}
-			b.WriteString(fmt.Sprintf("\n[goal] %s：%s（stage=%s，预算 %d/%d 轮，noProgress=%d）", goal.ID, goal.Goal, sid, goal.TotalRounds, goal.Budget.MaxRounds, goal.NoProgress))
+			params["goal_id"] = goal.ID
+			params["goal_text"] = goal.Goal
+			params["goal_stage"] = sid
+			params["goal_rounds"] = fmt.Sprintf("%d", goal.TotalRounds)
+			params["goal_max_rounds"] = fmt.Sprintf("%d", goal.Budget.MaxRounds)
+			params["goal_no_progress"] = fmt.Sprintf("%d", goal.NoProgress)
+			params["goal_instructions"] = ""
 			if st != nil && strings.TrimSpace(st.Instructions) != "" {
-				b.WriteString("；下一步：" + st.Instructions)
+				params["goal_instructions"] = "；下一步：" + st.Instructions
 			}
+			b.WriteString(renderPrompt("sessionStartGoal"))
 		}
 		res.Context = b.String()
 	case "pre-tool", "pretooluse":
 		if guardedToolEvent(event) {
 			if writeRound == nil {
 				res.Decision = "block"
-				res.Message = "编辑前先走 Truss 检查点：运行 `truss twc context -workflow <id> -node <节点>` 并 `truss twc round start -workflow <id> -node <节点> --access write`，然后按该 workflow 执行（truss hook: no active write round）。"
+				res.Message = renderPrompt("preToolNoRound")
 			} else if ownedWriteRound == nil {
 				res.Decision = "block"
-				res.Message = roundOwnerBlockMessage(writeRound)
+				mergeRoundParams(writeRound)
+				res.Message = renderPrompt("preToolOtherOwner")
 			} else if goal != nil {
 				if st := currentHookGoalStage(goal); st != nil && st.RoundID != "" && st.RoundID != ownedWriteRound.ID {
 					res.Decision = "block"
-					res.Message = fmt.Sprintf("当前 round %s 不属于 goal %s 的阶段 %s（应为 %s）；运行 truss goal context 查看下一步。", ownedWriteRound.ID, goal.ID, st.ID, st.RoundID)
+					mergeRoundParams(ownedWriteRound)
+					params["goal_id"] = goal.ID
+					params["goal_stage"] = st.ID
+					params["goal_reason"] = st.RoundID
+					res.Message = renderPrompt("preToolGoalStageMismatch")
 				}
 			}
 		}
 	case "post-tool", "posttooluse":
 		if guardedToolEvent(event) {
-			res.Message = "修改后请用 `truss run -workflow <id> .` 验证；不要把已编排的检查手工重放一遍。"
+			res.Message = renderPrompt("postToolVerify")
 		}
 	case "stop", "subagentstop", "subagent-stop":
 		if goal != nil && goal.Status == "running" {
 			if event.StopHookActive {
 				res.Decision = "allow"
-				res.Message = fmt.Sprintf("stop_hook_active=true，goal %s 停止自动循环以避免无限重试；请人工查看 truss goal status。", goal.ID)
+				params["goal_id"] = goal.ID
+				params["stop_hook_active"] = "true"
+				params["goal_reason"] = "stop_hook_active=true，已停止自动循环以避免无限重试"
+				params["goal_rounds"] = fmt.Sprintf("%d", goal.TotalRounds)
+				params["goal_max_rounds"] = fmt.Sprintf("%d", goal.Budget.MaxRounds)
+				res.Message = renderPrompt("stopGoalExhausted")
 				break
 			}
 			expired := !goal.DeadlineAt.IsZero() && time.Now().After(goal.DeadlineAt)
@@ -403,20 +468,31 @@ func hookDecision(event hookEvent) hookResult {
 					reason = "连续无进展"
 				}
 				res.Decision = "allow"
-				res.Message = fmt.Sprintf("goal %s 停止自动推进：%s（%d/%d 轮）。请人工查看 truss goal status。", goal.ID, reason, goal.TotalRounds, goal.Budget.MaxRounds)
+				params["goal_id"] = goal.ID
+				params["goal_reason"] = reason
+				params["goal_rounds"] = fmt.Sprintf("%d", goal.TotalRounds)
+				params["goal_max_rounds"] = fmt.Sprintf("%d", goal.Budget.MaxRounds)
+				res.Message = renderPrompt("stopGoalExhausted")
 			} else {
 				checked, cerr := hookCheckGoal(pjDir)
 				if cerr != nil {
 					// CR-329：宿主不可达/HTTP 错误是基础设施问题，不是验收失败；允许停止，
 					// 由用户先启动/修复宿主，而不是让 agent 无休止重试。
 					res.Decision = "allow"
-					res.Message = fmt.Sprintf("goal %s 的确定性验收暂时无法执行（宿主不可达或检查出错：%v）；请先启动/检查 Truss 宿主，然后运行 truss goal status 或 truss goal check。", goal.ID, cerr)
+					params["goal_id"] = goal.ID
+					params["goal_last_error"] = cerr.Error()
+					res.Message = renderPrompt("stopGoalHostError")
 				} else if checked.Status == "done" {
 					res.Decision = "allow"
-					res.Message = fmt.Sprintf("goal %s 全部阶段通过（%d/%d 轮）。", checked.ID, checked.TotalRounds, checked.Budget.MaxRounds)
+					params["goal_id"] = checked.ID
+					params["goal_rounds"] = fmt.Sprintf("%d", checked.TotalRounds)
+					params["goal_max_rounds"] = fmt.Sprintf("%d", checked.Budget.MaxRounds)
+					res.Message = renderPrompt("stopGoalDone")
 				} else if checked.Status == "blocked" || checked.Status == "failed" || checked.Status == "aborted" {
 					res.Decision = "allow"
-					res.Message = fmt.Sprintf("goal %s 已停止（%s），请人工查看 truss goal status。", checked.ID, checked.Status)
+					params["goal_id"] = checked.ID
+					params["goal_status"] = checked.Status
+					res.Message = renderPrompt("stopGoalHalted")
 				} else {
 					res.Decision = "block"
 					st := currentHookGoalStage(checked)
@@ -427,21 +503,26 @@ func hookDecision(event hookEvent) hookResult {
 					if st != nil && st.LastError != "" {
 						last = st.LastError
 					}
-					msg := fmt.Sprintf("goal %s 的阶段 %s 尚未通过验收（轮次 %d/%d）。", checked.ID, sid, checked.TotalRounds, checked.Budget.MaxRounds)
+					params["goal_id"] = checked.ID
+					params["goal_stage"] = sid
+					params["goal_rounds"] = fmt.Sprintf("%d", checked.TotalRounds)
+					params["goal_max_rounds"] = fmt.Sprintf("%d", checked.Budget.MaxRounds)
+					params["goal_last_error"] = ""
 					if last != "" {
-						msg += "失败摘要：" + last + "。"
+						params["goal_last_error"] = "失败摘要：" + last + "。"
 					}
 					if instr != "" {
-						msg += "下一步：" + instr
+						params["goal_instructions"] = instr
 					} else {
-						msg += "请按阶段要求修复后再次停止触发验收。"
+						params["goal_instructions"] = "请按阶段要求修复后再次停止触发验收。"
 					}
-					res.Message = msg
+					res.Message = renderPrompt("stopGoalBlocked")
 				}
 			}
 		} else if r := ownedWriteRound; r != nil {
 			res.Decision = "block"
-			res.Message = fmt.Sprintf("active round %s 尚未 finish；先完成 truss run 并用 `truss twc round finish` 收口后再停止。", r.ID)
+			mergeRoundParams(r)
+			res.Message = renderPrompt("stopRoundOpen")
 		}
 	}
 	return res

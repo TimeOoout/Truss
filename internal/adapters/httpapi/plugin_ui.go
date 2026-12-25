@@ -2,7 +2,7 @@
 //
 // 插件 HTML 只进 sandbox iframe；壳页只做认证与受限的 JSON 转发。
 //
-// truss: v2.6.2-alpha
+// truss: v2.7.1-alpha
 
 package httpapi
 
@@ -14,7 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html/template"
+	"html"
 	"io"
 	"mime"
 	"net/http"
@@ -433,7 +433,7 @@ func (u *pluginUI) call(w http.ResponseWriter, r *http.Request, plugin string) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "data": data})
 }
 
-var uiShell = template.Must(template.New("ui-shell").Parse(`<!doctype html>
+const uiShellHTML = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Truss UI · {{.Plugin}}</title>
 <style nonce="{{.Nonce}}">html,body{margin:0;height:100%;font:14px system-ui}body{display:flex;flex-direction:column;background:#111}#bar{padding:8px 12px;color:#ddd;background:#1b1b1b}#status{color:#f99}#frame{flex:1;width:100%;border:0;background:#fff}</style>
@@ -476,7 +476,7 @@ try{
   ev.source.postMessage(reply,'*');
  });
 }catch(e){statusEl.textContent=String(e&&e.message||e)}
-})();</script></body></html>`))
+})();</script></body></html>`
 
 func (u *pluginUI) shell(w http.ResponseWriter, r *http.Request, plugin string) {
 	if _, err := u.deps.Info(plugin); err != nil {
@@ -486,16 +486,27 @@ func (u *pluginUI) shell(w http.ResponseWriter, r *http.Request, plugin string) 
 	// Re-read after auth check: AssetEntry is part of Info; loading via shell must never use a stale path.
 	// Info is cheap (installed registry lookup).
 	info, _ := u.deps.Info(plugin)
-	b, _ := json.Marshal(plugin)
-	e, _ := json.Marshal(info.AssetEntry)
-	n, _ := json.Marshal(randomUIKey())
+	pluginJSON, _ := json.Marshal(plugin)
+	entryJSON, _ := json.Marshal(info.AssetEntry)
+	nonceJSON, _ := json.Marshal(randomUIKey())
 	nonce := randomUIKey()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
-	_ = uiShell.Execute(w, map[string]any{"Plugin": plugin, "PluginJS": template.JS(b), "EntryJS": template.JS(e), "NonceJS": template.JS(n), "Nonce": nonce})
+	// This is one fixed page, not a template language: keep HTML escaping for
+	// plugin/nonce text and raw JSON literals for the JS bridge. Avoiding
+	// html/template drops a large text/template+crypto dependency subtree from
+	// the single-exe binary while preserving the same document.
+	page := strings.NewReplacer(
+		"{{.Plugin}}", html.EscapeString(plugin),
+		"{{.Nonce}}", html.EscapeString(nonce),
+		"{{.PluginJS}}", string(pluginJSON),
+		"{{.EntryJS}}", string(entryJSON),
+		"{{.NonceJS}}", string(nonceJSON),
+	).Replace(uiShellHTML)
+	_, _ = io.WriteString(w, page)
 }
 
 var errNoUI = errors.New("插件没有声明 Web UI")

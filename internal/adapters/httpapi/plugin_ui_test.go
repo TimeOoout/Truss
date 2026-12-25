@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -170,6 +172,48 @@ func TestPluginUITicketCookieCrossPluginAndCSP(t *testing.T) {
 	ar.Body.Close()
 	if ar.StatusCode != 200 || !strings.Contains(string(ab), "plugin ui") || !strings.Contains(ar.Header.Get("Content-Security-Policy"), "sandbox allow-scripts") || strings.Contains(ar.Header.Get("Content-Security-Policy"), "allow-same-origin") {
 		t.Fatalf("asset CSP must sandbox top-level HTML too: %d %q", ar.StatusCode, ar.Header)
+	}
+}
+
+func TestPluginUIShellEscapesPluginAndMatchesCSPNonce(t *testing.T) {
+	plugin := `p"><img src=x onerror=alert(1)>`
+	deps := PluginUIDeps{
+		Info: func(p string) (PluginUIInfo, error) {
+			if p != plugin {
+				return PluginUIInfo{}, UIInfoError(p)
+			}
+			return PluginUIInfo{Name: p, Version: "1.0.0", AssetEntry: "index.html"}, nil
+		},
+	}
+	h := NewRouter("test", WithCapability(CapabilityDeps{Token: "admin"}), WithPluginUI(deps))
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	resp, err := http.Get(srv.URL + "/ui/" + url.PathEscape(plugin) + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("shell status=%d body=%s", resp.StatusCode, body)
+	}
+	text := string(body)
+	if strings.Contains(text, "<img") || !strings.Contains(text, "&lt;img") {
+		t.Fatalf("plugin name must be HTML-escaped in the shell: %s", text)
+	}
+	match := regexp.MustCompile(`script-src 'nonce-([^']+)'`).FindStringSubmatch(resp.Header.Get("Content-Security-Policy"))
+	if len(match) != 2 {
+		t.Fatalf("shell CSP has no script nonce: %q", resp.Header.Get("Content-Security-Policy"))
+	}
+	nonce := match[1]
+	if !strings.Contains(text, `<style nonce="`+nonce+`">`) || !strings.Contains(text, `<script nonce="`+nonce+`">`) {
+		t.Fatalf("shell script/style nonce does not match CSP %q", nonce)
+	}
+	if strings.Contains(text, "{{.") {
+		t.Fatalf("shell still contains unreplaced template placeholders")
 	}
 }
 

@@ -4,7 +4,7 @@
 {
   "schema": "truss.roadmap/v1",
   "updatedAt": "2026-12-25",
-  "currentVersion": "v2.7.0-beta",
+  "currentVersion": "v2.7.1-alpha",
   "latestRound": "2026-12-25",
   "latestCommit": "c9c1430"
 }
@@ -14,11 +14,11 @@
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
-- 当前版本：**v2.7.0-beta**
+- 当前版本：**v2.7.1-alpha**
 - 版本名：**Still_Here**
-- 发布阶段：**beta**（v2.7.0-beta 收口：第十八轮 CR（CR-371～CR-374）验收通过；0096 插件 Web UI、0097 rounds.lock、0098 惰性 round/write+read access、0099 只读工作台（登录/ticket/cookie/双语）已实现；0100 便携开发包设计已归档待后续；0101 工作台受控控制台 Slice 1（审批 approve/reject、stop run、自动刷新/操作反馈）已实现；0101 Slice 2–5 已实现（Rounds/Run 详情与控制、插件管理、Hooks 模板配置、Goals 控制、SSE/过滤/快捷键）；第十九轮 CR（CR-375～CR-383，工作台 SSE/Hooks 页/Hook 模板/hookconfig/version/quickstart 共 9 条）9 条已修复待独立复验）
+- 发布阶段：**alpha**（v2.7.1-alpha（PATCH +1）：0101 工作台受控控制台 Slice 1–5 已实现（审批/取消、Rounds/Run 详情与控制、插件管理、Hooks 提示词配置、Goals、SSE/过滤/快捷键）；第十九轮 CR-375～CR-383（SSE 会话复查、hook 事件/宿主、Hooks 作用域/预览、hookconfig/version/quickstart）已修复待独立验收；追加修复 Hooks Global 保存缓存污染、dev-workflow 1.0.1 外部 dataDir 根、CLI -addr scheme；site-workflow 1.1.6 自动评审卡片元数据。）
 - 最后核对：2026-12-25
-- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.7.0-beta（第十八轮 CR-371～CR-374 验收通过 + 插件 Web UI/工作台/双语/round access）
+- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.7.1-alpha（0101 工作台控制台 Slice 1–5 + 第十九轮 CR 修复 + 追加修复；第十九轮独立验收仍待收口）
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---
@@ -395,6 +395,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-25 | 版本推进 `v2.7.0-beta → v2.7.1-alpha`（PATCH +1，验收后新 alpha 周期）：包含 0101 工作台受控控制台 Slice 1–5、CR-375～CR-383 修复、追加修复（Hooks 全局保存缓存污染、dev-workflow 1.0.1 外部 dataDir 根、CLI -addr scheme）、site-workflow 1.1.6 自动评审卡片元数据；重建 `Still_Here-v2.7.1-alpha-truss.exe`（SHA-256 `0C6992BFD97641F5FE0E06013C2735D8BACE0269D02A6345C159A5345E926ADD`，16,675,328 bytes），`truss version` 输出 `truss version v2.7.1-alpha`；full test/vet/linux、default workflow `20261225-045643-08bf` 与仓库外 dataDir run `20261225-045558-bde7` 通过；v2.7.1-alpha 构建实测 default workflow `20261225-050259-9f97` 通过，`/healthz` 与 `truss version` 均返回 v2.7.1-alpha，served workbench.js 已含 hookMutationURL 修复。第十九轮独立验收仍待收口；`v2.7.0-beta` tag 保留为上一收口版本。 |
 | 2026-12-25 | 修复新发现的三处一致性/数据安全问题：① 工作台 Hooks 保存/重置 Global 时携带当前 project query，避免仅含 global 的响应污染 Project 缓存并在后续保存时静默清空既有项目覆盖（补 JS 回归）；② `dev-workflow` Python 插件 `find_root()` 优先使用宿主 `TRUSS_PROJECT_ROOT`（及调用参数 `projectRoot`），dataDir 位于仓库外时不再在插件安装 cwd 跑 `go` 找不到 go.mod；插件升级 `1.0.1`、项目引用同步；③ CLI 客户端统一 `hostBaseURL()`，`-addr` 兼容 `host:port` / `http(s)://`，修复 run/twc/twc answer/serve/REPL 重复拼 `http://`。验证：full `go test ./...`、`go vet ./...`、Linux build、Node `--check` 通过；dataDir 位于仓库外的第二宿主 run `20261225-045558-bde7`（`-addr http://127.0.0.1:17799`，dev-workflow 1.0.1，default 8 节点）通过，直接验证 root/cwd 与 scheme 修复；主宿主 default run `20261225-045643-08bf` 通过；重建 exe SHA-256 72C0613A2C6B44FFDBD57166262C7E9AAE707BE26663D71DF3333396F68CA742。第十九轮独立审查仍 open；本批为中断会话线索的追加修复。 |
 | 2026-12-25 | 评审卡片元数据改为自动：无 `REVIEW_PRESENTATION` 条目的新轮次从 README H1（含中文轮次）、结论行与评审/评审时版本字段推导 title/summary/version；手写表保留为旧轮精选覆盖。修复第十九轮（2026-12-25）CI 卡片元数据失败；`site-workflow 1.1.6` |
 | 2026-12-25 | 归档 `0100` devnote 修订（§1.3 本地完整版与分发版 cli-only 分离，仅设计归档、不在本轮实现）并导入外部独立评审第十九轮 CR（基线 `c9c1430`，`v2.7.0-beta`，CR-375～CR-383：P2×1、P3×8，见 `.codereview/2026-12-25/`）。全部 9 条已修复（版本保持 `v2.7.0-beta`，待独立验收，`round` 仍 open）：SSE 每次推送前只读复查 cookie 会话（logout/idle/absolute 失效即关流，纯 token 直连不受影响）；hook `normalizeHookEvent` 统一决策与 claude-code 输出事件拼写并补 `--tool`、`{{host}}` 回填且默认 `generic`；Hooks 页预览按 scope 继承+草稿实时更新不丢焦点、Global 只继承 defaults/badge 只显覆盖继承、保存前影响确认且只交勾选覆盖项；`hookconfig` 拒绝尾随 JSON 并以 `os.OpenRoot` 句柄相对操作拒绝父路径/目标 symlink 与越界 junction；新增 `truss version` / `--version` / `-version`（不支持 `-v`）；quickstart 输出、README 快速开始与 `docs/quickstart.md` 首屏统一为交给 agent（`AGENTS.md`+`ROADMAP.md`）主路径，手动前台+`run` 下沉进阶小节。验证：`gofmt` 无输出、`go vet ./...`、`GOOS=linux go build ./...` 通过，全量 `go test ./...` 覆盖通过（本机沙箱下 `cmd/truss` 与外层 workspace 探测隔离跑，见 `01-fix-report.md`）；本机 Windows 无 `gcc` 未跑 `-race`（留 CI/独立验收环境）。修复报告 `.codereview/2026-12-25/01-fix-report.md`；default workflow `20261225-040445-9f4b` 全部 8 节点通过（`status=succeeded`），`records-validate`、`index-build`、`cr_ledger.py check`、`repocheck` 通过。TWC 执行 round `20261225T032446-cd4dcdb8` 已收口；CR 轮次 `2026-12-25` 保持 `open` 待独立验收。 |

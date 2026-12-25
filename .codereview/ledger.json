@@ -13,13 +13,13 @@
     "note": "Legacy rounds are migrated read-only. New closed rounds may not leave P0–P2 (or promised-contract findings) unfixed; P3 may close only when an ownerRound is recorded."
   },
   "project": {
-    "version": "v2.7.0-beta",
+    "version": "v2.7.1-alpha",
     "versionName": "Still_Here",
-    "stage": "beta",
-    "stageNote": "v2.7.0-beta 收口：第十八轮 CR（CR-371～CR-374）验收通过；0096 插件 Web UI、0097 rounds.lock、0098 惰性 round/write+read access、0099 只读工作台（登录/ticket/cookie/双语）已实现；0100 便携开发包设计已归档待后续；0101 工作台受控控制台 Slice 1（审批 approve/reject、stop run、自动刷新/操作反馈）已实现；0101 Slice 2–5 已实现（Rounds/Run 详情与控制、插件管理、Hooks 模板配置、Goals 控制、SSE/过滤/快捷键）；第十九轮 CR（CR-375～CR-383，工作台 SSE/Hooks 页/Hook 模板/hookconfig/version/quickstart 共 9 条）9 条已修复待独立复验",
+    "stage": "alpha",
+    "stageNote": "v2.7.1-alpha（PATCH +1）：0101 工作台受控控制台 Slice 1–5 已实现（审批/取消、Rounds/Run 详情与控制、插件管理、Hooks 提示词配置、Goals、SSE/过滤/快捷键）；第十九轮 CR-375～CR-383（SSE 会话复查、hook 事件/宿主、Hooks 作用域/预览、hookconfig/version/quickstart）已修复待独立验收；追加修复 Hooks Global 保存缓存污染、dev-workflow 1.0.1 外部 dataDir 根、CLI -addr scheme；site-workflow 1.1.6 自动评审卡片元数据。",
     "checked": "2026-12-25",
-    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.7.0-beta（第十八轮 CR-371～CR-374 验收通过 + 插件 Web UI/工作台/双语/round access）",
-    "readmeStatus": "当前为 **v2.7.0-beta**：第十八轮 CR-371～CR-374 验收通过；0096 插件 Web UI、0097 rounds.lock 迁移、0098 惰性 round/write+read access、0099 只读工作台（登录/ticket/cookie/双语）已实现；0100 便携开发包设计已归档待后续；0101 工作台受控控制台 Slice 1 已实现（审批、停止 active run、自动刷新/反馈）；0101 Slice 2–5 已实现（Rounds/Run 详情与控制、插件管理、Hooks 提示词模板配置、Goals 控制与 SSE）。 第十九轮 CR（CR-375～CR-383，9 条）9 条已修复待独立复验（round `2026-12-25`）。"
+    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.7.1-alpha（0101 工作台控制台 Slice 1–5 + 第十九轮 CR 修复 + 追加修复；第十九轮独立验收仍待收口）",
+    "readmeStatus": "当前为 **v2.7.1-alpha**：0101 工作台受控控制台 Slice 1–5（审批/取消、Rounds/Run 控制与详情、插件管理、Hooks 提示词配置、Goals、SSE/过滤/快捷键）已实现；第十九轮 CR-375～CR-383 及 Hooks 全局保存缓存污染、dev-workflow 1.0.1 外部 dataDir 根、CLI -addr scheme 修复已提交，待独立验收；`v2.7.0-beta` tag 为上一收口版本。"
   },
   "rounds": [
     {

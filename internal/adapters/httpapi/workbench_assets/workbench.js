@@ -117,20 +117,24 @@
   Object.assign(dict.en, {
     title_hooks:"Hooks", hookIntro:"Prompt templates only change what hooks tell the agent; allow/block decisions remain code-owned.", hookProject:"Project", hookScopeGlobal:"Global", hookScopeProject:"Project",
     hookSave:"Save templates", hookReset:"Reset override", hookSaved:"Hook templates saved; next hook call uses them.", hookResetDone:"Hook override removed; inherited/default templates restored.", hookLoadFail:"Cannot load hook config: {message}",
-    hookParams:"Parameters", hookParamHint:"Focus a template textarea first.", hookPreview:"Preview with sample values", hookWarnings:"Warnings", hookOverride:"Override", hookInherit:"Inherit",
+    hookParams:"Parameters", hookParamHint:"Focus a template textarea first.", hookPreview:"Preview with sample values (current scope, draft included)", hookWarnings:"Warnings", hookOverride:"Override", hookInherit:"Inherit",
     hookClearHint:"Checked with an empty value explicitly clears this section; unchecked restores inheritance.", hookResetConfirm:"Delete the {scope} hook config file? Inherited/default templates will apply.",
     hookNoProjects:"No registered project; only global scope is available.", hookInstalled:"Hook installation", hookClaudeInstalled:"Claude Code settings detected", hookClaudeMissing:"Claude Code settings not detected",
     hookDshPrompt:"DSH setup prompt", hookDshSettings:"DSH settings file", hookPresent:"present", hookAbsent:"missing", hookGlobalPath:"Global config path", hookProjectPath:"Project config path",
-    hookLoading:"Loading hook config…", hookNoData:"No hook config data.", hookLoadBtn:"Reload hook config", hookUnsaved:"Unsaved hook edits; save or reload before refresh."
+    hookLoading:"Loading hook config…", hookNoData:"No hook config data.", hookLoadBtn:"Reload hook config", hookUnsaved:"Unsaved hook edits; save or reload before refresh.",
+    hookGlobalSaveConfirm:"Save global hook overrides to {path}? Global overrides affect ALL projects using this dataDir (including future projects). Continue?",
+    hookProjectSaveConfirm:"Save project hook overrides to {path} (truss.project/hooks.json)? Remember to commit it with the project."
   });
   Object.assign(dict.zh, {
     title_hooks:"Hooks", hookIntro:"提示词模板只改变 hook 告诉 agent 的文本；allow/block 判定仍由代码决定。", hookProject:"项目", hookScopeGlobal:"全局", hookScopeProject:"项目",
     hookSave:"保存模板", hookReset:"重置覆盖", hookSaved:"Hook 模板已保存，下一次 hook 调用立即生效。", hookResetDone:"已移除覆盖，恢复继承/默认模板。", hookLoadFail:"加载 hook 配置失败：{message}",
-    hookParams:"参数", hookParamHint:"请先聚焦一个模板文本框。", hookPreview:"用示例值预览", hookWarnings:"警告", hookOverride:"覆盖", hookInherit:"继承",
+    hookParams:"参数", hookParamHint:"请先聚焦一个模板文本框。", hookPreview:"预览（示例参数值，含当前作用域草稿）", hookWarnings:"警告", hookOverride:"覆盖", hookInherit:"继承",
     hookClearHint:"勾选后留空表示显式清空该段；取消勾选会恢复继承。", hookResetConfirm:"删除 {scope} 的 hook 配置文件？继承/默认模板将生效。",
     hookNoProjects:"没有已注册项目，只可编辑全局作用域。", hookInstalled:"Hook 安装状态", hookClaudeInstalled:"检测到 Claude Code settings", hookClaudeMissing:"未检测到 Claude Code settings",
     hookDshPrompt:"DSH 安装提示", hookDshSettings:"DSH settings 文件", hookPresent:"存在", hookAbsent:"缺失", hookGlobalPath:"全局配置路径", hookProjectPath:"项目配置路径",
-    hookLoading:"正在加载 hook 配置…", hookNoData:"没有 hook 配置数据。", hookLoadBtn:"重新加载 hook 配置", hookUnsaved:"有未保存的 hook 编辑；请先保存或重新加载再刷新。"
+    hookLoading:"正在加载 hook 配置…", hookNoData:"没有 hook 配置数据。", hookLoadBtn:"重新加载 hook 配置", hookUnsaved:"有未保存的 hook 编辑；请先保存或重新加载再刷新。",
+    hookGlobalSaveConfirm:"保存全局 Hook 覆盖到 {path}？全局覆盖会影响当前 dataDir 下所有项目（含未来项目）的 Hook 提示词。确定继续？",
+    hookProjectSaveConfirm:"保存项目 Hook 覆盖到 {path}（truss.project/hooks.json）？请记得随项目一起提交。"
   });
   Object.assign(dict.en, {
     goalStartTitle:"Start a goal", goalDescription:"Goal", goalTemplate:"Template", goalWorkflow:"Workflow override (optional)", goalMaxRounds:"Max rounds", goalOwner:"Owner session (optional)",
@@ -370,9 +374,44 @@
 truss plugin install &lt;generated.zip&gt;</pre></div></section>
       <section class="panel"><div class="panel-head"><h2>${esc(L("buildHistory"))}</h2><span class="muted small">${esc(L("eventsCount",{n:logs.length,total:logs.length}))}</span></div>${logs.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("time"))}</th><th>${esc(L("event"))}</th><th>${esc(L("fields"))}</th></tr></thead><tbody>${logs.map(l=>`<tr><td>${esc(l.TS||l.ts||"")}</td><td>${esc(l.Name||l.name||"")}</td><td><details><summary>${esc(L("fieldsTitle"))}</summary><pre class="pre">${esc(JSON.stringify(l.Fields||l.fields||{},null,2))}</pre></details></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">${esc(L("noBuildEvents"))}</div>`}</section>`;
   }
+  function hookCurrentScope() {
+    return state.hookScope === "project" && state.hookProjectId ? "project" : "global";
+  }
+  // CR-379：继承值按当前编辑 scope 计算，Global 不继承项目覆盖（effective 含项目值，不能给 Global 用）。
+  function hookInheritedValue(h, scopeName, key) {
+    const defaults = (h && h.defaults) || {};
+    if (scopeName === "project") {
+      const g = (h.global && h.global.prompts) || {};
+      return Object.prototype.hasOwnProperty.call(g, key) ? (g[key] ?? "") : (defaults[key] ?? "");
+    }
+    return defaults[key] ?? "";
+  }
+  function hookRowView(h, key) {
+    const scopeName = hookCurrentScope();
+    const scope = (scopeName === "project" ? h.project : h.global) || {};
+    const raw = scope.prompts || {};
+    const inherited = hookInheritedValue(h, scopeName, key);
+    let enabled = Object.prototype.hasOwnProperty.call(raw, key);
+    let value = enabled ? (raw[key] ?? "") : inherited;
+    const draft = state.hookDraft || {};
+    if (Object.prototype.hasOwnProperty.call(draft, key)) {
+      enabled = !!draft[key].enabled;
+      value = enabled ? (draft[key].value ?? "") : inherited;
+    }
+    return { enabled, value, inherited };
+  }
   function hookPreviewText(h) {
     const p = {hook_event:"session-start",host:"claude-code",tool:"Edit",project_name:"demo",project_root:h.projectRoot || "/project",workflow_ids:"default",active_round_id:"round-example",active_round_workflow:"default",active_round_node:"check",owner_session:"session-example",lease_expires_at:"2026-01-01T01:00:00Z",read_rounds:"round-read(owner)",goal_id:"goal-example",goal_text:"Finish the task",goal_stage:"dev",goal_rounds:"1",goal_max_rounds:"15",goal_no_progress:"0",goal_instructions:"；下一步：实现并验证",goal_last_error:"",goal_reason:"预算耗尽",stop_hook_active:"true",goal_status:"blocked"};
-    return (h.keys || []).map(k => `[${k}]\n` + String((h.effective || {})[k] || "").replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (m, name) => Object.prototype.hasOwnProperty.call(p, name) ? p[name] : m)).join("\n\n");
+    return (h.keys || []).map(k => {
+      const row = hookRowView(h, k);
+      const text = row.enabled ? row.value : row.inherited;
+      return `[${k}]\n` + String(text).replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (m, name) => Object.prototype.hasOwnProperty.call(p, name) ? p[name] : m);
+    }).join("\n\n");
+  }
+  // CR-378：只替换预览节点的文本，不重渲染 textarea，避免输入时丢失焦点/光标。
+  function updateHookPreview() {
+    const el = $("#hook-preview-text");
+    if (el && state.hookData) el.textContent = hookPreviewText(state.hookData);
   }
   function renderHooks(s) {
     const h = state.hookData, projects = s.projects || [];
@@ -381,17 +420,15 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
       if (state.hookError) return `<section class="panel"><div class="notice">${esc(L("hookLoadFail", {message:state.hookError}))}</div></section>`;
       return `<section class="panel"><div class="empty">${esc(L("hookNoData"))}</div></section>`;
     }
-    const scopeName = state.hookScope === "project" && state.hookProjectId ? "project" : "global";
-    const scope = scopeName === "project" ? h.project : h.global;
-    const raw = scope.prompts || {}, effective = h.effective || {}, sources = h.sources || {}, draft = state.hookDraft || {};
+    const scopeName = hookCurrentScope();
+    const scope = (scopeName === "project" ? h.project : h.global) || { prompts: {} };
     const keys = h.keys || [], params = h.params || [], pid = state.hookProjectId || "";
     const projectOptions = projects.map(p => `<option value="${esc(p.id)}"${p.id === pid ? " selected" : ""}>${esc(p.name)} (${esc(p.id)})</option>`).join("");
     const claude = (h.install || {}).claudeCode || {}, dsh = (h.install || {}).dsh || {};
     const rows = keys.map(key => {
-      let enabled = Object.prototype.hasOwnProperty.call(raw, key);
-      let value = enabled ? (raw[key] ?? "") : (effective[key] ?? "");
-      if (Object.prototype.hasOwnProperty.call(draft, key)) { enabled = draft[key].enabled; value = draft[key].value; }
-      return `<div class="hook-row"><div class="hook-row-head"><span class="mono">${esc(key)}</span><span class="badge">${esc(sources[key] || "default")}</span><label class="small"><input type="checkbox" data-hook-enabled="${esc(key)}" ${enabled ? "checked" : ""}> ${esc(L("hookOverride"))}</label></div><textarea class="hook-template" data-hook-key="${esc(key)}" rows="2" ${enabled ? "" : "disabled"}>${esc(value)}</textarea></div>`;
+      const row = hookRowView(h, key);
+      const badge = row.enabled ? L("hookOverride") : L("hookInherit");
+      return `<div class="hook-row"><div class="hook-row-head"><span class="mono">${esc(key)}</span><span class="badge">${esc(badge)}</span><label class="small"><input type="checkbox" data-hook-enabled="${esc(key)}" ${row.enabled ? "checked" : ""}> ${esc(L("hookOverride"))}</label></div><textarea class="hook-template" data-hook-key="${esc(key)}" rows="2" ${row.enabled ? "" : "disabled"}>${esc(row.value)}</textarea></div>`;
     }).join("");
     const warnings = (h.warnings || []).map(w => `<li>${esc(w)}</li>`).join("");
     return `<div class="notice">${esc(L("hookIntro"))}</div>
@@ -404,7 +441,7 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
       </div></section>
       <section class="panel"><div class="panel-head"><h2>${esc(L("hookParams"))}</h2></div><div class="panel-body"><p class="muted small">${esc(L("hookParamHint"))}</p><div class="row-actions">${params.map(p => `<button class="ghost" type="button" data-hook-param="${esc(p)}">{{${esc(p)}}}</button>`).join("")}</div><p class="muted small">${esc(L("hookClearHint"))}</p></div></section>
       <section class="panel"><div class="panel-head"><h2>${esc(L("title_hooks"))} · ${esc(scopeName === "project" ? L("hookScopeProject") : L("hookScopeGlobal"))}</h2><div class="row-actions"><button class="primary" id="hook-save" type="button">${esc(L("hookSave"))}</button><button class="ghost danger" id="hook-reset" type="button">${esc(L("hookReset"))}</button></div></div><div class="panel-body">${rows}</div></section>
-      <section class="panel"><div class="panel-head"><h2>${esc(L("hookPreview"))}</h2></div><div class="panel-body"><pre class="pre">${esc(hookPreviewText(h))}</pre></div></section>`;
+      <section class="panel"><div class="panel-head"><h2>${esc(L("hookPreview"))} · ${esc(scopeName === "project" ? L("hookScopeProject") : L("hookScopeGlobal"))}</h2></div><div class="panel-body"><pre class="pre" id="hook-preview-text">${esc(hookPreviewText(h))}</pre></div></section>`;
   }
 
   function render() {
@@ -441,14 +478,25 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     const hp = $("#hook-project"); if (hp) hp.onchange = () => { state.hookProjectId = hp.value; state.hookLoadedKey = ""; state.hookData = null; state.hookDraft = null; state.hookDirty = false; ensureHooks(true); render(); };
     const hr = $("#hook-reload"); if (hr) hr.onclick = () => ensureHooks(true);
     $$("[data-hook-enabled]").forEach(cb => cb.onchange = () => {
-      const key = cb.dataset.hookEnabled, ta = document.querySelector(`textarea[data-hook-key="${key}"]`); if (!ta) return;
+      const key = cb.dataset.hookEnabled, ta = document.querySelector(`textarea[data-hook-key="${key}"]`); if (!ta || !state.hookData) return;
+      const rowBefore = hookRowView(state.hookData, key);
       ta.disabled = !cb.checked; state.hookDirty = true; state.hookDraft = state.hookDraft || {};
-      state.hookDraft[key] = {enabled:cb.checked, value:ta.value};
+      const nextValue = cb.checked ? ta.value : rowBefore.inherited;
+      if (!cb.checked) ta.value = nextValue;
+      state.hookDraft[key] = {enabled:cb.checked, value:nextValue};
+      const rowEl = cb.closest ? cb.closest(".hook-row") : null;
+      const badge = rowEl && rowEl.querySelector ? rowEl.querySelector(".badge") : null;
+      if (badge) badge.textContent = cb.checked ? L("hookOverride") : L("hookInherit");
+      updateHookPreview();
       if (cb.checked) ta.focus();
     });
     $$(".hook-template").forEach(ta => {
       ta.onfocus = () => { state.hookActiveKey = ta.dataset.hookKey; };
-      ta.oninput = () => { state.hookDirty = true; state.hookDraft = state.hookDraft || {}; state.hookDraft[ta.dataset.hookKey] = {enabled:!ta.disabled, value:ta.value}; };
+      ta.oninput = () => {
+        state.hookDirty = true; state.hookDraft = state.hookDraft || {};
+        state.hookDraft[ta.dataset.hookKey] = {enabled:!ta.disabled, value:ta.value};
+        updateHookPreview();
+      };
     });
     $$("[data-hook-param]").forEach(b => b.onclick = () => insertHookParam(b.dataset.hookParam));
     const hs = $("#hook-save"); if (hs) hs.onclick = saveHooks;
@@ -515,6 +563,10 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
       if (ta) prompts[key] = ta.value;
     });
     if (scope === "project" && !pid) { toast("bad", L("hookNoProjects")); return; }
+    // CR-379：保存前确认影响范围（全局覆盖影响所有项目；项目覆盖写入随仓库提交的配置）。
+    if (scope === "global") {
+      if (!confirm(L("hookGlobalSaveConfirm", {path: h.globalPath || L("hookScopeGlobal")}))) return;
+    } else if (!confirm(L("hookProjectSaveConfirm", {path: h.projectPath || ""}))) return;
     const url = scope === "project" ? "/v1/workbench/hooks/project?project=" + encodeURIComponent(pid) : "/v1/workbench/hooks/global";
     try {
       const d = await api(url, {method:"PUT", body:JSON.stringify({prompts})});

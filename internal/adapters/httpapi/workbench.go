@@ -1,6 +1,6 @@
 // 本文件（workbench.go）：0099 工作台的一次性 ticket、持久化 HttpOnly 会话、CSRF 与只读快照入口。
 //
-// truss: v2.6.2-alpha
+// truss: v2.7.0-beta
 
 package httpapi
 
@@ -201,6 +201,29 @@ func (w *workbenchManager) lookupSession(raw string) *wbSession {
 	}
 	cp := *s
 	return &cp
+}
+
+// streamSessionValid 供长连接 SSE 在每次推送前复查 cookie 会话仍存在且未过期。
+// 可达入口：SSE 建立后用户 logout 或其他请求使 idle/absolute 到期（客户端仍保持连接）。
+// 只做只读校验，不在每次 tick 滑动 idle 续期，避免遗弃标签页靠 SSE 永不过期；
+// 无 cookie（纯 admin token 直连）的流不受工作台 logout/过期影响。
+func (w *workbenchManager) streamSessionValid(raw string) bool {
+	if raw == "" {
+		return true
+	}
+	h := hashWBValue(raw)
+	now := time.Now()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	s := w.sessions[h]
+	if s == nil || !now.Before(s.idleExpires) || !now.Before(s.absoluteExp) {
+		if s != nil {
+			delete(w.sessions, h)
+			w.saveLocked()
+		}
+		return false
+	}
+	return true
 }
 
 func wbCookie(r *http.Request) string {
@@ -434,7 +457,13 @@ func (w *workbenchManager) register(mux *http.ServeMux, deps routerDeps, caps Ca
 		rw.Header().Set("Cache-Control", "no-store")
 		rw.Header().Set("Connection", "keep-alive")
 		rw.Header().Set("X-Accel-Buffering", "no")
+		cookieRaw := wbCookie(r)
 		send := func() bool {
+			// CR-375：withAuth 只在握手时校验一次；每次推送前复查 cookie 会话，
+			// 已撤销或过期立即结束 SSE 流（返回 false 由 handler 直接 return 关闭流）。
+			if cookieRaw != "" && !w.streamSessionValid(cookieRaw) {
+				return false
+			}
 			v, err := deps.workbench.Snapshot()
 			if err != nil {
 				return false

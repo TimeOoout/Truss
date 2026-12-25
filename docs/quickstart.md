@@ -4,20 +4,49 @@
 
 ## 人类用户：5 分钟离线路径
 
+主路径是**创建项目骨架后把入口交给 coding agent**（不需要先手动开多个终端）：
+
 ```bash
+truss version
 truss help
 truss quickstart my-app
 cd my-app
 truss project check .
 truss roadmap check .
-truss                      # 终端 A：前台启动宿主，保持运行
-# 终端 B（仍在 my-app）：
-truss run -workflow default .
+```
+
+把项目根目录的 **`AGENTS.md` + `ROADMAP.md`** 交给你的 coding agent 即可开始。`AGENTS.md` 告诉 agent：纯问答/只读不需要 round；准备修改文件时 `truss twc context` → `truss twc round start --access write` → `truss run -workflow <id> .` → `truss twc round finish`；需要常驻宿主时 agent 或你可以用 `truss serve -daemon` 后台启动，并用 `truss status` 检查。
+
+需要后台常驻宿主或浏览器工作台时（agent 或你执行，宿主运行后也可继续执行 workflow 与插件安装）：
+
+```bash
+truss serve -daemon        # 后台常驻宿主
+truss status               # 检查宿主与插件状态
+truss workbench            # 可选：登录并打开浏览器工作台
+truss run -workflow default .   # 可选：手动触发默认 workflow
 truss run list
 truss workflow list --available
 truss workflow add devnote
-truss plugin install --builtin dev-workflow   # exe 内嵌第一方插件，无需本地 zip
+truss plugin install --builtin dev-workflow   # exe 内嵌第一方插件，无需本地 zip（需宿主运行中）
 truss plugin list
+```
+
+### 手动验证 / 进阶：前台宿主 + 手动 run
+
+如果想观察前台宿主输出或 REPL，先在一个终端保持宿主前台运行：
+
+```bash
+cd my-app
+truss                       # 前台启动宿主（终端默认进入 truss> REPL；-repl=false 可关闭）
+```
+
+再在另一个终端（仍在 `my-app` 目录）执行：
+
+```bash
+truss status
+truss run -workflow default .
+truss run list
+truss plugin install --builtin dev-workflow
 ```
 
 `truss quickstart my-app` = 使用默认 minimal starter 执行 `truss new project my-app` 并打印下一步。也会创建：

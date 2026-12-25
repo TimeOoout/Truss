@@ -3,10 +3,10 @@
 ```truss-meta
 {
   "schema": "truss.roadmap/v1",
-  "updatedAt": "2026-12-24",
+  "updatedAt": "2026-12-25",
   "currentVersion": "v2.7.0-beta",
-  "latestRound": "2026-12-24",
-  "latestCommit": "ccc19c9"
+  "latestRound": "2026-12-25",
+  "latestCommit": "c9c1430"
 }
 ```
 
@@ -16,7 +16,7 @@
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
 - 当前版本：**v2.7.0-beta**
 - 版本名：**Still_Here**
-- 发布阶段：**beta**（v2.7.0-beta 收口：第十八轮 CR（CR-371～CR-374）验收通过；0096 插件 Web UI、0097 rounds.lock、0098 惰性 round/write+read access、0099 只读工作台（登录/ticket/cookie/双语）已实现；0100 便携开发包设计已归档待后续；0101 工作台受控控制台 Slice 1（审批 approve/reject、stop run、自动刷新/操作反馈）已实现；0101 Slice 2–5 已实现（Rounds/Run 详情与控制、插件管理、Hooks 模板配置、Goals 控制、SSE/过滤/快捷键））
+- 发布阶段：**beta**（v2.7.0-beta 收口：第十八轮 CR（CR-371～CR-374）验收通过；0096 插件 Web UI、0097 rounds.lock、0098 惰性 round/write+read access、0099 只读工作台（登录/ticket/cookie/双语）已实现；0100 便携开发包设计已归档待后续；0101 工作台受控控制台 Slice 1（审批 approve/reject、stop run、自动刷新/操作反馈）已实现；0101 Slice 2–5 已实现（Rounds/Run 详情与控制、插件管理、Hooks 模板配置、Goals 控制、SSE/过滤/快捷键）；第十九轮 CR（CR-375～CR-383，工作台 SSE/Hooks 页/Hook 模板/hookconfig/version/quickstart 共 9 条）9 条已修复待独立复验）
 - 最后核对：2026-12-25
 - 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.7.0-beta（第十八轮 CR-371～CR-374 验收通过 + 插件 Web UI/工作台/双语/round access）
 <!-- END CR-LEDGER:ROADMAP-TOP -->
@@ -292,6 +292,7 @@ ACL 区分不了「框架」和「插件」——两者的权限完全一样。
   - [x] 全量 `go test ./...`、`go vet ./...`、`GOOS=linux go build ./...` 通过；default workflow 与真实浏览器 smoke 通过。
   - [ ] 后续（不阻塞本次 alpha 起步）：0096 更多安全验收/示例插件；0100 便携开发包与可嵌入运行时。
 - 2026-12-25 续作：归档 accepted `0101`（工作台从只读看板升级为受控控制台）；Slice 1–5 已实现（待独立验收）：审批、Stop run、round Finish/Abort/journal、run details、插件状态/config摘要/zip+builtin安装/启停/卸载/调用记录、Hooks 16 模板编辑校验合并/预览、Goals start/check/finish/abort、SSE snapshot/日志过滤/快捷键。
+- 2026-12-25 续作：归档 `0100` 修订稿（补充 §1.3 本地完整版/分发版 cli-only 构建分离，仅归档设计、不实现代码）；归档第十九轮外部独立 CR（CR-375～CR-383，基线 `c9c1430`）并修复其中 9 条问题（工作台 SSE 会话复查、hook 事件/host 参数、Hooks 草稿预览与全局继承确认、hookconfig 严格解析与路径守卫、`truss version`、quickstart 首屏流程）。
 
 ### v3 —— TWC L2 / L2.5（概率规划）
 
@@ -394,6 +395,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-25 | 归档 `0100` devnote 修订（§1.3 本地完整版与分发版 cli-only 分离，仅设计归档、不在本轮实现）并导入外部独立评审第十九轮 CR（基线 `c9c1430`，`v2.7.0-beta`，CR-375～CR-383：P2×1、P3×8，见 `.codereview/2026-12-25/`）。全部 9 条已修复（版本保持 `v2.7.0-beta`，待独立验收，`round` 仍 open）：SSE 每次推送前只读复查 cookie 会话（logout/idle/absolute 失效即关流，纯 token 直连不受影响）；hook `normalizeHookEvent` 统一决策与 claude-code 输出事件拼写并补 `--tool`、`{{host}}` 回填且默认 `generic`；Hooks 页预览按 scope 继承+草稿实时更新不丢焦点、Global 只继承 defaults/badge 只显覆盖继承、保存前影响确认且只交勾选覆盖项；`hookconfig` 拒绝尾随 JSON 并以 `os.OpenRoot` 句柄相对操作拒绝父路径/目标 symlink 与越界 junction；新增 `truss version` / `--version` / `-version`（不支持 `-v`）；quickstart 输出、README 快速开始与 `docs/quickstart.md` 首屏统一为交给 agent（`AGENTS.md`+`ROADMAP.md`）主路径，手动前台+`run` 下沉进阶小节。验证：`gofmt` 无输出、`go vet ./...`、`GOOS=linux go build ./...` 通过，全量 `go test ./...` 覆盖通过（本机沙箱下 `cmd/truss` 与外层 workspace 探测隔离跑，见 `01-fix-report.md`）；本机 Windows 无 `gcc` 未跑 `-race`（留 CI/独立验收环境）。修复报告 `.codereview/2026-12-25/01-fix-report.md`；default workflow `20261225-040445-9f4b` 全部 8 节点通过（`status=succeeded`），`records-validate`、`index-build`、`cr_ledger.py check`、`repocheck` 通过。TWC 执行 round `20261225T032446-cd4dcdb8` 已收口；CR 轮次 `2026-12-25` 保持 `open` 待独立验收。 |
 | 2026-12-25 | 完成 0101 工作台控制台 Slice 2–5：Rounds/Run 详情与 round Finish/Abort/journal、read rounds；插件状态/config摘要/zip+builtin安装/启停/卸载/调用记录；Hook 提示词模板（16 key/参数白名单/default<global<project/显式空/原子保存/非法回退，hook 决策不变）与 Hooks 页；Goals start/form/Advance-Check/Finish/Abort；SSE snapshot 流/日志 level+project 过滤/快捷键。full `go test ./...`、`go vet ./...`、`GOOS=linux go build ./...` 通过；default workflow `20261225-000533-3b68` 通过；Node `--check` 通过；host 实际 smoke 验证 snapshot 新字段/hooks 16 key + 23 params/SSE `event: snapshot`；重建 `dist\Still_Here-v2.7.0-beta-truss.exe`（SHA-256 944EE5747AF3E9BB19DEBB2300E743B5A2D2EE667AB2A3737A5CFC9C69F0B08C，16,606,208 bytes）。真实浏览器 E2E 本切片未重试（前序 Edge headless 受 DSH 沙箱限制）；以 HTTP 路由/权限/CSRF 测试、UI 资产 smoke 与 Node syntax check 等价覆盖。 |
 | 2026-12-25 | 归档 0101「工作台从只读看板升级为受控控制台」并实现 Slice 1：审批 approve once/run/reject（复用 `/v1/approvals/{id}/decision`，工作台以 cookie+CSRF+Origin+X-Truss-Project 路由，actor=human）；新增 `POST /v1/runs/{id}/cancel`、host-wide run cancel 注册表（Run/StartAsync 注册、startup 队列 RunMu ctx-aware、workflow ctx 边界检查）；2s 自动刷新/hidden pause/manual toggle、loading/toast/confirm/401；补 handler/auth/取消/UI资产测试。full test/vet/linux 与 default workflow `20261224-234225-0fa1` 通过；Node `--check` 通过；Edge headless E2E 受 DSH 沙箱限制未能启动（未作为通过依据），以 HTTP/路由与 UI 资产 smoke 等价覆盖；重建 v2.7.0-beta exe。 |
 | 2026-12-25 | 首页项目路线改为当前 v2.7 阶段四切片（0096 插件 Web UI / 0097 round 锁迁 dataDir / 0098 惰性 round 与 read access / 0099 只读工作台，状态读阶段验收清单）；删除页首 `open-source / Apache-2.0` eyebrow；`site-workflow 1.1.5` |
@@ -750,6 +752,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-ROUNDS -->
 | roundId | date | resultStatus | crIds | devnoteIds | runId/evidence | roadmapChanges |
 |---|---|---|---|---|---|---|
+| 2026-12-25 | 2026-12-25 | open | CR-375, CR-376, CR-377, CR-378, CR-379, CR-380, CR-381, CR-382, CR-383 | 0101 | — | — |
 | 2026-12-24 | 2026-12-24 | accepted | CR-371, CR-372, CR-373, CR-374 | — | 2026-12-24/01-acceptance-1.md | — |
 | 2026-12-23-02 | 2026-12-23 | accepted | CR-361, CR-362, CR-363, CR-364, CR-365, CR-366, CR-367, CR-368, CR-369, CR-370 | — | ledger acceptance | — |
 | 2026-12-23 | 2026-12-23 | accepted | CR-355, CR-356, CR-357, CR-358, CR-359, CR-360 | — | ledger acceptance | — |

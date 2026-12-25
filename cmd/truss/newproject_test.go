@@ -1,11 +1,14 @@
 package main
 
 import (
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/TimeOoout/truss/internal/support/contractdocs"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/workspace"
 )
@@ -120,5 +123,145 @@ func TestRoadmapCheck(t *testing.T) {
 	_ = os.WriteFile(path, []byte(strings.Replace(string(raw), "## 里程碑", "## milestones", 1)), 0o644)
 	if errs := checkRoadmapDir(dir); len(errs) == 0 {
 		t.Fatal("缺少里程碑章节应校验失败")
+	}
+}
+
+func captureStdoutCode(fn func() int) (string, int) {
+	old := os.Stdout
+	r, w, err := os.Pipe()
+	if err != nil {
+		return "", -1
+	}
+	os.Stdout = w
+	ch := make(chan string, 1)
+	go func() { b, _ := io.ReadAll(r); r.Close(); ch <- string(b) }()
+	code := fn()
+	w.Close()
+	os.Stdout = old
+	return <-ch, code
+}
+
+func TestCR382VersionMainHelper(t *testing.T) {
+	if os.Getenv("TRUSS_CR382_MAIN_HELPER") != "1" {
+		return
+	}
+	idx := -1
+	for i, a := range os.Args {
+		if a == "--" {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		os.Exit(99)
+	}
+	version = "v2.7.0-beta-testinjected"
+	os.Args = append([]string{"truss"}, os.Args[idx+1:]...)
+	main()
+	os.Exit(0)
+}
+
+func TestCR382VersionCLIFlagsAndHelp(t *testing.T) {
+	for _, arg := range []string{"version", "--version", "-version"} {
+		work := t.TempDir()
+		cmd := exec.Command(os.Args[0], "-test.run=TestCR382VersionMainHelper", "--", arg)
+		cmd.Dir = work
+		env := append([]string{}, os.Environ()...)
+		env = append(env, "TRUSS_CR382_MAIN_HELPER=1", "TRUSS_DATA="+filepath.Join(work, "should-not-create-data"))
+		cmd.Env = env
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s must exit 0, got err=%v out=%s", arg, err, string(out))
+		}
+		if !strings.Contains(string(out), "truss version v2.7.0-beta-testinjected") {
+			t.Fatalf("%s did not print injected version: %q", arg, string(out))
+		}
+		entries, _ := os.ReadDir(work)
+		if len(entries) != 0 {
+			t.Fatalf("%s must not initialize dataDir or write files in cwd, found %v", arg, entries)
+		}
+	}
+	// 不支持 -v（保留给未来 verbose），不能静默当作 version。
+	cmdV := exec.Command(os.Args[0], "-test.run=TestCR382VersionMainHelper", "--", "-v")
+	cmdV.Env = append(os.Environ(), "TRUSS_CR382_MAIN_HELPER=1")
+	if out, err := cmdV.CombinedOutput(); err == nil {
+		t.Fatalf("-v must not be accepted as version: %s", string(out))
+	}
+
+	if txt, ok := helpFor("version"); !ok || !strings.Contains(txt, "--version") || !strings.Contains(txt, "-version") {
+		t.Fatalf("helpFor(version) missing: %q %v", txt, ok)
+	}
+	outList, codeList := captureStdoutCode(func() int { return runHelp(nil) })
+	if codeList != 0 || !strings.Contains(outList, "version") {
+		t.Fatalf("top-level help must list version: code=%d", codeList)
+	}
+	outHelpV, codeHelpV := captureStdoutCode(func() int { return runHelp([]string{"version"}) })
+	if codeHelpV != 0 || !strings.Contains(outHelpV, "truss version") {
+		t.Fatalf("truss help version failed: code=%d out=%s", codeHelpV, outHelpV)
+	}
+}
+
+func TestCR383QuickstartAgentFirstAndDocsConsistent(t *testing.T) {
+	root := newProjectTestTemp(t)
+	app := filepath.Join(root, "my-app")
+	out, code := captureStdoutCode(func() int { return runQuickstart([]string{app}) })
+	if code != 0 {
+		t.Fatalf("quickstart exit=%d out=%s", code, out)
+	}
+	if strings.Contains(out, "终端 A") || strings.Contains(out, "终端 B") {
+		t.Fatalf("quickstart output must not contain 终端 A/B:\n%s", out)
+	}
+	for _, want := range []string{"AGENTS.md", "ROADMAP.md", "truss serve -daemon", "truss status", "truss run -workflow default ."} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("quickstart output missing %q:\n%s", want, out)
+		}
+	}
+	// agent 主路径应出现在手动参考命令之前。
+	agentIdx := strings.Index(out, "AGENTS.md")
+	manualIdx := strings.Index(out, "truss run -workflow default .")
+	if agentIdx < 0 || manualIdx < 0 || agentIdx > manualIdx {
+		t.Fatalf("agent handoff must be primary path before manual run reference:\n%s", out)
+	}
+	// 生成的 AGENTS.md 与 ROADMAP.md 必须存在。
+	for _, name := range []string{"AGENTS.md", "ROADMAP.md"} {
+		if _, err := os.Stat(filepath.Join(app, name)); err != nil {
+			t.Fatalf("generated %s missing: %v", name, err)
+		}
+	}
+
+	repoRoot := filepath.Join("..", "..")
+	readmeRaw, err := os.ReadFile(filepath.Join(repoRoot, "README.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	readme := strings.ReplaceAll(string(readmeRaw), "\r\n", "\n")
+	qsStart := strings.Index(readme, "## 快速开始")
+	qsEnd := strings.Index(readme[qsStart:], "\n## ")
+	if qsStart < 0 || qsEnd < 0 {
+		t.Fatal("README missing 快速开始 section")
+	}
+	readmeQS := readme[qsStart : qsStart+qsEnd]
+	if strings.Contains(readmeQS, "终端 A") || strings.Contains(readmeQS, "终端 B") {
+		t.Fatalf("README quickstart must not contain 终端 A/B:\n%s", readmeQS)
+	}
+	for _, want := range []string{"AGENTS.md", "ROADMAP.md", "truss quickstart", "truss serve -daemon"} {
+		if !strings.Contains(readmeQS, want) {
+			t.Fatalf("README quickstart missing %q", want)
+		}
+	}
+
+	embedded, err := contractdocs.ReadTopic("quickstart")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(embedded, "终端 A") || strings.Contains(embedded, "终端 B") {
+		t.Fatal("embedded docs quickstart still has 终端 A/B")
+	}
+	if !strings.Contains(embedded, "AGENTS.md") || !strings.Contains(embedded, "ROADMAP.md") || !strings.Contains(embedded, "truss serve -daemon") {
+		t.Fatal("embedded docs quickstart must describe agent handoff and daemon host")
+	}
+	cliDocOut, cliDocCode := captureStdoutCode(func() int { return runDocs([]string{"quickstart"}) })
+	if cliDocCode != 0 || cliDocOut == "" || strings.Contains(cliDocOut, "终端 A") || !strings.Contains(cliDocOut, "truss serve -daemon") {
+		t.Fatalf("truss docs quickstart output mismatch: code=%d", cliDocCode)
 	}
 }

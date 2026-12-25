@@ -42,20 +42,26 @@
 
 ## 快速开始（Release / 单 exe）
 
-下载 `truss` / `truss.exe` 后，不需要先 clone 仓库或安装 Go 就能创建语言无关项目：
+下载 `truss` / `truss.exe` 后，不需要先 clone 仓库或安装 Go 就能创建语言无关项目。主路径是**创建骨架后交给 coding agent**：
 
 ```bash
-truss help
+truss version
 truss quickstart my-app
 cd my-app
 truss project check .
-truss                         # 终端 A：启动宿主，保持运行
-# 终端 B（仍在 my-app）：
-truss run -workflow default .
-truss run list
 ```
 
-首次启动（当前目录没有 `truss.project`）会打印 `quickstart` / `help` 提示；未知子命令会报错退出，不会静默启动宿主。
+把项目里的 `AGENTS.md` + `ROADMAP.md` 交给 coding agent 即可开始：agent 会按 `AGENTS.md` 的短协议推进（只读问答不需要 round，修改前 `truss twc context` → `round start`，改后 `truss run -workflow <id> .` → `round finish`）。需要常驻宿主或浏览器控制台时（由 agent 或你执行）：
+
+```bash
+truss serve -daemon           # 后台常驻宿主（前台交互可直接运行 truss）
+truss status                  # 检查宿主与插件状态
+truss workbench               # 登录并打开浏览器工作台
+```
+
+手动验证（进阶，可选）：宿主运行中执行 `truss run -workflow default .` 与 `truss run list`。
+
+首次启动无子命令（当前目录没有 `truss.project`）会打印 `quickstart` / `help` 提示；未知子命令会报错退出（exit 2），不会静默启动宿主。`truss version`（或 `--version` / `-version`）离线打印版本。
 
 - 初始只有内置 `default`（`project-check`），零网络零插件可运行
 - `devnote` / `cr` / `release` 通过 `truss workflow list --available` / `truss workflow add <id>` 选用
@@ -293,7 +299,7 @@ Signed-off-by: Your Real Name <you@example.com>
 只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.7.0-beta**：第十八轮 CR-371～CR-374 验收通过；0096 插件 Web UI、0097 rounds.lock 迁移、0098 惰性 round/write+read access、0099 只读工作台（登录/ticket/cookie/双语）已实现；0100 便携开发包设计已归档待后续；0101 工作台受控控制台 Slice 1 已实现（审批、停止 active run、自动刷新/反馈）；0101 Slice 2–5 已实现（Rounds/Run 详情与控制、插件管理、Hooks 提示词模板配置、Goals 控制与 SSE）。
+当前为 **v2.7.0-beta**：第十八轮 CR-371～CR-374 验收通过；0096 插件 Web UI、0097 rounds.lock 迁移、0098 惰性 round/write+read access、0099 只读工作台（登录/ticket/cookie/双语）已实现；0100 便携开发包设计已归档待后续；0101 工作台受控控制台 Slice 1 已实现（审批、停止 active run、自动刷新/反馈）；0101 Slice 2–5 已实现（Rounds/Run 详情与控制、插件管理、Hooks 提示词模板配置、Goals 控制与 SSE）。 第十九轮 CR（CR-375～CR-383，9 条）9 条已修复待独立复验（round `2026-12-25`）。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 许可与社区

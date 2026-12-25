@@ -3,7 +3,7 @@
 // 语言无关：只生成 truss 的治理骨架（truss.project/、truss.workspace/、ROADMAP.md、AGENTS.md、
 // .devnote/.codereview 骨架），不生成实现语言源码，不启动宿主、不安装插件。
 //
-// truss: v2.5.1-alpha
+// truss: v2.7.0-beta
 package main
 
 import (
@@ -632,11 +632,20 @@ func runNewProjectMode(args []string, quick bool) int {
 	}
 	if quick {
 		fmt.Printf("已创建项目 %s（%s）\n", abs, strings.Join(append([]string{"default"}, extraWF...), ", "))
-		fmt.Printf("下一步:\n  cd %s\n  truss project check .\n  truss                 # 终端 A：启动宿主\n  truss run -workflow default .   # 终端 B\n", abs)
-		fmt.Println("  truss workflow list --available   # 可选 devnote / cr / release")
-		fmt.Println("  truss plugin install --builtin dev-workflow   # 第一方内嵌插件（宿主运行时）")
-		fmt.Println("  truss docs quickstart      # 完整指南；truss explain <RULE-ID> 查规则")
-		fmt.Println("  cat AGENTS.md ROADMAP.md   # 把这套入口交给你的 agent")
+		fmt.Println("下一步（主路径：交给 coding agent）:")
+		fmt.Printf("  1. cd %s\n", abs)
+		fmt.Printf("  2. 把 AGENTS.md 和 ROADMAP.md 交给你的 coding agent（位于 %s）\n", abs)
+		fmt.Println("     agent 按 AGENTS.md 走 twc context / round start / truss run 推进，无需手动开多个终端")
+		fmt.Println("  需要常驻宿主或浏览器控制台时（agent 或你执行）:")
+		fmt.Println("    truss serve -daemon        # 后台常驻宿主（前台交互可直接运行 truss）")
+		fmt.Println("    truss status               # 检查宿主与插件状态")
+		fmt.Println("    truss workbench            # 登录并打开工作台（控制台）")
+		fmt.Println("  手动验证 / 可选命令:")
+		fmt.Println("    truss project check .      # 离线校验项目")
+		fmt.Println("    truss run -workflow default .   # 手动执行 workflow（需宿主运行中）")
+		fmt.Println("    truss workflow list --available   # 可选 devnote / cr / release")
+		fmt.Println("    truss plugin install --builtin dev-workflow   # 第一方内嵌插件（需宿主运行时）")
+		fmt.Println("    truss docs quickstart      # 完整指南；truss explain <RULE-ID> 查规则")
 	} else {
 		fmt.Printf("已创建项目 %s（workflows: %s）\n", abs, strings.Join(append([]string{"default"}, extraWF...), ", "))
 	}

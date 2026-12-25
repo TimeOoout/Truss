@@ -8,11 +8,13 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -445,4 +447,233 @@ func TestWorkbenchEventsStreamsSnapshot(t *testing.T) {
 		t.Fatalf("snapshot event missing marker: %q", data)
 	}
 	cancel()
+}
+
+// cr375TestRouter 复用与 NewRouter 相同的工作台路由与 withAuth 接线，并返回内部 manager 以便测试过期。
+func cr375TestRouter(t *testing.T, snapFn func() (any, error)) (*workbenchManager, *httptest.Server) {
+	t.Helper()
+	wbDeps := WorkbenchDeps{DataDir: t.TempDir(), Snapshot: snapFn}
+	caps := CapabilityDeps{Token: "admin"}
+	wb := newWorkbench(wbDeps, caps.Token)
+	rdeps := routerDeps{version: "test", workbench: &wbDeps, dataDir: wbDeps.DataDir}
+	mux := http.NewServeMux()
+	wb.register(mux, rdeps, caps)
+	srv := httptest.NewServer(wb.withAuth(requireAdminV1GET(mux, caps), caps))
+	t.Cleanup(srv.Close)
+	return wb, srv
+}
+
+func cr375LoginCookie(t *testing.T, srv *httptest.Server) (cookie *http.Cookie, csrf string) {
+	t.Helper()
+	client := &http.Client{}
+	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/v1/workbench/session/token", strings.NewReader(`{"token":"admin"}`))
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("login status %d", resp.StatusCode)
+	}
+	var out struct {
+		CSRF string `json:"csrf"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range resp.Cookies() {
+		if c.Name == "truss_workbench" {
+			return c, out.CSRF
+		}
+	}
+	t.Fatal("login response missing truss_workbench cookie")
+	return nil, ""
+}
+
+func cr375OpenSSE(t *testing.T, srv *httptest.Server, cookie *http.Cookie, adminToken string) *http.Response {
+	t.Helper()
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/v1/workbench/events", nil)
+	if cookie != nil {
+		req.AddCookie(cookie)
+	}
+	if adminToken != "" {
+		req.Header.Set("X-Truss-Token", adminToken)
+	}
+	resp, err := (&http.Client{}).Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		resp.Body.Close()
+		t.Fatalf("SSE status %d", resp.StatusCode)
+	}
+	return resp
+}
+
+func cr375ReadOneSnapshot(br *bufio.Reader, timeout time.Duration) error {
+	type res struct{ err error }
+	ch := make(chan res, 1)
+	go func() {
+		gotData := false
+		for {
+			line, err := br.ReadString('\n')
+			if err != nil {
+				ch <- res{err}
+				return
+			}
+			if strings.HasPrefix(line, "data: ") {
+				gotData = true
+			}
+			if gotData && line == "\n" {
+				ch <- res{nil}
+				return
+			}
+		}
+	}()
+	select {
+	case r := <-ch:
+		return r.err
+	case <-time.After(timeout):
+		return fmt.Errorf("timeout waiting for snapshot event")
+	}
+}
+
+func cr375WaitStreamEOF(br *bufio.Reader, timeout time.Duration) error {
+	type res struct{ err error }
+	ch := make(chan res, 1)
+	go func() {
+		for {
+			_, err := br.ReadString('\n')
+			if err != nil {
+				ch <- res{err}
+				return
+			}
+		}
+	}()
+	select {
+	case <-ch:
+		return nil
+	case <-time.After(timeout):
+		return fmt.Errorf("stream did not close within %s", timeout)
+	}
+}
+
+func TestCR375WorkbenchSSEStopsAfterLogout(t *testing.T) {
+	var revoked atomic.Bool
+	var afterRevokeSnapshots atomic.Int32
+	_, srv := cr375TestRouter(t, func() (any, error) {
+		if revoked.Load() {
+			afterRevokeSnapshots.Add(1)
+		}
+		return map[string]any{"marker": "sse-live"}, nil
+	})
+	cookie, csrf := cr375LoginCookie(t, srv)
+	resp := cr375OpenSSE(t, srv, cookie, "")
+	defer resp.Body.Close()
+	br := bufio.NewReader(resp.Body)
+	if err := cr375ReadOneSnapshot(br, 3*time.Second); err != nil {
+		t.Fatalf("initial snapshot: %v", err)
+	}
+	// Concurrent open stream must also close on revoke; logout itself uses cookie+Origin+CSRF.
+	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/v1/workbench/logout", strings.NewReader("{}"))
+	req.AddCookie(cookie)
+	req.Header.Set("Origin", srv.URL)
+	req.Header.Set("X-Truss-CSRF", csrf)
+	loResp, err := (&http.Client{}).Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	io.Copy(io.Discard, loResp.Body)
+	loResp.Body.Close()
+	if loResp.StatusCode != http.StatusOK {
+		t.Fatalf("logout status %d", loResp.StatusCode)
+	}
+	revoked.Store(true)
+	if err := cr375WaitStreamEOF(br, 5*time.Second); err != nil {
+		t.Fatalf("expected SSE stream to close after logout: %v", err)
+	}
+	if n := afterRevokeSnapshots.Load(); n != 0 {
+		t.Fatalf("server pushed %d snapshots after session logout", n)
+	}
+	// 其它正常操作（例如重复请求 me）确认会话确已撤销。
+	meReq, _ := http.NewRequest(http.MethodGet, srv.URL+"/v1/workbench/me", nil)
+	meReq.AddCookie(cookie)
+	meResp, err := (&http.Client{}).Do(meReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	meResp.Body.Close()
+	if meResp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected /me 401 after logout, got %d", meResp.StatusCode)
+	}
+}
+
+func TestCR375WorkbenchSSEStopsOnIdleAndAbsoluteExpiry(t *testing.T) {
+	for _, mode := range []string{"idle", "absolute"} {
+		t.Run(mode, func(t *testing.T) {
+			var expired atomic.Bool
+			var afterExpirySnapshots atomic.Int32
+			wb, srv := cr375TestRouter(t, func() (any, error) {
+				if expired.Load() {
+					afterExpirySnapshots.Add(1)
+				}
+				return map[string]any{"marker": "sse-exp"}, nil
+			})
+			cookie, _ := cr375LoginCookie(t, srv)
+			resp := cr375OpenSSE(t, srv, cookie, "")
+			defer resp.Body.Close()
+			br := bufio.NewReader(resp.Body)
+			if err := cr375ReadOneSnapshot(br, 3*time.Second); err != nil {
+				t.Fatalf("initial snapshot: %v", err)
+			}
+			h := hashWBValue(cookie.Value)
+			wb.mu.Lock()
+			s := wb.sessions[h]
+			if s == nil {
+				wb.mu.Unlock()
+				t.Fatal("session not found in manager")
+			}
+			if mode == "idle" {
+				s.idleExpires = time.Now().Add(-time.Second)
+			} else {
+				s.absoluteExp = time.Now().Add(-time.Second)
+			}
+			wb.mu.Unlock()
+			expired.Store(true)
+			if err := cr375WaitStreamEOF(br, 5*time.Second); err != nil {
+				t.Fatalf("expected SSE stream to close on %s expiry: %v", mode, err)
+			}
+			if n := afterExpirySnapshots.Load(); n != 0 {
+				t.Fatalf("server pushed %d snapshots after %s expiry", n, mode)
+			}
+		})
+	}
+}
+
+func TestCR375WorkbenchSSEAdminTokenDirectUnaffectedByLogout(t *testing.T) {
+	_, srv := cr375TestRouter(t, func() (any, error) {
+		return map[string]any{"marker": "sse-token"}, nil
+	})
+	// 先用 cookie 建立流以便检查同一 dataDir 的 logout 不影响无 cookie 直连。
+	cookie, csrf := cr375LoginCookie(t, srv)
+	tokenResp := cr375OpenSSE(t, srv, nil, "admin")
+	defer tokenResp.Body.Close()
+	brToken := bufio.NewReader(tokenResp.Body)
+	if err := cr375ReadOneSnapshot(brToken, 3*time.Second); err != nil {
+		t.Fatalf("initial token snapshot: %v", err)
+	}
+	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/v1/workbench/logout", strings.NewReader("{}"))
+	req.AddCookie(cookie)
+	req.Header.Set("Origin", srv.URL)
+	req.Header.Set("X-Truss-CSRF", csrf)
+	loResp, err := (&http.Client{}).Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loResp.Body.Close()
+	// 纯 admin token 流在下一个 2s tick 仍应收到快照（证明未被误关闭）。
+	if err := cr375ReadOneSnapshot(brToken, 5*time.Second); err != nil {
+		t.Fatalf("admin token SSE should stay alive after workbench logout: %v", err)
+	}
 }

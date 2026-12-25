@@ -3,7 +3,7 @@
 // 从一个规范化 JSON 事件（stdin）或 --event 读取会话事件：session-start 注入 workflow 约定，
 // pre-tool 在编辑工具前要求存在活动 round；输出 JSON（decision allow/block + context/message）。
 //
-// truss: v2.6.1-alpha
+// truss: v2.7.0-beta
 package main
 
 import (
@@ -328,6 +328,28 @@ func hookRoundParams(round *activeRound) map[string]string {
 	}
 }
 
+// normalizeHookEvent 把短横线、无横线与 CamelCase 事件拼写统一为规范短横线名，
+// 供 hookDecision 与 hookOutput 共用，避免 `--event pre-tool` 等写法只在决策侧生效。
+func normalizeHookEvent(raw string) string {
+	v := strings.ToLower(strings.TrimSpace(raw))
+	switch v {
+	case "session-start", "sessionstart":
+		return "session-start"
+	case "user-prompt-submit", "userpromptsubmit":
+		return "user-prompt-submit"
+	case "pre-tool", "pretooluse", "pre-tool-use":
+		return "pre-tool"
+	case "post-tool", "posttooluse", "post-tool-use":
+		return "post-tool"
+	case "stop":
+		return "stop"
+	case "subagent-stop", "subagentstop":
+		return "subagent-stop"
+	default:
+		return v
+	}
+}
+
 func hookDecision(event hookEvent) hookResult {
 	res := hookResult{Decision: "allow", Event: event.Event}
 	start := strings.TrimSpace(event.Dir)
@@ -356,7 +378,7 @@ func hookDecision(event hookEvent) hookResult {
 	}
 	cfg := currentHookConfig(pjDir)
 	params := map[string]string{
-		"hook_event": strings.TrimSpace(event.Event), "host": strings.TrimSpace(event.Host),
+		"hook_event": normalizeHookEvent(event.Event), "host": strings.TrimSpace(event.Host),
 		"tool": strings.TrimSpace(event.Tool), "project_name": currentHookProjectName(pjDir),
 		"project_root": filepath.Dir(pjDir),
 	}
@@ -371,8 +393,8 @@ func hookDecision(event hookEvent) hookResult {
 			params[k] = v
 		}
 	}
-	switch strings.ToLower(strings.TrimSpace(event.Event)) {
-	case "session-start", "sessionstart", "userpromptsubmit", "user-prompt-submit":
+	switch normalizeHookEvent(event.Event) {
+	case "session-start", "user-prompt-submit":
 		files, _ := project.ListWorkflowFiles(pjDir)
 		ids := make([]string, 0, len(files))
 		for _, wf := range files {
@@ -422,7 +444,7 @@ func hookDecision(event hookEvent) hookResult {
 			b.WriteString(renderPrompt("sessionStartGoal"))
 		}
 		res.Context = b.String()
-	case "pre-tool", "pretooluse":
+	case "pre-tool":
 		if guardedToolEvent(event) {
 			if writeRound == nil {
 				res.Decision = "block"
@@ -442,11 +464,11 @@ func hookDecision(event hookEvent) hookResult {
 				}
 			}
 		}
-	case "post-tool", "posttooluse":
+	case "post-tool":
 		if guardedToolEvent(event) {
 			res.Message = renderPrompt("postToolVerify")
 		}
-	case "stop", "subagentstop", "subagent-stop":
+	case "stop", "subagent-stop":
 		if goal != nil && goal.Status == "running" {
 			if event.StopHookActive {
 				res.Decision = "allow"
@@ -577,6 +599,7 @@ func runHook(args []string) int {
 	eventName := fs.String("event", "", "事件：session-start / pre-tool / post-tool / stop")
 	dir := fs.String("dir", "", "项目目录（默认 stdin.cwd 或当前目录）")
 	host := fs.String("host", "", "宿主适配：generic / claude-code（默认从 hook_event_name 自动判断）")
+	toolFlag := fs.String("tool", "", "工具名（pre-tool / post-tool 时指定；等价于事件 JSON 的 tool/tool_name）")
 	routeBySession := fs.Bool("route-by-session", false, "DSH 多会话路由：按 session_id 校验 active round owner")
 	fs.StringVar(&hookDataDir, "data", defaultDataDir(), "Truss 数据目录")
 	if err := fs.Parse(args); err != nil {
@@ -602,6 +625,9 @@ func runHook(args []string) int {
 	if ev.Tool == "" {
 		ev.Tool = ev.ToolName
 	}
+	if *toolFlag != "" {
+		ev.Tool = *toolFlag
+	}
 	if *dir != "" {
 		ev.Dir = *dir
 	}
@@ -613,6 +639,11 @@ func runHook(args []string) int {
 	if selectedHost == "" && strings.TrimSpace(ev.HookEventName) != "" {
 		selectedHost = "claude-code"
 	}
+	if selectedHost == "" {
+		selectedHost = "generic"
+	}
+	// CR-377：回填选定的宿主名，保证模板参数 {{host}} 与实际输出适配一致。
+	ev.Host = selectedHost
 	if strings.TrimSpace(ev.Event) == "" {
 		fmt.Fprintln(os.Stderr, "用法: truss hook --event session-start|pre-tool|post-tool [--dir 项目目录]；也可从 stdin 读 {event,dir,cwd,tool}")
 		return 2
@@ -637,44 +668,45 @@ func runHook(args []string) int {
 // Claude Code hooks 的 hookSpecificOutput 形状（PreToolUse deny 通过 JSON，而不是 exit 2）。
 func hookOutput(host string, res hookResult) (string, int) {
 	if host == "claude-code" {
-		event := strings.ToLower(res.Event)
+		// CR-376：与 hookDecision 共用 normalizeHookEvent，覆盖所有被接受的事件拼写。
+		event := normalizeHookEvent(res.Event)
 		hookName := res.Event
 		switch event {
-		case "sessionstart":
+		case "session-start":
 			hookName = "SessionStart"
-		case "userpromptsubmit", "user-prompt-submit":
+		case "user-prompt-submit":
 			hookName = "UserPromptSubmit"
-		case "pretooluse":
+		case "pre-tool":
 			hookName = "PreToolUse"
-		case "posttooluse":
+		case "post-tool":
 			hookName = "PostToolUse"
 		case "stop":
 			hookName = "Stop"
-		case "subagentstop", "subagent-stop":
+		case "subagent-stop":
 			hookName = "SubagentStop"
 		}
-		if event == "pretooluse" && res.Decision == "block" {
+		if event == "pre-tool" && res.Decision == "block" {
 			out := map[string]any{"hookSpecificOutput": map[string]any{
 				"hookEventName": hookName, "permissionDecision": "deny", "permissionDecisionReason": res.Message,
 			}}
 			raw, _ := json.Marshal(out)
 			return string(raw), 0
 		}
-		if event == "sessionstart" || event == "userpromptsubmit" {
+		if event == "session-start" || event == "user-prompt-submit" {
 			out := map[string]any{"hookSpecificOutput": map[string]any{
 				"hookEventName": hookName, "additionalContext": res.Context,
 			}}
 			raw, _ := json.Marshal(out)
 			return string(raw), 0
 		}
-		if event == "posttooluse" && res.Message != "" {
+		if event == "post-tool" && res.Message != "" {
 			out := map[string]any{"hookSpecificOutput": map[string]any{
 				"hookEventName": hookName, "additionalContext": res.Message,
 			}}
 			raw, _ := json.Marshal(out)
 			return string(raw), 0
 		}
-		if (event == "stop" || event == "subagentstop" || event == "subagent-stop") && res.Decision == "block" {
+		if (event == "stop" || event == "subagent-stop") && res.Decision == "block" {
 			out := map[string]any{"decision": "block", "reason": res.Message}
 			raw, _ := json.Marshal(out)
 			return string(raw), 0

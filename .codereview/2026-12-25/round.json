@@ -1,0 +1,123 @@
+{
+  "schema": "truss.cr-round/v1",
+  "roundId": "2026-12-25",
+  "date": "2026-12-25",
+  "baseCommit": "c9c1430",
+  "headCommit": "c9c1430",
+  "status": "open",
+  "reviewer": "外部独立评审（运行模拟 + 静态核对）",
+  "verifier": "待修复后独立会话复验",
+  "notesFile": "README.md",
+  "findings": [
+    {
+      "id": "CR-375",
+      "severity": "P2",
+      "title": "SSE 会话撤销/过期后不复查，继续推送工作台快照",
+      "files": [
+        "internal/adapters/httpapi/workbench.go"
+      ],
+      "status": "deferred",
+      "disposition": "已修，待独立复验（见 01-fix-report.md）",
+      "evidence": "01-fix-report.md",
+      "devnoteId": "0101"
+    },
+    {
+      "id": "CR-376",
+      "severity": "P3",
+      "title": "`truss hook --event` 短横线事件 + `--host claude-code` 输出 `{}`",
+      "files": [
+        "cmd/truss/hook.go"
+      ],
+      "status": "deferred",
+      "disposition": "已修，待独立复验（见 01-fix-report.md）",
+      "evidence": "01-fix-report.md",
+      "devnoteId": "0101"
+    },
+    {
+      "id": "CR-377",
+      "severity": "P3",
+      "title": "hook 模板参数 `{{host}}` 在自动识别/`--host` 时为空",
+      "files": [
+        "cmd/truss/hook.go"
+      ],
+      "status": "deferred",
+      "disposition": "已修，待独立复验（见 01-fix-report.md）",
+      "evidence": "01-fix-report.md",
+      "devnoteId": "0101"
+    },
+    {
+      "id": "CR-378",
+      "severity": "P3",
+      "title": "Hooks 编辑器预览不随未保存草稿更新",
+      "files": [
+        "internal/adapters/httpapi/workbench_assets/workbench.js"
+      ],
+      "status": "deferred",
+      "disposition": "已修，待独立复验（见 01-fix-report.md）",
+      "evidence": "01-fix-report.md",
+      "devnoteId": "0101"
+    },
+    {
+      "id": "CR-379",
+      "severity": "P3",
+      "title": "Global Hooks 混入项目 effective，且全局保存缺少影响确认",
+      "files": [
+        "internal/adapters/httpapi/workbench_assets/workbench.js"
+      ],
+      "status": "deferred",
+      "disposition": "已修，待独立复验（见 01-fix-report.md）",
+      "evidence": "01-fix-report.md",
+      "devnoteId": "0101"
+    },
+    {
+      "id": "CR-380",
+      "severity": "P3",
+      "title": "`hookconfig.parseScope` 接受尾随 JSON",
+      "files": [
+        "internal/services/hookconfig/hookconfig.go"
+      ],
+      "status": "deferred",
+      "disposition": "已修，待独立复验（见 01-fix-report.md）",
+      "evidence": "01-fix-report.md",
+      "devnoteId": "0101"
+    },
+    {
+      "id": "CR-381",
+      "severity": "P3",
+      "title": "`hookconfig.SaveFile/ResetFile` 未限制父路径 symlink/junction",
+      "files": [
+        "internal/services/hookconfig/hookconfig.go"
+      ],
+      "status": "deferred",
+      "disposition": "已修，待独立复验（见 01-fix-report.md）",
+      "evidence": "01-fix-report.md",
+      "devnoteId": "0101"
+    },
+    {
+      "id": "CR-382",
+      "severity": "P3",
+      "title": "缺少 `truss version` / `--version` / `-version`",
+      "files": [
+        "cmd/truss/main.go",
+        "cmd/truss/help.go"
+      ],
+      "status": "deferred",
+      "disposition": "已修，待独立复验（见 01-fix-report.md）",
+      "evidence": "01-fix-report.md"
+    },
+    {
+      "id": "CR-383",
+      "severity": "P3",
+      "title": "quickstart 输出、README、docs/quickstart 仍是旧多终端流程（UX）",
+      "files": [
+        "cmd/truss/newproject.go",
+        "README.md",
+        "docs/quickstart.md"
+      ],
+      "status": "deferred",
+      "disposition": "已修，待独立复验（见 01-fix-report.md）",
+      "evidence": "01-fix-report.md"
+    }
+  ],
+  "acceptance": null
+}

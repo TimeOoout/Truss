@@ -9,8 +9,11 @@ package hookconfig
 
 import (
 	"bytes"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -169,6 +172,15 @@ func parseScope(raw []byte) (map[string]string, error) {
 	if err := dec.Decode(&f); err != nil {
 		return nil, fmt.Errorf("JSON 非法: %w", err)
 	}
+	// CR-380：拒绝第一个 JSON 对象之后的任何尾随 token（保留尾随空白），
+	// 与 CR-084 manifest 严格解析口径一致，避免拼接/损坏的配置被静默加载。
+	var extra json.RawMessage
+	if err := dec.Decode(&extra); err != io.EOF {
+		if err != nil {
+			return nil, fmt.Errorf("JSON 非法: 尾随内容不被允许: %w", err)
+		}
+		return nil, fmt.Errorf("JSON 非法: 尾随存在多余的 JSON 值")
+	}
 	if f.Schema != Schema {
 		return nil, fmt.Errorf("schema 应为 %s", Schema)
 	}
@@ -287,6 +299,81 @@ func marshalFile(prompts map[string]string) ([]byte, error) {
 	return raw, nil
 }
 
+// openScopeDirRoot 以 path 的祖父目录（dataDir 或 projectRoot）为允许根目录，
+// 通过 os.OpenRoot 句柄相对操作与逐段 Lstat 拒绝 symlink/越界 junction 父目录与目标文件，
+// 保证 SaveFile/ResetFile 永远不能越出允许根目录（CR-381）。
+// 可达入口：工作台或手工把 hooks/、truss.project/ 或配置文件替换成 symlink/junction。
+// createDir=false 且父目录不存在时返回 dirRoot=nil, err=nil（无可重置文件）。
+func openScopeDirRoot(path string, createDir bool) (dirRoot *os.Root, fileName string, done func(), err error) {
+	clean := filepath.Clean(path)
+	dir := filepath.Dir(clean)
+	fileName = filepath.Base(clean)
+	allowedRoot := filepath.Dir(dir)
+	dirRel := filepath.Base(dir)
+	if path == "" || dir == "." || dir == string(filepath.Separator) || dirRel == "." || dirRel == string(filepath.Separator) || allowedRoot == dir || filepath.Join(allowedRoot, dirRel, fileName) != clean {
+		return nil, "", func() {}, fmt.Errorf("配置路径必须位于允许根目录的单层子目录内: %s", path)
+	}
+	root, err := os.OpenRoot(allowedRoot)
+	if err != nil {
+		return nil, "", func() {}, fmt.Errorf("打开配置允许根目录失败: %w", err)
+	}
+	closeRoot := func() { _ = root.Close() }
+
+	checkParent := func() error {
+		fi, lerr := root.Lstat(dirRel)
+		if lerr != nil {
+			return lerr
+		}
+		if fi.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("拒绝配置父目录为 symlink: %s", filepath.Join(allowedRoot, dirRel))
+		}
+		if !fi.IsDir() {
+			return fmt.Errorf("配置父路径不是普通目录: %s", filepath.Join(allowedRoot, dirRel))
+		}
+		return nil
+	}
+
+	_, lerr := root.Lstat(dirRel)
+	switch {
+	case lerr == nil:
+		// 进入 checkParent 校验目录类型与 symlink。
+	case os.IsNotExist(lerr):
+		if !createDir {
+			closeRoot()
+			return nil, fileName, func() {}, nil
+		}
+		if mkErr := root.MkdirAll(dirRel, 0o755); mkErr != nil {
+			closeRoot()
+			return nil, "", func() {}, fmt.Errorf("创建配置目录失败: %w", mkErr)
+		}
+	default:
+		closeRoot()
+		return nil, "", func() {}, fmt.Errorf("检查配置父目录失败: %w", lerr)
+	}
+	if err := checkParent(); err != nil {
+		closeRoot()
+		return nil, "", func() {}, err
+	}
+	// os.Root.OpenRoot 按句柄解析子目录并拒绝任何逃出 root 的 symlink/junction（含 Windows junction）。
+	dirRoot, err = root.OpenRoot(dirRel)
+	if err != nil {
+		closeRoot()
+		return nil, "", func() {}, fmt.Errorf("配置父目录不在允许根目录内或不可打开: %w", err)
+	}
+	done = func() { _ = dirRoot.Close(); closeRoot() }
+
+	if tfi, terr := dirRoot.Lstat(fileName); terr == nil {
+		if tfi.Mode()&os.ModeSymlink != 0 || !tfi.Mode().IsRegular() {
+			done()
+			return nil, "", func() {}, fmt.Errorf("配置目标不是普通文件或为 symlink: %s", clean)
+		}
+	} else if !os.IsNotExist(terr) {
+		done()
+		return nil, "", func() {}, fmt.Errorf("检查配置目标失败: %w", terr)
+	}
+	return dirRoot, fileName, done, nil
+}
+
 // SaveFile validates and atomically writes one scope override file.
 func SaveFile(path string, prompts map[string]string) error {
 	if path == "" {
@@ -296,24 +383,36 @@ func SaveFile(path string, prompts map[string]string) error {
 	if err != nil {
 		return err
 	}
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, "hook-config-*.tmp")
+	dirRoot, fileName, done, err := openScopeDirRoot(path, true)
 	if err != nil {
 		return err
 	}
-	name := tmp.Name()
-	defer os.Remove(name)
+	defer done()
+
+	var nonce [8]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return err
+	}
+	tmpName := "hook-config-" + hex.EncodeToString(nonce[:]) + ".tmp"
+	tmp, err := dirRoot.OpenFile(tmpName, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	removeTmp := func() { _ = dirRoot.Remove(tmpName) }
 	if _, err := tmp.Write(raw); err != nil {
 		_ = tmp.Close()
+		removeTmp()
 		return err
 	}
 	if err := tmp.Close(); err != nil {
+		removeTmp()
 		return err
 	}
-	return os.Rename(name, path)
+	if err := dirRoot.Rename(tmpName, fileName); err != nil {
+		removeTmp()
+		return err
+	}
+	return nil
 }
 
 // ResetFile removes a scope override; inherited/default templates immediately apply.
@@ -321,7 +420,15 @@ func ResetFile(path string) error {
 	if path == "" {
 		return nil
 	}
-	err := os.Remove(path)
+	dirRoot, fileName, done, err := openScopeDirRoot(path, false)
+	if err != nil {
+		return err
+	}
+	defer done()
+	if dirRoot == nil {
+		return nil
+	}
+	err = dirRoot.Remove(fileName)
 	if os.IsNotExist(err) {
 		return nil
 	}

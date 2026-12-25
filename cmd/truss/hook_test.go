@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -381,5 +383,194 @@ func TestHookStopCallsGoalCheckAndAllowsDone(t *testing.T) {
 	got := hookDecision(hookEvent{Event: "Stop", Dir: root})
 	if got.Decision != "allow" || !strings.Contains(got.Message, "全部阶段通过") {
 		t.Fatalf("goal check done should allow: %+v", got)
+	}
+}
+
+func crRunHookCapture(t *testing.T, args []string, stdinText string) (string, int) {
+	t.Helper()
+	oldOut, oldIn := os.Stdout, os.Stdin
+	defer func() { os.Stdout, os.Stdin = oldOut, oldIn }()
+
+	outR, outW, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	type readRes struct {
+		s string
+	}
+	ch := make(chan readRes, 1)
+	go func() {
+		b, _ := io.ReadAll(outR)
+		outR.Close()
+		ch <- readRes{string(b)}
+	}()
+
+	if stdinText != "" {
+		inR, inW, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := inW.WriteString(stdinText); err != nil {
+			t.Fatal(err)
+		}
+		inW.Close()
+		os.Stdin = inR
+		defer inR.Close()
+	}
+	os.Stdout = outW
+	code := runHook(args)
+	outW.Close()
+	os.Stdout = oldOut
+	return (<-ch).s, code
+}
+
+func TestCR376HookDashEventsClaudeCodeOutput(t *testing.T) {
+	root := writeHookProject(t)
+	data := t.TempDir()
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) }))
+	defer ts.Close()
+	if err := os.WriteFile(filepath.Join(data, "truss.addr"), []byte(strings.TrimPrefix(ts.URL, "http://")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old := hookDataDir
+	defer func() { hookDataDir = old }()
+
+	t.Run("session-start dash", func(t *testing.T) {
+		raw, code := crRunHookCapture(t, []string{"--event", "session-start", "--dir", root, "--host", "claude-code", "--data", data}, "")
+		if code != 0 {
+			t.Fatalf("exit code %d output=%s", code, raw)
+		}
+		var out struct {
+			HookSpecificOutput struct {
+				HookEventName     string `json:"hookEventName"`
+				AdditionalContext string `json:"additionalContext"`
+			} `json:"hookSpecificOutput"`
+		}
+		if err := json.Unmarshal([]byte(raw), &out); err != nil {
+			t.Fatalf("bad JSON %q: %v", raw, err)
+		}
+		if out.HookSpecificOutput.HookEventName != "SessionStart" || !strings.Contains(out.HookSpecificOutput.AdditionalContext, "Truss") {
+			t.Fatalf("session-start should output SessionStart additionalContext: %+v", out)
+		}
+	})
+	t.Run("pre-tool dash deny", func(t *testing.T) {
+		raw, code := crRunHookCapture(t, []string{"--event", "pre-tool", "--dir", root, "--tool", "Edit", "--host", "claude-code", "--data", data}, "")
+		if code != 0 {
+			t.Fatalf("claude-code deny must exit 0, got %d output=%s", code, raw)
+		}
+		var out struct {
+			HookSpecificOutput struct {
+				HookEventName            string `json:"hookEventName"`
+				PermissionDecision       string `json:"permissionDecision"`
+				PermissionDecisionReason string `json:"permissionDecisionReason"`
+			} `json:"hookSpecificOutput"`
+		}
+		if err := json.Unmarshal([]byte(raw), &out); err != nil {
+			t.Fatalf("bad JSON %q: %v", raw, err)
+		}
+		if out.HookSpecificOutput.HookEventName != "PreToolUse" || out.HookSpecificOutput.PermissionDecision != "deny" || out.HookSpecificOutput.PermissionDecisionReason == "" {
+			t.Fatalf("pre-tool should output PreToolUse deny: %+v", out)
+		}
+	})
+	t.Run("post-tool dash context", func(t *testing.T) {
+		raw, code := crRunHookCapture(t, []string{"--event", "post-tool", "--dir", root, "--tool", "Edit", "--host", "claude-code", "--data", data}, "")
+		if code != 0 {
+			t.Fatalf("exit code %d output=%s", code, raw)
+		}
+		var out struct {
+			HookSpecificOutput struct {
+				HookEventName     string `json:"hookEventName"`
+				AdditionalContext string `json:"additionalContext"`
+			} `json:"hookSpecificOutput"`
+		}
+		if err := json.Unmarshal([]byte(raw), &out); err != nil {
+			t.Fatalf("bad JSON %q: %v", raw, err)
+		}
+		if out.HookSpecificOutput.HookEventName != "PostToolUse" || out.HookSpecificOutput.AdditionalContext == "" {
+			t.Fatalf("post-tool should output PostToolUse additionalContext: %+v", out)
+		}
+	})
+	t.Run("user-prompt-submit and SubagentStop mapping", func(t *testing.T) {
+		dataSub := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dataSub, "truss.addr"), []byte(strings.TrimPrefix(ts.URL, "http://")), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		writeHookOwnedRound(t, dataSub, root, "")
+		rawStop, _ := crRunHookCapture(t, []string{"--event", "SubagentStop", "--dir", root, "--host", "claude-code", "--data", dataSub}, "")
+		var stopOut map[string]any
+		if err := json.Unmarshal([]byte(rawStop), &stopOut); err != nil {
+			t.Fatalf("bad stop JSON %q: %v", rawStop, err)
+		}
+		if stopOut["decision"] != "block" || stopOut["reason"] == "" {
+			t.Fatalf("SubagentStop should map to subagent-stop block with reason: %s", rawStop)
+		}
+
+		rawUps, _ := crRunHookCapture(t, []string{"--event", "user-prompt-submit", "--dir", root, "--host", "claude-code", "--data", data}, "")
+		var ups struct {
+			HookSpecificOutput struct {
+				HookEventName     string `json:"hookEventName"`
+				AdditionalContext string `json:"additionalContext"`
+			} `json:"hookSpecificOutput"`
+		}
+		if err := json.Unmarshal([]byte(rawUps), &ups); err != nil {
+			t.Fatal(err)
+		}
+		if ups.HookSpecificOutput.HookEventName != "UserPromptSubmit" || ups.HookSpecificOutput.AdditionalContext == "" {
+			t.Fatalf("user-prompt-submit mapping wrong: %+v", ups)
+		}
+	})
+	t.Run("stdin CamelCase and generic unchanged", func(t *testing.T) {
+		stdinPayload := fmt.Sprintf(`{"hook_event_name":"PreToolUse","cwd":%q,"tool_name":"Edit"}`, root)
+		rawStdin, codeStdin := crRunHookCapture(t, []string{"--data", data}, stdinPayload)
+		if codeStdin != 0 || !strings.Contains(rawStdin, `"permissionDecision":"deny"`) {
+			t.Fatalf("stdin PreToolUse deny regression: code=%d %s", codeStdin, rawStdin)
+		}
+		rawGen, codeGen := crRunHookCapture(t, []string{"--event", "pre-tool", "--dir", root, "--tool", "Edit", "--data", data}, "")
+		if codeGen != 2 || !strings.Contains(rawGen, `"decision":"block"`) {
+			t.Fatalf("generic pre-tool should block with exit 2: code=%d %s", codeGen, rawGen)
+		}
+	})
+}
+
+func TestCR377HookHostTemplateParam(t *testing.T) {
+	root := writeHookProject(t)
+	data := t.TempDir()
+	if err := hookconfig.SaveFile(hookconfig.GlobalPath(data), map[string]string{"preToolNoRound": "host={{host}}"}); err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) }))
+	defer ts.Close()
+	if err := os.WriteFile(filepath.Join(data, "truss.addr"), []byte(strings.TrimPrefix(ts.URL, "http://")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old := hookDataDir
+	defer func() { hookDataDir = old }()
+
+	reason := func(raw string) string {
+		var out struct {
+			HookSpecificOutput struct {
+				PermissionDecisionReason string `json:"permissionDecisionReason"`
+			} `json:"hookSpecificOutput"`
+		}
+		if err := json.Unmarshal([]byte(raw), &out); err != nil {
+			t.Fatalf("bad JSON %q: %v", raw, err)
+		}
+		return out.HookSpecificOutput.PermissionDecisionReason
+	}
+
+	rawFlag, _ := crRunHookCapture(t, []string{"--event", "pre-tool", "--dir", root, "--tool", "Edit", "--host", "claude-code", "--data", data}, "")
+	if got := reason(rawFlag); got != "host=claude-code" {
+		t.Fatalf("--host claude-code template host=%q, want host=claude-code", got)
+	}
+
+	stdinPayload := fmt.Sprintf(`{"hook_event_name":"PreToolUse","cwd":%q,"tool_name":"Edit"}`, root)
+	rawAuto, _ := crRunHookCapture(t, []string{"--data", data}, stdinPayload)
+	if got := reason(rawAuto); got != "host=claude-code" {
+		t.Fatalf("stdin PreToolUse auto-detect host=%q, want host=claude-code", got)
+	}
+
+	rawGeneric, _ := crRunHookCapture(t, []string{"--event", "pre-tool", "--dir", root, "--tool", "Edit", "--data", data}, "")
+	if !strings.Contains(rawGeneric, `"message":"host=generic"`) {
+		t.Fatalf("generic default host must be generic: %s", rawGeneric)
 	}
 }

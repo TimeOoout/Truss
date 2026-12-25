@@ -28,6 +28,12 @@ echo '{"event":"session-start","dir":"."}' | truss hook
 
 宿主适配器（例如 Claude Code / 自定义 CLI 包装）只需把宿主的会话事件映射到 `session-start` / `pre-tool` / `post-tool`，把 `decision:"block"` 当作拒绝编辑即可；Truss 本身不做会话编排。
 
+事件规范化与 `--host` 约定（CR-376 / CR-377）：
+
+- `--event` 与 stdin 的 `event` / `hook_event_name` 同时接受短横线（`session-start`、`user-prompt-submit`、`pre-tool`、`post-tool`、`stop`、`subagent-stop`）与无横线 / CamelCase 拼写（`SessionStart`、`UserPromptSubmit`、`PreToolUse`、`PostToolUse`、`Stop`、`SubagentStop`）；`hookDecision` 与 Claude Code `hookOutput` 共用 `normalizeHookEvent`，所有上述拼写在 `--host claude-code` 下输出一致的 `hookSpecificOutput`（`session-start` / `user-prompt-submit` → `additionalContext`，`pre-tool` block → `permissionDecision:"deny"`，`post-tool` → `additionalContext`，`stop` / `subagent-stop` block → `{"decision":"block","reason":...}`）。
+- `--tool <工具名>` 可在命令行直接指定工具（等价于 stdin 的 `tool` / `tool_name`），供 `--event pre-tool|post-tool` 判断受保护工具。
+- 模板参数 `{{host}}` 取最终选定的宿主名：优先 `--host`，其次事件 JSON 的 `host`，再次由 stdin 带 `hook_event_name` 自动识别为 `claude-code`，仍未指定时统一为 `generic`；`{{hook_event}}` 为规范化后的短横线事件名（如 `pre-tool`）。
+
 ### Claude Code adapter
 
 `--host claude-code`（或 stdin 带 `hook_event_name` 时自动识别）输出 Claude Code hooks 的 `hookSpecificOutput` 形状：`SessionStart` / `UserPromptSubmit` 注入 `additionalContext`，`PreToolUse` 编辑类工具在无活动 round 时返回 `permissionDecision:"deny"`，`PostToolUse` 返回提醒 context。示例 `.claude/settings.json`（命令路径按本机 `truss` 可执行文件调整）：

@@ -7,7 +7,7 @@
 // 后面加一个子系统就要改一次 main。保持它是"壳"，加多少功能都不用动它。
 // 本文件（main.go）：进程入口：子命令分发、监听参数、信号处理。
 //
-// truss: v2.0.0-alpha
+// truss: v2.7.0-beta
 package main
 
 import (
@@ -31,6 +31,11 @@ import (
 var version = "dev"
 
 func main() {
+	// 版本查询在任何宿主/flag/dataDir 初始化之前短路：离线、不创建目录、不监听端口（CR-382）。
+	if len(os.Args) > 1 && (os.Args[1] == "version" || os.Args[1] == "--version" || os.Args[1] == "-version") {
+		fmt.Printf("truss version %s\n", version)
+		os.Exit(0)
+	}
 	// 子命令先于 flag 解析：`truss build` 用的是自己的 FlagSet，
 	// 混在一起会让 -addr 之类的参数出现在不该出现的地方。
 	if len(os.Args) > 1 && (os.Args[1] == "help" || os.Args[1] == "-h" || os.Args[1] == "--help") {

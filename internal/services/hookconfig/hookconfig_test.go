@@ -6,6 +6,9 @@ package hookconfig
 
 import (
 	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -88,5 +91,192 @@ func TestInvalidFileFallsBackWithWarningAndSaveDoesNotBreakOldFile(t *testing.T)
 	}
 	if len(r.Defaults) != len(Keys) {
 		t.Fatalf("defaults must cover all keys: %d/%d", len(r.Defaults), len(Keys))
+	}
+}
+
+func TestCR380ParseScopeRejectsTrailingJSON(t *testing.T) {
+	base := `{"schema":"truss.hook-config/v1","version":1,"prompts":{"preToolNoRound":"ok"}}`
+	if _, err := parseScope([]byte(base + " \n\t\r\n")); err != nil {
+		t.Fatalf("trailing whitespace must be accepted: %v", err)
+	}
+	for _, suffix := range []string{"{}", `{"prompts":{}}`, "[]", `"x"`, "123", "true", "null", "not-json!!!", "{"} {
+		t.Run(strings.ReplaceAll(suffix, "/", "_"), func(t *testing.T) {
+			if _, err := parseScope([]byte(base + "\n" + suffix)); err == nil {
+				t.Fatalf("trailing token %q must be rejected", suffix)
+			}
+		})
+	}
+	data := t.TempDir()
+	full := `{"schema":"truss.hook-config/v1","version":1,"prompts":{"preToolNoRound":"OVERRIDE"}}` + `{}`
+	if err := os.MkdirAll(filepath.Dir(GlobalPath(data)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(GlobalPath(data), []byte(full), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := Load(data, "")
+	if r.Global.Error == "" || len(r.Warnings) == 0 {
+		t.Fatalf("readScope must record error and warnings for trailing JSON: %+v", r.Global)
+	}
+	if r.Effective["preToolNoRound"] != r.Defaults["preToolNoRound"] {
+		t.Fatalf("invalid trailing config must fall back to default, got %q", r.Effective["preToolNoRound"])
+	}
+}
+
+func TestCR381SaveOverwriteAndResetIdempotent(t *testing.T) {
+	data, root := t.TempDir(), t.TempDir()
+	gp := GlobalPath(data)
+	if err := SaveFile(gp, map[string]string{"preToolNoRound": "v1"}); err != nil {
+		t.Fatalf("first save: %v", err)
+	}
+	if err := SaveFile(gp, map[string]string{"preToolNoRound": "v2 {{project_name}}"}); err != nil {
+		t.Fatalf("atomic overwrite save: %v", err)
+	}
+	r := Load(data, "")
+	if r.Global.Prompts["preToolNoRound"] != "v2 {{project_name}}" {
+		t.Fatalf("overwrite must replace old content: %+v", r.Global)
+	}
+	pp := ProjectPath(root)
+	if err := SaveFile(pp, map[string]string{"sessionStartIntro": "P1"}); err != nil {
+		t.Fatalf("project first save: %v", err)
+	}
+	if err := SaveFile(pp, map[string]string{"sessionStartIntro": "P2"}); err != nil {
+		t.Fatalf("project overwrite save: %v", err)
+	}
+	if err := ResetFile(gp); err != nil {
+		t.Fatalf("reset global: %v", err)
+	}
+	if err := ResetFile(gp); err != nil {
+		t.Fatalf("second reset global must be idempotent nil: %v", err)
+	}
+	if err := ResetFile(pp); err != nil {
+		t.Fatalf("reset project: %v", err)
+	}
+	if _, err := os.Stat(gp); !os.IsNotExist(err) {
+		t.Fatalf("global file must be removed after reset: %v", err)
+	}
+}
+
+func mustSymlink(t *testing.T, oldname, newname string) {
+	t.Helper()
+	if err := os.Symlink(oldname, newname); err != nil {
+		t.Skipf("cannot create symlink (requires Developer Mode/admin on Windows): %v", err)
+	}
+}
+
+func TestCR381SaveAndResetRejectParentSymlinkEscape(t *testing.T) {
+	for _, scope := range []string{"global", "project"} {
+		t.Run(scope, func(t *testing.T) {
+			allowed := t.TempDir()
+			outside := t.TempDir()
+			// 外部目录预先放一个哨兵配置，测试结束后必须原样保留。
+			outCfg := filepath.Join(outside, "config.json")
+			if scope == "project" {
+				outCfg = filepath.Join(outside, "hooks.json")
+			}
+			if err := os.WriteFile(outCfg, []byte("SENTINEL_OUTSIDE"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+
+			var targetPath, linkParent string
+			if scope == "global" {
+				targetPath = GlobalPath(allowed)
+				linkParent = filepath.Join(allowed, "hooks")
+			} else {
+				targetPath = ProjectPath(allowed)
+				linkParent = filepath.Join(allowed, "truss.project")
+			}
+			mustSymlink(t, outside, linkParent)
+
+			if err := SaveFile(targetPath, map[string]string{"preToolNoRound": "HACK"}); err == nil {
+				t.Fatal("SaveFile through symlink parent directory must fail")
+			}
+			gotOut, rerr := os.ReadFile(outCfg)
+			if rerr != nil || string(gotOut) != "SENTINEL_OUTSIDE" {
+				t.Fatalf("outside sentinel file modified/removed via parent symlink: content=%q err=%v", string(gotOut), rerr)
+			}
+			if _, err := os.Stat(filepath.Join(outside, "config.json")); err != nil && scope == "global" {
+				t.Fatalf("outside config.json missing: %v", err)
+			}
+			if err := ResetFile(targetPath); err == nil {
+				t.Fatal("ResetFile through symlink parent directory must fail closed")
+			}
+			if gotOut, _ = os.ReadFile(outCfg); string(gotOut) != "SENTINEL_OUTSIDE" {
+				t.Fatalf("outside sentinel deleted/modified by ResetFile: %q", string(gotOut))
+			}
+		})
+	}
+}
+
+func TestCR381SaveAndResetRejectTargetFileSymlink(t *testing.T) {
+	data := t.TempDir()
+	outside := t.TempDir()
+	outFile := filepath.Join(outside, "target.json")
+	if err := os.WriteFile(outFile, []byte("OUTSIDE_TARGET"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gp := GlobalPath(data)
+	if err := SaveFile(gp, map[string]string{"preToolNoRound": "NORMAL"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(gp); err != nil {
+		t.Fatal(err)
+	}
+	mustSymlink(t, outFile, gp)
+	if err := SaveFile(gp, map[string]string{"preToolNoRound": "HACK"}); err == nil {
+		t.Fatal("SaveFile over symlink target must be rejected")
+	}
+	if got, _ := os.ReadFile(outFile); string(got) != "OUTSIDE_TARGET" {
+		t.Fatalf("outside target modified via symlink: %q", string(got))
+	}
+	if err := ResetFile(gp); err == nil {
+		t.Fatal("ResetFile on symlink target must fail closed")
+	}
+	if got, err := os.ReadFile(outFile); err != nil || string(got) != "OUTSIDE_TARGET" {
+		t.Fatalf("outside target removed via ResetFile: %q err=%v", string(got), err)
+	}
+}
+
+func TestCR381JunctionParentRejectedOnWindows(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("junction test is Windows-specific")
+	}
+	for _, scope := range []string{"global", "project"} {
+		t.Run(scope, func(t *testing.T) {
+			allowed := t.TempDir()
+			outside := t.TempDir()
+			outFile := "config.json"
+			if scope == "project" {
+				outFile = "hooks.json"
+			}
+			outCfg := filepath.Join(outside, outFile)
+			if err := os.WriteFile(outCfg, []byte("SENTINEL_JUNCTION"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			var targetPath, linkParent string
+			if scope == "global" {
+				targetPath = GlobalPath(allowed)
+				linkParent = filepath.Join(allowed, "hooks")
+			} else {
+				targetPath = ProjectPath(allowed)
+				linkParent = filepath.Join(allowed, "truss.project")
+			}
+			out, err := exec.Command("cmd.exe", "/c", "mklink", "/J", linkParent, outside).CombinedOutput()
+			if err != nil {
+				t.Fatalf("mklink /J failed: %v (%s)", err, string(out))
+			}
+			if err := SaveFile(targetPath, map[string]string{"preToolNoRound": "ESCAPED"}); err == nil {
+				t.Fatal("SaveFile through external junction parent must fail")
+			}
+			if got, _ := os.ReadFile(outCfg); string(got) != "SENTINEL_JUNCTION" {
+				t.Fatalf("external file modified via junction SaveFile: %q", string(got))
+			}
+			if err := ResetFile(targetPath); err == nil {
+				t.Fatal("ResetFile through external junction parent must fail")
+			}
+			if got, err := os.ReadFile(outCfg); err != nil || string(got) != "SENTINEL_JUNCTION" {
+				t.Fatalf("external file removed/modified via junction ResetFile: %q err=%v", string(got), err)
+			}
+		})
 	}
 }

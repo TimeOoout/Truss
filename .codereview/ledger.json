@@ -13,13 +13,13 @@
     "note": "Legacy rounds are migrated read-only. New closed rounds may not leave P0–P2 (or promised-contract findings) unfixed; P3 may close only when an ownerRound is recorded."
   },
   "project": {
-    "version": "v2.7.1-alpha",
+    "version": "v2.7.2-alpha",
     "versionName": "Still_Here",
     "stage": "alpha",
-    "stageNote": "v2.7.1-alpha（PATCH +1）：0101 工作台受控控制台 Slice 1–5 已实现（审批/取消、Rounds/Run 详情与控制、插件管理、Hooks 提示词配置、Goals、SSE/过滤/快捷键）；第十九轮 CR-375～CR-383（SSE 会话复查、hook 事件/宿主、Hooks 作用域/预览、hookconfig/version/quickstart）已修复待独立验收；追加修复 Hooks Global 保存缓存污染、dev-workflow 1.0.1 外部 dataDir 根、CLI -addr scheme；site-workflow 1.1.6 自动评审卡片元数据。",
-    "checked": "2026-12-25",
-    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.7.1-alpha（0101 工作台控制台 Slice 1–5 + 第十九轮 CR 修复 + 追加修复；第十九轮独立验收仍待收口）",
-    "readmeStatus": "当前为 **v2.7.1-alpha**：0101 工作台受控控制台 Slice 1–5（审批/取消、Rounds/Run 控制与详情、插件管理、Hooks 提示词配置、Goals、SSE/过滤/快捷键）已实现；第十九轮 CR-375～CR-383 及 Hooks 全局保存缓存污染、dev-workflow 1.0.1 外部 dataDir 根、CLI -addr scheme 修复已提交，待独立验收；`v2.7.0-beta` tag 为上一收口版本。"
+    "stageNote": "v2.7.2-alpha（PATCH +1）：纳入 2026-12-27 的三批修复与一份设计草案：不同发布者同名插件改为 publisher/name 身份键共存（registry/graph/scheduler/policy/token/UI 全链路）；工作台 2 秒自动刷新保留展开详情与滚动位置，输入/文本选择期间暂缓 DOM 重绘；按 Gloss 插件 UI 反馈补 CSP 显式 origin 与外部媒体说明、truss docs 新增 plugin-ui/workbench 专题、壳页 hashchange 换新 ticket 后整页重载与 CLI 提示；0102 wasm 宿主 HTTP 代理（net.out）设计草案归档（仅方法、未实现）。第十九轮 CR-375～CR-383 仍待独立验收。",
+    "checked": "2026-12-27",
+    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.7.2-alpha（publisher/name 同名插件身份、工作台详情刷新保留、插件 UI 反馈修复与 0102 设计草案；第十九轮独立验收仍待收口）",
+    "readmeStatus": "当前为 **v2.7.2-alpha**：不同发布者同名插件按 publisher/name 身份共存；工作台自动刷新保留已展开详情；按 Gloss 反馈修复插件 UI CSP/媒体说明/docs 专题/同标签换票重载；0102 wasm 宿主 HTTP 代理设计草案已归档（未实现）；第十九轮 CR-375～CR-383 待独立验收；`v2.7.0-beta` tag 为上一收口版本。"
   },
   "rounds": [
     {

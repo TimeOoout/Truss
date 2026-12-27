@@ -4,7 +4,7 @@
 {
   "schema": "truss.roadmap/v1",
   "updatedAt": "2026-12-25",
-  "currentVersion": "v2.7.1-alpha",
+  "currentVersion": "v2.7.2-alpha",
   "latestRound": "2026-12-25",
   "latestCommit": "c9c1430"
 }
@@ -14,11 +14,11 @@
 > 规则：**先改本文件，再改代码**。顺序反了，本文件就变成事后补的装饰。
 
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
-- 当前版本：**v2.7.1-alpha**
+- 当前版本：**v2.7.2-alpha**
 - 版本名：**Still_Here**
-- 发布阶段：**alpha**（v2.7.1-alpha（PATCH +1）：0101 工作台受控控制台 Slice 1–5 已实现（审批/取消、Rounds/Run 详情与控制、插件管理、Hooks 提示词配置、Goals、SSE/过滤/快捷键）；第十九轮 CR-375～CR-383（SSE 会话复查、hook 事件/宿主、Hooks 作用域/预览、hookconfig/version/quickstart）已修复待独立验收；追加修复 Hooks Global 保存缓存污染、dev-workflow 1.0.1 外部 dataDir 根、CLI -addr scheme；site-workflow 1.1.6 自动评审卡片元数据。）
-- 最后核对：2026-12-25
-- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.7.1-alpha（0101 工作台控制台 Slice 1–5 + 第十九轮 CR 修复 + 追加修复；第十九轮独立验收仍待收口）
+- 发布阶段：**alpha**（v2.7.2-alpha（PATCH +1）：纳入 2026-12-27 的三批修复与一份设计草案：不同发布者同名插件改为 publisher/name 身份键共存（registry/graph/scheduler/policy/token/UI 全链路）；工作台 2 秒自动刷新保留展开详情与滚动位置，输入/文本选择期间暂缓 DOM 重绘；按 Gloss 插件 UI 反馈补 CSP 显式 origin 与外部媒体说明、truss docs 新增 plugin-ui/workbench 专题、壳页 hashchange 换新 ticket 后整页重载与 CLI 提示；0102 wasm 宿主 HTTP 代理（net.out）设计草案归档（仅方法、未实现）。第十九轮 CR-375～CR-383 仍待独立验收。）
+- 最后核对：2026-12-27
+- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Ubuntu 全量 `go test -race` 与 Windows CI 通过；v2.7.2-alpha（publisher/name 同名插件身份、工作台详情刷新保留、插件 UI 反馈修复与 0102 设计草案；第十九轮独立验收仍待收口）
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 ---
@@ -394,6 +394,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-27 | 版本推进 `v2.7.1-alpha → v2.7.2-alpha`（PATCH +1）：纳入同日三批修复与设计草案：不同发布者同名插件改为 `publisher/name` 身份键共存（`703cb56`）；工作台 2 秒自动刷新保留展开详情与滚动位置（`33e434a`）；按 Gloss 插件 UI 反馈修 CSP 显式 origin、`truss docs` 新增 `plugin-ui`/`workbench` 专题、壳页 hashchange 换新 ticket 整页重载与 CLI 提示（`78cf7ce`）；`0102` wasm 宿主 HTTP 代理（`net.out`）设计草案已归档（未实现）。重建 `Still_Here-v2.7.2-alpha-truss.exe`（SHA-256 `D26B18ABBCDC2CBC463526D1D74F3F468C184B40E4FB8CDFBB22BBC69CCD7AC9`，14,181,888 bytes）；`truss version`、`/healthz` 返回 `v2.7.2-alpha`，default workflow `20261227-092733-da85` 通过；full test/vet、gofmt 及 `GOOS=linux go build ./...` 通过；第十九轮独立验收仍待收口；`v2.7.0-beta` tag 保留。 |
 | 2026-12-27 | 按 Gloss 插件 UI 反馈修四处：① `/assets/` 的 CSP 在 `sandbox allow-scripts` + 无 `allow-same-origin` 下额外写入请求的显式 origin（`'self'` 保留；含 Host 防注入校验与 `media-src`），同一 origin 相对 CSS/JS/图片/字体可用；② `docs/plugin-ui.md` 增补 CSP/外部媒体/`connect-src 'none'`/data URL 桥接说明与同标签换票重载；③ `truss docs` 新增 `plugin-ui`、`workbench` 专题并同步 help 与 MCP guide resources；④ 壳页监听 `hashchange`，消费新 ticket 后整页重载，CLI 未自动打开浏览器时明确提示手动复制 URL；补 CSP、hashchange Node 行为、docs/MCP 回归。full `go test ./...`、`go vet ./...`、default workflow `20261227-092301-8cb5` 通过；重建 exe `14,181,888` bytes，SHA-256 `4E305CE9FC798920BC9819E801E3C9BAD27773B28D3E6A229451E7EA15A8020B`。注：本机 Edge 159 headless 对照未能复现旧 `'self'` 拦截（新旧 CSP 下 sandbox iframe 相对资源都可加载），显式 origin 作为兼容修复保留；若反馈环境仍拦，请抓 DevTools 的 CSP violation。 |
 | 2026-12-27 | 新增 `0102` 设计草案（仅方法讨论、未实现）：wasm 没有 socket，提出宿主 HTTP(S) 代理能力 `net.out` + 项目级 host allowlist + SDK `HTTPDo`；记录 SSRF/DNS pin/重定向/TLS/大小/超时/审计/配额边界与分期。另修工作台每 2 秒快照重绘会收回已展开详情：11 个详情节点加稳定 `data-detail-key`，重绘前捕获、重绘后恢复 open 状态与滚动位置；输入框/select/文本选择期间暂缓 SSE/轮询的 DOM 更新（快照仍在内存更新）。新增 Node 行为回归（展开保留、轮询暂缓、所有详情 key）。full `go test ./...`、`go vet ./...`、default workflow `20261227-085347-8a7d` 通过；重建 exe `14,176,768` bytes，SHA-256 `6ABDA12BDA064BE89DA5C38C05CA63F11488DF7284C558B700E8459E39924ED0`。 |
 | 2026-12-27 | 填 v1 身份键坑：不同发布者同名插件可共存。插件身份统一为 `publisher/name`（无 publisher 退回 `name`）：registry 允许同名不同 publisher（含同版本、同批）安装并存，产物落 `.plugin/<publisher>/<name>-<version>/`，旧扁平 `Dir` 记录升级时迁移；同一 `publisher/name` 仍是升级/重复。依赖图、scheduler、repair 节点 ID 改为 `publisher/name@version`；tokens、能力 policy、数据目录、bus caller、生命周期、activation 依赖解析、插件 UI ticket/shell/cookie 与工作台 Open UI 全部按发布者身份隔离。新增同名共存、同版本批装、旧目录升级、策略隔离、调度依赖、UI URL、激活回归。真实 exe E2E：`github.com/alice/dup` 与 `github.com/bob/dup` 同名同版本 zip 同批命令安装成功并落到各自产物目录。full `go test ./...`、`go vet ./...`、default workflow `20261227-080128-e5f5` 通过；重建 exe `14,173,184` bytes，SHA-256 `B9DC903E0E7C1CFD490EFBA3DF09A4AEBC3F8F47313DD215AD702DDC17D8CAC8`。 |

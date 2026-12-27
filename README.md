@@ -4,12 +4,12 @@
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-online-blue?style=flat)](https://timeooout.github.io/Truss/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat)](LICENSE)
 <!-- BEGIN CR-LEDGER:README-VERSION -->
-[![Version](https://img.shields.io/badge/version-v2.7.1--alpha-orange?style=flat)](ROADMAP.md)
+[![Version](https://img.shields.io/badge/version-v2.7.2--alpha-orange?style=flat)](ROADMAP.md)
 <!-- END CR-LEDGER:README-VERSION -->
 [![Go](https://img.shields.io/badge/go-1.27%2B-00ADD8?style=flat)](go.mod)
 
 <!-- BEGIN CR-LEDGER:README-HEADER -->
-> 对应版本：v2.7.1-alpha（最后核对 2026-12-25）
+> 对应版本：v2.7.2-alpha（最后核对 2026-12-27）
 >
 > 进度、里程碑、验收基线的唯一事实来源是 [ROADMAP.md](ROADMAP.md)；本 README 只做入口。
 <!-- END CR-LEDGER:README-HEADER -->
@@ -228,11 +228,11 @@ go run ./cmd/truss workspace check .
 ## 版本与路线图
 
 <!-- BEGIN CR-LEDGER:README-CURRENT -->
-当前 **v2.7.1-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
+当前 **v2.7.2-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
 只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.7.1-alpha**：0101 工作台受控控制台 Slice 1–5（审批/取消、Rounds/Run 控制与详情、插件管理、Hooks 提示词配置、Goals、SSE/过滤/快捷键）已实现；第十九轮 CR-375～CR-383 及 Hooks 全局保存缓存污染、dev-workflow 1.0.1 外部 dataDir 根、CLI -addr scheme 修复已提交，待独立验收；`v2.7.0-beta` tag 为上一收口版本。
+当前为 **v2.7.2-alpha**：不同发布者同名插件按 publisher/name 身份共存；工作台自动刷新保留已展开详情；按 Gloss 反馈修复插件 UI CSP/媒体说明/docs 专题/同标签换票重载；0102 wasm 宿主 HTTP 代理设计草案已归档（未实现）；第十九轮 CR-375～CR-383 待独立验收；`v2.7.0-beta` tag 为上一收口版本。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 结构

@@ -18,7 +18,7 @@ type identityRuntime struct {
 	calls  int
 }
 
-func (r *identityRuntime) Start(context.Context) error { r.starts++; return nil }
+func (r *identityRuntime) Start(context.Context) error  { r.starts++; return nil }
 func (r *identityRuntime) Health(context.Context) error { return nil }
 func (r *identityRuntime) Call(context.Context, string, json.RawMessage) (json.RawMessage, error) {
 	r.calls++

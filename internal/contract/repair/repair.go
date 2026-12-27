@@ -496,14 +496,20 @@ func findByID(ms []*manifest.Manifest, id string) *manifest.Manifest {
 
 // nodeIDOf 返回清单的规范节点 ID，与 graph 层保持一致。
 func nodeIDOf(m *manifest.Manifest) string {
-	return manifest.NodeID(m.Declared.Name, m.Declared.Version)
+	return manifest.NodeIDFor(m)
 }
 
-// nodeName 从 "a@1.0.0" 取出插件名。
+// nodeName 从 publisher/name@version 取出依赖声明里的短名。
 func nodeName(id string) string {
 	for i := len(id) - 1; i >= 0; i-- {
 		if id[i] == '@' {
-			return id[:i]
+			id = id[:i]
+			break
+		}
+	}
+	for i := len(id) - 1; i >= 0; i-- {
+		if id[i] == '/' {
+			return id[i+1:]
 		}
 	}
 	return id

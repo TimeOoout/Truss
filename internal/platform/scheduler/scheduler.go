@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -362,6 +363,9 @@ func (s *Scheduler) Open(ctx context.Context, id string) error {
 	byName := map[string][]*Instance{}
 	for _, inst := range instances {
 		byName[inst.Manifest.Declared.Name] = append(byName[inst.Manifest.Declared.Name], inst)
+		if pid := manifest.PluginID(inst.Manifest); pid != inst.Manifest.Declared.Name {
+			byName[pid] = append(byName[pid], inst)
+		}
 	}
 	needed := map[string]bool{}
 	var visit func(inst *Instance) error
@@ -434,12 +438,28 @@ func (s *Scheduler) Open(ctx context.Context, id string) error {
 	return nil
 }
 
-// AfterCallByName 在指定名字插件当前调用结束（endCall 之后、返回调用方之前）执行 fn；用于自订阅事件延迟投递。
+// schedulerMatchesPlugin matches a short name or a publisher/name identity.
+func schedulerMatchesPlugin(m *manifest.Manifest, name string) bool {
+	if m == nil {
+		return false
+	}
+	name = strings.TrimSpace(name)
+	return strings.EqualFold(m.Declared.Name, name) || strings.EqualFold(manifest.PluginID(m), name)
+}
+
+func schedulerDepMatches(depName, query string) bool {
+	if depName == query {
+		return true
+	}
+	return strings.HasSuffix(strings.ToLower(query), "/"+strings.ToLower(depName))
+}
+
+// AfterCallByName 在指定名字/身份插件当前调用结束（endCall 之后、返回调用方之前）执行 fn；用于自订阅事件延迟投递。
 func (s *Scheduler) AfterCallByName(name string, fn func()) bool {
 	s.mu.Lock()
 	var target *Instance
 	for _, inst := range s.instances {
-		if inst.Manifest.Declared.Name == name {
+		if schedulerMatchesPlugin(inst.Manifest, name) {
 			target = inst
 			break
 		}
@@ -452,7 +472,7 @@ func (s *Scheduler) AfterCallByName(name string, fn func()) bool {
 	return true
 }
 
-// CallByName 是宿主侧的直接工具调用（如 TWC planner）：按插件短名选最高版本，按需打开后调用。
+// CallByName 是宿主侧的直接工具调用（如 TWC planner）：接受短名或 publisher/name，按最高版本按需打开后调用。
 // 与 CallDependency 不同，它不是插件发起的，没有依赖边限制；调用方（宿主）负责权限与审计。
 func (s *Scheduler) CallByName(ctx context.Context, name, tool string, in json.RawMessage) (json.RawMessage, error) {
 	s.mu.Lock()
@@ -464,7 +484,7 @@ func (s *Scheduler) CallByName(ctx context.Context, name, tool string, in json.R
 	var target *Instance
 	var best manifest.Version
 	for _, inst := range all {
-		if inst.Manifest.Declared.Name != name {
+		if !schedulerMatchesPlugin(inst.Manifest, name) {
 			continue
 		}
 		v, err := manifest.ParseVersion(inst.Manifest.Declared.Version)
@@ -499,7 +519,7 @@ func (s *Scheduler) CallDependency(ctx context.Context, callerName, targetName, 
 	s.mu.Unlock()
 	var caller *Instance
 	for _, inst := range all {
-		if inst.Manifest.Declared.Name == callerName {
+		if strings.EqualFold(manifest.PluginID(inst.Manifest), callerName) || inst.Manifest.Declared.Name == callerName {
 			caller = inst
 			break
 		}
@@ -510,19 +530,16 @@ func (s *Scheduler) CallDependency(ctx context.Context, callerName, targetName, 
 	if st := caller.Status(); st.State != StateRunning {
 		return nil, fmt.Errorf("scheduler: 调用方插件 %s 未运行", callerName)
 	}
-	if targetName == callerName {
-		return nil, fmt.Errorf("scheduler: 插件不能调用自己 %s", callerName)
-	}
 	var dep *manifest.Dependency
 	for i := range caller.Manifest.Declared.Dependencies.Hard {
-		if caller.Manifest.Declared.Dependencies.Hard[i].Name == targetName {
+		if schedulerDepMatches(caller.Manifest.Declared.Dependencies.Hard[i].Name, targetName) {
 			dep = &caller.Manifest.Declared.Dependencies.Hard[i]
 			break
 		}
 	}
 	if dep == nil {
 		for i := range caller.Manifest.Declared.Dependencies.Soft {
-			if caller.Manifest.Declared.Dependencies.Soft[i].Name == targetName {
+			if schedulerDepMatches(caller.Manifest.Declared.Dependencies.Soft[i].Name, targetName) {
 				dep = &caller.Manifest.Declared.Dependencies.Soft[i]
 				break
 			}
@@ -538,7 +555,7 @@ func (s *Scheduler) CallDependency(ctx context.Context, callerName, targetName, 
 	var target *Instance
 	var best manifest.Version
 	for _, inst := range all {
-		if inst.Manifest.Declared.Name != targetName {
+		if !schedulerMatchesPlugin(inst.Manifest, targetName) {
 			continue
 		}
 		v, err := manifest.ParseVersion(inst.Manifest.Declared.Version)
@@ -551,6 +568,9 @@ func (s *Scheduler) CallDependency(ctx context.Context, callerName, targetName, 
 	}
 	if target == nil {
 		return nil, fmt.Errorf("scheduler: 未找到满足依赖 %s 的已安装目标插件", targetName)
+	}
+	if target.ID == caller.ID {
+		return nil, fmt.Errorf("scheduler: 插件不能调用自己 %s", callerName)
 	}
 	declaredTool := false
 	for _, t := range target.Manifest.Declared.Tools {
@@ -701,7 +721,7 @@ func dependentClosure(instances []*Instance, id string) map[string]bool {
 				}
 				for other := range out {
 					o := findInstance(instances, other)
-					if o == nil || o.Manifest.Declared.Name != dep.Name {
+					if o == nil || (o.Manifest.Declared.Name != dep.Name && !strings.EqualFold(manifest.PluginID(o.Manifest), dep.Name)) {
 						continue
 					}
 					v, verr := manifest.ParseVersion(o.Manifest.Declared.Version)
@@ -950,13 +970,16 @@ func blockedByDeps(ms []*manifest.Manifest) map[string]string {
 		if err != nil {
 			continue
 		}
-		id := manifest.NodeID(m.Declared.Name, m.Declared.Version)
+		id := manifest.NodeIDFor(m)
 		byName[m.Declared.Name] = append(byName[m.Declared.Name], cand{id: id, ver: v})
+		if pid := manifest.PluginID(m); pid != m.Declared.Name {
+			byName[pid] = append(byName[pid], cand{id: id, ver: v})
+		}
 	}
 	for {
 		changed := false
 		for _, m := range ms {
-			id := manifest.NodeID(m.Declared.Name, m.Declared.Version)
+			id := manifest.NodeIDFor(m)
 			if _, ok := blocked[id]; ok {
 				continue
 			}
@@ -993,7 +1016,7 @@ func blockedByDeps(ms []*manifest.Manifest) map[string]string {
 // findByNodeID 在清单集合里找 id 对应的那一份。
 func findByNodeID(ms []*manifest.Manifest, id string) *manifest.Manifest {
 	for _, m := range ms {
-		if manifest.NodeID(m.Declared.Name, m.Declared.Version) == id {
+		if manifest.NodeIDFor(m) == id {
 			return m
 		}
 	}

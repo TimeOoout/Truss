@@ -138,7 +138,7 @@ func FindInstalledPlugin(reg *registry.Registry, recordID string) (name, version
 
 // OpenInstalledPlugin opens an installed plugin by record ID on the current scheduler.
 func OpenInstalledPlugin(ctx context.Context, state *PluginRuntimeState, reg *registry.Registry, recordID string) error {
-	name, version, err := FindInstalledPlugin(reg, recordID)
+	nodeID, key, err := installedIdentity(reg, recordID)
 	if err != nil {
 		return err
 	}
@@ -147,19 +147,38 @@ func OpenInstalledPlugin(ctx context.Context, state *PluginRuntimeState, reg *re
 		return fmt.Errorf("调度器未就绪")
 	}
 	if h := state.Host(); h != nil {
-		h.ResetUsage(name)
+		h.ResetUsage(key)
 	}
-	return sched.Open(ctx, manifest.NodeID(name, version))
+	return sched.Open(ctx, nodeID)
+}
+
+// InstalledNodeID resolves an install record ID to its publisher-qualified runtime node ID.
+func InstalledNodeID(reg *registry.Registry, recordID string) (string, error) {
+	nodeID, _, err := installedIdentity(reg, recordID)
+	return nodeID, err
+}
+
+func installedIdentity(reg *registry.Registry, recordID string) (nodeID, pluginKey string, err error) {
+	for _, rec := range reg.List() {
+		if rec.ID != recordID {
+			continue
+		}
+		m, _, perr := manifest.Parse(rec.Manifest)
+		if perr != nil || m == nil {
+			return "", "", fmt.Errorf("清单 %s 损坏: %v", rec.ID, perr)
+		}
+		return manifest.NodeIDFor(m), manifest.PluginID(m), nil
+	}
+	return "", "", fmt.Errorf("未找到插件记录 %s", recordID)
 }
 
 // StopInstalledPlugin stops every scheduler's instances of the plugin identified by record ID.
 // It is a no-op when the record no longer exists (matching the previous uninstall pre-stop hook).
 func StopInstalledPlugin(ctx context.Context, reg *registry.Registry, schedulers []*scheduler.Scheduler, recordID string) {
-	name, version, err := FindInstalledPlugin(reg, recordID)
+	nodeID, _, err := installedIdentity(reg, recordID)
 	if err != nil {
 		return
 	}
-	nodeID := manifest.NodeID(name, version)
 	for _, sched := range schedulers {
 		if sched != nil {
 			_ = sched.StopOne(context.WithoutCancel(ctx), nodeID)

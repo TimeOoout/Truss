@@ -26,7 +26,7 @@ func (s *stack) findUIManifest(plugin string) (*manifest.Manifest, string, error
 	var dir string
 	for _, rec := range s.reg.List() {
 		m, _, err := manifest.Parse(rec.Manifest)
-		if err != nil || m == nil || !strings.EqualFold(m.Declared.Name, plugin) {
+		if err != nil || m == nil || !pluginQueryMatches(m, plugin) {
 			continue
 		}
 		if m.Declared.UI == nil {
@@ -63,7 +63,9 @@ func (s *stack) pluginUIInfo(plugin string) (httpapi.PluginUIInfo, error) {
 	if len(m.Declared.UI.Tools) > 0 {
 		tools = append([]string(nil), m.Declared.UI.Tools...)
 	}
-	return httpapi.PluginUIInfo{Name: m.Declared.Name, Version: m.Declared.Version, AssetEntry: m.Declared.UI.RelEntry(), Instances: m.Declared.UI.Instances, Tools: tools}, nil
+	// The UI grant, cookie path, asset lookup and bridge calls all use the same
+	// publisher-qualified identity as config/project references.
+	return httpapi.PluginUIInfo{Name: manifest.PluginID(m), Version: m.Declared.Version, AssetEntry: m.Declared.UI.RelEntry(), Instances: m.Declared.UI.Instances, Tools: tools}, nil
 }
 
 func (s *stack) pluginUIAsset(plugin, rel string) ([]byte, error) {

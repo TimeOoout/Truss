@@ -125,7 +125,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 		found := ""
 		for _, m := range installed {
 			if strings.EqualFold(pluginconfig.PluginID(m), id) && m.Declared.Version == ref.Version {
-				found = manifest.NodeID(m.Declared.Name, m.Declared.Version)
+				found = manifest.NodeIDFor(m)
 				break
 			}
 		}

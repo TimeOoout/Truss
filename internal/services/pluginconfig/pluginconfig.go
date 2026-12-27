@@ -25,14 +25,7 @@ import (
 
 // PluginID 返回插件在项目配置里使用的 id（publisher/name；publisher 为空时用 name）。
 func PluginID(m *manifest.Manifest) string {
-	if m == nil {
-		return ""
-	}
-	publisher := strings.ToLower(strings.TrimSpace(m.Declared.Publisher))
-	if publisher == "" {
-		return m.Declared.Name
-	}
-	return publisher + "/" + m.Declared.Name
+	return manifest.PluginID(m)
 }
 
 // Resolve 计算某个插件的有效配置，返回 JSON 对象（即使无任何配置也是 "{}"）。

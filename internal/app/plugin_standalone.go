@@ -61,7 +61,7 @@ func (s *stack) callDirectPlugin(ctx context.Context, spec, tool string, input j
 	var best manifest.Version
 	for _, rec := range s.reg.List() {
 		m, _, perr := manifest.Parse(rec.Manifest)
-		if perr != nil || m == nil || !strings.EqualFold(m.Declared.Name, name) {
+		if perr != nil || m == nil || !pluginQueryMatches(m, name) {
 			continue
 		}
 		if version != "" && m.Declared.Version != version {
@@ -97,7 +97,7 @@ func (s *stack) callDirectPlugin(ctx context.Context, spec, tool string, input j
 	if !found {
 		return nil, fmt.Errorf("插件 %s 未声明工具 %q；可用工具: %s", name, tool, strings.Join(avail, ", "))
 	}
-	id := manifest.NodeID(target.Declared.Name, target.Declared.Version)
+	id := manifest.NodeIDFor(target)
 	sched := s.schedNow()
 	if sched == nil {
 		return nil, fmt.Errorf("宿主 scheduler 未就绪")

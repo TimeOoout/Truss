@@ -169,6 +169,8 @@ truss plugin status
 
 第三方插件可以声明工具、所需权限和运行方式（Go 可执行文件、Wasm 或 Python）。写插件所需的清单格式、SDK 和能力说明见 [docs/manifest.md](docs/manifest.md)、[docs/sdk-capabilities.md](docs/sdk-capabilities.md)。插件能力需要项目允许并经过审计，详见下方安全说明。
 
+插件身份是 `publisher/name`：不同发布者可以安装同名插件，产物和数据按发布者隔离；同一发布者同名仍是升级（同版本算重复）。需要精确指定时写 `publisher/name`，例如 `truss plugin ui github.com/acme/dup`。
+
 ## 从源码构建
 
 需要 **Go 1.27+**（macOS 尚未验证，不在当前支持矩阵）。

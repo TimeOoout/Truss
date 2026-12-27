@@ -35,6 +35,9 @@ func CheckActivationAt(spec *ProjectSpec, dag *WorkflowDAG, installed []*manifes
 	byName := map[string][]*manifest.Manifest{}
 	for _, m := range installed {
 		byName[m.Declared.Name] = append(byName[m.Declared.Name], m)
+		if pid := manifest.PluginID(m); pid != m.Declared.Name {
+			byName[pid] = append(byName[pid], m)
+		}
 	}
 	find := func(pub, name, ver string) *manifest.Manifest {
 		for _, m := range installed {
@@ -87,7 +90,7 @@ func CheckActivationAt(spec *ProjectSpec, dag *WorkflowDAG, installed []*manifes
 	checked := map[string]bool{}
 	var check func(m *manifest.Manifest)
 	check = func(m *manifest.Manifest) {
-		key := m.Declared.Name + "@" + m.Declared.Version
+		key := manifest.NodeIDFor(m)
 		if checked[key] {
 			return
 		}

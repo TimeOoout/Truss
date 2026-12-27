@@ -7,7 +7,7 @@
 //
 // 图的语义约定（很重要，后续 Gate 的修复算法依赖它）：
 //
-//	节点 = 插件，标识为 "name@version"
+//	节点 = 插件，标识为 "publisher/name@version"（无 publisher 时退回 "name@version"）
 //	边   = 依赖声明，方向是「依赖方 → 被依赖方」
 //
 // 也就是说，A 依赖 B 时，边是 A→B，而拓扑分层时 B 必须排在 A 前面。
@@ -114,17 +114,22 @@ func Build(manifests []*manifest.Manifest) (*Graph, error) {
 		if err != nil {
 			return nil, fmt.Errorf("构建依赖图: 插件 %q 版本号非法: %w", m.Declared.Name, err)
 		}
-		id := nodeID(m.Declared.Name, v)
+		id := manifest.NodeIDFor(m)
 		if _, dup := g.nodes[id]; dup {
 			return nil, fmt.Errorf("构建依赖图: 插件 %s 重复出现", id)
 		}
 		n := &Node{ID: id, Name: m.Declared.Name, Version: v, Manifest: m}
 		g.nodes[id] = n
 		g.byName[n.Name] = append(g.byName[n.Name], n)
+		if pid := manifest.PluginID(m); pid != n.Name {
+			// Dependency short names keep working; a publisher-qualified
+			// reference (publisher/name) resolves to the exact provider.
+			g.byName[pid] = append(g.byName[pid], n)
+		}
 	}
 
 	for _, m := range manifests {
-		from := nodeID(m.Declared.Name, mustVersion(m.Declared.Version))
+		from := manifest.NodeIDFor(m)
 		if err := g.link(from, m.Declared.Dependencies.Hard, Hard); err != nil {
 			return nil, err
 		}

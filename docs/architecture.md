@@ -280,6 +280,6 @@ repair.Repair(manifests, cfg)
 |---|---|
 | wasm 运行时 | wazero v1.12.0；wasip1 模块 stdio NDJSON 工具调用；`truss build --target=wasm` 可用；能力桥旧 fs.read/write/stat/list、句柄式只读 fs.open/fs.read(handle)/fs.close、plugin.call、bus.* 已支持；句柄表按实例隔离并在超时/Stop/实例失败时清理；单插件句柄/总读写与单次读取配额由宿主执行 |
 | 强制文件隔离 | 只有 wasm 能强制；exec 是约定 + 审计 |
-| 多发布者同名 | v1 安装期拒绝；身份键重构在 v1.1（ROADMAP §4） |
+| 多发布者同名 | 已支持：身份键 `publisher/name`；产物 `.plugin/<publisher>/<name>-<version>/`、数据 `.data/<publisher>/<name>/`，运行时节点 `publisher/name@version`；无 publisher 退回 `name`。短名引用有歧义时写 `publisher/name` |
 | repair 口径加固 | 押后 v2（CR-069/070/079/082） |
 | `pluginRefs` 证据 | SDK `sdk.Call` 已存在（M22），但 build 的观测扫描尚未填写 `pluginRefs`，产物仍保持 `unverified` |

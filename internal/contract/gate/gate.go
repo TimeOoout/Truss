@@ -113,7 +113,7 @@ func Check(ms []*manifest.Manifest) (Result, error) {
 			continue
 		}
 
-		key := m.Declared.Name + "@" + m.Declared.Version
+		key := manifest.NodeIDFor(m)
 		if first, dup := seen[key]; dup {
 			res.Violations = append(res.Violations, manifest.Violation{
 				RuleID:   RuleBatch,

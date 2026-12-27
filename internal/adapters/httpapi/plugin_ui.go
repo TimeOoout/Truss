@@ -208,22 +208,29 @@ func (u *pluginUI) grantFromRequest(w http.ResponseWriter, r *http.Request, plug
 }
 
 func (u *pluginUI) handle(w http.ResponseWriter, r *http.Request) {
-	rest := strings.TrimPrefix(r.URL.Path, "/ui/")
-	slash := strings.IndexByte(rest, '/')
+	// Plugin identity is publisher/name, which contains a slash. Match the
+	// escaped path so a single encoded segment (%2F) stays one plugin name;
+	// ordinary names behave exactly as before.
+	restEsc := strings.TrimPrefix(r.URL.EscapedPath(), "/ui/")
+	slash := strings.IndexByte(restEsc, '/')
 	if slash < 0 {
-		if rest == "" {
+		if restEsc == "" {
 			http.NotFound(w, r)
 			return
 		}
-		http.Redirect(w, r, r.URL.Path+"/", http.StatusFound)
+		http.Redirect(w, r, r.URL.EscapedPath()+"/", http.StatusFound)
 		return
 	}
-	plugin, err := url.PathUnescape(rest[:slash])
-	if err != nil || plugin == "" || strings.Contains(plugin, "/") {
+	plugin, err := url.PathUnescape(restEsc[:slash])
+	if err != nil || plugin == "" || strings.Contains(plugin, `\`) {
 		http.NotFound(w, r)
 		return
 	}
-	tail := rest[slash+1:]
+	tail, err := url.PathUnescape(restEsc[slash+1:])
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
 	if tail == "" {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)

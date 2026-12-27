@@ -69,7 +69,7 @@ func runPluginUI(args []string) int {
 		return 2
 	}
 	if fs.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "用法: truss plugin ui <plugin> [-addr 地址] [-data 目录] [-no-open]")
+		fmt.Fprintln(os.Stderr, "用法: truss plugin ui <plugin|publisher/name> [-addr 地址] [-data 目录] [-no-open]")
 		return 2
 	}
 	*addr = resolveHostAddr(*addr, *dataDir)

@@ -209,7 +209,7 @@ func (s *stack) load(ctx context.Context) error {
 	}
 	present := make(map[string]bool, len(manifests))
 	for _, m := range manifests {
-		present[m.Declared.Name] = true
+		present[manifest.PluginID(m)] = true
 	}
 	s.events.Retain(present) // CR-safe: 卸载插件后清掉它的订阅
 
@@ -294,11 +294,10 @@ func (s *stack) reload(ctx context.Context) error {
 
 // close 关闭一个插件（连同依赖它的 running 插件）。
 func (s *stack) close(ctx context.Context, recordID string) error {
-	name, version, err := host.FindInstalledPlugin(s.reg, recordID)
+	nodeID, err := host.InstalledNodeID(s.reg, recordID)
 	if err != nil {
 		return err
 	}
-	nodeID := manifest.NodeID(name, version)
 	return host.CloseOnSchedulers(ctx, s.schedulersNow(), nodeID)
 }
 

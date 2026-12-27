@@ -71,7 +71,7 @@ func helpFor(name string) (string, bool) {
 	case "run":
 		return "用法:\n  truss run [-addr 地址] [-data 目录] [-workflow id] [项目目录]\n  truss run list [-addr 地址] [-data 目录] [-json]\n  truss run get <run-id> [-addr 地址] [-data 目录] [-json]", true
 	case "plugin":
-		return "用法:\n  truss plugin install [-addr 地址] [-data 目录] [--builtin id,id] [<zip | 含 *.zip 的目录>...]\n  truss plugin list|status|manifest <id>|open|close|uninstall ...\n  truss plugin ui <plugin> [-no-open]\n内嵌 bundle: dev-workflow / site-workflow / cr-ledger（--builtin）。插件运维通过运行中的宿主 HTTP + admin.token 执行。", true
+		return "用法:\n  truss plugin install [-addr 地址] [-data 目录] [--builtin id,id] [<zip | 含 *.zip 的目录>...]\n  truss plugin list|status|manifest <id>|open|close|uninstall ...\n  truss plugin ui <plugin|publisher/name> [-no-open]\n内嵌 bundle: dev-workflow / site-workflow / cr-ledger（--builtin）。插件运维通过运行中的宿主 HTTP + admin.token 执行。", true
 	case "workbench":
 		return "用法: truss workbench [-addr 地址] [-data 目录] [-no-open]\n读 <data>/admin.token 申请一次性 60 秒 ticket，打开 /workbench/#ticket=...，由工作台页面换 HttpOnly truss_workbench cookie。", true
 	case "version":

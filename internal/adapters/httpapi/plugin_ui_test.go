@@ -217,6 +217,57 @@ func TestPluginUIShellEscapesPluginAndMatchesCSPNonce(t *testing.T) {
 	}
 }
 
+func TestPluginUITicketAcceptsPublisherQualifiedID(t *testing.T) {
+	const pid = "acme.test/dup"
+	deps := PluginUIDeps{Info: func(p string) (PluginUIInfo, error) {
+		if p != pid {
+			return PluginUIInfo{}, UIInfoError(p)
+		}
+		return PluginUIInfo{Name: pid, Version: "1.0.0", AssetEntry: "index.html"}, nil
+	}}
+	h := NewRouter("test", WithCapability(CapabilityDeps{Token: "admin"}), WithPluginUI(deps))
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+
+	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/v1/plugins/"+url.PathEscape(pid)+"/ui-ticket", nil)
+	req.Header.Set("X-Truss-Token", "admin")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var tk struct {
+		Ticket string `json:"ticket"`
+		URL    string `json:"url"`
+	}
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&tk) != nil || tk.Ticket == "" || !strings.Contains(tk.URL, "/ui/acme.test%2Fdup/#ticket=") {
+		t.Fatalf("qualified ticket failed: %d %+v", resp.StatusCode, tk)
+	}
+	pageResp, err := http.Get(srv.URL + strings.SplitN(tk.URL, "#", 2)[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(pageResp.Body)
+	pageResp.Body.Close()
+	if pageResp.StatusCode != http.StatusOK || !strings.Contains(string(body), `const P="acme.test/dup"`) {
+		t.Fatalf("qualified shell failed: %d %s", pageResp.StatusCode, body)
+	}
+	exReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/ui/"+url.PathEscape(pid)+"/session", strings.NewReader(`{"ticket":"`+tk.Ticket+`"}`))
+	exReq.Header.Set("Content-Type", "application/json")
+	exResp, err := http.DefaultClient.Do(exReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exResp.Body.Close()
+	if exResp.StatusCode != http.StatusOK {
+		t.Fatalf("qualified ticket exchange status = %d", exResp.StatusCode)
+	}
+	cookies := exResp.Cookies()
+	if len(cookies) != 1 || cookies[0].Path != "/ui/"+url.PathEscape(pid)+"/" {
+		t.Fatalf("qualified cookie path wrong: %+v", cookies)
+	}
+}
+
 func TestPluginUISessionSlidesAndHonorsAbsoluteCap(t *testing.T) {
 	deps := PluginUIDeps{
 		Info: func(string) (PluginUIInfo, error) {

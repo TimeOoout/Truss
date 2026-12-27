@@ -346,7 +346,6 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 | repair 口径加固（CR-069/070/079/082） | **v2** | 论文实验数据需要固定口径，v1 期间不改算法 |
 | 重复诊断去重（CR-085） | **不做** | 安装路径不可达；直接去重会改变修复评分（`.devnote/0014`） |
 | 批量安装原子性（CR-058） | **M13** | 组件包出现之前没有真实批量安装 |
-| 同名不同 publisher 共存 | **2.0.0** | 身份键改成 `publisher/name`，随 v2 一起做（不再单独走 1.x）；见 §0.2.1 |
 
 ---
 
@@ -395,6 +394,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-27 | 填 v1 身份键坑：不同发布者同名插件可共存。插件身份统一为 `publisher/name`（无 publisher 退回 `name`）：registry 允许同名不同 publisher（含同版本、同批）安装并存，产物落 `.plugin/<publisher>/<name>-<version>/`，旧扁平 `Dir` 记录升级时迁移；同一 `publisher/name` 仍是升级/重复。依赖图、scheduler、repair 节点 ID 改为 `publisher/name@version`；tokens、能力 policy、数据目录、bus caller、生命周期、activation 依赖解析、插件 UI ticket/shell/cookie 与工作台 Open UI 全部按发布者身份隔离。新增同名共存、同版本批装、旧目录升级、策略隔离、调度依赖、UI URL、激活回归。真实 exe E2E：`github.com/alice/dup` 与 `github.com/bob/dup` 同名同版本 zip 同批命令安装成功并落到各自产物目录。full `go test ./...`、`go vet ./...`、default workflow `20261227-080128-e5f5` 通过；重建 exe `14,173,184` bytes，SHA-256 `B9DC903E0E7C1CFD490EFBA3DF09A4AEBC3F8F47313DD215AD702DDC17D8CAC8`。 |
 | 2026-12-25 | 单 exe 体积回到 15 MB 预算内：移除插件 UI 固定壳页对 `html/template` 的唯一依赖，改用固定 HTML + `html.EscapeString` + `strings.NewReplacer`（输出与转义语义等价，保留 script/style CSP nonce 与 JSON 字面量）；不再链接 `html/template`/`text/template` 及其相关依赖（`go list -deps ./cmd/truss` 已无 template 包）。v2.7.1-alpha exe `16,690,176 → 14,168,576` bytes（14.17 MB / 13.51 MiB）；新增壳页 HTML 转义与 CSP nonce 回归。full `go test ./...`、`go vet ./...`、default workflow `20261225-054314-8a42` 通过；重建 exe SHA-256 `F948506C41B2C5C9C17CF581D6243C981786B0A997412B285C7EB718DEE72E36`。 |
 | 2026-12-25 | 修复 REPL 与顶层 CLI/help 不同步：REPL 改为显式命令表 `replDispatch`（`workbench`、`goal`、`version`、`hook install` 现可调用，自动注入当前 `-addr`/`-data`），REPL `help` 只列出实际支持命令并明确 `serve`/`stop`/`mcp` 的原因；`topLevelHelp` 补 `goal`，`helpFor` 补 `goal`/`project`/`workspace`/`build`/`help`；新增 `repl_sync_test.go` 目录/分发门禁，README/docs/cli 补 REPL 用法。验证 full `go test ./...`、`go vet ./...`、真实管道 REPL（`version`/`help`/`workbench -no-open`/`goal status`/`quit`）与 default workflow `20261225-053019-f06b` 通过；重建同样 v2.7.1-alpha exe（SHA-256 `F948506C41B2C5C9C17CF581D6243C981786B0A997412B285C7EB718DEE72E36`，14,168,576 bytes）。 |
 | 2026-12-25 | 重写 README 作为面向使用者的入口：用简单语言说明 Truss 是什么/解决什么问题，5 分钟接上 coding agent（Claude Code / DSH / 其他宿主），明确先安装 Hook 的强制拦截与验证方法（含 DSH 需另装桥接插件、profile 级安装提示）、agent 内 round/run 开发循环、常用 workflow/工作台/核心概念/文档地图；包结构折叠到 `## 结构` 开发参考；保留 CR-LEDGER 生成块与 repocheck 包清单。验证：full `go test ./...`、`go vet ./...`、default workflow `20261225-052151-bdad` 通过。 |

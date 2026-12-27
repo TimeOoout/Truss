@@ -230,13 +230,16 @@ func Open(root string) (*Registry, error) {
 	return r, nil
 }
 
-// List 返回全部安装记录，按名称、版本排序。
+// List 返回全部安装记录，按发布者、名称、版本排序。
 func (r *Registry) List() []Record {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	out := append([]Record(nil), r.records...)
 	sort.Slice(out, func(i, j int) bool {
+		if out[i].Publisher != out[j].Publisher {
+			return out[i].Publisher < out[j].Publisher
+		}
 		if out[i].Name != out[j].Name {
 			return out[i].Name < out[j].Name
 		}
@@ -273,7 +276,7 @@ func (r *Registry) Install(pkgs []Package) ([]Record, error) {
 		if p.Manifest == nil {
 			return nil, errors.New("registry: 安装包缺少清单")
 		}
-		key := manifest.NodeID(p.Manifest.Declared.Name, p.Manifest.Declared.Version)
+		key := manifest.NodeIDFor(p.Manifest)
 		if byKey[key] {
 			return nil, fmt.Errorf("registry: 同一批里出现重复清单 %s", key)
 		}
@@ -378,21 +381,21 @@ func (r *Registry) installOne(p Package) (Record, error) {
 	}
 
 	dir := fmt.Sprintf("%s-%s", d.Name, d.Version)
+	if d.Publisher != "" {
+		// Different publishers are different plugin identities. Keep their
+		// artifact trees separate; publisher-less test/legacy manifests keep
+		// the original flat layout.
+		dir = d.Publisher + "/" + dir
+	}
 
-	// 同一版本重复安装直接拒绝；同名的其它版本视为升级。
+	// Same publisher+name is the upgrade lane. Other publishers with the same
+	// short name are different identities and may coexist.
 	existingID := ""
 	for _, rec := range r.records {
-		// v1 的身份键是插件名：同名不同发布者会共用产物目录与数据目录，
-		// 其中一个运行的可能是另一个的二进制（CR-074）。与其静默覆盖，
-		// 不如明确拒绝——支持共存需要把键改成 publisher/name，属于 v2。
-		if rec.Name == d.Name && rec.Publisher != d.Publisher {
-			return Record{}, fmt.Errorf("%w: %s 已由 %q 发布，不能再由 %q 发布",
-				ErrNameConflict, d.Name, rec.Publisher, d.Publisher)
-		}
-		if rec.Name == d.Name && rec.Version == d.Version {
-			return Record{}, fmt.Errorf("%w: %s@%s", ErrAlreadyInstalled, d.Name, d.Version)
-		}
 		if rec.Publisher == d.Publisher && rec.Name == d.Name {
+			if rec.Version == d.Version {
+				return Record{}, fmt.Errorf("%w: %s@%s", ErrAlreadyInstalled, d.Name, d.Version)
+			}
 			existingID = rec.ID // 升级：沿用 ID，保证引用稳定
 		}
 	}

@@ -119,7 +119,7 @@ func NewPolicy(ms []*manifest.Manifest, opts ...PolicyOption) *Policy {
 		for _, c := range m.Declared.Capabilities.Requires {
 			set[Name(c)] = true
 		}
-		p.declared[m.Declared.Name] = set
+		p.declared[manifest.PluginID(m)] = set
 	}
 	for _, o := range opts {
 		o(p)

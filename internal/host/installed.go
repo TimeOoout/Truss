@@ -16,7 +16,7 @@ import (
 	"github.com/TimeOoout/truss/internal/storage/registry"
 )
 
-// loadInstalled 读出全部已安装插件，并建立 名称 → 数据/产物目录 的映射。
+// LoadInstalled 读出全部已安装插件，并建立 publisher/name → 数据/产物目录 的映射。
 func LoadInstalled(reg *registry.Registry) (
 	[]*manifest.Manifest, map[string]string, map[string]string, error,
 ) {
@@ -52,8 +52,9 @@ func LoadInstalled(reg *registry.Registry) (
 			}
 		}
 		manifests = append(manifests, &m)
-		dirs[rec.Name] = reg.DataDir(rec)
-		pluginDirs[rec.Name] = filepath.Join(reg.Root(), ".plugin", rec.Dir)
+		key := manifest.PluginID(&m)
+		dirs[key] = reg.DataDir(rec)
+		pluginDirs[key] = filepath.Join(reg.Root(), ".plugin", rec.Dir)
 	}
 	return manifests, dirs, pluginDirs, nil
 }

@@ -94,7 +94,8 @@ func ParseVersion(s string) (Version, error) {
 	return Version{Major: nums[0], Minor: nums[1], Patch: nums[2]}, nil
 }
 
-// NodeID 返回规范的插件标识 name@MAJOR.MINOR.PATCH。
+// NodeID 返回无 publisher 的规范插件标识 name@MAJOR.MINOR.PATCH。
+// 运行时与多发布者场景请用 NodeIDFor（publisher/name@version）；无 publisher 时两者结果一致。
 //
 // 依赖图节点、修复操作的目标、状态去重的键**必须**都由它生成。
 // 早期版本里 graph 用规范形式、repair 用原始字符串，结果同一份清单

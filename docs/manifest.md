@@ -170,6 +170,16 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 之所以不让 LLM 生成 `id`：它会重复、会编造。依赖引用仍以 `name` 为主（可读、不易写错），
 `id` 作为可选的强约束——同时给了就必须匹配，用于防同名冒用。
 
+#### 4.1.2 同名插件与身份键（v2.7.1-alpha）
+
+插件身份是 `publisher/name`（`publisher` 为空时退回 `name`）。不同发布者可以安装同名插件：
+
+- 同一短名不同发布者可以共存（同版本也可以）；同一 `publisher/name` 的其它版本视为升级并沿用记录 ID，同版本算重复。
+- 产物目录为 `<data>/.plugin/<publisher>/<name>-<version>/`（无 publisher 的旧记录保持原来的扁平原路径，升级时迁到发布者目录）；数据目录仍按 `<data>/.data/<publisher>/<name>/` 隔离。
+- 运行时节点 ID 为 `publisher/name@version`；插件令牌、能力策略、事件总线 caller 和生命周期都按 `publisher/name` 区分。
+- 项目 `plugins` key 与 plugin 配置继续用 `publisher/name`；依赖 `name` 仍支持短名，也可写 `publisher/name` 精确指向某个发布者。同名发布者存在时，需要确定性就写完整身份，不要依赖短名查询。
+- 插件 UI 的路径和 cookie path 使用 URL 转义的完整身份（例如 `/ui/acme.test%2Fdup/`）；`truss plugin ui` 接受 `publisher/name`。
+
 ### 4.2 图规则（`internal/contract/gate` 负责）
 
 | ID | 规则 | 可修复 |
@@ -344,4 +354,3 @@ Gate 能否检出并修复」，而不是「扫描器有多准」。
 省略或 `self-reported` 时 Gate 仍然执行 G-004/5/6，但结果会标 `unverified`——
 统计结论照样能用，只是要明确标注「数据是手工构造的」。
 实验阶段手工构造 `observed` 时请写 `"source": "self-reported"`，不要写 `build`。
-

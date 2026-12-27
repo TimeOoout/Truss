@@ -117,7 +117,7 @@ func (s *stack) workbenchSnapshot() (any, error) {
 			"installedAt": rec.InstalledAt, "hash": rec.Hash, "hasUi": hasUI,
 		}
 		if m != nil {
-			nodeID := manifest.NodeID(m.Declared.Name, m.Declared.Version)
+			nodeID := manifest.NodeIDFor(m)
 			entry["runtimeState"] = runtimeStates[nodeID]
 			if runtimeStates[nodeID] == "" {
 				entry["runtimeState"] = "stopped"

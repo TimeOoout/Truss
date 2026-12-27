@@ -8,6 +8,8 @@
 
 `ui.entry` 必须是包内子目录中的干净相对路径；构建只收其所在目录的普通文件，安装与重装一起校验哈希。样式/脚本不能外链，页面只做静态 UI，不自启 HTTP 服务。
 
+> 下文 URL 里的 `<name>` 是插件身份键：`publisher/name`；没有 publisher 时就是 `name`。`publisher/name` 在 URL 中整段转义（例如 `/ui/acme.test%2Fdup/`）；CLI 可以直接写 `truss plugin ui acme.test/dup`，工作台会按插件身份打开对应 UI。
+
 ## 打开流程（统一 ticket → cookie）
 
 受保护 UI 的规则：**有本作用域有效 cookie 直接进入；首次进入/无有效 cookie 用一次性 ticket 换 cookie**。`truss_workbench`（`Path=/`）与 `truss_ui`（`Path=/ui/<name>/`）身份、cookie、TTL 与权限互不复用；插件 UI 路由不得读取 workbench cookie。直接打开网址但无 cookie/ticket 只显示引导（运行 `truss workbench` / `truss plugin ui <name>`，或从工作台进入），不能自动签发 ticket。

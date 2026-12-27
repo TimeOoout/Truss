@@ -1,0 +1,215 @@
+// 本文件（workbench_details_ui_test.go）：工作台详情在 2 秒快照刷新下保持展开，
+// 以及输入/文本选择期间不抢换 DOM 的 JS 行为回归（通过 node 执行生产 workbench.js）。
+//
+// truss: v2.7.1-alpha
+
+package httpapi
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestWorkbenchJSPreservesExpandedDetailsAcrossRefresh(t *testing.T) {
+	nodeBin, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node not found in PATH; skipping JS runtime behavior test")
+	}
+	js, err := workbenchAssets.ReadFile("workbench_assets/workbench.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.Count(string(js), "<details"), strings.Count(string(js), "<details${detailKeyAttr"); got != want || got == 0 {
+		t.Fatalf("every workbench details node must carry a stable data-detail-key: got %d details, %d keyed", got, want)
+	}
+	dir := t.TempDir()
+	jsPath := filepath.Join(dir, "workbench.js")
+	if err := os.WriteFile(jsPath, js, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pathJSON, _ := json.Marshal(filepath.ToSlash(jsPath))
+	harness := strings.ReplaceAll(workbenchDetailsJSHarness, "__WORKBENCH_JS_PATH__", string(pathJSON))
+	harnessPath := filepath.Join(dir, "harness.cjs")
+	if err := os.WriteFile(harnessPath, []byte(harness), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(nodeBin, harnessPath)
+	cmd.Dir = dir
+	out, runErr := cmd.CombinedOutput()
+	if runErr != nil {
+		t.Fatalf("workbench details JS behavior test failed: %v\n%s", runErr, string(out))
+	}
+	if !strings.Contains(string(out), "WORKBENCH_DETAILS_JS_TEST_OK") {
+		t.Fatalf("unexpected node output: %s", string(out))
+	}
+}
+
+const workbenchDetailsJSHarness = `const fs = require('fs');
+const vm = require('vm');
+const assert = require('assert');
+
+const rawJs = fs.readFileSync(__WORKBENCH_JS_PATH__, 'utf8');
+const trimmed = rawJs.trimEnd();
+assert.ok(trimmed.endsWith('})();'), 'workbench.js must end with IIFE close');
+const inner = trimmed.slice(0, trimmed.length - '})();'.length);
+const code = inner + '\nglobalThis.__wb = { state, render, pollRefresh, autoRenderBlocked, captureDetailState, restoreDetailState, renderRuns, renderRounds, renderPlugins, renderGoals, renderChoreographer, renderLogs, renderBuild, logDetailKey, detailKeyAttr };\n})();';
+
+const els = new Map();
+function makeEl(tag = 'div') {
+  return {
+    tagName: tag.toUpperCase(), innerHTML: '', textContent: '', value: '', disabled: false, hidden: false, className: '',
+    dataset: {}, style: {}, classList: { toggle() {}, add() {}, remove() {} },
+    focus() {}, click() {}, appendChild() {}, setAttribute() {}, removeAttribute() {}, addEventListener() {}, removeEventListener() {},
+    querySelector() { return null; }, querySelectorAll() { return []; }, dispatchEvent() { return true; },
+  };
+}
+function getEl(key) { if (!els.has(key)) els.set(key, makeEl()); return els.get(key); }
+function decodeAttr(v) {
+  return v.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+}
+
+const content = makeEl('div');
+content.setCount = 0;
+content._details = [];
+content._html = '';
+Object.defineProperty(content, 'innerHTML', {
+  get() { return this._html; },
+  set(v) {
+    this._html = String(v);
+    this.setCount++;
+    const arr = [];
+    const re = /<details\b[^>]*data-detail-key="([^"]*)"/g;
+    let m;
+    while ((m = re.exec(this._html))) {
+      arr.push({ dataset: { detailKey: decodeAttr(m[1]) }, open: false, hasAttribute() { return this.open; } });
+    }
+    this._details = arr;
+  },
+});
+content.querySelectorAll = (sel) => sel === 'details[data-detail-key]' ? content._details : [];
+content.querySelector = (sel) => sel === 'details[open]' ? (content._details.find((d) => d.open) || null) : null;
+content.contains = (node) => !!(node && node.__inContent);
+
+let activeElement = null;
+let nextSnap = { runs: [], projects: [], plugins: [], rounds: [], logs: [], goals: [], approvals: [], workflows: [], buildSources: [], pluginConfigs: [], pluginCalls: [], builtinBundles: [] };
+const doc = {
+  title: '', hidden: false, documentElement: { dataset: {}, lang: '' }, body: makeEl('body'),
+  querySelector: (sel) => sel === '#content' ? content : getEl('sel:' + sel),
+  querySelectorAll: () => [],
+  createElement: (tag) => makeEl(tag),
+  addEventListener: () => {}, removeEventListener: () => {},
+  get activeElement() { return activeElement; },
+};
+const store = {};
+const sandbox = {
+  console, URLSearchParams, setTimeout, clearTimeout, setInterval: () => 1, clearInterval: () => {},
+  document: doc, navigator: { language: 'en' },
+  location: { hash: '', pathname: '/', href: 'http://localhost/' },
+  history: { replaceState() {} },
+  localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
+  matchMedia: () => ({ matches: false, addEventListener() {} }),
+  alert: () => {}, Event: function (type, init) { return Object.assign({ type }, init); },
+  fetch: async (url) => {
+    const u = String(url);
+    const data = u === '/v1/workbench/snapshot' ? nextSnap : (u === '/v1/workbench/me' ? { csrf: 'csrf' } : { ok: true, csrf: 'csrf' });
+    return { ok: true, status: 200, json: async () => data };
+  },
+};
+sandbox.addEventListener = () => {};
+sandbox.removeEventListener = () => {};
+sandbox.window = sandbox;
+vm.createContext(sandbox);
+vm.runInContext(code, sandbox, { filename: 'workbench.js' });
+
+function makeRun(status) {
+  return {
+    runId: 'run-a', status, projectRoot: '/p', startedAt: '2026-12-27T00:00:00Z', finishedAt: '2026-12-27T00:00:01Z',
+    inputs: { x: 1 },
+    result: { runDir: '/run/a', steps: [
+      { id: 's1', status: 'ok', durationMs: 1, output: { a: 1 } },
+      { id: 's2', status: 'ok', durationMs: 2, output: { b: 2 } },
+    ] },
+  };
+}
+function detailsByKey() {
+  const out = {};
+  for (const d of content.querySelectorAll('details[data-detail-key]')) out[d.dataset.detailKey] = d;
+  return out;
+}
+
+(async () => {
+  await new Promise((r) => setTimeout(r, 30));
+  const wb = sandbox.__wb;
+  assert.ok(wb, 'workbench test exports missing');
+  wb.state.me = { csrf: 'csrf' };
+  wb.state.view = 'runs';
+  wb.state.snap = { runs: [makeRun('done')] };
+  wb.render();
+
+  let details = detailsByKey();
+  const keys = Object.keys(details).sort();
+  assert.deepStrictEqual(keys, ['run:run-a', 'run:run-a:inputs', 'run:run-a:json', 'run:run-a:step:s1:output', 'run:run-a:step:s2:output']);
+  details['run:run-a'].open = true;
+  details['run:run-a:inputs'].open = true;
+  details['run:run-a:step:s1:output'].open = true;
+
+  // 2-second snapshot re-render must keep the same details open.
+  wb.state.snap = { runs: [makeRun('running')] };
+  wb.render();
+  details = detailsByKey();
+  assert.strictEqual(details['run:run-a'].open, true, 'outer run detail collapsed on render');
+  assert.strictEqual(details['run:run-a:inputs'].open, true, 'run inputs collapsed on render');
+  assert.strictEqual(details['run:run-a:step:s1:output'].open, true, 'step output collapsed on render');
+  assert.strictEqual(details['run:run-a:json'].open, false, 'closed detail must stay closed');
+  assert.strictEqual(details['run:run-a:step:s2:output'].open, false, 'closed step output must stay closed');
+
+  // Typing/selection inside content defers automatic polling render; snapshot can still update in memory.
+  assert.strictEqual(wb.autoRenderBlocked(), false);
+  activeElement = { tagName: 'INPUT', type: 'search', __inContent: true };
+  assert.strictEqual(wb.autoRenderBlocked(), true, 'focused search input must block auto render');
+  activeElement = { tagName: 'BUTTON', type: 'button', __inContent: true };
+  assert.strictEqual(wb.autoRenderBlocked(), false, 'button focus must not block auto render');
+  activeElement = null;
+  const anchor = { __inContent: true };
+  sandbox.getSelection = () => ({ isCollapsed: false, anchorNode: anchor });
+  assert.strictEqual(wb.autoRenderBlocked(), true, 'text selection inside content must block auto render');
+  sandbox.getSelection = () => ({ isCollapsed: true, anchorNode: anchor });
+  assert.strictEqual(wb.autoRenderBlocked(), false);
+  delete sandbox.getSelection;
+
+  const setsBeforeTyping = content.setCount;
+  nextSnap = { runs: [makeRun('done')] };
+  activeElement = { tagName: 'INPUT', type: 'search', __inContent: true };
+  await wb.pollRefresh();
+  assert.strictEqual(content.setCount, setsBeforeTyping, 'polling must not replace content while typing');
+  assert.strictEqual(wb.state.snap.runs[0].status, 'done', 'snapshot should still be applied in memory');
+  assert.strictEqual(detailsByKey()['run:run-a'].open, true, 'blocked poll must leave DOM untouched');
+
+  activeElement = null;
+  await wb.pollRefresh();
+  assert.strictEqual(content.setCount, setsBeforeTyping + 1, 'poll should render after interaction ends');
+  assert.strictEqual(detailsByKey()['run:run-a'].open, true, 'details stay open across deferred render');
+
+  // Every view with expandable content carries a stable key.
+  wb.state.journals = { 'p::r': { outcome: 'ok' } };
+  const roundsHtml = wb.renderRounds({ rounds: [{ projectId: 'p', state: { stateVersion: 1, round: { id: 'r', access: 'write' }, last: null }, readRounds: [] }] });
+  assert.ok(roundsHtml.includes('data-detail-key="round:p:raw"'));
+  assert.ok(roundsHtml.includes('data-detail-key="journal:p:r:raw"'));
+  wb.state.journals = {};
+  assert.ok(wb.renderPlugins({ plugins: [{ id: 'pid', name: 'x', version: '1' }], pluginConfigs: [{ projectId: 'p', plugin: 'x', config: {} }], pluginCalls: [], builtinBundles: [] }).includes('data-detail-key="plugin:pid"'));
+  assert.ok(wb.renderPlugins({ plugins: [{ id: 'pid', name: 'x', version: '1' }], pluginConfigs: [{ projectId: 'p', plugin: 'x', config: {} }], pluginCalls: [], builtinBundles: [] }).includes('data-detail-key="plugin-config:p:x"'));
+  assert.ok(wb.renderGoals({ projects: [], goals: [{ projectId: 'p', goal: { id: 'g1', goal: 'G' } }], approvals: [] }).includes('data-detail-key="goal:p:g1"'));
+  assert.ok(wb.renderChoreographer({ workflows: [{ id: 'wf', project: 'P', projectId: 'p', workflow: {} }] }).includes('data-detail-key="workflow:p:wf"'));
+  const log = { TS: '2026-12-27T00:00:00Z', Level: 'info', Name: 'evt', Fields: { a: 1 } };
+  const logKey = wb.logDetailKey(log);
+  assert.ok(wb.renderLogs({ logs: [log], projects: [] }).includes('data-detail-key="' + logKey + '"'));
+  const buildLog = { TS: '2026-12-27T00:00:00Z', Level: 'info', Name: 'build.done', Fields: { a: 1 } };
+  assert.ok(wb.renderBuild({ buildSources: [], logs: [buildLog] }).includes('data-detail-key="' + wb.logDetailKey(buildLog) + '"'));
+
+  console.log('WORKBENCH_DETAILS_JS_TEST_OK');
+})().catch((e) => { console.error(e && e.stack || e); process.exit(1); });
+`

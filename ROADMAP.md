@@ -394,6 +394,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-27 | 新增 `0102` 设计草案（仅方法讨论、未实现）：wasm 没有 socket，提出宿主 HTTP(S) 代理能力 `net.out` + 项目级 host allowlist + SDK `HTTPDo`；记录 SSRF/DNS pin/重定向/TLS/大小/超时/审计/配额边界与分期。另修工作台每 2 秒快照重绘会收回已展开详情：11 个详情节点加稳定 `data-detail-key`，重绘前捕获、重绘后恢复 open 状态与滚动位置；输入框/select/文本选择期间暂缓 SSE/轮询的 DOM 更新（快照仍在内存更新）。新增 Node 行为回归（展开保留、轮询暂缓、所有详情 key）。full `go test ./...`、`go vet ./...`、default workflow `20261227-085347-8a7d` 通过；重建 exe `14,176,768` bytes，SHA-256 `6ABDA12BDA064BE89DA5C38C05CA63F11488DF7284C558B700E8459E39924ED0`。 |
 | 2026-12-27 | 填 v1 身份键坑：不同发布者同名插件可共存。插件身份统一为 `publisher/name`（无 publisher 退回 `name`）：registry 允许同名不同 publisher（含同版本、同批）安装并存，产物落 `.plugin/<publisher>/<name>-<version>/`，旧扁平 `Dir` 记录升级时迁移；同一 `publisher/name` 仍是升级/重复。依赖图、scheduler、repair 节点 ID 改为 `publisher/name@version`；tokens、能力 policy、数据目录、bus caller、生命周期、activation 依赖解析、插件 UI ticket/shell/cookie 与工作台 Open UI 全部按发布者身份隔离。新增同名共存、同版本批装、旧目录升级、策略隔离、调度依赖、UI URL、激活回归。真实 exe E2E：`github.com/alice/dup` 与 `github.com/bob/dup` 同名同版本 zip 同批命令安装成功并落到各自产物目录。full `go test ./...`、`go vet ./...`、default workflow `20261227-080128-e5f5` 通过；重建 exe `14,173,184` bytes，SHA-256 `B9DC903E0E7C1CFD490EFBA3DF09A4AEBC3F8F47313DD215AD702DDC17D8CAC8`。 |
 | 2026-12-25 | 单 exe 体积回到 15 MB 预算内：移除插件 UI 固定壳页对 `html/template` 的唯一依赖，改用固定 HTML + `html.EscapeString` + `strings.NewReplacer`（输出与转义语义等价，保留 script/style CSP nonce 与 JSON 字面量）；不再链接 `html/template`/`text/template` 及其相关依赖（`go list -deps ./cmd/truss` 已无 template 包）。v2.7.1-alpha exe `16,690,176 → 14,168,576` bytes（14.17 MB / 13.51 MiB）；新增壳页 HTML 转义与 CSP nonce 回归。full `go test ./...`、`go vet ./...`、default workflow `20261225-054314-8a42` 通过；重建 exe SHA-256 `F948506C41B2C5C9C17CF581D6243C981786B0A997412B285C7EB718DEE72E36`。 |
 | 2026-12-25 | 修复 REPL 与顶层 CLI/help 不同步：REPL 改为显式命令表 `replDispatch`（`workbench`、`goal`、`version`、`hook install` 现可调用，自动注入当前 `-addr`/`-data`），REPL `help` 只列出实际支持命令并明确 `serve`/`stop`/`mcp` 的原因；`topLevelHelp` 补 `goal`，`helpFor` 补 `goal`/`project`/`workspace`/`build`/`help`；新增 `repl_sync_test.go` 目录/分发门禁，README/docs/cli 补 REPL 用法。验证 full `go test ./...`、`go vet ./...`、真实管道 REPL（`version`/`help`/`workbench -no-open`/`goal status`/`quit`）与 default workflow `20261225-053019-f06b` 通过；重建同样 v2.7.1-alpha exe（SHA-256 `F948506C41B2C5C9C17CF581D6243C981786B0A997412B285C7EB718DEE72E36`，14,168,576 bytes）。 |
@@ -650,6 +651,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-DECISIONS -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
+| [0102](.devnote/0102-wasm-host-network.md) | 2026-12-27 | wasm 宿主联网能力（net.out）与 SDK HTTP 代理 | draft |  | — | — |
 | [0101](.devnote/0101-workbench-control-p.md) | 2026-12-25 | 工作台从只读看板升级为受控控制台 | accepted |  | — | — |
 | [0100](.devnote/0100-portable-embedding-.md) | 2026-12-24 | 便携嵌入形态、项目插件分发与 Truss 开发包 | accepted |  | — | — |
 | [0099](.devnote/0099-workbench-and-workb.md) | 2026-12-24 | 工作台页面与工作台登录会话（替代 demo 页） | accepted |  | — | — |

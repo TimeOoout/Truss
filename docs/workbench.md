@@ -37,7 +37,7 @@ truss workbench -no-open        # 只打印 URL
 
 - Approve once / Approve for run / Reject 调用既有 `POST /v1/approvals/{id}/decision`；工作台 cookie 请求带 `X-Truss-Project: <projectRoot>` 指向 snapshot 中该审批所属项目，服务端从工作台认证派生 `decidedBy=human`（请求体里的 by 自报不生效）。工作台仍不接触 admin token。
 - Stop run 调用 `POST /v1/runs/{id}/cancel`（admin token、拥有该 run 的项目 token 或工作台 cookie 均可）。活动 run 使用可取消 context；运行中的节点会收到取消，排队等待项目 RunMu 的 starting run 也会被 context 唤醒，终态记录以 failed + context canceled 记录；已完成/不存在 run 返回 409，不再伪装成功。后台取消在下一轮刷新显示。
-- 页面默认每 2 秒自动刷新，页面不可见时暂停；顶栏 Auto-refresh 按钮可手动暂停/恢复，Refresh 可立即刷新。操作按钮请求中禁用，成功/失败以 toast 提示；401 回到登录引导。Stop run 与 Reject approval 需确认。
+- 页面默认每 2 秒自动刷新，页面不可见时暂停；顶栏 Auto-refresh 按钮可手动暂停/恢复，Refresh 可立即刷新。自动重绘保留已展开的 `<details>` 详情与页面滚动位置；焦点在输入框/下拉框或正在选中页面文本时暂缓 DOM 更新（快照仍更新，交互结束后下一个周期应用），手动 Refresh 立即重绘。操作按钮请求中禁用，成功/失败以 toast 提示；401 回到登录引导。Stop run 与 Reject approval 需确认。
 - Slice 1 覆盖审批与 run 控制；Slice 2–5 在其上补齐 round 控制、run/journal 详情、插件管理、Hooks 配置、Goals 控制和 SSE 实时流。
 
 ## 后续切片（0101 Slice 2–5）
@@ -70,4 +70,4 @@ truss workbench -no-open        # 只打印 URL
 ### Goals 与实时体验（Slice 5）
 
 - Goals 页提供模板化 start 表单，以及活跃 goal 的 Advance / Check（调用现有 `/v1/project/goal/check`，运行当前 stage workflow 并确定性验收）、Finish（outcome=done + reason）与 Abort（reason）；`X-Truss-Project` 路由对应项目，写请求沿用工作台 cookie/CSRF。
-- `GET /v1/workbench/events`：认证后的 SSE 事件流，每 2 秒推 `event: snapshot` + 最新 snapshot JSON（同普通 snapshot shape）；前端优先使用 EventSource，失败自动回退原有 2 秒 fetch 轮询；页面隐藏/手动暂停也暂停事件流。日志页新增快捷 `/` 聚焦搜索，`R` 刷新、`P` 暂停/恢复实时、`?` 显示快捷键提示。
+- `GET /v1/workbench/events`：认证后的 SSE 事件流，每 2 秒推 `event: snapshot` + 最新 snapshot JSON（同普通 snapshot shape）；前端优先使用 EventSource，失败自动回退原有 2 秒 fetch 轮询；页面隐藏/手动暂停也暂停事件流。SSE 推送与 fetch 轮询都走同一套详情展开保留 + 交互暂缓渲染规则。日志页新增快捷 `/` 聚焦搜索，`R` 刷新、`P` 暂停/恢复实时、`?` 显示快捷键提示。

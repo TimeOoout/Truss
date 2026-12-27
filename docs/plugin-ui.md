@@ -6,7 +6,7 @@
 {"ui":{"entry":"ui/index.html","instances":true,"tools":["lookup"]}}
 ```
 
-`ui.entry` 必须是包内子目录中的干净相对路径；构建只收其所在目录的普通文件，安装与重装一起校验哈希。样式/脚本不能外链，页面只做静态 UI，不自启 HTTP 服务。
+`ui.entry` 必须是包内子目录中的干净相对路径；构建只收其所在目录的普通文件，安装与重装一起校验哈希。页面只做静态 UI，不自启 HTTP 服务；外部来源的 JS、CSS、字体、图片和媒体不能直连，CSP 细节见下。
 
 > 下文 URL 里的 `<name>` 是插件身份键：`publisher/name`；没有 publisher 时就是 `name`。`publisher/name` 在 URL 中整段转义（例如 `/ui/acme.test%2Fdup/`）；CLI 可以直接写 `truss plugin ui acme.test/dup`，工作台会按插件身份打开对应 UI。
 
@@ -15,12 +15,32 @@
 受保护 UI 的规则：**有本作用域有效 cookie 直接进入；首次进入/无有效 cookie 用一次性 ticket 换 cookie**。`truss_workbench`（`Path=/`）与 `truss_ui`（`Path=/ui/<name>/`）身份、cookie、TTL 与权限互不复用；插件 UI 路由不得读取 workbench cookie。直接打开网址但无 cookie/ticket 只显示引导（运行 `truss workbench` / `truss plugin ui <name>`，或从工作台进入），不能自动签发 ticket。
 
 1. ticket 来源：CLI `truss plugin ui <name> [-no-open]`（或 `truss workbench`）读本地 `admin.token`；或已登录工作台带 `truss_workbench` cookie + CSRF 调 `POST /v1/plugins/<name>/ui-ticket` 申请。当前宿主也保留了 admin 令牌调用该接口的入口。手动 token 兜底只用于登录页提交换票，提交后清空，不写 storage。
-2. 在新 tab 打开返回的 `url`：`/ui/<name>/#ticket=...`；fragment 不发给服务器。
-3. 薄壳页 `POST /ui/<name>/session` 提交 `{ticket}`：ticket 原子消费、TTL 60 秒、仅内存，成功后签发 `truss_ui` cookie（HttpOnly、SameSite=Strict、Path=/ui/<name>/、默认 30 分钟滑动、2 小时绝对上限；loopback HTTP 不设 Secure，滑动续期会重新 Set-Cookie（同一会话最多每 5 分钟续发一次，避免每个静态 asset 都 Set-Cookie）），并清掉地址栏 ticket。卸载/升级插件、重启 Host 后旧 ticket/cookie 失效。
+2. 在新 tab（或同一标签）打开返回的 `url`：`/ui/<name>/#ticket=...`；fragment 不发给服务器。`plugin ui` 会先打印 URL；如果浏览器没有自动打开，直接复制该 URL 即可（CLI 也会给出提示）。
+3. 薄壳页 `POST /ui/<name>/session` 提交 `{ticket}`：ticket 原子消费、TTL 60 秒、仅内存，成功后签发 `truss_ui` cookie（HttpOnly、SameSite=Strict、Path=/ui/<name>/、默认 30 分钟滑动、2 小时绝对上限；loopback HTTP 不设 Secure，滑动续期会重新 Set-Cookie（同一会话最多每 5 分钟续发一次，避免每个静态 asset 都 Set-Cookie）），并清掉地址栏 ticket。卸载/升级插件、重启 Host 后旧 ticket/cookie 失效。同一标签再贴入新的 `#ticket=` 时，壳页捕获 `hashchange`、换新 ticket 后整页重载，避免继续运行升级前的旧 JS/内联 bundle。
 4. 壳页在 `sandbox="allow-scripts"` 的 iframe 中加载 `/ui/<name>/assets/` + `ui.entry` 相对 UI 目录的文件；不带 `allow-same-origin`。插件页顶层访问同样带 `Content-Security-Policy: sandbox allow-scripts`。assets 响应严格 MIME、`X-Content-Type-Options: nosniff`、`Cache-Control: no-store`，禁止目录列表与目录外文件。
 
 壳页与 iframe 只通过 `postMessage` 通信：iframe 页读取 `location.search` 的 `nonce`，向父页发送
 `{type:"truss.call",nonce,id,instance,tool,input}`（或 `type:"truss.calls"`），父页校验 `event.source` 与 nonce 后回 `{type:"truss.result",id,ok,data|error}`。加载时父页发 `{type:"truss.init",nonce,instances}`，`instances` 来自 `GET /ui/<name>/api/instances`。
+
+## CSP 与可用资源
+
+插件 UI 运行在 `sandbox="allow-scripts"`、**不带** `allow-same-origin` 的 iframe 中，文档是 opaque origin：读不到父页面 DOM、cookie、localStorage，也不能使用工作台 cookie；与宿主交互只通过 `postMessage` bridge。
+
+宿主给 `/assets/` 的 CSP 同时包含 `'self'` 与当前请求的显式 origin（`http://<host>:<port>` 或 https），因此包内相对资源可以直接引用，不需要为了 CSP 全部内联：
+
+```html
+<link rel="stylesheet" href="./style.css">
+<script src="./app.js"></script>
+<img src="./cover.png" alt="">
+```
+
+内联 `<style>` / `<script>` 也允许（`'unsafe-inline'` 只在这个 sandbox iframe 中生效）。但这是严格的出站限制：
+
+- 外部来源的 CSS、JS、字体等不能加载；
+- `connect-src 'none'`：页面自己的 `fetch` / XHR / EventSource / WebSocket 全部被拒绝，**同源相对路径的 fetch 也不行**；
+- `img-src` / `media-src` 只允许当前宿主 origin 与 `data:` / `blob:`；`<audio src="https://...">`、`<img src="https://...">` 等外部媒体会被拦截；
+- 页面不能提交表单或嵌入外部 iframe（sandbox 没有 `allow-forms` / 顶层导航权限）；
+- 需要调用插件工具或访问网络时，一律通过 `truss.call` bridge 让插件在宿主侧执行。外部音频/图片/媒体推荐由 UI-only 插件工具在宿主侧取回字节，返回 `data:image/...;base64,...` 或 `data:audio/...;base64,...`，页面再用 `data:` URL 或 `blob:` URL 显示/播放。
 
 UI API（必须 `truss_ui` cookie）：
 

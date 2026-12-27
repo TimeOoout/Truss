@@ -303,11 +303,55 @@ func (u *pluginUI) handle(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "sandbox allow-scripts; default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; frame-ancestors 'self'")
+		w.Header().Set("Content-Security-Policy", pluginAssetCSP(r))
 		_, _ = w.Write(data)
 		return
 	}
 	http.NotFound(w, r)
+}
+
+// pluginAssetCSP builds the CSP for files served from a plugin's static UI.
+//
+// The iframe is intentionally sandboxed without allow-same-origin, so its
+// document origin is opaque. Some browsers resolve CSP 'self' against that
+// opaque origin and reject even same-origin relative CSS/JS. Include the
+// concrete request origin (scheme://host) as well as 'self': URL-source
+// matching does not depend on the opaque document origin, and the iframe
+// stays without allow-same-origin.
+func pluginAssetCSP(r *http.Request) string {
+	self := "'self'"
+	if origin := requestOrigin(r); origin != "" {
+		self += " " + origin
+	}
+	return "sandbox allow-scripts; default-src " + self + " data: blob:; script-src " + self + " 'unsafe-inline'; style-src " + self + " 'unsafe-inline'; img-src " + self + " data: blob:; media-src " + self + " data: blob:; connect-src 'none'; frame-ancestors " + self
+}
+
+// requestOrigin returns scheme://host for CSP insertion, or "" for an invalid
+// Host value. Only characters valid in a loopback HTTP Host are accepted so
+// the value can never terminate or inject a CSP directive.
+func requestOrigin(r *http.Request) string {
+	if r == nil {
+		return ""
+	}
+	host := strings.TrimSpace(r.Host)
+	if host == "" || len(host) > 255 {
+		return ""
+	}
+	for _, c := range host {
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == ':' || c == '[' || c == ']' || c == '_' {
+			continue
+		}
+		return ""
+	}
+	scheme := "http"
+	if r.TLS != nil {
+		scheme = "https"
+	}
+	u, err := url.Parse(scheme + "://" + host)
+	if err != nil || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+		return ""
+	}
+	return scheme + "://" + u.Host
 }
 
 func (u *pluginUI) exchange(w http.ResponseWriter, r *http.Request, plugin string) {
@@ -449,15 +493,23 @@ const uiShellHTML = `<!doctype html>
 <script nonce="{{.Nonce}}">(async()=>{
 const P={{.PluginJS}},BASE='/ui/'+encodeURIComponent(P)+'/',NONCE={{.NonceJS}};
 const statusEl=document.getElementById('status'),frame=document.getElementById('frame');
+const exchangeTicket=async(ticket)=>{
+ const x=await fetch(BASE+'session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket})});
+ if(!x.ok) throw new Error('ticket 无效、已使用或已过期；请重新运行 truss plugin ui '+P);
+ const j=await x.json();
+ history.replaceState(null,'',location.pathname);
+ return j.csrf||'';
+};
+window.addEventListener('hashchange',async()=>{
+ const next=new URLSearchParams(location.hash.slice(1)).get('ticket'); if(!next)return;
+ statusEl.textContent='';
+ try{ await exchangeTicket(next); location.reload(); }
+ catch(e){ statusEl.textContent=String(e&&e.message||e); }
+});
 try{
  let csrf='';
  let hash=new URLSearchParams(location.hash.slice(1)),ticket=hash.get('ticket');
- if(ticket){
-  const x=await fetch(BASE+'session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket})});
-  if(!x.ok) throw new Error('ticket 无效、已使用或已过期；请重新运行 truss plugin ui '+P);
-  csrf=(await x.json()).csrf||'';
-  history.replaceState(null,'',location.pathname);
- }
+ if(ticket) csrf=await exchangeTicket(ticket);
  if(!csrf){
   const s=await fetch(BASE+'session'); if(!s.ok) throw new Error('未登录：请运行 truss plugin ui '+P+'，或从工作台进入');
   csrf=(await s.json()).csrf||'';

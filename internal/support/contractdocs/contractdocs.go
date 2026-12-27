@@ -24,6 +24,8 @@ type Topic struct {
 
 var topics = []Topic{
 	{ID: "plugin", Description: "写插件：manifest、SDK 能力与入口", Files: []string{"manifest.md", "sdk-capabilities.md"}},
+	{ID: "plugin-ui", Description: "插件 Web UI：静态资源、ticket/cookie、postMessage bridge 与 CSP", Files: []string{"plugin-ui.md"}},
+	{ID: "workbench", Description: "本地工作台：登录、快照、控制操作、SSE 与自动刷新", Files: []string{"workbench.md"}},
 	{ID: "workflow", Description: "workflow / project / workspace schema 与 decision 字段", Files: []string{"twc-schemas.md"}},
 	{ID: "schema", Description: "TWC L1 schema（project / workspace / workflow）", Files: []string{"twc-schemas.md"}},
 	{ID: "quickstart", Description: "单 exe 开始项目（CLI / agent / template）", Files: []string{"quickstart.md"}},

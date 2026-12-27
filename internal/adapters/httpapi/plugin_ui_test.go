@@ -170,7 +170,13 @@ func TestPluginUITicketCookieCrossPluginAndCSP(t *testing.T) {
 	ar := do(http.MethodGet, "/ui/demo/assets/index.html", "", nil)
 	ab, _ := io.ReadAll(ar.Body)
 	ar.Body.Close()
-	if ar.StatusCode != 200 || !strings.Contains(string(ab), "plugin ui") || !strings.Contains(ar.Header.Get("Content-Security-Policy"), "sandbox allow-scripts") || strings.Contains(ar.Header.Get("Content-Security-Policy"), "allow-same-origin") {
+	assetCSP := ar.Header.Get("Content-Security-Policy")
+	if ar.StatusCode != 200 || !strings.Contains(string(ab), "plugin ui") ||
+		!strings.Contains(assetCSP, "sandbox allow-scripts") || strings.Contains(assetCSP, "allow-same-origin") ||
+		!strings.Contains(assetCSP, "script-src 'self' "+srv.URL+" 'unsafe-inline'") ||
+		!strings.Contains(assetCSP, "style-src 'self' "+srv.URL+" 'unsafe-inline'") ||
+		!strings.Contains(assetCSP, "frame-ancestors 'self' "+srv.URL) ||
+		!strings.Contains(assetCSP, "connect-src 'none'") {
 		t.Fatalf("asset CSP must sandbox top-level HTML too: %d %q", ar.StatusCode, ar.Header)
 	}
 }
@@ -214,6 +220,19 @@ func TestPluginUIShellEscapesPluginAndMatchesCSPNonce(t *testing.T) {
 	}
 	if strings.Contains(text, "{{.") {
 		t.Fatalf("shell still contains unreplaced template placeholders")
+	}
+}
+
+func TestPluginAssetCSPIncludesRequestOriginAndRejectsUnsafeHost(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:7788/ui/demo/assets/index.html", nil)
+	csp := pluginAssetCSP(req)
+	if !strings.Contains(csp, "script-src 'self' http://127.0.0.1:7788 'unsafe-inline'") ||
+		!strings.Contains(csp, "frame-ancestors 'self' http://127.0.0.1:7788") {
+		t.Fatalf("asset CSP must include explicit origin for opaque-origin iframe: %q", csp)
+	}
+	req.Host = "bad;script-src *"
+	if csp := pluginAssetCSP(req); strings.Contains(csp, "bad;") || !strings.Contains(csp, "script-src 'self' 'unsafe-inline'") {
+		t.Fatalf("invalid Host must not inject into CSP: %q", csp)
 	}
 }
 

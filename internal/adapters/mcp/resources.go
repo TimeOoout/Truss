@@ -21,6 +21,8 @@ var fixedResources = []resourceDef{
 	{"truss://schema/twc", "TWC L1 schema", "project / workspace / workflow 契约与 P-*/W-* 规则", "text/markdown"},
 	{"truss://schema/plugin-manifest", "Plugin manifest schema", "plugin.json 字段与 M-* 规则", "text/markdown"},
 	{"truss://guide/plugin", "写插件指南", "manifest、SDK 能力、入口与限制", "text/markdown"},
+	{"truss://guide/plugin-ui", "插件 Web UI 指南", "静态资源、ticket/cookie、postMessage bridge 与 CSP", "text/markdown"},
+	{"truss://guide/workbench", "工作台指南", "登录、快照、控制操作、SSE 与自动刷新", "text/markdown"},
 	{"truss://guide/workflow", "workflow 指南", "workflow JSON、decision 节点与检查点", "text/markdown"},
 	{"truss://guide/quickstart", "Quickstart", "单 exe 开始项目", "text/markdown"},
 	{"truss://guide/agent-hooks", "Agent hooks 指南", "hook 与 decision 交互", "text/markdown"},
@@ -55,6 +57,10 @@ func resourcesRead(params []byte) (any, *rpcError) {
 			fileByName[r.URI] = "manifest.md"
 		case "truss://guide/plugin":
 			fileByName[r.URI] = "plugin"
+		case "truss://guide/plugin-ui":
+			fileByName[r.URI] = "plugin-ui"
+		case "truss://guide/workbench":
+			fileByName[r.URI] = "workbench"
 		case "truss://guide/workflow":
 			fileByName[r.URI] = "workflow"
 		case "truss://guide/quickstart":

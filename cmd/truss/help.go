@@ -57,7 +57,7 @@ func helpFor(name string) (string, bool) {
 	case "roadmap":
 		return "用法: truss roadmap check [-dir 项目目录]\n校验 ROADMAP.md 的必填元信息、章节与 Workflows 链接。", true
 	case "docs":
-		return "用法: truss docs [topic]\n可用 topic：plugin、workflow、schema、quickstart、agent-hooks、mcp、cli、templates、architecture（无参数列主题）。", true
+		return "用法: truss docs [topic]\n可用 topic：plugin、plugin-ui、workbench、workflow、schema、quickstart、agent-hooks、mcp、cli、templates、architecture（无参数列主题）。", true
 	case "explain":
 		return "用法: truss explain <RULE-ID>\n例: truss explain P-017 / M-000 / W-009（读取内嵌 docs 的规则表）。", true
 	case "approval":

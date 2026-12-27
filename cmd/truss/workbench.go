@@ -101,6 +101,7 @@ func runPluginUI(args []string) int {
 		if err := openBrowserURL(out.URL); err != nil {
 			fmt.Fprintln(os.Stderr, "truss plugin ui: 无法自动打开浏览器:", err)
 		}
+		fmt.Fprintln(os.Stderr, "如果没有自动打开浏览器，请手动复制上面的 URL（一次性 ticket，60 秒内有效）。")
 	}
 	return 0
 }

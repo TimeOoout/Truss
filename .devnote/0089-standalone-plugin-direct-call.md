@@ -11,7 +11,7 @@
   "title": "Standalone 插件直调契约",
   "date": "2026-12-22",
   "status": "draft",
-  "milestones": ["M22"],
+  "milestones": ["v2-05"],
   "roundId": "",
   "crIds": [],
   "supersedes": [],

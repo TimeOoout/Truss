@@ -2,7 +2,7 @@
 //
 // 记录契约见 .devnote/0087-records-contract-and-workflow-order.md；模板来自 internal/contract/records。
 //
-// truss: v2.5.8-alpha
+// truss: v2.7.2-alpha
 
 package recordsbuiltins
 
@@ -31,6 +31,12 @@ func parseRoadmapMilestones(text string) (map[string]bool, error) {
 		if strings.HasPrefix(t, "## ") {
 			heading := strings.TrimSpace(strings.TrimPrefix(t, "## "))
 			in = strings.Contains(heading, "里程碑")
+			headerSeen = false
+			continue
+		}
+		// 子标题（如按版本分组的 ### v2.7）开启一张新表：重置表头状态，
+		// 但仍在同一个「里程碑」章节内。
+		if strings.HasPrefix(t, "#") {
 			headerSeen = false
 			continue
 		}

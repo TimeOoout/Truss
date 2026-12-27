@@ -11,7 +11,7 @@
   "title": "Workflow IO 字段清理与 Round 决策动作日志",
   "date": "2026-12-22",
   "status": "draft",
-  "milestones": ["M21"],
+  "milestones": ["v2-19"],
   "roundId": "",
   "crIds": [],
   "supersedes": [],

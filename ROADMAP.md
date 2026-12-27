@@ -16,119 +16,128 @@
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
 - 当前版本：**v2.7.2-alpha**
 - 版本名：**Still_Here**
-- 发布阶段：**alpha**（v2.7.2-alpha（PATCH +1）：v2.7 阶段（插件 Web UI 与工作台）已交付，进入收口；本周期完成同名不同发布者身份、工作台详情刷新保留、插件 UI 反馈修复，并归档 0102 wasm 外部网络设计草案；第十九轮 CR-375～CR-383 待独立验收。）
+- 发布阶段：**alpha**（v2.7.2-alpha（PATCH +1）：v2.7 版本段（插件 Web UI 与工作台）已交付，进入收口；本周期完成同名不同发布者身份、工作台详情刷新保留、插件 UI 反馈修复，并归档 0102 wasm 外部网络设计草案；第十九轮 CR-375～CR-383 待独立验收。）
 - 最后核对：2026-12-27
 - 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与真实浏览器 smoke 通过；当前 v2.7.2-alpha 以第十九轮 CR 独立验收收口。
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
-- 阶段：**v2.7 收口**（alpha）
-- 当前目标：完成第十九轮 CR 独立验收，稳定插件 UI / 工作台契约；随后进入 v3（TWC L2/L2.5），v2.7.x 不再扩新功能。
+- 阶段：**v2 受控协作与工作台**（当前版本段：v2.7 收口）
+- 当前目标：完成第十九轮 CR 独立验收，收口 v2.7；随后继续 v2 阶段增强（项目与工作流剩余改进 + 共享缓存 / 组件包 / 文件访问审计），v2 全部完成后再进入 v3（TWC L2/L2.5）。
+
+## 0.1 文档规则
+
+- 进度只写本文件；README / docs 不重复维护“已完成”清单。
+- 架构、语义、路线取舍先写 `.devnote/`；CR findings 与验收写 `.codereview/`，事实源是 `.codereview/ledger.json`。
+- 文件头版本只记最后实质编辑该文件的版本，不随发版批量升版；编码 / 文件头 / 测试约定见 [CONVENTIONS.md](CONVENTIONS.md)。
+- **未规划的想法只进 [docs/notes.md](docs/notes.md)，不写进本文件**；写进本文件的条目必须已经进入阶段目标或里程碑。
+- agent 开工 / 收工与 workflow 选择见 [AGENTS.md](AGENTS.md)。
+
+## 0.2 版本与流程
+
+- **版本规则**：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`；阶段内修复与小更新按 `PATCH +1`；版本号与阶段名不自动对应。
+- **当前版本链**：`v2.7.0-beta`（v2.7 版本段发布）→ `v2.7.1-alpha`（0101 控制台）→ `v2.7.2-alpha`（当前，收口修复）。
+- **开工 / 收工**：按 [AGENTS.md](AGENTS.md) 选择 workflow；`truss twc context -workflow <id> -node <入口>` → `truss twc round start ...` → 修改 → `truss run -workflow <id> .` → `truss twc round finish ...`。
+- **质量门禁**：`gofmt` 无输出、`go vet ./...`、`go test ./...`、`GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow、`truss roadmap check` 与 `cr_ledger.py check` 通过。
+
+### 0.2.1 阶段与版本不是一回事
+
+- **阶段**是能力规划坐标：`v1` 地基、`v2` 受控协作与工作台、`v3` 规划、`v4` 产品化；它们是规划代号，不是 semver，**和版本号没有自动对应关系**。
+- **版本**是发布坐标：`v2.7.0-beta`、`v2.7.1-alpha`、`v2.7.2-alpha` 等；同一个阶段可以发布多个版本。
+- 当前**阶段**是 v2，当前**版本**是 v2.7.2-alpha；`v2.7` 收口 ≠ v2 阶段完成。
+
+### 0.2.2 新阶段边界
+
+只有出现**新的用户可见能力类别**、**对外契约扩展**或**跨多个切片的阶段交付**，才在 ROADMAP 显式声明新阶段并 `MINOR +1`；否则按 `PATCH +1`。当前声明的阶段是 **v2**（当前版本段 v2.7 正在收口）。
 
 ## 路线速览
 
-| 阶段 | 目标 | 状态 |
+| 阶段（规划，不是版本号） | 目标 | 状态 |
 |---|---|---|
 | **v1 地基** | 插件可信安装、能力边界与可运行：Gate/Repair、能力网关、exec/wasm/Python 运行时 | 已完成（rc 收尾，未发 release） |
-| **v2 受控协作与工作台** | TWC L1、项目与工作流、多插件调用、MCP、插件 Web UI、本地工作台 / 受控控制台 | 主体完成；v2.7 收口中 |
+| **v2 受控协作与工作台** | TWC L1、项目与工作流、多插件调用、MCP、插件 Web UI、本地工作台 / 受控控制台 | **当前阶段**；v2.7 收口中，之后继续 v2 增强 |
 | **v3 规划** | TWC L2/L2.5：模板化 DAG 合成、受约束缺口展开 | 未开始 |
 | **v4 产品化** | 来源可信、分发 / 云编译、学习型代价模型 | 未开始 |
 
 ### 当前断点
 
-- **v2.7 能力面已实现**：0096 插件 Web UI、0097 round 锁迁 dataDir、0098 惰性 round / access、0099 工作台、0101 受控控制台。当前版本 `v2.7.2-alpha`，**待第十九轮 CR 独立验收**。
-- **收口硬门禁**：CR-375～CR-383 已修复、待独立验收；在验收通过前，不开始 v3，也不把 v2.7 标成“已验收”。
-- **待排期候选（不是已承诺路线）**：
-  - 插件自动打包 / 导出：方案已讨论，尚未实现。
-  - wasm 宿主 HTTP 代理 `net.out`：[0102 设计草案](.devnote/0102-wasm-host-network.md)，仅设计、未实现。
-- **文档待同步**：[docs/positioning.md](docs/positioning.md) 仍是 v2.0.0-alpha 的定位与旧口径（含“不做官方 UI”），待路线确认后与 v2.7 事实对齐。
+- **v2.7 已实现**：里程碑 `v2-15`～`v2-18`；当前版本 `v2.7.2-alpha`。
+- **收口硬门禁**：第十九轮 CR-375～CR-383 已修复、待独立验收；在验收通过前，不把 v2.7 标成“已验收”。
+- **v2 尚未结束**：v2.7 收口后继续 `v2-19` 剩余改进与 `v2-20`～`v2-22` 增强（共享缓存 / 组件包 / 文件访问审计），之后才进入 v3（`v3-01`～`v3-03`）。
+- **未规划想法**（不构成本文件路线）：临时、尚未排期的条目只记在 [docs/notes.md](docs/notes.md)。
 
 ## 里程碑
 
-状态取值：`已完成` / `进行中` / `未开始` / `延后`。编号沿用旧表；已完成项只保留一句结果，细节见对应 devnote 与评审记录。
+> 编号规则：`<阶段前缀>-<两位序号>`；`v1`、`v2`、`v3`、`v4` 是**规划阶段**，不是版本号。同一阶段内只追加、不复用、不跨阶段重排。`v2.7` 是 v2 阶段内的版本段，其交付拆为 `v2-15`～`v2-18`，不单独开一套编号。
+> 状态取值：`已完成` / `进行中` / `未开始` / `延后`。
 
-### v1 —— 地基（已完成）
+### v2 —— 当前阶段（未完成）
 
-<details>
-<summary>展开 v1 里程碑（M0–M9）</summary>
-
-| 编号 | 内容 | 状态 | 结果 |
+| 里程碑 | 归属 | 状态 | 成果 / 验收 |
 |---|---|---|---|
-| M0 | 算法内核（manifest / graph / gate / repair） | 已完成 | 依赖图、Gate 与 Repair 确定性检查 |
-| M1 | HTTP 接口与演示页 | 已完成 | 本地 HTTP、嵌入页、结构化诊断 |
-| M2 | exec 运行时 | 已完成 | 子进程 + 本机 HTTP |
-| M3 | 调度器 | 已完成 | Kahn 分层并发、失败回滚、逆序停止 |
-| M4 | 注册表与安装流程 | 已完成 | 原子索引、哈希核对、zip 安全安装 |
-| M5 | 日志与崩溃转储 | 已完成 | 轮转日志、启动快照、崩溃现场 |
-| M6 | exec 目录隔离 | 已完成（约定版） | 工作目录 + 数据目录约定，非强制隔离 |
-| M7 | Go SDK 与 `truss build` | 已完成 | SDK、exec/wasm/python 打包、工具链下载 |
-| M8 | 能力网关与授权 | 已完成 | 路径前缀读写授权、SDK 桥、审计 |
-| M9 | v1 验收 | 已完成 | rc 收尾，未发 release |
+| v2-15 | v2.7 | 已完成 | 插件 Web UI：manifest `ui`、单端口壳页 + sandbox iframe + CSP、ticket→cookie、调用记录（0096） |
+| v2-16 | v2.7 | 已完成 | Round 生命周期与 access：锁迁 dataDir、惰性 round、read/write access（0097、0098） |
+| v2-17 | v2.7 | 已完成 | 只读工作台：登录会话、Origin / CSRF、双语看板（0099） |
+| v2-18 | v2.7 | 已完成 | 工作台受控控制台：审批 / 停止 run、Rounds / Runs、插件管理、Hooks、Goals、SSE（0101） |
+| v2-19 | v2 后续 | 进行中（主干已交付） | 项目与工作流：TWC 项目、WorkflowDAG、runs 与项目激活；剩余改进继续推进 |
+| v2-20 | v2 后续 | 延后 | 共享缓存；v2.7 收口后继续推进 |
+| v2-21 | v2 后续 | 延后 | 组件包；v2.7 收口后继续推进 |
+| v2-22 | v2 后续 | 延后 | 文件访问审计；exec 边界仍为目录约定 + SDK 上报，v2.7 收口后继续推进 |
 
-</details>
+**v2.7 收口 ≠ v2 结束**：`v2-15`～`v2-18` 是当前 v2.7 版本段的交付；收口后继续 `v2-19` 剩余改进与 `v2-20`～`v2-22` 增强（共享缓存 / 组件包 / 文件访问审计），之后才进入 v3。
+v2.7 版本段验收：全量测试、vet、Linux build、default workflow 与真实浏览器 smoke 通过；**独立 CR 验收待收口**（CR-375～CR-383）。
 
-### v2 —— 受控协作与工作台（当前）
+### 尚未开始：v3 与 v4
 
-仍开放 / 延后的里程碑：
-
-| 编号 | 内容 | 状态 | 说明 |
+| 里程碑 | 归属 | 状态 | 目标 / 验收 |
 |---|---|---|---|
-| M21 | 项目与工作流 | 进行中（主干已交付） | TWC 项目、WorkflowDAG、runs 与项目激活已落地；剩余改进按需排期，不扩 v2.7 收口范围 |
-| M12 | 共享缓存 | 延后 | 不阻塞 v2.7 收口，未排期 |
-| M13 | 组件包 | 延后 | 不阻塞 v2.7 收口，未排期 |
-| M15 | 文件访问审计 | 延后 | exec 边界仍为目录约定 + SDK 上报，未单独立项 |
-
-<details>
-<summary>展开 v2 已完成里程碑</summary>
-
-| 编号 | 内容 | 状态 | 结果 |
-|---|---|---|---|
-| M10 | wasm 运行时 | 已完成 | wazero / WASI、能力桥、Call / 总线 |
-| M11 | Python SDK | 已完成 | 解释器 / venv、标准库 SDK、构建打包 |
-| M14 | MCP 接入 | 已完成 | 治理面与 round / twc 工具 |
-| M20 | 工作区 | 已完成 | `truss.workspace/` 与离线校验；运行时部分已由 0082 解绑 |
-| M22 | 跨插件调用 | 已完成 | `sdk.Call`、事件总线、TWC planner 入口 |
-| M23 | 插件配置 | 已完成 | 项目级 config 合并与 SDK 交付 |
-| M24 | TWC L1 | 已完成 | schema、`project check`、自举 |
-| M25 | dev-workflow 模板 | 已完成 | 自举开发流与项目模板 |
-| M30 | 多会话检查点协议 | 已完成 | round / lease / fencing / context pack |
-| M31 | 单 exe 项目起步 | 已完成 | new / quickstart / template / `roadmap check` |
-| M32 | 权限申请与审批 | 已完成 | capability approval 通道 |
-| M33 | 交互 REPL 与后台宿主 | 已完成 | REPL、daemon |
-| M34 | 多项目共享宿主 | 已完成 | 项目隔离与串行 run |
-| M35 | 多项目并发 run | 已完成 | 项目级 runtime、跨项目并发 |
-
-</details>
-
-### v2.7 阶段：插件 Web UI 与工作台
-
-阶段版本：`v2.7.0-beta` → `v2.7.1-alpha` → `v2.7.2-alpha`（当前）；2026-12-24 声明，2026-12-25 发布 beta，随后进入 alpha 收口周期。
-
-- [x] 0096 插件 Web UI：manifest `ui` 校验 / 打包 / 哈希；一次性 ticket → `truss_ui` cookie；单端口壳页 + sandbox iframe + CSP；调用记录。
-- [x] 0097 round 锁迁入 dataDir，round 不再创建项目 `.truss`。
-- [x] 0098 惰性 round 与 read / write access。
-- [x] 0099 本地工作台：登录会话、Origin / CSRF、只读看板、English / 中文。
-- [x] 0101 工作台受控控制台：审批 / 停止 run、Rounds / Runs、插件管理、Hooks、Goals、SSE。
-- [x] 全量测试、vet、Linux build、default workflow 与真实浏览器 smoke 通过。
-- 待收口：第十九轮 CR-375～CR-383 独立验收。
-
-### v3 —— TWC L2 / L2.5（未开始）
-
-| 编号 | 内容 | 状态 | 说明 |
-|---|---|---|---|
-| M26 | TWC L2：模板化 DAG 合成 | 未开始 | 模板选择 + 有限澄清 + 候选 DAG + Gate 回流 + benchmark |
-| M27 | TWC L2.5：受约束缺口展开 | 未开始 | 组合已有插件，必要时受约束合成；预算与白名单 |
-| M28 | LLM 语义检查与确认 UX | 未开始 | 只出建议，不替换确定性判定 |
+| v3-01 | v3 | 未开始 | TWC L2：模板选择 + 有限澄清 + 候选 DAG + Gate 回流 + benchmark |
+| v3-02 | v3 | 未开始 | TWC L2.5：组合已有插件，必要时受约束合成；预算与白名单 |
+| v3-03 | v3 | 未开始 | LLM 语义检查与确认 UX：只出建议，不替换确定性判定 |
+| v4-01 | v4 | 未开始 | 本地签名 / 来源标记；先于插件市场 |
+| v4-02 | v4 | 未开始 | 云编译；依赖账号 / 服务端，独立产品面 |
+| v4-03 | v4 | 未开始 | 发布者签名与插件市场；签名先行，市场 / 支付押后 |
+| v4-04 | v4 | 未开始 | 学习型代价模型；只调参数与建议，不替代 Gate |
 
 v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄清问题数、缺口展开成功率与预算合规率。
 
-### v4 —— 产品化与分发（未开始）
+<details>
+<summary>已完成里程碑（v1 地基与 v2 基础能力）</summary>
 
-| 编号 | 内容 | 状态 | 说明 |
+### v1 —— 地基（v1-01～v1-10）
+
+| 里程碑 | 归属 | 状态 | 结果 |
 |---|---|---|---|
-| M29 | 本地签名 / 来源标记 | 未开始 | 本地验签与来源标记；先于插件市场 |
-| M17 | 云编译 | 未开始 | 依赖账号 / 服务端，独立产品面 |
-| M18 | 发布者签名与插件市场 | 未开始 | 签名先行；市场 / 支付押后 |
-| M19 | 学习型代价模型 | 未开始 | 只调参数与建议，不替代 Gate |
+| v1-01 | v1 | 已完成 | 算法内核（manifest / graph / gate / repair）：依赖图、Gate 与 Repair 确定性检查 |
+| v1-02 | v1 | 已完成 | HTTP 接口与演示页：本地 HTTP、嵌入页、结构化诊断 |
+| v1-03 | v1 | 已完成 | exec 运行时：子进程 + 本机 HTTP |
+| v1-04 | v1 | 已完成 | 调度器：Kahn 分层并发、失败回滚、逆序停止 |
+| v1-05 | v1 | 已完成 | 注册表与安装流程：原子索引、哈希核对、zip 安全安装 |
+| v1-06 | v1 | 已完成 | 日志与崩溃转储：轮转日志、启动快照、崩溃现场 |
+| v1-07 | v1 | 已完成 | exec 目录隔离：工作目录 + 数据目录约定（非强制隔离） |
+| v1-08 | v1 | 已完成 | Go SDK 与 `truss build`：SDK、exec/wasm/python 打包、工具链下载 |
+| v1-09 | v1 | 已完成 | 能力网关与授权：路径前缀读写授权、SDK 桥、审计 |
+| v1-10 | v1 | 已完成 | v1 验收：rc 收尾，未发 release |
+
+### v2 —— 基础能力（v2-01～v2-14）
+
+| 里程碑 | 归属 | 状态 | 结果 |
+|---|---|---|---|
+| v2-01 | v2 基线 | 已完成 | wasm 运行时：wazero / WASI、能力桥、Call / 总线 |
+| v2-02 | v2 基线 | 已完成 | Python SDK：解释器 / venv、标准库 SDK、构建打包 |
+| v2-03 | v2 基线 | 已完成 | MCP 接入：治理面与 round / twc 工具 |
+| v2-04 | v2 基线 | 已完成 | 工作区：`truss.workspace/` 与离线校验；运行时部分已由 0082 解绑 |
+| v2-05 | v2 基线 | 已完成 | 跨插件调用：`sdk.Call`、事件总线、TWC planner 入口 |
+| v2-06 | v2 基线 | 已完成 | 插件配置：项目级 config 合并与 SDK 交付 |
+| v2-07 | v2 基线 | 已完成 | TWC L1：schema、`project check`、自举 |
+| v2-08 | v2 基线 | 已完成 | dev-workflow 模板：自举开发流与项目模板 |
+| v2-09 | v2 基线 | 已完成 | 多会话检查点协议：round / lease / fencing / context pack |
+| v2-10 | v2 基线 | 已完成 | 单 exe 项目起步：new / quickstart / template / `roadmap check` |
+| v2-11 | v2 基线 | 已完成 | 权限申请与审批：capability approval 通道 |
+| v2-12 | v2 基线 | 已完成 | 交互 REPL 与后台宿主：REPL、daemon |
+| v2-13 | v2 基线 | 已完成 | 多项目共享宿主：项目隔离与串行 run |
+| v2-14 | v2 基线 | 已完成 | 多项目并发 run：项目级 runtime、跨项目并发 |
+
+</details>
 
 ## Workflows
 
@@ -149,6 +158,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-DECISIONS -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
+| [0103](.devnote/0103-roadmap-milestone-numbering.md) | 2026-12-27 | 里程碑编号：阶段前缀独立序号；v2.7 归入 v2 阶段 | accepted |  | — | v2-19 |
 | [0102](.devnote/0102-wasm-host-network.md) | 2026-12-27 | wasm 宿主联网能力（net.out）与 SDK HTTP 代理 | draft |  | — | — |
 | [0101](.devnote/0101-workbench-control-p.md) | 2026-12-25 | 工作台从只读看板升级为受控控制台 | accepted |  | — | — |
 | [0100](.devnote/0100-portable-embedding-.md) | 2026-12-24 | 便携嵌入形态、项目插件分发与 Truss 开发包 | accepted |  | — | — |
@@ -162,9 +172,9 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 | [0092](.devnote/0092-app-split-and-host-layering.md) | 2026-12-22 | internal/app 拆分与宿主分层收口 | accepted |  | — | — |
 | [0091](.devnote/0091-architecture-maintenance.md) | 2026-12-22 | 架构维护与周期收口（功能—收口—功能） | accepted |  | — | — |
 | [0090](.devnote/0090-auto-context-pack.md) | 2026-12-22 | 自动生成短项目上下文包 | draft |  | — | — |
-| [0089](.devnote/0089-standalone-plugin-direct-call.md) | 2026-12-22 | Standalone 插件直调契约 | draft |  | — | M22 |
-| [0088](.devnote/0088-workflow-io-and-round-journal.md) | 2026-12-22 | Workflow IO 字段清理与 Round 决策动作日志 | draft |  | — | M21 |
-| [0087](.devnote/0087-records-contract-and-workflow-order.md) | 2026-12-22 | 记录契约与标准 Workflow 顺序 | accepted | 20261222T040108-9255f865 | — | M21 |
+| [0089](.devnote/0089-standalone-plugin-direct-call.md) | 2026-12-22 | Standalone 插件直调契约 | draft |  | — | v2-05 |
+| [0088](.devnote/0088-workflow-io-and-round-journal.md) | 2026-12-22 | Workflow IO 字段清理与 Round 决策动作日志 | draft |  | — | v2-19 |
+| [0087](.devnote/0087-records-contract-and-workflow-order.md) | 2026-12-22 | 记录契约与标准 Workflow 顺序 | accepted | 20261222T040108-9255f865 | — | v2-19 |
 | [0086](.devnote/0086-dsh-hook-bridge.md) | 2026-12-22 | DSH Hook Bridge 接入与安装命令修正 | accepted |  | — | — |
 | [0085](.devnote/0085-builtin-workflows-and-hook-install.md) | 2026-12-22 | 内置 devnote/cr 门禁与 Hook 安装 | accepted |  | — | — |
 | [0084](.devnote/0084-agent-goal-loop-and-outbound.md) | 2026-12-21 | 按 Workflow 反复驱动 Agent：Hook 目标循环（A，当前）与 Truss Outbound 编排（B，v3） | accepted |  | — | — |
@@ -291,36 +301,19 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 </details>
 
-## 0.1 文档规则
-
-- 进度只写本文件；README / docs 不重复维护“已完成”清单。
-- 架构、语义、路线取舍先写 `.devnote/`；CR findings 与验收写 `.codereview/`，事实源是 `.codereview/ledger.json`。
-- 文件头版本只记最后实质编辑该文件的版本，不随发版批量升版；编码 / 文件头 / 测试约定见 [CONVENTIONS.md](CONVENTIONS.md)。
-- agent 开工 / 收工与 workflow 选择见 [AGENTS.md](AGENTS.md)。
-
-## 0.2 版本与流程
-
-- **版本规则**：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`；阶段内修复与小更新按 `PATCH +1`；版本号与阶段名不自动对应。
-- **当前版本链**：`v2.7.0-beta`（v2.7 阶段发布）→ `v2.7.1-alpha`（0101 控制台）→ `v2.7.2-alpha`（当前，收口修复）。
-- **开工 / 收工**：按 [AGENTS.md](AGENTS.md) 选择 workflow；`truss twc context -workflow <id> -node <入口>` → `truss twc round start ...` → 修改 → `truss run -workflow <id> .` → `truss twc round finish ...`。
-- **质量门禁**：`gofmt` 无输出、`go vet ./...`、`go test ./...`、`GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow、`truss roadmap check` 与 `cr_ledger.py check` 通过。
-
-### 0.2.2 新阶段边界
-
-只有出现**新的用户可见能力类别**、**对外契约扩展**或**跨多个切片的阶段交付**，才在 ROADMAP 显式声明新阶段并 `MINOR +1`；否则按 `PATCH +1`。当前声明的阶段是 **v2.7**。
-
 ## 文档入口
 
 - 使用：[README.md](README.md)、[docs/quickstart.md](docs/quickstart.md)、[docs/cli.md](docs/cli.md)
 - 扩展：[docs/manifest.md](docs/manifest.md)、[docs/sdk-capabilities.md](docs/sdk-capabilities.md)、[docs/plugin-ui.md](docs/plugin-ui.md)、[docs/workbench.md](docs/workbench.md)
 - 结构与契约：[docs/architecture.md](docs/architecture.md)、[docs/twc-schemas.md](docs/twc-schemas.md)
 - 记录：[.devnote/README.md](.devnote/README.md)、[.codereview/README.md](.codereview/README.md)、[.codereview/STATUS.md](.codereview/STATUS.md)
+- 随笔（未规划想法）：[docs/notes.md](docs/notes.md)
 
 ## 边界（明确不做 / 延后）
 
 | 内容 | 结论 | 原因 |
 |---|---|---|
-| M16 官方 UI（Wails 桌面外壳） | 不做 | v2.7 本地 Web 工作台已覆盖当前本地运维面；需要桌面封装时另行立项 |
+| 旧 M16 官方 UI（Wails 桌面外壳） | 不做 | v2.7 本地 Web 工作台已覆盖当前本地运维面；需要桌面封装时另行立项 |
 | 代码热替换 | 延后 | 与调度器启停语义冲突，收益低 |
 | 增量拓扑更新 | 延后 | 全量重建在现有规模足够快 |
 | 任意资源粒度的策略引擎 | 不做 | 能力授权只做到路径前缀 + 读写分离 |
@@ -333,8 +326,59 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
-| 2026-12-27 | ROADMAP 重构：删去重复流程 / 规则、旧技术债与逐条历史长表；新增路线速览、当前断点、精简里程碑，决策索引与轮次表折叠展示；里程碑状态对齐 v2.7.2-alpha；精简 ledger 状态摘要并同步 README，新增仓库 ROADMAP 结构回归；full test/vet、Linux build、`truss roadmap check`、records-validate、cr_ledger check 与 default workflow `20261227-114243-aaea` 通过。 |
+| 2026-12-27 | ROADMAP 二次整理：`0.1` / `0.2` 前移到开头，新增 `0.2.1 阶段与版本不是一回事`；v2.7 交付拆为 `v2-15`～`v2-18` 归入 v2 阶段里程碑，v2 后续（`v2-19` 项目与工作流 + `v2-20`～`v2-22` 增强）明确保留，**v2.7 收口 ≠ v2 结束**；里程碑改为**阶段前缀**独立编号（`v1-xx` / `v2-xx` / `v3-xx` / `v4-xx`），旧 `Mxx` 对照见文末；未规划想法移入 [docs/notes.md](docs/notes.md)（新增 `truss docs notes`）；同步 devnote 外键、records 多表解析与站点里程碑解析（site-workflow 1.1.8）；新增 0103 决策记录。重建 exe `14,184,960` B（SHA-256 `81BAAC8A832748C81BBC12367ABFE5F57E7613C6527964E3771A5C86831BB7FD`）；full test/vet、Linux build、`truss roadmap check`、records-validate、cr_ledger check、default workflow `20261227-120457-51bd`、page workflow `20261227-120515-c82b` 通过。 |
+| 2026-12-27 | ROADMAP 重构：删去重复流程 / 规则、旧技术债与逐条历史长表；新增路线速览、当前断点、精简里程碑，决策索引与轮次表折叠展示；精简 ledger 状态摘要并同步 README；新增仓库 ROADMAP 结构回归；full test/vet、Linux build、`truss roadmap check`、records-validate、cr_ledger check 与 default workflow `20261227-114243-aaea` 通过。 |
 | 2026-12-27 | 版本推进 `v2.7.1-alpha → v2.7.2-alpha`（PATCH +1）：纳入 publisher/name 同名插件身份、工作台刷新保留详情、插件 UI CSP/docs/hashchange 修复与 0102 网络设计草案；重建 exe `14,181,888` B（SHA-256 `D26B…7AC9`）；full test/vet、Linux build、default workflow `20261227-092733-da85` 通过。 |
 | 2026-12-25 | 版本推进 `v2.7.0-beta → v2.7.1-alpha`（PATCH +1）：0101 工作台受控控制台、第十九轮 CR 修复与追加修复；full test/vet、Linux build 通过。 |
 | 2026-12-25 | 发布 `v2.7.0-beta`：0096–0099 插件 Web UI / 工作台阶段交付，第十八轮 CR 验收通过；tag `v2.7.0-beta`。 |
 | 更早 | 逐条历史见 `git log -- ROADMAP.md`；2026-12-25 之前的验收回执、run id 与体积记录保留在 git 提交中。 |
+
+## 附：旧里程碑编号对照
+
+<details>
+<summary>展开旧 Mxx → 新阶段前缀编号（历史代码注释 / 评审记录用）</summary>
+
+| 旧编号 | 新编号 |
+|---|---|
+| M0 | v1-01 |
+| M1 | v1-02 |
+| M2 | v1-03 |
+| M3 | v1-04 |
+| M4 | v1-05 |
+| M5 | v1-06 |
+| M6 | v1-07 |
+| M7 | v1-08 |
+| M8 | v1-09 |
+| M9 | v1-10 |
+| M10 | v2-01 |
+| M11 | v2-02 |
+| M12 | v2-20 |
+| M13 | v2-21 |
+| M14 | v2-03 |
+| M15 | v2-22 |
+| M16 | —（已放弃） |
+| M17 | v4-02 |
+| M18 | v4-03 |
+| M19 | v4-04 |
+| M20 | v2-04 |
+| M21 | v2-19 |
+| M22 | v2-05 |
+| M23 | v2-06 |
+| M24 | v2-07 |
+| M25 | v2-08 |
+| M26 | v3-01 |
+| M27 | v3-02 |
+| M28 | v3-03 |
+| M29 | v4-01 |
+| M30 | v2-09 |
+| M31 | v2-10 |
+| M32 | v2-11 |
+| M33 | v2-12 |
+| M34 | v2-13 |
+| M35 | v2-14 |
+| 0096 | v2-15 |
+| 0097 / 0098 | v2-16 |
+| 0099 | v2-17 |
+| 0101 | v2-18 |
+
+</details>

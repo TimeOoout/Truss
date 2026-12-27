@@ -1,6 +1,6 @@
 // 本文件（records_test.go）：recordsbuiltins 的标准记录校验/索引重建测试。
 //
-// truss: v2.5.8-alpha
+// truss: v2.7.2-alpha
 
 package recordsbuiltins
 
@@ -92,6 +92,29 @@ func TestStandardRecordsValidateAndIndexBuild(t *testing.T) {
 	}
 	if !strings.Contains(road, "CR-001") || !strings.Contains(road, "| 0088 |") {
 		t.Fatalf("roadmap derived tables not rebuilt: %s", road)
+	}
+}
+
+func TestParseRoadmapMilestonesAcrossStageSubsections(t *testing.T) {
+	text := "# ROADMAP\n\n## 里程碑\n\n" +
+		"### v2 —— 当前阶段\n\n" +
+		"| 里程碑 | 归属 | 状态 | 说明 |\n|---|---|---|---|\n" +
+		"| v2-15 | v2.7 | 已完成 | a |\n" +
+		"| v2-16 | v2.7 | 已完成 | b |\n\n" +
+		"### 尚未开始\n\n" +
+		"| 里程碑 | 归属 | 状态 | 说明 |\n|---|---|---|---|\n" +
+		"| v3-01 | v3 | 未开始 | c |\n"
+	got, err := parseRoadmapMilestones(text)
+	if err != nil {
+		t.Fatalf("multiple stage tables should parse: %v", err)
+	}
+	for _, id := range []string{"v2-15", "v2-16", "v3-01"} {
+		if !got[id] {
+			t.Fatalf("milestone %s missing from %v", id, got)
+		}
+	}
+	if got["里程碑"] {
+		t.Fatalf("table header must not be treated as a milestone: %v", got)
 	}
 }
 

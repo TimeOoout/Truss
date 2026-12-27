@@ -10,7 +10,7 @@
   "title": "记录契约与标准 Workflow 顺序",
   "date": "2026-12-22",
   "status": "accepted",
-  "milestones": ["M21"],
+  "milestones": ["v2-19"],
   "roundId": "20261222T040108-9255f865",
   "crIds": [],
   "supersedes": [],

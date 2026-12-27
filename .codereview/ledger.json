@@ -16,7 +16,7 @@
     "version": "v2.7.2-alpha",
     "versionName": "Still_Here",
     "stage": "alpha",
-    "stageNote": "v2.7.2-alpha（PATCH +1）：v2.7 阶段（插件 Web UI 与工作台）已交付，进入收口；本周期完成同名不同发布者身份、工作台详情刷新保留、插件 UI 反馈修复，并归档 0102 wasm 外部网络设计草案；第十九轮 CR-375～CR-383 待独立验收。",
+    "stageNote": "v2.7.2-alpha（PATCH +1）：v2.7 版本段（插件 Web UI 与工作台）已交付，进入收口；本周期完成同名不同发布者身份、工作台详情刷新保留、插件 UI 反馈修复，并归档 0102 wasm 外部网络设计草案；第十九轮 CR-375～CR-383 待独立验收。",
     "checked": "2026-12-27",
     "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与真实浏览器 smoke 通过；当前 v2.7.2-alpha 以第十九轮 CR 独立验收收口。",
     "readmeStatus": "当前为 **v2.7.2-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付；同名插件身份、工作台刷新保留详情、插件 UI CSP/docs/hashchange 修复；0102 wasm 宿主网络设计草案（未实现）；第十九轮 CR-375～CR-383 待独立验收；`v2.7.0-beta` tag 为上一个收口版本。"

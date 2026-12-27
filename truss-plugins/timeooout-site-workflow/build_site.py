@@ -73,29 +73,29 @@ REPO_TREE = REPO_URL + "/tree/"
 ROADMAP = "ROADMAP.md"
 PUBLISHED_PREFIXES = (".codereview/", ".devnote/", "docs/")
 
-# Four items from the current stage, featured on the home page. Statuses are
-# read from the stage acceptance checklist in ROADMAP.md; the short titles and
-# one-line Chinese descriptions are presentation copy.
+# Four milestones from the current stage, featured on the home page. Their
+# statuses are read from the milestone tables in ROADMAP.md; the short titles
+# and one-line Chinese descriptions are presentation copy.
 FEATURED_STAGE_ITEMS = [
     (
-        "0096",
+        "v2-15",
         "插件 Web UI",
         "插件自带页面接入单端口沙箱，以 ticket 换 cookie，并记录调用。",
     ),
     (
-        "0097",
-        "round 锁迁入 dataDir",
-        "round 互斥锁移到宿主数据目录，项目内不再生成 .truss。",
+        "v2-16",
+        "round 锁与惰性 access",
+        "round 锁迁入 dataDir；只读与纯问答无需 round，write/read access 分离。",
     ),
     (
-        "0098",
-        "惰性 round 与 read access",
-        "只读与纯问答无需 round；write/read access 分离。",
-    ),
-    (
-        "0099",
+        "v2-17",
         "只读工作台",
         "内嵌式管理控制台：登录会话、中英文切换与只读排障视图。",
+    ),
+    (
+        "v2-18",
+        "工作台受控控制台",
+        "审批、停止 run、插件 / Hooks / Goals 与 SSE 快照。",
     ),
 ]
 
@@ -238,6 +238,11 @@ DOCS_PRESENTATION = {
         "title": "项目定位",
         "summary": "AI 写代码与维护大项目的落差，以及 Truss 的回答、边界与版本。",
         "category": "背景",
+    },
+    "notes.md": {
+        "title": "随笔：未规划的想法",
+        "summary": "临时想法池：未排期、未承诺；成熟后才升级为 ROADMAP 里的里程碑。",
+        "category": "参考",
     },
     "demo.md": {
         "title": "演示动线",
@@ -538,25 +543,38 @@ def parse_roadmap() -> dict:
     as_of = date_match.group(1)
     day = dt.date.fromisoformat(as_of)
 
-    checklist: dict[str, bool] = {}
+    statuses: dict[str, str] = {}
+    in_milestones = False
     for line in raw.splitlines():
-        match = re.match(r"\s*-\s*\[([ xX])\]\s*(\d{4})\b", line)
-        if match and match.group(2) not in checklist:
-            checklist[match.group(2)] = match.group(1).lower() == "x"
-    phase_match = re.search(r"^### (v[0-9.]+ 阶段：?[^（(\n]+)", raw, re.MULTILINE)
-    phase_label = phase_match.group(1).strip() if phase_match else ""
+        if line.startswith("## "):
+            in_milestones = line.strip() == "## 里程碑"
+            continue
+        if not in_milestones or not line.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) < 3:
+            continue
+        milestone_id = plain_text(cells[0]).strip()
+        if re.fullmatch(r"v\d+(?:\.\d+)?-\d{2}", milestone_id):
+            statuses[milestone_id] = plain_text(cells[2]).strip()
+
+    phase_match = re.search(r"^-\s*阶段[：:]\s*(.+)$", raw, re.MULTILINE)
+    phase_label = plain_text(phase_match.group(1)).strip() if phase_match else ""
     milestones = []
     for milestone_id, title, summary in FEATURED_STAGE_ITEMS:
-        checked = checklist.get(milestone_id)
-        if checked is None:
+        status_text = statuses.get(milestone_id)
+        if status_text is None:
             raise SiteBuildError(
-                f"ROADMAP.md: featured stage item {milestone_id} is missing from the acceptance checklist"
+                f"ROADMAP.md: featured milestone {milestone_id} is missing from the milestone table"
             )
-        state = "complete" if checked else "progress"
+        state = next(
+            (key for key, label in STATUS_LABELS.items() if label == status_text),
+            "other",
+        )
         milestones.append(
             {
                 "id": milestone_id,
-                "status": STATUS_LABELS[state],
+                "status": status_text,
                 "state": state,
                 "title": title,
                 "summary": summary,

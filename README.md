@@ -232,7 +232,7 @@ go run ./cmd/truss workspace check .
 只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.7.2-alpha**：不同发布者同名插件按 publisher/name 身份共存；工作台自动刷新保留已展开详情；按 Gloss 反馈修复插件 UI CSP/媒体说明/docs 专题/同标签换票重载；0102 wasm 宿主 HTTP 代理设计草案已归档（未实现）；第十九轮 CR-375～CR-383 待独立验收；`v2.7.0-beta` tag 为上一收口版本。
+当前为 **v2.7.2-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付；同名插件身份、工作台刷新保留详情、插件 UI CSP/docs/hashchange 修复；0102 wasm 宿主网络设计草案（未实现）；第十九轮 CR-375～CR-383 待独立验收；`v2.7.0-beta` tag 为上一个收口版本。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 结构

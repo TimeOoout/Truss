@@ -70,9 +70,27 @@ for tpl in ["dev-workflow", "minimal"]:
     if (src / "README.md").exists():
         shutil.copy2(src / "README.md", dst / "README.md")
 zp = ROOT / "dist" / (V + ".zip")
-with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
-    for p in sorted(out.rglob("*")):
-        if p.is_file():
-            z.write(p, str(p.relative_to(ROOT / "dist")))
+
+
+def write_reproducible_zip(zip_path, files):
+    """Write a byte-stable zip: sorted paths plus fixed timestamps and modes.
+
+    Plain ZipFile.write embeds each file's mtime and inherited attributes, so
+    rebuilding the same bundle changed the zip SHA-256. Freeze both; the exe is
+    already reproducible via -trimpath -buildvcs=false and the pinned Go.
+    """
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in files:
+            info = zipfile.ZipInfo(
+                p.relative_to(ROOT / "dist").as_posix(),
+                date_time=(1980, 1, 1, 0, 0, 0),
+            )
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 3  # Unix metadata on every platform
+            info.external_attr = (0o100755 if p.suffix.lower() == ".exe" else 0o100644) << 16
+            z.writestr(info, p.read_bytes())
+
+
+write_reproducible_zip(zp, [p for p in sorted(out.rglob("*")) if p.is_file()])
 print("dist:", out)
 print("zip:", zp, zp.stat().st_size)

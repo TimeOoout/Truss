@@ -9,6 +9,7 @@ import os
 import pathlib
 import re
 import shutil
+import stat
 import sys
 import zipfile
 
@@ -26,7 +27,25 @@ else:
         raise SystemExit("cannot read current version from ROADMAP.md; pass [version] explicitly")
     V = m.group(1).strip()
 out = ROOT / "dist" / V
-shutil.rmtree(out, ignore_errors=True)  # permission leftovers are overwritten below
+
+
+def remove_previous_bundle(path):
+    """Remove a stale bundle even when copied files are read-only (Windows).
+
+    LICENSE/NOTICE copied by shutil.copy2 inherit the source's read-only
+    attribute; a plain rmtree(ignore_errors=True) then leaves them behind and
+    the next copy2 fails to overwrite them. Add owner-write before removing.
+    """
+    if path.exists():
+        for item in [path, *path.rglob("*")]:
+            try:
+                os.chmod(item, item.stat().st_mode | stat.S_IWUSR)
+            except OSError:
+                pass
+    shutil.rmtree(path, ignore_errors=True)
+
+
+remove_previous_bundle(out)
 (out / "templates").mkdir(parents=True, exist_ok=True)
 exe_name = "truss.exe" if os.name == "nt" else "truss"
 shutil.copy2(ROOT / "bin" / exe_name, out / exe_name)

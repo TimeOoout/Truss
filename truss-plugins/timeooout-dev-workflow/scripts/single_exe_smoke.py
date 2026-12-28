@@ -8,6 +8,7 @@ Run from anywhere; a repo checkout + Go toolchain is only needed to build the ex
 """
 import os
 import pathlib
+import secrets
 import shutil
 import socket
 import subprocess
@@ -23,6 +24,28 @@ def repo_root():
         if (parent / "truss.project" / "project.json").is_file():
             return parent
     raise SystemExit("cannot locate Truss repository root")
+
+
+def make_temp_dir(prefix):
+    """Create a temp directory that child builds can write to as well.
+
+    tempfile.mkdtemp uses mode 0o700. On Windows builds of CPython that yields
+    a protected DACL that confined child processes may be unable to enter
+    (observed under the DSH sandbox: ``go build -o`` inside it failed with
+    Access is denied). Windows relies on the inherited ACL of the temp root,
+    so create with the default mode there; keep 0o700 on POSIX.
+    """
+    if os.name != "nt":
+        return pathlib.Path(tempfile.mkdtemp(prefix=prefix))
+    base = pathlib.Path(tempfile.gettempdir())
+    for _ in range(100):
+        path = base / (prefix + secrets.token_hex(8))
+        try:
+            os.mkdir(path)
+        except FileExistsError:
+            continue
+        return path
+    raise SystemExit("cannot create temporary directory under %s" % base)
 
 
 def run(cmd, cwd, env=None, timeout=180):
@@ -61,8 +84,8 @@ def wait_health(port, timeout=20):
 def main():
     root = repo_root()
     exe_name = "truss.exe" if os.name == "nt" else "truss"
-    build_dir = pathlib.Path(tempfile.mkdtemp(prefix="truss-smoke-build-"))
-    clean = pathlib.Path(tempfile.mkdtemp(prefix="truss-single-exe-smoke-"))
+    build_dir = make_temp_dir("truss-smoke-build-")
+    clean = make_temp_dir("truss-single-exe-smoke-")
     host = None
     try:
         built = build_dir / exe_name

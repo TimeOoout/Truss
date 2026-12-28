@@ -66,7 +66,8 @@ foreach ($pair in @(
 }
 
 if (-not $AllowDirty) {
-    $dirty = @(& git status --porcelain)
+    # 只门禁已跟踪改动；本地常驻的未跟踪草稿（如 .issues 候选清单）不参与发布产物。
+    $dirty = @(& git status --porcelain --untracked-files=no)
     if ($LASTEXITCODE -ne 0) { Fail "git status failed" }
     if ($dirty.Count -gt 0) {
         Fail "Working tree is dirty; commit the version bump first (or pass -AllowDirty for a local dry build)"
@@ -118,6 +119,9 @@ if (-not $SkipChecks) {
     Write-Host "== CR ledger check =="
     Invoke-Native "cr_ledger check" { & $Python "truss-plugins/timeooout-cr-ledger/cr_ledger.py" check }
     Write-Host "== single-exe smoke =="
+    # 注意：不要把 TEMP/TMP 改到仓库目录内。smoke 里的 new project 会沿祖先
+    # 目录发现本仓库的 truss.workspace，把临时 demo 路径写进已跟踪的
+    # truss.workspace/workspace.json。临时目录由 smoke 脚本在系统 TEMP 下创建并清理。
     Invoke-Native "single_exe_smoke" { & $Python "truss-plugins/timeooout-dev-workflow/scripts/single_exe_smoke.py" }
     Write-Host "== Linux cross-build =="
     $env:GOOS = "linux"

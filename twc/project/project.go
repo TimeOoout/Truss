@@ -8,7 +8,7 @@
 // 技术路线：只用标准库 encoding/json；诊断结构与 manifest.Violation 同形
 // （ruleId / severity / path / message），方便 TWC / MCP / 页面复用同一套展示。
 //
-// truss: v2.0.0-alpha
+// truss: v2.7.2-alpha
 
 package project
 
@@ -161,9 +161,11 @@ type TemplateContract struct {
 }
 
 var (
-	nameRE   = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
+	nameRE   = regexp.MustCompile(nameREPattern)
 	nodeIDRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 )
+
+const nameREPattern = `^[a-z0-9][a-z0-9._-]*$`
 
 var slotTypes = map[string]bool{
 	"string": true, "number": true, "boolean": true, "object": true, "array": true, "file": true,
@@ -393,7 +395,8 @@ func validateWorkflowDAG(d *WorkflowDAG) []Violation {
 	inputTypes := map[string]bool{"string": true, "number": true, "boolean": true, "object": true, "array": true}
 	for name, in := range d.Inputs {
 		if !nameRE.MatchString(name) {
-			vs = append(vs, errV("P-030", "workflow.json#inputs."+name, "input 名必须是 nameRE"))
+			vs = append(vs, errV("P-030", "workflow.json#inputs."+name,
+				fmt.Sprintf("input 名必须匹配 %s（小写字母/数字开头，只含 a-z 0-9 . _ -；例如 display_name，不接受 camelCase）", nameREPattern)))
 		}
 		if !inputTypes[in.Type] {
 			vs = append(vs, errV("P-030", "workflow.json#inputs."+name+".type", "input type 只能是 string/number/boolean/object/array"))

@@ -292,3 +292,5 @@ Hook 配置额外验收：
 - 2026-12-27 版本推进 `v2.7.1-alpha → v2.7.2-alpha`（PATCH +1）：纳入 publisher/name 同名插件身份、工作台自动刷新保留展开详情、插件 UI 反馈修复（CSP/docs/hashchange）与 0102 wasm 宿主联网设计草案；重建 `Still_Here-v2.7.2-alpha-truss.exe` SHA-256 `D26B18ABBCDC2CBC463526D1D74F3F468C184B40E4FB8CDFBB22BBC69CCD7AC9`（14,181,888 bytes）；`truss version` 与 `/healthz` 返回 `v2.7.2-alpha`，default workflow `20261227-092733-da85` 通过；第十九轮独立验收仍待收口，`v2.7.0-beta` tag 不移动。
 
 - 2026-12-27 ROADMAP 编号/笔记/site 解析：里程碑改为阶段前缀独立编号，未规划想法移入 `docs/notes.md`；site-workflow 1.1.8；重建同样 v2.7.2-alpha exe SHA-256 `81BAAC8A832748C81BBC12367ABFE5F57E7613C6527964E3771A5C86831BB7FD`（14,184,960 bytes）；default workflow `20261227-120457-51bd`、page workflow `20261227-120515-c82b` 通过。
+
+- 2026-12-28 工作台概览最近运行 / 日志可读性 + 使用反馈修复：概览显示最近运行并可跳 Runs 详情；日志改条目式（字段摘要 + 原始 JSON）；插件/构建/文档/token/名称解析等 001–008 修复；第十九轮验收闭合。重建同样 v2.7.2-alpha exe SHA-256 `37619410A810E178F5F6130AF61AD99BD1B6DE7BE3A0B482D3894789A64BA11E`（14,210,048 bytes）；default workflow `20261228-151702-ed89`、page workflow `20261228-151721-e7df` 通过。

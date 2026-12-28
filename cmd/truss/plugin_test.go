@@ -44,6 +44,10 @@ func TestPluginInstallCLIUploadsZipAndDirectory(t *testing.T) {
 			raw, _ := io.ReadAll(r.Body)
 			bodies = append(bodies, string(raw))
 		}
+		if r.URL.Path == "/v1/plugins" {
+			_, _ = w.Write([]byte(`{"plugins":[{"id":"a@1.0.0","name":"a","version":"1.0.0","publisher":""}]}`))
+			return
+		}
 		_, _ = w.Write([]byte(`{"installed":[{"id":"a@1.0.0"}]}`))
 	}))
 	defer ts.Close()

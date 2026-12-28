@@ -1,6 +1,6 @@
 # SDK 能力清单
 
-> 版本：`v2.3.2-alpha`（2026-12-20）· 变更时同步 `.devnote` 与 ROADMAP
+> 版本：`v2.7.2-alpha`（2026-12-28）· 变更时同步 `.devnote` 与 ROADMAP
 
 ## 运行时矩阵
 
@@ -42,10 +42,11 @@
 
 - 入口：`Plugin(name, tools=[Tool(name, run)], startup=None)`、`serve(plugin)`
 - 能力：`config()`、`read_file`、`write_file`、`data_dir`、`stat`、`list_dir`、`call`、`publish`、`subscribe`
-- 打包：`truss build --target=python`（包含同目录 `truss_sdk.py`）；E2E 已验证 fs/stat/list/data_dir/config；
+- 打包：`truss build --target=python`（`plugin.py` 入口 + 同目录其它 flat `.py`；**`truss_sdk.py` 由构建器自动注入内嵌 SDK**，无需从已安装插件复制）；源码副本在仓库 `sdk/python/truss_sdk.py`，存在同目录 `truss_sdk.py` 时覆盖内嵌版本；E2E 已验证 fs/stat/list/data_dir/config；构建源 `plugin.json` 字段见 [manifest.md](manifest.md) §8；
 - 依赖：manifest/plugin.json `python: {requiresPython, dependencies}` → 每插件 `<data>/.venv/<name>-<version>`；首次 Open 时由 base Python 的 pip（或显式 `TRUSS_UV` 的 uv）**自动安装依赖**（网络包按索引/本地 wheel 按路径），启动前版本约束 + `pip check` 自检；venv 用 `.new → 正式 → .old` 原子切换；`TRUSS_UV` 显式指定真实 uv，未设置不探测 PATH 的 uv；uv 0.5.9 真机 E2E 通过；
 - `call`/事件总线 E2E 已补（`tests/e2e/e2e_python_call_bus.py`）；句柄式 FS 目前只有 Go wasip1 提供。
 - 运行时：manifest `mode=python` + 用户解释器（`TRUSS_PYTHON` > 托管 toolchain > PATH）；托管 toolchain 的 Python 3.12.10 归档现在覆盖 **Windows/amd64、Linux/amd64、Linux/arm64**，全部使用 astral-sh/python-build-standalone 20250409 `install_only` tar.gz（**带 venv/pip**；SHA-256 固定）。Windows 原来的 python.org embeddable 已不再作为托管默认。三个平台的真实 E2E 均验证下载→解压→venv→pip 本地 wheel（Linux 由 ubuntu CI，Windows 由本地 `TRUSS_TEST_WINDOWS_PYTHON=1`）；其他未 pin 平台回退 `TRUSS_PYTHON`/PATH `python3`。
+- **Standalone 直调边界**：`truss plugin call` / `POST /v1/plugins/call` 不解析项目、不建 workflow/run/round；此路径下 `project:` / `run:` 逻辑根不可用，`TRUSS_PROJECT_ROOT` 为空，也没有 `--project` 参数。需要项目根或项目配置的工具请走 `truss run` 的 workflow 节点，或让插件显式接收 root 参数。
 
 ## 宿主能力网关（SDK 以外的底层能力）
 

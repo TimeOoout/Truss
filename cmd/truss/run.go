@@ -4,7 +4,7 @@
 // 客户端地址优先 -addr，否则读取 <data>/truss.addr，最后回退 127.0.0.1:7777。
 // 从 -data 目录的 admin.token 读取管理员令牌，POST /v1/project/run，并把结果 JSON 打到 stdout。
 //
-// truss: v2.0.0-alpha
+// truss: v2.7.2-alpha
 package main
 
 import (
@@ -84,7 +84,7 @@ func runWorkflowCLI(args []string) int {
 			fmt.Fprintln(os.Stderr, "truss run inputs-file:", err)
 			return 1
 		}
-		if err := json.Unmarshal(raw, &inputs); err != nil {
+		if err := json.Unmarshal(trimUTF8BOM(raw), &inputs); err != nil {
 			fmt.Fprintln(os.Stderr, "truss run inputs-file 必须是 JSON 对象:", err)
 			return 1
 		}

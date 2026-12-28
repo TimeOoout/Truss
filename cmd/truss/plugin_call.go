@@ -1,6 +1,6 @@
 // 本文件（plugin_call.go）：0089 `truss plugin call <plugin> <tool> --input/--inputs-file`。
 //
-// truss: v2.5.8-alpha
+// truss: v2.7.2-alpha
 
 package main
 
@@ -39,7 +39,7 @@ func runPluginCall(args []string) int {
 			fmt.Fprintln(os.Stderr, "truss plugin call inputs-file:", err)
 			return 1
 		}
-		if err := json.Unmarshal(raw, &inputs); err != nil {
+		if err := json.Unmarshal(trimUTF8BOM(raw), &inputs); err != nil {
 			fmt.Fprintln(os.Stderr, "inputs-file 必须是 JSON 对象:", err)
 			return 2
 		}

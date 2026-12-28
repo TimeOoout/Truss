@@ -1,6 +1,6 @@
 # Manifest 规格（Truss Spec v1）
 
-> 对应版本：v2.0.0-alpha（最后核对 2026-12-18）
+> 对应版本：v2.7.2-alpha（最后核对 2026-12-28）
 
 > 本文是 Manifest 的唯一权威定义。`internal/contract/manifest` 的结构体、Gate 的校验规则、
 > SDK 的代码生成，三者都必须与本文一致；改动先从本文改起。
@@ -354,3 +354,54 @@ Gate 能否检出并修复」，而不是「扫描器有多准」。
 省略或 `self-reported` 时 Gate 仍然执行 G-004/5/6，但结果会标 `unverified`——
 统计结论照样能用，只是要明确标注「数据是手工构造的」。
 实验阶段手工构造 `observed` 时请写 `"source": "self-reported"`，不要写 `build`。
+
+## 8. 构建源 `plugin.json`（`truss build` 的输入）
+
+源码目录里的 `plugin.json` 是**作者写的构建源清单**，不是成品包里的 `manifest.json`：
+没有 `apiVersion` / `declared` / `observed` 分层，由 `truss build --target=python|wasm|exec`
+读取并生成真正的 `manifest.json`。字段按 `pluginMeta` 严格解码（未知字段会报
+`json: unknown field ...`）。
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `name` | string | 是 | 插件名 |
+| `version` | string | 是 | 插件版本；同一 `publisher/name@version` 重装会被 M-016 拒绝（见 `plugin install --replace`） |
+| `publisher` | string | 建议 | 发布者；多发布者同名共存时必需 |
+| `tools` | array | 工具插件需要 | 与成品 `manifest.declared.tools` 同结构（`name`/`description`/`inputSchema`/`outputSchema`/`capabilities`） |
+| `dependencies` / `capabilities` | object | 否 | 与成品 `manifest.declared` 同结构 |
+| `ui` | object | 否 | 插件 Web UI：`{entry, instances?, tools?}`；见 `docs/plugin-ui.md` |
+| `python` | object | 否 | Python 依赖与版本约束：`{requiresPython?, dependencies?}` |
+| `config` | object | 否 | 插件配置声明：`name -> {type, description?, default?, required?}` |
+| `cache` / `stage` / `codename` / `environments` | — | 否 | 与成品 `manifest.declared` 对应字段同义 |
+| `requiresTruss` | string | 否 | 兼容的 Truss 版本约束 |
+| `metadata` | object | 否 | 作者、许可证等元数据 |
+| `license` | string | 否 | 许可证标识 |
+
+**不要写** `mode`、`sdk`、`runtime`、`observed`、`id`、`apiVersion`：它们由构建器决定或只在
+成品 manifest 中出现，写进构建源会被严格解码拒绝。`mode` 来自 `--target`，`runtime`（入口
+命令/健康检查）和 `observed` 由构建器写入。
+
+最小 Python 构建源（源码目录 `my-plugin/`）：
+
+```json
+{
+  "name": "memory-tools",
+  "version": "0.1.0",
+  "publisher": "github.com/alice",
+  "tools": [
+    {
+      "name": "Ping",
+      "description": "健康检查",
+      "inputSchema": {"type": "object"},
+      "outputSchema": {"type": "object"},
+      "capabilities": []
+    }
+  ]
+}
+```
+
+同目录放 `plugin.py` 作为入口，然后运行 `truss build --target=python my-plugin`。
+`truss_sdk.py` **不需要手动准备**：Python 目标会自动注入 exe 内嵌的 SDK（源码副本在仓库
+`sdk/python/truss_sdk.py`，仅标准库）；只有显式自定义同目录 `truss_sdk.py` 时才会覆盖内嵌版本。
+构建前请确认 `plugin.json` 是 UTF-8（PowerShell 5 的 `Set-Content -Encoding UTF8` 会写 BOM；
+当前构建器会剥离 UTF-8 BOM，但仍建议用无 BOM 的 UTF-8）。

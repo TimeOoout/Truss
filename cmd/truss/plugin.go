@@ -4,7 +4,7 @@
 // 客户端地址优先 -addr，否则读取 <data>/truss.addr，最后回退 127.0.0.1:7777。
 // `plugin install` 支持 zip 文件与目录（展开目录下 *.zip，按名字排序），可一次传多个实现 bundle 安装。
 //
-// truss: v2.5.0-alpha
+// truss: v2.7.2-alpha
 package main
 
 import (
@@ -122,8 +122,9 @@ func printHostResponse(status int, raw []byte) bool {
 }
 
 func usagePlugin() {
-	fmt.Fprintln(os.Stderr, "用法: truss plugin install [-addr 地址] [-data 目录] [--builtin id,id] [<插件.zip | 含 *.zip 的目录>...]\n      truss plugin list [-addr 地址] [-data 目录]\n      truss plugin status [-addr 地址] [-data 目录]\n      truss plugin open|close|uninstall <id>... [-addr 地址] [-data 目录]")
+	fmt.Fprintln(os.Stderr, "用法: truss plugin install [-addr 地址] [-data 目录] [--builtin id,id] [--replace] [<插件.zip | 含 *.zip 的目录>...]\n      truss plugin list [-addr 地址] [-data 目录]\n      truss plugin status [-addr 地址] [-data 目录]\n      truss plugin open|close|uninstall <id|publisher/name|name>... [-addr 地址] [-data 目录]")
 	fmt.Fprintln(os.Stderr, "      truss plugin manifest <id> [-addr 地址] [-data 目录]")
+	fmt.Fprintln(os.Stderr, "      生命周期动作接受 UUID、publisher/name 或唯一短名；--replace 允许同版本重装（先卸载后安装，数据保留）。")
 }
 
 func runPlugin(args []string) int {
@@ -217,6 +218,7 @@ func runPluginInstall(args []string) int {
 	addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
 	builtin := fs.String("builtin", "", "安装 exe 内嵌 bundle（dev-workflow / site-workflow / cr-ledger，逗号分隔；无需本地 zip）")
+	replace := fs.Bool("replace", false, "同版本重装：卸载已安装的同 publisher/name@version 后再安装（默认拒绝并提示升版本）")
 	if err := fs.Parse(reorderFlagsFor(fs, args)); err != nil {
 		return 2
 	}
@@ -262,6 +264,18 @@ func runPluginInstall(args []string) int {
 			fmt.Fprintf(os.Stderr, "truss plugin install %s: %v\n", p.label, err)
 			okAll = false
 			continue
+		}
+		if status == http.StatusBadRequest && strings.Contains(string(rawResp), "M-016") {
+			if *replace {
+				status, rawResp, err = replaceSameVersion(ctx, client, p.raw)
+				if err != nil {
+					fmt.Fprintf(os.Stderr, "truss plugin install %s --replace: %v\n", p.label, err)
+					okAll = false
+					continue
+				}
+			} else {
+				fmt.Fprintln(os.Stderr, "提示: 同一 publisher/name@version 已安装；请升版本号，或加 --replace 卸载该版本后重装。")
+			}
 		}
 		fmt.Printf("== %s ==\n", p.label)
 		if !printHostResponse(status, rawResp) {
@@ -316,19 +330,34 @@ func runPluginAction(action string, args []string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	client := &hostHTTP{addr: *addr, dataDir: *dataDir}
+	plugins, err := fetchPluginList(ctx, client)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "truss plugin "+action+":", err)
+		return 1
+	}
 	okAll := true
-	for _, id := range ids {
+	for _, arg := range ids {
+		id, rerr := resolvePluginSelector(plugins, arg)
+		if rerr != nil {
+			fmt.Fprintf(os.Stderr, "truss plugin %s %s: %v\n", action, arg, rerr)
+			okAll = false
+			continue
+		}
 		method, path := http.MethodPost, "/v1/plugins/"+url.PathEscape(id)+"/"+action
 		if action == "uninstall" {
 			method, path = http.MethodDelete, "/v1/plugins/"+url.PathEscape(id)
 		}
 		status, raw, err := client.request(ctx, method, path, nil, "")
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "truss plugin %s %s: %v\n", action, id, err)
+			fmt.Fprintf(os.Stderr, "truss plugin %s %s: %v\n", action, arg, err)
 			okAll = false
 			continue
 		}
-		fmt.Printf("== %s ==\n", id)
+		if arg != id {
+			fmt.Printf("== %s → %s ==\n", arg, id)
+		} else {
+			fmt.Printf("== %s ==\n", id)
+		}
 		if !printHostResponse(status, raw) {
 			okAll = false
 		}

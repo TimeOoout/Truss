@@ -12,3 +12,16 @@
 .toast.show{opacity:1;transform:translateY(0)}
 .toast.ok{border-color:var(--good);color:var(--good)}
 .toast.bad{border-color:var(--bad);color:var(--bad)}
+.item a.item-title{text-decoration:none}
+.item a.item-title:hover{text-decoration:underline}
+.log-list{display:grid;gap:10px;padding:14px}
+.log-entry{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--panel)}
+.log-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:7px}
+.log-event{font-size:13px;word-break:break-word}
+.log-time{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.log-fields{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;line-height:1.6;margin-bottom:6px}
+.log-field{display:inline-flex;gap:5px;min-width:0;max-width:100%;align-items:baseline}
+.log-field-key{color:var(--muted);font-weight:650}
+.log-field-val{font-family:"Cascadia Code",Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.log-entry details{margin-top:3px}
+.log-entry details summary{font-size:12px;color:var(--muted);font-weight:600}

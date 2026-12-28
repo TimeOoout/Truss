@@ -1,7 +1,7 @@
 // 本文件（workbench_details_ui_test.go）：工作台详情在 2 秒快照刷新下保持展开，
 // 以及输入/文本选择期间不抢换 DOM 的 JS 行为回归（通过 node 执行生产 workbench.js）。
 //
-// truss: v2.7.1-alpha
+// truss: v2.7.2-alpha
 
 package httpapi
 
@@ -56,7 +56,7 @@ const rawJs = fs.readFileSync(__WORKBENCH_JS_PATH__, 'utf8');
 const trimmed = rawJs.trimEnd();
 assert.ok(trimmed.endsWith('})();'), 'workbench.js must end with IIFE close');
 const inner = trimmed.slice(0, trimmed.length - '})();'.length);
-const code = inner + '\nglobalThis.__wb = { state, render, pollRefresh, autoRenderBlocked, captureDetailState, restoreDetailState, renderRuns, renderRounds, renderPlugins, renderGoals, renderChoreographer, renderLogs, renderBuild, logDetailKey, detailKeyAttr };\n})();';
+const code = inner + '\nglobalThis.__wb = { state, render, pollRefresh, autoRenderBlocked, captureDetailState, restoreDetailState, renderOverview, renderRuns, renderRounds, renderPlugins, renderGoals, renderChoreographer, renderLogs, renderBuild, logDetailKey, detailKeyAttr };\n})();';
 
 const els = new Map();
 function makeEl(tag = 'div') {
@@ -207,6 +207,28 @@ function detailsByKey() {
   const log = { TS: '2026-12-27T00:00:00Z', Level: 'info', Name: 'evt', Fields: { a: 1 } };
   const logKey = wb.logDetailKey(log);
   assert.ok(wb.renderLogs({ logs: [log], projects: [] }).includes('data-detail-key="' + logKey + '"'));
+
+  // Overview must surface latest finished runs instead of only active ones; each links to Runs detail.
+  const overviewHtml = wb.renderOverview({ runs: [
+    { runId: 'run-recent', status: 'succeeded', projectRoot: '/p', startedAt: '2026-12-28T00:00:00Z', finishedAt: '2026-12-28T00:00:02Z' },
+    { runId: 'run-older', status: 'failed', projectRoot: '/p', startedAt: '2026-12-27T00:00:00Z' },
+  ], projects: [], plugins: [], rounds: [] });
+  assert.ok(overviewHtml.includes('run-recent'), 'overview must show latest finished run');
+  assert.ok(overviewHtml.includes('run-older'), 'overview must show recent run history');
+  assert.ok(overviewHtml.includes('data-action="go-run"'), 'overview run needs a link into Runs detail');
+  assert.ok(!overviewHtml.includes('noActiveRun'), 'recent runs must replace the empty active-run state');
+  wb.state.openRun = 'run-a';
+  assert.ok(wb.renderRuns({ runs: [makeRun('succeeded')] }).includes('data-detail-key="run:run-a" open'), 'overview link should open the matching run detail');
+  wb.state.openRun = '';
+
+  // Logs are readable entries: level/event/time, inline field summary, raw JSON folded.
+  const richLog = { TS: '2026-12-28T00:00:00Z', Level: 'warn', Name: 'plugin.call', Fields: { plugin: 'demo', tool: 'search', long: 'x'.repeat(300), nested: { a: 1 } } };
+  const richLogHtml = wb.renderLogs({ logs: [richLog], projects: [] });
+  assert.ok(richLogHtml.includes('class="log-entry"'), 'log view should render entry cards, not a wide table');
+  assert.ok(richLogHtml.includes('class="log-level warn"'), 'log level badge should reflect warn');
+  assert.ok(richLogHtml.includes('log-field-key') && richLogHtml.includes('plugin') && richLogHtml.includes('search'), 'fields must be readable inline');
+  assert.ok(richLogHtml.includes('…'), 'long field values should be clipped in the inline summary');
+  assert.ok(richLogHtml.includes('Raw JSON'), 'raw JSON should remain available in folded details');
   const buildLog = { TS: '2026-12-27T00:00:00Z', Level: 'info', Name: 'build.done', Fields: { a: 1 } };
   assert.ok(wb.renderBuild({ buildSources: [], logs: [buildLog] }).includes('data-detail-key="' + wb.logDetailKey(buildLog) + '"'));
 

@@ -2,7 +2,7 @@
 //
 // 与 internal/app/projects.go 使用同一个 project id 算法：canonical truss.project 路径的 sha256 前 8 字节。
 //
-// truss: v2.5.5-alpha
+// truss: v2.7.2-alpha
 package main
 
 import (
@@ -103,10 +103,12 @@ func ensureCLIProjectToken(addr, dataDir, pjDir string) (string, error) {
 	token := strings.TrimSpace(out.Token)
 	tf := projectTokenFile(dataDir, pjDir)
 	if err := os.MkdirAll(filepath.Dir(tf), 0o755); err != nil {
-		return "", err
+		fmt.Fprintf(os.Stderr, "truss: 警告: 项目 token 已由宿主签发，但无法创建目录 %s: %v（这是数据目录/沙箱权限问题，不是项目不存在）；本次继续使用内存 token，后续调用会重新向宿主 ensure。\n", filepath.Dir(tf), err)
+		return token, nil
 	}
 	if err := os.WriteFile(tf, []byte(token+"\n"), 0o600); err != nil {
-		return "", err
+		fmt.Fprintf(os.Stderr, "truss: 警告: 项目 token 已由宿主签发，但无法写入 %s: %v（这是数据目录/沙箱权限问题，不是项目不存在）；本次继续使用内存 token，后续调用会重新向宿主 ensure。\n", tf, err)
+		return token, nil
 	}
 	return token, nil
 }

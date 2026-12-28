@@ -16,10 +16,10 @@
     "version": "v2.7.2-alpha",
     "versionName": "Still_Here",
     "stage": "alpha",
-    "stageNote": "v2.7.2-alpha（PATCH +1）：v2.7 版本段（插件 Web UI 与工作台）已交付，进入收口；本周期完成同名不同发布者身份、工作台详情刷新保留、插件 UI 反馈修复，并归档 0102 wasm 外部网络设计草案；第十九轮 CR-375～CR-383 待独立验收。",
-    "checked": "2026-12-27",
-    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与真实浏览器 smoke 通过；当前 v2.7.2-alpha 以第十九轮 CR 独立验收收口。",
-    "readmeStatus": "当前为 **v2.7.2-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付；同名插件身份、工作台刷新保留详情、插件 UI CSP/docs/hashchange 修复；0102 wasm 宿主网络设计草案（未实现）；第十九轮 CR-375～CR-383 待独立验收；`v2.7.0-beta` tag 为上一个收口版本。"
+    "stageNote": "v2.7.2-alpha：v2.7 版本段（插件 Web UI 与工作台）已验收收口；第十九轮 CR-375～CR-383 于 2026-12-28 验收通过；v2 阶段继续：工作台概览/日志可用性修复、v2-19 项目与工作流剩余改进 + v2-20～v2-22 增强。",
+    "checked": "2026-12-28",
+    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与真实浏览器 smoke 通过；第十九轮 CR-375～CR-383 已于 2026-12-28 验收通过（`.codereview/2026-12-25/01-acceptance-1.md`）。",
+    "readmeStatus": "当前为 **v2.7.2-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR-375～CR-383 于 2026-12-28 验收通过；v2 阶段继续：工作台概览/日志可用性修复与 v2-19～v2-22 后续增强。"
   },
   "rounds": [
     {
@@ -218,9 +218,9 @@
       "topic": "第十九轮：工作台与周边链路外部独立 CR（CR-375～CR-383）",
       "baseline": "`c9c1430`（`v2.7.0-beta`）",
       "entry": "2026-12-25/README.md",
-      "status": "**已修，待独立复验**：CR-375～CR-383 已修复，见 [01-fix-report.md](2026-12-25/01-fix-report.md)；尚未独立验收（round 仍 open）",
+      "status": "**验收通过（最终）**：CR-375～CR-383 已修并验收；见 [01-acceptance-1.md](2026-12-25/01-acceptance-1.md)",
       "legacy": false,
-      "closed": false
+      "closed": true
     }
   ],
   "findings": [
@@ -5424,13 +5424,15 @@
       "title": "SSE 会话撤销/过期后不复查，继续推送工作台快照",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修，待独立复验",
+      "statusText": "已修，验收通过",
       "verification": "新增 streamSessionValid 只读复查并在 SSE 每次 send 前校验 cookie 会话，失效即关闭流（不滑动 idle 续期，纯 admin token 直连不受影响）。TestCR375WorkbenchSSEStopsAfterLogout、TestCR375WorkbenchSSEStopsOnIdleAndAbsoluteExpiry、TestCR375WorkbenchSSEAdminTokenDirectUnaffectedByLogout 全部通过。",
       "evidence": [
         "2026-12-25/README.md",
         "2026-12-25/RESULT.md",
         "2026-12-25/01-fix-report.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-25/01-acceptance-1.md"
     },
     {
       "id": "CR-376",
@@ -5439,13 +5441,15 @@
       "title": "`truss hook --event` 短横线事件 + `--host claude-code` 输出 `{}`",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修，待独立复验",
+      "statusText": "已修，验收通过",
       "verification": "抽出 normalizeHookEvent 供 hookDecision 与 hookOutput 共用，覆盖短横线/user-prompt-submit 等全部拼写分支；补齐文档已写但未注册的 --tool flag。TestCR376HookDashEventsClaudeCodeOutput（含 stdin CamelCase 与 generic 回归）通过。",
       "evidence": [
         "2026-12-25/README.md",
         "2026-12-25/RESULT.md",
         "2026-12-25/01-fix-report.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-25/01-acceptance-1.md"
     },
     {
       "id": "CR-377",
@@ -5454,13 +5458,15 @@
       "title": "hook 模板参数 `{{host}}` 在自动识别/`--host` 时为空",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修，待独立复验",
+      "statusText": "已修，验收通过",
       "verification": "runHook 将 selectedHost 统一默认值 generic 后回填 ev.Host，使模板 {{host}} 与实际适配宿主一致，并在 docs/agent-hooks.md 写明 {{host}} 与 {{hook_event}} 约定。TestCR377HookHostTemplateParam 三种场景通过。",
       "evidence": [
         "2026-12-25/README.md",
         "2026-12-25/RESULT.md",
         "2026-12-25/01-fix-report.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-25/01-acceptance-1.md"
     },
     {
       "id": "CR-378",
@@ -5469,13 +5475,15 @@
       "title": "Hooks 编辑器预览不随未保存草稿更新",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修，待独立复验",
+      "statusText": "已修，验收通过",
       "verification": "workbench.js 用 hookRowView 合并当前 scope 基础值与 draft 渲染预览，updateHookPreview 只更新 <pre> textContent，输入/勾选/插入参数不丢焦点光标。TestWorkbenchHooksJSDraftPreviewAndScope 实跑 JS 验证通过。",
       "evidence": [
         "2026-12-25/README.md",
         "2026-12-25/RESULT.md",
         "2026-12-25/01-fix-report.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-25/01-acceptance-1.md"
     },
     {
       "id": "CR-379",
@@ -5484,13 +5492,15 @@
       "title": "Global Hooks 混入项目 effective，且全局保存缺少影响确认",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修，待独立复验",
+      "statusText": "已修，验收通过",
       "verification": "Global 未覆盖继承 defaults、Project 继承 global??defaults，badge 只显覆盖/继承不显示 project；Global 保存前确认影响所有项目、Project 提示随项目提交，payload 只交勾选覆盖项。JS 行为测试通过，docs/workbench.md 同步。",
       "evidence": [
         "2026-12-25/README.md",
         "2026-12-25/RESULT.md",
         "2026-12-25/01-fix-report.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-25/01-acceptance-1.md"
     },
     {
       "id": "CR-380",
@@ -5499,13 +5509,15 @@
       "title": "`hookconfig.parseScope` 接受尾随 JSON",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修，待独立复验",
+      "statusText": "已修，验收通过",
       "verification": "parseScope 在首次 Decode 后追加 Decode 必须 io.EOF，拒绝一切尾随 token（保留尾随空白），Load 记 warning 回退。TestCR380ParseScopeRejectsTrailingJSON 9 种尾随输入与 Load 回退断言通过。",
       "evidence": [
         "2026-12-25/README.md",
         "2026-12-25/RESULT.md",
         "2026-12-25/01-fix-report.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-25/01-acceptance-1.md"
     },
     {
       "id": "CR-381",
@@ -5514,13 +5526,15 @@
       "title": "`hookconfig.SaveFile/ResetFile` 未限制父路径 symlink/junction",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修，待独立复验",
+      "statusText": "已修，验收通过",
       "verification": "openScopeDirRoot 用 os.OpenRoot(allowedRoot) 句柄相对操作 + Lstat 拒绝 symlink 父目录/目标 + os.Root.OpenRoot 拒绝越界 junction，原子写语义保留。TestCR381SaveOverwriteAndResetIdempotent 与本机 Windows junction 测试通过（symlink 测试按平台权限规则 skip，Linux 运行）。",
       "evidence": [
         "2026-12-25/README.md",
         "2026-12-25/RESULT.md",
         "2026-12-25/01-fix-report.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-25/01-acceptance-1.md"
     },
     {
       "id": "CR-382",
@@ -5529,13 +5543,15 @@
       "title": "缺少 `truss version` / `--version` / `-version`",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修，待独立复验",
+      "statusText": "已修，验收通过",
       "verification": "main 最前处理 version/--version/-version 打印注入版本并 exit 0（不支持 -v），help 目录/helpFor/docs/cli.md 补齐。TestCR382VersionCLIFlagsAndHelp 与 -ldflags v2.7.0-beta 真二进制冒烟通过。",
       "evidence": [
         "2026-12-25/README.md",
         "2026-12-25/RESULT.md",
         "2026-12-25/01-fix-report.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-25/01-acceptance-1.md"
     },
     {
       "id": "CR-383",
@@ -5544,13 +5560,15 @@
       "title": "quickstart 输出、README、docs/quickstart 仍是旧多终端流程（UX）",
       "status": "fixed",
       "fixed": true,
-      "statusText": "已修，待独立复验",
+      "statusText": "已修，验收通过",
       "verification": "quickstart 输出、README 快速开始、docs/quickstart.md 顶部统一为把 AGENTS.md+ROADMAP.md 交给 agent 主路径，前台宿主+run 下沉手动验证小节，内嵌 docs quickstart 同步。TestCR383QuickstartAgentFirstAndDocsConsistent 与真二进制冒烟通过。",
       "evidence": [
         "2026-12-25/README.md",
         "2026-12-25/RESULT.md",
         "2026-12-25/01-fix-report.md"
-      ]
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2026-12-25/01-acceptance-1.md"
     }
   ]
 }

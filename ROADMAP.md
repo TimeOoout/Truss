@@ -6,7 +6,7 @@
   "updatedAt": "2026-12-25",
   "currentVersion": "v2.7.2-alpha",
   "latestRound": "2026-12-25",
-  "latestCommit": "c9c1430"
+  "latestCommit": "083e8f5"
 }
 ```
 
@@ -16,13 +16,13 @@
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
 - 当前版本：**v2.7.2-alpha**
 - 版本名：**Still_Here**
-- 发布阶段：**alpha**（v2.7.2-alpha（PATCH +1）：v2.7 版本段（插件 Web UI 与工作台）已交付，进入收口；本周期完成同名不同发布者身份、工作台详情刷新保留、插件 UI 反馈修复，并归档 0102 wasm 外部网络设计草案；第十九轮 CR-375～CR-383 待独立验收。）
-- 最后核对：2026-12-27
-- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与真实浏览器 smoke 通过；当前 v2.7.2-alpha 以第十九轮 CR 独立验收收口。
+- 发布阶段：**alpha**（v2.7.2-alpha：v2.7 版本段（插件 Web UI 与工作台）已验收收口；第十九轮 CR-375～CR-383 于 2026-12-28 验收通过；v2 阶段继续：工作台概览/日志可用性修复、v2-19 项目与工作流剩余改进 + v2-20～v2-22 增强。）
+- 最后核对：2026-12-28
+- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与真实浏览器 smoke 通过；第十九轮 CR-375～CR-383 已于 2026-12-28 验收通过（`.codereview/2026-12-25/01-acceptance-1.md`）。
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
-- 阶段：**v2 受控协作与工作台**（当前版本段：v2.7 收口）
-- 当前目标：完成第十九轮 CR 独立验收，收口 v2.7；随后继续 v2 阶段增强（项目与工作流剩余改进 + 共享缓存 / 组件包 / 文件访问审计），v2 全部完成后再进入 v3（TWC L2/L2.5）。
+- 阶段：**v2 受控协作与工作台**（v2.7 版本段已验收收口）
+- 当前目标：第十九轮验收已闭合（2026-12-28）；继续 v2 阶段：完成工作台/使用反馈修复，推进项目与工作流剩余改进（`v2-19`）及共享缓存 / 组件包 / 文件访问审计（`v2-20`～`v2-22`），v2 全部完成后再进入 v3（TWC L2/L2.5）。
 
 ## 0.1 文档规则
 
@@ -47,22 +47,22 @@
 
 ### 0.2.2 新阶段边界
 
-只有出现**新的用户可见能力类别**、**对外契约扩展**或**跨多个切片的阶段交付**，才在 ROADMAP 显式声明新阶段并 `MINOR +1`；否则按 `PATCH +1`。当前声明的阶段是 **v2**（当前版本段 v2.7 正在收口）。
+只有出现**新的用户可见能力类别**、**对外契约扩展**或**跨多个切片的阶段交付**，才在 ROADMAP 显式声明新阶段并 `MINOR +1`；否则按 `PATCH +1`。当前声明的阶段是 **v2**（v2.7 版本段已验收收口，继续 v2 后续增强）。
 
 ## 路线速览
 
 | 阶段（规划，不是版本号） | 目标 | 状态 |
 |---|---|---|
 | **v1 地基** | 插件可信安装、能力边界与可运行：Gate/Repair、能力网关、exec/wasm/Python 运行时 | 已完成（rc 收尾，未发 release） |
-| **v2 受控协作与工作台** | TWC L1、项目与工作流、多插件调用、MCP、插件 Web UI、本地工作台 / 受控控制台 | **当前阶段**；v2.7 收口中，之后继续 v2 增强 |
+| **v2 受控协作与工作台** | TWC L1、项目与工作流、多插件调用、MCP、插件 Web UI、本地工作台 / 受控控制台 | **当前阶段**；v2.7 已验收收口，继续 v2 增强 |
 | **v3 规划** | TWC L2/L2.5：模板化 DAG 合成、受约束缺口展开 | 未开始 |
 | **v4 产品化** | 来源可信、分发 / 云编译、学习型代价模型 | 未开始 |
 
 ### 当前断点
 
-- **v2.7 已实现**：里程碑 `v2-15`～`v2-18`；当前版本 `v2.7.2-alpha`。
-- **收口硬门禁**：第十九轮 CR-375～CR-383 已修复、待独立验收；在验收通过前，不把 v2.7 标成“已验收”。
-- **v2 尚未结束**：v2.7 收口后继续 `v2-19` 剩余改进与 `v2-20`～`v2-22` 增强（共享缓存 / 组件包 / 文件访问审计），之后才进入 v3（`v3-01`～`v3-03`）。
+- **v2.7 已验收收口**：里程碑 `v2-15`～`v2-18`；第十九轮 CR-375～CR-383 于 2026-12-28 验收通过，记录见 [01-acceptance-1.md](.codereview/2026-12-25/01-acceptance-1.md)；当前版本 `v2.7.2-alpha`。
+- **v2 尚未结束**：继续 `v2-19` 剩余改进与 `v2-20`～`v2-22` 增强（共享缓存 / 组件包 / 文件访问审计），之后才进入 v3（`v3-01`～`v3-03`）。
+- **当前补丁批次**：工作台概览最近运行 / 日志可读性 + 使用反馈修复（2026-12-28，见变更记录）。
 - **未规划想法**（不构成本文件路线）：临时、尚未排期的条目只记在 [docs/notes.md](docs/notes.md)。
 
 ## 里程碑
@@ -83,8 +83,8 @@
 | v2-21 | v2 后续 | 延后 | 组件包；v2.7 收口后继续推进 |
 | v2-22 | v2 后续 | 延后 | 文件访问审计；exec 边界仍为目录约定 + SDK 上报，v2.7 收口后继续推进 |
 
-**v2.7 收口 ≠ v2 结束**：`v2-15`～`v2-18` 是当前 v2.7 版本段的交付；收口后继续 `v2-19` 剩余改进与 `v2-20`～`v2-22` 增强（共享缓存 / 组件包 / 文件访问审计），之后才进入 v3。
-v2.7 版本段验收：全量测试、vet、Linux build、default workflow 与真实浏览器 smoke 通过；**独立 CR 验收待收口**（CR-375～CR-383）。
+**v2.7 收口 ≠ v2 结束**：`v2-15`～`v2-18` 是 v2.7 版本段的交付；继续 `v2-19` 剩余改进与 `v2-20`～`v2-22` 增强（共享缓存 / 组件包 / 文件访问审计），之后才进入 v3。
+v2.7 版本段验收：第十九轮 CR-375～CR-383 于 2026-12-28 验收通过、本轮闭合；全量测试、vet、Linux build、default workflow 与真实浏览器 smoke 通过。
 
 ### 尚未开始：v3 与 v4
 
@@ -268,7 +268,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 ## CR / 验收
 
 - 事实源：`.codereview/ledger.json`；热层状态见 [.codereview/STATUS.md](.codereview/STATUS.md)，查单条用 `python truss-plugins/timeooout-cr-ledger/cr_ledger.py show CR-xxx`。
-- 当前轮：**2026-12-25**，CR-375～CR-383 已修复、待独立验收；在此之前 **v2.7 不算收口**。
+- 最近验收：**2026-12-25** 轮（CR-375～CR-383）已于 2026-12-28 验收通过并闭合，记录见 [01-acceptance-1.md](.codereview/2026-12-25/01-acceptance-1.md)；无待验收轮。
 - 验收边界：只检查正常使用可触发的错误、安全边界、数据完整性与文档失真；不承诺抵御拥有本机用户权限的恶意插件 / 依赖、同用户恶意进程或供应链投毒。
 
 <details>
@@ -277,7 +277,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-ROUNDS -->
 | roundId | date | resultStatus | crIds | devnoteIds | runId/evidence | roadmapChanges |
 |---|---|---|---|---|---|---|
-| 2026-12-25 | 2026-12-25 | open | CR-375, CR-376, CR-377, CR-378, CR-379, CR-380, CR-381, CR-382, CR-383 | 0101 | — | — |
+| 2026-12-25 | 2026-12-25 | accepted | CR-375, CR-376, CR-377, CR-378, CR-379, CR-380, CR-381, CR-382, CR-383 | 0101 | 2026-12-25/01-acceptance-1.md | — |
 | 2026-12-24 | 2026-12-24 | accepted | CR-371, CR-372, CR-373, CR-374 | — | 2026-12-24/01-acceptance-1.md | — |
 | 2026-12-23-02 | 2026-12-23 | accepted | CR-361, CR-362, CR-363, CR-364, CR-365, CR-366, CR-367, CR-368, CR-369, CR-370 | — | ledger acceptance | — |
 | 2026-12-23 | 2026-12-23 | accepted | CR-355, CR-356, CR-357, CR-358, CR-359, CR-360 | — | ledger acceptance | — |
@@ -326,6 +326,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-28 | 第十九轮 CR-375～CR-383 验收闭合（见 [01-acceptance-1.md](.codereview/2026-12-25/01-acceptance-1.md)）；工作台可用性：概览直接显示最近运行并可点入 Runs 详情，日志改为条目式（级别 / 事件 / 时间 / 内联字段摘要 + 原始 JSON 折叠）；修复使用反馈 001–008：补充构建源 `plugin.json` 与 `truss_sdk.py` 自动注入文档、standalone `project:` 逻辑根边界、`plugin install --replace` 同版本重装、project token 落盘失败回退内存 token 与权限提示、`inputs-file` / 构建源 `plugin.json` 的 UTF-8 BOM、`open`/`close`/`uninstall` 接受 UUID / `publisher/name` / 唯一短名、workflow input `nameRE` 报错与文档；新增回归。重建 exe `14,210,048` B（SHA-256 `37619410A810E178F5F6130AF61AD99BD1B6DE7BE3A0B482D3894789A64BA11E`）；default workflow `20261228-151702-ed89`、page workflow `20261228-151721-e7df` 通过。 |
 | 2026-12-27 | ROADMAP 二次整理：`0.1` / `0.2` 前移到开头，新增 `0.2.1 阶段与版本不是一回事`；v2.7 交付拆为 `v2-15`～`v2-18` 归入 v2 阶段里程碑，v2 后续（`v2-19` 项目与工作流 + `v2-20`～`v2-22` 增强）明确保留，**v2.7 收口 ≠ v2 结束**；里程碑改为**阶段前缀**独立编号（`v1-xx` / `v2-xx` / `v3-xx` / `v4-xx`），旧 `Mxx` 对照见文末；未规划想法移入 [docs/notes.md](docs/notes.md)（新增 `truss docs notes`）；同步 devnote 外键、records 多表解析与站点里程碑解析（site-workflow 1.1.8）；新增 0103 决策记录。重建 exe `14,184,960` B（SHA-256 `81BAAC8A832748C81BBC12367ABFE5F57E7613C6527964E3771A5C86831BB7FD`）；full test/vet、Linux build、`truss roadmap check`、records-validate、cr_ledger check、default workflow `20261227-120457-51bd`、page workflow `20261227-120515-c82b` 通过。 |
 | 2026-12-27 | ROADMAP 重构：删去重复流程 / 规则、旧技术债与逐条历史长表；新增路线速览、当前断点、精简里程碑，决策索引与轮次表折叠展示；精简 ledger 状态摘要并同步 README；新增仓库 ROADMAP 结构回归；full test/vet、Linux build、`truss roadmap check`、records-validate、cr_ledger check 与 default workflow `20261227-114243-aaea` 通过。 |
 | 2026-12-27 | 版本推进 `v2.7.1-alpha → v2.7.2-alpha`（PATCH +1）：纳入 publisher/name 同名插件身份、工作台刷新保留详情、插件 UI CSP/docs/hashchange 修复与 0102 网络设计草案；重建 exe `14,181,888` B（SHA-256 `D26B…7AC9`）；full test/vet、Linux build、default workflow `20261227-092733-da85` 通过。 |

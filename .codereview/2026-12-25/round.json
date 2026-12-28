@@ -3,10 +3,10 @@
   "roundId": "2026-12-25",
   "date": "2026-12-25",
   "baseCommit": "c9c1430",
-  "headCommit": "c9c1430",
-  "status": "open",
+  "headCommit": "083e8f5",
+  "status": "accepted",
   "reviewer": "外部独立评审（运行模拟 + 静态核对）",
-  "verifier": "待修复后独立会话复验",
+  "verifier": "项目所有者确认验收闭合（归档）",
   "notesFile": "README.md",
   "findings": [
     {
@@ -16,9 +16,9 @@
       "files": [
         "internal/adapters/httpapi/workbench.go"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md",
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-25/01-acceptance-1.md",
       "devnoteId": "0101"
     },
     {
@@ -28,9 +28,9 @@
       "files": [
         "cmd/truss/hook.go"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md",
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-25/01-acceptance-1.md",
       "devnoteId": "0101"
     },
     {
@@ -40,9 +40,9 @@
       "files": [
         "cmd/truss/hook.go"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md",
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-25/01-acceptance-1.md",
       "devnoteId": "0101"
     },
     {
@@ -52,9 +52,9 @@
       "files": [
         "internal/adapters/httpapi/workbench_assets/workbench.js"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md",
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-25/01-acceptance-1.md",
       "devnoteId": "0101"
     },
     {
@@ -64,9 +64,9 @@
       "files": [
         "internal/adapters/httpapi/workbench_assets/workbench.js"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md",
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-25/01-acceptance-1.md",
       "devnoteId": "0101"
     },
     {
@@ -76,9 +76,9 @@
       "files": [
         "internal/services/hookconfig/hookconfig.go"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md",
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-25/01-acceptance-1.md",
       "devnoteId": "0101"
     },
     {
@@ -88,9 +88,9 @@
       "files": [
         "internal/services/hookconfig/hookconfig.go"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md",
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-25/01-acceptance-1.md",
       "devnoteId": "0101"
     },
     {
@@ -101,9 +101,9 @@
         "cmd/truss/main.go",
         "cmd/truss/help.go"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md"
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-25/01-acceptance-1.md"
     },
     {
       "id": "CR-383",
@@ -114,10 +114,15 @@
         "README.md",
         "docs/quickstart.md"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md"
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-25/01-acceptance-1.md"
     }
   ],
-  "acceptance": null
+  "acceptance": {
+    "acceptedByRole": "human",
+    "outcome": "accepted",
+    "evidence": "2026-12-25/01-acceptance-1.md",
+    "date": "2026-12-28"
+  }
 }

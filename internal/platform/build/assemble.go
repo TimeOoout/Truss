@@ -11,7 +11,7 @@
 //
 // 纯函数实现：测试只需要几十字节的假产物，不必真的编译 WASM；生成后立刻用 manifest.Parse 自检，避免产出一个装不上的包。
 //
-// truss: v1.0.9-beta.5
+// truss: v2.7.2-alpha
 
 package build
 
@@ -86,6 +86,7 @@ func AssembleWithFiles(metaRaw, artifact []byte, target, toolchain string, caps 
 
 // AssembleWithFilesRefs 增加构建期扫描到的 pluginRefs（observed.pluginRefs）。
 func AssembleWithFilesRefs(metaRaw, artifact []byte, target, toolchain string, caps, refs []string, extraFiles map[string][]byte) (manifestJSON, archive []byte, err error) {
+	metaRaw = bytes.TrimPrefix(metaRaw, []byte{0xEF, 0xBB, 0xBF})
 	var meta pluginMeta
 	dec := json.NewDecoder(bytes.NewReader(metaRaw))
 	// 拼错的键必须报错：静默忽略会让作者以为配置生效了（CR-068）。

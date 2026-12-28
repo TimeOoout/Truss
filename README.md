@@ -9,7 +9,7 @@
 [![Go](https://img.shields.io/badge/go-1.27%2B-00ADD8?style=flat)](go.mod)
 
 <!-- BEGIN CR-LEDGER:README-HEADER -->
-> 对应版本：v2.7.2-alpha（最后核对 2026-12-27）
+> 对应版本：v2.7.2-alpha（最后核对 2026-12-28）
 >
 > 进度、里程碑、验收基线的唯一事实来源是 [ROADMAP.md](ROADMAP.md)；本 README 只做入口。
 <!-- END CR-LEDGER:README-HEADER -->
@@ -232,7 +232,7 @@ go run ./cmd/truss workspace check .
 只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.7.2-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付；同名插件身份、工作台刷新保留详情、插件 UI CSP/docs/hashchange 修复；0102 wasm 宿主网络设计草案（未实现）；第十九轮 CR-375～CR-383 待独立验收；`v2.7.0-beta` tag 为上一个收口版本。
+当前为 **v2.7.2-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR-375～CR-383 于 2026-12-28 验收通过；v2 阶段继续：工作台概览/日志可用性修复与 v2-19～v2-22 后续增强。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 结构

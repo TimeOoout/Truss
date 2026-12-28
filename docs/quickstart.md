@@ -211,8 +211,9 @@ truss goal abort -reason "手动停止"
 ## Standalone 插件直调（0089）
 
 - 语义：不解析项目、不建 workflow/run/round/journal；主 stack scheduler 按 `name`（最高版本）或 `name@version` 调用已安装插件，按需打开硬依赖；仅写宿主审计 `plugin.standalone_call`。
+- **没有项目上下文**：standalone 直调下 `TRUSS_PROJECT_ROOT` 为空，`project:` / `run:` 逻辑根不可用；需要项目根的插件工具请走 workflow `truss run`，或让插件显式接收 `root` 参数（`truss plugin call` 当前不接受 `--project`）。
 - HTTP：管理员 `POST /v1/plugins/call`，体 `{plugin, tool, input}`，返回 `{plugin, version, data}`。
 - CLI：`truss plugin call <plugin[@version]> <tool> [--input key=value ...] [--inputs-file <json>]`；宿主未运行时自动拉起 daemon；stdout 只输出 `data` JSON。
 - MCP：写工具 `plugin_call {plugin, tool, input}`。
-- 输入只保证是 JSON 对象，不做完整 JSON Schema 校验；工具参数结构由插件自己按 inputSchema 校验；`__truss_event` 不可直接调用。
+- 输入只保证是 JSON 对象（`--inputs-file` 容忍 UTF-8 BOM），不做完整 JSON Schema 校验；工具参数结构由插件自己按 inputSchema 校验；`__truss_event` 不可直接调用。
 - hook：单条 `truss plugin call ...` 与 MCP `plugin_call` 无活动 round 时放行；带 `&&`/`||`/`;`/`|`/重定向的组合命令仍要求 round。

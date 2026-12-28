@@ -1,6 +1,6 @@
 // 本文件（project_test.go）：TWC L1 schema 与 project check 的测试。
 //
-// truss: v2.0.0-alpha
+// truss: v2.7.2-alpha
 
 package project
 
@@ -173,6 +173,30 @@ func TestWorkflowBuiltinNodeValid(t *testing.T) {
 	rep := CheckProjectDir(pj)
 	if !rep.OK {
 		t.Fatalf("builtin workflow 应通过 project check: %v", rep.Violations)
+	}
+}
+
+func TestWorkflowInputNameMessageIncludesRule(t *testing.T) {
+	raw := `{"schemaVersion":"twc/v1","inputs":{"displayName":{"type":"string"}},"nodes":[{"id":"a","plugin":"p/q","tool":"T"}]}`
+	_, vs := ParseWorkflowDAG([]byte(raw))
+	found := false
+	for _, v := range vs {
+		if v.RuleID != "P-030" {
+			continue
+		}
+		found = true
+		for _, want := range []string{"^[a-z0-9][a-z0-9._-]*$", "display_name", "camelCase"} {
+			if !strings.Contains(v.Message, want) {
+				t.Fatalf("P-030 message should mention %q, got %q", want, v.Message)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("camelCase input should report P-030, got %v", vs)
+	}
+	valid := `{"schemaVersion":"twc/v1","inputs":{"display_name":{"type":"string"}},"nodes":[{"id":"a","plugin":"p/q","tool":"T"}]}`
+	if _, vs := ParseWorkflowDAG([]byte(valid)); hasRule(vs, "P-030") {
+		t.Fatalf("snake_case input should be accepted, got %v", vs)
 	}
 }
 

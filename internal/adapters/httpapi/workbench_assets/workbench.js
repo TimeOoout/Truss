@@ -19,7 +19,7 @@
   const $ = (s, root = document) => root.querySelector(s);
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const state = { view: "overview", me: null, snap: null, logQuery: "", logLevel: "", logProject: "", lang: "en", autoRefresh: true, journals: {}, hookProjectId: "", hookScope: "project", hookData: null, hookLoading: "", hookLoadedKey: "", hookError: "", hookDirty: false, hookActiveKey: "", signin: {key:"signinDefault", vars:{}, error:false} };
+  const state = { view: "overview", me: null, snap: null, logQuery: "", logLevel: "", logProject: "", lang: "en", autoRefresh: true, openRun: "", journals: {}, hookProjectId: "", hookScope: "project", hookData: null, hookLoading: "", hookLoadedKey: "", hookError: "", hookDirty: false, hookActiveKey: "", signin: {key:"signinDefault", vars:{}, error:false} };
   const dict = {
     en: {
       signinEyebrow:"LOCAL ADMIN CONSOLE", signinTitle:"Sign in to Truss Workbench",
@@ -39,7 +39,7 @@
       roundNotice:"Active write round is shown per project with its state version, fencing token, node and lease expiry. Journal actions and checks are read-only.", activeCurrent:"Active / current", lastFinished:"Last finished", round:"Round", workflowNode:"Workflow / node", ownerSession:"Owner session", fencing:"Fencing", leaseExpires:"Lease expires", outcome:"Outcome", journal:"Journal", noRoundObject:"No round object.", noLastRound:"No last round.", rawRounds:"Raw rounds state", noRounds:"No rounds.json under dataDir/projects.",
       installedPlugins:"Installed plugins", installedCount:"{n} installed", publisher:"Publisher", installed:"Installed", ui:"UI", hash:"Hash", openUI:"Open UI ↗", noPlugins:"No plugins installed.", pluginNotice:"Plugin actions reuse the host plugin APIs with workbench cookie + CSRF; direct plugin calls are stored under runs/plugins. Config values are masked before rendering.",
       noGoalFiles:"No goal files under dataDir/projects/<id>/goals.", goal:"Goal", stages:"Stages", roundsColumn:"Rounds", noPending:"No pending approvals in loaded project runtimes.", approvalId:"ID", plugin:"Plugin", capability:"Capability", run:"Run", reason:"Reason", approvalHistory:"Approval history", requested:"Requested", noApprovalRecords:"No approval records in memory.",
-      filterPlaceholder:"Filter events…", eventsCount:"{n} / {total} events", time:"Time", level:"Level", event:"Event", fields:"Fields", fieldsTitle:"fields", noLogs:"No recent events.",
+      filterPlaceholder:"Filter events…", eventsCount:"{n} / {total} events", time:"Time", level:"Level", event:"Event", fields:"Fields", fieldsTitle:"fields", rawJson:"Raw JSON", noFields:"No fields", noLogs:"No recent events.",
       workflowNotice:"Workflow definitions are read from each registered project's truss.project/workflows/ directory. Editing remains file/CLI based in this slice.", nodes:"{n} nodes", workflowJson:"Workflow JSON", noWorkflows:"No workflow definitions found for registered projects.", node:"node",
       buildNotice:"Read-only build view. Actual builds still run from the CLI with truss build; the workbench build flow is not enabled in this slice.", sourceFolders:"Source folders", sourceFoldersHint:"<dataDir>/src entries", files:"{n} files", updated:"Updated", noSources:"No source folders under <dataDir>/src.", buildPlan:"Build plan / CLI", buildPlanText:"Run truss build <source dir> → then truss plugin install <zip>. Source folders appear here once created by the host workflow.", buildHistory:"Build history / events", noBuildEvents:"No build-related log events in this snapshot.",
       loadSnapshotFail:"Failed to load snapshot: {message}", openUiFail:"Cannot open plugin UI: {message}", unknownView:"Unknown view.", goalNoGoal:"No active goal.",
@@ -64,7 +64,7 @@
       roundNotice:"按项目显示当前写入 round 的状态版本、fencing token、节点和 lease 到期时间。Journal 操作与检查均为只读。", activeCurrent:"活动 / 当前", lastFinished:"上次结束", round:"Round", workflowNode:"Workflow / 节点", ownerSession:"Owner session", fencing:"Fencing", leaseExpires:"Lease 到期", outcome:"结果", journal:"Journal", noRoundObject:"当前没有 round 对象。", noLastRound:"没有已结束的 round。", rawRounds:"原始 round 状态", noRounds:"dataDir/projects 下没有 rounds.json。",
       installedPlugins:"已安装插件", installedCount:"已安装 {n} 个", publisher:"发布者", installed:"安装时间", ui:"UI", hash:"哈希", openUI:"打开 UI ↗", noPlugins:"还没有安装插件。", pluginNotice:"插件操作通过工作台 cookie + CSRF 复用宿主插件 API；直接调用记录在 runs/plugins。配置值在渲染前已打码。",
       noGoalFiles:"dataDir/projects/<id>/goals 下没有目标文件。", goal:"目标", stages:"阶段", roundsColumn:"Round 数", noPending:"已加载的项目 runtime 中没有待审批项。", approvalId:"ID", plugin:"插件", capability:"能力", run:"Run", reason:"原因", approvalHistory:"审批历史", requested:"申请时间", noApprovalRecords:"内存中没有审批记录。",
-      filterPlaceholder:"过滤事件…", eventsCount:"{n} / {total} 条事件", time:"时间", level:"级别", event:"事件", fields:"字段", fieldsTitle:"字段", noLogs:"没有最近事件。",
+      filterPlaceholder:"过滤事件…", eventsCount:"{n} / {total} 条事件", time:"时间", level:"级别", event:"事件", fields:"字段", fieldsTitle:"字段", rawJson:"原始 JSON", noFields:"无字段", noLogs:"没有最近事件。",
       workflowNotice:"Workflow 定义从每个已注册项目的 truss.project/workflows/ 目录只读读取。本切片仍通过文件 / CLI 编辑。", nodes:"{n} 个节点", workflowJson:"Workflow JSON", noWorkflows:"已注册项目中没有找到 workflow 定义。", node:"节点",
       buildNotice:"只读构建视图。实际构建仍从 CLI 运行 truss build；工作台内的构建流程本切片尚未启用。", sourceFolders:"源码目录", sourceFoldersHint:"<dataDir>/src 条目", files:"{n} 个文件", updated:"更新时间", noSources:"<dataDir>/src 下还没有源码目录。", buildPlan:"构建方式 / CLI", buildPlanText:"运行 truss build <源码目录>，再运行 truss plugin install <zip>。由宿主流程创建源码目录后会显示在这里。", buildHistory:"构建历史 / 事件", noBuildEvents:"当前快照中没有与 build 相关的日志事件。",
       loadSnapshotFail:"加载快照失败：{message}", openUiFail:"无法打开插件 UI：{message}", unknownView:"未知页面。", goalNoGoal:"没有活动目标。",
@@ -227,12 +227,17 @@
     $("#stamp").textContent = L("snapshotStamp", {time:new Date().toLocaleTimeString()});
   }
   function runItem(r) {
-    return `<div class="item"><div class="item-head"><span class="item-title mono">${esc(r.runId)}</span><span class="badge">${esc(r.status)}</span></div>
-      <div class="muted small">${esc(r.projectRoot || pick("standalone", "standalone"))} · ${esc(r.startedAt || "")}${r.error ? " · " + esc(r.error) : ""}</div></div>`;
+    const status = String(r.status || "");
+    const cls = ["failed", "error"].includes(status) ? "bad" : (["starting", "running", "waiting"].includes(status) ? "warn" : "ok");
+    return `<div class="item"><div class="item-head"><a href="#" class="item-title mono" data-action="go-run" data-run="${esc(r.runId)}">${esc(r.runId)}</a><span class="badge ${cls}">${esc(status)}</span></div>
+      <div class="muted small">${esc(r.projectRoot || pick("standalone", "standalone"))} · ${esc(r.startedAt || "")}${r.finishedAt ? " → " + esc(r.finishedAt) : ""}${r.error ? " · " + esc(r.error) : ""}</div></div>`;
   }
   function renderOverview(s) {
     const runs = s.runs || [], projects = s.projects || [], plugins = s.plugins || [], rounds = s.rounds || [];
     const active = runs.filter(r => r.status === "running" || r.status === "waiting" || r.status === "starting");
+    const activeIds = new Set(active.map(r => r.runId));
+    const recent = runs.filter(r => !activeIds.has(r.runId)).slice(0, 5);
+    const shownRuns = [...active, ...recent].slice(0, 8);
     const latestRounds = rounds.flatMap(r => [r.state?.round, r.state?.last].filter(Boolean)).slice(0, 8);
     return `<div class="cards">
       <div class="card"><div class="label">${esc(L("projects"))}</div><div class="value">${projects.length}</div><div class="hint">${esc(L("registeredHint"))}</div></div>
@@ -241,7 +246,7 @@
       <div class="card"><div class="label">${esc(L("rounds"))}</div><div class="value">${rounds.length}</div><div class="hint">${esc(L("roundsHint"))}</div></div>
     </div>
     <section class="panel"><div class="panel-head"><h2>${esc(L("activeRecentRuns"))}</h2><button class="ghost" data-action="go" data-view="runs">${esc(L("viewAll"))}</button></div>
-      ${active.length ? `<div class="list panel-body">${active.map(runItem).join("")}</div>` : `<div class="empty">${esc(L("noActiveRun"))} <a href="#" data-action="go" data-view="runs">${esc(L("inspectRunHistory"))}</a></div>`}
+      ${shownRuns.length ? `<div class="list panel-body">${shownRuns.map(runItem).join("")}</div>` : `<div class="empty">${esc(L("noActiveRun"))} <a href="#" data-action="go" data-view="runs">${esc(L("inspectRunHistory"))}</a></div>`}
     </section>
     <section class="panel"><div class="panel-head"><h2>${esc(L("recentRounds"))}</h2><button class="ghost" data-action="go" data-view="rounds">${esc(L("viewAll"))}</button></div>
       ${latestRounds.length ? `<div class="list panel-body">${latestRounds.map(r => `<div class="item"><div class="item-head"><span class="item-title">${esc(r.id || "round")}</span><span class="badge">${esc(r.status || "unknown")}</span></div><div class="muted small">${esc(r.workflow || "default")} · ${esc(r.node || "")} · ${esc(r.startedAt || "")}</div></div>`).join("")}</div>` : `<div class="empty">${esc(L("noRoundState"))}</div>`}
@@ -317,7 +322,7 @@
     return `<div class="notice">${esc(L("runNotice"))}</div>
       <section class="panel"><div class="panel-head"><h2>${esc(L("runHistory"))}</h2><span class="muted small">${esc(L("runCount",{n:runs.length}))}</span></div>
       ${runs.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("runId"))}</th><th>${esc(L("status"))}</th><th>${esc(L("projectColumn"))}</th><th>${esc(L("started"))}</th><th>${esc(L("finished"))}</th><th>${esc(L("actions"))}</th><th>${esc(L("detail"))}</th></tr></thead><tbody>
-      ${runs.map(r => { const active = ["starting","running","waiting"].includes(r.status); return `<tr><td class="mono">${esc(r.runId)}</td><td><span class="badge ${["failed","error"].includes(r.status) ? "bad" : "ok"}">${esc(r.status)}</span></td><td class="mono">${esc(r.projectRoot || L("noData"))}</td><td>${esc(r.startedAt || "")}</td><td>${esc(r.finishedAt || L("noData"))}</td><td><div class="row-actions">${active ? `<button class="ghost danger" data-action="cancel-run" data-run="${esc(r.runId)}">${esc(L("stopRun"))}</button>` : L("noData")}</div></td><td><details${detailKeyAttr("run:" + r.runId)}><summary>${esc(L("runDetailToggle"))}</summary>${renderRunDetail(r)}<details${detailKeyAttr("run:" + r.runId + ":json")}><summary>${esc(L("json"))}</summary><pre class="pre">${esc(JSON.stringify(r, null, 2))}</pre></details></details></td></tr>`; }).join("")}
+      ${runs.map(r => { const active = ["starting","running","waiting"].includes(r.status); return `<tr><td class="mono">${esc(r.runId)}</td><td><span class="badge ${["failed","error"].includes(r.status) ? "bad" : "ok"}">${esc(r.status)}</span></td><td class="mono">${esc(r.projectRoot || L("noData"))}</td><td>${esc(r.startedAt || "")}</td><td>${esc(r.finishedAt || L("noData"))}</td><td><div class="row-actions">${active ? `<button class="ghost danger" data-action="cancel-run" data-run="${esc(r.runId)}">${esc(L("stopRun"))}</button>` : L("noData")}</div></td><td><details${detailKeyAttr("run:" + r.runId)}${state.openRun === r.runId ? " open" : ""}><summary>${esc(L("runDetailToggle"))}</summary>${renderRunDetail(r)}<details${detailKeyAttr("run:" + r.runId + ":json")}><summary>${esc(L("json"))}</summary><pre class="pre">${esc(JSON.stringify(r, null, 2))}</pre></details></details></td></tr>`; }).join("")}
       </tbody></table></div>` : `<div class="empty">${esc(L("noRuns"))}</div>`}</section>`;
   }
   function journalKey(projectId, roundId) { return projectId + "::" + roundId; }
@@ -390,6 +395,34 @@
     return `<div class="notice">${esc(L("workflowNotice"))}</div>
       ${ws.length ? ws.map(w => { const x=w.workflow||{}; const nodes=x.nodes||x.steps||[]; return `<section class="panel"><div class="panel-head"><h2>${esc(w.id)} <span class="muted small">· ${esc(w.project)}</span></h2><span class="badge">${esc(L("nodes",{n:nodes.length}))}</span></div><div class="panel-body"><div class="muted small mono">${esc(w.projectId)}</div><ol>${nodes.map(n => `<li><strong>${esc(n.id || L("node"))}</strong> <span class="muted">${esc(n.builtin || (n.plugin ? n.plugin + " · " + (n.tool||"") : ""))}</span></li>`).join("")}</ol><details${detailKeyAttr("workflow:" + (w.projectId || "") + ":" + (w.id || ""))}><summary>${esc(L("workflowJson"))}</summary><pre class="pre">${esc(JSON.stringify(x,null,2))}</pre></details></div></section>`; }).join("") : `<section class="panel"><div class="empty">${esc(L("noWorkflows"))}</div></section>`}`;
   }
+  function clipText(value, limit = 220) {
+    const s = String(value ?? "");
+    return s.length > limit ? s.slice(0, Math.max(1, limit - 1)) + "…" : s;
+  }
+  function logValueText(value) {
+    if (typeof value === "string") return value;
+    try { return JSON.stringify(value); } catch { return String(value); }
+  }
+  function logLevelClass(level) {
+    const v = String(level || "").toLowerCase();
+    if (v.includes("error") || v.includes("fatal") || v === "err") return "bad";
+    if (v.includes("warn")) return "warn";
+    if (v.includes("info")) return "ok";
+    return "";
+  }
+  function logTimeLabel(ts) {
+    const d = new Date(ts);
+    return Number.isNaN(d.getTime()) ? String(ts || "") : d.toLocaleString();
+  }
+  function logFieldSummary(fields) {
+    const entries = fields && typeof fields === "object" && !Array.isArray(fields) ? Object.entries(fields) : [];
+    if (!entries.length) return `<span class="muted small">${esc(L("noFields"))}</span>`;
+    return entries.map(([key, value]) => {
+      const raw = logValueText(value);
+      const short = clipText(raw);
+      return `<span class="log-field" title="${esc(clipText(raw, 2000))}"><span class="log-field-key">${esc(key)}</span><span class="log-field-val">${esc(short)}</span></span>`;
+    }).join("");
+  }
   function renderLogs(s) {
     const logs = s.logs || [];
     const q = state.logQuery.toLowerCase();
@@ -403,9 +436,10 @@
       return true;
     });
     return `<div class="filters"><input id="log-search" placeholder="${esc(L("filterPlaceholder"))}" value="${esc(state.logQuery)}"><select id="log-level"><option value="">${esc(L("allLevels"))}</option>${levels.map(lv => `<option value="${esc(lv)}"${lv === state.logLevel ? " selected" : ""}>${esc(lv)}</option>`).join("")}</select><select id="log-project-filter"><option value="">${esc(L("allProjects"))}</option>${projects.map(p => `<option value="${esc(p.id)}"${p.id === state.logProject ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select><span class="muted small">${esc(L("eventsCount",{n:list.length,total:logs.length}))}</span></div>
-      <section class="panel"><div class="panel-head"><h2>${esc(L("title_logs"))}</h2></div>${list.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("time"))}</th><th>${esc(L("level"))}</th><th>${esc(L("event"))}</th><th>${esc(L("fields"))}</th></tr></thead><tbody>
-      ${list.map(({l})=>`<tr><td>${esc(l.TS || l.ts || "")}</td><td>${esc(l.Level || l.level || "")}</td><td><strong>${esc(l.Name || l.name || "")}</strong></td><td><details${detailKeyAttr(logDetailKey(l))}><summary>${esc(L("fieldsTitle"))}</summary><pre class="pre">${esc(JSON.stringify(l.Fields || l.fields || {}, null, 2))}</pre></details></td></tr>`).join("")}
-      </tbody></table></div>` : `<div class="empty">${esc(L("noLogs"))}</div>`}</section>`;
+      <section class="panel"><div class="panel-head"><h2>${esc(L("title_logs"))}</h2></div>${list.length ? `<div class="log-list">${list.map(({l}) => {
+        const ts = l.TS || l.ts || "", level = String(l.Level || l.level || ""), name = String(l.Name || l.name || ""), fields = l.Fields || l.fields || {};
+        return `<article class="log-entry"><div class="log-head"><span class="badge log-level ${logLevelClass(level)}">${esc(level || "info")}</span><strong class="log-event">${esc(name)}</strong><time class="log-time mono" title="${esc(ts)}">${esc(logTimeLabel(ts))}</time></div><div class="log-fields">${logFieldSummary(fields)}</div><details${detailKeyAttr(logDetailKey(l))}><summary>${esc(L("rawJson"))}</summary><pre class="pre">${esc(JSON.stringify(fields, null, 2))}</pre></details></article>`;
+      }).join("")}</div>` : `<div class="empty">${esc(L("noLogs"))}</div>`}</section>`;
   }
   function renderBuild(s) {
     const src = s.buildSources || [];
@@ -510,8 +544,10 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     else if (v === "hooks") content.innerHTML = renderHooks(s);
     else $("#content").textContent = L("unknownView");
     restoreDetailState(content, openDetails);
+    if (v === "runs" && state.openRun) state.openRun = "";
     if (scrollY && typeof window.scrollTo === "function") window.scrollTo(0, scrollY);
     $$("[data-action=go]").forEach(el => el.onclick = (e) => { e.preventDefault(); setView(el.dataset.view); });
+    $$("[data-action=go-run]").forEach(el => el.onclick = (e) => { e.preventDefault(); state.openRun = el.dataset.run || ""; setView("runs"); });
     $$("[data-action=open-ui]").forEach(el => el.onclick = () => openPluginUI(el.dataset.plugin));
     $$("[data-action=cancel-run]").forEach(el => el.onclick = () => cancelRun(el));
     $$("[data-action=approval]").forEach(el => el.onclick = () => decideApproval(el));
@@ -580,6 +616,7 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
   }
   function setView(v) {
     if (state.view === "hooks" && v !== "hooks") { state.hookDraft = null; state.hookDirty = false; state.hookActiveKey = ""; }
+    if (v !== "runs") state.openRun = "";
     state.view = v;
     if (v === "hooks") ensureHooks();
     render();

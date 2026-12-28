@@ -56,7 +56,7 @@ truss.workspace/
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
 | `schemaVersion` | string | 是 | `twc/v1` |
-| `inputs` | map | 否 | 0088 运行输入声明：`{type: string|number|boolean|object|array, required?, default?, description?}`；required 与 default 互斥，default 必须匹配 type |
+| `inputs` | map | 否 | 0088 运行输入声明：`{type: string|number|boolean|object|array, required?, default?, description?}`；**input 名必须匹配 nameRE `^[a-z0-9][a-z0-9._-]*$`**（小写字母/数字开头，仅 a-z 0-9 . _ -；用 `display_name`，不要 camelCase `displayName`）；required 与 default 互斥，default 必须匹配 type |
 | `nodes[].id` | string | 是 | 小写 slug，唯一 |
 | `nodes[].builtin` | string | 否 | 宿主内置任务名（dev-workflow 用，如 `project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`）；与 `plugin`+`tool` 互斥，且不参与插件声明检查 |
 | `nodes[].plugin` | string | 与 `builtin` 二选一 | 必须在本项目 `ProjectSpec.plugins` 中声明；与 `tool` 成对使用 |

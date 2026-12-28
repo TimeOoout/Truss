@@ -294,3 +294,5 @@ Hook 配置额外验收：
 - 2026-12-27 ROADMAP 编号/笔记/site 解析：里程碑改为阶段前缀独立编号，未规划想法移入 `docs/notes.md`；site-workflow 1.1.8；重建同样 v2.7.2-alpha exe SHA-256 `81BAAC8A832748C81BBC12367ABFE5F57E7613C6527964E3771A5C86831BB7FD`（14,184,960 bytes）；default workflow `20261227-120457-51bd`、page workflow `20261227-120515-c82b` 通过。
 
 - 2026-12-28 工作台概览最近运行 / 日志可读性 + 使用反馈修复：概览显示最近运行并可跳 Runs 详情；日志改条目式（字段摘要 + 原始 JSON）；插件/构建/文档/token/名称解析等 001–008 修复；第十九轮验收闭合。重建同样 v2.7.2-alpha exe SHA-256 `37619410A810E178F5F6130AF61AD99BD1B6DE7BE3A0B482D3894789A64BA11E`（14,210,048 bytes）；default workflow `20261228-151702-ed89`、page workflow `20261228-151721-e7df` 通过。
+
+- 2026-12-28 版本推进 `v2.7.2-alpha → v2.7.3-alpha`（PATCH +1）：纳入第十九轮验收闭合、工作台概览/日志可用性与使用反馈 001–008 修复、反馈归档，以及 tag 驱动的 release workflow / `scripts/release.ps1`；重建 `Still_Here-v2.7.3-alpha-truss.exe` SHA-256 `2F6B9858CBD485224F0F70CA51931FCCA5BA35F38FC43A44C6566D10C13BBB19`（14,210,048 bytes）、`v2.7.3-alpha.zip` SHA-256 `5a610225b58f9b5e6785b8bda7e256ab665ca5bcc3525832645feff140bda7f2`；default workflow `20261228-155332-9b62` 通过；tag `v2.7.3-alpha`。

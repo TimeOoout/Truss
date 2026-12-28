@@ -13,13 +13,13 @@
     "note": "Legacy rounds are migrated read-only. New closed rounds may not leave P0–P2 (or promised-contract findings) unfixed; P3 may close only when an ownerRound is recorded."
   },
   "project": {
-    "version": "v2.7.2-alpha",
+    "version": "v2.7.3-alpha",
     "versionName": "Still_Here",
     "stage": "alpha",
-    "stageNote": "v2.7.2-alpha：v2.7 版本段（插件 Web UI 与工作台）已验收收口；第十九轮 CR-375～CR-383 于 2026-12-28 验收通过；v2 阶段继续：工作台概览/日志可用性修复、v2-19 项目与工作流剩余改进 + v2-20～v2-22 增强。",
+    "stageNote": "v2.7.3-alpha（PATCH +1）：第十九轮 CR-375～CR-383 已验收闭合；纳入工作台概览最近运行 / 日志可读性改善、使用反馈 001–008 修复与反馈归档；新增 tag 触发的 GitHub Release 自动构建与本地 release.ps1。v2 阶段继续（v2-19 剩余改进 + v2-20～v2-22 增强）。",
     "checked": "2026-12-28",
-    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与真实浏览器 smoke 通过；第十九轮 CR-375～CR-383 已于 2026-12-28 验收通过（`.codereview/2026-12-25/01-acceptance-1.md`）。",
-    "readmeStatus": "当前为 **v2.7.2-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR-375～CR-383 于 2026-12-28 验收通过；v2 阶段继续：工作台概览/日志可用性修复与 v2-19～v2-22 后续增强。"
+    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与真实浏览器 smoke 通过；第十九轮 CR-375～CR-383 已验收通过；本轮 tag 触发 release workflow 构建 Windows exe 与校验和。",
+    "readmeStatus": "当前为 **v2.7.3-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR 已验收闭合；工作台概览/日志可读性与使用反馈 001–008 已修复并归档；新增 tag 自动 Release 构建；v2 阶段继续 v2-19～v2-22 后续增强。"
   },
   "rounds": [
     {

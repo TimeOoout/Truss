@@ -1,0 +1,105 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to rebuild/publish (e.g. v2.7.3-alpha)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: windows-latest
+    env:
+      RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - name: Check out release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          # Pin the exact toolchain so the -buildvcs=false release exe hash is
+          # reproducible against scripts/release.ps1 local builds.
+          go-version: "1.27.5"
+          cache: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate release tag is on main
+        shell: pwsh
+        run: |
+          $tag = $env:RELEASE_TAG
+          git fetch --no-tags origin main
+          if ($LASTEXITCODE -ne 0) { throw "git fetch origin main failed" }
+          git merge-base --is-ancestor "$tag^{commit}" origin/main
+          if ($LASTEXITCODE -ne 0) { throw "tag $tag is not on origin/main" }
+
+      - name: Build, test, smoke and checksum
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./scripts/release.ps1 -Tag $env:RELEASE_TAG
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          $tag = $env:RELEASE_TAG
+          $exe = "dist/Still_Here-$tag-truss.exe"
+          $zip = "dist/$tag.zip"
+          $sums = "dist/SHA256SUMS.txt"
+          $assets = @()
+          foreach ($file in @($exe, $zip, $sums)) {
+            if (Test-Path -LiteralPath $file) { $assets += $file }
+          }
+          $sumText = (Get-Content -LiteralPath $sums -Raw).Trim()
+          $notesPath = Join-Path $env:RUNNER_TEMP "release-notes.md"
+          $lines = @(
+            "## Truss $tag — Still_Here",
+            "",
+            "Automated release from tag $tag.",
+            "",
+            "- Workflow run: $env:RUN_URL",
+            "- Version: $tag",
+            "- Checksums: SHA256SUMS.txt",
+            "",
+            '```text',
+            $sumText,
+            '```'
+          )
+          Set-Content -LiteralPath $notesPath -Value ($lines -join "`n") -Encoding utf8
+          $title = "Truss $tag — Still_Here"
+          $pre = @()
+          if ($tag -match "-") { $pre += "--prerelease" }
+          $existing = $false
+          gh release view $tag --repo "${{ github.repository }}" *> $null
+          if ($LASTEXITCODE -eq 0) { $existing = $true }
+          if ($existing) {
+            gh release upload $tag @assets --clobber --repo "${{ github.repository }}"
+            if ($LASTEXITCODE -ne 0) { throw "gh release upload failed" }
+            gh release edit $tag --title $title --notes-file $notesPath --repo "${{ github.repository }}" @pre
+            if ($LASTEXITCODE -ne 0) { throw "gh release edit failed" }
+          } else {
+            gh release create $tag @assets --title $title --notes-file $notesPath --verify-tag --repo "${{ github.repository }}" @pre
+            if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }
+          }

@@ -225,7 +225,7 @@ function detailsByKey() {
   const richLog = { TS: '2026-12-28T00:00:00Z', Level: 'warn', Name: 'plugin.call', Fields: { plugin: 'demo', tool: 'search', long: 'x'.repeat(300), nested: { a: 1 } } };
   const richLogHtml = wb.renderLogs({ logs: [richLog], projects: [] });
   assert.ok(richLogHtml.includes('class="log-entry"'), 'log view should render entry cards, not a wide table');
-  assert.ok(richLogHtml.includes('class="log-level warn"'), 'log level badge should reflect warn');
+  assert.ok(richLogHtml.includes('badge log-level warn'), 'log level badge should reflect warn');
   assert.ok(richLogHtml.includes('log-field-key') && richLogHtml.includes('plugin') && richLogHtml.includes('search'), 'fields must be readable inline');
   assert.ok(richLogHtml.includes('…'), 'long field values should be clipped in the inline summary');
   assert.ok(richLogHtml.includes('Raw JSON'), 'raw JSON should remain available in folded details');

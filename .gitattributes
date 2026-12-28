@@ -1,0 +1,5 @@
+# Normalize all text files to LF in the repository and on every checkout.
+# Truss embeds docs, workbench assets, templates and plugin sources into the Go
+# binary; CRLF vs LF otherwise changes the release exe hash between a local
+# working tree and a fresh CI checkout.
+* text=auto eol=lf

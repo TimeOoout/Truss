@@ -223,5 +223,6 @@ truss goal abort -reason "手动停止"
 - HTTP：管理员 `POST /v1/plugins/call`，体 `{plugin, tool, input}`，返回 `{plugin, version, data}`。
 - CLI：`truss plugin call <plugin[@version]> <tool> [--input key=value ...] [--inputs-file <json>]`；宿主未运行时自动拉起 daemon；stdout 只输出 `data` JSON。
 - MCP：写工具 `plugin_call {plugin, tool, input}`。
+- 发现：`truss plugin list`（`GET /v1/plugins`，含 `plugin`/`nodeId`/运行状态/工具名+简述）与 `truss plugin describe <selector>`（`GET /v1/plugins/describe?plugin=...`，含每个工具的 `inputSchema`/`outputSchema`）；MCP 默认只读工具 `plugin_list` / `plugin_describe` 与之一致（宿主不可达时回退离线注册表，状态 `unknown`）。选择器支持安装记录 `id`、`publisher/name`、唯一短名或 `name@version`；短名歧义会列出候选。
 - 输入只保证是 JSON 对象（`--inputs-file` 容忍 UTF-8 BOM），不做完整 JSON Schema 校验；工具参数结构由插件自己按 inputSchema 校验；`__truss_event` 不可直接调用。
 - hook：单条 `truss plugin call ...` 与 MCP `plugin_call` 无活动 round 时放行；带 `&&`/`||`/`;`/`|`/重定向的组合命令仍要求 round。

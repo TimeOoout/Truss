@@ -1,6 +1,6 @@
 // 本文件（server_test.go）：只读 MCP server 的协议与工具测试。
 //
-// truss: v2.0.0-alpha
+// truss: v2.7.6-alpha
 package mcp
 
 import (
@@ -61,14 +61,14 @@ func TestInitializeListAndNotifications(t *testing.T) {
 	var list struct {
 		Tools []toolDef `json:"tools"`
 	}
-	if err := json.Unmarshal(resps[1].Result, &list); err != nil || len(list.Tools) != 13 {
-		t.Fatalf("tools/list 应有 13 个工具: %s (%v)", resps[1].Result, err)
+	if err := json.Unmarshal(resps[1].Result, &list); err != nil || len(list.Tools) != 15 {
+		t.Fatalf("tools/list 应有 15 个工具: %s (%v)", resps[1].Result, err)
 	}
 	names := map[string]bool{}
 	for _, tl := range list.Tools {
 		names[tl.Name] = true
 	}
-	for _, want := range []string{"project_check", "check", "repair", "status", "logs", "round_start", "round_finish", "round_state", "round_journal", "round_renew", "twc_context"} {
+	for _, want := range []string{"project_check", "check", "repair", "status", "logs", "round_start", "round_finish", "round_state", "round_journal", "round_renew", "twc_context", "plugin_list", "plugin_describe"} {
 		if !names[want] {
 			t.Fatalf("tools/list 缺工具 %s", want)
 		}

@@ -13,9 +13,11 @@
 | HTTP | CLI |
 |---|---|
 | `GET /healthz` + `GET /v1/plugins/status` | `truss status`（`-json`） |
-| `GET /v1/plugins` | `truss plugin list` |
+| `GET /v1/plugins` | `truss plugin list`（已含每项的 `plugin`/`nodeId`/`status` 与 `tools:[{name,description}]` 摘要；`plugin` = `publisher/name` 或 `name`） |
+| `GET /v1/plugins/describe?plugin=<selector>` / `GET /v1/plugins/{id}/describe` | `truss plugin describe <id\|publisher/name\|name\|name@version>`（返回身份、运行状态与每个工具的 `description`/`inputSchema`/`outputSchema`/`capabilities`） |
 | `GET /v1/plugins/{id}/manifest` | `truss plugin manifest <id>` |
 | `POST /v1/plugins/install` | `truss plugin install [--replace] <zip\|目录>...`（目录展开 `*.zip`；`--replace` 允许同 publisher/name@version 先卸载再重装，默认 M-016 提示升版本） |
+| `POST /v1/plugins/call` | `truss plugin call <plugin[@version]> <tool> [--input key=value ...] [--inputs-file <json>]`（standalone；与 MCP `plugin_call` 同端点/同选择器，不需要 `root`） |
 | `DELETE /v1/plugins/{id}` | `truss plugin uninstall <id\|publisher/name\|唯一短名>`（CLI 经 `/v1/plugins` 解析到 UUID；也支持 `name@version`） |
 | `POST /v1/plugins/{id}/open` / `close` | `truss plugin open <id\|publisher/name\|唯一短名>` / `truss plugin close ...`（同样支持 `name@version`） |
 | `GET /v1/logs` | `truss logs [-lines N] [-json]` |
@@ -45,6 +47,22 @@ truss api [-addr 地址] [-data 目录] [-token 插件令牌] [-body '<json>' | 
 # 例：插件/能力端点需要插件令牌（host 的 -insecure 模式可用管理员令牌）
 truss api -token <plugin-token> -body '{"topic":"t","data":{}}' POST /v1/bus/publish
 truss api POST /v1/build -body @build-request.json
+```
+
+## 插件发现与调用（`truss plugin list` / `describe` / `call`，016）
+
+- `truss plugin list [-addr 地址] [-data 目录]` 调 `GET /v1/plugins`：每项含 `id`（安装记录 UUID）、`name`、`publisher`、`plugin`（`publisher/name` 或 `name`）、`version`、`nodeId`（`plugin@version`）、`mode`、`hash`、`installedAt`、`status:{state,layer,error?,note?}` 与 `tools:[{name,description}]`。工具摘要不内嵌 schema，列表保持轻量。
+- `truss plugin describe <selector> [-addr 地址] [-data 目录]` 调 `GET /v1/plugins/describe?plugin=<selector>`（也支持按 UUID 的路径形式 `GET /v1/plugins/{id}/describe`）：返回 `{"plugin":{...}}`，其中 `plugin.tools` 额外带完整 `inputSchema`、`outputSchema`、`capabilities`，可直接用于构造 `truss plugin call` 或 MCP `plugin_call` 的 `input`。
+- **选择器**：安装记录 `id`、`publisher/name`、`name`（唯一短名）或 `name@version`；短名命中多条记录时返回 `400` 并列出候选。`plugin call` / MCP `plugin_call` 的 `plugin` 参数接受 `publisher/name`、`name` 或带 `@version` 的写法（也可直接用列表里的 `nodeId`），但不接受安装记录 UUID——先 `describe` 或用列表里的 `plugin` 字段。
+- **状态与离线**：`status` 来自宿主调度器（`running`/`pending`/`failed`/`stopped` + `layer`/`error`/`note`）；`pending` 的 `note` 说明“等待首次打开（按需启动）”。MCP 的 `plugin_list`/`plugin_describe` 优先走同一组 HTTP 端点，宿主不可达或缺少 `admin.token` 时回退离线 `registry.ListReadOnly`（`status.state:"unknown"`、`source:"offline"`，工具 schema 仍来自已安装 manifest），不启动插件、不写注册表。CLI 的 `plugin list/describe` 需要宿主可达；旧宿主没有 describe 路由会返回 404，请换用匹配版本的 exe。
+- **工具范围**：`__truss_event` 等保留工具不会出现在 `tools` 中；`plugin_call` 仍是 `-allow-write` 的写工具，默认只读的 `plugin_list`/`plugin_describe` 不需要 `-allow-write`。
+
+```bash
+truss plugin list
+truss plugin describe lienis-memory
+truss plugin describe github.com/timeooout/lienis-memory@0.1.0
+truss plugin describe 018f4c2a-7b3e-7c9a-9f21-3d5e8a6b0c11
+truss plugin call github.com/timeooout/lienis-memory@0.1.0 recall --input 'query=小窝'
 ```
 
 ## 项目注册管理（`truss project list` / `remove`）

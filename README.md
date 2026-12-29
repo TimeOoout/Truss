@@ -4,12 +4,12 @@
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-online-blue?style=flat)](https://timeooout.github.io/Truss/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat)](LICENSE)
 <!-- BEGIN CR-LEDGER:README-VERSION -->
-[![Version](https://img.shields.io/badge/version-v2.7.5--alpha-orange?style=flat)](ROADMAP.md)
+[![Version](https://img.shields.io/badge/version-v2.7.6--alpha-orange?style=flat)](ROADMAP.md)
 <!-- END CR-LEDGER:README-VERSION -->
 [![Go](https://img.shields.io/badge/go-1.27%2B-00ADD8?style=flat)](go.mod)
 
 <!-- BEGIN CR-LEDGER:README-HEADER -->
-> 对应版本：v2.7.5-alpha（最后核对 2026-12-29）
+> 对应版本：v2.7.6-alpha（最后核对 2026-12-29）
 >
 > 进度、里程碑、验收基线的唯一事实来源是 [ROADMAP.md](ROADMAP.md)；本 README 只做入口。
 <!-- END CR-LEDGER:README-HEADER -->
@@ -212,11 +212,11 @@ go run ./cmd/truss workspace check .
 ## 版本与路线图
 
 <!-- BEGIN CR-LEDGER:README-CURRENT -->
-当前 **v2.7.5-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
+当前 **v2.7.6-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
 只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.7.5-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR 已验收闭合；实施使用反馈 009–014 与 017/018 修复（插件 UI asset token、MCP 文档资源入口、project list/remove 与 admin 项目 API、前台宿主停止），并同步 015 的 MCP 工具清单；016（plugin_list/plugin_describe）仍待处理；v2 阶段继续 v2-19～v2-22 后续增强。
+当前为 **v2.7.6-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR 已验收闭合；实施使用反馈 009–018 修复（插件 UI asset token、MCP 文档资源入口、project list/remove 与前台宿主停止；016 的 MCP/HTTP/CLI 插件发现 `plugin_list` / `plugin_describe` / `truss plugin describe` 与工具 schema 已对齐）；v2 阶段继续 v2-19～v2-22 后续增强。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 结构
@@ -240,6 +240,7 @@ internal/services/devbuiltins/      开发 workflow builtin（project-check / go
 internal/services/goalservice/      Goal 状态机：预算/重试/验收、goal 持久化与阶段推进服务
 internal/services/hookconfig/       Hook 提示词模板配置（默认模板、校验、global/project 合并、渲染、原子存取）
 internal/services/pluginconfig/     插件有效配置合并（默认 < 工作区 < 项目）
+internal/services/plugincatalog/    插件发现模型（列表摘要 / 工具 schema 详情 / 选择器解析；HTTP·MCP·CLI 共用）
 internal/services/recordsbuiltins/  标准记录 builtin（records-validate / index-build / CR record）
 internal/services/roundhost/         Host round action、活动 run 互斥与 run 准入适配
 internal/services/runhost/          workflow 单次 run 执行、异步入口、decision 等待与 journal 采集

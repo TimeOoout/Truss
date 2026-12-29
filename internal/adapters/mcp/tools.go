@@ -5,7 +5,7 @@
 // MCP 只做参数编解码，不新增规则；round_start/finish/renew 经宿主 HTTP + 项目令牌操作
 // 宿主 dataDir 下的 rounds.json 生命周期索引与 rounds/<roundId>.json RoundJournal，其余只读。
 //
-// truss: v2.6.1-alpha
+// truss: v2.7.6-alpha
 package mcp
 
 import (
@@ -67,6 +67,11 @@ func toolDefinitions(allowWrite bool) []toolDef {
 		{Name: "round_renew", Description: "续租当前 round 的 lease（round id + fencingToken，延长 1 小时）。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"round": map[string]any{"type": "string"}, "fencing": map[string]any{"type": "integer"}, "dir": map[string]any{"type": "string"}}, "required": []string{"round", "fencing"}}},
 		{Name: "goal_status", Description: "只读：读取项目当前 goal 状态（Host 持有；无 active goal 返回 active:false）。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"dir": map[string]any{"type": "string", "description": "项目目录（可选）"}}}},
 		{Name: "goal_context", Description: "只读：读取当前 goal/stage 的上下文（目标、当前阶段、验收节点、预算用量）。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{"dir": map[string]any{"type": "string", "description": "项目目录（可选）"}}}},
+		{Name: "plugin_list", Description: "只读：列出已安装插件的身份、版本、运行状态与暴露的工具（名称+简述）；宿主可达时含实时状态，不可达时回退离线注册表（status.state=unknown，source=offline）。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{}}},
+		{Name: "plugin_describe", Description: "只读：返回单个插件的身份、运行状态与每个工具的 description/inputSchema/outputSchema/capabilities，供 plugin_call 选择插件与构造参数。", InputSchema: map[string]any{"type": "object", "properties": map[string]any{
+			"plugin": map[string]any{"type": "string", "description": "插件选择器：安装记录 id、publisher/name、name 或 name@version"},
+			"id":     map[string]any{"type": "string", "description": "plugin 的别名（安装记录 id）"},
+		}}},
 		{Name: "logs", Description: "只读：返回最近一个日志会话的事件（events.jsonl 的末尾 N 条）。",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{
 				"lines": map[string]any{"type": "integer", "minimum": 1, "maximum": mcpMaxLogLines},
@@ -109,6 +114,10 @@ func (s *server) callTool(ctx context.Context, name string, raw json.RawMessage)
 		return s.goalReadTool(ctx, "status", raw)
 	case "goal_context":
 		return s.goalReadTool(ctx, "context", raw)
+	case "plugin_list":
+		return s.pluginListTool(ctx, raw)
+	case "plugin_describe":
+		return s.pluginDescribeTool(ctx, raw)
 	default:
 		if isWriteTool(name) {
 			if !s.cfg.AllowWrite {

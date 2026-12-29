@@ -2,7 +2,7 @@
 //
 // 变更类操作必须校验令牌，否则本机任意页面都能跨站装插件；Gate 拒绝时返回 400 + 结构化 violations，供调用方自修。
 //
-// truss: v1.0.9-beta
+// truss: v2.7.6-alpha
 
 package httpapi
 
@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"sync"
 
+	"github.com/TimeOoout/truss/internal/services/plugincatalog"
 	"github.com/TimeOoout/truss/internal/storage/registry"
 )
 
@@ -188,18 +189,7 @@ func handleUninstall(store PluginStore, token string, insecure bool) http.Handle
 	}
 }
 
-// toEntries 把安装记录转成对外结构，避免把整份清单塞进响应。
+// toEntries 把安装记录转成对外结构，避免把整份清单塞进响应（016 起含工具名/简述）。
 func toEntries(recs []registry.Record) []pluginEntry {
-	out := make([]pluginEntry, 0, len(recs))
-	for _, rec := range recs {
-		out = append(out, pluginEntry{
-			ID:          rec.ID,
-			Name:        rec.Name,
-			Version:     rec.Version,
-			Publisher:   rec.Publisher,
-			Hash:        rec.Hash,
-			InstalledAt: rec.InstalledAt,
-		})
-	}
-	return out
+	return plugincatalog.PluginCatalogSummaries(recs, nil)
 }

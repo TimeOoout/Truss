@@ -13,13 +13,13 @@
     "note": "Legacy rounds are migrated read-only. New closed rounds may not leave P0–P2 (or promised-contract findings) unfixed; P3 may close only when an ownerRound is recorded."
   },
   "project": {
-    "version": "v2.7.5-alpha",
+    "version": "v2.7.6-alpha",
     "versionName": "Still_Here",
     "stage": "alpha",
-    "stageNote": "v2.7.5-alpha（PATCH +1）：实施使用反馈 017/018——插件 UI 会话级 asset token 与 sandbox iframe 相对资源加载、docs/plugin-ui.md 补 503 starting 重试/两层返回/instances 形状；MCP 文档资源入口（补齐 guide/cli|mcp|architecture|templates|notes + truss://doc/<topic>）与 docs/mcp.md 工具清单同步（含 015）；项目注册管理 project list/remove + admin 项目 API（只注销、保留 rounds/runs/插件数据、活动 run 拒绝）；前台宿主 PID 与 truss stop/admin stop 文档。016 的 plugin_list/plugin_describe 仍未实现。本轮不创建 tag，v2 阶段继续（v2-19 剩余改进 + v2-20～v2-22 增强）。",
+    "stageNote": "v2.7.6-alpha（PATCH +1）：完成使用反馈 016——新增 `internal/services/plugincatalog` 共享插件发现模型；MCP 默认只读 `plugin_list` / `plugin_describe`（宿主优先含实时状态，离线回退注册表且状态 unknown）；HTTP `GET /v1/plugins` 扩展工具摘要/状态并新增 `GET /v1/plugins/describe?plugin=...`、`GET /v1/plugins/{id}/describe`；CLI 新增 `truss plugin describe`，`truss plugin list` 自动展示新字段；015 文档工具表同步保持覆盖（默认 15 / allow-write 14）。本轮不创建 tag，v2 阶段继续（v2-19 剩余改进 + v2-20～v2-22 增强）。",
     "checked": "2026-12-29",
-    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；插件 UI asset token 无 cookie 资源/跨插件/过期清理测试、MCP resources 发现与 docs 工具表同步测试、项目注册列表/注销与活动 run 拒绝测试、前台 PID/stop 测试通过；本轮不创建 tag。",
-    "readmeStatus": "当前为 **v2.7.5-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR 已验收闭合；实施使用反馈 009–014 与 017/018 修复（插件 UI asset token、MCP 文档资源入口、project list/remove 与 admin 项目 API、前台宿主停止），并同步 015 的 MCP 工具清单；016（plugin_list/plugin_describe）仍待处理；v2 阶段继续 v2-19～v2-22 后续增强。"
+    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；插件发现模型/HTTP describe/MCP 在线+离线回退/CLI describe 测试、MCP docs 工具表与资源同步测试、插件 UI asset token、项目注册注销与前台 PID/stop 测试通过；`internal/services/plugincatalog` 分层与 README/architecture 依赖表同步；本轮不创建 tag。",
+    "readmeStatus": "当前为 **v2.7.6-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR 已验收闭合；实施使用反馈 009–018 修复（插件 UI asset token、MCP 文档资源入口、project list/remove 与前台宿主停止；016 的 MCP/HTTP/CLI 插件发现 `plugin_list` / `plugin_describe` / `truss plugin describe` 与工具 schema 已对齐）；v2 阶段继续 v2-19～v2-22 后续增强。"
   },
   "rounds": [
     {

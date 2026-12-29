@@ -1,6 +1,6 @@
 // 本文件（help.go）：`truss help` 与顶层 `--help` 的统一命令目录（M31）。
 //
-// truss: v2.7.5-alpha
+// truss: v2.7.6-alpha
 package main
 
 import (
@@ -32,7 +32,7 @@ var topLevelHelp = []helpEntry{
 	{"twc", "context、round、plan、answer 等 TWC 工作流工具"},
 	{"hook", "agent 宿主 hook（session-start / pre-tool / post-tool；-host claude-code）"},
 	{"mcp", "stdio MCP 治理面（默认只读；-allow-write 启用写工具）"},
-	{"plugin", "install（zip/目录 bundle）、list、status、manifest、open/close/uninstall"},
+	{"plugin", "install（zip/目录 bundle）、list、status、manifest、describe、open/close/uninstall"},
 	{"workbench", "登录工作台并打开浏览器（读 admin.token 申请一次性 ticket）"},
 	{"version", "离线打印版本号（等价于 --version / -version）"},
 	{"status", "宿主健康与插件状态"},
@@ -71,7 +71,7 @@ func helpFor(name string) (string, bool) {
 	case "run":
 		return "用法:\n  truss run [-addr 地址] [-data 目录] [-workflow id] [项目目录]\n  truss run list [-addr 地址] [-data 目录] [-json]\n  truss run get <run-id> [-addr 地址] [-data 目录] [-json]", true
 	case "plugin":
-		return "用法:\n  truss plugin install [-addr 地址] [-data 目录] [--builtin id,id] [--replace] [<zip | 含 *.zip 的目录>...]\n  truss plugin list|status|manifest <id>|open|close|uninstall <id|publisher/name|name> ...\n  truss plugin ui <plugin|publisher/name> [-no-open]\n生命周期动作接受 UUID、publisher/name 或唯一短名；--replace 允许同版本重装（先卸载后安装，数据保留）。内嵌 bundle: dev-workflow / site-workflow / cr-ledger（--builtin）。插件运维通过运行中的宿主 HTTP + admin.token 执行。", true
+		return "用法:\n  truss plugin install [-addr 地址] [-data 目录] [--builtin id,id] [--replace] [<zip | 含 *.zip 的目录>...]\n  truss plugin list|status [-addr 地址] [-data 目录]\n  truss plugin manifest <id> [-addr 地址] [-data 目录]\n  truss plugin describe <id|publisher/name|name|name@version> [-addr 地址] [-data 目录]\n  truss plugin open|close|uninstall <id|publisher/name|name> ...\n  truss plugin ui <plugin|publisher/name> [-no-open]\n插件发现：list 返回已安装插件（含工具名/简述与运行状态）；describe 返回每个工具的 description/inputSchema/outputSchema/capabilities，供 plugin call / MCP plugin_call 构造参数。生命周期动作接受 UUID、publisher/name 或唯一短名；--replace 允许同版本重装（先卸载后安装，数据保留）。内嵌 bundle: dev-workflow / site-workflow / cr-ledger（--builtin）。插件运维通过运行中的宿主 HTTP + admin.token 执行。", true
 	case "workbench":
 		return "用法: truss workbench [-addr 地址] [-data 目录] [-no-open]\n读 <data>/admin.token 申请一次性 60 秒 ticket，打开 /workbench/#ticket=...，由工作台页面换 HttpOnly truss_workbench cookie。", true
 	case "version":

@@ -9,7 +9,7 @@
 //
 // 本文件（router.go）：HTTP 路由注册与依赖注入，不含业务逻辑。
 //
-// truss: v2.7.5-alpha
+// truss: v2.7.6-alpha
 package httpapi
 
 import (
@@ -18,8 +18,8 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
-	"time"
 
+	"github.com/TimeOoout/truss/internal/services/plugincatalog"
 	"github.com/TimeOoout/truss/internal/storage/registry"
 	"github.com/TimeOoout/truss/twc/planner"
 )
@@ -177,18 +177,10 @@ func WithStore(store PluginStore) Option {
 	}
 }
 
-// pluginEntry 是 /v1/plugins 的单个条目。
-//
-// 刻意不返回完整清单：列表页只需要身份与状态，把几十份清单全塞进去
-// 会让响应从几 KB 涨到几百 KB，而且调用方还得自己挑字段。
-type pluginEntry struct {
-	ID          string    `json:"id"`
-	Name        string    `json:"name"`
-	Version     string    `json:"version"`
-	Publisher   string    `json:"publisher,omitempty"`
-	Hash        string    `json:"hash"`
-	InstalledAt time.Time `json:"installedAt"`
-}
+// pluginEntry 是 /v1/plugins 的单个条目（016 起含工具名/简述与运行状态）。
+// 复用 plugincatalog 发现模型，保证 HTTP / MCP / CLI 的字段与选择语义一致；不返回完整工具 schema
+// （完整 inputSchema/outputSchema 在 GET /v1/plugins/describe 或 /{id}/describe）。
+type pluginEntry = plugincatalog.PluginSummary
 
 // NewRouter 构造框架对外的 HTTP 路由。
 //
@@ -233,16 +225,7 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	mux.HandleFunc("GET /v1/plugins", func(w http.ResponseWriter, r *http.Request) {
 		entries := []pluginEntry{}
 		if deps.plugins != nil {
-			for _, rec := range deps.plugins() {
-				entries = append(entries, pluginEntry{
-					ID:          rec.ID,
-					Name:        rec.Name,
-					Version:     rec.Version,
-					Publisher:   rec.Publisher,
-					Hash:        rec.Hash,
-					InstalledAt: rec.InstalledAt,
-				})
-			}
+			entries = plugincatalog.PluginCatalogSummaries(deps.plugins(), pluginRuntimeStatusMap(deps.status))
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"plugins": entries})
 	})
@@ -260,6 +243,9 @@ func NewRouter(version string, opts ...Option) http.Handler {
 
 	// 插件清单原文：演示页点开详情用。
 	mux.HandleFunc("GET /v1/plugins/{id}/manifest", handlePluginManifest(deps.store))
+	// 016：插件发现。列表 /v1/plugins 已含工具名/简述与状态；describe 返回完整 inputSchema/outputSchema。
+	mux.HandleFunc("GET /v1/plugins/describe", handlePluginDescribe(deps.plugins, deps.status, true))
+	mux.HandleFunc("GET /v1/plugins/{id}/describe", handlePluginDescribe(deps.plugins, deps.status, false))
 
 	// 最近事件：演示页用它展示能力调用审计。
 	mux.HandleFunc("GET /v1/logs", handleLogs(deps.logs))

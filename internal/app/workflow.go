@@ -3,7 +3,7 @@
 // 职责：加载项目规格与 workflow，校验项目、按项目插件引用找到已安装实例，接到 scheduler.Call，
 // 单次 run 执行（run 记录、插件调用、decision、journal 采集）委托 internal/services/runhost。
 //
-// truss: v2.5.8-alpha
+// truss: v2.7.5-alpha
 
 package app
 
@@ -73,6 +73,12 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 			return nil, fmt.Errorf("加载项目上下文失败: %w", perr)
 		}
 		pc.ActMu.Lock()
+		// 注销与 run 准入互斥：若 ensure 之后、拿到 ActMu 之前项目已被注销，拒绝该次准入，
+		// 避免已摘除注册/失效 token 的上下文继续执行；重新执行会按需重新注册。
+		if !s.projectReg().Current(pc) {
+			pc.ActMu.Unlock()
+			return nil, fmt.Errorf("项目已注销（%s）；请重新执行以重新注册", pc.ID)
+		}
 		if err := s.checkRoundRunAdmission(ctx, filepath.Dir(pjDir)); err != nil {
 			pc.ActMu.Unlock()
 			return nil, err

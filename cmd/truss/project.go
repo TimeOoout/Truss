@@ -6,7 +6,7 @@
 // 技术路线：诊断以文本逐行输出（ruleId / path / message），-json 输出报告对象供工具读取；
 // 有 error 级别诊断时退出码 1，只有 warning 时退出码 0。
 //
-// truss: v2.0.0-alpha
+// truss: v2.7.5-alpha
 
 package main
 
@@ -35,6 +35,10 @@ func runProject(args []string) int {
 		return runProjectActivate(args[1:])
 	case "init":
 		return runProjectInit(args[1:])
+	case "list":
+		return runProjectList(args[1:])
+	case "remove":
+		return runProjectRemove(args[1:])
 	default:
 		usageProject()
 		return 2
@@ -42,7 +46,7 @@ func runProject(args []string) int {
 }
 
 func usageProject() {
-	fmt.Fprintln(os.Stderr, "用法: truss project check [-json] [目录]\n      truss project init [-force] [-template <名字|目录>] [-templates-dir <根>] [-list] [项目目录]\n      truss project activate [-data 目录] [项目目录]")
+	fmt.Fprintln(os.Stderr, "用法: truss project check [-json] [目录]\n      truss project init [-force] [-template <名字|目录>] [-templates-dir <根>] [-list] [项目目录]\n      truss project activate [-data 目录] [项目目录]\n      truss project list [-json] [-addr 地址] [-data 目录]\n      truss project remove <project-id | 项目根目录 | project:<id>> [-addr 地址] [-data 目录]")
 }
 
 // runProjectActivate 检查项目引用的插件是否已安装、硬依赖闭包是否可满足（M21）。

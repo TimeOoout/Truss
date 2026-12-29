@@ -7,6 +7,7 @@
 <!-- BEGIN RECORDS:DEVNOTE-INDEX -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
+| [0106](0106-feedback-017-018-ui-asset-token-and-project-registry.md) | 2026-12-29 | 017–018 反馈：插件 UI 资源令牌、项目注册管理与 MCP 文档入口 | accepted | 20261229T144011-97acaa06 | — | — |
 | [0105](0105-dsh-per-project-hook-config.md) | 2026-12-29 | DSH hook：每项目独立配置与 dispatcher | accepted |  | — | — |
 | [0104](0104-plugin-runtime-state-feedback.md) | 2026-12-29 | 009–014 反馈：插件运行时、数据目录与注册表恢复 | accepted |  | — | — |
 | [0103](0103-roadmap-milestone-numbering.md) | 2026-12-27 | 里程碑编号：阶段前缀独立序号；v2.7 归入 v2 阶段 | accepted |  | — | v2-19 |

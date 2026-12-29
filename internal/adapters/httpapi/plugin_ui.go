@@ -2,7 +2,7 @@
 //
 // 插件 HTML 只进 sandbox iframe；壳页只做认证与受限的 JSON 转发。
 //
-// truss: v2.7.1-alpha
+// truss: v2.7.5-alpha
 
 package httpapi
 
@@ -75,20 +75,22 @@ type uiGrant struct {
 	version       string
 	tools         map[string]bool
 	csrf          string
+	asset         string    // session-scoped read-only token used as the iframe asset path prefix
 	expires       time.Time // ticket TTL or sliding cookie idle deadline
 	absoluteUntil time.Time // zero for one-time tickets; 2h hard cap for sessions
 	renewedAt     time.Time // when the browser cookie was last reissued
 }
 
 type pluginUI struct {
-	deps     PluginUIDeps
-	mu       sync.Mutex
-	tickets  map[string]uiGrant
-	sessions map[string]uiGrant
+	deps        PluginUIDeps
+	mu          sync.Mutex
+	tickets     map[string]uiGrant
+	sessions    map[string]uiGrant
+	assetTokens map[string]string // asset token -> session id
 }
 
 func newPluginUI(deps PluginUIDeps) *pluginUI {
-	return &pluginUI{deps: deps, tickets: map[string]uiGrant{}, sessions: map[string]uiGrant{}}
+	return &pluginUI{deps: deps, tickets: map[string]uiGrant{}, sessions: map[string]uiGrant{}, assetTokens: map[string]string{}}
 }
 
 func randomUIKey() string {
@@ -145,6 +147,11 @@ func (u *pluginUI) cleanupLocked(now time.Time) {
 	for k, g := range u.sessions {
 		if !now.Before(g.expires) || (!g.absoluteUntil.IsZero() && !now.Before(g.absoluteUntil)) {
 			delete(u.sessions, k)
+		}
+	}
+	for token, sid := range u.assetTokens {
+		if g, ok := u.sessions[sid]; !ok || g.asset != token {
+			delete(u.assetTokens, token)
 		}
 	}
 }
@@ -207,6 +214,102 @@ func (u *pluginUI) grantFromRequest(w http.ResponseWriter, r *http.Request, plug
 	return g, true
 }
 
+// grantFromAssetToken authorizes a static asset request from a sandboxed iframe.
+// The iframe has an opaque origin, so browsers omit the SameSite=Strict truss_ui
+// cookie even for relative subresources. The shell therefore carries a separate
+// read-only session token in the iframe path; relative CSS/JS/image URLs inherit
+// that prefix automatically. API routes still require the cookie and CSRF token.
+func (u *pluginUI) grantFromAssetToken(plugin, token string) (uiGrant, bool) {
+	now := time.Now()
+	u.mu.Lock()
+	sid, ok := u.assetTokens[token]
+	if !ok {
+		u.mu.Unlock()
+		return uiGrant{}, false
+	}
+	g, ok := u.sessions[sid]
+	if !ok || g.asset != token {
+		if ok {
+			delete(u.sessions, sid)
+		}
+		delete(u.assetTokens, token)
+		u.mu.Unlock()
+		return uiGrant{}, false
+	}
+	// 另一个插件拿这个 asset token 请求：身份不匹配即拒绝，但不能销毁原插件的有效会话。
+	if g.plugin != plugin {
+		u.mu.Unlock()
+		return uiGrant{}, false
+	}
+	if !now.Before(g.expires) || (!g.absoluteUntil.IsZero() && !now.Before(g.absoluteUntil)) {
+		delete(u.sessions, sid)
+		delete(u.assetTokens, token)
+		u.mu.Unlock()
+		return uiGrant{}, false
+	}
+	u.mu.Unlock()
+	info, err := u.deps.Info(plugin)
+	if err != nil || info.Version != g.version {
+		u.mu.Lock()
+		delete(u.sessions, sid)
+		delete(u.assetTokens, token)
+		u.mu.Unlock()
+		return uiGrant{}, false
+	}
+	// Slide the session idle deadline like cookie-backed requests, but leave the
+	// cookie renewal timestamp alone: asset responses do not need to emit a
+	// Set-Cookie header, and the next cookie-backed request can still reissue it.
+	now = time.Now()
+	u.mu.Lock()
+	cur, ok := u.sessions[sid]
+	if !ok || cur.asset != token {
+		if ok {
+			delete(u.sessions, sid)
+		}
+		delete(u.assetTokens, token)
+		u.mu.Unlock()
+		return uiGrant{}, false
+	}
+	if cur.plugin != plugin {
+		u.mu.Unlock()
+		return uiGrant{}, false
+	}
+	if !now.Before(cur.expires) || (!cur.absoluteUntil.IsZero() && !now.Before(cur.absoluteUntil)) {
+		delete(u.sessions, sid)
+		delete(u.assetTokens, token)
+		u.mu.Unlock()
+		return uiGrant{}, false
+	}
+	cur.expires = now.Add(uiIdleTTL)
+	if !cur.absoluteUntil.IsZero() && cur.expires.After(cur.absoluteUntil) {
+		cur.expires = cur.absoluteUntil
+	}
+	u.sessions[sid] = cur
+	u.mu.Unlock()
+	return cur, true
+}
+
+// splitAssetToken recognizes the 48-hex session asset token that the shell puts
+// before the plugin-relative file path. Other first segments keep the legacy
+// cookie-authenticated /assets/<rel> behavior.
+func splitAssetToken(rel string) (token, rest string, ok bool) {
+	slash := strings.IndexByte(rel, '/')
+	if slash <= 0 {
+		return "", "", false
+	}
+	token = rel[:slash]
+	if len(token) != 48 {
+		return "", "", false
+	}
+	for i := 0; i < len(token); i++ {
+		c := token[i]
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return "", "", false
+		}
+	}
+	return token, rel[slash+1:], true
+}
+
 func (u *pluginUI) handle(w http.ResponseWriter, r *http.Request) {
 	// Plugin identity is publisher/name, which contains a slash. Match the
 	// escaped path so a single encoded segment (%2F) stays one plugin name;
@@ -249,7 +352,7 @@ func (u *pluginUI) handle(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "需要 UI 会话"})
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "csrf": g.csrf, "expiresAt": g.expires, "absoluteExpiresAt": g.absoluteUntil})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "csrf": g.csrf, "asset": g.asset, "expiresAt": g.expires, "absoluteExpiresAt": g.absoluteUntil})
 		return
 	}
 	if tail == "api/instances" && r.Method == http.MethodGet {
@@ -285,11 +388,17 @@ func (u *pluginUI) handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.HasPrefix(tail, "assets/") && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
-		if _, ok := u.grantFromRequest(w, r, plugin); !ok {
+		rel := strings.TrimPrefix(tail, "assets/")
+		if token, rest, ok := splitAssetToken(rel); ok {
+			if _, ok := u.grantFromAssetToken(plugin, token); !ok {
+				writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "UI 资源令牌无效或已过期"})
+				return
+			}
+			rel = rest
+		} else if _, ok := u.grantFromRequest(w, r, plugin); !ok {
 			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "需要 UI 会话"})
 			return
 		}
-		rel := strings.TrimPrefix(tail, "assets/")
 		data, err := u.deps.Asset(plugin, rel)
 		if err != nil {
 			http.NotFound(w, r)
@@ -374,7 +483,7 @@ func (u *pluginUI) exchange(w http.ResponseWriter, r *http.Request, plugin strin
 	if ok {
 		delete(u.tickets, req.Ticket) // single use, even if version/plugin check below fails
 	}
-	var sid, sessionCSRF string
+	var sid, sessionCSRF, sessionAsset string
 	if ok && g.plugin == plugin && now.Before(g.expires) {
 		info, ierr := u.deps.Info(plugin)
 		if ierr == nil && info.Version == g.version {
@@ -387,8 +496,14 @@ func (u *pluginUI) exchange(w http.ResponseWriter, r *http.Request, plugin strin
 			}
 			s.csrf = randomUIKey()
 			s.renewedAt = now
+			s.asset = randomUIKey()
+			if u.assetTokens == nil {
+				u.assetTokens = map[string]string{}
+			}
+			u.assetTokens[s.asset] = sid
 			u.sessions[sid] = s
 			sessionCSRF = s.csrf
+			sessionAsset = s.asset
 		} else {
 			ok = false
 		}
@@ -410,7 +525,7 @@ func (u *pluginUI) exchange(w http.ResponseWriter, r *http.Request, plugin strin
 	http.SetCookie(w, &http.Cookie{Name: "truss_ui", Value: sid, Path: "/ui/" + url.PathEscape(plugin) + "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: maxAge})
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "csrf": sessionCSRF})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "csrf": sessionCSRF, "asset": sessionAsset})
 }
 
 func (u *pluginUI) validCSRF(r *http.Request, g uiGrant) bool {
@@ -493,12 +608,14 @@ const uiShellHTML = `<!doctype html>
 <script nonce="{{.Nonce}}">(async()=>{
 const P={{.PluginJS}},BASE='/ui/'+encodeURIComponent(P)+'/',NONCE={{.NonceJS}};
 const statusEl=document.getElementById('status'),frame=document.getElementById('frame');
+let csrf='',asset='';
 const exchangeTicket=async(ticket)=>{
  const x=await fetch(BASE+'session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket})});
  if(!x.ok) throw new Error('ticket 无效、已使用或已过期；请重新运行 truss plugin ui '+P);
  const j=await x.json();
  history.replaceState(null,'',location.pathname);
- return j.csrf||'';
+ csrf=j.csrf||''; asset=j.asset||'';
+ return csrf;
 };
 window.addEventListener('hashchange',async()=>{
  const next=new URLSearchParams(location.hash.slice(1)).get('ticket'); if(!next)return;
@@ -507,17 +624,16 @@ window.addEventListener('hashchange',async()=>{
  catch(e){ statusEl.textContent=String(e&&e.message||e); }
 });
 try{
- let csrf='';
  let hash=new URLSearchParams(location.hash.slice(1)),ticket=hash.get('ticket');
  if(ticket) csrf=await exchangeTicket(ticket);
  if(!csrf){
   const s=await fetch(BASE+'session'); if(!s.ok) throw new Error('未登录：请运行 truss plugin ui '+P+'，或从工作台进入');
-  csrf=(await s.json()).csrf||'';
+  const j=await s.json(); csrf=j.csrf||''; asset=j.asset||'';
  }
  const ir=await fetch(BASE+'api/instances'); if(!ir.ok) throw new Error('未登录：请运行 truss plugin ui '+P+'，或从工作台进入');
  const instances=await ir.json();
  frame.addEventListener('load',()=>frame.contentWindow.postMessage({type:'truss.init',nonce:NONCE,plugin:P,instances},'*'));
- frame.src=BASE+'assets/'+{{.EntryJS}}+'?nonce='+encodeURIComponent(NONCE);
+ frame.src=BASE+(asset?'assets/'+encodeURIComponent(asset)+'/':'assets/')+{{.EntryJS}}+'?nonce='+encodeURIComponent(NONCE);
  window.addEventListener('message',async(ev)=>{
   if(ev.source!==frame.contentWindow||!ev.data||ev.data.nonce!==NONCE)return;
   const m=ev.data,reply={type:'truss.result',nonce:NONCE,id:m.id,ok:false};

@@ -9,7 +9,7 @@
 //
 // 本文件（router.go）：HTTP 路由注册与依赖注入，不含业务逻辑。
 //
-// truss: v2.0.0-alpha
+// truss: v2.7.5-alpha
 package httpapi
 
 import (
@@ -316,6 +316,9 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	mux.HandleFunc("POST /v1/repair", requireAdmin(handleRepair, deps.capability))
 	mux.HandleFunc("POST /v1/admin/stop", handleAdminStop(deps.stop, deps.capability.Token, deps.capability.Insecure))
 	mux.HandleFunc("POST /v1/admin/projects/ensure", handleAdminProjectEnsure(deps.capability.EnsureProjectToken, deps.capability.Token, deps.capability.Insecure))
+	// 018：项目注册管理。GET 列表（含运行态）与按 id 注销（只删注册文件）；仅 admin token。
+	mux.HandleFunc("GET /v1/admin/projects", handleAdminProjectList(deps.capability.ListProjects, deps.capability.Token, deps.capability.Insecure))
+	mux.HandleFunc("DELETE /v1/admin/projects/{id}", handleAdminProjectRemove(deps.capability.UnregisterProject, deps.capability.Token, deps.capability.Insecure))
 
 	// panic 统一只由最外层 withLogging 处理（它既回 500 又写 crash 现场）；这里不再包 recover（CR-073）。
 	// 只读 GET /v1/*（插件列表/状态/清单、日志、runs）统一要求管理员令牌（CR-182）。

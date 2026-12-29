@@ -3,7 +3,7 @@
 // 单 run 时把 project:/run: 写到 capability host；多 run 并发时 fail closed。
 // root 的 activeRunIDs/activeProjects 只做跨项目 runtime 的汇总与缓存保护。
 //
-// truss: v2.5.8-alpha
+// truss: v2.7.5-alpha
 
 package host
 
@@ -136,6 +136,13 @@ func (r *RunState) HasActiveProject(projectRoot string) bool {
 	r.rootsMu.Lock()
 	defer r.rootsMu.Unlock()
 	return r.activeProj[CanonicalProjectDir(projectRoot)] > 0
+}
+
+// ActiveProjectRuns returns the host-wide active run count registered for projectRoot.
+func (r *RunState) ActiveProjectRuns(projectRoot string) int {
+	r.rootsMu.Lock()
+	defer r.rootsMu.Unlock()
+	return r.activeProj[CanonicalProjectDir(projectRoot)]
 }
 
 // PreserveIDs returns a copy of all host-wide active run IDs for runs-cache protection.

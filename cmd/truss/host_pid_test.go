@@ -1,0 +1,86 @@
+// 本文件（host_pid_test.go）：runHost 的前台 PID 文件生命周期测试（018）。
+//
+// 验证：OnReady 后写 <data>/truss.pid 与 truss.addr；退出只删内容等于自己的 PID；
+// 启动失败清理自己的 PID；不删除已被其它 PID 接管的 PID 文件。
+//
+// truss: v2.7.5-alpha
+
+package main
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/TimeOoout/truss/internal/app"
+)
+
+func TestRunHostWritesPIDOnReadyAndRemovesOwnPID(t *testing.T) {
+	data := t.TempDir()
+	pidPath := filepath.Join(data, "truss.pid")
+	sawPID := ""
+	code := runHostWith(hostOptions{DataDir: data}, func(_ context.Context, cfg app.Config) error {
+		if cfg.OnReady == nil {
+			t.Fatal("runHost 必须注入 OnReady 以便写 PID/addr")
+		}
+		if _, err := os.Stat(pidPath); !os.IsNotExist(err) {
+			t.Fatalf("OnReady 前不应写 PID 文件: %v", err)
+		}
+		cfg.OnReady("127.0.0.1:39999")
+		raw, err := os.ReadFile(pidPath)
+		if err != nil {
+			t.Fatalf("OnReady 后应写 PID 文件: %v", err)
+		}
+		sawPID = strings.TrimSpace(string(raw))
+		if sawPID != strconv.Itoa(os.Getpid()) {
+			t.Fatalf("PID 文件应写当前进程 pid: got %q want %d", sawPID, os.Getpid())
+		}
+		addrRaw, err := os.ReadFile(filepath.Join(data, "truss.addr"))
+		if err != nil || strings.TrimSpace(string(addrRaw)) != "127.0.0.1:39999" {
+			t.Fatalf("OnReady 后应写实际地址: raw=%q err=%v", addrRaw, err)
+		}
+		return nil
+	})
+	if code != 0 || sawPID == "" {
+		t.Fatalf("runHostWith code=%d sawPID=%q", code, sawPID)
+	}
+	if _, err := os.Stat(pidPath); !os.IsNotExist(err) {
+		t.Fatalf("退出后应删除自己的 PID 文件: %v", err)
+	}
+}
+
+func TestRunHostFailureCleansOwnPID(t *testing.T) {
+	data := t.TempDir()
+	pidPath := filepath.Join(data, "truss.pid")
+	code := runHostWith(hostOptions{DataDir: data}, func(_ context.Context, cfg app.Config) error {
+		cfg.OnReady("127.0.0.1:39999")
+		return errors.New("boom")
+	})
+	if code != 1 {
+		t.Fatalf("app.run 失败应返回 1，实际 %d", code)
+	}
+	if _, err := os.Stat(pidPath); !os.IsNotExist(err) {
+		t.Fatalf("启动失败也应清理自己的 PID 文件: %v", err)
+	}
+}
+
+func TestRunHostPIDCleanupDoesNotRemoveForeignPID(t *testing.T) {
+	data := t.TempDir()
+	pidPath := filepath.Join(data, "truss.pid")
+	code := runHostWith(hostOptions{DataDir: data}, func(_ context.Context, cfg app.Config) error {
+		cfg.OnReady("127.0.0.1:39999")
+		// 模拟 PID 文件已被另一个宿主接管。
+		return os.WriteFile(pidPath, []byte("424242\n"), 0o644)
+	})
+	if code != 0 {
+		t.Fatalf("runHostWith code=%d", code)
+	}
+	raw, err := os.ReadFile(pidPath)
+	if err != nil || strings.TrimSpace(string(raw)) != "424242" {
+		t.Fatalf("退出时不得删除/改写其它 PID 的文件: raw=%q err=%v", raw, err)
+	}
+}

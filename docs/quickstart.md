@@ -79,7 +79,7 @@ truss status
 truss stop
 ```
 
-后台宿主日志在 `<data>/truss.log`，PID 在 `<data>/truss.pid`。M34 起 data 默认是 **exe 同级的 `.truss`**（可用 `-data` / `TRUSS_DATA` 覆盖），全局插件和宿主状态不再落在用户项目里。
+后台宿主日志在 `<data>/truss.log`；前台与 daemon 宿主启动就绪后都会写 `<data>/truss.pid` 与 `<data>/truss.addr`，`truss stop -data <data>` 可停止当前 dataDir 的宿主（前台也可 Ctrl+C 或 `POST /v1/admin/stop`）。M34 起 data 默认是 **exe 同级的 `.truss`**（可用 `-data` / `TRUSS_DATA` 覆盖），全局插件和宿主状态不再落在用户项目里。
 
 `Access is denied` / 打开日志失败 / 写项目 token 失败 / 创建实例锁失败通常是 Windows 数据目录或沙箱权限问题，不是项目损坏：确认宿主与 CLI 使用同一个可写 `-data`/`TRUSS_DATA`。Truss 启动会预检并尽量自保自有 dataDir（只动这个目录树，不碰 exe 安装目录、项目源码或工作区根 ACL）；若低权限令牌无法自修 ACL，改用普通终端启动宿主或换可写 `-data`，Windows 可用 `icacls "<dataDir>"` 检查。
 
@@ -105,6 +105,8 @@ truss> run -workflow default .
 ```
 
 M35 起每个项目有独立 runtime（scheduler/host/tokens/approvals）；不同项目的 workflow（含插件 workflow）可并发，同一项目内 run 仍串行。插件能力按插件 token 路由到所属项目 runtime。
+
+项目注册可以查看与注销：`truss project list`（宿主可达时含 runtime/active 运行态，不可达时离线扫描 `<data>/projects`）与 `truss project remove <project-id | 项目根目录 | project:<id>>`。remove 只注销注册（删除 `<data>/projects/<id>/{root.txt,project.token}`），**不删除项目源码/工作区**，保留 rounds/runs/插件数据；有活动 run 时宿主返回 409 拒绝。详见 [docs/cli.md](cli.md)。
 
 ### 自定义 AGENTS.md
 

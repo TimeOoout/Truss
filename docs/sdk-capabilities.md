@@ -1,6 +1,6 @@
 # SDK 能力清单
 
-> 版本：`v2.7.4-alpha`（2026-12-29）· 变更时同步 `.devnote` 与 ROADMAP
+> 版本：`v2.7.5-alpha`（2026-12-29）· 变更时同步 `.devnote` 与 ROADMAP
 
 ## 运行时矩阵
 

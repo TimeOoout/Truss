@@ -12,7 +12,7 @@
 //
 // 本文件（app.go）：组装点：注册表、日志、调度器、能力网关与 HTTP 生命周期。
 //
-// truss: v2.7.4-alpha
+// truss: v2.7.5-alpha
 package app
 
 import (
@@ -197,6 +197,8 @@ func Run(ctx context.Context, cfg Config) error {
 		AuthorizeProjectRun:    st.authorizeProjectRun,
 		AuthorizeRunProject:    st.authorizeRunProject,
 		EnsureProjectToken:     st.ensureProjectTokenForDir,
+		ListProjects:           st.listAdminProjects,
+		UnregisterProject:      st.unregisterProject,
 		HostForToken:           st.hostForPluginToken,
 		CallPluginForToken:     st.callPluginForToken,
 		BusPublishForToken:     st.busPublishForToken,

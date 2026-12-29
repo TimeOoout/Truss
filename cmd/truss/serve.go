@@ -1,6 +1,6 @@
 // 本文件（serve.go）：`truss serve`（前台/daemon）与 `truss stop` —— 后台宿主、PID 与日志（M33）。
 //
-// truss: v2.7.4-alpha
+// truss: v2.7.5-alpha
 package main
 
 import (
@@ -55,7 +55,7 @@ func runServe(args []string) int {
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（默认 exe 同级 .truss）")
 	idle := fs.Duration("idle-timeout", 30*time.Minute, "空闲回收阈值（0 关闭）")
 	daemon := fs.Bool("daemon", false, "脱离终端在后台启动宿主；PID/日志写入 data 目录")
-	stop := fs.Bool("stop", false, "停止由 -daemon 启动的宿主（等价 truss stop）")
+	stop := fs.Bool("stop", false, "停止当前 dataDir 下的宿主（前台或 -daemon，等价 truss stop）")
 	repl := fs.Bool("repl", stdinIsTerminal(), "前台启动时提供交互 REPL（终端默认）")
 	if err := fs.Parse(args); err != nil {
 		if err == flag.ErrHelp {
@@ -236,7 +236,7 @@ func stopHost(dataDir string) int {
 	data, pidPath, _ := daemonPaths(dataDir)
 	raw, err := os.ReadFile(pidPath)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "truss stop: 没有找到 PID 文件（先 truss serve -daemon）:", err)
+		fmt.Fprintln(os.Stderr, "truss stop: 没有找到 PID 文件（前台或 -daemon 宿主启动后都会写 <data>/truss.pid；先 truss serve）:", err)
 		return 1
 	}
 	pid, err := strconv.Atoi(strings.TrimSpace(string(raw)))
@@ -246,7 +246,7 @@ func stopHost(dataDir string) int {
 	}
 	addrRaw, err := os.ReadFile(filepath.Join(data, "truss.addr"))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "truss stop: 缺少 truss.addr，无法确认 daemon 身份:", err)
+		fmt.Fprintln(os.Stderr, "truss stop: 缺少 truss.addr，无法确认宿主身份:", err)
 		return 1
 	}
 	addr := strings.TrimSpace(string(addrRaw))

@@ -3,11 +3,14 @@
 // RuntimeManager 以泛型 runtime 值 + 回调端口工作；stack 仍负责真正的 fork、capability
 // 装配与 scheduler 启动/停止，host 负责锁内的缓存判定、generation 重试和失效。
 //
-// truss: v2.5.8-alpha
+// truss: v2.7.5-alpha
 
 package host
 
-import "context"
+import (
+	"context"
+	"fmt"
+)
 
 // RuntimeHooks are the caller-provided operations for one project runtime type.
 type RuntimeHooks[T any] struct {
@@ -36,6 +39,10 @@ type RuntimeManager[T any] struct {
 func (m *RuntimeManager[T]) Get(ctx context.Context, pc *ProjectContext[T]) (T, error) {
 	var zero T
 	m.Registry.Lock()
+	if pc.retired {
+		m.Registry.Unlock()
+		return zero, fmt.Errorf("%w: %s", ErrProjectNotRegistered, pc.ID)
+	}
 	if m.Hooks.Valid(pc, pc.Runtime) {
 		rt := pc.Runtime
 		m.Registry.Unlock()
@@ -48,6 +55,10 @@ func (m *RuntimeManager[T]) Get(ctx context.Context, pc *ProjectContext[T]) (T, 
 	defer pc.runtimeBuildMu.Unlock()
 	for {
 		m.Registry.Lock()
+		if pc.retired {
+			m.Registry.Unlock()
+			return zero, fmt.Errorf("%w: %s", ErrProjectNotRegistered, pc.ID)
+		}
 		if m.Hooks.Valid(pc, pc.Runtime) {
 			rt := pc.Runtime
 			m.Registry.Unlock()
@@ -69,6 +80,12 @@ func (m *RuntimeManager[T]) Get(ctx context.Context, pc *ProjectContext[T]) (T, 
 			return zero, err
 		}
 		m.Registry.Lock()
+		// 项目在 Build 期间被注销：丢弃并停止新 runtime，绝不装回已退役的上下文。
+		if pc.retired {
+			m.Registry.Unlock()
+			m.Hooks.Stop(ctx, rt)
+			return zero, fmt.Errorf("%w: %s", ErrProjectNotRegistered, pc.ID)
+		}
 		// CR-278：build 期间发生 reload/spec/stopAll invalidation，丢弃这次构建的旧快照并重试。
 		if pc.RuntimeGen != gen {
 			m.Registry.Unlock()

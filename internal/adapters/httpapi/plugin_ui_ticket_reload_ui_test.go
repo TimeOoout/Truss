@@ -1,7 +1,7 @@
 // 本文件（plugin_ui_ticket_reload_ui_test.go）：插件 UI 壳页在同一标签收到新 #ticket=
 // 时必须换票并整页重载（反馈：升级后 fragment 导航不会重载旧 JS/bundle）。
 //
-// truss: v2.7.1-alpha
+// truss: v2.7.5-alpha
 
 package httpapi
 
@@ -85,9 +85,9 @@ const fetch = async (url, opts = {}) => {
   calls.push({ url: u, method, body: String(opts.body || '') });
   if (u.endsWith('/session') && method === 'POST') {
     if (postStatus !== 200) return { ok: false, status: postStatus, json: async () => ({ error: 'bad ticket' }) };
-    return { ok: true, status: 200, json: async () => ({ csrf: 'csrf-new' }) };
+    return { ok: true, status: 200, json: async () => ({ csrf: 'csrf-new', asset: 'asset-new' }) };
   }
-  if (u.endsWith('/session')) return { ok: true, status: 200, json: async () => ({ csrf: 'csrf-old' }) };
+  if (u.endsWith('/session')) return { ok: true, status: 200, json: async () => ({ csrf: 'csrf-old', asset: 'asset-old' }) };
   if (u.endsWith('/api/instances')) return { ok: true, status: 200, json: async () => [] };
   return { ok: false, status: 404, json: async () => ({}) };
 };
@@ -104,7 +104,7 @@ vm.runInContext(script, sandbox, { filename: 'shell.js' });
   await new Promise((r) => setTimeout(r, 40));
   assert.strictEqual(status.textContent, '', 'initial shell init failed: ' + status.textContent);
   assert.ok(calls.some((c) => c.url === '/ui/demo/session' && c.method === 'GET'), 'initial session fetch missing');
-  assert.ok(frame.src.startsWith('/ui/demo/assets/index.html?nonce='), 'initial frame src wrong: ' + frame.src);
+  assert.ok(frame.src.startsWith('/ui/demo/assets/asset-old/index.html?nonce='), 'initial frame src must carry the session asset token: ' + frame.src);
   assert.strictEqual((listeners.hashchange || []).length, 1, 'hashchange listener must be registered before initial ticket handling');
 
   // Same-tab new #ticket=: consume the new ticket, replace the URL hash, reload the whole document.

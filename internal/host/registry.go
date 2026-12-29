@@ -3,7 +3,7 @@
 // Registry 只保存 ProjectContext 指针与 token → canonical truss.project 目录映射；
 // 调用方读 map 时持有 Lock，项目 runtime 等 app 领域状态仍由泛型 T 承载。
 //
-// truss: v2.5.8-alpha
+// truss: v2.7.5-alpha
 
 package host
 
@@ -194,4 +194,63 @@ func (r *ProjectRegistry[T]) AuthorizeRunProject(token, id string, getRunRoot fu
 		return false
 	}
 	return CanonicalProjectDir(runRoot) == CanonicalProjectDir(filepath.Dir(canon))
+}
+
+// Current reports whether pc is still the registered context for its project dir.
+// Callers use it after acquiring project locks to detect a concurrent unregister.
+func (r *ProjectRegistry[T]) Current(pc *ProjectContext[T]) bool {
+	if pc == nil || strings.TrimSpace(pc.PjDir) == "" {
+		return false
+	}
+	canon := CanonicalProjectDir(pc.PjDir)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.ProjectsLocked()[canon] == pc
+}
+
+// ContextByID returns the in-memory project context for a 16-hex project id, if loaded.
+func (r *ProjectRegistry[T]) ContextByID(id string) *ProjectContext[T] {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, pc := range r.ProjectsLocked() {
+		if pc.ID == id {
+			return pc
+		}
+	}
+	return nil
+}
+
+// Unregister removes the in-memory context and invalidates every token bound to it
+// (both the context's own token and any token mapped to the same project dir).
+// The context is marked retired, its cached runtime is detached and returned so the
+// caller can stop it outside the registry lock, and late runtime builds fail.
+// Registration files are not touched here; see RemoveProjectRegistration.
+// Callers must refuse unregistration while runs are active.
+func (r *ProjectRegistry[T]) Unregister(pjDir string) (*ProjectContext[T], T) {
+	var zero T
+	canon := CanonicalProjectDir(pjDir)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	projects := r.ProjectsLocked()
+	tokens := r.TokensLocked()
+	ctx := projects[canon]
+	if ctx == nil {
+		// 防御性清理：即使项目上下文缺失，也不留下指向该项目的 token 映射。
+		for tok, dir := range tokens {
+			if dir == canon {
+				delete(tokens, tok)
+			}
+		}
+		return nil, zero
+	}
+	delete(projects, canon)
+	for tok, dir := range tokens {
+		if dir == canon || tok == ctx.Token {
+			delete(tokens, tok)
+		}
+	}
+	ctx.retired = true
+	rt := ctx.Runtime
+	ctx.Runtime = zero
+	return ctx, rt
 }

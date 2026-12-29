@@ -1,6 +1,6 @@
 # MCP 治理面与写工具
 
-`truss mcp` 以 stdio 运行 MCP（JSON-RPC 2.0）。默认只暴露只读治理工具与 round 检查点写；写操作需要显式加 `-allow-write`，并且通过运行中的 Truss 宿主 HTTP 执行（读取 `-data` 下 `admin.token`，连接 `-addr`，默认 `127.0.0.1:7777`）。
+`truss mcp` 以 stdio 运行 MCP（JSON-RPC 2.0）。默认只暴露只读治理工具与 round 检查点写；写操作需要显式加 `-allow-write`，并且通过运行中的 Truss 宿主 HTTP 执行（读取 `-data` 下 `admin.token`，连接 `-addr`，默认 `127.0.0.1:7777`）。除工具外，MCP 还通过 `resources/list` / `resources/read` 按需提供内嵌的 docs/指南/规则，见下方 Resources 一节。
 
 ```bash
 truss mcp -data .truss -addr 127.0.0.1:7777 -allow-write
@@ -8,27 +8,97 @@ truss mcp -data .truss -addr 127.0.0.1:7777 -allow-write
 
 ## 工具
 
-默认（只读 + 检查点）：
+`tools/list` 的真实定义来自 `internal/adapters/mcp/tools.go` 的 `toolDefinitions(false|true)`：默认 13 个，`-allow-write` 再追加 14 个（共 27 个）。下面两张表与代码由 `internal/adapters/mcp/docs_sync_test.go` 同步校验：默认表必须等于 `toolDefinitions(false)`，追加表必须等于 `toolDefinitions(true)` 减去默认表。
 
-- `project_check` / `check` / `repair`（dry-run，不写回）
-- `status` / `logs` / `twc_context` / `round_state`
-- `round_start` / `round_finish` / `round_renew`（经宿主 HTTP + 项目令牌；状态写宿主 dataDir 的 `projects/<projectID>/rounds.json` 生命周期索引与 `rounds/<roundId>.json` RoundJournal，lease 也在该状态中）
+### 默认（只读 + 检查点）
 
-`-allow-write` 追加（具名写操作，不提供任意文件/shell 写入）：
+| 工具 | 读写 | 作用 |
+|---|---|---|
+| `project_check` | 只读 | 对 TWC 项目做确定性检查（project check）；`dir` 为空时从当前目录向上找 `truss.project/` |
+| `check` | 只读 | 把一批插件清单交给 TrussGate 校验（与 `POST /v1/check` 同一套规则） |
+| `repair` | 只读（dry-run） | 计算带预算的修复计划并返回修复后的清单供审阅；不写回任何项目文件 |
+| `status` | 只读 | 返回数据目录的离线状态快照（已安装插件记录）；不查询运行中的宿主进程 |
+| `twc_context` | 只读 | 返回 workflow 节点的最小 context pack（brief/acceptance/upstream/nodeSpec），不创建 round；`workflow` 省略时仅在唯一 workflow 时自动选择 |
+| `round_start` | 写（检查点） | 开始一轮 M30 检查点：write round 占项目写锁且唯一；read round 存独立只读记录、不占写锁、不授权编辑、30 分钟过期 |
+| `round_finish` | 写（检查点） | 结束当前 M30 round：校验 round id/fencingToken/stateVersion，跑 `project.CheckProjectDir` 门禁，写 handoff 并递增 stateVersion |
+| `round_state` | 只读（经宿主 HTTP） | 读取项目的 round 检查点状态（stateVersion / round / last） |
+| `round_journal` | 只读（经宿主 HTTP） | 读取 RoundJournal（`truss.round-journal/v1`，decisions/actions/runIds/artifacts） |
+| `round_renew` | 写（检查点） | 续租当前 round 的 lease（round id + fencingToken，延长 1 小时） |
+| `goal_status` | 只读（经宿主 HTTP） | 读取项目当前 goal 状态（Host 持有；无 active goal 返回 `active:false`） |
+| `goal_context` | 只读（经宿主 HTTP） | 读取当前 goal/stage 的上下文（目标、当前阶段、验收节点、预算用量） |
+| `logs` | 只读 | 返回最近一个日志会话的事件（`events.jsonl` 末尾 N 条） |
 
-| 工具 | 作用 |
+`round_start` / `round_finish` / `round_renew` 经宿主 HTTP + 项目令牌操作宿主 dataDir 的 `projects/<projectID>/rounds.json` 生命周期索引与 `rounds/<roundId>.json` RoundJournal，lease 也在该状态中；`round_state` / `round_journal` / `goal_status` / `goal_context` 同样经宿主 HTTP 读取。
+
+### `-allow-write` 追加（具名写操作）
+
+| 工具 | 读写 | 作用 |
+|---|---|---|
+| `workflow_run` | 写 | 非阻塞启动项目 workflow（`POST /v1/project/run/async`），返回 runId/当前状态；active round 内需传 `roundId`/`fencing` |
+| `run_list` | 读 | 查询宿主运行历史（`GET /v1/runs`） |
+| `run_get` | 读 | 查询单个 run 状态 / `pendingDecision`（`GET /v1/runs/{id}`） |
+| `run_answer` | 写 | 回答等待中的 workflow decision 节点（`POST /v1/runs/{id}/answer`）：`{run（或 id）, node, answer}` |
+| `twc_plan` | 读/写 | 调用 TWC planner（`POST /v1/twc/plan`）；`apply=true` 才写回项目 |
+| `twc_apply` | 写 | 同 `twc_plan` 并强制 `apply=true`（候选校验通过后写回项目） |
+| `plugin_install` | 写 | 安装本地 python/exec/wasm 插件 zip（`POST /v1/plugins/install`）：`{path}` |
+| `plugin_uninstall` | 写 | 卸载插件（`DELETE /v1/plugins/{id}`） |
+| `plugin_open` | 写 | 按需打开插件及硬依赖闭包 |
+| `plugin_call` | 写 | standalone 插件直调（无项目/无 round；管理员 `POST /v1/plugins/call`）：`{plugin, tool, input}`，返回 plugin/version/data。属于 `-allow-write`，不在默认工具里 |
+| `plugin_close` | 写 | 关闭插件（含依赖它的运行中插件） |
+| `approval_list` | 读 | 列出运行时权限审批（默认全部；`status=pending` 过滤，`project` 可选项目目录） |
+| `approval_answer` | 写 | 审批一个 pending 权限申请（`POST /v1/approvals/{id}/decision`）：`{id, decision:"approve" 或 "deny", scope:"once" 或 "run", reason?, project?}`；MCP 通道 actor 自动是 `agent`，不能批准 human-only 请求（`by` 不再接受） |
+| `goal_action` | 写 | Goal Host API（start/status/context/next/check/finish/abort），`payload` 为完整 JSON 参数（`dir` 由 MCP cwd 解析） |
+
+`-allow-write` 列表里的读工具（`run_list` / `run_get` / `approval_list`）也只在显式授权后出现；未加 `-allow-write` 时它们既不在 `tools/list` 中，也不可调用。所有追加工具都是具名操作，不提供任意文件写或 shell。
+
+## Resources
+
+MCP `initialize` 声明 `resources` 能力；客户端通过 `resources/list` 发现资源，用 `resources/read`（参数 `{uri}`）按需读取，避免把整本手册塞进上下文。所有资源返回 `text/markdown`，内容来自内嵌的 `docs/*.md`；读取不存在的 URI 会返回明确错误。
+
+### 固定的 `truss://` 资源
+
+| URI | 内容 |
 |---|---|
-| `workflow_run` | 非阻塞启动项目 workflow（POST `/v1/project/run/async`）；参数 `dir` / `workflow` / `roundId` / `fencing` / `inputs` |
-| `run_list` / `run_get` | 查询运行历史与状态（含 `pendingDecision`） |
-| `run_answer` | 回答等待中的 decision：`{run, node, answer}`（POST `/v1/runs/{id}/answer`） |
-| `twc_plan` / `twc_apply` | 调用 TWC planner；`twc_apply` 强制 `apply=true` 写回候选 |
-| `plugin_install` | 安装本地插件 zip：`{path}` |
-| `plugin_uninstall` / `plugin_open` / `plugin_close` | 插件生命周期（节点 id `name@version`） |
-| `approval_list` | 读：列出运行时权限审批（`status` 可选过滤，`project` 可选项目目录） |
-| `approval_answer` | 写：审批 pending 申请：`{id, decision:"approve"|"deny", scope:"once"|"run", reason?, project?}`；MCP 通道 actor 自动是 `agent`，不能批准 human-only 请求（`by` 不再接受） |
+| `truss://schema/twc` | TWC L1 schema（`docs/twc-schemas.md`）：project / workspace / workflow 契约与 P-*/W-* 规则 |
+| `truss://schema/plugin-manifest` | 插件 manifest schema（`docs/manifest.md`）：plugin.json 字段与 M-* 规则 |
+| `truss://guide/plugin` | 写插件指南（manifest + SDK 能力） |
+| `truss://guide/plugin-ui` | 插件 Web UI 指南：静态资源、ticket/cookie、postMessage bridge 与 CSP |
+| `truss://guide/workbench` | 工作台指南：登录、快照、控制操作、SSE 与自动刷新 |
+| `truss://guide/workflow` | workflow 指南：workflow JSON、decision 节点与检查点 |
+| `truss://guide/quickstart` | Quickstart：单 exe 开始项目 |
+| `truss://guide/agent-hooks` | Agent hooks 指南：hook 与 decision 交互 |
+| `truss://guide/cli` | CLI 与 HTTP 端点对照 |
+| `truss://guide/mcp` | 本指南：MCP 工具、写工具边界与文档资源入口 |
+| `truss://guide/architecture` | 架构、包结构与边界 |
+| `truss://guide/templates` | project init 模板接口 |
+| `truss://guide/notes` | 随笔：临时、尚未规划的想法池（不承诺路线） |
+
+### 通用文档入口 `truss://doc/<topic>`
+
+`truss://doc/<topic>` 覆盖 `contractdocs.Topics()` 的全部专题，`resources/list` 会把每个 `truss://doc/<id>` 连同 contractdocs 的描述一并列出，客户端无需硬编码即可发现。topic 列表：
+
+- `truss://doc/plugin` — 写插件：manifest、SDK 能力与入口
+- `truss://doc/plugin-ui` — 插件 Web UI：静态资源、ticket/cookie、postMessage bridge 与 CSP
+- `truss://doc/workbench` — 本地工作台：登录、快照、控制操作、SSE 与自动刷新
+- `truss://doc/notes` — 随笔：临时、尚未规划的想法池（不承诺路线）
+- `truss://doc/workflow` — workflow / project / workspace schema 与 decision 字段
+- `truss://doc/schema` — TWC L1 schema（project / workspace / workflow）
+- `truss://doc/quickstart` — 单 exe 开始项目（CLI / agent / template）
+- `truss://doc/agent-hooks` — agent hook 与 workflow decision 交互
+- `truss://doc/mcp` — MCP 治理面与写工具（即本文件）
+- `truss://doc/cli` — CLI 与 HTTP 对照
+- `truss://doc/templates` — project init 模板接口
+- `truss://doc/architecture` — 架构、包结构与边界
+
+读取未知 topic 会返回明确错误并列出可用 topic。`truss://doc/<topic>` 与 `truss docs <topic>` 共用 `contractdocs.ReadTopic`，内容一致；`truss docs`（不带 topic）列出全部专题，`truss explain <RULE-ID>` 等价于规则查询。
+
+### 规则查询
+
+`truss://rule/<RULE-ID>`（如 `truss://rule/P-026`、`truss://rule/M-000`）返回 docs 中匹配该规则编号的表格行与来源，等价于 `truss explain <RULE-ID>`。规则编号格式不合法或文档中不存在时返回错误。规则按编号动态解析，不在 `resources/list` 中逐条枚举；`resources/list` 列出上面的固定资源和全部 `truss://doc/<topic>`。
 
 ## 边界
 
 - 未启动宿主 / 没有 `admin.token` 时，写工具返回清晰错误；
 - `workflow_run` 走异步端点，返回预分配 runId 与当前状态（`starting` / `running` / `waiting` / `succeeded` / `failed`）。若启动等待窗口超时，仍返回同一个 `runId` 且 `status=starting`：用 `run_get` 轮询它，**不要因超时重试 workflow_run**（重试会新建 run）。遇到 `decision` 节点后用另一个 MCP 客户端、CLI（`truss twc answer`）或直接 `POST /v1/runs/{id}/answer` 回答；
+- resources 只读取内嵌 `docs/*.md` 与规则表，不按 URI 读取任意文件路径，也不提供 shell；
 - MCP 只做工具层，不托管会话、不自己开子 agent；`truss hook` 负责把 agent 引到 Truss workflow。

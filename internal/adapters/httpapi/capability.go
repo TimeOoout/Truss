@@ -2,7 +2,7 @@
 //
 // 身份从 X-Truss-Token 解析而不是相信请求体：否则插件可以冒充别人，按别人的能力策略调用。
 //
-// truss: v2.3.0-alpha
+// truss: v2.7.5-alpha
 
 package httpapi
 
@@ -70,6 +70,10 @@ type CapabilityDeps struct {
 	AuthorizeRunProject func(token, id string) bool
 	// EnsureProjectToken 是宿主级（admin）为项目签发/重建 project token 的动作（0082 route B）。
 	EnsureProjectToken func(dir string) (map[string]any, error)
+	// ListProjects 返回已注册项目列表（磁盘注册 + 宿主内存 runtime/active 状态，018）；nil → 503。
+	ListProjects func() (any, error)
+	// UnregisterProject 注销项目注册（只删注册文件，不删项目源码/工作区；018）；nil → 503。
+	UnregisterProject func(ctx context.Context, id string) (any, error)
 	// M35/CR-240：项目 token 的只读 runs 过滤。
 	ListRunsForProject func(dir string) (any, error)
 	GetRunForProject   func(dir, id string) (any, error)

@@ -1,6 +1,6 @@
 // 本文件（plugin_ui_test.go）：0096 UI ticket/cookie、跨插件隔离、sandbox CSP 与 bridge 后端的 HTTP 合约测试。
 //
-// truss: v2.6.2-alpha
+// truss: v2.7.5-alpha
 
 package httpapi
 
@@ -20,6 +20,12 @@ import (
 
 func TestPluginUITicketCookieCrossPluginAndCSP(t *testing.T) {
 	var called []string
+	assets := map[string]string{
+		"index.html":   "<h1>plugin ui</h1>",
+		"style.css":    "body{color:#111}",
+		"app.js":       "window.demo=1",
+		"img/logo.png": "PNG",
+	}
 	deps := PluginUIDeps{
 		Info: func(p string) (PluginUIInfo, error) {
 			if p == "demo" || p == "other" {
@@ -28,8 +34,10 @@ func TestPluginUITicketCookieCrossPluginAndCSP(t *testing.T) {
 			return PluginUIInfo{}, UIInfoError(p)
 		},
 		Asset: func(p, rel string) ([]byte, error) {
-			if p == "demo" && rel == "index.html" {
-				return []byte("<h1>plugin ui</h1>"), nil
+			if p == "demo" {
+				if data, ok := assets[rel]; ok {
+					return []byte(data), nil
+				}
 			}
 			return nil, io.EOF
 		},
@@ -96,7 +104,8 @@ func TestPluginUITicketCookieCrossPluginAndCSP(t *testing.T) {
 		t.Fatalf("exchange failed: %d %s", r.StatusCode, body)
 	}
 	var exchangeBody struct {
-		CSRF string `json:"csrf"`
+		CSRF  string `json:"csrf"`
+		Asset string `json:"asset"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&exchangeBody)
 	r.Body.Close()
@@ -109,12 +118,22 @@ func TestPluginUITicketCookieCrossPluginAndCSP(t *testing.T) {
 	if uiCookie == nil || !uiCookie.HttpOnly || uiCookie.SameSite != http.SameSiteStrictMode || uiCookie.Path != "/ui/demo/" {
 		t.Fatalf("bad UI cookie: %+v", uiCookie)
 	}
-	if exchangeBody.CSRF == "" {
-		t.Fatal("session exchange must return per-session CSRF token")
+	if exchangeBody.CSRF == "" || len(exchangeBody.Asset) != 48 || exchangeBody.Asset == uiCookie.Value || exchangeBody.Asset == exchangeBody.CSRF {
+		t.Fatalf("session exchange must return per-session CSRF and asset tokens: csrf=%q asset=%q cookie=%q", exchangeBody.CSRF, exchangeBody.Asset, uiCookie.Value)
 	}
 	uiWrite := map[string]string{"Content-Type": "application/json", "Origin": srv.URL, "X-Truss-CSRF": exchangeBody.CSRF}
 	if r := do(http.MethodGet, "/ui/demo/session", "", nil); r.StatusCode != 200 {
 		t.Fatalf("existing cookie GET session should return csrf: %d", r.StatusCode)
+	} else {
+		var sess struct {
+			CSRF  string `json:"csrf"`
+			Asset string `json:"asset"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&sess)
+		r.Body.Close()
+		if sess.CSRF != exchangeBody.CSRF || sess.Asset != exchangeBody.Asset {
+			t.Fatalf("GET session must return the same csrf and asset: %+v vs %+v", sess, exchangeBody)
+		}
 	}
 	if r := do(http.MethodPost, "/ui/demo/session", `{"ticket":"`+tk.Ticket+`"}`, nil); r.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("ticket must be single-use: %d", r.StatusCode)
@@ -167,6 +186,45 @@ func TestPluginUITicketCookieCrossPluginAndCSP(t *testing.T) {
 	if sr.StatusCode != http.StatusGatewayTimeout || !strings.Contains(string(sb2), `"timeout"`) {
 		t.Fatalf("timeout mapping wrong: %d %s", sr.StatusCode, sb2)
 	}
+	// A sandboxed iframe cannot send truss_ui. The shell instead loads assets
+	// under /assets/<session-asset-token>/... and relative files inherit it.
+	noCookie := func(path string) *http.Response {
+		resp, err := http.Get(srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp
+	}
+	for rel, want := range assets {
+		resp := noCookie("/ui/demo/assets/" + exchangeBody.Asset + "/" + rel)
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK || string(body) != want {
+			t.Fatalf("token asset %s without cookie failed: status=%d body=%q", rel, resp.StatusCode, body)
+		}
+		if rel == "index.html" {
+			csp := resp.Header.Get("Content-Security-Policy")
+			if !strings.Contains(csp, "sandbox allow-scripts") || strings.Contains(csp, "allow-same-origin") {
+				t.Fatalf("token asset CSP lost sandbox: %q", csp)
+			}
+		}
+	}
+	if resp := noCookie("/ui/demo/assets/index.html"); resp.StatusCode != http.StatusUnauthorized {
+		resp.Body.Close()
+		t.Fatalf("legacy asset path without cookie must stay 401: %d", resp.StatusCode)
+	}
+	if resp := noCookie("/ui/demo/assets/" + strings.Repeat("0", 48) + "/index.html"); resp.StatusCode != http.StatusUnauthorized {
+		resp.Body.Close()
+		t.Fatalf("unknown asset token must be 401: %d", resp.StatusCode)
+	}
+	if resp := noCookie("/ui/other/assets/" + exchangeBody.Asset + "/index.html"); resp.StatusCode != http.StatusUnauthorized {
+		resp.Body.Close()
+		t.Fatalf("asset token must not work for another plugin: %d", resp.StatusCode)
+	}
+	if resp := noCookie("/ui/demo/api/instances"); resp.StatusCode != http.StatusUnauthorized {
+		resp.Body.Close()
+		t.Fatalf("asset token must not authorize the API: %d", resp.StatusCode)
+	}
 	ar := do(http.MethodGet, "/ui/demo/assets/index.html", "", nil)
 	ab, _ := io.ReadAll(ar.Body)
 	ar.Body.Close()
@@ -178,6 +236,41 @@ func TestPluginUITicketCookieCrossPluginAndCSP(t *testing.T) {
 		!strings.Contains(assetCSP, "frame-ancestors 'self' "+srv.URL) ||
 		!strings.Contains(assetCSP, "connect-src 'none'") {
 		t.Fatalf("asset CSP must sandbox top-level HTML too: %d %q", ar.StatusCode, ar.Header)
+	}
+}
+
+func TestPluginUIAssetTokenExpiresWithSessionAndPluginIsolation(t *testing.T) {
+	deps := PluginUIDeps{Info: func(p string) (PluginUIInfo, error) {
+		if p == "demo" {
+			return PluginUIInfo{Name: p, Version: "1.0.0", AssetEntry: "index.html"}, nil
+		}
+		return PluginUIInfo{}, UIInfoError(p)
+	}}
+	u := newPluginUI(deps)
+	tok := randomUIKey()
+	u.sessions["sid"] = uiGrant{plugin: "demo", version: "1.0.0", asset: tok, expires: time.Now().Add(time.Minute)}
+	u.assetTokens[tok] = "sid"
+	if _, ok := u.grantFromAssetToken("other", tok); ok {
+		t.Fatal("asset token must not cross plugins")
+	}
+	// 跨插件不匹配只拒绝，不得销毁原插件的有效会话/asset token。
+	if _, ok := u.sessions["sid"]; !ok {
+		t.Fatal("mismatched plugin must not remove the live session")
+	}
+	if _, ok := u.assetTokens[tok]; !ok {
+		t.Fatal("mismatched plugin must not remove the live asset token")
+	}
+	// 换成已过期会话再验证清理。
+	u.sessions["sid"] = uiGrant{plugin: "demo", version: "1.0.0", asset: tok, expires: time.Now().Add(-time.Second)}
+	u.assetTokens[tok] = "sid"
+	u.mu.Lock()
+	u.cleanupLocked(time.Now())
+	u.mu.Unlock()
+	if _, ok := u.sessions["sid"]; ok {
+		t.Fatal("expired session must be removed")
+	}
+	if _, ok := u.assetTokens[tok]; ok {
+		t.Fatal("expired session's asset token must be removed")
 	}
 }
 

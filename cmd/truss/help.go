@@ -1,6 +1,6 @@
 // 本文件（help.go）：`truss help` 与顶层 `--help` 的统一命令目录（M31）。
 //
-// truss: v2.7.2-alpha
+// truss: v2.7.5-alpha
 package main
 
 import (
@@ -24,11 +24,11 @@ var topLevelHelp = []helpEntry{
 	{"explain", "explain <RULE-ID>（查单条校验规则：含义、来源）"},
 	{"approval", "list/show/approve/deny 运行时权限审批（M32）"},
 	{"goal", "goal start/status/context/next/check/finish/abort（项目目标状态机）"},
-	{"project", "project check / init / activate"},
+	{"project", "project check / init / activate / list / remove（项目注册管理）"},
 	{"workspace", "workspace check"},
 	{"run", "执行项目 workflow；run list / run get <id> 查历史"},
 	{"serve", "启动宿主（前台/ -daemon 后台）；-stop 或 truss stop 停止"},
-	{"stop", "停止 truss serve -daemon 启动的后台宿主"},
+	{"stop", "停止当前 dataDir 下的宿主（前台或 -daemon）"},
 	{"twc", "context、round、plan、answer 等 TWC 工作流工具"},
 	{"hook", "agent 宿主 hook（session-start / pre-tool / post-tool；-host claude-code）"},
 	{"mcp", "stdio MCP 治理面（默认只读；-allow-write 启用写工具）"},
@@ -65,7 +65,7 @@ func helpFor(name string) (string, bool) {
 	case "goal":
 		return "用法: truss goal start -file <goal.json> [-dir 目录] [-addr 地址] [-data 目录] [-session <session-id>]\n      truss goal status|context|next|check|finish|abort [-dir 目录] [-addr 地址] [-data 目录]\n      truss goal finish -outcome done|failed [-reason 文本]", true
 	case "project":
-		return "用法: truss project check [-json] [目录]\n      truss project init [-force] [-template <名字|目录>] [-templates-dir <根>] [-list] [项目目录]\n      truss project activate [-data 目录] [项目目录]", true
+		return "用法:\n  truss project check [-json] [目录]\n  truss project init [-force] [-template <名字|目录>] [-templates-dir <根>] [-list] [项目目录]\n  truss project activate [-data 目录] [项目目录]\n  truss project list [-json] [-addr 地址] [-data 目录]\n  truss project remove <project-id | 项目根目录 | project:<id>> [-addr 地址] [-data 目录]\n\nproject list：宿主可达时走 GET /v1/admin/projects（含 runtime/active 运行态）；不可达时离线扫描 <data>/projects 注册目录，-json 输出同一字段结构。\nproject remove：宿主可达时走 DELETE /v1/admin/projects/{id}；仅连接失败时离线删除注册文件并提示。只注销注册（<data>/projects/<id>/root.txt、project.token），不删除项目源码/工作区，保留 rounds/runs/插件数据；有活动 run 时宿主拒绝（409）。", true
 	case "workspace":
 		return "用法: truss workspace check [-json] [目录]", true
 	case "run":
@@ -93,9 +93,9 @@ func helpFor(name string) (string, bool) {
 	case "repair":
 		return "用法: truss repair [-budget N] [manifest.json...] [-addr 地址] [-data 目录]", true
 	case "serve":
-		return "用法: truss serve [-addr 地址] [-data 目录] [-idle-timeout 时长] [-daemon|-stop] [-repl=true|false]\n无子命令启动宿主等价于 truss serve；终端默认启动 REPL，-daemon 脱离终端并写 data/truss.pid 与 data/truss.log。", true
+		return "用法: truss serve [-addr 地址] [-data 目录] [-idle-timeout 时长] [-daemon|-stop] [-repl=true|false]\n无子命令启动宿主等价于 truss serve；终端默认启动 REPL；-daemon 脱离终端并写 data/truss.log。前台与 daemon 宿主启动就绪后都写 data/truss.pid 与 data/truss.addr（退出时只清理自己的 PID），都可用 truss stop 或 POST /v1/admin/stop（X-Truss-Token: admin.token，body {\"pid\":<pid>}）停止；前台也可 Ctrl+C。", true
 	case "stop":
-		return "用法: truss stop [-data 数据目录]\n停止 daemon 启动的宿主并清理 PID 文件。", true
+		return "用法: truss stop [-data 数据目录]\n停止当前 dataDir 下的宿主（前台或 serve -daemon 启动）并清理 PID/addr 文件；读 <data>/truss.pid，向 <data>/truss.addr 的 POST /v1/admin/stop 发送 {\"pid\":<pid>}（X-Truss-Token: admin.token）。前台宿主也可直接 Ctrl+C。", true
 	case "build":
 		return "用法: truss build [--target=exec|wasm|python] [--out 目录] [--work 目录] [--go go路径] [--data 数据目录] [插件源码目录]\n构建插件包；默认输出到 .truss/.temp。", true
 	case "help":
@@ -109,7 +109,7 @@ func helpFor(name string) (string, bool) {
 // command must be present in replDispatch (guarded by repl_sync_test.go).
 var replUnavailableHelp = map[string]string{
 	"serve": "当前 REPL 已经在一个前台本地服务里；后台启动宿主请在 REPL 外运行 truss serve -daemon",
-	"stop":  "stop 用于停止 truss serve -daemon 启动的宿主，请在 REPL 外运行；退出当前前台宿主请输入 quit",
+	"stop":  "stop 用于停止当前 dataDir 下的宿主（前台或 daemon），请在 REPL 外运行；退出当前前台宿主请输入 quit",
 	"mcp":   "MCP 需要独立的 stdio 会话，请在 REPL 外运行 truss mcp",
 }
 

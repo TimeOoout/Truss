@@ -26,9 +26,13 @@
 | `GET /v1/runs` / `GET /v1/runs/{id}` | `truss run list` / `truss run get <run-id>` |
 | `POST /v1/runs/{id}/answer` | `truss twc answer -run <id> -node <id> -answer <文本>` |
 | `POST /v1/twc/plan` | `truss twc plan ...` |
+| `GET /v1/admin/projects` | `truss project list [-json] [-addr 地址] [-data 目录]`（在线含 runtime/active；宿主不可达时离线扫描 `<data>/projects`） |
+| `DELETE /v1/admin/projects/{id}` | `truss project remove <project-id\|项目根目录\|project:<id>> [-addr 地址] [-data 目录]`（只注销注册，不删源码；有活动 run 时 409） |
+| `POST /v1/admin/projects/ensure` | 宿主级签发/重建 project token（CLI 的项目命令按需自动调用，一般无需手工） |
 | `POST /v1/permissions/request` | 插件 SDK `RequestPermission` / `request_permission`（插件令牌；无 CLI 申请入口） |
 | `GET /v1/approvals`、`GET /v1/approvals/{id}`、`POST /v1/approvals/{id}/decision` | `truss approval list|show|approve|deny`（`-scope once|run -by human|agent -project 目录`）；服务端按凭据派生 actor：admin/project token 默认 agent，人类需在终端提供 `TRUSS_APPROVAL_TOKEN`（<data>/approval.token） |
-| 无子命令 / `truss serve` | 启动宿主；终端默认进入 `truss> ` REPL（`-repl=false` 关闭）；`truss serve -daemon` 脱离终端（PID `<data>/truss.pid`、日志 `<data>/truss.log`），`truss stop` 停止 |
+| 无子命令 / `truss serve` | 启动宿主；终端默认进入 `truss> ` REPL（`-repl=false` 关闭）；前台与 `truss serve -daemon`（日志 `<data>/truss.log`）就绪后都会写 `<data>/truss.pid` 与 `<data>/truss.addr`，`truss stop` / `truss serve -stop` 停止；前台也可 Ctrl+C |
+| `POST /v1/admin/stop` | `truss stop [-data 目录]`（body `{"pid":<pid>}`，`X-Truss-Token: admin.token`）；也可 `truss api POST /v1/admin/stop -body '{"pid":<pid>}'` |
 | `POST /v1/build` | `truss build ...`（本地构建；需要宿主内构建时用 `truss api POST /v1/build -body @req.json`） |
 | `POST /v1/capability` / `/v1/plugin/call` / `/v1/bus/publish` / `/v1/bus/subscribe` | `truss api` 通用客户端（插件令牌用 `-token` 或 `-header`） |
 
@@ -42,5 +46,46 @@ truss api [-addr 地址] [-data 目录] [-token 插件令牌] [-body '<json>' | 
 truss api -token <plugin-token> -body '{"topic":"t","data":{}}' POST /v1/bus/publish
 truss api POST /v1/build -body @build-request.json
 ```
+
+## 项目注册管理（`truss project list` / `remove`）
+
+- 项目注册 = `<data>/projects/<id>/{root.txt,project.token}`（`id` 为规范化 `truss.project` 路径 sha256 前 16 位 hex）。注册与 rounds/runs/插件数据、项目源码/工作区分开存放。
+- `truss project list [-json] [-addr 地址] [-data 目录]`：能读到 `<data>/admin.token` 且 `GET /v1/admin/projects` 成功时优先走 admin API（含运行态）；宿主不可达或旧宿主无该路由（404）时离线扫描 `<data>/projects` 并在 stderr 提示。`-json` 输出 `{"projects":[...]}`，在线/离线字段一致。
+
+  ```bash
+  truss project list
+  truss project list -json
+  ```
+
+  每项稳定字段：`id`、`root`、`pjDir`、`registered`（磁盘有注册文件）、`hasToken`（有非空 `project.token`）、`inMemory`（当前宿主已加载上下文/token）、`runtime`（项目 runtime 已缓存）、`active`（有活动/启动中 run，此时注销会被 409 拒绝）、`activeRuns`（活动/排队 run 数）。列表不返回 token 明文。
+- `truss project remove <project-id | 项目根目录 | project:<id>> [-addr 地址] [-data 目录]`：宿主可达时调用 `DELETE /v1/admin/projects/{id}`；仅连接失败（或未配置 `admin.token` 且同一 `<data>` 的宿主未运行）才离线删除注册文件并提示。**只注销注册**：删除 `<data>/projects/<id>/root.txt` 与 `project.token`（目录为空才删目录），保留 rounds/runs/插件数据，**绝不删除项目源码或工作区**。有活动 run（含排队/starting 占位）时宿主返回 `409`，等待结束或取消后再注销；成功后宿主同步使内存注册表与项目 token 失效并停止空闲 runtime。未知/已注销项目返回 `404`。
+
+  ```bash
+  truss project remove 0123456789abcdef
+  truss project remove D:\work\project-a
+  truss project remove project:0123456789abcdef
+  # 等价 admin API（自动读取 admin.token）：
+  truss api GET /v1/admin/projects
+  truss api DELETE /v1/admin/projects/0123456789abcdef
+  ```
+
+  `GET /v1/admin/projects` 与 `DELETE /v1/admin/projects/{id}` 仅接受 admin token（`X-Truss-Token: <data>/admin.token`）；无 token 或 project token 返回 `403`。`DELETE` 成功返回 `{"ok":true,"project":{...}}`（`registered/hasToken/inMemory/runtime/active` 为注销后的状态）；错误码：`400`（id 非法）、`404`（未注册/已注销）、`409`（有活动 run）。
+
+## 停止宿主（前台与 daemon）
+
+- 前台宿主（`truss` / `truss serve`）与后台宿主（`truss serve -daemon`）就绪后都会写 `<data>/truss.pid` 与 `<data>/truss.addr`；退出时仅当 `<data>/truss.pid` 内容仍是自己的 PID 才删除，不会误删其它宿主的 PID 文件。
+- 停止方式：
+  1. 前台宿主：终端 `Ctrl+C`（或 REPL 里 `quit` / `exit`）。
+  2. 任一方式启动的宿主：`truss stop [-data 目录]`（等价 `truss serve -stop`）。它读 `<data>/truss.pid` 与 `<data>/truss.addr`，调用 `POST /v1/admin/stop`，确认进程退出后清理 PID/addr 文件。
+  3. 直接调 admin API（需要 `<data>/admin.token`；`pid` 取自 `<data>/truss.pid`）：
+
+     ```bash
+     truss api POST /v1/admin/stop -body '{"pid":<pid>}'
+     # 或：
+     curl -sS -X POST -H "X-Truss-Token: <admin.token>" -H "Content-Type: application/json" \
+       -d '{"pid":<pid>}' http://127.0.0.1:7777/v1/admin/stop
+     ```
+
+     仅 admin token 可调用；`pid` 必须等于宿主自身 PID（否则 `409`），JSON 非法或缺少 `pid` 返回 `400`。`truss stop` 只作用于当前 `-data` / `TRUSS_DATA` 指向的宿主，不影响其它 dataDir 的宿主。
 
 浏览器页面 `GET /` / `GET /demo/` 不是 CLI 目标；浏览器与 CLI 共用上述宿主 API。`truss twc context` / `truss twc round ...` 是本地文件协议，不依赖运行中的宿主 HTTP。

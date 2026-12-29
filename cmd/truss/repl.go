@@ -1,6 +1,6 @@
 // 本文件（repl.go）：宿主启动后的交互 REPL —— 复用同一套 CLI 函数，不重新实现业务逻辑（M33）。
 //
-// truss: v2.7.1-alpha
+// truss: v2.7.5-alpha
 package main
 
 import (
@@ -98,6 +98,12 @@ func hostFlagsForREPL(name string, args []string, addr, dataDir string) []string
 			return args
 		}
 		return append(append([]string{args[0]}, flags...), args[1:]...)
+	case "project":
+		// 只有 list/remove 接受 -addr/-data；check/init/activate 不注入（否则未知 flag）。
+		if len(args) > 0 && (args[0] == "list" || args[0] == "remove") {
+			return append(append([]string{args[0]}, flags...), args[1:]...)
+		}
+		return args
 	case "hook":
 		if len(args) > 0 && args[0] == "install" {
 			return append([]string{"install", "-data", dataDir}, args[1:]...)
@@ -163,7 +169,7 @@ func init() {
 		"goal": func(args []string, addr, dataDir string) int {
 			return runGoal(hostFlagsForREPL("goal", args, addr, dataDir))
 		},
-		"project": func(args []string, _, _ string) int {
+		"project": func(args []string, addr, dataDir string) int {
 			if len(args) > 0 && args[0] == "use" {
 				if len(args) != 2 {
 					fmt.Fprintln(os.Stderr, "用法: project use <项目目录>")
@@ -178,7 +184,7 @@ func init() {
 				fmt.Println("当前项目:", root)
 				return 0
 			}
-			return runProject(args)
+			return runProject(hostFlagsForREPL("project", args, addr, dataDir))
 		},
 		"workspace": func(args []string, _, _ string) int { return runWorkspace(args) },
 		"run": func(args []string, addr, dataDir string) int {

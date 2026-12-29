@@ -13,13 +13,13 @@
     "note": "Legacy rounds are migrated read-only. New closed rounds may not leave P0–P2 (or promised-contract findings) unfixed; P3 may close only when an ownerRound is recorded."
   },
   "project": {
-    "version": "v2.7.4-alpha",
+    "version": "v2.7.5-alpha",
     "versionName": "Still_Here",
     "stage": "alpha",
-    "stageNote": "v2.7.4-alpha（PATCH +1）：实施使用反馈 009–014（009 归项目侧不改 Truss；010 权限错误提示与启动预检；011 注册表 index 缺失/为空自动重扫恢复与 pending 说明；012 Truss 自有 dataDir 权限自保；013 Windows 隐藏插件/探活/venv 控制台；014 构建源 args → runtime.args）与插件 UI 主动提示；DSH 全局 hook 切到 Truss 自有实例；内嵌文档说明 hook 现状与多实例限制（0105 设计尚未实现）。已创建 tag `v2.7.4-alpha` 并触发 prerelease Release。v2 阶段继续（v2-19 剩余改进 + v2-20～v2-22 增强）。",
+    "stageNote": "v2.7.5-alpha（PATCH +1）：实施使用反馈 017/018——插件 UI 会话级 asset token 与 sandbox iframe 相对资源加载、docs/plugin-ui.md 补 503 starting 重试/两层返回/instances 形状；MCP 文档资源入口（补齐 guide/cli|mcp|architecture|templates|notes + truss://doc/<topic>）与 docs/mcp.md 工具清单同步（含 015）；项目注册管理 project list/remove + admin 项目 API（只注销、保留 rounds/runs/插件数据、活动 run 拒绝）；前台宿主 PID 与 truss stop/admin stop 文档。016 的 plugin_list/plugin_describe 仍未实现。本轮不创建 tag，v2 阶段继续（v2-19 剩余改进 + v2-20～v2-22 增强）。",
     "checked": "2026-12-29",
-    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；`Access is denied` 统一提示与 dataDir 预检/自保测试、注册表恢复测试、Windows 隐藏控制台与构建源 args 测试通过；tag `v2.7.4-alpha` 触发 prerelease Release（Windows exe + SHA256SUMS）；本地 release.ps1 与 CI 固定 Go 1.27.5 工具链。",
-    "readmeStatus": "当前为 **v2.7.4-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR 已验收闭合；实施使用反馈 009–014 修复（插件运行时/数据目录/注册表恢复/启动参数与隐藏控制台）、插件 UI 主动提示与 hook 文档；DSH 全局 hook 改用 Truss 自有实例；v2 阶段继续 v2-19～v2-22 后续增强。"
+    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；插件 UI asset token 无 cookie 资源/跨插件/过期清理测试、MCP resources 发现与 docs 工具表同步测试、项目注册列表/注销与活动 run 拒绝测试、前台 PID/stop 测试通过；本轮不创建 tag。",
+    "readmeStatus": "当前为 **v2.7.5-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR 已验收闭合；实施使用反馈 009–014 与 017/018 修复（插件 UI asset token、MCP 文档资源入口、project list/remove 与 admin 项目 API、前台宿主停止），并同步 015 的 MCP 工具清单；016（plugin_list/plugin_describe）仍待处理；v2 阶段继续 v2-19～v2-22 后续增强。"
   },
   "rounds": [
     {

@@ -2,7 +2,7 @@
 //
 // ProjectContext 的 Runtime 字段由 app 以泛型参数注入具体 stack 类型，host 不依赖 app。
 //
-// truss: v2.7.4-alpha
+// truss: v2.7.5-alpha
 
 package host
 
@@ -19,18 +19,21 @@ import (
 
 // ProjectContext 是项目在 Host 内的身份、审批与调度上下文。
 type ProjectContext[T any] struct {
-	Root           string
-	PjDir          string
-	ID             string
-	Token          string
-	Spec           *project.ProjectSpec
-	Approvals      *capability.ApprovalManager
-	Runtime        T
-	RunMu          sync.Mutex
-	ActMu          sync.Mutex
-	GoalMu         sync.Mutex
-	PendingRuns    int
-	RuntimeGen     uint64
+	Root        string
+	PjDir       string
+	ID          string
+	Token       string
+	Spec        *project.ProjectSpec
+	Approvals   *capability.ApprovalManager
+	Runtime     T
+	RunMu       sync.Mutex
+	ActMu       sync.Mutex
+	GoalMu      sync.Mutex
+	PendingRuns int
+	RuntimeGen  uint64
+	// retired 在项目被注销时由 ProjectRegistry.Unregister 置位（持注册表锁），
+	// 阻止已拿到旧上下文指针的调用方在注销后重新构建 runtime。
+	retired        bool
 	runtimeBuildMu sync.Mutex
 }
 

@@ -27,9 +27,24 @@ Truss 不是代码生成器，也不是聊天机器人或通用的 agent 平台�
 - **多个会话互相覆盖**：round 是项目级的编辑检查点，能看出谁正在改、进行到哪一步。
 - **出了问题不好查**：run 历史、round journal、插件调用记录都保存在本地，也可以用浏览器工作台查看。
 
-## 快速开始：5 分钟接上 agent
+## 快速开始：把 Truss 交给 agent
 
-### 1. 创建项目
+Truss 的默认用法是**把 exe 和项目交给 coding agent，让它自己读文档、自己走流程**。你不需要先背命令，只要别忘了让它装 Hook。
+
+1. **拿到 exe**：从 [Releases](https://github.com/TimeOoout/Truss/releases) 下载单个 `truss` / `truss.exe`（Release 资产里的 `Still_Here-<version>-truss.exe`，重命名为 `truss.exe`），放进项目目录或 `PATH`；还没有项目时给 agent 一个空目录即可。也可以[从源码构建](#从源码构建)。
+2. **把项目交给 agent**：在项目目录打开 coding agent，把这段话发给它：
+
+   > 这个项目要用 Truss。请先读 `truss help`、`truss docs quickstart` 和项目里的 `AGENTS.md`，把项目接入 Truss（必要时用 `truss quickstart` 初始化），并**先安装 Truss Hook**（Claude Code / DSH 的安装方式按 `truss hook install --help` 或 `truss docs agent-hooks`）。装好 Hook 后再开始改代码，之后按 `AGENTS.md` 和 `ROADMAP.md` 工作。
+
+3. **确认 Hook 生效**：没开 round 时，agent 修改文件应该被 Hook 拦住；能拦住就说明 Hook 生效了。其余建项目、开 round、跑 `truss run`、启动本地服务都交给 agent——细节见[进阶使用](#进阶使用)。
+
+DSH 的桥接插件需要装进 DSH profile；如果 agent 不能自己完成，它会生成 `truss-dsh-setup.md` 告诉你点哪里。
+
+## 进阶使用
+
+下面这些内容通常由 agent 自己执行；只有你想手动接管、排查 Hook，或先自己搭骨架时再看。
+
+### 手动创建项目
 
 ```bash
 truss version
@@ -40,7 +55,7 @@ truss project check .
 
 `truss quickstart` 会生成 `truss.project/`、`ROADMAP.md`、`AGENTS.md`、`.devnote/` 和 `.codereview/` 骨架；不需要先 clone Truss 仓库，也不会替你生成业务代码。
 
-### 2. 安装 Hook：把约定变成强制拦截
+### 安装 Hook：把约定变成强制拦截
 
 只把 `AGENTS.md` 交给 agent 时，它仍然只是提示词约定。安装 Hook 后，agent 的写文件工具在没有有效 write round 时会被拒绝，其他会话持有写 round 时也不能抢写。**建议在让 agent 第一次改代码前就装好。**
 
@@ -64,7 +79,7 @@ truss hook install --host dsh
 
 **其他 agent：** 需要宿主支持 Hook，并把会话事件接到 `truss hook --event ...`。接入方式见 [docs/agent-hooks.md](docs/agent-hooks.md)。
 
-### 3. 启动本地服务，打开 agent
+### 启动本地服务，打开 agent
 
 ```bash
 truss serve -daemon
@@ -77,7 +92,7 @@ truss status
 
 也可以直接运行 exe（不带子命令）在前台启动本地服务并进入 `truss>` 交互模式。交互模式里直接输入 `status`、`run -workflow default .`、`workflow list`、`goal status`、`workbench -no-open`、`hook install ...` 或 `version`（**不要加 `truss` 前缀**）；输入 `help` 只会显示 REPL 实际支持的命令，`serve` / `stop` / `mcp` 及 hook 事件模式需要在 REPL 外运行。`pwd`、`project use <目录>` 和 `quit` / `exit` 仅在 REPL 内使用。
 
-### 4. 确认 Hook 真的生效
+### 确认 Hook 真的生效
 
 - 新 agent 会话启动时，应该能看到 `[Truss hook]` 的工作约定。
 - 不先开 round，让 agent 修改一个无关文件：编辑工具应该被拒绝，并提示先运行 `truss twc context` 和 `truss twc round start ...`。如果直接改成功，说明 Hook 没有加载。
@@ -86,7 +101,7 @@ truss status
 
 如果 Claude Code 没有拦截，检查是否重新加载了项目会话；如果 DSH 没有拦截，检查桥接插件（`@local/dsh-truss-hooks-bundle`）是否已安装、DSH 是否已重启。
 
-### 5. 在 agent 里怎么开发
+### Agent 开发循环
 
 纯问答或只读排查不需要 round。准备修改文件时，agent 按 `AGENTS.md` 执行这个循环：
 

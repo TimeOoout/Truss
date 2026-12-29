@@ -235,18 +235,42 @@ func TestCR383QuickstartAgentFirstAndDocsConsistent(t *testing.T) {
 		t.Fatal(err)
 	}
 	readme := strings.ReplaceAll(string(readmeRaw), "\r\n", "\n")
-	qsStart := strings.Index(readme, "## 快速开始")
-	qsEnd := strings.Index(readme[qsStart:], "\n## ")
-	if qsStart < 0 || qsEnd < 0 {
-		t.Fatal("README missing 快速开始 section")
+	readmeSection := func(title string) string {
+		t.Helper()
+		start := strings.Index(readme, title)
+		if start < 0 {
+			t.Fatalf("README missing %s section", title)
+		}
+		rest := readme[start:]
+		end := strings.Index(rest[len(title):], "\n## ")
+		if end < 0 {
+			t.Fatalf("README %s section has no end marker", title)
+		}
+		return rest[:len(title)+end]
 	}
-	readmeQS := readme[qsStart : qsStart+qsEnd]
+	readmeQS := readmeSection("## 快速开始")
+	readmeAdvanced := readmeSection("## 进阶使用")
+	if strings.Index(readme, "## 快速开始") > strings.Index(readme, "## 进阶使用") {
+		t.Fatal("README 进阶使用 must follow 快速开始")
+	}
 	if strings.Contains(readmeQS, "终端 A") || strings.Contains(readmeQS, "终端 B") {
 		t.Fatalf("README quickstart must not contain 终端 A/B:\n%s", readmeQS)
 	}
-	for _, want := range []string{"AGENTS.md", "ROADMAP.md", "truss quickstart", "truss serve -daemon"} {
+	// 快速开始是“把项目交给 agent，并叮嘱先装 Hook”的短路径；手动命令细节放进阶使用。
+	for _, want := range []string{"AGENTS.md", "ROADMAP.md", "Hook", "agent"} {
 		if !strings.Contains(readmeQS, want) {
 			t.Fatalf("README quickstart missing %q", want)
+		}
+	}
+	if strings.Contains(readmeQS, "truss serve -daemon") {
+		t.Fatalf("README quickstart should leave manual host commands to 进阶使用:\n%s", readmeQS)
+	}
+	if got := strings.Count(strings.TrimSpace(readmeQS), "\n") + 1; got > 40 {
+		t.Fatalf("README quickstart should stay short (got %d lines); move details to 进阶使用", got)
+	}
+	for _, want := range []string{"truss quickstart", "truss serve -daemon", "truss hook install --host claude-code", "truss hook install --host dsh", "AGENTS.md", "ROADMAP.md"} {
+		if !strings.Contains(readmeAdvanced, want) {
+			t.Fatalf("README 进阶使用 missing %q", want)
 		}
 	}
 

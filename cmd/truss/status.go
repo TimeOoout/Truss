@@ -1,6 +1,6 @@
 // 本文件（status.go）：`truss status` 与 `truss logs` —— 宿主级观测 CLI。
 //
-// truss: v2.5.0-alpha
+// truss: v2.7.4-alpha
 package main
 
 import (
@@ -64,6 +64,7 @@ func runStatus(args []string) int {
 			State string `json:"state"`
 			Layer int    `json:"layer"`
 			Error string `json:"error"`
+			Note  string `json:"note"`
 		} `json:"plugins"`
 	}
 	if err := json.Unmarshal(hRaw, &health); err != nil {
@@ -77,9 +78,9 @@ func runStatus(args []string) int {
 		return 0
 	}
 	tw := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "ID\tSTATE\tLAYER\tERROR")
+	fmt.Fprintln(tw, "ID\tSTATE\tLAYER\tERROR\tNOTE")
 	for _, p := range plugins.Plugins {
-		fmt.Fprintf(tw, "%s\t%s\t%d\t%s\n", p.ID, p.State, p.Layer, p.Error)
+		fmt.Fprintf(tw, "%s\t%s\t%d\t%s\t%s\n", p.ID, p.State, p.Layer, p.Error, p.Note)
 	}
 	_ = tw.Flush()
 	return 0

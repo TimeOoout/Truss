@@ -7,7 +7,7 @@
 //   - venv 里写 .truss-venv.json 记录 Python 版本 + requirements 哈希；一致时跳过重建但每次启动仍做 pip check；
 //   - embeddable Python 不含 venv/pip：创建失败时返回明确错误，提示用完整 Python + TRUSS_PYTHON。
 //
-// truss: v2.5.8-alpha
+// truss: v2.7.4-alpha
 package pythonenv
 
 import (
@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/TimeOoout/truss/internal/contract/manifest"
+	trussruntime "github.com/TimeOoout/truss/internal/platform/runtime"
 )
 
 type pythonVenvStamp struct {
@@ -147,6 +148,7 @@ func runPythonCommand(ctx context.Context, timeout time.Duration, bin string, ar
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(cctx, bin, args...)
+	trussruntime.HideConsole(cmd)
 	out, err := cmd.CombinedOutput()
 	s := strings.TrimSpace(string(out))
 	if err != nil {
@@ -176,6 +178,7 @@ func runPythonCommandWithTemp(ctx context.Context, timeout time.Duration, tmpDir
 	defer cancel()
 	cmd := exec.CommandContext(cctx, bin, args...)
 	cmd.Env = pythonEnvWithTemp(tmpDir)
+	trussruntime.HideConsole(cmd)
 	out, err := cmd.CombinedOutput()
 	s := strings.TrimSpace(string(out))
 	if err != nil {

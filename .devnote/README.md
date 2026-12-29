@@ -7,6 +7,8 @@
 <!-- BEGIN RECORDS:DEVNOTE-INDEX -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
+| [0105](0105-dsh-per-project-hook-config.md) | 2026-12-29 | DSH hook：每项目独立配置与 dispatcher | accepted |  | — | — |
+| [0104](0104-plugin-runtime-state-feedback.md) | 2026-12-29 | 009–014 反馈：插件运行时、数据目录与注册表恢复 | accepted |  | — | — |
 | [0103](0103-roadmap-milestone-numbering.md) | 2026-12-27 | 里程碑编号：阶段前缀独立序号；v2.7 归入 v2 阶段 | accepted |  | — | v2-19 |
 | [0102](0102-wasm-host-network.md) | 2026-12-27 | wasm 宿主联网能力（net.out）与 SDK HTTP 代理 | draft |  | — | — |
 | [0101](0101-workbench-control-p.md) | 2026-12-25 | 工作台从只读看板升级为受控控制台 | accepted |  | — | — |

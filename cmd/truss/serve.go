@@ -1,6 +1,6 @@
 // 本文件（serve.go）：`truss serve`（前台/daemon）与 `truss stop` —— 后台宿主、PID 与日志（M33）。
 //
-// truss: v2.5.3-alpha
+// truss: v2.7.4-alpha
 package main
 
 import (
@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/TimeOoout/truss/internal/platform/datadir"
 )
 
 func hostHealthy(addr string) bool {
@@ -90,13 +92,17 @@ func runStop(args []string) int {
 
 func startDaemon(addr, dataDir string, idle time.Duration) int {
 	data, pidPath, logPath := daemonPaths(dataDir)
-	if err := os.MkdirAll(data, 0o755); err != nil {
+	if _, err := datadir.Ensure(data); err != nil {
 		fmt.Fprintln(os.Stderr, "truss serve -daemon:", err)
+		return 1
+	}
+	if err := os.MkdirAll(data, 0o755); err != nil {
+		fmt.Fprintln(os.Stderr, "truss serve -daemon:", datadir.AddHint(err, data))
 		return 1
 	}
 	unlockStart, err := acquireDaemonStartLock(data, 10*time.Second)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "truss serve -daemon:", err)
+		fmt.Fprintln(os.Stderr, "truss serve -daemon:", datadir.AddHint(err, data))
 		return 1
 	}
 	defer unlockStart()
@@ -130,7 +136,7 @@ func startDaemon(addr, dataDir string, idle time.Duration) int {
 	}
 	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "truss serve -daemon:", err)
+		fmt.Fprintln(os.Stderr, "truss serve -daemon:", datadir.AddHint(err, data))
 		return 1
 	}
 	args := []string{"serve", "-addr", addr, "-data", data, "-idle-timeout", idle.String(), "-repl=false"}
@@ -147,7 +153,7 @@ func startDaemon(addr, dataDir string, idle time.Duration) int {
 	if err := os.WriteFile(pidPath, []byte(strconv.Itoa(pid)+"\n"), 0o644); err != nil {
 		_ = cmd.Process.Kill()
 		logFile.Close()
-		fmt.Fprintln(os.Stderr, "truss serve -daemon: 写 PID 失败:", err)
+		fmt.Fprintln(os.Stderr, "truss serve -daemon: 写 PID 失败:", datadir.AddHint(err, data))
 		return 1
 	}
 	actual, ready := waitDaemonReady(addrPath, addr, 8*time.Second, func() bool { return processImageMatches(pid) })

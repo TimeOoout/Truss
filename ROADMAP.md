@@ -3,8 +3,8 @@
 ```truss-meta
 {
   "schema": "truss.roadmap/v1",
-  "updatedAt": "2026-12-25",
-  "currentVersion": "v2.7.3-alpha",
+  "updatedAt": "2026-12-29",
+  "currentVersion": "v2.7.4-alpha",
   "latestRound": "2026-12-25",
   "latestCommit": "083e8f5"
 }
@@ -14,15 +14,15 @@
 > 更改状态前先改本文件，再改代码。
 
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
-- 当前版本：**v2.7.3-alpha**
+- 当前版本：**v2.7.4-alpha**
 - 版本名：**Still_Here**
-- 发布阶段：**alpha**（v2.7.3-alpha（PATCH +1）：第十九轮 CR-375～CR-383 已验收闭合；纳入工作台概览最近运行 / 日志可读性改善、使用反馈 001–008 修复与反馈归档；新增 tag 触发的 GitHub Release 自动构建与本地 release.ps1。v2 阶段继续（v2-19 剩余改进 + v2-20～v2-22 增强）。）
-- 最后核对：2026-12-28
-- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与真实浏览器 smoke 通过；第十九轮 CR-375～CR-383 已验收通过；本轮 tag 触发 release workflow 构建 Windows exe 与校验和。
+- 发布阶段：**alpha**（v2.7.4-alpha（PATCH +1）：实施使用反馈 009–014（009 归项目侧不改 Truss；010 权限错误提示与启动预检；011 注册表 index 缺失/为空自动重扫恢复与 pending 说明；012 Truss 自有 dataDir 权限自保；013 Windows 隐藏插件/探活/venv 控制台；014 构建源 args → runtime.args）与插件 UI 主动提示；DSH 全局 hook 切到 Truss 自有实例；内嵌文档说明 hook 现状与多实例限制（0105 设计尚未实现）。v2 阶段继续（v2-19 剩余改进 + v2-20～v2-22 增强）。）
+- 最后核对：2026-12-29
+- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；`Access is denied` 统一提示与 dataDir 预检/自保测试、注册表恢复测试、Windows 隐藏控制台与构建源 args 测试通过；本轮不创建 tag / Release。
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 - 阶段：**v2 受控协作与工作台**（v2.7 版本段已验收收口）
-- 当前目标：以 `v2.7.3-alpha` tag 触发自动 Release（Windows exe + SHA-256）；继续 v2 阶段：推进项目与工作流剩余改进（`v2-19`）及共享缓存 / 组件包 / 文件访问审计（`v2-20`～`v2-22`），v2 全部完成后再进入 v3（TWC L2/L2.5）。
+- 当前目标：`v2.7.4-alpha` 实施使用反馈 009–014 与 hook / 插件 UI 文档（本轮不创建 tag / Release）；继续 v2 阶段：推进项目与工作流剩余改进（`v2-19`）及共享缓存 / 组件包 / 文件访问审计（`v2-20`～`v2-22`），v2 全部完成后再进入 v3（TWC L2/L2.5）。
 
 ## 0.1 文档规则
 
@@ -35,7 +35,7 @@
 ## 0.2 版本与流程
 
 - **版本规则**：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`；阶段内修复与小更新按 `PATCH +1`；版本号与阶段名不自动对应。
-- **当前版本链**：`v2.7.0-beta`（v2.7 版本段发布）→ `v2.7.1-alpha`（0101 控制台）→ `v2.7.2-alpha`（收口修复）→ `v2.7.3-alpha`（当前，验收后补丁 + release 自动化）。
+- **当前版本链**：`v2.7.0-beta`（v2.7 版本段发布）→ `v2.7.1-alpha`（0101 控制台）→ `v2.7.2-alpha`（收口修复）→ `v2.7.3-alpha`（验收后补丁 + release 自动化）→ `v2.7.4-alpha`（当前，009–014 反馈与 hook 文档）。
 - **开工 / 收工**：按 [AGENTS.md](AGENTS.md) 选择 workflow；`truss twc context -workflow <id> -node <入口>` → `truss twc round start ...` → 修改 → `truss run -workflow <id> .` → `truss twc round finish ...`。
 - **质量门禁**：`gofmt` 无输出、`go vet ./...`、`go test ./...`、`GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow、`truss roadmap check` 与 `cr_ledger.py check` 通过。
 
@@ -43,7 +43,7 @@
 
 - **阶段**是能力规划坐标：`v1` 地基、`v2` 受控协作与工作台、`v3` 规划、`v4` 产品化；它们是规划代号，不是 semver，**和版本号没有自动对应关系**。
 - **版本**是发布坐标：`v2.7.0-beta`、`v2.7.1-alpha`、`v2.7.2-alpha` 等；同一个阶段可以发布多个版本。
-- 当前**阶段**是 v2，当前**版本**是 v2.7.2-alpha；`v2.7` 收口 ≠ v2 阶段完成。
+- 当前**阶段**是 v2，当前**版本**是 v2.7.4-alpha；`v2.7` 收口 ≠ v2 阶段完成。
 
 ### 0.2.2 新阶段边界
 
@@ -60,9 +60,9 @@
 
 ### 当前断点
 
-- **v2.7 已验收收口**：里程碑 `v2-15`～`v2-18`；第十九轮 CR-375～CR-383 于 2026-12-28 验收通过，记录见 [01-acceptance-1.md](.codereview/2026-12-25/01-acceptance-1.md)；当前版本 `v2.7.2-alpha`。
+- **v2.7 已验收收口**：里程碑 `v2-15`～`v2-18`；第十九轮 CR-375～CR-383 于 2026-12-28 验收通过，记录见 [01-acceptance-1.md](.codereview/2026-12-25/01-acceptance-1.md)；当前版本 `v2.7.4-alpha`。
 - **v2 尚未结束**：继续 `v2-19` 剩余改进与 `v2-20`～`v2-22` 增强（共享缓存 / 组件包 / 文件访问审计），之后才进入 v3（`v3-01`～`v3-03`）。
-- **当前补丁批次**：第十九轮验收闭合、工作台概览最近运行 / 日志可读性、使用反馈修复与 tag 自动 Release（2026-12-28，见变更记录）。
+- **当前补丁批次**：使用反馈 009–014 修复、插件 UI 主动提示、DSH hook 文档与 0104/0105 决策（2026-12-29，见变更记录）。
 - **未规划想法**（不构成本文件路线）：临时、尚未排期的条目只记在 [docs/notes.md](docs/notes.md)。
 
 ## 里程碑
@@ -158,6 +158,8 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-DECISIONS -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
+| [0105](.devnote/0105-dsh-per-project-hook-config.md) | 2026-12-29 | DSH hook：每项目独立配置与 dispatcher | accepted |  | — | — |
+| [0104](.devnote/0104-plugin-runtime-state-feedback.md) | 2026-12-29 | 009–014 反馈：插件运行时、数据目录与注册表恢复 | accepted |  | — | — |
 | [0103](.devnote/0103-roadmap-milestone-numbering.md) | 2026-12-27 | 里程碑编号：阶段前缀独立序号；v2.7 归入 v2 阶段 | accepted |  | — | v2-19 |
 | [0102](.devnote/0102-wasm-host-network.md) | 2026-12-27 | wasm 宿主联网能力（net.out）与 SDK HTTP 代理 | draft |  | — | — |
 | [0101](.devnote/0101-workbench-control-p.md) | 2026-12-25 | 工作台从只读看板升级为受控控制台 | accepted |  | — | — |
@@ -326,6 +328,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-29 | 版本推进 `v2.7.3-alpha → v2.7.4-alpha`（PATCH +1，本轮不创建 tag / Release）：实施使用反馈 009–014（009 归项目侧不改 Truss；010 统一权限错误提示与宿主启动 dataDir 预检；011 注册表 index 缺失/为空时从 `.plugin` 自动重扫恢复并补 pending 说明；012 Truss 自有 dataDir 权限自保与 Windows 保护 DACL/Low 标签；013 Windows 隐藏插件主进程/Python 探活/venv 控制台；014 构建源 `args` → `declared.runtime.args`）；插件 UI 主动提示与 README/AGENTS 模板/docs 内嵌文档更新（含 hook 职责、DSH 多实例限制与 0105 未实现说明）；DSH 全局 hook 切到 Truss 自有 exe/dataDir；新增 devnote 0104/0105；`truss run -workflow default .` run `20261229-063033-baeb` 通过；`cr_ledger.py check` 通过；本轮不创建 tag。 |
 | 2026-12-28 | 版本推进 `v2.7.2-alpha → v2.7.3-alpha`（PATCH +1）：纳入第十九轮验收闭合、工作台概览最近运行 / 日志可读性、使用反馈 001–008 修复与反馈归档；新增 tag 驱动的 `.github/workflows/release.yml` 与 `scripts/release.ps1`（版本一致性 → go vet/test → single-exe smoke → Windows exe → 模板 bundle → `SHA256SUMS.txt` → GitHub Release）；重建 `Still_Here-v2.7.3-alpha-truss.exe` `14,207,488` B（SHA-256 `40366CE8A6C6B0105D8A2C37875D5A9FDE7161C6EF3D79C9C7DAEB81BF3EE35D`）、`v2.7.3-alpha.zip`（确定性打包，校验和见发布资产 `SHA256SUMS.txt`）；`.gitattributes` 统一文本为 LF，本地与 CI 构建一致；`truss version` / `/healthz` 返回 `v2.7.3-alpha`；default workflow `20261228-155332-9b62` 通过；tag `v2.7.3-alpha` 创建并触发自动 Release。 |
 | 2026-12-28 | 第十九轮 CR-375～CR-383 验收闭合（见 [01-acceptance-1.md](.codereview/2026-12-25/01-acceptance-1.md)）；工作台可用性：概览直接显示最近运行并可点入 Runs 详情，日志改为条目式（级别 / 事件 / 时间 / 内联字段摘要 + 原始 JSON 折叠）；修复使用反馈 001–008：补充构建源 `plugin.json` 与 `truss_sdk.py` 自动注入文档、standalone `project:` 逻辑根边界、`plugin install --replace` 同版本重装、project token 落盘失败回退内存 token 与权限提示、`inputs-file` / 构建源 `plugin.json` 的 UTF-8 BOM、`open`/`close`/`uninstall` 接受 UUID / `publisher/name` / 唯一短名、workflow input `nameRE` 报错与文档；新增回归。重建 exe `14,210,048` B（SHA-256 `37619410A810E178F5F6130AF61AD99BD1B6DE7BE3A0B482D3894789A64BA11E`）；default workflow `20261228-151702-ed89`、page workflow `20261228-151721-e7df` 通过。 |
 | 2026-12-27 | ROADMAP 二次整理：`0.1` / `0.2` 前移到开头，新增 `0.2.1 阶段与版本不是一回事`；v2.7 交付拆为 `v2-15`～`v2-18` 归入 v2 阶段里程碑，v2 后续（`v2-19` 项目与工作流 + `v2-20`～`v2-22` 增强）明确保留，**v2.7 收口 ≠ v2 结束**；里程碑改为**阶段前缀**独立编号（`v1-xx` / `v2-xx` / `v3-xx` / `v4-xx`），旧 `Mxx` 对照见文末；未规划想法移入 [docs/notes.md](docs/notes.md)（新增 `truss docs notes`）；同步 devnote 外键、records 多表解析与站点里程碑解析（site-workflow 1.1.8）；新增 0103 决策记录。重建 exe `14,184,960` B（SHA-256 `81BAAC8A832748C81BBC12367ABFE5F57E7613C6527964E3771A5C86831BB7FD`）；full test/vet、Linux build、`truss roadmap check`、records-validate、cr_ledger check、default workflow `20261227-120457-51bd`、page workflow `20261227-120515-c82b` 通过。 |

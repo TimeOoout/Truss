@@ -1,6 +1,6 @@
 # Manifest 规格（Truss Spec v1）
 
-> 对应版本：v2.7.2-alpha（最后核对 2026-12-28）
+> 对应版本：v2.7.4-alpha（最后核对 2026-12-29）
 
 > 本文是 Manifest 的唯一权威定义。`internal/contract/manifest` 的结构体、Gate 的校验规则、
 > SDK 的代码生成，三者都必须与本文一致；改动先从本文改起。
@@ -98,6 +98,8 @@ build.json 是旧的」这种无法自检的状态；合在一个文件里，二
   }
 }
 ```
+
+`runtime.args` 是可选启动参数数组（`[]string`）：exec 作为可执行文件参数、python 追加在脚本名之后、wasm 作为 WASI `_start` 参数；省略或为空不传参，参数原样传递、不做 shell 展开。成品清单中的它由 `truss build` 从构建源顶层 `args` 写入（见 §8）。
 
 ## 3. 版本范围语法（v1 只支持两种）
 
@@ -372,6 +374,7 @@ Gate 能否检出并修复」，而不是「扫描器有多准」。
 | `ui` | object | 否 | 插件 Web UI：`{entry, instances?, tools?}`；见 `docs/plugin-ui.md` |
 | `python` | object | 否 | Python 依赖与版本约束：`{requiresPython?, dependencies?}` |
 | `config` | object | 否 | 插件配置声明：`name -> {type, description?, default?, required?}` |
+| `args` | array[string] | 否 | 启动参数，写入成品 `declared.runtime.args`；Python 追加在脚本名之后，exec 为进程参数，wasm 为 WASI 参数 |
 | `cache` / `stage` / `codename` / `environments` | — | 否 | 与成品 `manifest.declared` 对应字段同义 |
 | `requiresTruss` | string | 否 | 兼容的 Truss 版本约束 |
 | `metadata` | object | 否 | 作者、许可证等元数据 |
@@ -379,7 +382,8 @@ Gate 能否检出并修复」，而不是「扫描器有多准」。
 
 **不要写** `mode`、`sdk`、`runtime`、`observed`、`id`、`apiVersion`：它们由构建器决定或只在
 成品 manifest 中出现，写进构建源会被严格解码拒绝。`mode` 来自 `--target`，`runtime`（入口
-命令/健康检查）和 `observed` 由构建器写入。
+命令/健康检查）和 `observed` 由构建器写入；需要启动参数时写顶层 `args`（映射到
+`declared.runtime.args`），不要写 `runtime` 对象。
 
 最小 Python 构建源（源码目录 `my-plugin/`）：
 
@@ -401,6 +405,9 @@ Gate 能否检出并修复」，而不是「扫描器有多准」。
 ```
 
 同目录放 `plugin.py` 作为入口，然后运行 `truss build --target=python my-plugin`。
+需要启动参数时，在 `plugin.json` 顶层加 `"args": ["--flag", "value"]`；成品清单会写入
+`declared.runtime.args`，Python 下等效于 `python plugin.py --flag value`。exec / wasm 目标同样
+从顶层 `args` 取值，分别作为进程参数 / WASI 参数。
 `truss_sdk.py` **不需要手动准备**：Python 目标会自动注入 exe 内嵌的 SDK（源码副本在仓库
 `sdk/python/truss_sdk.py`，仅标准库）；只有显式自定义同目录 `truss_sdk.py` 时才会覆盖内嵌版本。
 构建前请确认 `plugin.json` 是 UTF-8（PowerShell 5 的 `Set-Content -Encoding UTF8` 会写 BOM；

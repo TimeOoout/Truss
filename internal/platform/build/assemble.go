@@ -11,7 +11,7 @@
 //
 // 纯函数实现：测试只需要几十字节的假产物，不必真的编译 WASM；生成后立刻用 manifest.Parse 自检，避免产出一个装不上的包。
 //
-// truss: v2.7.2-alpha
+// truss: v2.7.4-alpha
 
 package build
 
@@ -61,6 +61,9 @@ type pluginMeta struct {
 	Environments  []string              `json:"environments,omitempty"`
 	Python        *manifest.PythonSpec  `json:"python,omitempty"`
 	Config        manifest.ConfigSpec   `json:"config,omitempty"`
+	// Args 是启动参数，写入成品 manifest 的 declared.runtime.args。
+	// Python 追加在脚本名之后；exec 是进程参数；wasm 是 WASI 参数。
+	Args []string `json:"args,omitempty"`
 }
 
 // Assemble 用作者元数据与产物字节合成清单和插件包。
@@ -132,6 +135,7 @@ func AssembleWithFilesRefs(metaRaw, artifact []byte, target, toolchain string, c
 	if meta.Metadata != nil {
 		m.Declared.Metadata = *meta.Metadata
 	}
+	m.Declared.Runtime.Args = append([]string(nil), meta.Args...)
 
 	var entry string
 	switch target {

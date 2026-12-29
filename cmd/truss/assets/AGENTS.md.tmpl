@@ -17,8 +17,13 @@
 - 重大架构/技术决策写 `.devnote/`（备选、取舍、后果），并在 `ROADMAP.md` 的决策索引登记；不要只留在聊天里。
 - CR 归档写入 `.codereview/<round>/README.md` / `RESULT.md`；历史归档只追加、不覆盖。
 
+## 插件 UI 与数据目录
+
+- 安装或升级带 `ui` 的插件后，**主动告诉用户打开方式**：本机有浏览器用 `truss plugin ui <插件>`（`<插件>` 可写 `publisher/name`）或 `truss workbench` → 插件页 → **Open UI**；沙箱/无浏览器时用 `truss plugin ui <插件> -no-open` 打印一次性 URL（ticket 60 秒内有效，过期重跑）发给用户。没有 UI 的插件要直接说明只提供工具调用。
+- 遇到 `Access is denied` / 写项目 token 失败 / 创建实例锁失败 / 打开日志失败：先判断是**数据目录/沙箱权限问题**，不是项目损坏。确认宿主与 CLI 使用同一个可写 `-data`/`TRUSS_DATA`；Truss 会预检并尽量自保自有 dataDir，但低权限令牌可能无法自修 ACL——改用普通终端启动宿主或换可写 `-data`，并用 `icacls`（Windows）检查。不要修改项目源码或工作区根 ACL 来绕过。
+
 ## 可选工具
 
-- 防止绕过 round 的 hook：`truss hook`（Claude Code 用 `truss hook install --host claude-code -dir .`；DSH 用 `truss hook install --host dsh` 做一次 profile 级全局安装，默认 dataDir 为安装 exe 同级的 `.truss`，安装提示写到 `<data>/dsh-hooks/truss-dsh-setup.md`，按 session 隔离 round；详见 `docs/agent-hooks.md`）。
+- 防止绕过 round 的 hook：`truss hook` 是宿主在事件上执行的命令，只读 round/规则并输出 allow/block 或提示词注入，**不启动插件或项目源码**。Claude Code 用 `truss hook install --host claude-code -dir .`（项目级 `.claude/settings.json`，每个项目可指向自己的 exe/dataDir）；DSH 用 `truss hook install --host dsh` 做一次 profile 级全局安装，默认 dataDir 为安装 exe 同级的 `.truss`，安装提示写到 `<data>/dsh-hooks/truss-dsh-setup.md`，按 session 隔离 round。DSH 全局 bridge 只绑定一个 `--data`：一个实例可管理多个项目，但便携/嵌入式多实例当前一次只能指向一个（切换需重装全局 hook 并重载 DSH；每项目 dispatcher 是 devnote 0105 的设计，尚未实现）。详见 `docs/agent-hooks.md`。
 - 写操作 MCP：`truss mcp -allow-write`；只读默认不加。
 - 状态/历史：`truss status`、`truss run list`、`truss run get`、`truss logs`。

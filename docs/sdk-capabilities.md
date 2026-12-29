@@ -1,6 +1,6 @@
 # SDK 能力清单
 
-> 版本：`v2.7.2-alpha`（2026-12-28）· 变更时同步 `.devnote` 与 ROADMAP
+> 版本：`v2.7.4-alpha`（2026-12-29）· 变更时同步 `.devnote` 与 ROADMAP
 
 ## 运行时矩阵
 
@@ -32,6 +32,7 @@
 - wasip1 句柄式只读文件：`sdk.OpenFile(ctx, path, "r") (sdk.FileHandle, error)`、`h.ReadAt(ctx, offset, limit) ([]byte, bool, error)`、`h.Close(ctx) error`。wire 为 `fs.open {path,mode}→{handle}`、带 handle 的 `fs.read {handle,offset,limit}→{data(base64),eof}`、`fs.close {handle}→{ok}`；旧的不带 handle 的 `fs.read {path}` 仍是整文件字符串，`fs.write/stat/list` 不变。
 - 说明：
   - exec 通过 localhost HTTP + `X-Truss-Token`；wasm 通过 wazero + stdin/stdout NDJSON 能力桥，不 preopen 文件系统、不接网络；
+  - 启动参数：构建源 `plugin.json` 顶层 `args` 写入 `declared.runtime.args`；exec 作为进程参数，wasm 作为 WASI 参数。Windows 下 Truss 拉起的插件主进程、Python 探活与 venv/pip 辅助进程默认隐藏控制台窗口（`CREATE_NO_WINDOW` + `HideWindow`），不再为每个插件弹出黑框；
   - wasm 的 `__truss_event` 由 `sdk/serve_wasip1.go` 按 topic 分发；wasm 的 `Call` 深度来自 `CallDepth(ctx)` 递推（请求带 depth，SDK 回传 depth+1）；
   - wasm Startup 已可用宿主能力（initWasmIO 在 Startup 之前，宿主 ready 循环处理 host_id）；
   - `fs.stat`/`fs.list` 通过新增 `sdk.Stat` / `sdk.List` 可用。
@@ -43,6 +44,7 @@
 - 入口：`Plugin(name, tools=[Tool(name, run)], startup=None)`、`serve(plugin)`
 - 能力：`config()`、`read_file`、`write_file`、`data_dir`、`stat`、`list_dir`、`call`、`publish`、`subscribe`
 - 打包：`truss build --target=python`（`plugin.py` 入口 + 同目录其它 flat `.py`；**`truss_sdk.py` 由构建器自动注入内嵌 SDK**，无需从已安装插件复制）；源码副本在仓库 `sdk/python/truss_sdk.py`，存在同目录 `truss_sdk.py` 时覆盖内嵌版本；E2E 已验证 fs/stat/list/data_dir/config；构建源 `plugin.json` 字段见 [manifest.md](manifest.md) §8；
+- 启动参数：`plugin.json` 顶层 `args` → 成品 `declared.runtime.args`，启动命令为 `python plugin.py <args...>`；未声明时不传额外参数。
 - 依赖：manifest/plugin.json `python: {requiresPython, dependencies}` → 每插件 `<data>/.venv/<name>-<version>`；首次 Open 时由 base Python 的 pip（或显式 `TRUSS_UV` 的 uv）**自动安装依赖**（网络包按索引/本地 wheel 按路径），启动前版本约束 + `pip check` 自检；venv 用 `.new → 正式 → .old` 原子切换；`TRUSS_UV` 显式指定真实 uv，未设置不探测 PATH 的 uv；uv 0.5.9 真机 E2E 通过；
 - `call`/事件总线 E2E 已补（`tests/e2e/e2e_python_call_bus.py`）；句柄式 FS 目前只有 Go wasip1 提供。
 - 运行时：manifest `mode=python` + 用户解释器（`TRUSS_PYTHON` > 托管 toolchain > PATH）；托管 toolchain 的 Python 3.12.10 归档现在覆盖 **Windows/amd64、Linux/amd64、Linux/arm64**，全部使用 astral-sh/python-build-standalone 20250409 `install_only` tar.gz（**带 venv/pip**；SHA-256 固定）。Windows 原来的 python.org embeddable 已不再作为托管默认。三个平台的真实 E2E 均验证下载→解压→venv→pip 本地 wheel（Linux 由 ubuntu CI，Windows 由本地 `TRUSS_TEST_WINDOWS_PYTHON=1`）；其他未 pin 平台回退 `TRUSS_PYTHON`/PATH `python3`。

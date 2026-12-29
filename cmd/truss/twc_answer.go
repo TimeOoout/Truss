@@ -1,6 +1,6 @@
 // 本文件（twc_answer.go）：`truss twc answer` —— 回答等待中的 workflow decision 节点。
 //
-// truss: v2.5.0-alpha
+// truss: v2.7.4-alpha
 package main
 
 import (
@@ -17,6 +17,8 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+
+	"github.com/TimeOoout/truss/internal/platform/datadir"
 )
 
 func runTWCAnswer(args []string) int {
@@ -37,7 +39,7 @@ func runTWCAnswer(args []string) int {
 	}
 	rawTok, err := os.ReadFile(filepath.Join(*dataDir, "admin.token"))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "读取管理员令牌失败（先启动 truss？）:", err)
+		fmt.Fprintln(os.Stderr, "读取管理员令牌失败（先启动 truss？）:", datadir.AddHint(err, *dataDir))
 		return 1
 	}
 	body, _ := json.Marshal(map[string]string{"node": *node, "answer": *answer})

@@ -17,6 +17,8 @@ truss roadmap check .
 
 把项目根目录的 **`AGENTS.md` + `ROADMAP.md`** 交给你的 coding agent 即可开始。`AGENTS.md` 告诉 agent：纯问答/只读不需要 round；准备修改文件时 `truss twc context` → `truss twc round start --access write` → `truss run -workflow <id> .` → `truss twc round finish`；需要常驻宿主时 agent 或你可以用 `truss serve -daemon` 后台启动，并用 `truss status` 检查。
 
+带 Web UI 的插件装好后，agent 应主动告诉你怎么打开：`truss plugin ui <插件>`（可写 `publisher/name`）；沙箱/无浏览器时用 `truss plugin ui <插件> -no-open` 打印一次性 URL（60 秒内有效，过期重跑），也可以从 `truss workbench` 插件页点 **Open UI**。没有 UI 的插件应直接说明只提供工具调用。
+
 需要后台常驻宿主或浏览器工作台时（agent 或你执行，宿主运行后也可继续执行 workflow 与插件安装）：
 
 ```bash
@@ -79,6 +81,8 @@ truss stop
 
 后台宿主日志在 `<data>/truss.log`，PID 在 `<data>/truss.pid`。M34 起 data 默认是 **exe 同级的 `.truss`**（可用 `-data` / `TRUSS_DATA` 覆盖），全局插件和宿主状态不再落在用户项目里。
 
+`Access is denied` / 打开日志失败 / 写项目 token 失败 / 创建实例锁失败通常是 Windows 数据目录或沙箱权限问题，不是项目损坏：确认宿主与 CLI 使用同一个可写 `-data`/`TRUSS_DATA`。Truss 启动会预检并尽量自保自有 dataDir（只动这个目录树，不碰 exe 安装目录、项目源码或工作区根 ACL）；若低权限令牌无法自修 ACL，改用普通终端启动宿主或换可写 `-data`，Windows 可用 `icacls "<dataDir>"` 检查。
+
 round 状态、RoundJournal 和跨进程锁 `rounds.lock` 都在 `<data>/projects/<projectID>/`；项目目录不会因为 round 生成 `.truss/`（旧项目残留的仅含 `rounds.lock` 的 `.truss/` 可手动删除）。
 
 ### 多项目共享宿主（M34）
@@ -129,6 +133,8 @@ truss workspace check my-ws
 3. 校验/构建失败带 `ruleId` / `path`：查 `truss explain <RULE-ID>` 或 MCP resource `truss://rule/<ID>`。写插件前读 `truss docs plugin`（也支持 `truss docs workflow|schema|quickstart`）；MCP resources 同样按需提供这些文档内容。
 4. 需要 `devnote` / `cr` / `release` 流程时先 `truss workflow add <id>`。其中的 `decision(agent|human)` 节点会暂停 run：用 `truss twc answer -run <run-id> -node <node> -answer "<文本>"` 或 `POST /v1/runs/{id}/answer` 回答（等待时从另一终端/客户端操作）。
 5. 需要防 agent 绕过 round 时运行 `truss hook install --host claude-code -dir .`（写入/合并项目 `.claude/settings.json`）。DSH 用户运行一次 `truss hook install --host dsh`：它把 dataDir 固定为安装版 exe 同级的 `.truss`，生成全局 settings 与 bridge bundle，并写出 `<data>/dsh-hooks/truss-dsh-setup.md` 交给 DSH agent 按提示安装；安装后对整个 profile 的会话生效，按 `session_id`/`cwd` 路由各项目的 active round（Truss 不改 DSH profile；详见 `docs/agent-hooks.md`）。需要 MCP 写工具时 `truss mcp -allow-write`。
+   - Hook 只是宿主执行配置的命令；`truss hook` 读取 round/规则并输出 allow/block 或提示词注入，**不会启动插件或项目源码**。Claude Code 项目级 hook 可让每个项目用自己的 exe/dataDir；DSH 全局 bridge 只绑定一个 `--data`，便携/嵌入式多实例当前一次只能指向一个（切换需重装全局 hook 并重载 DSH；每项目 dispatcher 是 devnote 0105 的设计，尚未实现）。
+6. 安装带 `ui` 的插件后主动告诉用户打开方式：`truss plugin ui <插件>`（或 `publisher/name`）；沙箱/无浏览器时用 `truss plugin ui <插件> -no-open` 打印一次性 URL（60 秒内有效，过期重跑）；或让用户从 `truss workbench` 插件页点 **Open UI**。没有 UI 的插件直接说明只提供工具调用。
 
 ## Template 往返
 

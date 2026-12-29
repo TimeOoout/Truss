@@ -3,7 +3,7 @@
 // 用法：truss twc plan -provider planner -intent "..." [-dir 项目目录] [-apply] [-max-attempts 2]
 // 读取 -data/admin.token，POST /v1/twc/plan；-apply 表示候选通过 L1 后写回真实项目（宿主先备份）。
 //
-// truss: v2.1.0-alpha
+// truss: v2.7.4-alpha
 package main
 
 import (
@@ -19,6 +19,8 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+
+	"github.com/TimeOoout/truss/internal/platform/datadir"
 )
 
 func runTWC(args []string) int {
@@ -55,7 +57,7 @@ func runTWC(args []string) int {
 	}
 	rawTok, err := os.ReadFile(filepath.Join(*dataDir, "admin.token"))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "读取管理员令牌失败（先启动 truss？）:", err)
+		fmt.Fprintln(os.Stderr, "读取管理员令牌失败（先启动 truss？）:", datadir.AddHint(err, *dataDir))
 		return 1
 	}
 	absDir := ""

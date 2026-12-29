@@ -9,7 +9,7 @@
 // 为什么不用 Process.Kill：它只结束直接子进程。插件派生的子进程会成为孤儿，
 // 在 Windows 上继续占着产物 exe 的句柄，导致卸载 / 升级删不掉目录。
 //
-// truss: v1.0.9-rc.4
+// truss: v2.7.4-alpha
 
 package runtime
 
@@ -47,8 +47,8 @@ type procTree struct {
 	job uintptr
 }
 
-// prepare：Windows 在 Start 前不需要特殊准备（Job 在 attach 时挂载）。
-func (t *procTree) prepare(cmd *exec.Cmd) {}
+// prepare：Start 前隐藏控制台窗口（013）；Job 在 attach 成功后挂载。
+func (t *procTree) prepare(cmd *exec.Cmd) { HideConsole(cmd) }
 
 // attach 在 cmd.Start 成功后调用：创建 Job 并挂载子进程。
 //

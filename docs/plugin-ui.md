@@ -10,6 +10,14 @@
 
 > 下文 URL 里的 `<name>` 是插件身份键：`publisher/name`；没有 publisher 时就是 `name`。`publisher/name` 在 URL 中整段转义（例如 `/ui/acme.test%2Fdup/`）；CLI 可以直接写 `truss plugin ui acme.test/dup`，工作台会按插件身份打开对应 UI。
 
+## 给 agent 的要求：装好 UI 插件后主动告知用户
+
+安装或升级声明了 `ui` 的插件成功后，agent **必须主动告诉用户怎么打开**，不要只报告“插件装好了”：
+
+- 本机有浏览器：让用户运行 `truss plugin ui <插件>`（`<插件>` 可写 `publisher/name`；无 publisher 时写 `name`），或打开 `truss workbench` → 插件页 → **Open UI**；
+- 沙箱/无浏览器：运行 `truss plugin ui <插件> -no-open`，它只打印一次性 URL（ticket 60 秒内有效，过期重跑），把 URL 发给用户立即打开；
+- 前置条件：宿主正在运行、插件已安装并声明了 `ui`；没有 UI 的插件要直接说明“它没有 Web UI”，只提供工具调用方式（`truss plugin call ...` / workflow 节点）。
+
 ## 打开流程（统一 ticket → cookie）
 
 受保护 UI 的规则：**有本作用域有效 cookie 直接进入；首次进入/无有效 cookie 用一次性 ticket 换 cookie**。`truss_workbench`（`Path=/`）与 `truss_ui`（`Path=/ui/<name>/`）身份、cookie、TTL 与权限互不复用；插件 UI 路由不得读取 workbench cookie。直接打开网址但无 cookie/ticket 只显示引导（运行 `truss workbench` / `truss plugin ui <name>`，或从工作台进入），不能自动签发 ticket。

@@ -2,7 +2,7 @@
 
 宿主的运行期命令通过 `-addr` + `-data` 下 `admin.token` 调用；**未显式传 `-addr` 时，先读取 `<data>/truss.addr`**（宿主启动时写入的实际监听地址），文件不存在或为空才回退 `127.0.0.1:7777`。显式 `-addr` 永远优先；客户端 `-addr` 同时接受 `host:port` 与 `http://` / `https://` 前缀（统一归一化，不会重复拼 scheme）；若连不上，报错会提示检查 `-addr` 与 `<data>/truss.addr`。`serve` / 无子命令的宿主监听地址默认仍是 `127.0.0.1:7777`（可用 `-addr` 改）。离线校验/检查点命令直接读文件，不走 HTTP。
 
-项目相关命令（`twc` / `run` / `approval` 等）优先读 `<data>/projects/<id>/project.token`；若 token 缺失、陈旧或因数据目录/沙箱权限无法读写，CLI 会向宿主重新 ensure。若宿主已签发 token 但本地落盘失败，CLI 会给出权限警告并**使用本次签发的内存 token 继续**（后续调用重新 ensure）——这类 `Access is denied` 是环境权限问题，不是项目不存在。
+项目相关命令（`twc` / `run` / `approval` 等）优先读 `<data>/projects/<id>/project.token`；若 token 缺失、陈旧或因数据目录/沙箱权限无法读写，CLI 会向宿主重新 ensure。若宿主已签发 token 但本地落盘失败，CLI 会给出权限警告并**使用本次签发的内存 token 继续**（后续调用重新 ensure）——这类 `Access is denied` 是环境权限问题，不是项目不存在。Truss 启动时会预检并尽量自保自有 dataDir；低权限令牌无法自修 ACL 时，请改用普通终端启动宿主或把 `-data`/`TRUSS_DATA` 指向可写目录（宿主与 CLI 用同一个值），Windows 可用 `icacls` 检查。
 
 `truss version`（或 `truss --version` / `truss -version`）离线打印版本号（构建时 `-ldflags "-X main.version=..."` 注入，源码直接 `go build` 默认为 `dev`）并 `exit 0`，不启动宿主、不监听端口、不创建 dataDir、不读取项目；不支持 `-v`（避免与 verbose 冲突）。`truss help version` 查看说明。
 

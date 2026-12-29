@@ -7,7 +7,7 @@
 // 那些属于 Bus/能力网关，混进来会让调度器变成第二个"什么都管"的地方。
 // 本文件（scheduler.go）：按拓扑层启动/停止插件，同层并发、失败回滚。
 //
-// truss: v2.0.0-alpha
+// truss: v2.7.4-alpha
 package scheduler
 
 import (
@@ -118,6 +118,8 @@ func (i *Instance) Status() Status {
 	out := Status{ID: i.ID, State: i.state, Layer: i.layer}
 	if i.err != nil {
 		out.Error = i.err.Error()
+	} else if i.state == StatePending {
+		out.Note = "等待首次打开（按需启动）；首次调用或 truss plugin open 时启动"
 	}
 	return out
 }
@@ -135,6 +137,8 @@ type Status struct {
 	State State  `json:"state"`
 	Layer int    `json:"layer"`
 	Error string `json:"error,omitempty"`
+	// Note 解释状态本身（例如 pending 是按需启动、尚未被首次打开），不是错误。
+	Note string `json:"note,omitempty"`
 }
 
 // Option 是可调参数。

@@ -4,7 +4,7 @@
 // 客户端地址优先 -addr，否则读取 <data>/truss.addr，最后回退 127.0.0.1:7777。
 // `plugin install` 支持 zip 文件与目录（展开目录下 *.zip，按名字排序），可一次传多个实现 bundle 安装。
 //
-// truss: v2.7.2-alpha
+// truss: v2.7.4-alpha
 package main
 
 import (
@@ -23,6 +23,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/TimeOoout/truss/internal/platform/datadir"
 )
 
 type hostHTTP struct {
@@ -59,13 +61,13 @@ func (c *hostHTTP) token() (string, error) {
 		// 0082 route B：项目作用域绝不回退 admin；缺失/过期时通过宿主级 ensure 重建。
 		tok, terr := ensureCLIProjectToken(c.effectiveAddr(), c.dataDir, pjDir)
 		if terr != nil {
-			return "", fmt.Errorf("项目 token 不可用且无法重建: %w", terr)
+			return "", fmt.Errorf("项目 token 不可用且无法重建: %w", datadir.AddHint(terr, c.dataDir))
 		}
 		return tok, nil
 	}
 	raw, err := os.ReadFile(filepath.Join(c.dataDir, "admin.token"))
 	if err != nil {
-		return "", fmt.Errorf("读取管理员令牌失败（先启动 truss？）: %w", err)
+		return "", datadir.AddHint(fmt.Errorf("读取管理员令牌失败（先启动 truss？）: %w", err), c.dataDir)
 	}
 	return strings.TrimSpace(string(raw)), nil
 }

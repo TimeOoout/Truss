@@ -2,7 +2,7 @@
 //
 // ProjectContext 的 Runtime 字段由 app 以泛型参数注入具体 stack 类型，host 不依赖 app。
 //
-// truss: v2.5.8-alpha
+// truss: v2.7.4-alpha
 
 package host
 
@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	"github.com/TimeOoout/truss/internal/platform/capability"
+	"github.com/TimeOoout/truss/internal/platform/datadir"
 	"github.com/TimeOoout/truss/twc/project"
 )
 
@@ -46,10 +47,10 @@ func NewProjectContext[T any](pjDir string, spec *project.ProjectSpec, token str
 func WriteProjectRegistration(dataDir, projectID, token, root string) error {
 	dir := filepath.Join(dataDir, "projects", projectID)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("创建项目数据目录失败: %w", err)
+		return datadir.AddHint(fmt.Errorf("创建项目数据目录失败: %w", err), dataDir)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "project.token"), []byte(token+"\n"), 0o600); err != nil {
-		return fmt.Errorf("写项目 token 失败: %w", err)
+		return datadir.AddHint(fmt.Errorf("写项目 token 失败: %w", err), dataDir)
 	}
 	_ = os.WriteFile(filepath.Join(dir, "root.txt"), []byte(root+"\n"), 0o644)
 	return nil

@@ -12,7 +12,7 @@
 //
 // 本文件（app.go）：组装点：注册表、日志、调度器、能力网关与 HTTP 生命周期。
 //
-// truss: v2.0.0-alpha
+// truss: v2.7.4-alpha
 package app
 
 import (
@@ -26,6 +26,7 @@ import (
 
 	"github.com/TimeOoout/truss/internal/adapters/httpapi"
 	"github.com/TimeOoout/truss/internal/host"
+	"github.com/TimeOoout/truss/internal/platform/datadir"
 	"github.com/TimeOoout/truss/internal/storage/registry"
 	"github.com/TimeOoout/truss/internal/storage/runstore"
 	"github.com/TimeOoout/truss/internal/support/logging"
@@ -78,11 +79,20 @@ func Run(ctx context.Context, cfg Config) error {
 	if abs, err := filepath.Abs(dataDir); err == nil {
 		dataDir = abs
 	}
+	// 010/012：拿锁/监听前先预检并尽量自保自有 dataDir 的权限；只动这个目录树。
+	if repaired, derr := datadir.Ensure(dataDir); derr != nil {
+		return derr
+	} else if repaired {
+		slog.Info("datadir.permissions.repaired", "root", dataDir)
+	}
+	if err := datadir.Preflight(dataDir); err != nil {
+		return err
+	}
 	// 单实例锁：两个进程写同一个 index.json 会互相覆盖
 	//（IDE 里跑着一个、命令行又起一个，就是这种场面）。
 	unlock, err := host.LockDataDir(dataDir)
 	if err != nil {
-		return err
+		return datadir.AddHint(err, dataDir)
 	}
 	defer unlock()
 	if recovered := runstore.RecoverInterruptedRuns(dataDir); recovered > 0 {
@@ -103,12 +113,20 @@ func Run(ctx context.Context, cfg Config) error {
 
 	// 打开注册表。失败就直接返回：数据目录不可用是配置问题，
 	// 带着一个空注册表跑起来只会让后面的安装操作莫名其妙地失败。
-	reg, err := registry.Open(dataDir)
+	reg, err := registry.Open(dataDir, registry.WithVersion(cfg.Version))
 	if err != nil {
-		return fmt.Errorf("打开注册表失败: %w", err)
+		return datadir.AddHint(fmt.Errorf("打开注册表失败: %w", err), dataDir)
 	}
 	// 写索引时用的版本：从 main.version（-ldflags）经 Config 传到这。
 	reg.SetVersion(cfg.Version)
+	if rec := reg.Recovery(); rec.Rebuilt || len(rec.Skipped) > 0 {
+		if rec.Rebuilt {
+			slog.Info("registry.recovered", "root", dataDir, "recovered", rec.Recovered, "skipped", len(rec.Skipped))
+		}
+		for _, issue := range rec.Skipped {
+			slog.Warn("registry.recovery.skipped", "path", issue.Path, "reason", issue.Reason)
+		}
+	}
 	slog.Info("registry opened", "root", dataDir, "installed", len(reg.List()))
 
 	// 日志按启动时间分组；每条事件即写即刷（见 internal/support/logging 的说明）。
@@ -125,7 +143,7 @@ func Run(ctx context.Context, cfg Config) error {
 		"plugins": snapshot,
 	})
 	if err != nil {
-		return fmt.Errorf("打开日志失败: %w", err)
+		return datadir.AddHint(fmt.Errorf("打开日志失败: %w", err), dataDir)
 	}
 	defer func() { _ = lg.Close() }()
 	lg.Info("app.started", map[string]any{"addr": cfg.Addr, "version": cfg.Version})
@@ -138,7 +156,7 @@ func Run(ctx context.Context, cfg Config) error {
 	adminTokenPath := filepath.Join(dataDir, "admin.token")
 	token, err := ensureAdminToken(adminTokenPath)
 	if err != nil {
-		return err
+		return datadir.AddHint(err, dataDir)
 	}
 	lg.Info("admin.token", map[string]any{"path": adminTokenPath})
 	approvalToken, err := host.NewToken()
@@ -147,10 +165,10 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	approvalTokenPath := filepath.Join(dataDir, "approval.token")
 	if err := os.WriteFile(approvalTokenPath, []byte(approvalToken), 0o600); err != nil {
-		return fmt.Errorf("写人类审批凭据失败: %w", err)
+		return datadir.AddHint(fmt.Errorf("写人类审批凭据失败: %w", err), dataDir)
 	}
 	if err := os.Chmod(approvalTokenPath, 0o600); err != nil {
-		return fmt.Errorf("设置人类审批凭据权限失败: %w", err)
+		return datadir.AddHint(fmt.Errorf("设置人类审批凭据权限失败: %w", err), dataDir)
 	}
 
 	hostAddr := ln.Addr().String()
@@ -215,7 +233,7 @@ func Run(ctx context.Context, cfg Config) error {
 		var out []httpapi.PluginStatus
 		for _, s := range st.statuses() {
 			out = append(out, httpapi.PluginStatus{
-				ID: s.ID, State: string(s.State), Layer: s.Layer, Error: s.Error,
+				ID: s.ID, State: string(s.State), Layer: s.Layer, Error: s.Error, Note: s.Note,
 			})
 		}
 		return out

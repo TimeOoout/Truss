@@ -2,7 +2,7 @@
 //
 // 与 internal/app/projects.go 使用同一个 project id 算法：canonical truss.project 路径的 sha256 前 8 字节。
 //
-// truss: v2.7.2-alpha
+// truss: v2.7.4-alpha
 package main
 
 import (
@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TimeOoout/truss/internal/platform/datadir"
 	"github.com/TimeOoout/truss/twc/project"
 )
 
@@ -70,7 +71,7 @@ func readProjectToken(dataDir, pjDir string) (string, error) {
 func ensureCLIProjectToken(addr, dataDir, pjDir string) (string, error) {
 	adminRaw, err := os.ReadFile(filepath.Join(dataDir, "admin.token"))
 	if err != nil {
-		return "", fmt.Errorf("读取管理员令牌失败（先启动 truss？）: %w", err)
+		return "", datadir.AddHint(fmt.Errorf("读取管理员令牌失败（先启动 truss？）: %w", err), dataDir)
 	}
 	body, _ := json.Marshal(map[string]string{"dir": pjDir})
 	base := strings.TrimSpace(addr)
@@ -92,7 +93,7 @@ func ensureCLIProjectToken(addr, dataDir, pjDir string) (string, error) {
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("ensure 项目 token 失败: %s", strings.TrimSpace(string(raw)))
+		return "", datadir.AddHint(fmt.Errorf("ensure 项目 token 失败: %s", strings.TrimSpace(string(raw))), dataDir)
 	}
 	var out struct {
 		Token string `json:"token"`

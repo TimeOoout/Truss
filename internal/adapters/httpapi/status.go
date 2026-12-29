@@ -2,7 +2,7 @@
 //
 // 技术路线：调度器状态快照（running/failed/stopped + 层号）。
 //
-// truss: v1.0.9-rc.3
+// truss: v2.7.4-alpha
 
 package httpapi
 
@@ -14,6 +14,8 @@ type PluginStatus struct {
 	State string `json:"state"`
 	Layer int    `json:"layer"`
 	Error string `json:"error,omitempty"`
+	// Note 是状态说明（如 pending 的按需启动解释），与 Error 分开，避免把正常等待当故障。
+	Note string `json:"note,omitempty"`
 }
 
 // handlePluginStatus 返回调度器视角的插件状态。

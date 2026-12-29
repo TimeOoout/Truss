@@ -3,7 +3,7 @@
 // 只通过运行中的 Truss 宿主 HTTP 端点做具名写操作：workflow_run / run_answer / twc plan·apply /
 // plugin lifecycle。不暴露任意文件写或 shell；没有 -allow-write 时这些工具既不在列表中也不可调用。
 //
-// truss: v2.5.0-alpha
+// truss: v2.7.4-alpha
 package mcp
 
 import (
@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/TimeOoout/truss/internal/platform/datadir"
 	"github.com/TimeOoout/truss/twc/project"
 )
 
@@ -42,7 +43,7 @@ func (s *server) hostDo(ctx context.Context, method, path string, body []byte, c
 	} else {
 		rawToken, rerr := os.ReadFile(filepath.Join(s.cfg.DataDir, "admin.token"))
 		if rerr != nil {
-			return nil, fmt.Errorf("读取管理员令牌失败（先启动 truss？）: %w", rerr)
+			return nil, datadir.AddHint(fmt.Errorf("读取管理员令牌失败（先启动 truss？）: %w", rerr), s.cfg.DataDir)
 		}
 		token = strings.TrimSpace(string(rawToken))
 	}
@@ -373,7 +374,7 @@ func (s *server) projectTokenForHost(ctx context.Context, dir string) (string, e
 	}
 	adminRaw, err := os.ReadFile(filepath.Join(s.cfg.DataDir, "admin.token"))
 	if err != nil {
-		return "", fmt.Errorf("读取管理员令牌失败（先启动 truss？）: %w", err)
+		return "", datadir.AddHint(fmt.Errorf("读取管理员令牌失败（先启动 truss？）: %w", err), s.cfg.DataDir)
 	}
 	addr := strings.TrimSpace(s.cfg.Addr)
 	if addr == "" {

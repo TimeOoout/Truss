@@ -5,7 +5,7 @@
 // 并实现 /health 与 /call（Python SDK 的 serve() 做了这件事）；其余（令牌/能力/插件调用）与 exec 相同。
 // venv/依赖安装与自检在 app.python_venv（M11）；解释器查找会实际试跑候选以跳过 Windows Store alias。
 //
-// truss: v2.1.1-alpha
+// truss: v2.7.4-alpha
 package runtime
 
 import (
@@ -44,7 +44,9 @@ func PythonOnPath() (string, error) {
 	// 不只取 LookPath 的第一个命中：PATH 上 python3 可能是坏别名，继续试其它同名/后面的 python。
 	for _, p := range pythonPathCandidates() {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		err := exec.CommandContext(ctx, p, "-c", "import sys; sys.exit(0)").Run()
+		probe := exec.CommandContext(ctx, p, "-c", "import sys; sys.exit(0)")
+		HideConsole(probe)
+		err := probe.Run()
 		cancel()
 		if err == nil {
 			return p, nil

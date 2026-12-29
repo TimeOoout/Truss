@@ -249,14 +249,14 @@ func TestCR383QuickstartAgentFirstAndDocsConsistent(t *testing.T) {
 		return rest[:len(title)+end]
 	}
 	readmeQS := readmeSection("## 快速开始")
-	readmeAdvanced := readmeSection("## 进阶使用")
-	if strings.Index(readme, "## 快速开始") > strings.Index(readme, "## 进阶使用") {
-		t.Fatal("README 进阶使用 must follow 快速开始")
+	readmeAdvanced := readmeSection("## 进阶开发")
+	if strings.Index(readme, "## 快速开始") > strings.Index(readme, "## 进阶开发") {
+		t.Fatal("README 进阶开发 must follow 快速开始")
 	}
 	if strings.Contains(readmeQS, "终端 A") || strings.Contains(readmeQS, "终端 B") {
 		t.Fatalf("README quickstart must not contain 终端 A/B:\n%s", readmeQS)
 	}
-	// 快速开始是“把项目交给 agent，并叮嘱先装 Hook”的短路径；手动命令细节放进阶使用。
+	// 快速开始是“把项目交给 agent，并叮嘱先装 Hook”的短路径；手动命令细节放进阶开发。
 	for _, want := range []string{"AGENTS.md", "ROADMAP.md", "Hook", "agent"} {
 		if !strings.Contains(readmeQS, want) {
 			t.Fatalf("README quickstart missing %q", want)
@@ -270,7 +270,13 @@ func TestCR383QuickstartAgentFirstAndDocsConsistent(t *testing.T) {
 	}
 	for _, want := range []string{"truss quickstart", "truss serve -daemon", "truss hook install --host claude-code", "truss hook install --host dsh", "AGENTS.md", "ROADMAP.md"} {
 		if !strings.Contains(readmeAdvanced, want) {
-			t.Fatalf("README 进阶使用 missing %q", want)
+			t.Fatalf("README 进阶开发 missing %q", want)
+		}
+	}
+	// 反馈 010–014：README 要写清插件 UI 打开方式与数据目录权限排查。
+	for _, want := range []string{"truss plugin ui", "Access is denied", "TRUSS_DATA"} {
+		if !strings.Contains(readmeAdvanced, want) {
+			t.Fatalf("README 进阶开发 missing %q", want)
 		}
 	}
 
@@ -283,6 +289,25 @@ func TestCR383QuickstartAgentFirstAndDocsConsistent(t *testing.T) {
 	}
 	if !strings.Contains(embedded, "AGENTS.md") || !strings.Contains(embedded, "ROADMAP.md") || !strings.Contains(embedded, "truss serve -daemon") {
 		t.Fatal("embedded docs quickstart must describe agent handoff and daemon host")
+	}
+	// 内嵌文档必须说清 Hook 的职责/DSH 多实例限制，以及 agent 主动提示打开插件 UI。
+	hooksDoc, err := contractdocs.ReadTopic("agent-hooks")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"不会启动插件", "多项目与多实例", "一次只能指向其中一个实例"} {
+		if !strings.Contains(hooksDoc, want) {
+			t.Fatalf("embedded docs agent-hooks missing %q", want)
+		}
+	}
+	uiDoc, err := contractdocs.ReadTopic("plugin-ui")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"truss plugin ui", "-no-open", "主动告诉用户"} {
+		if !strings.Contains(uiDoc, want) {
+			t.Fatalf("embedded docs plugin-ui missing %q", want)
+		}
 	}
 	cliDocOut, cliDocCode := captureStdoutCode(func() int { return runDocs([]string{"quickstart"}) })
 	if cliDocCode != 0 || cliDocOut == "" || strings.Contains(cliDocOut, "终端 A") || !strings.Contains(cliDocOut, "truss serve -daemon") {

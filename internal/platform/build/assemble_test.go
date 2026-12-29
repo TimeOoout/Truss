@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/TimeOoout/truss/internal/contract/manifest"
@@ -76,5 +77,32 @@ func TestAssembleRejectsInvalidMeta(t *testing.T) {
 	bad := `{"name":"Bad Name","version":"1.0.0","tools":[]}`
 	if _, _, err := Assemble([]byte(bad), []byte("x"), TargetWASM, "go"); err == nil {
 		t.Fatal("非法清单应报错")
+	}
+}
+
+// TestAssembleCarriesArgs 验证构建源顶层 args 写入成品 declared.runtime.args。
+func TestAssembleCarriesArgs(t *testing.T) {
+	meta := `{"name":"args-demo","version":"1.0.0","args":["--mode","stdio","-q"],"tools":[{"name":"Ping","description":"p","inputSchema":{"type":"object"},"outputSchema":{"type":"object"},"capabilities":[]}]}`
+	want := []string{"--mode", "stdio", "-q"}
+	for _, target := range []string{TargetWASM, TargetExec, TargetPython} {
+		mraw, _, err := Assemble([]byte(meta), []byte("artifact"), target, "go")
+		if err != nil {
+			t.Fatalf("%s: Assemble 失败: %v", target, err)
+		}
+		m, vs, err := manifest.Parse(mraw)
+		if err != nil || len(vs) != 0 {
+			t.Fatalf("%s: 生成的清单不合法: %v %v", target, err, vs)
+		}
+		if !slices.Equal(m.Declared.Runtime.Args, want) {
+			t.Fatalf("%s: runtime.args 应为 %v，实际 %v", target, want, m.Declared.Runtime.Args)
+		}
+	}
+}
+
+// TestAssembleStillRejectsRuntimeObject 验证构建源仍不能直接写 runtime 对象（入口/健康检查由构建器决定）。
+func TestAssembleStillRejectsRuntimeObject(t *testing.T) {
+	bad := `{"name":"args-demo","version":"1.0.0","tools":[],"runtime":{"command":"plugin.py"}}`
+	if _, _, err := Assemble([]byte(bad), []byte("x"), TargetPython, "go"); err == nil {
+		t.Fatal("构建源写 runtime 对象应被严格解码拒绝")
 	}
 }

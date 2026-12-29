@@ -10,7 +10,7 @@
 //
 // 本文件（registry.go）：安装记录、UUID 分配、产物哈希核对与数据目录分配。
 //
-// truss: v2.0.0-alpha
+// truss: v2.7.4-alpha
 package registry
 
 import (
@@ -138,6 +138,21 @@ type Registry struct {
 
 	mu      sync.Mutex
 	records []Record
+
+	// recovery 记录本次 Open 是否从 .plugin 重建了索引，供启动日志与测试读取。
+	recovery Recovery
+}
+
+// OpenOption 配置 Open 的可选项。
+type OpenOption func(*openOptions)
+
+type openOptions struct {
+	version string
+}
+
+// WithVersion 指定重建索引时写入的 truss 版本（启动时传当前版本，避免写成 dev）。
+func WithVersion(v string) OpenOption {
+	return func(o *openOptions) { o.version = strings.TrimSpace(v) }
 }
 
 // SetVersion 设置写入索引的 truss 版本（由 app 在启动时传入）。
@@ -193,7 +208,10 @@ func (r *Registry) SetBeforeRemove(fn func()) { r.beforeRemove = fn }
 //
 // root 是数据根目录，插件产物放在 <root>/plugins/<dir>/，
 // 索引放在 <root>/index.json。
-func Open(root string) (*Registry, error) {
+//
+// index.json 缺失或 records 为空时，会尝试从 <root>/.plugin 下的 manifest.json 重建记录并
+// 原子写回（011）；损坏的索引不自动覆盖，仍返回错误。可用 WithVersion 指定写回的版本。
+func Open(root string, opts ...OpenOption) (*Registry, error) {
 	if strings.TrimSpace(root) == "" {
 		return nil, errors.New("registry: root 不能为空")
 	}
@@ -201,11 +219,20 @@ func Open(root string) (*Registry, error) {
 		return nil, fmt.Errorf("registry: 创建目录失败: %w", err)
 	}
 
-	r := &Registry{root: root}
+	var cfg openOptions
+	for _, opt := range opts {
+		if opt != nil {
+			opt(&cfg)
+		}
+	}
+	r := &Registry{root: root, version: cfg.version}
 
 	raw, err := os.ReadFile(filepath.Join(root, indexFile))
 	if errors.Is(err, os.ErrNotExist) {
-		return r, nil // 全新注册表
+		if rerr := r.recoverFromPlugins(); rerr != nil {
+			return nil, rerr
+		}
+		return r, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("registry: 读取索引失败: %w", err)
@@ -222,11 +249,16 @@ func Open(root string) (*Registry, error) {
 	}
 	if len(rawIdx.Version) > 0 && rawIdx.Version[0] == '"' {
 		var v string
-		if json.Unmarshal(rawIdx.Version, &v) == nil {
+		if json.Unmarshal(rawIdx.Version, &v) == nil && r.version == "" {
 			r.version = v
 		}
 	}
 	r.records = rawIdx.Records
+	if len(r.records) == 0 {
+		if rerr := r.recoverFromPlugins(); rerr != nil {
+			return nil, rerr
+		}
+	}
 	return r, nil
 }
 
@@ -380,13 +412,10 @@ func (r *Registry) installOne(p Package) (Record, error) {
 		return Record{}, err
 	}
 
-	dir := fmt.Sprintf("%s-%s", d.Name, d.Version)
-	if d.Publisher != "" {
-		// Different publishers are different plugin identities. Keep their
-		// artifact trees separate; publisher-less test/legacy manifests keep
-		// the original flat layout.
-		dir = d.Publisher + "/" + dir
-	}
+	// Different publishers are different plugin identities. Keep their
+	// artifact trees separate; publisher-less test/legacy manifests keep
+	// the original flat layout.
+	dir := pluginDirName(d.Publisher, d.Name, d.Version)
 
 	// Same publisher+name is the upgrade lane. Other publishers with the same
 	// short name are different identities and may coexist.
@@ -555,6 +584,15 @@ func entryPath(m *manifest.Manifest) (string, error) {
 		return "", fmt.Errorf("%w: 不允许子目录或路径穿越 %q", ErrInvalidEntry, p)
 	}
 	return p, nil
+}
+
+// pluginDirName 返回插件产物相对 <root>/.plugin 的目录名（slash 形式）。
+func pluginDirName(publisher, name, version string) string {
+	dir := fmt.Sprintf("%s-%s", name, version)
+	if publisher != "" {
+		dir = publisher + "/" + dir
+	}
+	return dir
 }
 
 // Root 返回数据根目录。

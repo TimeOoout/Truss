@@ -1,0 +1,80 @@
+name: Sync Release Notes
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/release-notes/**.md"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to sync (e.g. v2.7.6-alpha); empty = all notes with existing Releases"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    name: Sync release notes from main
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+
+      - name: Update existing GitHub Releases
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SYNC_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $notesDir = ".github/release-notes"
+          $files = @()
+          if ($env:SYNC_TAG) {
+            $one = Join-Path $notesDir "$($env:SYNC_TAG).md"
+            if (-not (Test-Path -LiteralPath $one)) { throw "缺少发布说明文件: $one" }
+            $files = @(Get-Item -LiteralPath $one)
+          } else {
+            if (-not (Test-Path -LiteralPath $notesDir)) {
+              Write-Host "没有 $notesDir，跳过"
+              exit 0
+            }
+            $files = @(Get-ChildItem -LiteralPath $notesDir -Filter "*.md" -File | Sort-Object Name)
+          }
+          $updated = 0
+          foreach ($f in $files) {
+            $tag = [IO.Path]::GetFileNameWithoutExtension($f.Name)
+            $existingRaw = (& gh release view $tag --repo "${{ github.repository }}" --json body --jq .body 2>$null) -join "`n"
+            if ($LASTEXITCODE -ne 0) {
+              Write-Host "跳过 $tag（Release 尚不存在）"
+              continue
+            }
+            $existing = $existingRaw.Trim()
+            $notes = (Get-Content -LiteralPath $f.FullName -Raw).Trim()
+            $buildInfo = ""
+            $idx = $existing.IndexOf("### 构建信息")
+            if ($idx -ge 0) {
+              $buildInfo = $existing.Substring($idx).Trim()
+            } else {
+              # Older release bodies (generated before the notes convention) have
+              # "- Workflow run:" / checksums without the heading; keep that block.
+              $oldIdx = $existing.IndexOf("- Workflow run:")
+              if ($oldIdx -ge 0) {
+                $buildInfo = "### 构建信息`n`n" + $existing.Substring($oldIdx).Trim()
+              }
+            }
+            $parts = @("## Truss $tag — Still_Here", "", $notes)
+            if ($buildInfo) {
+              $parts += @("", "---", "", $buildInfo)
+            }
+            $notePath = Join-Path $env:RUNNER_TEMP "release-notes-$tag.md"
+            Set-Content -LiteralPath $notePath -Value ($parts -join "`n") -Encoding utf8
+            & gh release edit $tag --repo "${{ github.repository }}" --notes-file $notePath
+            if ($LASTEXITCODE -ne 0) { throw "gh release edit $tag failed" }
+            $updated++
+            Write-Host "已更新 $tag 的 Release notes"
+          }
+          Write-Host "Release notes sync complete: $updated updated"

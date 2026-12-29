@@ -200,7 +200,7 @@ go run ./cmd/truss workspace check .
 
 贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)，约定见 [CONVENTIONS.md](CONVENTIONS.md)，结构与依赖方向见 [docs/architecture.md](docs/architecture.md)。提交必须带 DCO 签名（`git commit -s`）。
 
-发布由 `v*` tag 触发 GitHub Release（[release.yml](.github/workflows/release.yml)）；带 `-` 的 tag（如 `v2.7.4-alpha`）自动标为 prerelease。本地可先跑 [scripts/release.ps1](scripts/release.ps1)；脚本会校验 Go 工具链与 CI 固定的 `1.27.5` 一致，以严格复现 exe 哈希。
+发布由 `v*` tag 触发 GitHub Release（[release.yml](.github/workflows/release.yml)）；带 `-` 的 tag（如 `v2.7.6-alpha`）自动标为 prerelease。**每个版本发布前**在 [`.github/release-notes/<tag>.md`](.github/release-notes/) 写清“新增功能 / 修复的 bug / 兼容性与升级注意 / 验证”；release workflow 优先读取 tag 内或 `origin/main` 的该文件，缺失时才回退到自上个 tag 以来的提交列表。把说明文件更新推到 `main` 时，[release-notes-sync.yml](.github/workflows/release-notes-sync.yml) 会把内容同步到已存在的 Release，并保留原构建信息/校验和。本地可先跑 [scripts/release.ps1](scripts/release.ps1)；脚本会校验 Go 工具链与 CI 固定的 `1.27.5` 一致，以严格复现 exe 哈希。
 
 ## 安全边界
 

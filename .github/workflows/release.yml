@@ -74,13 +74,53 @@ jobs:
           }
           $sumText = (Get-Content -LiteralPath $sums -Raw).Trim()
           $notesPath = Join-Path $env:RUNNER_TEMP "release-notes.md"
+          $notesRel = ".github/release-notes/$tag.md"
+          $notesBody = $null
+          $notesSource = ""
+          # Prefer release notes committed with the tag; if the tag predates the
+          # notes file, read the same path from origin/main so workflow_dispatch
+          # can backfill a release without moving the tag.
+          if (Test-Path -LiteralPath $notesRel) {
+            $notesBody = (Get-Content -LiteralPath $notesRel -Raw).Trim()
+            $notesSource = "tag"
+          } else {
+            git fetch --no-tags origin main 2>$null
+            if ($LASTEXITCODE -eq 0) {
+              $candidate = (& git show "origin/main:$notesRel" 2>$null) -join "`n"
+              if ($LASTEXITCODE -eq 0 -and $candidate.Trim().Length -gt 0) {
+                $notesBody = $candidate.Trim()
+                $notesSource = "origin/main"
+              }
+            }
+          }
           $lines = @(
             "## Truss $tag — Still_Here",
-            "",
-            "Automated release from tag $tag.",
+            ""
+          )
+          if ($notesBody) {
+            $lines += $notesBody
+            $lines += @("", "---", "")
+          } else {
+            $notesSource = "commit-log"
+            $lines += @(
+              "No `.github/release-notes/$tag.md` found; release notes fall back to the commit list since the previous tag.",
+              ""
+            )
+            $prev = (& git describe --tags --abbrev=0 "$tag^" 2>$null)
+            if ($LASTEXITCODE -eq 0 -and $prev) {
+              $commits = @(& git log --no-merges --pretty=format:"- %s" "$prev..$tag" 2>$null | Where-Object { $_ -and $_.Trim() })
+              if ($commits.Count -gt 0) { $lines += $commits } else { $lines += "- (no commits listed)" }
+            } else {
+              $lines += "- (no previous tag found; see commit history)"
+            }
+            $lines += @("", "---", "")
+          }
+          $lines += @(
+            "### 构建信息",
             "",
             "- Workflow run: $env:RUN_URL",
             "- Version: $tag",
+            "- Release notes source: $notesSource",
             "- Checksums: SHA256SUMS.txt",
             "",
             '```text',

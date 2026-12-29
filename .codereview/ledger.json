@@ -16,9 +16,9 @@
     "version": "v2.7.4-alpha",
     "versionName": "Still_Here",
     "stage": "alpha",
-    "stageNote": "v2.7.4-alpha（PATCH +1）：实施使用反馈 009–014（009 归项目侧不改 Truss；010 权限错误提示与启动预检；011 注册表 index 缺失/为空自动重扫恢复与 pending 说明；012 Truss 自有 dataDir 权限自保；013 Windows 隐藏插件/探活/venv 控制台；014 构建源 args → runtime.args）与插件 UI 主动提示；DSH 全局 hook 切到 Truss 自有实例；内嵌文档说明 hook 现状与多实例限制（0105 设计尚未实现）。v2 阶段继续（v2-19 剩余改进 + v2-20～v2-22 增强）。",
+    "stageNote": "v2.7.4-alpha（PATCH +1）：实施使用反馈 009–014（009 归项目侧不改 Truss；010 权限错误提示与启动预检；011 注册表 index 缺失/为空自动重扫恢复与 pending 说明；012 Truss 自有 dataDir 权限自保；013 Windows 隐藏插件/探活/venv 控制台；014 构建源 args → runtime.args）与插件 UI 主动提示；DSH 全局 hook 切到 Truss 自有实例；内嵌文档说明 hook 现状与多实例限制（0105 设计尚未实现）。已创建 tag `v2.7.4-alpha` 并触发 prerelease Release。v2 阶段继续（v2-19 剩余改进 + v2-20～v2-22 增强）。",
     "checked": "2026-12-29",
-    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；`Access is denied` 统一提示与 dataDir 预检/自保测试、注册表恢复测试、Windows 隐藏控制台与构建源 args 测试通过；本轮不创建 tag / Release。",
+    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；`Access is denied` 统一提示与 dataDir 预检/自保测试、注册表恢复测试、Windows 隐藏控制台与构建源 args 测试通过；tag `v2.7.4-alpha` 触发 prerelease Release（Windows exe + SHA256SUMS）；本地 release.ps1 与 CI 固定 Go 1.27.5 工具链。",
     "readmeStatus": "当前为 **v2.7.4-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR 已验收闭合；实施使用反馈 009–014 修复（插件运行时/数据目录/注册表恢复/启动参数与隐藏控制台）、插件 UI 主动提示与 hook 文档；DSH 全局 hook 改用 Truss 自有实例；v2 阶段继续 v2-19～v2-22 后续增强。"
   },
   "rounds": [

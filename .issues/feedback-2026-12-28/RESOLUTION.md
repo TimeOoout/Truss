@@ -34,3 +34,30 @@
 - 归档变更复核：`truss run -workflow default .`：`20261228-152441-1c42` 通过
 - `truss roadmap check`、`records-validate`、`cr_ledger.py check` 通过
 - 修复与验收记录：[76186a0](https://github.com/TimeOoout/Truss/commit/76186a0)、[01-acceptance-1.md](../../.codereview/2026-12-25/01-acceptance-1.md)
+
+---
+
+## 2026-12-29 增补：009–014（v2.7.4-alpha）
+
+- 归档日期：2026-12-29；归档目录：`.issues/feedback-2026-12-28/`（沿用与 001–008 相同的实际目录名）
+- 新增原文：`009`–`014` 共 6 个文件，逐字复制（SHA-256 与来源一致）；本目录 `README.md` 索引补 009–014
+- 来源：`D:\TimeOoout@outlook.com\.Projects\Bot-Lienis\lienis-assistant\issues\`
+- 处理基线：`33228d9`（`feat(feedback): implement 009-014 fixes, UI hints and hook docs; bump v2.7.4-alpha (PATCH +1)`）；随后 0104/0105 与归档修正、release.ps1 Go 校验补齐也在 tag `v2.7.4-alpha` 内
+- 决策记录：[0104](../../.devnote/0104-plugin-runtime-state-feedback.md) / [0105](../../.devnote/0105-dsh-per-project-hook-config.md)
+- 性质：用户使用反馈，**不是**独立 CR finding，不写入 `.codereview/ledger.json`；009 归项目侧（Bot-Lienis 更新脚本/入口管理），Truss 不改代码
+- 发布：tag `v2.7.4-alpha`（prerelease）；本地 Go 1.27.5 构建 `Still_Here-v2.7.4-alpha-truss.exe` `14,296,576` B（SHA-256 `dba849bc585cff206b05b29847b218cf83beb76bcdcea53eebc3c1ae43573296`）、`v2.7.4-alpha.zip` `5,738,548` B（SHA-256 `59015219cb283c11cdcd91cd93ee80d5b95ee9ec077a450f90103136630a732b`）；校验和见 Release `SHA256SUMS.txt`
+
+| 编号 | 状态 | 处理与位置 | 回归 |
+|---|---|---|---|
+| [009](009-update-renames-truss-exe.md) | 项目侧（不改 Truss） | 由 Bot-Lienis 维护稳定 `truss.exe` 入口；README 说明下载后重命名为 `truss.exe` | — |
+| [010](010-state-files-access-denied-after-update.md) | 已修（提示 + 预检） | 新增 `internal/platform/datadir`：启动前 `Ensure`/`Preflight`，统一 `Access is denied` 提示并覆盖锁、日志、管理员/审批/项目 token、CLI/MCP 读令牌；README 补低权限/受限环境排查 | `internal/platform/datadir` 测试、`cmd/truss` 文档/测试断言、`go test ./...` |
+| [011](011-plugin-registry-lost-after-index-reset.md) | 已修 | `internal/storage/registry/recover.go`：`index.json` 缺失或 records 为空时从 `.plugin/**/manifest.json` 校验重建并原子写回，非法/半装目录跳过并告警，损坏索引不覆盖；`pending` 增加按需启动 `note` 并在状态 API/CLI 透出 | `recover_test.go`、`installed_recovery_test.go`、`status_note_test.go` |
+| [012](012-project-state-dir-delete-denied.md) | 已修（Windows 权限自保） | `internal/platform/datadir`：Windows 新建 dataDir 带保护 DACL + Low 标签（当前用户/登录 SID/restricted capability SID/SYSTEM/Administrators）；已有目录只读审计并 best-effort 修复；拒绝 ACE 修不了时清晰报错；只处理 Truss 自有 dataDir 树，不碰 exe/项目源码/工作区根 ACL | `datadir` Windows 测试、`ensure_windows_test.go`、本机 Windows 冒烟与 CI windows-latest |
+| [013](013-python-plugin-console-windows.md) | 已修 | Windows 下 Truss 拉起的插件主进程、Python 探活、venv/pip 子进程统一 `HideWindow + CREATE_NO_WINDOW` | `console_windows_test.go`、runtime/pythonenv 既有测试 |
+| [014](014-no-custom-plugin-launch-args.md) | 已修 | 构建源 `plugin.json` 顶层 `args` → 成品 `declared.runtime.args`（Python 追加在脚本后，exec/wasm 按各自语义）；manifest/SDK 文档同步；暂不引入 `python.interpreter` | `assemble_test.go`（args 生效 + runtime 对象仍被拒） |
+
+### 验证（v2.7.4-alpha）
+
+- `truss run -workflow default .`：`20261229-063137-a1bb`（版本升版后）通过；`cr_ledger.py check`、`roadmap check`、`project check` 通过
+- 本机 `scripts/release.ps1 -Tag v2.7.4-alpha -NoTag`：`go vet ./...`、`go test -count=1 ./...`（含 Windows 测试）、single-exe smoke、Linux cross-build 全部通过；Go 工具链校验为 go1.27.5
+- tag `v2.7.4-alpha` 推送后由 `release.yml` 在 windows-latest 重建并发布 prerelease，产物校验和见 Release `SHA256SUMS.txt`

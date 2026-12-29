@@ -70,10 +70,11 @@ Bot-Lienis 在 v2.7.3-alpha 上运行多个 Python 插件，并在更新 Truss �
    保留真实错误。
 4. **012**：Truss 只管理**自有 dataDir 树**：默认 exe 同级 `.truss`，或
    `-data`/`TRUSS_DATA` 指定目录，以及其下 `projects/<id>`、`.log`、`.plugin`
-   等；创建时确保当前用户可写可删，启动时对已有数据树 best-effort 自检/修复
-   （含低完整性环境所需标签）。**不碰** exe 安装目录、项目源码目录、工作区根 ACL，
-   不撤销沙箱的 deny-delete 规则。若当前令牌没有 WRITE_DAC/WRITE_OWNER，Truss
-   无法自修，应给出清晰错误并建议用普通终端或换可写 `-data`。不新增 `truss state reset`。
+   等。Windows 上新建 dataDir 时直接带**保护 DACL + Low 完整性标签**（当前用户、登录
+   SID、restricted capability SID、SYSTEM、Administrators）；已存在的数据树做审计与
+   best-effort 修复，检测到拒绝 ACE 且当前令牌无法修复时清晰报错（其他问题在目录仍可用时
+   不阻塞）。**不碰** exe 安装目录、项目源码目录、工作区根 ACL，不撤销工作区根的
+   deny-delete 规则。不新增 `truss state reset`。
 5. **013**：Windows 下 Truss 拉起的插件主进程、Python 解释器探活命令、venv/pip
    辅助进程统一设置 `HideWindow` + `CREATE_NO_WINDOW`；本轮不新增显示控制台的配置项。
 6. **014**：构建源 `plugin.json` 增加顶层 `args`（字符串数组），构建时写入
@@ -84,20 +85,28 @@ Bot-Lienis 在 v2.7.3-alpha 上运行多个 Python 插件，并在更新 Truss �
 7. **UI 提示**：README 快速开始与进阶开发补 `truss plugin ui <插件>`（或
    `publisher/name`）、`-no-open` 一次性 URL（60 秒内有效）、工作台插件页 Open UI，
    并明确 agent 装好带 UI 插件后要主动告知用户；`AGENTS.md.tmpl` 与
-   `docs/plugin-ui.md` 随下一次 exe 重建一并更新。
+   `docs/plugin-ui.md` 已随本次改动更新。
 
 ## 后果
 
-- 011/010/012/013/014 与 UI 提示均为本轮确定、**尚未实施**的改动；落地时按上述范围
-  补测试并重建 exe，建议随下一个 PATCH（v2.7.4-alpha）发布，不移动已发布的
-  `v2.7.3-alpha` 标签。
+- 011/010/012/013/014 与 UI 提示已随 `v2.7.4-alpha` 实施并补测试；`v2.7.3-alpha`
+  标签不移动。0105（每项目 hook 配置 + dispatcher）仍只是设计，未实现。
+- 发布：`v2.7.4-alpha` 为 prerelease（tag `v2.7.4-alpha`）；本地 Go 1.27.5 构建
+  `Still_Here-v2.7.4-alpha-truss.exe` `14,296,576` B（SHA-256
+  `dba849bc585cff206b05b29847b218cf83beb76bcdcea53eebc3c1ae43573296`）、
+  `v2.7.4-alpha.zip` `5,738,548` B（SHA-256
+  `59015219cb283c11cdcd91cd93ee80d5b95ee9ec077a450f90103136630a732b`）；校验和以
+  GitHub Release 的 `SHA256SUMS.txt` 为准。
 - 测试重点：注册表缺失/空/损坏/无效目录/重复重启恢复；权限错误提示与启动预检；
   数据目录自保在可写与无权限两种令牌下的行为；Windows 子进程 `SysProcAttr` 与隐藏
   控制台；构建源 `args` 保留且未知 runtime 字段仍拒绝；README 断言从 `## 进阶使用`
   更新为 `## 进阶开发`。
-- 012 的自保逻辑可能需要在 Windows 上触及 ACL/完整性标签，务必限制在 Truss 自有
-  dataDir 内，并在无权限时降级为清晰错误，不能静默失败或修改工作区。
-- 009 归项目侧，不在 Truss 代码中处理；反馈归档到 `.issues/feedback-2026-12-29/`
-  时一并注明。
+- 012 的 Windows 自保只作用于 Truss 自有 dataDir 树；新建路径带保护 DACL/Low 标签，
+  已有路径审计修复，拒绝 ACE 修不了时清晰报错。Windows 行为由本机 Windows 测试与 CI
+  `windows-latest` 覆盖（本机测试在本轮实现时已实际运行）；本地 `release.ps1` 已校验 Go
+  工具链版本与 CI 固定值 `1.27.5` 一致，用于严格复现 exe 哈希。
+- 009 归项目侧，不在 Truss 代码中处理；反馈 009–014 原文已归档到
+  `.issues/feedback-2026-12-28/`（实际归档目录，与 001–008 同目录），处理记录在同目录
+  `RESOLUTION.md`。
 - 本批反馈暴露的 DSH 全局 hook 与便携/嵌入式 Truss 的冲突，另见
   [0105](0105-dsh-per-project-hook-config.md)。

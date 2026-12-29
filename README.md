@@ -200,7 +200,7 @@ go run ./cmd/truss workspace check .
 
 贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)，约定见 [CONVENTIONS.md](CONVENTIONS.md)，结构与依赖方向见 [docs/architecture.md](docs/architecture.md)。提交必须带 DCO 签名（`git commit -s`）。
 
-发布由 `v*` tag 触发 GitHub Release（[release.yml](.github/workflows/release.yml)）；本地可先跑 [scripts/release.ps1](scripts/release.ps1)。
+发布由 `v*` tag 触发 GitHub Release（[release.yml](.github/workflows/release.yml)）；带 `-` 的 tag（如 `v2.7.4-alpha`）自动标为 prerelease。本地可先跑 [scripts/release.ps1](scripts/release.ps1)；脚本会校验 Go 工具链与 CI 固定的 `1.27.5` 一致，以严格复现 exe 哈希。
 
 ## 安全边界
 

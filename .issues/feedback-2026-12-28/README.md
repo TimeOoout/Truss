@@ -13,3 +13,9 @@
 | [006](006-inputs-file-bom.md) | `truss run --inputs-file` 的 JSON 不接受 UTF-8 BOM |
 | [007](007-plugin-uninstall-needs-uuid.md) | `truss plugin uninstall` 只认 UUID，用名字会被说「未安装」 |
 | [008](008-workflow-input-name-regex.md) | workflow 的 input 名要满足 nameRE，camelCase 不行但文档没写 |
+| [009](009-update-renames-truss-exe.md) | 更新后 `truss.exe` 被改名，旧命令全部找不到程序 |
+| [010](010-state-files-access-denied-after-update.md) | 升级后状态文件写入 `Access is denied`，错误却提示「项目 token 不可用」 |
+| [011](011-plugin-registry-lost-after-index-reset.md) | 插件注册表索引丢失后不会自动重扫，插件全变 pending |
+| [012](012-project-state-dir-delete-denied.md) | 项目状态目录带删除拒绝，常规移动/删除都失败 |
+| [013](013-python-plugin-console-windows.md) | Python 插件子进程在 Windows 上弹出控制台窗口 |
+| [014](014-no-custom-plugin-launch-args.md) | 无法给插件自定义启动参数（解释器/命令/参数） |

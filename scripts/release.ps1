@@ -86,6 +86,16 @@ if (-not $Python) { Fail "Python not found (install python or pass -Python <path
 $go = Get-Command go -ErrorAction SilentlyContinue
 if (-not $go) { Fail "go not found in PATH" }
 
+# 严格复现 exe 哈希：release workflow 固定 Go 补丁版本，本地也必须用同一工具链。
+$releaseWorkflow = Get-Content -LiteralPath (Join-Path $root ".github\workflows\release.yml") -Raw
+$goPin = [regex]::Match($releaseWorkflow, '(?m)^\s*go-version:\s*"([^"]+)"').Groups[1].Value
+if (-not $goPin) { Fail ".github/workflows/release.yml: missing pinned go-version" }
+$actualGo = (& go env GOVERSION).Trim()
+if ($actualGo -ne ("go" + $goPin)) {
+    Fail "go version is $actualGo, expected go$goPin (pinned in .github/workflows/release.yml); use the same Go toolchain to reproduce release exe hashes"
+}
+Write-Host "== Go toolchain: $actualGo (matches release.yml) =="
+
 $tagExists = $false
 if (-not $NoTag) {
     & git rev-parse -q --verify "refs/tags/$Tag" *> $null

@@ -3,7 +3,7 @@
 ```truss-meta
 {
   "schema": "truss.roadmap/v1",
-  "updatedAt": "2026-12-29",
+  "updatedAt": "2026-12-25",
   "currentVersion": "v2.7.4-alpha",
   "latestRound": "2026-12-25",
   "latestCommit": "083e8f5"
@@ -16,13 +16,13 @@
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
 - 当前版本：**v2.7.4-alpha**
 - 版本名：**Still_Here**
-- 发布阶段：**alpha**（v2.7.4-alpha（PATCH +1）：实施使用反馈 009–014（009 归项目侧不改 Truss；010 权限错误提示与启动预检；011 注册表 index 缺失/为空自动重扫恢复与 pending 说明；012 Truss 自有 dataDir 权限自保；013 Windows 隐藏插件/探活/venv 控制台；014 构建源 args → runtime.args）与插件 UI 主动提示；DSH 全局 hook 切到 Truss 自有实例；内嵌文档说明 hook 现状与多实例限制（0105 设计尚未实现）。v2 阶段继续（v2-19 剩余改进 + v2-20～v2-22 增强）。）
+- 发布阶段：**alpha**（v2.7.4-alpha（PATCH +1）：实施使用反馈 009–014（009 归项目侧不改 Truss；010 权限错误提示与启动预检；011 注册表 index 缺失/为空自动重扫恢复与 pending 说明；012 Truss 自有 dataDir 权限自保；013 Windows 隐藏插件/探活/venv 控制台；014 构建源 args → runtime.args）与插件 UI 主动提示；DSH 全局 hook 切到 Truss 自有实例；内嵌文档说明 hook 现状与多实例限制（0105 设计尚未实现）。已创建 tag `v2.7.4-alpha` 并触发 prerelease Release。v2 阶段继续（v2-19 剩余改进 + v2-20～v2-22 增强）。）
 - 最后核对：2026-12-29
-- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；`Access is denied` 统一提示与 dataDir 预检/自保测试、注册表恢复测试、Windows 隐藏控制台与构建源 args 测试通过；本轮不创建 tag / Release。
+- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；`Access is denied` 统一提示与 dataDir 预检/自保测试、注册表恢复测试、Windows 隐藏控制台与构建源 args 测试通过；tag `v2.7.4-alpha` 触发 prerelease Release（Windows exe + SHA256SUMS）；本地 release.ps1 与 CI 固定 Go 1.27.5 工具链。
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 - 阶段：**v2 受控协作与工作台**（v2.7 版本段已验收收口）
-- 当前目标：`v2.7.4-alpha` 实施使用反馈 009–014 与 hook / 插件 UI 文档（本轮不创建 tag / Release）；继续 v2 阶段：推进项目与工作流剩余改进（`v2-19`）及共享缓存 / 组件包 / 文件访问审计（`v2-20`～`v2-22`），v2 全部完成后再进入 v3（TWC L2/L2.5）。
+- 当前目标：`v2.7.4-alpha` 已实施使用反馈 009–014 与 hook / 插件 UI 文档，并创建 tag `v2.7.4-alpha` 触发 prerelease Release；继续 v2 阶段：推进项目与工作流剩余改进（`v2-19`）及共享缓存 / 组件包 / 文件访问审计（`v2-20`～`v2-22`），v2 全部完成后再进入 v3（TWC L2/L2.5）。
 
 ## 0.1 文档规则
 
@@ -328,7 +328,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
-| 2026-12-29 | 版本推进 `v2.7.3-alpha → v2.7.4-alpha`（PATCH +1，本轮不创建 tag / Release）：实施使用反馈 009–014（009 归项目侧不改 Truss；010 统一权限错误提示与宿主启动 dataDir 预检；011 注册表 index 缺失/为空时从 `.plugin` 自动重扫恢复并补 pending 说明；012 Truss 自有 dataDir 权限自保与 Windows 保护 DACL/Low 标签；013 Windows 隐藏插件主进程/Python 探活/venv 控制台；014 构建源 `args` → `declared.runtime.args`）；插件 UI 主动提示与 README/AGENTS 模板/docs 内嵌文档更新（含 hook 职责、DSH 多实例限制与 0105 未实现说明）；DSH 全局 hook 切到 Truss 自有 exe/dataDir；新增 devnote 0104/0105；`truss run -workflow default .` run `20261229-063033-baeb` 通过；`cr_ledger.py check` 通过；本轮不创建 tag。 |
+| 2026-12-29 | 版本推进 `v2.7.3-alpha → v2.7.4-alpha`（PATCH +1，tag 驱动 prerelease）：实施使用反馈 009–014（009 归项目侧不改 Truss；010 统一权限错误提示与宿主启动 dataDir 预检；011 注册表 index 缺失/为空时从 `.plugin` 自动重扫恢复并补 pending 说明；012 Truss 自有 dataDir 权限自保与 Windows 保护 DACL/Low 标签；013 Windows 隐藏插件主进程/Python 探活/venv 控制台；014 构建源 `args` → `declared.runtime.args`）；插件 UI 主动提示与 README/AGENTS 模板/docs 内嵌文档更新（含 hook 职责、DSH 多实例限制与 0105 未实现说明）；DSH 全局 hook 切到 Truss 自有 exe/dataDir；新增 devnote 0104/0105；`truss run -workflow default .` run `20261229-063033-baeb` 通过；`cr_ledger.py check` 通过；tag `v2.7.4-alpha` 已创建并推送，GitHub Release 自动标为 prerelease；本地 `scripts/release.ps1` 在 go1.27.5 下重建 `Still_Here-v2.7.4-alpha-truss.exe` `14,296,576` B（SHA-256 `dba849bc585cff206b05b29847b218cf83beb76bcdcea53eebc3c1ae43573296`）、`v2.7.4-alpha.zip` `5,738,548` B（SHA-256 `59015219cb283c11cdcd91cd93ee80d5b95ee9ec077a450f90103136630a732b`）；反馈 009–014 原文补归档到 `.issues/feedback-2026-12-28/`，0104/0105 的“尚未实施”与归档路径滞后已修正；`release.ps1` 增加与 CI 固定 Go 1.27.5 的版本校验。 |
 | 2026-12-28 | 版本推进 `v2.7.2-alpha → v2.7.3-alpha`（PATCH +1）：纳入第十九轮验收闭合、工作台概览最近运行 / 日志可读性、使用反馈 001–008 修复与反馈归档；新增 tag 驱动的 `.github/workflows/release.yml` 与 `scripts/release.ps1`（版本一致性 → go vet/test → single-exe smoke → Windows exe → 模板 bundle → `SHA256SUMS.txt` → GitHub Release）；重建 `Still_Here-v2.7.3-alpha-truss.exe` `14,207,488` B（SHA-256 `40366CE8A6C6B0105D8A2C37875D5A9FDE7161C6EF3D79C9C7DAEB81BF3EE35D`）、`v2.7.3-alpha.zip`（确定性打包，校验和见发布资产 `SHA256SUMS.txt`）；`.gitattributes` 统一文本为 LF，本地与 CI 构建一致；`truss version` / `/healthz` 返回 `v2.7.3-alpha`；default workflow `20261228-155332-9b62` 通过；tag `v2.7.3-alpha` 创建并触发自动 Release。 |
 | 2026-12-28 | 第十九轮 CR-375～CR-383 验收闭合（见 [01-acceptance-1.md](.codereview/2026-12-25/01-acceptance-1.md)）；工作台可用性：概览直接显示最近运行并可点入 Runs 详情，日志改为条目式（级别 / 事件 / 时间 / 内联字段摘要 + 原始 JSON 折叠）；修复使用反馈 001–008：补充构建源 `plugin.json` 与 `truss_sdk.py` 自动注入文档、standalone `project:` 逻辑根边界、`plugin install --replace` 同版本重装、project token 落盘失败回退内存 token 与权限提示、`inputs-file` / 构建源 `plugin.json` 的 UTF-8 BOM、`open`/`close`/`uninstall` 接受 UUID / `publisher/name` / 唯一短名、workflow input `nameRE` 报错与文档；新增回归。重建 exe `14,210,048` B（SHA-256 `37619410A810E178F5F6130AF61AD99BD1B6DE7BE3A0B482D3894789A64BA11E`）；default workflow `20261228-151702-ed89`、page workflow `20261228-151721-e7df` 通过。 |
 | 2026-12-27 | ROADMAP 二次整理：`0.1` / `0.2` 前移到开头，新增 `0.2.1 阶段与版本不是一回事`；v2.7 交付拆为 `v2-15`～`v2-18` 归入 v2 阶段里程碑，v2 后续（`v2-19` 项目与工作流 + `v2-20`～`v2-22` 增强）明确保留，**v2.7 收口 ≠ v2 结束**；里程碑改为**阶段前缀**独立编号（`v1-xx` / `v2-xx` / `v3-xx` / `v4-xx`），旧 `Mxx` 对照见文末；未规划想法移入 [docs/notes.md](docs/notes.md)（新增 `truss docs notes`）；同步 devnote 外键、records 多表解析与站点里程碑解析（site-workflow 1.1.8）；新增 0103 决策记录。重建 exe `14,184,960` B（SHA-256 `81BAAC8A832748C81BBC12367ABFE5F57E7613C6527964E3771A5C86831BB7FD`）；full test/vet、Linux build、`truss roadmap check`、records-validate、cr_ledger check、default workflow `20261227-120457-51bd`、page workflow `20261227-120515-c82b` 通过。 |

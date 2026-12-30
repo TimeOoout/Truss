@@ -210,12 +210,12 @@ truss goal abort -reason "手动停止"
 ## RoundJournal（0088）
 
 - 本地 dataDir：`<dataDir>/projects/<projectID>/rounds/<roundId>.json`；`rounds.json` 只保留生命周期索引与 `journalPath`（summary/handoff/checks 等内容只在 journal）。
-- schema `truss.round-journal/v1`：结构含 `runIds/decisions/actions/artifacts/checks/handoff`，ID 由宿主分配（D/A/C 序号）。
+- schema `truss.round-journal/v1`：结构含 `runIds/decisions/actions/artifacts/checks/handoff`（数组始终序列化为 `[]`）；ID 由宿主分配，格式为 `D<n>`/`A<n>`/`C<n>`（n≥1）；`checks.kind` ∈ `project-check|records-validate|index-build|doc-sync|test|vet|build|other`，`violations` 非负，`passed=true` 时必须为 0；decision 的 `actor` 可选 `human|agent|system`，options 不得含空项；handoff 的 `next`/`openQuestions` 不得含空项；active round 不得带 `finishedAt`。
 - 自动采集：run 启动绑定 runIds、run 终态写 run action、decision 回答写 decision + action、workflow check 类节点写 checks + action、finish 写 project-check check/action 与 handoff；lease 过期写 `outcome: expired`。
 - start 可带 `--actor human|agent|system` 与 `--goal`；finish 可带 `--actor`、`--goal`（仅 start 未设置时补写）、可重复 `--next`、`--decision-json '<json对象>'` 或 `--decisions-file <json数组>`（手工 decision：source=human|agent、question、choice、rationale）。`ok`/`failed` finish 必须有非空 `--summary`；finish 前会校验 journal、artifact 存在性与 devnote/cr-round roundId。finish 响应的 `decisions` 返回本次手工提交 decisions（含宿主分配 ID，顺序与输入一致）。
 - journal 与 `rounds.json` 当前/最近状态一致；run action result 必须与 run.json 终态一致；`outcome=ok|failed` 的 round 每个 runId 都必须有 run action，活跃 journal 中 run.json 已终态的 run 也必须有 action（run.json 被缓存淘汰时由该 action 做降级校验）。MCP round_start/round_finish/round_state/round_journal/round_renew 均经宿主 HTTP。
 - 查询：HTTP `POST /v1/project/round/journal`（体 `{dir, round?}`）、CLI `truss twc round journal [-round <id>]`、MCP 只读工具 `round_journal`。
-- `records-validate` 在 dataDir 存在时校验 journal：schema/枚举/ID/引用闭合、runIds ↔ run.json.roundId 双向一致、artifact 路径/kind/roundId 交叉匹配；本地 journal 不进 git，CI 只依赖 git 内记录。
+- `records-validate` 在 dataDir 存在时校验 journal：schema/枚举/ID 格式/引用闭合、runIds ↔ run.json.roundId 双向一致、终态 run 的 action 与 run.json 终态一致、finish 后不得绑定未终态 run、artifact 路径/kind/roundId 交叉匹配；本地 journal 不进 git，CI 只依赖 git 内记录。
 
 ## Standalone 插件直调（0089）
 

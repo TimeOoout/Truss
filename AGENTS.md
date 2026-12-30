@@ -24,7 +24,7 @@
   - 构建并安装：`truss build --target=python|wasm|exec [源目录]`（Go 编译用 `--go`），按宿主安装流程装入并把插件加入项目 `project.json` 的 `plugins`；
   - 在 workflow 里新增 `plugin` + `tool` 节点，先 `truss project check .` 再 `truss run -workflow <id> .` 验证。
   - 如果当前环境没有权限安装/构建，或能力边界不清，把缺口与原样命令记入 round handoff 并问用户；不要假装已经自动化。
-- `after` 只控制执行顺序；数据传递用 `inputs`（`${<node>.output}` 会把上游整个 JSON 输出传下去）。不要假定 `outputs` 名单会自动切字段——节点实际返回的整体 JSON 才是下游可见的输出。
+- `after` 只控制执行顺序；数据传递用 `inputs`（`${<node>.output}` 会把上游整个 JSON 输出传下去）。节点没有 `outputs`/`slots` 字段（0088 已删除）；实际返回的整体 JSON 才是下游可见的输出，不要在 workflow 定义里写未声明的输出/槽位字段。
 - 每个 workflow 一个文件：`truss.project/workflows/<id>.json`。只修改本会话负责的 workflow，不要顺手改其他角色的流；改完先跑 `truss project check .`。
 - 失败时只读 `steps[].error` 和 `runs/workflows/<run-id>/output/<failed-node>.json`，修完重跑同一条 `truss run -workflow <id> .`；不要让 LLM 重新逐条执行已经通过的节点。
 - workflow 是确定性执行，round 是检查点：开工 `round start`、结束 `round finish`，两者都要走。`cr` / `cr-fix` 只检查记录文件，不是自动评审，也不能替代独立会话的 review。

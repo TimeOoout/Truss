@@ -10,7 +10,7 @@
   "id": "0088",
   "title": "Workflow IO 字段清理与 Round 决策动作日志",
   "date": "2026-12-22",
-  "status": "draft",
+  "status": "accepted",
   "milestones": ["v2-19"],
   "roundId": "",
   "crIds": [],
@@ -316,7 +316,7 @@ run 在进入终态（succeeded/failed）后追加一条 `run` action；decision
 
 ### 实施进度更新（后续轮次）
 
-已实现并验证：workflow inputs（声明/默认/类型/preflight、节点 JSON 字面量与 ${inputs.*} 映射、CLI/HTTP/MCP 传参、run.json inputs）；删除未消费 nodes[].outputs/slots、ProjectSpec inputs/outputs/workspace 与 round start 空目录快照；CR schema truss.cr-round/v1。RoundJournal：新 schema 字段（baseVersion/outcome/handoff/structured artifacts/checks）、D/A/C ID 分配、finish 自动 project-check check/action、run 生命周期（start 绑定 runIds、终态 run action ok/failed）、decision-node 自动写 decision+action、workflow check 类节点自动采集 checks+action、lease 过期 outcome=expired、锁内原子更新、rounds.json slim + journalPath。records-validate 在 dataDir 存在时校验 journal（schema/枚举/ID/引用闭合、runIds↔run.json.roundId 双向、artifact 路径/kind/存在/roundId 交叉）；CLI/HTTP/MCP journal 查询已接入。待续：更完整失败用例、纯计算插件端到端对照、文档/ledger 收尾与独立验收。
+已实现并验证：workflow inputs（声明/默认/类型/preflight、节点 JSON 字面量与 ${inputs.*} 映射、CLI/HTTP/MCP 传参、run.json inputs）；删除未消费 nodes[].outputs/slots、ProjectSpec inputs/outputs/workspace 与 round start 空目录快照；CR schema truss.cr-round/v1。RoundJournal：新 schema 字段（baseVersion/outcome/handoff/structured artifacts/checks）、D/A/C ID 分配、finish 自动 project-check check/action、run 生命周期（start 绑定 runIds、终态 run action ok/failed）、decision-node 自动写 decision+action、workflow check 类节点自动采集 checks+action、lease 过期 outcome=expired、锁内原子更新、rounds.json slim + journalPath。records-validate 在 dataDir 存在时校验 journal（schema/枚举/ID/引用闭合、runIds↔run.json.roundId 双向、artifact 路径/kind/存在/roundId 交叉）；CLI/HTTP/MCP journal 查询已接入。后续已接续：更完整失败用例、纯计算插件端到端对照、文档/ledger 收尾与独立验收（见下）。
 
 ### CR-334～CR-345 修复记录
 
@@ -337,3 +337,11 @@ start/finish 在 journal 写失败时按 rounds.json 原字节回滚 state（无
 ### 0092 前置 0：删除 app 侧 round mirror
 
 删除 `internal/app/round_service.go` 的 `roundStateMirror`、`mirrorRoundState`、`restoreRoundMirror` 以及 round action/goal finish 路径中的 mirror 调用；项目目录不再生成 `.truss/rounds.json` / `.truss/rounds/`，host 只通过 `round.Store(root, dataDir)` 读写 rounds.json/RoundJournal（锁仍为 `.truss/rounds.lock`）。删除 `TestRoundStateMirrorAndRestore`，新增 round action 不写 legacy mirror 的回归测试；清除本地已生成的 legacy rounds.json。此切片不改变协议、不移动锁、不做 recordsbuiltins 拆分。
+
+### 2026-12-30 收尾（本轮）
+
+- **ValidateJournal 加固**：补 decision/action/check ID 格式（`D<n>`/`A<n>`/`C<n>`，禁止 0 起始）、`checks.kind` 枚举、`checks.violations` 非负、decision `actor` 枚举与 `options`/`rationale` 非空、handoff `next`/`openQuestions` 非空、active 不得带 `finishedAt`、`question`/`choice`/`evidence` 去空白校验。
+- **失败用例**：新增 `twc/round/journal_validate_test.go` 表驱动用例（约 60 个失败场景）；`internal/app/round_journal_validation_test.go` 补 `records-validate` 跨文件失败用例（终态 run 缺 action、run action 与 run.json 不一致、run roundId 不一致、run 绑定缺失、finish 后仍绑定未终态 run、run.json 缺失、artifact 缺失/交叉引用、悬空 action 引用）。
+- **纯计算插件对照**：`internal/app/plugin_standalone_test.go` 的 `TestStandaloneAndWorkflowInputsSamePlugin` 已覆盖同一插件 standalone 与 workflow `inputs` 调用的参数一致性；`TestStandalone...` 断言 standalone 不产生 run/round/journal；本轮核对后无需新增实现。
+- **文档与索引**：`AGENTS.md` 更新 workflow `inputs`/`outputs` 口径；`docs/quickstart.md` 补 journal 校验规则；devnote 0088 标 `accepted`；fresh index 待 devnote workflow 刷新。
+- **剩余**：无（0088 本轮收口）。

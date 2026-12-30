@@ -22,7 +22,7 @@
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 - 阶段：**v2 受控协作与工作台**（v2.7 版本段已验收收口）
-- 当前目标：`v2.7.9-alpha` 修复实例注册表 019/020（宿主日志、`/healthz` pid、`instance list` 实时核对与 `stale` 标记、`register` 临时文件被拒时回退直接写并给出 `-instance-dir` 提示）；继续 v2 阶段：推进项目与工作流剩余改进（`v2-19`）及共享缓存 / 组件包 / 文件访问审计（`v2-20`～`v2-22`），v2 全部完成后再进入 v3（TWC L2/L2.5）。
+- 当前目标：`v2.7.9-alpha` 修复实例注册表 019/020（宿主日志、`/healthz` pid、`instance list` 实时核对与 `stale` 标记、`register` 临时文件被拒时回退直接写并给出 `-instance-dir` 提示）；`v2-19`（项目与工作流）已随 0088 收尾；下一步推进共享缓存 / 组件包 / 文件访问审计（`v2-20`～`v2-22`），v2 全部完成后再进入 v3（TWC L2/L2.5）。
 
 ## 0.1 文档规则
 
@@ -61,7 +61,7 @@
 ### 当前断点
 
 - **v2.7 已验收收口**：里程碑 `v2-15`～`v2-18`；第十九轮 CR-375～CR-383 于 2026-12-28 验收通过，记录见 [01-acceptance-1.md](.codereview/2026-12-25/01-acceptance-1.md)；当前版本 `v2.7.9-alpha`。
-- **v2 尚未结束**：继续 `v2-19` 剩余改进与 `v2-20`～`v2-22` 增强（共享缓存 / 组件包 / 文件访问审计），之后才进入 v3（`v3-01`～`v3-03`）。
+- **v2 尚未结束**：`v2-19` 已完成（0087/0088/0103 均 accepted）；继续 `v2-20`～`v2-22` 增强（共享缓存 / 组件包 / 文件访问审计），之后才进入 v3（`v3-01`～`v3-03`）。
 - **当前补丁批次**：`v2.7.9-alpha` 修复实例注册表 019/020（宿主日志、实时核对与 stale 标记、注册写入回退）；`v2.7.8-alpha` 收尾 DSH 按项目/会话路由（`truss docs dsh-plugin` 内嵌指南、移除内嵌 `site-workflow`）；使用反馈 009–018 留在前序版本（见变更记录）。
 - **未规划想法**（不构成本文件路线）：临时、尚未排期的条目只记在 [docs/notes.md](docs/notes.md)。
 
@@ -78,12 +78,12 @@
 | v2-16 | v2.7 | 已完成 | Round 生命周期与 access：锁迁 dataDir、惰性 round、read/write access（0097、0098） |
 | v2-17 | v2.7 | 已完成 | 只读工作台：登录会话、Origin / CSRF、双语看板（0099） |
 | v2-18 | v2.7 | 已完成 | 工作台受控控制台：审批 / 停止 run、Rounds / Runs、插件管理、Hooks、Goals、SSE（0101） |
-| v2-19 | v2 后续 | 进行中（主干已交付） | 项目与工作流：TWC 项目、WorkflowDAG、runs 与项目激活；剩余改进继续推进 |
+| v2-19 | v2 后续 | 已完成 | 项目与工作流：TWC 项目、WorkflowDAG、runs 与项目激活；0088 workflow inputs / RoundJournal 收尾（0087/0088/0103 均 accepted） |
 | v2-20 | v2 后续 | 延后 | 共享缓存；v2.7 收口后继续推进 |
 | v2-21 | v2 后续 | 延后 | 组件包；v2.7 收口后继续推进 |
 | v2-22 | v2 后续 | 延后 | 文件访问审计；exec 边界仍为目录约定 + SDK 上报，v2.7 收口后继续推进 |
 
-**v2.7 收口 ≠ v2 结束**：`v2-15`～`v2-18` 是 v2.7 版本段的交付；继续 `v2-19` 剩余改进与 `v2-20`～`v2-22` 增强（共享缓存 / 组件包 / 文件访问审计），之后才进入 v3。
+**v2.7 收口 ≠ v2 结束**：`v2-15`～`v2-18` 是 v2.7 版本段的交付；`v2-19` 已收尾，继续 `v2-20`～`v2-22` 增强（共享缓存 / 组件包 / 文件访问审计），之后才进入 v3。
 v2.7 版本段验收：第十九轮 CR-375～CR-383 于 2026-12-28 验收通过、本轮闭合；全量测试、vet、Linux build、default workflow 与真实浏览器 smoke 通过。
 
 ### 尚未开始：v3 与 v4
@@ -184,7 +184,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 | [0091](.devnote/0091-architecture-maintenance.md) | 2026-12-22 | 架构维护与周期收口（功能—收口—功能） | accepted |  | — | — |
 | [0090](.devnote/0090-auto-context-pack.md) | 2026-12-22 | 自动生成短项目上下文包 | draft |  | — | — |
 | [0089](.devnote/0089-standalone-plugin-direct-call.md) | 2026-12-22 | Standalone 插件直调契约 | draft |  | — | v2-05 |
-| [0088](.devnote/0088-workflow-io-and-round-journal.md) | 2026-12-22 | Workflow IO 字段清理与 Round 决策动作日志 | draft |  | — | v2-19 |
+| [0088](.devnote/0088-workflow-io-and-round-journal.md) | 2026-12-22 | Workflow IO 字段清理与 Round 决策动作日志 | accepted |  | — | v2-19 |
 | [0087](.devnote/0087-records-contract-and-workflow-order.md) | 2026-12-22 | 记录契约与标准 Workflow 顺序 | accepted | 20261222T040108-9255f865 | — | v2-19 |
 | [0086](.devnote/0086-dsh-hook-bridge.md) | 2026-12-22 | DSH Hook Bridge 接入与安装命令修正 | accepted |  | — | — |
 | [0085](.devnote/0085-builtin-workflows-and-hook-install.md) | 2026-12-22 | 内置 devnote/cr 门禁与 Hook 安装 | accepted |  | — | — |
@@ -337,6 +337,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-30 | 0088 收尾（v2-19 完成）：`ValidateJournal` 补 ID 格式/`checks.kind` 枚举/`violations` 非负/decision `actor`/`options`/`rationale`/handoff `next`/`openQuestions`/active 不得带 `finishedAt` 等校验；新增 `twc/round/journal_validate_test.go` 表驱动失败用例与 `records-validate` 跨文件失败用例（终态 run 缺 action、run action/roundId 不一致、run 绑定缺失、未终态 run、run.json 缺失、artifact 缺失/交叉引用、悬空 action 引用）；核对纯计算插件 standalone ↔ workflow `inputs` 对照测试；更新 `AGENTS.md` 与 `docs/quickstart.md`；devnote 0088 标 accepted 并刷新索引；ROADMAP `v2-19` 标为已完成。`truss run -workflow default .` run `20261230-131550-c218` 通过，`devnote` run `20261230-131612-22f1` 成功；未升版本、不打 tag。 |
 | 2026-12-30 | 0113 后续（移除旧兼容）：无 `addr` 注册记录不再参与路由（Go `instanceEntryStale`、JS `resolveRegistryRouteFromEntries`/`resolveSessionRouteAsync`；fixture 可路由注册项补 `addr`/`pid`/`version` 与健康响应并新增 `registry-no-addr-skips`，共 28 用例）；删除 `--route-by-session` 隐式回退（`hook.go` 旧分支与 `<--data>/instances` 探测、`cmd/truss` 包装、`dshroute.MaybeRouteHookBySession` 及旧测试），该 flag 仅保留 `session_id` 的 active round owner 校验；`hook install --host dsh` 提示与 docs 同步。`truss run -workflow default .` run `20261230-124024-536a` 通过；未升版本、不打 tag。 |
 | 2026-12-30 | 0113 完成：新增 `truss.dsh-route/v1` 共享 fixture（`internal/services/dshroute/testdata/dsh-route/cases.json`，27 个用例），Go `contract_test.go` 与 Node `cmd/truss/assets/dsh-router/router.test.mjs` 读取同一份用例，CI 增加 Node 契约测试步骤；实现 stale 路由过滤（`instanceregistry.EntryStale`、Go `ResolveInstanceRoute` 核对带 `addr` 的 `/healthz`、JS 实际挂载走 `resolveSessionRouteAsync` 预检，无 `addr` 旧记录保持兼容）；显式 `hook.json` 写了 `trussExe` 但文件不存在时 fail-closed；`docs/architecture.md`、`docs/agent-hooks.md`、`docs/cli.md`、`docs/dsh-plugin.md` 同步；devnote 0113 标 accepted 并刷新索引。`truss run -workflow default .` run `20261230-122636-996d` 通过；未升版本、不打 tag。 |
 | 2026-12-30 | 0114 完成：同包拆分 `internal/platform/scheduler/scheduler.go`（call/lifecycle/layers）、`internal/contract/manifest/manifest.go`（validate）与 `internal/services/hookinstall/hookinstall.go`（dsh_bundle/dsh_project_config）三个热点文件，拆分后无超过 800 行/25 KB 的非测试 Go 源码；新增 `scripts/coverage_baseline.py` + `scripts/coverage-baseline.json`（42 个包；核心 `gate`/`graph`/`repair` 80%、`plugincatalog` 90%，其余按实测 -2 个百分点）并接入 CI Linux 校验；CI 新增 scheduler/host 各 `-count=20` 重复 smoke 与 `roadmap check`；0112/0114 devnote 状态改为 accepted 并刷新索引。`truss run -workflow default .` run `20261230-115656-2518` 通过；未升版本、不打 tag。 |

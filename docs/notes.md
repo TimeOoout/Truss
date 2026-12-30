@@ -18,8 +18,3 @@
 
 - 方向见 `.devnote/0102-wasm-host-network.md`：宿主代理出站 HTTP(S)、项目级 allowlist、SDK `HTTPDo`。
 - 状态：设计草案（draft），**未排期、未实现**。
-
-### 文档旧口径对齐
-
-- `docs/positioning.md` 仍停留在 v2.0.0-alpha 的定位，并写着“不做官方 UI”；需要同步到 v2.7 的插件 Web UI / 工作台事实。
-- 状态：待整理。

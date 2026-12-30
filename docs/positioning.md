@@ -1,6 +1,6 @@
 # Truss 的项目定位
 
-> 对应版本：v2.0.0-alpha（最后核对 2026-12-18）
+> 对应版本：v2.7.9-alpha（最后核对 2026-12-30）
 >
 > 项目描述是期望，不是承诺；定位按版本给出。相关决策见 `.devnote/0015`、`0016`、`0017`、`0018`、`0019`、`0022`。
 
@@ -32,7 +32,7 @@ LLM 是极强的"局部代码生成器"，但一放到**长期、跨模块、多
 
 - 插件之间没有跨插件调用、没有工作流、没有共享工作区——所谓"多插件"只是"很多互不说话的进程"；
 - 各自写私有缓存/传文件，容易越界、放错数据、无法审计；
-- 缺少统一的 **Workspace（input/shared/output/tmp）**、项目/工作流声明、插件配置归属、能力边界和隔离模型；
+- 缺少统一的运行目录（`runs/workflows/<run-id>/{input,shared,output,tmp}`）、项目/工作流声明、插件配置归属、能力边界和隔离模型；
 - 生成插件的人不懂 Manifest/DAG，外部 Agent 又把状态散在会话里——**没人负责把模糊需求变成可治理的项目规格**。
 
 ## 四、Truss 的回答：项目治理与架构维护的脚手架 + 多插件协作运行时
@@ -49,23 +49,22 @@ Core（工作区 / 调度 / 能力网关 / 运行时）
 
 - **TWC（Truss Workflow Composer）**：项目规划前端与规格编译器——把模糊需求收敛成 `ProjectSpec` + `WorkflowDAG` + `GapPluginSpec`；L1 是确定性契约（schema + `project check` + 自举），L2 是有限澄清 + 模板化合成，L2.5 是受约束缺口展开；**所有候选图必须过 Gate**，概率层不负责正确性。
 - **Gate / Repair**：安装期用图算法 + 代价模型把不可信声明修成可调度对象（183/183 达到穷举最优）；能力越权、环、幻影依赖都在这里被确定性拦截。
-- **Core**：自描述目录（`truss.workspace/`、`truss.project/`，像 `.idea`）、工作区/项目/workflow、跨插件调用、插件配置、能力网关、调度与隔离；`.truss/` 只做运行时（插件、令牌、数据）。
+- **Core**：自描述目录（`truss.project/`；`truss.workspace/` 仅保留离线检查与自描述，生产运行时已按 0082 解绑，像 `.idea`）、项目/workflow、跨插件调用、插件配置、能力网关、调度与隔离；`.truss/` 只做运行时（插件、令牌、数据）。
 - **MCP / 多会话协议**：Truss 不做编排者，而是提供 `context pack`、`round start/finish`、`stateVersion`、可选 lease、handoff——**每轮工作开始确认状态、结束跑检查并交接**；多会话单一职责、单写入者，上下文压缩不再等于失忆。
-- **dev-workflow 自举**：用 TWC 描述 Truss 自己的开发流程（check → fix → test → doc-sync → CR → consolidate），规则归 L1、动作归 workflow、概率归 LLM——**先管住自己，再证明能管别人**。
+- **dev-workflow 自举**：用 TWC 描述 Truss 自己的开发流程（check → test → vet → cross-build → doc-sync → CR → consolidate），规则归 L1、动作归 workflow、概率归 LLM——**先管住自己，再证明能管别人**。
 
 ## 五、版本与边界
 
 - **v1（地基，不发 release）**：安装期修复 + 能力网关 + exec 运行时；
-- **v2（`2.0.0-alpha` 起）**：治理脚手架（TWC L1）+ 多插件协作运行时（目录/工作区/项目/workflow/调用/配置/wasm/SDK/MCP）；
+- **v2（`2.0.0-alpha` 起，当前 `v2.7.9-alpha`）**：治理脚手架（TWC L1）+ 多插件协作运行时（项目/workflow/调用/配置/wasm/Python/SDK/MCP）+ 本地插件 Web UI / 工作台 / 受控控制台 + 多会话轮次协议；
 - **v3**：TWC L2/L2.5（概率规划与受约束展开）；
-- **v4**：UI、云编译、签名/市场、学习型代价模型（团队/商业化）。
+- **v4**：云编译、签名/插件市场、学习型代价模型（团队/商业化）。
 
-**不做/不能声称**：自动生成任意项目、多用户/团队、云服务/市场、官方 UI、消费级软件中心；exec 的隔离是约定 + 审计，wasm 才是强制。
+**不做/不能声称**：自动生成任意项目、多用户/团队、云服务/市场、消费级软件中心、旧 M16 Wails 桌面外壳；exec 的隔离是约定 + 审计，wasm 才是强制。v2.7 已交付的是本地 Web 工作台与插件 Web UI，不是桌面壳或云端 IDE。
 
 一句话总结：**AI 会写代码但不会维护项目、生成的声明不可信、多插件之间没有受控协作、开发流程本身会随上下文漂移——Truss 就是补这四件事：用 TWC 把需求变成可校验规格，用 Gate/Repair 做确定性治理，用 Core 提供受控协作运行时，用 MCP/轮次协议让多会话开发可治理、可交接。**
 
 ---
 
-**状态说明**（避免把规划当已实现）：v1 能力（Gate/Repair、调度、能力网关）+ v2 已落地：TWC L1 的 project / workspace
-schema 与 check（`docs/twc-schemas.md`）、M23 插件配置（workspace 已按 0082 从生产运行时解绑）、
-WorkflowDAG 执行引擎与 `runs/workflows/` 运行目录、多 workflow（`workflows/<id>.json`）、项目运行宿主入口/CLI/MCP、跨插件调用（`sdk.Call`/`plugin.call`）、事件总线、wasm/Python 运行时、TWC planner HTTP/写回、MCP 治理面（含 round/twc 工具）与多会话检查点协议（M30 round/lease/fencing/handoff，RoundJournal 存宿主 dataDir）。仍属后续：TWC L2/L2.5、UI/云/市场，以及 `failurePolicy: retry`/slots 运行时消费等长尾。证据见 `docs/refs.md`、`docs/repair-eval.md`。
+**状态说明**（避免把规划当已实现）：v1 能力（Gate/Repair、调度、能力网关）+ v2 已落地：TWC L1 的 project schema 与 check（`docs/twc-schemas.md`；`truss.workspace/` 仅保留离线检查与自描述，生产运行时已按 0082 解绑）、M23 插件配置、
+WorkflowDAG 执行引擎与 `runs/workflows/` 运行目录、workflow `inputs` 与 RoundJournal（0088）、多 workflow（`workflows/<id>.json`）、项目运行宿主入口/CLI/MCP、跨插件调用（`sdk.Call`/`plugin.call`）、事件总线、wasm/Python 运行时、TWC planner HTTP/写回、MCP 治理面（含 round/twc 工具）与多会话检查点协议（M30 round/lease/fencing/handoff，RoundJournal 存宿主 dataDir）、DSH 实例注册表与按项目/会话路由（0113，Go/JS 共享 fixture 与 stale 过滤）、插件 Web UI / 只读工作台 / 受控控制台（0096/0099/0101）。仍属后续：TWC L2/L2.5、云编译/签名市场，以及 `failurePolicy: retry` 等长尾。证据见 `docs/refs.md`、`docs/repair-eval.md`。

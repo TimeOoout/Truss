@@ -243,6 +243,7 @@ internal/host/                      Host 基础：项目路径/ID、ProjectConte
 
 # services — 领域用例与 workflow builtin 服务
 internal/services/devbuiltins/      开发 workflow builtin（project-check / go-test / go-vet / cross-build / doc-sync / fix / consolidate）
+internal/services/dshroute/         DSH 路由配置解析/发现、实例候选匹配与 workspace 歧义校验
 internal/services/goalservice/      Goal 状态机：预算/重试/验收、goal 持久化与阶段推进服务
 internal/services/hookconfig/       Hook 提示词模板配置（默认模板、校验、global/project 合并、渲染、原子存取）
 internal/services/instanceregistry/ 本机 Truss 实例注册表（读写、健康核对、实例视图、项目根发现与候选排序）

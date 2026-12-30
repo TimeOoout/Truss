@@ -42,6 +42,7 @@ var sameLayerAllowed = map[string]bool{
 	"platform:runtime->capability":          true,
 	"platform:scheduler->runtime":           true,
 	"services:devbuiltins->recordsbuiltins": true,
+	"services:dshroute->instanceregistry":   true,
 }
 
 func setOf(vals ...string) map[string]bool {

@@ -80,6 +80,7 @@ internal/support：低耦合工具（bus / logging / contractdocs / repocheck）
 | `internal/services/plugincatalog` | 插件发现模型（016）：安装记录 → 列表摘要（工具名/简述 + 运行状态）、详情（工具 inputSchema/outputSchema）与选择器解析；HTTP / MCP / CLI 共用 | contract/manifest, storage/registry |
 | `internal/services/projectcatalog` | 项目目录/离线摘要模型与项目 ID 参数解析（在线/离线共用；不重复解析注册文件） | storage/projectstore, twc/project |
 | `internal/services/instanceregistry` | 本机 Truss 实例注册表（`truss.instance/v1`）读写、健康核对、实例视图、项目根发现与候选排序；注册表唯一发现实现 | twc/project |
+| `internal/services/dshroute` | DSH 按项目/工作区路由：`truss.hook-project/v1` 解析/发现、显式优先级、实例候选匹配、workspace 歧义与路径校验（dispatcher 子进程胶水仍在 `cmd/truss/hook_route.go`） | services/instanceregistry, twc/project |
 | `internal/services/hookconfig` | 0101 Hook 提示词模板配置：默认模板、`truss.hook-config/v1` 校验、global/project 覆盖合并、占位符渲染、原子存取；不参与 allow/block 决策 | 标准库 |
 | `internal/contract/records` | Truss 标准记录契约：ROADMAP/devnote/CR round 解析、枚举与外键类型、内嵌标准模板 | 标准库 |
 | `internal/services/recordsbuiltins` | 标准记录 builtin：ROADMAP/CR 解析、records-validate、index-build、cr-result、CR record 门禁 | contract/records, storage/runstore, twc/round, twc/workflow |
@@ -175,7 +176,7 @@ Truss 里几类“注册/目录”生命周期与信任边界不同，命名和�
 | 宿主项目上下文表（project runtime registry） | `internal/host/registry.go` | 进程内 `ProjectContext`/token | 磁盘注册文件格式 |
 | 项目注册文件（project registration） | `internal/storage/projectstore`（`host` 保留兼容包装；CLI 离线摘要 `internal/services/projectcatalog`） | `dataDir/projects/<id>/{root.txt,project.token}` | CLI 输出/HTTP 路由 |
 | DSH 实例注册表（instance registry） | `internal/services/instanceregistry`（CLI 薄包装在 `cmd/truss/instance_registry.go`；JS router 另读 `root.txt`） | 用户级 `~/.truss/instances/*.json`（`TRUSS_INSTANCE_DIR` / `-instance-dir` 可覆盖） | 项目/插件注册 |
-| DSH 路由匹配（hook project route） | Go：`cmd/truss/hook_route.go`、`dsh_project.go`；JS：`cmd/truss/assets/dsh-router/index.js`（双实现） | 无状态 | 插件/项目注册 |
+| DSH 路由匹配（hook project route） | Go：`internal/services/dshroute`（`cmd/truss/hook_route.go` 仅保留 dispatcher 子进程胶水）；JS：`cmd/truss/assets/dsh-router/index.js`（仍是双实现，fixture 契约待 0113） | 无状态 | 插件/项目注册 |
 
 - 只有 `internal/storage/registry` 可以叫插件 registry；其他统一用 `projectstore`、`projectcatalog`、`instanceregistry`、`dshroute` 等具体名称（目标包名见 0112/0113，迁移完成前不先占用）。
 - 迁移方向：项目注册文件读写 → `internal/storage/projectstore`；项目列表/离线摘要 → `internal/services/projectcatalog`；实例发现/健康/匹配 → `internal/services/instanceregistry`；DSH 路由匹配 → `internal/services/dshroute`，Go/JS 共用 `truss.dsh-route/v1` fixture 契约（先锁现状，再迁 Go）；`cmd/truss` 只保留参数、stdin/stdout、退出码与 `truss mcp` 入口胶水（门禁见 `internal/support/repocheck/cmd_boundary_test.go`）。

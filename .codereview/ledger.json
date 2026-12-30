@@ -18,7 +18,7 @@
     "stage": "alpha",
     "stageNote": "v2.7.9-alpha（PATCH +1）：修复实例注册表反馈 019/020——宿主写注册失败除 stderr 外写入宿主日志（events.jsonl / framework.log，`host.ready.failed`）；`/healthz` 增加 pid；`truss instance list` 实时核对 addr 的 version/pid 并输出 liveVersion/livePID/pidAlive/stale/staleReason；`instance register` 在 CreateTemp 被拒时回退直接写目标 JSON（无 BOM UTF-8）并给出可操作错误提示；文档补充过期记录发现与排查。v2 阶段继续（v2-19 剩余改进 + v2-20～v2-22 增强）。",
     "checked": "2026-12-30",
-    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；实例注册表/路由优先级/工作区映射/歧义/hook dispatcher/MCP router 生成与 JS mock/宿主自动注册测试通过；Live 双会话 hook 与 MCP 分别命中各自实例；默认注册目录迁移验证；`truss docs dsh-plugin` 内嵌专题；exe 不再内嵌 `site-workflow`（自检脚本从源码构建安装）；新增 019/020 测试：stale 实时核对、processAlive、/healthz pid、OnReady 失败写宿主日志、无 BOM 注册写回退；`cr_ledger.py check` 通过；本轮不创建 tag（release notes 已准备，待后续发布）。",
+    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；实例注册表/路由优先级/工作区映射/歧义/hook dispatcher/MCP router 生成与 JS mock/宿主自动注册测试通过；Live 双会话 hook 与 MCP 分别命中各自实例；默认注册目录迁移验证；`truss docs dsh-plugin` 内嵌专题；exe 不再内嵌 `site-workflow`（自检脚本从源码构建安装）；新增 019/020 测试：stale 实时核对、processAlive、/healthz pid、OnReady 失败写宿主日志、无 BOM 注册写回退；`cr_ledger.py check` 通过；随后创建并推送 tag `v2.7.9-alpha` 触发 prerelease。",
     "readmeStatus": "当前为 **v2.7.9-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR 已验收闭合；实施使用反馈 009–018 修复；DSH 按项目/会话路由（实例注册表、dispatcher、`hook.json` 覆盖、按 Agent 作用域挂载的 MCP router）；新增 `truss docs dsh-plugin` 内嵌指南；exe 移除内嵌 `site-workflow`；修复实例注册表 019/020（宿主日志、实时核对与 stale 标记、注册写入回退）；v2 阶段继续 v2-19～v2-22 后续增强。"
   },
   "rounds": [

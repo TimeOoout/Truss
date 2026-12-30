@@ -246,6 +246,7 @@ internal/services/devbuiltins/      开发 workflow builtin（project-check / go
 internal/services/dshroute/         DSH 路由配置解析/发现、实例候选匹配与 workspace 歧义校验
 internal/services/goalservice/      Goal 状态机：预算/重试/验收、goal 持久化与阶段推进服务
 internal/services/hookconfig/       Hook 提示词模板配置（默认模板、校验、global/project 合并、渲染、原子存取）
+internal/services/hookinstall/      Claude Code / DSH hook 安装：设置合并、bridge/router bundle 与 DSH 项目路由配置生成
 internal/services/instanceregistry/ 本机 Truss 实例注册表（读写、健康核对、实例视图、项目根发现与候选排序）
 internal/services/pluginconfig/     插件有效配置合并（默认 < 工作区 < 项目）
 internal/services/plugincatalog/    插件发现模型（列表摘要 / 工具 schema 详情 / 选择器解析；HTTP·MCP·CLI 共用）

@@ -81,6 +81,7 @@ internal/support：低耦合工具（bus / logging / contractdocs / repocheck）
 | `internal/services/projectcatalog` | 项目目录/离线摘要模型与项目 ID 参数解析（在线/离线共用；不重复解析注册文件） | storage/projectstore, twc/project |
 | `internal/services/instanceregistry` | 本机 Truss 实例注册表（`truss.instance/v1`）读写、健康核对、实例视图、项目根发现与候选排序；注册表唯一发现实现 | twc/project |
 | `internal/services/dshroute` | DSH 按项目/工作区路由：`truss.hook-project/v1` 解析/发现、显式优先级、实例候选匹配、workspace 歧义与路径校验（dispatcher 子进程胶水仍在 `cmd/truss/hook_route.go`） | services/instanceregistry, twc/project |
+| `internal/services/hookinstall` | Claude Code / DSH hook 设置合并、bridge/router bundle 与安装提示生成、DSH 项目路由配置安装（router JS 资产由 CLI 传入） | services/dshroute, services/instanceregistry, twc/project |
 | `internal/services/hookconfig` | 0101 Hook 提示词模板配置：默认模板、`truss.hook-config/v1` 校验、global/project 覆盖合并、占位符渲染、原子存取；不参与 allow/block 决策 | 标准库 |
 | `internal/contract/records` | Truss 标准记录契约：ROADMAP/devnote/CR round 解析、枚举与外键类型、内嵌标准模板 | 标准库 |
 | `internal/services/recordsbuiltins` | 标准记录 builtin：ROADMAP/CR 解析、records-validate、index-build、cr-result、CR record 门禁 | contract/records, storage/runstore, twc/round, twc/workflow |

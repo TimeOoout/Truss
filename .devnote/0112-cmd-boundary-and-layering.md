@@ -169,6 +169,7 @@
 - **2026-12-30 slice 1 已实施**：项目注册文件下沉——新增 `internal/storage/projectstore`（注册读写/列表/移除/`ProjectIDFor`，唯一格式实现）与 `internal/services/projectcatalog`（`ProjectSummary` 离线摘要/`ResolveProjectIDArg`）；`internal/host` 保留兼容包装并改用共享实现；`cmd/truss/project_registry.go` 改用 projectstore/projectcatalog，`cmd/truss` 不再 import `internal/host`，门禁债务基线清空；`docs/architecture.md` 包表/依赖表与 README 包列表同步。
 - **2026-12-30 slice 2 已实施**：新增 `internal/services/instanceregistry`（实例注册表读写/健康核对/视图/项目根发现/候选排序）；`cmd/truss/instance_registry.go` 变薄为兼容包装，路由匹配函数暂留 CLI 侧等待 slice 3 下沉 `dshroute`；`docs/architecture.md` 包表/taxonomy 与 README 包列表同步。
 - **2026-12-30 slice 3（路由部分）已实施**：新增 `internal/services/dshroute`（`truss.hook-project/v1` 解析/发现/显式优先级、实例候选匹配、workspace 歧义与路径校验）；`cmd/truss/dsh_project.go` 变薄为类型/函数包装，`instance_registry.go` 路由匹配改调服务；`hook_route.go` 的 dispatcher/子进程胶水暂留 CLI。JS router 仍是独立实现，共享 fixture 归 0113。
+- **2026-12-30 slice 4a 已实施**：新增 `internal/services/hookinstall`（Claude Code/DSH 设置合并、bridge/router bundle 与安装提示生成、DSH 项目路由配置安装）；`cmd/truss/hook_install.go` 只保留 `runHookInstall` CLI 入口与薄包装，router JS 资产仍内嵌在 CLI 并传参给服务。slice 4b（`projecttemplates`）待做。
 
 ## 验证
 

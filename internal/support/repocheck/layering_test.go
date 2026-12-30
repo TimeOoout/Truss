@@ -31,18 +31,20 @@ var layerDeps = map[string]map[string]bool{
 
 // sameLayerAllowed 仅登记基线已有的同层依赖（用包名避免迁移路径变化影响规则）。
 var sameLayerAllowed = map[string]bool{
-	"contract:gate->graph":                  true,
-	"contract:gate->manifest":               true,
-	"contract:graph->manifest":              true,
-	"contract:repair->gate":                 true,
-	"contract:repair->graph":                true,
-	"contract:repair->manifest":             true,
-	"platform:pythonenv->runtime":           true,
-	"platform:pythonenv->toolchain":         true,
-	"platform:runtime->capability":          true,
-	"platform:scheduler->runtime":           true,
-	"services:devbuiltins->recordsbuiltins": true,
-	"services:dshroute->instanceregistry":   true,
+	"contract:gate->graph":                   true,
+	"contract:gate->manifest":                true,
+	"contract:graph->manifest":               true,
+	"contract:repair->gate":                  true,
+	"contract:repair->graph":                 true,
+	"contract:repair->manifest":              true,
+	"platform:pythonenv->runtime":            true,
+	"platform:pythonenv->toolchain":          true,
+	"platform:runtime->capability":           true,
+	"platform:scheduler->runtime":            true,
+	"services:devbuiltins->recordsbuiltins":  true,
+	"services:dshroute->instanceregistry":    true,
+	"services:hookinstall->dshroute":         true,
+	"services:hookinstall->instanceregistry": true,
 }
 
 func setOf(vals ...string) map[string]bool {

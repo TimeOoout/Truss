@@ -174,6 +174,7 @@
 - **2026-12-30 slice 5 收尾**：`cmd/truss` 严格 import 门禁启用且迁移债务基线为空（不再依赖 `internal/host`）；`docs/architecture.md` 包表/依赖表/taxonomy 与 README 包列表已补齐 `projectstore`、`projectcatalog`、`instanceregistry`、`dshroute`、`hookinstall`、`projecttemplates`；全量验证见 ROADMAP 最近提交。
 - **CLI 边界说明**：内嵌资产与交互输出作为 CLI 入口胶水保留在 `cmd/truss`；领域解析/生成/匹配逻辑、hook dispatcher 与模板归档 export/import 均已下沉 services/storage。
 - **2026-12-30 后续收口**：`hook_route.go` 的 dispatcher/子进程调用计划已下沉 `internal/services/dshroute/dispatcher.go`（进程执行通过 `ForwardFunc` 注入，CLI 仅保留事件 glue 与 `runHookChild` 可替换入口）；`template.go` 的模板归档 export/import 编排已下沉 `internal/services/projecttemplates/template.go`，文件系统安全 helper 通过 `Deps` 注入，CLI 仅保留命令分派与 helper 装配。
+- **2026-12-30 服务直接单测**：为 `internal/storage/projectstore`、`internal/services/{projectcatalog,instanceregistry,dshroute,hookinstall,projecttemplates}` 新增直接 `*_test.go`，覆盖注册文件读写/移除与数据保留、离线摘要/ID 解析、注册表读写/健康检查、路由配置优先级/路径校验/dispatcher、hook 事件清理/安装、项目骨架生成与 commit 文件系统 helper；不再只靠 CLI 包装间接覆盖。
 
 ## 验证
 

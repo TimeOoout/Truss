@@ -337,6 +337,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-30 | 0112 后续项：为 `internal/storage/projectstore`、`internal/services/{projectcatalog,instanceregistry,dshroute,hookinstall,projecttemplates}` 新增直接单测，覆盖注册文件路径/数据保留、离线摘要/ID 解析、注册表读写/健康检查、路由配置优先级/路径校验/dispatcher、hook 事件清理/安装、骨架生成与 commit 文件系统 helper；`truss run -workflow default .` run `20261230-113942-ab03` 通过；未升版本、不打 tag。 |
 | 2026-12-30 | 0112 最终（template.go）：模板归档 export/import 编排下沉 `internal/services/projecttemplates/template.go`（文件系统 helper 通过 `Deps` 注入，workspace/commit/project-name helper 内聚服务）；`cmd/truss/template.go` 仅保留命令分派与 helper 装配；`docs/architecture.md`/README/0112 进度同步。`truss run -workflow default .` run `20261230-111210-b2d1` 通过；未升版本、不打 tag。 |
 | 2026-12-30 | 0112 后续（dispatcher）：`cmd/truss/hook_route.go` 的 dispatcher/子进程调用计划下沉 `internal/services/dshroute/dispatcher.go`（`HookChildInvocation`/`HookChildEnv`/`RunHookChildProcess`、`ResolveHookRoute`、`RunProjectHookDispatcher`、`MaybeRouteHookBySession`；进程执行通过 `ForwardFunc` 注入）；CLI 仅保留 `hookEvent` glue 与 `runHookChild` 可替换入口。`docs/architecture.md` 包表/taxonomy 与 0112 进度同步。`truss run -workflow default .` run `20261230-110729-272a` 通过；未升版本、不打 tag。 |
 | 2026-12-30 | 0112 slice 4b（draft）：新增 `internal/services/projecttemplates`（默认 project/workspace 字节、治理模板、`NewProjectFiles` 骨架组装、ROADMAP workflow 行渲染）；`cmd/truss/newproject.go`/`roadmap.go` 改用服务，内嵌资产与安全写入仍留在 CLI；包表/README/0112 进度同步。`truss run -workflow default .` run `20261230-110343-5658` 通过；未升版本、不打 tag。 |

@@ -13,13 +13,13 @@
     "note": "Legacy rounds are migrated read-only. New closed rounds may not leave P0–P2 (or promised-contract findings) unfixed; P3 may close only when an ownerRound is recorded."
   },
   "project": {
-    "version": "v2.7.7-alpha",
+    "version": "v2.7.8-alpha",
     "versionName": "Still_Here",
     "stage": "alpha",
-    "stageNote": "v2.7.7-alpha（PATCH +1）：落地 DSH 按项目/会话路由（devnote 0105/0108）——用户级实例注册表（宿主自动注册、项目根动态发现、workspace 映射、`truss instance list/register/unregister`）；`hook --route-by-project` dispatcher（显式 `hook.json` > 注册表，旧 `--route-by-session` 隐式兼容，兜底 dataDir）；项目/工作区 `hook.json` 显式覆盖；新增 `@local/dsh-truss-session-router` MCP router，按 DSH Agent scope 挂载各自实例的 `truss mcp`，并用 registry/project 配置解析；新增 `truss docs dsh-plugin` 内嵌指南（MCP `truss://doc/dsh-plugin` / `truss://guide/dsh-plugin`），`truss-dsh-setup.md` 指向它；exe 移除内嵌 `site-workflow`（`--builtin` 仅保留 `dev-workflow` / `cr-ledger`，仓库源码保留给 Pages / `page` 流程）。随后创建并推送 tag `v2.7.7-alpha` 触发 prerelease，v2 阶段继续（v2-19 剩余改进 + v2-20～v2-22 增强）。",
+    "stageNote": "v2.7.8-alpha（PATCH +1）：修复并收尾 v2.7.7-alpha 发布——新增内嵌专题 `truss docs dsh-plugin`（DSH bundle 结构、Cordis 模块/Agent scope 契约、`plugin_manager` 安装与排查；MCP `truss://doc/dsh-plugin` 与 `truss://guide/dsh-plugin`，`truss-dsh-setup.md` 指向它）；exe 移除内嵌 `site-workflow`（`--builtin` 仅保留 `dev-workflow` / `cr-ledger`，仓库源码保留给 Pages / `page` 流程，自检脚本改为从源码构建安装）；补齐 release notes 脱敏与 CR ledger/ROADMAP 版本块同步。随后创建并推送 tag `v2.7.8-alpha` 触发 prerelease，v2 阶段继续（v2-19 剩余改进 + v2-20～v2-22 增强）。",
     "checked": "2026-12-30",
-    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；实例注册表/路由优先级/工作区映射/歧义/hook dispatcher/MCP router 生成与 JS mock/宿主自动注册测试通过；Live 双会话实测 hook 与 MCP 分别命中各自实例；默认注册目录迁移验证；文档与内嵌模板同步；`truss docs dsh-plugin` 内嵌专题（MCP `truss://doc/dsh-plugin`）覆盖 DSH bundle/Cordis/Agent scope/plugin_manager/排查，`truss-dsh-setup.md` 指向它；exe 不再内嵌 `site-workflow`（`--builtin` 仅 `dev-workflow` / `cr-ledger`），帮助/README/quickstart/CONTRIBUTING/自检脚本同步；随后创建并推送 tag `v2.7.7-alpha` 触发 Release。",
-    "readmeStatus": "当前为 **v2.7.7-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR 已验收闭合；实施使用反馈 009–018 修复；本轮落地 DSH 按项目/会话路由（devnote 0105/0108）：用户级实例注册表、`hook --route-by-project` dispatcher、项目/工作区 `hook.json` 显式覆盖，以及按 Agent 作用域挂载的 Truss MCP router；v2 阶段继续 v2-19～v2-22 后续增强。"
+    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；实例注册表/路由优先级/工作区映射/歧义/hook dispatcher/MCP router 生成与 JS mock/宿主自动注册测试通过；Live 双会话 hook 与 MCP 分别命中各自实例；默认注册目录迁移验证；`truss docs dsh-plugin` 内嵌专题（MCP `truss://doc/dsh-plugin`）覆盖 DSH bundle/Cordis/Agent scope/plugin_manager/排查，`truss-dsh-setup.md` 指向它；exe 不再内嵌 `site-workflow`（`--builtin` 仅 `dev-workflow` / `cr-ledger`），自检脚本从源码构建安装 site-workflow；帮助/README/quickstart/CONTRIBUTING/文档与内嵌模板同步；`cr_ledger.py check` 通过；随后创建并推送 tag `v2.7.8-alpha` 触发 Release。",
+    "readmeStatus": "当前为 **v2.7.8-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR 已验收闭合；实施使用反馈 009–018 修复；DSH 按项目/会话路由（实例注册表、`hook --route-by-project` dispatcher、项目/工作区 `hook.json` 显式覆盖、按 Agent 作用域挂载的 Truss MCP router）；新增 `truss docs dsh-plugin` 内嵌 DSH 插件指南；exe 移除内嵌 `site-workflow`；v2 阶段继续 v2-19～v2-22 后续增强。"
   },
   "rounds": [
     {

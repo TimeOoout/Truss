@@ -7,6 +7,7 @@
 <!-- BEGIN RECORDS:DEVNOTE-INDEX -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
+| [0109](0109-embedded-dsh-plugin-guide-and-drop-builtin-site-workflow.md) | 2026-12-30 | 内嵌 DSH 插件指南与移除内嵌 site-workflow（v2.7.8-alpha 补丁） | accepted | 20261230T062126-10ff34b3 | — | — |
 | [0108](0108-dsh-instance-registry-mcp-router.md) | 2026-12-30 | DSH 实例注册表与按会话 MCP 路由实现（0105 落地） | accepted | 20261230T051707-bab80c50 | — | — |
 | [0105](0105-dsh-per-project-hook-config.md) | 2026-12-30 | DSH hook 与 MCP：实例注册表、按项目覆盖与按会话路由 | accepted | 20261230T051707-bab80c50 | — | — |
 | [0107](0107-mcp-plugin-discovery-016.md) | 2026-12-29 | 016 插件发现：MCP plugin_list/plugin_describe 与 HTTP/CLI 对齐 | accepted | 20261229T144939-9265a29c | — | — |

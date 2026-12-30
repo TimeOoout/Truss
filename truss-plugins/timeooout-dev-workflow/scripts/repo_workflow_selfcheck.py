@@ -70,6 +70,7 @@ def main():
         zip_paths = []
         for dirname in (
             "timeooout-dev-workflow",
+            "timeooout-site-workflow",
             "timeooout-cr-ledger",
         ):
             source = ROOT / "truss-plugins" / dirname

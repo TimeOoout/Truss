@@ -1,10 +1,10 @@
 // 本文件（build.go）：POST /v1/build 页面构建入口。
 //
-// 技术路线：粘贴文件落到 <data>/src/<name>/ 后调用自身 truss build；
+// 技术路线：粘贴文件落到 <data>/src/<publisher>/<name>/（publisher 缺省 unknown）后调用自身 truss build；
 // 产物在 <data>/.temp/<publisher>/<name>/，安装成功后只清本次构建目录。
 // 页面构建串行执行（buildMu），避免同一插件的 src/out 互相删除。
 //
-// truss: v1.0.9-rc.3
+// truss: v2.7.9-alpha
 
 package httpapi
 
@@ -30,7 +30,7 @@ type SourceFile struct {
 //
 // 两种模式：
 //   - Dir：编译本机已存在的源码目录；
-//   - Files：把粘贴的文件落到 <data>/src/<插件名>/ 再编译。
+//   - Files：把粘贴的文件落到 <data>/src/<publisher>/<name>/ 再编译。
 type BuildRequest struct {
 	Dir     string       `json:"dir,omitempty"`
 	Files   []SourceFile `json:"files,omitempty"`

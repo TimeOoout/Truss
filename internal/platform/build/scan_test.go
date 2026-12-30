@@ -86,3 +86,30 @@ func TestScanCapabilitiesEmpty(t *testing.T) {
 		t.Fatal("扫描成功时应返回非 nil（空切片），以区分\"没扫描\"")
 	}
 }
+
+// TestScanPluginRefsUsesPluginArgument 验证 sdk.Call(ctx, "target", ...) 读取第二个参数。
+func TestScanPluginRefsUsesPluginArgument(t *testing.T) {
+	dir := t.TempDir()
+	src := `package main
+
+import (
+	"context"
+
+	"github.com/TimeOoout/truss/sdk"
+)
+
+func main() {
+	_, _ = sdk.Call(context.Background(), "storage-core", "Read", nil)
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "main.go"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	refs, err := ScanPluginRefs(dir)
+	if err != nil {
+		t.Fatalf("扫描失败: %v", err)
+	}
+	if len(refs) != 1 || refs[0] != "storage-core" {
+		t.Fatalf("pluginRefs 应只含 storage-core，实际 %v", refs)
+	}
+}

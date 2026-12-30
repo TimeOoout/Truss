@@ -3,7 +3,7 @@
 // 技术路线：递归遍历 .go 文件（跳过隐藏目录与 _test.go），按文件的 sdk 导入别名匹配调用；
 // 空切片=扫过没有能力调用，nil=没扫（unverified）。
 //
-// truss: v1.0.9-rc.3
+// truss: v2.7.9-alpha
 
 package build
 
@@ -100,9 +100,9 @@ func scanFile(path string, found map[string]bool, refs map[string]bool) error {
 		if cap, ok := capabilityFns[sel.Sel.Name]; ok {
 			found[cap] = true
 		}
-		// sdk.Call("target", ...) 的静态字符串字面量记入 pluginRefs（G-004/G-005 证据）。
-		if sel.Sel.Name == "Call" && refs != nil && len(call.Args) > 0 {
-			if lit, ok := call.Args[0].(*ast.BasicLit); ok && lit.Kind == token.STRING {
+		// sdk.Call(ctx, "target", ...) 的静态字符串目标记入 pluginRefs（G-004/G-005 证据）。
+		if sel.Sel.Name == "Call" && refs != nil && len(call.Args) > 1 {
+			if lit, ok := call.Args[1].(*ast.BasicLit); ok && lit.Kind == token.STRING {
 				if v, uerr := strconv.Unquote(lit.Value); uerr == nil && v != "" {
 					refs[v] = true
 				}

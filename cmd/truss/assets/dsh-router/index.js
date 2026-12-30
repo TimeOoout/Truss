@@ -8,7 +8,7 @@
  * internal/services/dshroute/testdata/dsh-route/cases.json. Changing route
  * resolution rules must update Go, this JS router and the fixture together.
  *
- * truss: v2.7.7-alpha
+ * truss: v2.7.9-alpha
  */
 
 import { readFileSync, readdirSync, statSync } from 'node:fs'

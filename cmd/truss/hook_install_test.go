@@ -17,7 +17,7 @@ func TestInstallClaudeHooksMergesAndIdempotent(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"theme":"dark","hooks":{"Stop":[{"hooks":[{"type":"command","command":"my-custom-hook"}]}]}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, added, err := installClaudeHooks(dir, "/opt/truss", "/tmp/truss-data"); err != nil || added != 6 {
+	if _, added, err := installClaudeHooks(dir, "/opt/truss", "/tmp/truss-data"); err != nil || added != 5 {
 		t.Fatalf("first install: added=%d err=%v", added, err)
 	}
 	raw, _ := os.ReadFile(path)
@@ -32,10 +32,13 @@ func TestInstallClaudeHooksMergesAndIdempotent(t *testing.T) {
 		t.Fatalf("simple hook path must not be quoted (PowerShell parsing): %s", raw)
 	}
 	hooks := settings["hooks"].(map[string]any)
-	for _, ev := range []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SubagentStop"} {
+	for _, ev := range []string{"SessionStart", "PreToolUse", "PostToolUse", "Stop", "SubagentStop"} {
 		if _, ok := hooks[ev]; !ok {
 			t.Fatalf("missing event %s in %s", ev, raw)
 		}
+	}
+	if _, ok := hooks["UserPromptSubmit"]; ok {
+		t.Fatalf("UserPromptSubmit should not be installed: %s", raw)
 	}
 	for _, ev := range []string{"PreToolUse", "PostToolUse"} {
 		found := false
@@ -119,7 +122,7 @@ func TestInstallDSHHooksWritesGlobalSettingsBundleAndPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.HooksAdded != 6 || res.BridgeVersion != "0.3.0-rc.5" {
+	if res.HooksAdded != 5 || res.BridgeVersion != "0.3.0-rc.5" {
 		t.Fatalf("unexpected install result: %+v", res)
 	}
 	if res.SettingsPath != filepath.Join(data, "dsh-hooks", "truss-claude-settings.json") {
@@ -153,10 +156,13 @@ func TestInstallDSHHooksWritesGlobalSettingsBundleAndPrompt(t *testing.T) {
 	if strings.Contains(settings, filepath.ToSlash(project)) {
 		t.Fatalf("global DSH settings must not contain a project path: %s", settings)
 	}
-	for _, ev := range []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SubagentStop"} {
+	for _, ev := range []string{"SessionStart", "PreToolUse", "PostToolUse", "Stop", "SubagentStop"} {
 		if !strings.Contains(settings, `"`+ev+`"`) {
 			t.Fatalf("global DSH settings missing event %s", ev)
 		}
+	}
+	if strings.Contains(settings, `"UserPromptSubmit"`) {
+		t.Fatalf("global DSH settings should not install UserPromptSubmit: %s", settings)
 	}
 	if got, _ := os.ReadFile(agentsPath); string(got) != string(agentsBefore) {
 		t.Fatalf("project AGENTS.md should not be touched by DSH install: %s", got)
@@ -260,6 +266,76 @@ func TestInstallDSHHooksWritesGlobalSettingsBundleAndPrompt(t *testing.T) {
 	promptRaw, _ = os.ReadFile(res.PromptPath)
 	if !strings.Contains(string(promptRaw), "0.3.0-rc.6") || strings.Contains(string(promptRaw), "生成时匹配的 DSH 包版本：0.3.0-rc.5") {
 		t.Fatalf("global prompt not refreshed: %s", promptRaw)
+	}
+}
+
+func TestInstallHooksPrunesLegacyTrussUserPromptSubmit(t *testing.T) {
+	const legacy = `{"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"old-truss hook --host claude-code --data old"}]},{"hooks":[{"type":"command","command":"my-custom-hook"}]}]}}`
+	for _, host := range []string{"claude-code", "dsh"} {
+		t.Run(host, func(t *testing.T) {
+			dir := t.TempDir()
+			var settingsPath string
+			var install func() (int, error)
+			if host == "claude-code" {
+				settingsPath = filepath.Join(dir, ".claude", "settings.json")
+				install = func() (int, error) {
+					_, added, err := installClaudeHooks(dir, "/opt/truss", "/tmp/truss-data")
+					return added, err
+				}
+			} else {
+				data := filepath.Join(dir, "data")
+				registry := filepath.Join(dir, "instances")
+				settingsPath = filepath.Join(data, "dsh-hooks", "truss-claude-settings.json")
+				install = func() (int, error) {
+					res, err := installDSHHooks(filepath.Join(dir, "truss.exe"), data, "0.4.0-rc.1", registry)
+					return res.HooksAdded, err
+				}
+			}
+			if err := os.MkdirAll(filepath.Dir(settingsPath), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(settingsPath, []byte(legacy), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			added, err := install()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if added != 5 {
+				t.Fatalf("added=%d, want 5", added)
+			}
+			raw, err := os.ReadFile(settingsPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var settings map[string]any
+			if err := json.Unmarshal(raw, &settings); err != nil {
+				t.Fatal(err)
+			}
+			hooks, _ := settings["hooks"].(map[string]any)
+			groups, ok := hooks["UserPromptSubmit"].([]any)
+			if !ok || len(groups) != 1 {
+				t.Fatalf("custom UserPromptSubmit hook should remain: %s", raw)
+			}
+			group, _ := groups[0].(map[string]any)
+			inner, _ := group["hooks"].([]any)
+			if len(inner) != 1 {
+				t.Fatalf("only the custom hook should remain under UserPromptSubmit: %s", raw)
+			}
+			cmd, _ := inner[0].(map[string]any)["command"].(string)
+			if cmd != "my-custom-hook" {
+				t.Fatalf("legacy Truss hook not pruned, remaining command=%q: %s", cmd, raw)
+			}
+			for _, ev := range []string{"SessionStart", "PreToolUse", "PostToolUse", "Stop", "SubagentStop"} {
+				if _, ok := hooks[ev]; !ok {
+					t.Fatalf("missing event %s after install: %s", ev, raw)
+				}
+			}
+			addedAgain, err := install()
+			if err != nil || addedAgain != 0 {
+				t.Fatalf("second install should be idempotent: added=%d err=%v", addedAgain, err)
+			}
+		})
 	}
 }
 

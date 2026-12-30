@@ -172,7 +172,7 @@ truss goal abort -reason "手动停止"
 
 - 每个 stage 是独立 round：goal start 自动 start 当前阶段 round；goal check 执行该 stage 引用的 workflow，成功后 finish round 并自动 start 下一阶段。
 - 验收以 workflow 的确定性检查节点为准（agent 口头自述不算）；验收失败是 Goal 的审计状态，`--lastError`/attempts/noProgress 会写回 goal 文件。
-- Hook：`truss hook --host claude-code` 的 SessionStart/UserPromptSubmit 注入 goal context；PreToolUse 绑定当前 stage round；Stop 在预算内自动触发 goal check：
+- Hook：`truss hook --host claude-code` 的 SessionStart 注入 goal context（`truss hook install` 不注册 UserPromptSubmit）；PreToolUse 绑定当前 stage round；Stop 在预算内自动触发 goal check：
   - 未通过 → block + 失败摘要/下一步；
   - done → allow + 总结；
   - blocked / 连续 2 次无进展 / 15 轮上限 / 4 小时时间上限 → allow 并提示人工。

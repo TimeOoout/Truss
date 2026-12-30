@@ -28,7 +28,7 @@ echo '{"event":"session-start","dir":"."}' | truss hook
 {"decision":"block","event":"pre-tool","message":"编辑前先走 Truss 检查点..."}
 ```
 
-- `session-start` / `userpromptsubmit`：列出项目 `workflows/<id>.json`；明确**纯问答/只读不需要 round**，准备修改项目文件时才 `truss twc context` + `truss twc round start --access write`，再用 `truss run -workflow <id> .`。若存在其他 session 的 active write round，只注入“文件可能正在变化、只读可继续、等 finish/lease 过期再写”的提示，不阻止只读；自己的 round 会附上 round 信息。
+- `session-start`（以及运行时仍支持、但安装器默认不注册的 `user-prompt-submit`）：列出项目 `workflows/<id>.json`；明确**纯问答/只读不需要 round**，准备修改项目文件时才 `truss twc context` + `truss twc round start --access write`，再用 `truss run -workflow <id> .`。若存在其他 session 的 active write round，只注入“文件可能正在变化、只读可继续、等 finish/lease 过期再写”的提示，不阻止只读；自己的 round 会附上 round 信息。
 - `pre-tool`：`Write` / `Edit` / `MultiEdit` / `NotebookEdit` / `apply_patch` 等编辑类工具若没有活动且未过期的 **write** round，返回 `decision:"block"` 并以退出码 2 结束；其他 session 的 active write round 会带 owner/session/round/lease 信息拒绝编辑；只读工具和不在项目中的路径放行。
 - `post-tool`：编辑后返回提醒消息，要求用 `truss run -workflow <id> .` 验证，不要手工重放已编排的检查步骤。
 
@@ -42,7 +42,7 @@ echo '{"event":"session-start","dir":"."}' | truss hook
 
 ### Claude Code adapter
 
-`--host claude-code`（或 stdin 带 `hook_event_name` 时自动识别）输出 Claude Code hooks 的 `hookSpecificOutput` 形状：`SessionStart` / `UserPromptSubmit` 注入 `additionalContext`，`PreToolUse` 编辑类工具在无活动 round 时返回 `permissionDecision:"deny"`，`PostToolUse` 返回提醒 context。示例 `.claude/settings.json`（命令路径按本机 `truss` 可执行文件调整）：
+`--host claude-code`（或 stdin 带 `hook_event_name` 时自动识别）输出 Claude Code hooks 的 `hookSpecificOutput` 形状：`SessionStart` / `UserPromptSubmit` 注入 `additionalContext`，`PreToolUse` 编辑类工具在无活动 round 时返回 `permissionDecision:"deny"`，`PostToolUse` 返回提醒 context。安装器默认只注册 `SessionStart`（不注册 `UserPromptSubmit`，原因见下）；`UserPromptSubmit` 仍可由自定义配置或 `--event user-prompt-submit` 触发。示例 `.claude/settings.json`（命令路径按本机 `truss` 可执行文件调整）：
 
 ```json
 {
@@ -66,7 +66,7 @@ echo '{"event":"session-start","dir":"."}' | truss hook
 truss hook install --host claude-code -dir . [-exe /abs/path/truss] [-data /abs/path/.truss]
 ```
 
-安装会写入 `SessionStart`、`UserPromptSubmit`、`PreToolUse`、`PostToolUse`、`Stop`、`SubagentStop` 六类事件；这是 Claude Code 的项目级配置路径，只有在宿主实际加载 `.claude/settings.json` 后 hook 才会自动触发。
+安装会写入 `SessionStart`、`PreToolUse`、`PostToolUse`、`Stop`、`SubagentStop` 五类事件，**不安装 `UserPromptSubmit`**：DSH 的 bridge 把 `UserPromptSubmit` 接在 `agent/pre-step` 上，每个 LLM step 都会触发，同一段说明会在一个用户轮次里重复注入多次；Claude Code 也统一不安装以避免两个宿主行为不一致，静态指引已由 `SessionStart` 与 AGENTS.md 覆盖。`truss hook` 运行时仍支持 `--event user-prompt-submit` 供自定义配置使用。安装时会清理旧的 Truss `UserPromptSubmit` 条目（保留用户自定义的其他 hook）；这是 Claude Code 的项目级配置路径，只有在宿主实际加载 `.claude/settings.json` 后 hook 才会自动触发。
 
 Claude Code 会把 hook 的 stdin JSON 原样传给命令；Truss 读取其中的 `cwd`、`hook_event_name`、`tool_name`。DSH 的全局配置还会用 `session_id` 做 round owner 校验（见下）。`--event` 显式事件仍可用于自定义包装脚本。
 
@@ -83,7 +83,8 @@ truss hook install --host dsh [-exe /abs/path/truss] [-data /abs/path/.truss] \
 
 - `-data`（默认安装版 exe 同级 `.truss`）只是 hook 未命中项目/注册表时的兜底 dataDir，不再绑定某个项目。
 - `-instance-dir` 默认 `TRUSS_INSTANCE_DIR` 或 `<用户目录>/.truss/instances`；会写进全局 hook 命令和 router bundle 的 `registryDir`。受限环境若默认目录不可写，可显式指到共享可写目录，并让各宿主用同一个 `TRUSS_INSTANCE_DIR` 启动（或用 `truss instance register` 补登记）。
-- 写 `<data>/dsh-hooks/truss-claude-settings.json`（六类事件，命令含 `--host claude-code --route-by-project --data <兜底 dataDir> --instance-dir <注册目录>`；matcher 包含 DSH 的 `write` / `edit` / `apply_patch`）。
+- 写 `<data>/dsh-hooks/truss-claude-settings.json`（五类事件：`SessionStart`、`PreToolUse`、`PostToolUse`、`Stop`、`SubagentStop`；不安装 `UserPromptSubmit`；命令含 `--host claude-code --route-by-project --data <兜底 dataDir> --instance-dir <注册目录>`；matcher 包含 DSH 的 `write` / `edit` / `apply_patch`）。
+- 旧版安装的 Truss `UserPromptSubmit` 条目会在重新运行 `truss hook install --host dsh` 时清理（用户自定义的 `UserPromptSubmit` hook 保留）。bridge 在启动时读取 settings，升级后需要重载/重启 DSH。
 - 写 `truss-claude-hooks-bundle/`（`@local/dsh-truss-hooks-bundle`，行 `truss-dsh-hooks`；依赖精确锁定 hooks bridge 与 protocol 两个包）。
 - 写 `truss-session-router-bundle/`（`@local/dsh-truss-session-router`，行 `truss-dsh-session-router`）：依赖精确锁定 `@deepseek-ai/dsh-mcp-client`，`cordis.patch.yml` 配 `defaultTrussExe`、`registryDir`、`serverName: truss`、`toolLoading: on-demand`、`allowWriteByDefault: true`。
 - 写 `truss-dsh-setup.md` 安装提示。`truss hook install` 自身不修改 DSH profile。
@@ -139,7 +140,7 @@ truss hook install --host dsh -dir <项目或工作区> [-project <子项目>] [
 - dispatcher 从 stdin 事件 JSON 的 `cwd`（或显式 `--dir`）查找：显式 `hook.json` → 实例注册表。命中后用该实例的 exe 执行 `hook --host claude-code --route-by-session --data <dataDir> --dir <projectRoot>`，原样转发 stdin/stdout/stderr 与退出码；子进程带 `TRUSS_HOOK_ROUTED=1` 防递归。未命中时用 dispatcher 自身 exe + `--data` 兜底；显式配置/注册表非法时报错，不静默用错实例。
 - 旧版仍在内存中的全局命令可能还是 `--route-by-session --data <旧 dataDir>`（没有 `--route-by-project` / `--instance-dir`）。新 exe 在 `--route-by-session` 且未带递归守卫时也做同样的显式+注册表发现；若没有 `--instance-dir` 且 `<--data>/instances/` 存在，就把它当注册目录。因此升级前打开的 DSH 会话不用先重启 bridge 也能按项目分流。重载/重启 DSH 后会改用完整的 `--route-by-project` 命令。
 - 路由命中后仍用 payload 的 `session_id` 校验 active round owner；没有 owner round 的编辑被拒绝。hook 本身不启动项目源码或插件。
-- 新增项目或修改 `hook.json` 不需要重启 DSH；只有首次安装/更新全局 bridge 或 hook 命令才需要重载。
+- 新增项目或修改 `hook.json` 不需要重启 DSH；只有首次安装/更新全局 bridge、hook 命令，或修改 `<data>/dsh-hooks/truss-claude-settings.json`（bridge 启动时读取）才需要重载/重启 DSH。
 
 #### MCP 按 Agent 会话路由
 

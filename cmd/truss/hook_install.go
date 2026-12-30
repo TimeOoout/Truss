@@ -67,8 +67,14 @@ func installClaudeHooks(projectDir, exe, dataDir string) (string, int, error) {
 	return settingsPath, added, nil
 }
 
-// installHookSettings merges the six Truss hook events into an existing settings file.
+// installHookSettings merges the five Truss hook events into an existing settings file.
 // It returns the number of newly added events; existing Truss commands are updated in place.
+//
+// UserPromptSubmit is intentionally not installed for either host: DSH's bridge maps it
+// to agent/pre-step (once per LLM step), so the same context was injected many times per
+// user turn. The static guidance is already provided by SessionStart and AGENTS.md.
+// Legacy Truss UserPromptSubmit entries are pruned on install while user-defined hooks
+// on that event are preserved.
 func installHookSettings(settingsPath, cmd string) (int, error) {
 	root := map[string]any{}
 	if raw, err := os.ReadFile(settingsPath); err == nil {
@@ -85,13 +91,13 @@ func installHookSettings(settingsPath, cmd string) (int, error) {
 		hooks = map[string]any{}
 		root["hooks"] = hooks
 	}
+	hooks = pruneTrussHookEvent(hooks, "UserPromptSubmit")
 	type spec struct {
 		event   string
 		matcher string
 	}
 	specs := []spec{
 		{"SessionStart", ""},
-		{"UserPromptSubmit", ""},
 		{"PreToolUse", claudeHookMatcher},
 		{"PostToolUse", claudeHookMatcher},
 		{"Stop", ""},
@@ -153,6 +159,46 @@ func installHookSettings(settingsPath, cmd string) (int, error) {
 		return 0, err
 	}
 	return added, nil
+}
+
+// pruneTrussHookEvent removes Truss hook commands from one event while preserving
+// user-defined groups and commands. The event key is dropped when no hooks remain.
+func pruneTrussHookEvent(hooks map[string]any, event string) map[string]any {
+	eventHooks, ok := hooks[event].([]any)
+	if !ok {
+		return hooks
+	}
+	keptGroups := make([]any, 0, len(eventHooks))
+	for _, groupRaw := range eventHooks {
+		group, _ := groupRaw.(map[string]any)
+		inner, _ := group["hooks"].([]any)
+		keptHooks := make([]any, 0, len(inner))
+		removed := false
+		for _, hookRaw := range inner {
+			h, _ := hookRaw.(map[string]any)
+			c, _ := h["command"].(string)
+			if strings.Contains(c, "hook --host claude-code") {
+				removed = true
+				continue
+			}
+			keptHooks = append(keptHooks, hookRaw)
+		}
+		if !removed {
+			keptGroups = append(keptGroups, groupRaw)
+			continue
+		}
+		if len(keptHooks) == 0 {
+			continue
+		}
+		group["hooks"] = keptHooks
+		keptGroups = append(keptGroups, group)
+	}
+	if len(keptGroups) == 0 {
+		delete(hooks, event)
+	} else {
+		hooks[event] = keptGroups
+	}
+	return hooks
 }
 
 // dshHookBridgeVersion returns the exact DSH bridge package version. Using the

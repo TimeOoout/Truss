@@ -57,4 +57,4 @@
 - `instance list` 能直接看出记录是否过期：`liveVersion`/`livePID` 来自当前 addr 的真实宿主，`stale:true` 明确标记需要重新注册；旧记录不会再被 `alive=yes` 误导。
 - 受限环境中“目录可写但临时文件创建被拒”时，`instance register` 仍能更新目标 JSON；彻底不可写时错误给出 `-instance-dir` / `TRUSS_INSTANCE_DIR` 指引。
 - 兼容性：`/healthz` 增量返回 `pid`；`instance list -json` 增量返回 live/stale 字段；`OnReady` 改为返回 error（仅内部接口，调用方已更新）。旧宿主没有 healthz pid 时 `livePID=0`，无法仅凭 pid 判 stale。
-- 验证：`default` workflow run `20261230-082128-1ccd` 通过（版本 `v2.7.9-alpha`）；`devnote` workflow run `20261230-082157-d19c` 通过（devnotes 110 / journals 121 / index-build changed 2）；`cr_ledger.py check` 通过；本轮不创建 tag（release notes 已准备，待后续发布）。
+- 验证：`default` workflow run `20261230-082128-1ccd` 通过（版本 `v2.7.9-alpha`）；`devnote` workflow run `20261230-082157-d19c` 通过（devnotes 110 / journals 121 / index-build changed 2）；`cr_ledger.py check` 通过；本轮不创建 tag（release notes 已准备，待后续发布）。CI 修复：stale 判定在 healthz 报出的 pid 与记录一致时信任健康检查（此前虚构 pid 在 CI 上本地探活失败导致 `matching record should not be stale` 失败），仅当 healthz 无 pid（旧宿主）且记录 pid 已不在时按 pid 判 stale；测试补充旧宿主场景；复验 `default` workflow run `20261230-083106-f128` 通过。

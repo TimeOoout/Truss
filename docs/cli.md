@@ -103,7 +103,7 @@ truss instance list
 ```
 
 - `register` 用于给升级前已在运行的旧宿主补登记；`exe` 默认当前进程，`addr`/`pid` 默认读 `<dataDir>/truss.addr`、`truss.pid`，`workspace` 默认取 dataDir 名为 `.truss` 时的父目录。
-- `list` 会实时向每个实例 `addr/healthz` 取 `version` 与 `pid`，并在 `-json` 中附带 `liveVersion`、`livePID`、`pidAlive`、`stale`、`staleReason`；记录与当前宿主不一致或 pid 已不在/addr 无应答时标 `stale`（文本输出带 `STALE(...)`）。发现过期记录时重新 `truss instance register` 或重启宿主自动更新。宿主写注册失败会记录到宿主日志 `host.ready.failed`（`events.jsonl` / `framework.log`，`truss logs` 可查），不只打 stderr。
+- `list` 会实时向每个实例 `addr/healthz` 取 `version` 与 `pid`，并在 `-json` 中附带 `liveVersion`、`livePID`、`pidAlive`、`stale`、`staleReason`；记录与当前宿主不一致（`version`/`pid` 不同）、addr 无应答，或旧宿主（healthz 无 `pid`）且记录 pid 已不在时标 `stale`（文本输出带 `STALE(...)`）；healthz 报出的 `pid` 与记录一致时信任健康检查。发现过期记录时重新 `truss instance register` 或重启宿主自动更新。宿主写注册失败会记录到宿主日志 `host.ready.failed`（`events.jsonl` / `framework.log`，`truss logs` 可查），不只打 stderr。
 - 匹配规则：cwd 位于已注册项目内时取最深的项目根（同一项目多个实例取最新注册）；否则如 cwd 位于实例 workspace 内且该 workspace 只注册了一个项目，则用该实例；workspace 多项目时需用 `truss.project/hook.json` 或 `<workspace>/.truss/hook.json` 的 `projectDir` 消歧。
 - 注册表、`-instance-dir` 与 hook/router 配置必须一致。受限环境（如 DSH 沙箱）若无法写用户目录，把注册目录放到共享可写路径，并让全局安装、router 配置、宿主启动环境（`TRUSS_INSTANCE_DIR`）与 `instance` 命令都指向它；`truss hook install --host dsh -instance-dir <目录>` 会把该路径写入 hook 命令与 router bundle。详见 [docs/agent-hooks.md](agent-hooks.md)。
 - `instance register` 在注册目录可写但创建临时文件被拒（`Access is denied`）时会回退为直接覆盖目标 JSON（无 BOM UTF-8）；仍失败时错误会提示改用 `-instance-dir` / `TRUSS_INSTANCE_DIR` 指向可写目录。不要手工用 PowerShell `Set-Content -Encoding UTF8` 改写注册 JSON（PowerShell 5 会写入 BOM，导致 `instance list` 解析失败）。

@@ -220,7 +220,11 @@ func TestInstanceViewsDetectStaleRecordAgainstLiveHealthz(t *testing.T) {
 		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path == "/healthz" {
 				w.Header().Set("Content-Type", "application/json")
-				fmt.Fprintf(w, `{"status":"ok","version":%q,"pid":%d}`, version, pid)
+				if pid > 0 {
+					fmt.Fprintf(w, `{"status":"ok","version":%q,"pid":%d}`, version, pid)
+				} else {
+					fmt.Fprintf(w, `{"status":"ok","version":%q}`, version)
+				}
 				return
 			}
 			http.NotFound(w, r)
@@ -246,12 +250,23 @@ func TestInstanceViewsDetectStaleRecordAgainstLiveHealthz(t *testing.T) {
 		t.Fatalf("stale record not flagged: %+v", v)
 	}
 
-	// 记录与实时宿主完全一致时不标 stale。
+	// 记录与实时宿主完全一致时不标 stale。注意这里的 44856 是虚构 pid：CI 上本地
+	// 探活找不到它，但 healthz 报出同一 pid 时应信任健康检查，不能误报 stale。
 	entry.PID = 44856
 	entry.Version = "v2.7.8-alpha"
 	v = instanceViews([]trussInstance{entry})[0]
 	if v.Stale {
 		t.Fatalf("matching record should not be stale: %+v", v)
+	}
+
+	// 旧宿主（healthz 没有 pid 字段）且记录 pid 已不在 → stale。
+	oldHost := run(t, "v2.7.6-alpha", 0)
+	entry.Addr = oldHost
+	entry.PID = 999999
+	entry.Version = "v2.7.6-alpha"
+	v = instanceViews([]trussInstance{entry})[0]
+	if !v.Alive || v.LivePID != 0 || !v.Stale {
+		t.Fatalf("old host with dead record pid should be stale: %+v", v)
 	}
 
 	// addr 无应答且记录 pid 已不在 → stale + alive=false。

@@ -48,9 +48,11 @@ func instanceViews(entries []trussInstance) []instanceView {
 		}
 		switch {
 		case alive && health.PID > 0 && entry.PID > 0 && health.PID != entry.PID:
+			// 健康检查报告的进程 pid 与记录不同：记录属于旧进程。
 			view.Stale = true
 			view.Reason = fmt.Sprintf("记录 pid=%d 与健康检查 pid=%d 不一致", entry.PID, health.PID)
 		case alive && health.Version != "" && entry.Version != "" && health.Version != entry.Version:
+			// pid 一致（或旧宿主没有 pid 字段）但版本不同：记录版本过期。
 			view.Stale = true
 			view.Reason = fmt.Sprintf("记录 version=%s 与健康检查 version=%s 不一致", entry.Version, health.Version)
 		case !alive && entry.PID > 0 && !view.PIDAlive:
@@ -59,7 +61,9 @@ func instanceViews(entries []trussInstance) []instanceView {
 		case !alive:
 			view.Stale = true
 			view.Reason = "addr 无应答"
-		case entry.PID > 0 && !view.PIDAlive:
+		case health.PID == 0 && entry.PID > 0 && !view.PIDAlive:
+			// 旧宿主（healthz 没有 pid）可信度较低：记录 pid 已不在时提示 stale。
+			// 若 healthz 报出的 pid 与记录一致，则信任健康检查，不因本地探活失败误报。
 			view.Stale = true
 			view.Reason = fmt.Sprintf("记录 pid=%d 已不在（但 addr 仍有宿主应答）", entry.PID)
 		}

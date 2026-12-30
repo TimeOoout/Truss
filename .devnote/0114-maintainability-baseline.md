@@ -171,7 +171,13 @@
   - 覆盖率脚本需要处理“包内无语句”“跨包测试不计入”等边界，不能把 0% 的 `contractdocs` 误判为严重回归；
   - 设定过低目标会流于形式，过高会逼出无意义测试；采用“当前值不回退 + 关键包阶段目标”；
   - 文档检查只能覆盖明确断言，不能替代 review；架构文档仍需随重大变更更新；
-  - 热点拆分可能带来 import/测试改动，需与功能提交分离，避免回归定位困难。
+- 热点拆分可能带来 import/测试改动，需与功能提交分离，避免回归定位困难。
+
+## 实施进度
+
+- **2026-12-30 第一批已实施**：修复 `docs/architecture.md` 的 workspace 矛盾与过时“不能声称”表述；修复 ROADMAP `truss-meta`（`updatedAt` 2026-12-30，`latestRound`/`latestCommit` 保持最近 CR 轮次）；`index-build` 的 `updatedAt` 改为取轮次日期与最新变更记录日期的较大值；`truss roadmap check` 增加 `currentVersion`/`updatedAt`/`latestRound`/`latestCommit` 校验（README、ledger、changelog、git）；新增 `records`/`contractdocs` 直接单测；CI test job checkout 改为 `fetch-depth: 0` 以支持 `latestCommit` 解析。
+- **口径说明**：`latestRound`/`latestCommit` 继续由 `index-build` 取最近 CR 轮次对（本轮为 `2026-12-25` / `083e8f5`），不追 main HEAD；`truss roadmap check` 只要求 `latestCommit` 格式合法且在非 shallow git 仓库中可解析为提交。
+- **尚未实施**：覆盖率基线与门禁、热点文件拆分触发线执行、其余 CI/发布稳定性步骤、`docs/architecture.md` 其余能力表述逐项核对。
 
 ## 验证
 

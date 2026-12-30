@@ -1,6 +1,6 @@
 # Truss 架构总览
 
-> 对应版本：v2.7.6-alpha（最后核对 2026-12-29）
+> 对应版本：v2.7.9-alpha（最后核对 2026-12-30）
 > 本文回答四个问题：**系统由什么组成、每个包负责什么、状态存在哪、一次操作怎么流动。**
 
 ---
@@ -13,8 +13,8 @@ v2（`2.0.0-alpha` 起）的主线是多插件异构协作运行时 + TWC 项目
 当前已实现 TWC L1（`truss project check` / `workspace check`）、M30 round 检查点（`truss twc round` / `twc context` / MCP round 工具）；
 工作区 / 项目运行 / 跨插件调用已落地；多会话协议（M30）round/stateVersion/lease/fencing/context/handoff 已落地（见 §4.2 与 ROADMAP）。
 
-- 能声称：安装期自动校验与修复（183/183 达穷举最优）、能力网关（wasm 强制 / exec 约定）、TWC L1 项目规格离线校验
-- 不能声称：多插件协作运行时已可用、运行期自愈、通用资源调度/租户配额（仅 wasm 句柄式 FS 有单插件配额）、事中阻断未授权 IO、TWC 概率规划
+- 能声称：安装期自动校验与修复（183/183 达穷举最优）、能力网关（wasm 强制 / exec 约定）、TWC L1 项目规格离线校验、v2 运行时与工作台已落地（调度 / 能力网关 / 工作流 / 跨插件调用 / MCP / 多会话 round 协议，见 §4 与 `docs/positioning.md`）
+- 不能声称：多用户/团队与云服务/市场、运行期自愈、通用资源调度/租户配额（仅 wasm 句柄式 FS 有单插件配额）、事中阻断未授权 IO、TWC 概率规划、exec 强隔离（exec 仅约定 + 审计，wasm 才强制）
   —— 见 `docs/positioning.md`
 
 ## 2. 系统总览
@@ -143,7 +143,7 @@ internal/support：低耦合工具（bus / logging / contractdocs / repocheck）
 round 的 `rounds.json`、`rounds/<roundId>.json` 与跨进程互斥用的 `rounds.lock` 全部归 dataDir 的 `projects/<projectID>/`；项目目录不因 round 创建 `.truss/`。旧开发项目残留的 `<project>/.truss/`（以前只含 `rounds.lock`）不会自动清理，可手动删除。
 
 ```text
-workspace/                          # 默认工作区，与 .truss 同级；首次启动自动创建
+workspace/                          # 可选示例：自描述工作区根（0082 后 app 不自动发现/创建）
 ├── truss.workspace/workspace.json
 └── projects/<project-id>/
     └── truss.project/
@@ -154,6 +154,7 @@ workspace/                          # 默认工作区，与 .truss 同级；首�
         └── expansions/ gap-plugins/
 ```
 
+- 上图 `workspace/` 只是自描述目录布局示例；0082 后 app 不发现/创建默认工作区，工作区与项目地址由 `workspace.json` 描述，可指向任意路径。
 - `workspace.json` 可以外链任意路径的项目；
 - 插件配置优先级：项目 `plugins.<id>.config` > 插件默认；工作区 `pluginDefaults` 字段仅保留 schema，不再参与运行时；密钥 / 令牌不进项目配置；
 - 能力路径使用逻辑根 `plugin:` / `project:` / `run:`，由宿主解析到物理路径；生产 `NewCapabilityHost` 不配置 `workspace:` 根，显式调用该逻辑根 fail closed。

@@ -4,18 +4,25 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
+	"github.com/TimeOoout/truss/internal/contract/records"
 	"github.com/TimeOoout/truss/twc/project"
 )
 
 var roadmapVersionRE = regexp.MustCompile(`\*\*v[0-9]+\.[0-9]+\.[0-9]+-(alpha|beta|rc|release)(?:\.[0-9]+)?\*\*`)
 var roadmapLinkRE = regexp.MustCompile(`\]\(([^)]+)\)`)
+var roadmapCurrentVersionRE = regexp.MustCompile(`(?m)^- 当前版本：\*\*([^*]+)\*\*`)
+var readmeVersionBadgeRE = regexp.MustCompile(`version-([A-Za-z0-9._-]+?)-orange`)
+var roadmapCommitRE = regexp.MustCompile(`^[0-9a-fA-F]{7,40}$`)
 
 var roadmapRequiredHeadings = []string{
 	"## 里程碑",
@@ -50,6 +57,15 @@ func checkRoadmapDir(dir string) []string {
 	}
 	if !strings.Contains(text, "- 当前版本：") || !roadmapVersionRE.MatchString(text) {
 		errs = append(errs, "缺少合法的 `- 当前版本：**vX.Y.Z-stage**`")
+	}
+	meta, metaErr := records.ParseRoadmapMeta(text)
+	if metaErr != nil {
+		errs = append(errs, metaErr.Error())
+	} else {
+		if m := roadmapCurrentVersionRE.FindStringSubmatch(text); len(m) == 2 && strings.TrimSpace(m[1]) != meta.CurrentVersion {
+			errs = append(errs, fmt.Sprintf("`- 当前版本`（%s）与 truss-meta currentVersion（%s）不一致", strings.TrimSpace(m[1]), meta.CurrentVersion))
+		}
+		errs = append(errs, checkRoadmapMeta(root, text, meta)...)
 	}
 	if !strings.Contains(text, "- 阶段：") {
 		errs = append(errs, "缺少 `- 阶段：`")
@@ -91,6 +107,120 @@ func checkRoadmapDir(dir string) []string {
 		}
 	}
 	return errs
+}
+
+// checkRoadmapMeta validates truss-meta against facts that ship with the project:
+// changelog dates, README/ledger versions, ledger rounds and (in a git work tree)
+// the recorded latest commit.
+func checkRoadmapMeta(root, text string, meta records.RoadmapMeta) []string {
+	var errs []string
+	updatedAt := strings.TrimSpace(meta.UpdatedAt)
+	if updatedAt == "" {
+		errs = append(errs, "ROADMAP truss-meta 缺少 updatedAt")
+	} else if parsed, err := time.Parse("2006-01-02", updatedAt); err != nil {
+		errs = append(errs, fmt.Sprintf("ROADMAP truss-meta updatedAt=%q 不是合法日期（YYYY-MM-DD）", updatedAt))
+	} else if latest := records.LatestChangelogDate(text); latest != "" {
+		if lt, lerr := time.Parse("2006-01-02", latest); lerr == nil && parsed.Before(lt) {
+			errs = append(errs, fmt.Sprintf("ROADMAP truss-meta updatedAt=%s 早于最新变更记录日期 %s", updatedAt, latest))
+		}
+	}
+	if v, err := roadmapReadmeVersion(root); err != nil {
+		errs = append(errs, err.Error())
+	} else if v != "" && v != meta.CurrentVersion {
+		errs = append(errs, fmt.Sprintf("ROADMAP truss-meta currentVersion=%s 与 README CR-LEDGER:README-VERSION=%s 不一致", meta.CurrentVersion, v))
+	}
+	ledger, lerr := roadmapLedger(root)
+	if lerr != nil {
+		errs = append(errs, lerr.Error())
+	} else if ledger != nil {
+		if ledger.Project.Version != "" && ledger.Project.Version != meta.CurrentVersion {
+			errs = append(errs, fmt.Sprintf("ROADMAP truss-meta currentVersion=%s 与 .codereview/ledger.json project.version=%s 不一致", meta.CurrentVersion, ledger.Project.Version))
+		}
+		if lr := strings.TrimSpace(meta.LatestRound); lr != "" {
+			found := false
+			for _, r := range ledger.Rounds {
+				if r.ID == lr {
+					found = true
+					break
+				}
+			}
+			if !found {
+				errs = append(errs, fmt.Sprintf("ROADMAP truss-meta latestRound=%q 不在 .codereview/ledger.json 的 rounds 中", lr))
+			}
+		}
+	} else if strings.TrimSpace(meta.LatestRound) != "" {
+		errs = append(errs, "ROADMAP truss-meta 已填写 latestRound，但 .codereview/ledger.json 不存在，无法校验")
+	}
+	if c := strings.TrimSpace(meta.LatestCommit); c != "" {
+		if !roadmapCommitRE.MatchString(c) {
+			errs = append(errs, fmt.Sprintf("ROADMAP truss-meta latestCommit=%q 不是 7–40 位十六进制 commit", c))
+		} else if msg := verifyRoadmapCommit(root, c); msg != "" {
+			errs = append(errs, msg)
+		}
+	}
+	return errs
+}
+
+type roadmapLedgerData struct {
+	Project struct {
+		Version string `json:"version"`
+	} `json:"project"`
+	Rounds []struct {
+		ID string `json:"id"`
+	} `json:"rounds"`
+}
+
+func roadmapLedger(root string) (*roadmapLedgerData, error) {
+	path := filepath.Join(root, ".codereview", "ledger.json")
+	raw, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf(".codereview/ledger.json 读取失败: %w", err)
+	}
+	var l roadmapLedgerData
+	if err := json.Unmarshal(raw, &l); err != nil {
+		return nil, fmt.Errorf(".codereview/ledger.json 非法: %w", err)
+	}
+	return &l, nil
+}
+
+func roadmapReadmeVersion(root string) (string, error) {
+	raw, err := os.ReadFile(filepath.Join(root, "README.md"))
+	if os.IsNotExist(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("README.md 读取失败: %w", err)
+	}
+	text := string(raw)
+	start := strings.Index(text, "<!-- BEGIN CR-LEDGER:README-VERSION -->")
+	end := strings.Index(text, "<!-- END CR-LEDGER:README-VERSION -->")
+	if start < 0 || end < start {
+		return "", nil
+	}
+	m := readmeVersionBadgeRE.FindStringSubmatch(text[start:end])
+	if len(m) != 2 {
+		return "", fmt.Errorf("README CR-LEDGER:README-VERSION 块缺少可解析的 version 徽章")
+	}
+	return strings.ReplaceAll(m[1], "--", "-"), nil
+}
+
+func verifyRoadmapCommit(root, commit string) string {
+	if _, err := exec.LookPath("git"); err != nil {
+		return ""
+	}
+	if out, err := exec.Command("git", "-C", root, "rev-parse", "--is-inside-work-tree").Output(); err != nil || strings.TrimSpace(string(out)) != "true" {
+		return ""
+	}
+	if err := exec.Command("git", "-C", root, "rev-parse", "--verify", "--quiet", commit+"^{commit}").Run(); err == nil {
+		return ""
+	}
+	if out, err := exec.Command("git", "-C", root, "rev-parse", "--is-shallow-repository").Output(); err == nil && strings.TrimSpace(string(out)) == "true" {
+		return "" // shallow clone may not contain older commits; only the format is checked
+	}
+	return fmt.Sprintf("ROADMAP truss-meta latestCommit=%q 在该 git 仓库中无法解析为提交", commit)
 }
 
 func workflowDescription(id string) string {

@@ -70,6 +70,13 @@ test.
 
 func TestStandardRecordsValidateAndIndexBuild(t *testing.T) {
 	root := writeStandardProject(t)
+	// 变更记录可以比最近一次 CR 轮次更新；index-build 不应把 updatedAt 回退成轮次日期。
+	roadPath := filepath.Join(root, "ROADMAP.md")
+	rawRoad, err := os.ReadFile(roadPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, roadPath, string(rawRoad)+"| 2026-12-30 | follow-up |\n")
 	env := workflow.Env{ProjectRoot: root}
 	tasks := Builtins()
 	if _, err := tasks["records-validate"](context.Background(), env); err != nil {
@@ -87,7 +94,7 @@ func TestStandardRecordsValidateAndIndexBuild(t *testing.T) {
 		t.Fatalf("CR round index not rebuilt: %s", crReadme)
 	}
 	meta, road, err := records.LoadRoadmap(root)
-	if err != nil || meta.LatestRound != "2026-12-22-01" || meta.LatestCommit != "def" {
+	if err != nil || meta.LatestRound != "2026-12-22-01" || meta.LatestCommit != "def" || meta.UpdatedAt != "2026-12-30" {
 		t.Fatalf("roadmap meta not updated: %#v err=%v", meta, err)
 	}
 	if !strings.Contains(road, "CR-001") || !strings.Contains(road, "| 0088 |") {

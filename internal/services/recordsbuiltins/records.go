@@ -452,7 +452,14 @@ func runIndexBuild(ctx context.Context, env workflow.Env) (json.RawMessage, erro
 		if rounds[0].HeadCommit != "" {
 			meta.LatestCommit = rounds[0].HeadCommit
 		}
-		meta.UpdatedAt = rounds[0].Date
+		if rounds[0].Date > meta.UpdatedAt {
+			meta.UpdatedAt = rounds[0].Date
+		}
+	}
+	// updatedAt 表示 ROADMAP 最近一次变化日期，不能被较旧的 CR 轮次日期回退；
+	// 变更记录（含未发版修复）通常比最近一次 CR 轮次更新。
+	if latest := records.LatestChangelogDate(roadText); latest > meta.UpdatedAt {
+		meta.UpdatedAt = latest
 	}
 	metaRaw, _ := json.MarshalIndent(meta, "", "  ")
 	start := strings.Index(roadText, "```truss-meta")

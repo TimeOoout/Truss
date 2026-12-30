@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -123,6 +124,30 @@ func ParseRoadmapMeta(text string) (RoadmapMeta, error) {
 		return m, fmt.Errorf("ROADMAP truss-meta 缺少 currentVersion")
 	}
 	return m, nil
+}
+
+var changelogDateRE = regexp.MustCompile(`^\|\s*(\d{4}-\d{2}-\d{2})\s*\|`)
+
+// LatestChangelogDate returns the latest date (YYYY-MM-DD) among the rows of
+// ROADMAP's "## 变更记录" table, or "" when the section has no dated rows.
+func LatestChangelogDate(text string) string {
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	in := false
+	latest := ""
+	for _, line := range strings.Split(text, "\n") {
+		t := strings.TrimSpace(line)
+		if strings.HasPrefix(t, "## ") {
+			in = t == "## 变更记录"
+			continue
+		}
+		if !in {
+			continue
+		}
+		if m := changelogDateRE.FindStringSubmatch(t); len(m) == 2 && m[1] > latest {
+			latest = m[1]
+		}
+	}
+	return latest
 }
 
 func ParseDevnote(name, text string) (DevnoteMeta, error) {

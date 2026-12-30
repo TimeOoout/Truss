@@ -19,7 +19,7 @@ var topLevelHelp = []helpEntry{
 	{"quickstart", "new project 的首次使用入口（默认参数 + 下一步提示）"},
 	{"workflow", "workflow list / add（可选内建 devnote、cr、release）"},
 	{"template", "template export / import（项目配置、workflow、ROADMAP、插件源码往返）"},
-	{"roadmap", "roadmap check（ROADMAP.md 唯一事实来源结构校验）"},
+	{"roadmap", "roadmap check（ROADMAP.md 唯一事实来源结构 + 元数据一致性校验）"},
 	{"docs", "docs <topic>（内嵌专题文档：plugin/workflow/schema/quickstart 等）"},
 	{"explain", "explain <RULE-ID>（查单条校验规则：含义、来源）"},
 	{"approval", "list/show/approve/deny 运行时权限审批（M32）"},
@@ -56,7 +56,7 @@ func helpFor(name string) (string, bool) {
 	case "template":
 		return "用法:\n  truss template export [-o 文件] [--include 路径]... <项目目录>\n  truss template import [-force] [--agents 文件] <模板.zip|目录> <目标目录>", true
 	case "roadmap":
-		return "用法: truss roadmap check [-dir 项目目录]\n校验 ROADMAP.md 的必填元信息、章节与 Workflows 链接。", true
+		return "用法: truss roadmap check [-dir 项目目录]\n校验 ROADMAP.md 的必填元信息、章节与 Workflows 链接，以及 currentVersion/updatedAt/latestRound/latestCommit 与 README、.codereview/ledger.json、变更记录和 git 提交的一致性。", true
 	case "docs":
 		return "用法: truss docs [topic]\n可用 topic：plugin、plugin-ui、workbench、notes、workflow、schema、quickstart、agent-hooks、dsh-plugin、mcp、cli、templates、architecture（无参数列主题）。", true
 	case "explain":

@@ -40,9 +40,7 @@ var cmdTrussAllowedPrefixes = []string{
 
 // cmdTrussBaselineDebt 是 slice 0 登记的迁移债务：只允许这些精确包暂时存在，
 // 完成对应切片后必须从表中删除（见 .devnote/0112 的迁移切片）。
-var cmdTrussBaselineDebt = map[string]string{
-	"internal/host": "0112 slice 1/2 完成后移除：project_registry.go 下沉到 projectstore/projectcatalog",
-}
+var cmdTrussBaselineDebt = map[string]string{}
 
 func cmdTrussImportIssue(rel string, debt map[string]string) string {
 	if rel == "internal/adapters/httpapi" {

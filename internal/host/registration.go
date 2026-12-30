@@ -1,137 +1,41 @@
-// 本文件（registration.go）：项目注册文件（<data>/projects/<id>/{root.txt,project.token}）的离线读取/移除。
+// 本文件（registration.go）：兼容包装 —— 项目注册文件实现已下沉到 internal/storage/projectstore。
 //
-// 注册只表示“项目由宿主登记过”，不是项目源码的一部分：移除只删这两个注册文件，
-// 保留 rounds/runs/插件数据与项目源码/工作区；目录仅在变空时删除。
+// 保留 host 侧类型/函数名，避免 host/app/adapters 现有调用与测试改动；新代码应直接用 projectstore/projectcatalog。
 //
-// truss: v2.7.5-alpha
+// truss: v2.7.9-alpha
 
 package host
 
 import (
-	"errors"
-	"fmt"
-	"os"
-	"path/filepath"
-	"regexp"
-	"sort"
-	"strings"
-
-	"github.com/TimeOoout/truss/internal/platform/datadir"
-	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/internal/services/projectcatalog"
+	"github.com/TimeOoout/truss/internal/storage/projectstore"
 )
+
+type ProjectRegistration = projectstore.ProjectRegistration
+type ProjectSummary = projectcatalog.ProjectSummary
 
 var (
-	// ErrInvalidProjectID 表示项目 ID 不是 16 位小写十六进制。
-	ErrInvalidProjectID = errors.New("非法项目 ID")
-	// ErrProjectNotRegistered 表示项目没有注册记录（或已被注销）。
-	ErrProjectNotRegistered = errors.New("项目未注册")
-	// ErrProjectBusy 表示项目仍有活动/启动中的 run，拒绝注销。
-	ErrProjectBusy = errors.New("项目有活动运行")
+	ErrInvalidProjectID     = projectstore.ErrInvalidProjectID
+	ErrProjectNotRegistered = projectstore.ErrProjectNotRegistered
+	ErrProjectBusy          = projectstore.ErrProjectBusy
 )
 
-var projectIDPattern = regexp.MustCompile(`^[0-9a-f]{16}$`)
-
-// ValidProjectID reports whether id is a safe 16-hex project id
-// (sha256 prefix of the canonical truss.project path).
 func ValidProjectID(id string) bool {
-	return projectIDPattern.MatchString(id)
+	return projectstore.ValidProjectID(id)
 }
 
-// ProjectRegistration is the offline view of one project's registration files.
-type ProjectRegistration struct {
-	ID       string
-	Root     string
-	PjDir    string
-	HasToken bool
-}
-
-// ProjectSummary is the stable project-registration view shared by the admin API
-// and `truss project list` (offline output uses the same field names).
-type ProjectSummary struct {
-	ID         string `json:"id"`
-	Root       string `json:"root,omitempty"`
-	PjDir      string `json:"pjDir,omitempty"`
-	Registered bool   `json:"registered"`
-	HasToken   bool   `json:"hasToken"`
-	InMemory   bool   `json:"inMemory"`
-	Runtime    bool   `json:"runtime"`
-	Active     bool   `json:"active"`
-	ActiveRuns int    `json:"activeRuns"`
-}
-
-// ProjectRegistrationDir returns <data>/projects/<id> for a valid project id.
 func ProjectRegistrationDir(dataDir, projectID string) string {
-	return filepath.Join(dataDir, "projects", projectID)
+	return projectstore.ProjectRegistrationDir(dataDir, projectID)
 }
 
-// ReadProjectRegistration reads the registration files for a valid project id.
-// ok is false when neither root.txt nor a non-empty project.token exists.
 func ReadProjectRegistration(dataDir, projectID string) (ProjectRegistration, bool) {
-	reg := ProjectRegistration{ID: projectID}
-	dataDir = strings.TrimSpace(dataDir)
-	if !ValidProjectID(projectID) || dataDir == "" {
-		return reg, false
-	}
-	dir := ProjectRegistrationDir(dataDir, projectID)
-	rootRaw, rootErr := os.ReadFile(filepath.Join(dir, "root.txt"))
-	tokRaw, tokErr := os.ReadFile(filepath.Join(dir, "project.token"))
-	root := strings.TrimSpace(string(rootRaw))
-	hasRoot := rootErr == nil && root != ""
-	hasToken := tokErr == nil && strings.TrimSpace(string(tokRaw)) != ""
-	if !hasRoot && !hasToken {
-		return reg, false
-	}
-	if hasRoot {
-		reg.Root = root
-		reg.PjDir = filepath.Join(root, project.DirName)
-	}
-	reg.HasToken = hasToken
-	return reg, true
+	return projectstore.ReadProjectRegistration(dataDir, projectID)
 }
 
-// ListProjectRegistrations scans <data>/projects for directories that carry a
-// registration (root.txt or project.token); rounds/runs-only directories are skipped.
 func ListProjectRegistrations(dataDir string) []ProjectRegistration {
-	out := []ProjectRegistration{}
-	dataDir = strings.TrimSpace(dataDir)
-	if dataDir == "" {
-		return out
-	}
-	ents, err := os.ReadDir(filepath.Join(dataDir, "projects"))
-	if err != nil {
-		return out
-	}
-	for _, e := range ents {
-		if !e.IsDir() || !ValidProjectID(e.Name()) {
-			continue
-		}
-		if reg, ok := ReadProjectRegistration(dataDir, e.Name()); ok {
-			out = append(out, reg)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out
+	return projectstore.ListProjectRegistrations(dataDir)
 }
 
-// RemoveProjectRegistration removes only root.txt and project.token under
-// <data>/projects/<id>. Rounds/runs/plugin data are preserved; the directory is
-// removed only when it becomes empty. Already-absent files are not an error.
 func RemoveProjectRegistration(dataDir, projectID string) error {
-	if !ValidProjectID(projectID) {
-		return fmt.Errorf("%w: %q（需要 16 位小写十六进制）", ErrInvalidProjectID, projectID)
-	}
-	dataDir = strings.TrimSpace(dataDir)
-	if dataDir == "" {
-		return nil
-	}
-	dir := ProjectRegistrationDir(dataDir, projectID)
-	for _, name := range []string{"root.txt", "project.token"} {
-		path := filepath.Join(dir, name)
-		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-			return datadir.AddHint(fmt.Errorf("删除项目注册文件 %s 失败: %w", path, err), dataDir)
-		}
-	}
-	// os.Remove 只删除空目录：有 rounds/runs/插件数据时保留证据。
-	_ = os.Remove(dir)
-	return nil
+	return projectstore.RemoveProjectRegistration(dataDir, projectID)
 }

@@ -23,8 +23,8 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/TimeOoout/truss/internal/host"
-	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/internal/services/projectcatalog"
+	"github.com/TimeOoout/truss/internal/storage/projectstore"
 )
 
 const (
@@ -86,19 +86,11 @@ func dataDirHostHealthy(dataDir string) bool {
 	return addr != "" && hostHealthy(addr)
 }
 
-func offlineProjectSummaries(dataDir string) []host.ProjectSummary {
-	regs := host.ListProjectRegistrations(dataDir)
-	out := make([]host.ProjectSummary, 0, len(regs))
-	for _, reg := range regs {
-		out = append(out, host.ProjectSummary{
-			ID: reg.ID, Root: reg.Root, PjDir: reg.PjDir,
-			Registered: true, HasToken: reg.HasToken,
-		})
-	}
-	return out
+func offlineProjectSummaries(dataDir string) []projectcatalog.ProjectSummary {
+	return projectcatalog.OfflineSummaries(dataDir)
 }
 
-func printProjectSummaries(list []host.ProjectSummary, mode string) {
+func printProjectSummaries(list []projectcatalog.ProjectSummary, mode string) {
 	if len(list) == 0 {
 		fmt.Printf("没有已注册项目（%s）\n", mode)
 		return
@@ -128,9 +120,9 @@ func printProjectSummaries(list []host.ProjectSummary, mode string) {
 	_ = tw.Flush()
 }
 
-func printProjectsJSON(projects []host.ProjectSummary) int {
+func printProjectsJSON(projects []projectcatalog.ProjectSummary) int {
 	if projects == nil {
-		projects = []host.ProjectSummary{}
+		projects = []projectcatalog.ProjectSummary{}
 	}
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetEscapeHTML(false)
@@ -168,7 +160,7 @@ func runProjectList(args []string) int {
 				return prettyPrintRaw(raw)
 			}
 			var out struct {
-				Projects []host.ProjectSummary `json:"projects"`
+				Projects []projectcatalog.ProjectSummary `json:"projects"`
 			}
 			if err := json.Unmarshal(raw, &out); err != nil {
 				fmt.Fprintln(os.Stderr, "truss project list: 宿主响应非法:", err)
@@ -201,34 +193,12 @@ func runProjectList(args []string) int {
 // its truss.project dir, or any dir inside the project. The root may already be
 // deleted: `<root>/truss.project` is then used to derive the id.
 func resolveProjectIDArg(arg string) (string, error) {
-	arg = strings.TrimSpace(arg)
-	if arg == "" {
-		return "", fmt.Errorf("缺少项目 ID 或项目目录")
-	}
-	if strings.HasPrefix(arg, "project:") {
-		id := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(arg, "project:")))
-		if !host.ValidProjectID(id) {
-			return "", fmt.Errorf("非法项目 ID %q（需要 16 位十六进制）", id)
-		}
-		return id, nil
-	}
-	id := strings.ToLower(arg)
-	if host.ValidProjectID(id) {
-		return id, nil
-	}
-	if pjDir, err := project.FindProjectRoot(arg); err == nil {
-		return host.ProjectIDFor(pjDir), nil
-	}
-	cand := filepath.Clean(arg)
-	if filepath.Base(cand) != project.DirName {
-		cand = filepath.Join(cand, project.DirName)
-	}
-	return host.ProjectIDFor(cand), nil
+	return projectcatalog.ResolveProjectIDArg(arg)
 }
 
 func reportProjectRemoved(raw []byte, via string) int {
 	var out struct {
-		Project host.ProjectSummary `json:"project"`
+		Project projectcatalog.ProjectSummary `json:"project"`
 	}
 	if err := json.Unmarshal(raw, &out); err != nil || out.Project.ID == "" {
 		if len(bytes.TrimSpace(raw)) > 0 {
@@ -293,12 +263,12 @@ func runProjectRemove(args []string) int {
 		fmt.Fprintln(os.Stderr, "truss project remove: 未找到 admin.token，按离线方式注销注册文件；仅删除注册，不删除项目源码/工作区")
 	}
 
-	reg, ok := host.ReadProjectRegistration(data, id)
+	reg, ok := projectstore.ReadProjectRegistration(data, id)
 	if !ok {
 		fmt.Fprintf(os.Stderr, "truss project remove: 未找到已注册项目 %s（数据目录 %s）\n", id, data)
 		return 1
 	}
-	if err := host.RemoveProjectRegistration(data, id); err != nil {
+	if err := projectstore.RemoveProjectRegistration(data, id); err != nil {
 		fmt.Fprintln(os.Stderr, "truss project remove:", err)
 		return 1
 	}

@@ -5,11 +5,10 @@
 package host
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"path/filepath"
 	"strings"
 
+	"github.com/TimeOoout/truss/internal/storage/projectstore"
 	"github.com/TimeOoout/truss/twc/project"
 )
 
@@ -20,8 +19,7 @@ func CanonicalProjectDir(pjDir string) string {
 
 // ProjectIDFor 是 dataDir/projects/<id> 的项目 ID（canonical truss.project 路径的前 16 hex）。
 func ProjectIDFor(pjDir string) string {
-	sum := sha256.Sum256([]byte(CanonicalProjectDir(pjDir)))
-	return hex.EncodeToString(sum[:8])
+	return projectstore.ProjectIDFor(pjDir)
 }
 
 // CanonicalProjectRoot resolves a caller-supplied dir against Host cwd,

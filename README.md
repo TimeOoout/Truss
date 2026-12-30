@@ -247,12 +247,14 @@ internal/services/goalservice/      Goal 状态机：预算/重试/验收、goal
 internal/services/hookconfig/       Hook 提示词模板配置（默认模板、校验、global/project 合并、渲染、原子存取）
 internal/services/pluginconfig/     插件有效配置合并（默认 < 工作区 < 项目）
 internal/services/plugincatalog/    插件发现模型（列表摘要 / 工具 schema 详情 / 选择器解析；HTTP·MCP·CLI 共用）
+internal/services/projectcatalog/   项目目录/离线摘要模型与项目 ID 参数解析（在线/离线共用）
 internal/services/recordsbuiltins/  标准记录 builtin（records-validate / index-build / CR record）
 internal/services/roundhost/         Host round action、活动 run 互斥与 run 准入适配
 internal/services/runhost/          workflow 单次 run 执行、异步入口、decision 等待与 journal 采集
 internal/services/twcplan/          TWC planner 调用、候选校验、有限重试、apply/回滚
 
 # storage — 磁盘布局与持久化
+internal/storage/projectstore/      项目注册文件（root.txt/project.token）读写、列表与移除（唯一格式实现）
 internal/storage/registry/          安装记录、哈希、zip 解析、Python 附加脚本
 internal/storage/runstore/          workflow run.json 持久化、列表/查找、缓存淘汰与启动恢复
 

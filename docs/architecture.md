@@ -64,6 +64,7 @@ internal/support：低耦合工具（bus / logging / contractdocs / repocheck）
 | `internal/contract/gate` | 在图上执行 `G-001~G-006` 与批次规则 `M-016`，产出结构化诊断 | contract/graph, contract/manifest |
 | `internal/contract/repair` | 图编辑修复：操作原语、代价模型、贪心 + 前瞻、`Optimal` 穷举对照 | contract/gate, contract/graph, contract/manifest |
 | `internal/storage/registry` | 安装记录、UUIDv7、产物哈希、数据目录分配、zip 解析 | contract/gate, contract/manifest |
+| `internal/storage/projectstore` | 项目注册文件（`root.txt`/`project.token`）读写、列表、移除与项目 ID 规范；唯一格式实现 | platform/datadir, twc/project |
 | `internal/platform/runtime` | exec / wasm 运行时：子进程与 wazero 实例生命周期、能力桥、wasm 句柄式只读 FS 与单插件配额、健康检查、`/call` 调用 | platform/capability, contract/manifest |
 | `internal/platform/datadir` | 数据目录可写/可删预检、权限错误提示、Windows ACL/完整性标签自保（只处理 Truss 自有 dataDir） | 标准库 |
 | `internal/platform/scheduler` | Kahn 分层启动、同层并发、失败回滚、`StopOne` | contract/gate, contract/graph, contract/manifest, platform/runtime |
@@ -77,6 +78,7 @@ internal/support：低耦合工具（bus / logging / contractdocs / repocheck）
 | `twc/workspace` | TWC 内核：工作区配置（`truss.workspace/workspace.json`）与离线 `workspace check`（引用项目时复用 project 检查） | twc/project |
 | `internal/services/pluginconfig` | 合并插件有效配置：插件默认 < 项目 `plugins.<id>.config`（workspace pluginDefaults 已按 0082 解绑） | contract/manifest, twc/project |
 | `internal/services/plugincatalog` | 插件发现模型（016）：安装记录 → 列表摘要（工具名/简述 + 运行状态）、详情（工具 inputSchema/outputSchema）与选择器解析；HTTP / MCP / CLI 共用 | contract/manifest, storage/registry |
+| `internal/services/projectcatalog` | 项目目录/离线摘要模型与项目 ID 参数解析（在线/离线共用；不重复解析注册文件） | storage/projectstore, twc/project |
 | `internal/services/hookconfig` | 0101 Hook 提示词模板配置：默认模板、`truss.hook-config/v1` 校验、global/project 覆盖合并、占位符渲染、原子存取；不参与 allow/block 决策 | 标准库 |
 | `internal/contract/records` | Truss 标准记录契约：ROADMAP/devnote/CR round 解析、枚举与外键类型、内嵌标准模板 | 标准库 |
 | `internal/services/recordsbuiltins` | 标准记录 builtin：ROADMAP/CR 解析、records-validate、index-build、cr-result、CR record 门禁 | contract/records, storage/runstore, twc/round, twc/workflow |
@@ -87,7 +89,7 @@ internal/support：低耦合工具（bus / logging / contractdocs / repocheck）
 | `internal/services/goalservice` | Goal 状态机与持久化：GoalState/类型、模板展开、项目 digest、workflow 快照、验收判定、预算/重试与阶段推进；通过函数端口调用 round/run | storage/runstore, twc/project |
 | `internal/services/twcplan` | TWC planner 调用与有限重试、候选 L1/激活检查（临时目录）、真实项目 apply/备份/写后校验回滚；通过函数端口注入 scheduler 调用与已安装清单 | platform/capability, contract/manifest, twc/planner, twc/project |
 | `internal/services/roundhost` | Host round 适配：round action 分派、active run/pendingRuns 互斥、goal 阶段 round gate、run 准入（roundId+fencing）、finish 前 run terminal action reconcile 与 activity 端口 | storage/runstore, twc/project, twc/round |
-| `internal/host` | Host 基础：项目路径/ID 规范化、ProjectContext/ProjectRegistry（上下文/token 锁、ensure/refresh/approvals/authorize）、RuntimeManager（generation 缓存/重试/失效）、PluginRuntimeState（scheduler/host/token 原子状态与生命周期辅助）、RunState（活动 run scope/root 汇总/PreserveIDs）、LoggedStore（安装/卸载日志/激活状态装饰）、项目注册/审批/权限、插件 token/scheduler/capability host/runtime factory 构建、HTTP server 配置/serve/shutdown、`activity.json` 快照、实例锁/端口回退、token、已安装产物校验、HTTP 访问日志中间件 | platform/capability, support/logging, contract/manifest, services/pluginconfig, platform/pythonenv, storage/registry, platform/runtime, platform/scheduler, platform/datadir, twc/project |
+| `internal/host` | Host 基础：项目路径/ID 规范化、ProjectContext/ProjectRegistry（上下文/token 锁、ensure/refresh/approvals/authorize）、RuntimeManager（generation 缓存/重试/失效）、PluginRuntimeState（scheduler/host/token 原子状态与生命周期辅助）、RunState（活动 run scope/root 汇总/PreserveIDs）、LoggedStore（安装/卸载日志/激活状态装饰）、项目注册/审批/权限（注册读写的兼容包装已下沉到 storage/projectstore、services/projectcatalog）、插件 token/scheduler/capability host/runtime factory 构建、HTTP server 配置/serve/shutdown、`activity.json` 快照、实例锁/端口回退、token、已安装产物校验、HTTP 访问日志中间件 | platform/capability, support/logging, contract/manifest, services/pluginconfig, services/projectcatalog, storage/projectstore, platform/pythonenv, storage/registry, platform/runtime, platform/scheduler, twc/project |
 | `twc/workflow` | WorkflowDAG 执行引擎：拓扑顺序、`${node.output}` 绑定、builtin 钩子、运行目录 | twc/project, twc/workspace |
 | `twc/planner` | TWC 规划层契约：TwcPlan 请求/响应类型与 Planner 接口（实现是 SDK 插件） | 标准库 |
 | `twc/round` | M30 检查点协议：项目级 stateVersion + round start/finish + lease/fencing/context/handoff；`round.Store` 固定 canonical 项目根与显式 dataDir，管理 rounds.json 生命周期索引与 rounds/<roundId>.json RoundJournal（原子写/文件锁/事务回滚/冲突拒绝） | twc/project, contract/records |
@@ -170,7 +172,7 @@ Truss 里几类“注册/目录”生命周期与信任边界不同，命名和�
 |---|---|---|---|
 | 插件注册表（plugin registry） | `internal/storage/registry` | `dataDir/index.json` + `.plugin/` | 项目/实例路由 |
 | 宿主项目上下文表（project runtime registry） | `internal/host/registry.go` | 进程内 `ProjectContext`/token | 磁盘注册文件格式 |
-| 项目注册文件（project registration） | `internal/host/registration.go`；CLI 离线摘要 `cmd/truss/project_registry.go` | `dataDir/projects/<id>/{root.txt,project.token}` | CLI 输出/HTTP 路由 |
+| 项目注册文件（project registration） | `internal/storage/projectstore`（`host` 保留兼容包装；CLI 离线摘要 `internal/services/projectcatalog`） | `dataDir/projects/<id>/{root.txt,project.token}` | CLI 输出/HTTP 路由 |
 | DSH 实例注册表（instance registry） | `cmd/truss/instance_registry.go`（JS router 另读 `root.txt`） | 用户级 `~/.truss/instances/*.json`（`TRUSS_INSTANCE_DIR` / `-instance-dir` 可覆盖） | 项目/插件注册 |
 | DSH 路由匹配（hook project route） | Go：`cmd/truss/hook_route.go`、`dsh_project.go`；JS：`cmd/truss/assets/dsh-router/index.js`（双实现） | 无状态 | 插件/项目注册 |
 

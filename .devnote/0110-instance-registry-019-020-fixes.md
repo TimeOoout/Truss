@@ -54,6 +54,7 @@
 ## CI 收尾修复
 
 - **scheduler Stop 竞态**：`internal/platform/scheduler/scheduler.go` 的 `Stop` 原先先 cancel 启动中的 `Start`、之后才置 `s.stopped=true`，被取消的 Start 在检查 `s.stopped` 时可能还是 false，返回 `context canceled` 而非 `ErrStopped`；`TestStopCancelsInFlightStartWithoutRelease` 在 Linux `-race` 下失败（Windows 通过）。现改为先在锁内置 `stopped=true` 再取消；`startOne` 的 Health 失败路径也检查 `stopped` 返回 `ErrStopped`。
+- **`TestServeHTTPGracefulShutdown`（Release 构建 CI 偶发）**：测试等待 3s 短于 ServeHTTP 内部 5s 的优雅关闭预算，且 keep-alive 连接可能尚未被服务器视为 idle。测试改为客户端 `DisableKeepAlives: true` 并把等待上限调到 10s；production 关闭逻辑不变，`internal/host` 包与 `-run TestServeHTTPGracefulShutdown -count=20` 本地通过。
 - **`Sync Release Notes`**：脚本跳过尚未发布版本时 `gh release view` 的 `$LASTEXITCODE=1` 会让 GitHub Actions pwsh 包装判步骤失败（"Release notes sync complete: 3 updated" 后仍 exit 1）。现在跳过时复位 `$LASTEXITCODE` 并在末尾 `exit 0`。
 
 ## 后果

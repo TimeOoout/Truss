@@ -2,7 +2,7 @@
 //
 // 插件 HTML 只进 sandbox iframe；壳页只做认证与受限的 JSON 转发。
 //
-// truss: v2.7.5-alpha
+// truss: v2.7.9-alpha
 
 package httpapi
 
@@ -602,8 +602,8 @@ func (u *pluginUI) call(w http.ResponseWriter, r *http.Request, plugin string) {
 const uiShellHTML = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Truss UI · {{.Plugin}}</title>
-<style nonce="{{.Nonce}}">html,body{margin:0;height:100%;font:14px system-ui}body{display:flex;flex-direction:column;background:#111}#bar{padding:8px 12px;color:#ddd;background:#1b1b1b}#status{color:#f99}#frame{flex:1;width:100%;border:0;background:#fff}</style>
-</head><body><div id="bar">Truss 插件 UI · {{.Plugin}}　<span id="status"></span></div>
+<style nonce="{{.Nonce}}">html,body{margin:0;height:100%;font:14px system-ui}body{display:flex;flex-direction:column;background:#fff}#status{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:10;max-width:min(680px,calc(100% - 32px));padding:8px 12px;border-radius:8px;background:#1b1b1b;color:#f99;box-shadow:0 4px 16px rgba(0,0,0,.2);font-size:13px}#status:empty{display:none}#frame{flex:1;width:100%;border:0;background:#fff;display:block}</style>
+</head><body><div id="status" role="alert"></div>
 <iframe id="frame" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
 <script nonce="{{.Nonce}}">(async()=>{
 const P={{.PluginJS}},BASE='/ui/'+encodeURIComponent(P)+'/',NONCE={{.NonceJS}};

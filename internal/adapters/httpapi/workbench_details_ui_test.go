@@ -56,7 +56,7 @@ const rawJs = fs.readFileSync(__WORKBENCH_JS_PATH__, 'utf8');
 const trimmed = rawJs.trimEnd();
 assert.ok(trimmed.endsWith('})();'), 'workbench.js must end with IIFE close');
 const inner = trimmed.slice(0, trimmed.length - '})();'.length);
-const code = inner + '\nglobalThis.__wb = { state, render, pollRefresh, autoRenderBlocked, captureDetailState, restoreDetailState, renderOverview, renderRuns, renderRounds, renderPlugins, renderGoals, renderChoreographer, renderLogs, renderBuild, logDetailKey, detailKeyAttr };\n})();';
+const code = inner + '\nglobalThis.__wb = { state, render, pollRefresh, autoRenderBlocked, captureDetailState, restoreDetailState, captureScrollState, restoreScrollState, renderOverview, renderRuns, renderRounds, renderPlugins, renderGoals, renderChoreographer, renderLogs, renderBuild, logDetailKey, detailKeyAttr };\n})();';
 
 const els = new Map();
 function makeEl(tag = 'div') {
@@ -231,6 +231,29 @@ function detailsByKey() {
   assert.ok(richLogHtml.includes('Raw JSON'), 'raw JSON should remain available in folded details');
   const buildLog = { TS: '2026-12-27T00:00:00Z', Level: 'info', Name: 'build.done', Fields: { a: 1 } };
   assert.ok(wb.renderBuild({ buildSources: [], logs: [buildLog] }).includes('data-detail-key="' + wb.logDetailKey(buildLog) + '"'));
+
+  // Inner scroll positions of JSON <pre>/table containers survive the 2-second snapshot re-render.
+  const preA = { tagName: 'PRE', className: 'pre', id: '', dataset: { scrollKey: 'run:run-a:json' }, scrollTop: 240 };
+  const preB = { tagName: 'PRE', className: 'pre', id: '', dataset: {}, scrollTop: 0, closest() { return null; } };
+  const scrollRoot = { querySelectorAll(sel) { return sel === '.pre, .table-wrap' ? [preA, preB] : []; } };
+  const savedScroll = wb.captureScrollState(scrollRoot);
+  assert.strictEqual(savedScroll.size, 1, 'only scrolled containers are saved');
+  preA.scrollTop = 0;
+  wb.restoreScrollState(scrollRoot, savedScroll);
+  assert.strictEqual(preA.scrollTop, 240, 'inner JSON scrollTop must be restored after re-render');
+
+  // A <pre> inside an open detail derives its key from the detail key (production path).
+  const oldPre = { tagName: 'PRE', className: 'pre', id: '', dataset: {}, scrollTop: 180 };
+  const oldDetail = { dataset: { detailKey: 'run:run-b:json' }, querySelectorAll(sel) { return sel === '.pre, .table-wrap' ? [oldPre] : []; } };
+  oldPre.closest = (sel) => sel === 'details[data-detail-key]' ? oldDetail : null;
+  const oldRoot = { querySelectorAll(sel) { return sel === '.pre, .table-wrap' ? [oldPre] : []; } };
+  const savedDetailScroll = wb.captureScrollState(oldRoot);
+  const newPre = { tagName: 'PRE', className: 'pre', id: '', dataset: {}, scrollTop: 0 };
+  const newDetail = { dataset: { detailKey: 'run:run-b:json' }, querySelectorAll(sel) { return sel === '.pre, .table-wrap' ? [newPre] : []; } };
+  newPre.closest = (sel) => sel === 'details[data-detail-key]' ? newDetail : null;
+  const newRoot = { querySelectorAll(sel) { return sel === '.pre, .table-wrap' ? [newPre] : []; } };
+  wb.restoreScrollState(newRoot, savedDetailScroll);
+  assert.strictEqual(newPre.scrollTop, 180, 'detail-scoped JSON scrollTop must be restored');
 
   console.log('WORKBENCH_DETAILS_JS_TEST_OK');
 })().catch((e) => { console.error(e && e.stack || e); process.exit(1); });

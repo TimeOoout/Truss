@@ -288,6 +288,42 @@
       if (d.dataset && open.has(d.dataset.detailKey)) d.open = true;
     });
   }
+  // JSON/输出详情里的 <pre> 自带 overflow:auto 与 max-height；快照重绘会替换 DOM，
+  // 因此同时保存/恢复这些内部滚动容器（和表格横向滚动）的位置。
+  function scrollStateKey(el, index) {
+    if (el.dataset && el.dataset.scrollKey) return "k:" + el.dataset.scrollKey;
+    if (typeof el.closest === "function") {
+      const details = el.closest("details[data-detail-key]");
+      if (details && details.dataset && details.dataset.detailKey) {
+        const peers = typeof details.querySelectorAll === "function" ? details.querySelectorAll(".pre, .table-wrap") : [];
+        const at = Array.prototype.indexOf.call(peers, el);
+        return "d:" + details.dataset.detailKey + ":" + (at >= 0 ? at : 0) + ":" + String(el.className || "");
+      }
+    }
+    if (el.id) return "id:" + el.id;
+    return "i:" + index + ":" + String(el.className || "");
+  }
+  function captureScrollState(root) {
+    const positions = new Map();
+    if (!root || typeof root.querySelectorAll !== "function") return positions;
+    const nodes = root.querySelectorAll(".pre, .table-wrap");
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      if (!el || typeof el.scrollTop !== "number" || el.scrollTop <= 0) continue;
+      positions.set(scrollStateKey(el, i), el.scrollTop);
+    }
+    return positions;
+  }
+  function restoreScrollState(root, positions) {
+    if (!root || !positions || !positions.size || typeof root.querySelectorAll !== "function") return;
+    const nodes = root.querySelectorAll(".pre, .table-wrap");
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      if (!el || typeof el.scrollTop !== "number") continue;
+      const key = scrollStateKey(el, i);
+      if (positions.has(key)) el.scrollTop = positions.get(key);
+    }
+  }
   // 自动刷新不要抢走用户正在输入/选择的内容；展开详情本身由上面的 key 恢复，不冻结实时数据。
   function autoRenderBlocked() {
     const root = $("#content");
@@ -528,6 +564,7 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     const v = state.view;
     const content = $("#content");
     const openDetails = captureDetailState(content);
+    const scrollState = captureScrollState(content);
     const scrollY = typeof window.scrollY === "number" ? window.scrollY : 0;
     document.title = "Truss Workbench — " + pageTitle(v);
     $("#page-title").textContent = pageTitle(v);
@@ -544,6 +581,7 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     else if (v === "hooks") content.innerHTML = renderHooks(s);
     else $("#content").textContent = L("unknownView");
     restoreDetailState(content, openDetails);
+    restoreScrollState(content, scrollState);
     if (v === "runs" && state.openRun) state.openRun = "";
     if (scrollY && typeof window.scrollTo === "function") window.scrollTo(0, scrollY);
     $$("[data-action=go]").forEach(el => el.onclick = (e) => { e.preventDefault(); setView(el.dataset.view); });

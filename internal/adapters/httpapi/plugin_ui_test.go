@@ -98,6 +98,9 @@ func TestPluginUITicketCookieCrossPluginAndCSP(t *testing.T) {
 	if sh.StatusCode != 200 || !strings.Contains(string(sb), `sandbox="allow-scripts"`) || strings.Contains(string(sb), "allow-same-origin") || sh.Header.Get("Cache-Control") != "no-store" {
 		t.Fatalf("unsafe shell: %d %q", sh.StatusCode, sh.Header)
 	}
+	if strings.Contains(string(sb), `id="bar"`) || strings.Contains(string(sb), "Truss 插件 UI") || !strings.Contains(string(sb), `id="status"`) {
+		t.Fatalf("shell must not render the top bar; status should be an overlay: %s", sb)
+	}
 	r = do(http.MethodPost, "/ui/demo/session", `{"ticket":"`+tk.Ticket+`"}`, map[string]string{"Content-Type": "application/json"})
 	if r.StatusCode != 200 {
 		body, _ := io.ReadAll(r.Body)

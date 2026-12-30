@@ -818,7 +818,14 @@ func (s *Scheduler) startOne(ctx context.Context, inst *Instance) error {
 	// 进程起来了不等于能用：健康检查不过就当启动失败处理，
 	// 否则上层会拿到一个"已启动但一调就报错"的插件。
 	if err := inst.Runtime.Health(runCtx); err != nil {
+		s.mu.Lock()
+		stopped := s.stopped
+		s.mu.Unlock()
 		_ = inst.Runtime.Stop(context.WithoutCancel(ctx))
+		if stopped {
+			inst.set(StateStopped, nil)
+			return ErrStopped
+		}
 		inst.set(StateFailed, err)
 		return fmt.Errorf("%s 健康检查失败: %w", inst.ID, err)
 	}
@@ -841,8 +848,15 @@ func (s *Scheduler) startOne(ctx context.Context, inst *Instance) error {
 
 // Stop 按层逆序停止全部插件。可重复调用。
 func (s *Scheduler) Stop(ctx context.Context) error {
-	// 先 cancel 所有启动中的 Start（例如懒 Python venv/pip），否则 Stop 等 openMu 而 Open 卡在 Start 互锁。
+	// 先在锁内置 stopped，再 cancel 所有启动中的 Start（例如懒 Python venv/pip）：
+	// 顺序反了会出现「Start 已因 cancel 返回 ctx.Err，但检查 s.stopped 时仍为 false」的竞态，
+	// Start 会把停止误报成 context canceled（CR-198 race 回归）。
 	s.mu.Lock()
+	if s.stopped {
+		s.mu.Unlock()
+		return nil
+	}
+	s.stopped = true
 	for _, inst := range s.instances {
 		inst.mu.Lock()
 		c := inst.startCancel
@@ -855,11 +869,6 @@ func (s *Scheduler) Stop(ctx context.Context) error {
 	s.openMu.Lock()
 	defer s.openMu.Unlock()
 	s.mu.Lock()
-	if s.stopped {
-		s.mu.Unlock()
-		return nil
-	}
-	s.stopped = true
 	layers := s.layers
 	s.mu.Unlock()
 

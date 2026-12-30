@@ -50,6 +50,10 @@ jobs:
             $existingRaw = (& gh release view $tag --repo "${{ github.repository }}" --json body --jq .body 2>$null) -join "`n"
             if ($LASTEXITCODE -ne 0) {
               Write-Host "跳过 $tag（Release 尚不存在）"
+              # 未发布的版本（如尚未打 tag 的 release notes）会让 gh 留下非零
+              # LASTEXITCODE；GitHub Actions 的 pwsh 包装会把它当成步骤失败。
+              # 这里显式复位，同步已完成的部分仍应视为成功。
+              $global:LASTEXITCODE = 0
               continue
             }
             $existing = $existingRaw.Trim()
@@ -78,3 +82,4 @@ jobs:
             Write-Host "已更新 $tag 的 Release notes"
           }
           Write-Host "Release notes sync complete: $updated updated"
+          exit 0

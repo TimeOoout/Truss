@@ -51,6 +51,11 @@
    - `docs/agent-hooks.md`、`docs/cli.md` 补充：注册失败看宿主日志 `host.ready.failed`、`instance list` 的实时核对/stale 字段、`register` 回退与 `-instance-dir` 提示、不要用 PowerShell 5 写 BOM JSON。
 6. **版本**：`v2.7.8-alpha → v2.7.9-alpha`（PATCH +1），新增 `.github/release-notes/v2.7.9-alpha.md`；`v2.7.8-alpha` 发布成功（CI/Release 均 success，3 个资产），本次为后续补丁。
 
+## CI 收尾修复
+
+- **scheduler Stop 竞态**：`internal/platform/scheduler/scheduler.go` 的 `Stop` 原先先 cancel 启动中的 `Start`、之后才置 `s.stopped=true`，被取消的 Start 在检查 `s.stopped` 时可能还是 false，返回 `context canceled` 而非 `ErrStopped`；`TestStopCancelsInFlightStartWithoutRelease` 在 Linux `-race` 下失败（Windows 通过）。现改为先在锁内置 `stopped=true` 再取消；`startOne` 的 Health 失败路径也检查 `stopped` 返回 `ErrStopped`。
+- **`Sync Release Notes`**：脚本跳过尚未发布版本时 `gh release view` 的 `$LASTEXITCODE=1` 会让 GitHub Actions pwsh 包装判步骤失败（"Release notes sync complete: 3 updated" 后仍 exit 1）。现在跳过时复位 `$LASTEXITCODE` 并在末尾 `exit 0`。
+
 ## 后果
 
 - 宿主写注册失败时，`truss logs` / `events.jsonl` / `framework.log` 能查到 `host.ready.failed`，不再只存在于启动窗口。
@@ -58,3 +63,4 @@
 - 受限环境中“目录可写但临时文件创建被拒”时，`instance register` 仍能更新目标 JSON；彻底不可写时错误给出 `-instance-dir` / `TRUSS_INSTANCE_DIR` 指引。
 - 兼容性：`/healthz` 增量返回 `pid`；`instance list -json` 增量返回 live/stale 字段；`OnReady` 改为返回 error（仅内部接口，调用方已更新）。旧宿主没有 healthz pid 时 `livePID=0`，无法仅凭 pid 判 stale。
 - 验证：`default` workflow run `20261230-082128-1ccd` 通过（版本 `v2.7.9-alpha`）；`devnote` workflow run `20261230-082157-d19c` 通过（devnotes 110 / journals 121 / index-build changed 2）；`cr_ledger.py check` 通过；本轮不创建 tag（release notes 已准备，待后续发布）。CI 修复：stale 判定在 healthz 报出的 pid 与记录一致时信任健康检查（此前虚构 pid 在 CI 上本地探活失败导致 `matching record should not be stale` 失败），仅当 healthz 无 pid（旧宿主）且记录 pid 已不在时按 pid 判 stale；测试补充旧宿主场景；复验 `default` workflow run `20261230-083106-f128` 通过。
+- CI 收尾复验：`TestStopCancelsInFlightStartWithoutRelease` 连续 20 次通过；`truss run -workflow default .` run `20261230-083745-6628` 通过（版本 `v2.7.9-alpha`）。

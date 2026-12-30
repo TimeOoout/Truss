@@ -167,6 +167,7 @@
 
 - **2026-12-30 slice 0 已实施**：新增 `internal/support/repocheck/cmd_boundary_test.go`：检查 `cmd/truss` 非测试 Go 文件的直接 import——允许 `internal/app`、`internal/adapters/mcp`（入口胶水）、`internal/{contract,services,storage,platform,support}/*`、`twc/*`、`sdk/*`、`truss-plugins`、`templates`；禁止 `internal/adapters/httpapi` 与未登记 internal 顶层包；迁移债务基线暂只登记 `internal/host`（slice 1 下沉 projectstore/projectcatalog 后移除，测试会提醒删除基线条目）。服务层迁移（slice 1–5）尚未开始。
 - **2026-12-30 slice 1 已实施**：项目注册文件下沉——新增 `internal/storage/projectstore`（注册读写/列表/移除/`ProjectIDFor`，唯一格式实现）与 `internal/services/projectcatalog`（`ProjectSummary` 离线摘要/`ResolveProjectIDArg`）；`internal/host` 保留兼容包装并改用共享实现；`cmd/truss/project_registry.go` 改用 projectstore/projectcatalog，`cmd/truss` 不再 import `internal/host`，门禁债务基线清空；`docs/architecture.md` 包表/依赖表与 README 包列表同步。
+- **2026-12-30 slice 2 已实施**：新增 `internal/services/instanceregistry`（实例注册表读写/健康核对/视图/项目根发现/候选排序）；`cmd/truss/instance_registry.go` 变薄为兼容包装，路由匹配函数暂留 CLI 侧等待 slice 3 下沉 `dshroute`；`docs/architecture.md` 包表/taxonomy 与 README 包列表同步。
 
 ## 验证
 

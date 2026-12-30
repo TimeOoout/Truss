@@ -245,6 +245,7 @@ internal/host/                      Host 基础：项目路径/ID、ProjectConte
 internal/services/devbuiltins/      开发 workflow builtin（project-check / go-test / go-vet / cross-build / doc-sync / fix / consolidate）
 internal/services/goalservice/      Goal 状态机：预算/重试/验收、goal 持久化与阶段推进服务
 internal/services/hookconfig/       Hook 提示词模板配置（默认模板、校验、global/project 合并、渲染、原子存取）
+internal/services/instanceregistry/ 本机 Truss 实例注册表（读写、健康核对、实例视图、项目根发现与候选排序）
 internal/services/pluginconfig/     插件有效配置合并（默认 < 工作区 < 项目）
 internal/services/plugincatalog/    插件发现模型（列表摘要 / 工具 schema 详情 / 选择器解析；HTTP·MCP·CLI 共用）
 internal/services/projectcatalog/   项目目录/离线摘要模型与项目 ID 参数解析（在线/离线共用）

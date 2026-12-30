@@ -145,7 +145,7 @@ Go 侧测试和 Node router mock 测试都读取同一批 fixture（Node 侧可�
 
 ### 5. 旧兼容与信任边界
 
-- `--route-by-session` 的隐式注册表回退是 0108 的过渡兼容；本决策保留，但标记为 deprecated，文档写明“新安装使用 `--route-by-project` + `--instance-dir`”，并定义在后续版本（建议 v2.8 或下一个 minor 前）移除的条件：所有生成的 DSH hook 配置都已升级且至少一个发布周期无旧调用。
+- `--route-by-session` 的隐式注册表回退是 0108 的过渡兼容；本决策原计划保留并标记 deprecated，等所有生成的 DSH hook 配置升级且至少一个发布周期无旧调用后再移除。**2026-12-30 后续**：按用户要求不再等待旧兼容退出条件，已直接移除隐式回退；`--route-by-session` 仅保留 `session_id` 的 active round owner 校验，全局入口必须使用 `--route-by-project` + `--instance-dir`。
 - 注册表/`hook.json` 可指向项目外 exe；保持“仅信任本机用户控制的注册表/项目配置”的边界，不引入网络广播、不自动信任局域网发现。非法/越界路径按显式配置规则 fail-closed。
 - 注册文件不存 token/secret；实例注册表只存 `exe`/`dataDir`/`addr`/`pid`/`version`/`workspace`/`updatedAt` 等发现信息。
 
@@ -165,11 +165,14 @@ Go 侧测试和 Node router mock 测试都读取同一批 fixture（Node 侧可�
 ## 实施进度
 
 - **2026-12-30 taxonomy 已实施**：`docs/architecture.md` 新增 §4.3“注册/目录概念（taxonomy）”，区分插件注册表、宿主项目上下文表、项目注册文件、DSH 实例注册表、DSH 路由双实现，写明命名规则、迁移方向、路由优先级/失败语义、`--route-by-session` 过渡状态与信任边界；并明确 `stale` 记录不参与有效路由尚待实现。
-- **2026-12-30 共享 fixture 与一致性测试已实施**：新增 `internal/services/dshroute/testdata/dsh-route/cases.json`（schema `truss.dsh-route/v1`，27 个用例），覆盖显式项目/工作区配置、同层优先级、默认 exe、非法 JSON/schema/未知字段/缺 `dataDir`/缺 exe、`mcp.enabled=false` 不回落、注册表最深/最新/同时间 id 排序、workspace 单项目自动映射与多项目歧义、`TRUSS_INSTANCE_DIR` 覆盖、缺失 exe、stale 过滤；Go `internal/services/dshroute/contract_test.go` 与 Node `cmd/truss/assets/dsh-router/router.test.mjs` 读取同一 fixture，CI 增加 `node .../router.test.mjs` 步骤。fixture 路径与相对路径约定见用例根说明。
-- **2026-12-30 stale 路由行为已实施**：`instanceregistry.EntryStale` 统一判定（无应答、pid/version 与 `/healthz` 不一致）；Go `ResolveInstanceRoute` 在候选匹配前跳过带 `addr` 的 stale 记录（无 `addr` 的旧记录保持兼容）；JS router 实际挂载改用异步 `resolveSessionRouteAsync` 预检 `/healthz` 并过滤 stale，同步 `resolveSessionRoute` 保留作无健康预检的兼容入口。全部候选 stale 时 Go dispatcher 走兜底、JS 跳过 MCP。
+- **2026-12-30 共享 fixture 与一致性测试已实施**：新增 `internal/services/dshroute/testdata/dsh-route/cases.json`（schema `truss.dsh-route/v1`，28 个用例），覆盖显式项目/工作区配置、同层优先级、默认 exe、非法 JSON/schema/未知字段/缺 `dataDir`/缺 exe、`mcp.enabled=false` 不回落、注册表最深/最新/同时间 id 排序、workspace 单项目自动映射与多项目歧义、`TRUSS_INSTANCE_DIR` 覆盖、缺失 exe、stale 过滤与无 `addr` 跳过；Go `internal/services/dshroute/contract_test.go` 与 Node `cmd/truss/assets/dsh-router/router.test.mjs` 读取同一 fixture，CI 增加 `node .../router.test.mjs` 步骤。fixture 路径与相对路径约定见用例根说明。
+- **2026-12-30 stale 路由行为已实施**：`instanceregistry.EntryStale` 统一判定（无应答、pid/version 与 `/healthz` 不一致）；Go `ResolveInstanceRoute` 在候选匹配前跳过带 `addr` 的 stale 记录；无 `addr` 的记录无法核对健康状态，也同样不参与路由。JS router 实际挂载改用异步 `resolveSessionRouteAsync` 预检 `/healthz` 并过滤 stale，同步 `resolveSessionRoute` 保留作无健康预检的兼容入口（但同样过滤无 `addr` 记录）。全部候选不可用时 Go dispatcher 走兜底、JS 跳过 MCP。
 - **2026-12-30 显式配置 exe 校验**：Go `ReadProjectRoute` 与 JS `readProjectRoute` 对写了 `trussExe` 但文件不存在的显式配置直接报错，不回落注册表；缺省 `trussExe` 仍分别回退 dispatcher 自身 exe / `defaultTrussExe`。相关 hook install 测试补真实 exe 文件。
-- **旧兼容**：`--route-by-session` 隐式回退按 §5 保留并标记 deprecated；移除条件（所有生成配置升级且至少一个发布周期无旧调用）未满足，本轮不移除。
-- **剩余**：旧兼容移除按 §5 条件等待；无 `addr` 旧注册记录当前按兼容保留，后续随旧版本淘汰评估是否收紧。
+- **2026-12-30 后续（取消旧兼容）**：按用户要求直接移除旧兼容，不再等待退出条件：
+  - 无 `addr` 注册记录不再参与路由（Go `instanceEntryStale`、JS `resolveRegistryRouteFromEntries`/`resolveSessionRouteAsync`）；fixture 所有可路由注册项补 `addr`/`pid`/`version` 与健康响应，并新增 `registry-no-addr-skips` 用例；
+  - 删除 `--route-by-session` 隐式回退：移除 `cmd/truss/hook.go` 的旧分支与 `<--data>/instances` 探测、`cmd/truss/hook_route.go` 的 `maybeRouteHookBySession` 包装、`dshroute.MaybeRouteHookBySession` 及对应旧测试；`--route-by-session` 仅保留 `session_id` 的 active round owner 校验；
+  - `truss hook install --host dsh` 安装提示、`docs/agent-hooks.md`/`architecture.md`/`cli.md`/`dsh-plugin.md` 同步；`cmd/truss` 路由测试改用一个测试 `/healthz` 服务。
+- **剩余**：无（旧 `--route-by-session` 调用方需重载/重启 DSH，使 hook 命令升级为 `--route-by-project --instance-dir`）。
 
 ## 验证
 

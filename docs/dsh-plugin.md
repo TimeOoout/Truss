@@ -238,7 +238,7 @@ Truss 自己的 DSH 集成全部由 `truss hook install --host dsh` 生成，源
 2. 用新 exe 重新运行 `truss hook install --host dsh -exe <新 exe> -data <dataDir> [-instance-dir <注册目录>]`，覆盖生成两个 bundle 与 `truss-dsh-setup.md`。
 3. 在 bundle 目录装好官方依赖（`@deepseek-ai/dsh-mcp-client` 等，版本与 DSH 一致）。
 4. 用 `plugin_manager install_bundle` 更新 `@local/dsh-truss-session-router`（或 `set_plugin` 重载），按提示停用旧的全局 `truss-mcp` 行。
-5. 验证：`node cmd/truss/assets/dsh-router/router.test.mjs` 通过；新开/复用会话的 `mcp__truss__load_tools` 与 `status` 输出应为对应实例的 dataDir（带 `addr` 的 stale 实例会被跳过）；hook 用 `truss hook --route-by-project` 对两个 cwd 分别输出正确 workflow。
+5. 验证：`node cmd/truss/assets/dsh-router/router.test.mjs` 通过；新开/复用会话的 `mcp__truss__load_tools` 与 `status` 输出应为对应实例的 dataDir（无 `addr` 或带 `addr` 的 stale 实例会被跳过）；hook 用 `truss hook --route-by-project` 对两个 cwd 分别输出正确 workflow。
 
 相关文档：`truss docs agent-hooks`（路由、实例注册表、`hook.json` 字段与安装流程）、`truss docs dsh-plugin`（本文）、`truss docs mcp`（MCP 工具与资源）。`truss docs` 不带参数列出全部 topic；本文在 MCP 中对应 `truss://doc/dsh-plugin`。
 

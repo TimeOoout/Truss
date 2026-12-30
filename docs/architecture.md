@@ -184,8 +184,8 @@ Truss 里几类“注册/目录”生命周期与信任边界不同，命名和�
 - 迁移方向：项目注册文件读写 → `internal/storage/projectstore`；项目列表/离线摘要 → `internal/services/projectcatalog`；实例发现/健康/匹配 → `internal/services/instanceregistry`；DSH 路由匹配 → `internal/services/dshroute`，Go/JS 共用 `truss.dsh-route/v1` fixture（`internal/services/dshroute/testdata/dsh-route/cases.json`；Go `contract_test.go` 与 Node `cmd/truss/assets/dsh-router/router.test.mjs` 都读取它，CI 同时运行）；`cmd/truss` 只保留参数、stdin/stdout、退出码与 `truss mcp` 入口胶水（门禁见 `internal/support/repocheck/cmd_boundary_test.go`）。
 - 新代码不得在 `cmd/truss` 或 `internal/host` 新增 `*registry.go` 承载可复用格式/匹配逻辑；JS router 只读必要字段，不重新实现校验规则，读取失败 fail-closed 并提示。
 - 路由优先级与失败语义以 `docs/agent-hooks.md` 为准：显式 `hook.json` > 工作区 `.truss/hook.json`（带 `projectDir`）> 实例注册表 > 自身 exe + `--data` 兜底；显式配置非法、多项目 workspace 歧义必须 fail-closed；`mcp.enabled=false` 不回落注册表；注册表同项目取 `updatedAt` 最新、同时间按 id 稳定排序；子进程带 `TRUSS_HOOK_ROUTED=1` 防递归。
-- `stale` 实例记录不参与有效路由（0113 已实现）：有 `addr` 的注册项在 Go hook dispatcher 与 JS MCP router 选择候选前都会核对 `/healthz`；无应答、`pid` 或 `version` 与记录不一致即跳过。无 `addr` 的旧注册记录无法核对，按兼容策略保留；同一项目有健康新旧记录时取健康候选中最新的 `updatedAt`，全部 stale 时 Go 走兜底、JS 跳过 MCP。`instance list` 仍展示更细的 `pidAlive`/`staleReason` 供排查。
-- `--route-by-session` 的隐式注册表回退是 0108 的过渡兼容，标记 deprecated；新安装使用 `--route-by-project` + `--instance-dir`，在所有生成的 DSH hook 配置升级且至少一个发布周期无旧调用后移除。
+- `stale` 与无 `addr` 实例记录不参与有效路由（0113 已实现，后续收紧无 `addr`）：有 `addr` 的注册项在 Go hook dispatcher 与 JS MCP router 选择候选前都会核对 `/healthz`；无应答、`pid` 或 `version` 与记录不一致即跳过。无 `addr` 的注册记录无法核对健康状态，也不再参与路由；同一项目有健康新旧记录时取健康候选中最新的 `updatedAt`，全部不可用时 Go 走兜底、JS 跳过 MCP。`instance list` 仍展示更细的 `pidAlive`/`staleReason` 供排查。
+- `--route-by-session` 的隐式注册表回退（0108 过渡兼容）已移除：`--route-by-session` 只保留 `session_id` 的 active round owner 校验；全局 hook 命令必须使用 `--route-by-project` + `--instance-dir`。旧配置需重新运行 `truss hook install --host dsh` 并重载/重启 DSH；未升级的旧调用不再自动按项目转发。
 - 信任边界：仅信任本机用户控制的注册表/项目配置（可指向项目外 exe/dataDir），不做网络发现/广播；注册文件不存 token/secret。
 
 ## 5. 核心数据结构

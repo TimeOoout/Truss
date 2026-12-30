@@ -97,12 +97,12 @@ truss hook install --host dsh [-exe /abs/path/truss] [-data /abs/path/.truss] \
 
 每个 `truss serve` 宿主就绪后自动在注册目录写 `<dataDir-id>.json`（schema `truss.instance/v1`，含 `exe`、`dataDir`、`workspace`、`addr`、`pid`、`version`、`updatedAt`）。注册是持久的；宿主退出不删除（下次启动更新），`truss instance unregister` 可手工移除。
 
-- `truss instance list [-json]` 查看注册；`truss instance register -data <dataDir> [-exe ...] [-workspace ...]` 用于给升级前已在运行的旧宿主补登记（`workspace` 默认取 dataDir 名为 `.truss` 时的父目录）；`truss instance unregister` 移除。
+- `truss instance list [-json]` 查看注册；`truss instance register -data <dataDir> [-exe ...] [-workspace ...] [-addr ...]` 用于给升级前已在运行的旧宿主补登记（`workspace` 默认取 dataDir 名为 `.truss` 时的父目录）；`truss instance unregister` 移除。补登记时请确保 `<dataDir>/truss.addr` 存在或用 `-addr` 明确指定：无 `addr` 的记录仍可列出，但不参与路由。
 - **实时核对与过期记录**（019）：`instance list` 会向每个注册项的 `addr/healthz` 取实时 `version` 与 `pid`，输出 `liveVersion`、`livePID`、`pidAlive` 与 `stale`/`staleReason`。若记录里的 `version`/`pid` 与健康检查不一致、addr 无应答，或旧宿主（`/healthz` 无 `pid`）且记录 pid 已不在，即标 `stale`（JSON 中 `stale:true`），不要把它当成当前宿主；重新执行 `truss instance register`（或重启宿主使其自动注册）即可更新。healthz 报出的 `pid` 与记录一致时信任健康检查，不会因本地探活受限误报。
 - **注册失败可观测**：宿主启动时写注册失败会同时输出 stderr 警告和宿主日志（`events.jsonl` / `framework.log` 中的 `host.ready.failed`，可用 `truss logs` 查看）；仅看 `alive=yes` 不代表记录是最新的——以 `instance list` 的 `liveVersion`/`livePID` 与当前宿主对照为准。
 - **`instance register` 写入回退**（020）：若注册目录允许直接写文件但拒绝创建临时文件（受限令牌/沙箱的 `Access is denied`），`writeInstanceRegistration` 会回退为直接覆盖目标 JSON（无 BOM UTF-8）；仍失败时错误信息会提示用 `-instance-dir` 或 `TRUSS_INSTANCE_DIR` 指向可写目录，并给出临时文件/直接写入的具体原因。
 - 匹配时动态读取每个实例 `<dataDir>/projects/*/root.txt`，忽略 `_old*` 与已失效的项目根；项目新增/注销不需要同步注册表。
-- **stale 过滤**：选择路由候选前，带 `addr` 的注册项会核对 `/healthz`；无应答、`pid` 或 `version` 与记录不一致即视为 stale 并跳过。无 `addr` 的旧记录保持兼容（不做网络核对）。全部候选 stale 时，hook dispatcher 走自身 exe + `--data` 兜底，MCP router 跳过挂载。
+- **stale 过滤**：选择路由候选前，注册项必须带 `addr` 才会核对 `/healthz`；无应答、`pid` 或 `version` 与记录不一致即视为 stale 并跳过。无 `addr` 的记录无法核对，也不参与路由。全部候选不可用时，hook dispatcher 走自身 exe + `--data` 兜底，MCP router 跳过挂载。
 - 匹配规则：
   1. 会话 `cwd` 在某个已注册项目内：取最深的项目根；同一项目有多个实例注册时取 `updatedAt` 最新的一条。
   2. 否则，若 `cwd` 在某个实例 `workspace` 内且该 workspace 只对应一个已注册项目：用该实例。这覆盖“Bot 会话 cwd 在 `Bot-Lienis` 根、Truss 项目在 `lienis-assistant` 子目录”的情况。
@@ -140,7 +140,7 @@ truss hook install --host dsh -dir <项目或工作区> [-project <子项目>] [
 
 - 全局命令是 `truss hook --host claude-code --route-by-project --data <兜底 dataDir> --instance-dir <注册目录>`。
 - dispatcher 从 stdin 事件 JSON 的 `cwd`（或显式 `--dir`）查找：显式 `hook.json` → 实例注册表。命中后用该实例的 exe 执行 `hook --host claude-code --route-by-session --data <dataDir> --dir <projectRoot>`，原样转发 stdin/stdout/stderr 与退出码；子进程带 `TRUSS_HOOK_ROUTED=1` 防递归。未命中时用 dispatcher 自身 exe + `--data` 兜底；显式配置/注册表非法时报错，不静默用错实例。
-- 旧版仍在内存中的全局命令可能还是 `--route-by-session --data <旧 dataDir>`（没有 `--route-by-project` / `--instance-dir`）。新 exe 在 `--route-by-session` 且未带递归守卫时也做同样的显式+注册表发现；若没有 `--instance-dir` 且 `<--data>/instances/` 存在，就把它当注册目录。因此升级前打开的 DSH 会话不用先重启 bridge 也能按项目分流。重载/重启 DSH 后会改用完整的 `--route-by-project` 命令。**该隐式回退已标记 deprecated**：新安装统一用 `--route-by-project` + `--instance-dir`；在所有生成的 DSH hook 配置都升级且至少一个发布周期无旧调用后移除（建议 v2.8 或下一个 minor 前评估）。
+- 旧的全局命令形态 `--route-by-session --data <旧 dataDir>` 的隐式路由回退**已移除**：`--route-by-session` 现在只保留 `session_id` 的 active round owner 校验，不再触发按项目发现/转发。全局 hook 必须使用 `--route-by-project --data <兜底 dataDir> --instance-dir <注册目录>`；升级后需重新运行 `truss hook install --host dsh` 并重载/重启 DSH，旧配置在重载前不会自动按项目分流。
 - 路由命中后仍用 payload 的 `session_id` 校验 active round owner；没有 owner round 的编辑被拒绝。hook 本身不启动项目源码或插件。
 - 新增项目或修改 `hook.json` 不需要重启 DSH；只有首次安装/更新全局 bridge、hook 命令，或修改 `<data>/dsh-hooks/truss-claude-settings.json`（bridge 启动时读取）才需要重载/重启 DSH。
 

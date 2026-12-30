@@ -6,7 +6,7 @@ Truss 不托管会话，但可以给 agent 宿主提供 **opt-in hook**，让会
 
 - 宿主（Claude Code / DSH 等）在会话事件发生时**执行配置里的 hook 命令**，把事件 JSON 从 stdin 传入，再读取命令 stdout 的 JSON 决定 allow / block 或注入提示词。`truss hook` 只是这个命令的实现：它读取当前项目的 round、规则与模板，输出决定或上下文。
 - `truss hook` 本身**不会启动插件、执行项目源码或修改项目文件**；编辑放行/拒绝由宿主根据它的输出执行。
-- 需要“每个项目用自己版本的 Truss 来处理 hook”时，仍由宿主的配置决定执行哪个 `truss.exe`。每项目独立配置 + dispatcher 是已记录、**尚未实现**的设计（devnote 0105）；当前行为见下面 DSH 一节。
+- 需要“每个项目用自己版本的 Truss 来处理 hook / MCP”时，DSH 的全局 dispatcher 会按实例注册表或项目覆盖配置转发给对应的 `truss.exe` 与 dataDir；MCP 也会按 Agent 会话挂载对应实例（devnote 0105 / 0108）。行为见下面 DSH 一节。
 
 ## truss hook
 
@@ -70,40 +70,91 @@ truss hook install --host claude-code -dir . [-exe /abs/path/truss] [-data /abs/
 
 Claude Code 会把 hook 的 stdin JSON 原样传给命令；Truss 读取其中的 `cwd`、`hook_event_name`、`tool_name`。DSH 的全局配置还会用 `session_id` 做 round owner 校验（见下）。`--event` 显式事件仍可用于自定义包装脚本。
 
-### DeepSeek Harness（DSH）全局安装与多会话路由
+### DeepSeek Harness（DSH）：全局 dispatcher、实例注册表与按会话 MCP
 
-DSH 不直接读 `.claude/settings.json`；它需要官方实验包 `@deepseek-ai/dsh-hooks-claude-code`（+ peer `@deepseek-ai/dsh-hook-protocol`）作为 bridge。DSH Desktop 默认不带这两个包。
+DSH 不直接读 `.claude/settings.json`；它需要官方包 `@deepseek-ai/dsh-hooks-claude-code`（+ `@deepseek-ai/dsh-hook-protocol`）作为 hook bridge，并用 `@deepseek-ai/dsh-mcp-client` 连接 MCP。DSH Desktop 默认不带这些包。DSH bridge 配置与 MCP row 都是 **profile 级**的；Truss 安装两个本地 bundle：hook bridge dispatcher 和按 Agent 会话挂载的 MCP router。
 
-DSH bridge 的配置是**进程级**的：启动时只读取一次，并在整个 DSH profile 的所有会话中生效；因此不能在每个项目里各装一份，否则最后安装的项目会覆盖前一个。DSH 的 hook payload 同时带 `session_id` 和 `cwd`（该 session 的当前工作目录），所以安装一次全局 bridge，并在每次 hook 调用时按 payload 动态路由。
-
-注意：DSH 全局 hook 的 `--data` 只绑定**一个** dataDir。一个 dataDir 可以由一个 Truss 宿主服务多个项目（单实例多项目）；但便携/嵌入式项目各自带 exe/dataDir 时，当前全局 hook 一次只能指向其中一个实例。详见下文“多项目与多实例（当前限制）”。
-
-运行一次全局安装：
+全局只安装一次：
 
 ```bash
-truss hook install --host dsh [-exe /abs/path/truss] [-data /abs/path/.truss] [-dsh-version <与 DSH 运行版本精确匹配，如 0.4.0-rc.1>]
+truss hook install --host dsh [-exe /abs/path/truss] [-data /abs/path/.truss] \
+  [-instance-dir /abs/path/instances] [-dsh-version <与 DSH 精确匹配，如 0.4.0-rc.1>]
 ```
 
-它会：
+- `-data`（默认安装版 exe 同级 `.truss`）只是 hook 未命中项目/注册表时的兜底 dataDir，不再绑定某个项目。
+- `-instance-dir` 默认 `TRUSS_INSTANCE_DIR` 或 `<用户目录>/.truss/instances`；会写进全局 hook 命令和 router bundle 的 `registryDir`。受限环境若默认目录不可写，可显式指到共享可写目录，并让各宿主用同一个 `TRUSS_INSTANCE_DIR` 启动（或用 `truss instance register` 补登记）。
+- 写 `<data>/dsh-hooks/truss-claude-settings.json`（六类事件，命令含 `--host claude-code --route-by-project --data <兜底 dataDir> --instance-dir <注册目录>`；matcher 包含 DSH 的 `write` / `edit` / `apply_patch`）。
+- 写 `truss-claude-hooks-bundle/`（`@local/dsh-truss-hooks-bundle`，行 `truss-dsh-hooks`；依赖精确锁定 hooks bridge 与 protocol 两个包）。
+- 写 `truss-session-router-bundle/`（`@local/dsh-truss-session-router`，行 `truss-dsh-session-router`）：依赖精确锁定 `@deepseek-ai/dsh-mcp-client`，`cordis.patch.yml` 配 `defaultTrussExe`、`registryDir`、`serverName: truss`、`toolLoading: on-demand`、`allowWriteByDefault: true`。
+- 写 `truss-dsh-setup.md` 安装提示。`truss hook install` 自身不修改 DSH profile。
 
-- 把数据目录固定为**安装版 truss.exe 同级的 `.truss`**（默认按 `-exe` 所在目录计算；未显式传 `-exe` 时就是当前可执行文件）；`-data` 可显式改整个安装实例的共享 dataDir，但它不再是某个项目的数据目录；
-- 写 `<data>/dsh-hooks/truss-claude-settings.json`（六类事件，命令含 `--host claude-code --route-by-session --data <绝对 dataDir>`，不含任何项目路径；matcher 同时包含 DSH 的 `write` / `edit` / `apply_patch`）；
-- 在 `<data>/dsh-hooks/truss-claude-hooks-bundle/` 生成稳定的本地 DSH bridge bundle（包名 `@local/dsh-truss-hooks-bundle`，行 id `truss-dsh-hooks`）：`package.json` 依赖精确锁定 `@deepseek-ai/dsh-hooks-claude-code` 与 `@deepseek-ai/dsh-hook-protocol`，`cordis.patch.yml` 的 `configPath` 指向全局 settings 且 **不设置 `projectDir`**（所以 bridge 使用每个 session 自己的 cwd）；版本默认从 `DSH_INSTALL_DIR/package.json` 读取，**DSH Desktop 的安装目录在 app.asar 内时可能读不到而回退 `0.3.0-rc.5`**，此时必须用 `-dsh-version` 改成与当前 DSH 精确匹配的版本（可从 `cordis_inspect` 的 `Runtime.getVersion` 或 DSH 版本确认）；
-- 写全局安装提示 `<data>/dsh-hooks/truss-dsh-setup.md`；DSH 安装器不再写项目的 `.claude/settings.json` 或 `AGENTS.md`（`--host claude-code` 仍走项目级路径）。
+版本默认从 `DSH_INSTALL_DIR/package.json` 读取，读不到时回退 `0.4.0-rc.1`；用 `-dsh-version` 指定与运行版本精确匹配的版本，不要用 npm 的 `latest`。按 Agent 隔离挂载 MCP 需要 DSH >= 0.4.0-rc.1。
 
-把 `truss-dsh-setup.md` 的提示交给 DSH agent：它按提示核对 DSH 版本、只在 bundle 目录安装官方依赖，然后用 `plugin_manager install_bundle` 安装 bundle 绝对路径；没有 `plugin_manager` 工具时提示用户到 **Plugins → Add plugin** 选择该目录。Truss 不自动修改 DSH profile，也不静默安装插件；下载、安装脚本和 `install_bundle` 都要经过 DSH 的权限/审批。必须使用与 DSH 运行版本精确匹配的版本，不要用 npm 的 `latest` 标签。安装前请先卸载旧版只绑定单个项目的 `@local/dsh-truss-hooks-bundle` / 旧 `@local/dsh-truss-claude-hooks` 残留。若 bundle 激活失败并报找不到 `@deepseek-ai/schemastery` 等依赖，确认已在 bundle 目录按 `package.json` 安装官方依赖（本机验证 `pnpm install --config.node-linker=hoisted` 可绕过 pnpm 隔离链接问题），再在 DSH 中重新启用 `truss-dsh-hooks`。
+把 `truss-dsh-setup.md` 交给 DSH agent：它核对版本、只在两个 bundle 目录安装官方依赖（例如 `pnpm install --config.node-linker=hoisted`），用 `plugin_manager install_bundle` 安装/更新两个 bundle，停用旧的全局 `truss-mcp` row，并用 `truss instance list` 确认实例注册。没有 `plugin_manager` 时用 **Plugins → Add plugin** 选择 bundle 目录。Truss 不自动改 profile，也不静默下载或执行安装脚本。
 
-安装成功后对整个 DSH profile 生效，新项目不需要再次安装；bridge 在 DSH 进程启动时读取，若未生效可重载/重启 DSH。验证通过后可以删除 `truss-dsh-setup.md`。
+#### 自动发现：实例注册表
 
-### 多项目与多实例（当前限制）
+每个 `truss serve` 宿主就绪后自动在注册目录写 `<dataDir-id>.json`（schema `truss.instance/v1`，含 `exe`、`dataDir`、`workspace`、`addr`、`pid`、`version`、`updatedAt`）。注册是持久的；宿主退出不删除（下次启动更新），`truss instance unregister` 可手工移除。
 
-- **单实例多项目**：一个 Truss exe + 一个 dataDir + 一个宿主，可以管理多个项目；DSH 全局 hook 的 `--data` 指向该 dataDir 即可，各项目的 round 按 `cwd` / `session_id` 区分。
-- **便携/嵌入式多实例**：项目各自带 `truss.exe` 与 `.truss`（或不同项目固定不同版本）时，当前 DSH 全局 hook **一次只能指向其中一个实例**。切换实例要重新执行 `truss hook install --host dsh -exe <该实例 exe> -data <该实例 dataDir>`、在 DSH profile 中替换 bundle 并重载 DSH；切换前先收尾旧实例 dataDir 里的 active round，因为新 hook 看不到它们。
-- **Claude Code 没有这个全局限制**：`truss hook install --host claude-code -dir .` 写项目级 `.claude/settings.json`，每个项目可以指向自己的 exe/dataDir。
-- **每项目独立路由尚未实现**：全局 dispatcher + 每项目 `truss.project/hook.json`（`trussExe` 可选、`dataDir`）是 devnote 0105 记录的设计。它实现前不要把 DSH 全局 hook 当成能自动路由多个实例；也不要把项目配置写成“已经支持”。
-- 无论哪种安装，hook 使用的 dataDir 都必须对宿主与 CLI 可写；遇到 `Access is denied` 时优先按数据目录/沙箱权限排查（Truss 会预检并尽量自保自有 dataDir，但低权限令牌可能无法自修 ACL），不要误判为项目损坏。
+- `truss instance list [-json]` 查看注册；`truss instance register -data <dataDir> [-exe ...] [-workspace ...]` 用于给升级前已在运行的旧宿主补登记（`workspace` 默认取 dataDir 名为 `.truss` 时的父目录）；`truss instance unregister` 移除。
+- 匹配时动态读取每个实例 `<dataDir>/projects/*/root.txt`，忽略 `_old*` 与已失效的项目根；项目新增/注销不需要同步注册表。
+- 匹配规则：
+  1. 会话 `cwd` 在某个已注册项目内：取最深的项目根；同一项目有多个实例注册时取 `updatedAt` 最新的一条。
+  2. 否则，若 `cwd` 在某个实例 `workspace` 内且该 workspace 只对应一个已注册项目：用该实例。这覆盖“Bot 会话 cwd 在 `Bot-Lienis` 根、Truss 项目在 `lienis-assistant` 子目录”的情况。
+  3. `workspace` 下有多个项目，或 cwd 命中多个项目根：报歧义，用显式 `hook.json` 的 `projectDir` 消解；不会猜测。
+- 注册项的 `exe`/`dataDir` 不存在时按失败处理，不静默回退到别的实例。
+- 注册表和 `hook.json` 可以指向项目外的 exe，只应使用自己信任的注册表和项目配置；Truss 不扫描任意目录、不执行项目源码。
 
-多会话路由规则：每条 hook 用 `cwd` 解析当前 Truss 项目，用 `session_id` 校验 active round 的 `ownerSessionId`。`truss twc round start --access write` 默认读取 DSH shell 注入的 `DSH_SESSION_ID` 并记录下来，也可用 `--session <id>` 显式指定；同 session 对同一 workflow/node 重复 start 会幂等返回现有 round id/fencing，不会开第二个；其它 session 有 active write round 时只读继续、编辑等待其 finish 或 lease 过期。`access` 默认 `write`；`read` round 独立存 `read_rounds.json`（不写 rounds.json/journal），可多个并发、不占写锁、不授权编辑、Stop 不要求 finish、30 分钟 lease 自动过期，SessionStart 仅提示存在只读会话而不报写冲突。没有 `truss.project` 的 cwd 直接放行；没有 `session_id` 的旧宿主 payload 维持原来“项目有 active round”的兼容语义；带 `session_id` 但 round 未绑定 owner 或属于其它 session 时拒绝编辑。当前同一项目仍只允许一个 active write round。
+#### 显式覆盖：项目与工作区 `hook.json`
+
+```bash
+truss hook install --host dsh -dir <项目或工作区> [-project <子项目>] [-exe ...] [-data ...]
+```
+
+- 普通项目：写 `<project>/truss.project/hook.json`，不写 `projectDir`。
+- 工作区：`-dir <workspace>` 下没有 `truss.project`、但直接子目录恰有一个 Truss 项目时自动识别；也可用 `-project` 显式指定。写 `<workspace>/.truss/hook.json`，包含相对 workspace 的 `projectDir`。有多个子项目时自动识别会报错并要求 `-project`。
+- schema `truss.hook-project/v1`：
+
+  ```json
+  {
+    "schema": "truss.hook-project/v1",
+    "trussExe": "bin/truss.exe",
+    "projectDir": "lienis-assistant",
+    "dataDir": ".truss",
+    "mcp": { "enabled": true, "allowWrite": true }
+  }
+  ```
+
+- `trussExe` 可省略：hook 用 dispatcher 自身 exe，MCP router 用 bundle 的 `defaultTrussExe`。`dataDir` 必填。相对路径相对于配置所在的路由根（项目配置 = 项目根；工作区 `.truss` 配置 = workspace 根），不是相对 cwd。`.truss/hook.json` 中 `projectDir` 必填（除非 workspace 根本身有 `truss.project`），且必须指向含 `truss.project/` 的目录。
+- `mcp.enabled=false` 时该会话不挂 Truss MCP；`mcp.allowWrite` 控制 `-allow-write`（默认 true）。hook 判定本身不受这两个字段影响。
+- 显式配置优先于注册表；从 cwd 向上每层先看 `truss.project/hook.json`，再看 `.truss/hook.json`。首次/修改配置后，hook 下一次事件立即生效；MCP 在 Agent 创建或 router 重新激活时读取，改配置后请新开会话或重载 router。
+- 已有 `hook.json` 重新安装时保留 `mcp` 字段；非法 JSON / schema / 未知字段 fail-closed 报错，不回退到错误实例。
+
+#### Hook 路由
+
+- 全局命令是 `truss hook --host claude-code --route-by-project --data <兜底 dataDir> --instance-dir <注册目录>`。
+- dispatcher 从 stdin 事件 JSON 的 `cwd`（或显式 `--dir`）查找：显式 `hook.json` → 实例注册表。命中后用该实例的 exe 执行 `hook --host claude-code --route-by-session --data <dataDir> --dir <projectRoot>`，原样转发 stdin/stdout/stderr 与退出码；子进程带 `TRUSS_HOOK_ROUTED=1` 防递归。未命中时用 dispatcher 自身 exe + `--data` 兜底；显式配置/注册表非法时报错，不静默用错实例。
+- 旧版仍在内存中的全局命令可能还是 `--route-by-session --data <旧 dataDir>`（没有 `--route-by-project` / `--instance-dir`）。新 exe 在 `--route-by-session` 且未带递归守卫时也做同样的显式+注册表发现；若没有 `--instance-dir` 且 `<--data>/instances/` 存在，就把它当注册目录。因此升级前打开的 DSH 会话不用先重启 bridge 也能按项目分流。重载/重启 DSH 后会改用完整的 `--route-by-project` 命令。
+- 路由命中后仍用 payload 的 `session_id` 校验 active round owner；没有 owner round 的编辑被拒绝。hook 本身不启动项目源码或插件。
+- 新增项目或修改 `hook.json` 不需要重启 DSH；只有首次安装/更新全局 bridge 或 hook 命令才需要重载。
+
+#### MCP 按 Agent 会话路由
+
+- `truss-session-router` 在 `agent/created` 时按 Agent 会话当前 cwd（`workingDirectory`，否则 session header cwd）解析路由，并通过 `agent.ctx.plugin(@deepseek-ai/dsh-mcp-client, config)` 挂载；router 激活时也会给已存在的 Agent 补挂，Agent 销毁/插件卸载时清理。子代理各有自己的 Agent scope，也会各自挂载。
+- 启动 `truss mcp -data <dataDir> [-allow-write]`，不传 `-addr`：MCP server 从 `<dataDir>/truss.addr` 解析宿主地址，因此 Truss 会话和 Bot-Lienis 会话分别连到各自宿主，不会互相串。MCP 子进程 `cwd` 为项目根。
+- 每个 Agent 的 `serverName` 默认 `truss`，工具名仍为 `mcp__truss__*`；因为挂在各自 Agent scope，不同会话可复用同名 namespace。`toolLoading` 默认 `on-demand`，`failOnStartupError:false`，连接错误只影响该 Agent 的 Truss 工具。
+- 只给命中显式配置或注册表的 Agent 挂载；没有路由的会话不会得到 Truss MCP。`mcp.enabled=false` 时跳过。
+- 启用 router 前必须停用/移除 profile 中固定指向某个实例的旧 `truss-mcp` row（`serverName: truss`），否则同名工具会冲突/遮蔽。旧 row 停用后，router 即为每个 Agent 提供独立的 Truss MCP。
+- MCP 路由在 Agent 创建时确定；会话中切换 cwd/项目或修改配置后，需新开会话或重载 router。hook 则每个事件重新解析。
+
+#### 多项目与多实例行为
+
+- 单实例多项目、每项目独立 exe/dataDir、多个项目共用外部实例都支持；不再需要为跨 dataDir 编辑临时开 shadow round。
+- Claude Code 仍使用项目级 `.claude/settings.json`，没有 DSH 的全局限制。
+- 无论哪种安装，hook/MCP 使用的 dataDir 必须对相应宿主/CLI 可写、可读；遇到 `Access is denied` 先按数据目录/沙箱权限排查。
+- 自定义注册目录时，确保 DSH bridge/router、启动的 Truss 宿主（`TRUSS_INSTANCE_DIR`）与 `truss instance` 命令使用同一个路径；全局安装会把 `-instance-dir` 写进 hook 命令和 router bundle，宿主侧用环境变量或 `truss instance register` 对齐。
+
+多会话路由规则：每条 hook 路由后以确定性的项目根读取 round，用 `session_id` 校验 active round 的 `ownerSessionId`。`truss twc round start --access write` 默认读取 DSH shell 注入的 `DSH_SESSION_ID` 并记录下来，也可用 `--session <id>` 显式指定；同 session 对同一 workflow/node 重复 start 会幂等返回现有 round id/fencing，不会开第二个；其它 session 有 active write round 时只读继续、编辑等待其 finish 或 lease 过期。`access` 默认 `write`；`read` round 独立存 `read_rounds.json`（不写 rounds.json/journal），可多个并发、不占写锁、不授权编辑、Stop 不要求 finish、30 分钟 lease 自动过期，SessionStart 仅提示存在只读会话而不报写冲突。没有 `truss.project` 的 cwd 直接放行；没有 `session_id` 的旧宿主 payload 维持原来“项目有 active round”的兼容语义；带 `session_id` 但 round 未绑定 owner 或属于其它 session 时拒绝编辑。当前同一项目仍只允许一个 active write round。
 
 ## workflow decision 节点
 

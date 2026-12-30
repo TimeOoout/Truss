@@ -7,9 +7,10 @@
 <!-- BEGIN RECORDS:DEVNOTE-INDEX -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
+| [0108](0108-dsh-instance-registry-mcp-router.md) | 2026-12-30 | DSH 实例注册表与按会话 MCP 路由实现（0105 落地） | accepted | 20261230T051707-bab80c50 | — | — |
+| [0105](0105-dsh-per-project-hook-config.md) | 2026-12-30 | DSH hook 与 MCP：实例注册表、按项目覆盖与按会话路由 | accepted | 20261230T051707-bab80c50 | — | — |
 | [0107](0107-mcp-plugin-discovery-016.md) | 2026-12-29 | 016 插件发现：MCP plugin_list/plugin_describe 与 HTTP/CLI 对齐 | accepted | 20261229T144939-9265a29c | — | — |
 | [0106](0106-feedback-017-018-ui-asset-token-and-project-registry.md) | 2026-12-29 | 017–018 反馈：插件 UI 资源令牌、项目注册管理与 MCP 文档入口 | accepted | 20261229T144011-97acaa06 | — | — |
-| [0105](0105-dsh-per-project-hook-config.md) | 2026-12-29 | DSH hook：每项目独立配置与 dispatcher | accepted |  | — | — |
 | [0104](0104-plugin-runtime-state-feedback.md) | 2026-12-29 | 009–014 反馈：插件运行时、数据目录与注册表恢复 | accepted |  | — | — |
 | [0103](0103-roadmap-milestone-numbering.md) | 2026-12-27 | 里程碑编号：阶段前缀独立序号；v2.7 归入 v2 阶段 | accepted |  | — | v2-19 |
 | [0102](0102-wasm-host-network.md) | 2026-12-27 | wasm 宿主联网能力（net.out）与 SDK HTTP 代理 | draft |  | — | — |

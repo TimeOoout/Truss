@@ -3,7 +3,7 @@
 // 验证：OnReady 后写 <data>/truss.pid 与 truss.addr；退出只删内容等于自己的 PID；
 // 启动失败清理自己的 PID；不删除已被其它 PID 接管的 PID 文件。
 //
-// truss: v2.7.5-alpha
+// truss: v2.7.7-alpha
 
 package main
 
@@ -21,6 +21,7 @@ import (
 
 func TestRunHostWritesPIDOnReadyAndRemovesOwnPID(t *testing.T) {
 	data := t.TempDir()
+	t.Setenv(instanceRegistryDirEnv, t.TempDir())
 	pidPath := filepath.Join(data, "truss.pid")
 	sawPID := ""
 	code := runHostWith(hostOptions{DataDir: data}, func(_ context.Context, cfg app.Config) error {
@@ -55,6 +56,7 @@ func TestRunHostWritesPIDOnReadyAndRemovesOwnPID(t *testing.T) {
 
 func TestRunHostFailureCleansOwnPID(t *testing.T) {
 	data := t.TempDir()
+	t.Setenv(instanceRegistryDirEnv, t.TempDir())
 	pidPath := filepath.Join(data, "truss.pid")
 	code := runHostWith(hostOptions{DataDir: data}, func(_ context.Context, cfg app.Config) error {
 		cfg.OnReady("127.0.0.1:39999")
@@ -70,6 +72,7 @@ func TestRunHostFailureCleansOwnPID(t *testing.T) {
 
 func TestRunHostPIDCleanupDoesNotRemoveForeignPID(t *testing.T) {
 	data := t.TempDir()
+	t.Setenv(instanceRegistryDirEnv, t.TempDir())
 	pidPath := filepath.Join(data, "truss.pid")
 	code := runHostWith(hostOptions{DataDir: data}, func(_ context.Context, cfg app.Config) error {
 		cfg.OnReady("127.0.0.1:39999")
@@ -82,5 +85,30 @@ func TestRunHostPIDCleanupDoesNotRemoveForeignPID(t *testing.T) {
 	raw, err := os.ReadFile(pidPath)
 	if err != nil || strings.TrimSpace(string(raw)) != "424242" {
 		t.Fatalf("退出时不得删除/改写其它 PID 的文件: raw=%q err=%v", raw, err)
+	}
+}
+
+func TestRunHostRegistersInstanceOnReady(t *testing.T) {
+	workspace := t.TempDir()
+	data := filepath.Join(workspace, ".truss")
+	t.Setenv(instanceRegistryDirEnv, t.TempDir())
+	code := runHostWith(hostOptions{DataDir: data}, func(_ context.Context, cfg app.Config) error {
+		cfg.OnReady("127.0.0.1:39999")
+		entries, errs := readInstanceRegistry()
+		if len(errs) != 0 || len(entries) != 1 {
+			t.Fatalf("OnReady 后应写一条实例注册: entries=%+v errs=%v", entries, errs)
+		}
+		entry := entries[0]
+		if entry.DataDir != data || entry.Workspace != workspace || entry.Addr != "127.0.0.1:39999" || entry.PID != os.Getpid() {
+			t.Fatalf("实例注册字段不符: %+v", entry)
+		}
+		return nil
+	})
+	if code != 0 {
+		t.Fatalf("runHostWith code=%d", code)
+	}
+	entries, errs := readInstanceRegistry()
+	if len(errs) != 0 || len(entries) != 1 || entries[0].DataDir != data {
+		t.Fatalf("实例注册应保留到下次启动: entries=%+v errs=%v", entries, errs)
 	}
 }

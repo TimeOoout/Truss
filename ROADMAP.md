@@ -4,7 +4,7 @@
 {
   "schema": "truss.roadmap/v1",
   "updatedAt": "2026-12-25",
-  "currentVersion": "v2.7.6-alpha",
+  "currentVersion": "v2.7.7-alpha",
   "latestRound": "2026-12-25",
   "latestCommit": "083e8f5"
 }
@@ -14,15 +14,15 @@
 > 更改状态前先改本文件，再改代码。
 
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
-- 当前版本：**v2.7.6-alpha**
+- 当前版本：**v2.7.7-alpha**
 - 版本名：**Still_Here**
-- 发布阶段：**alpha**（v2.7.6-alpha（PATCH +1）：完成使用反馈 016——新增 `internal/services/plugincatalog` 共享插件发现模型；MCP 默认只读 `plugin_list` / `plugin_describe`（宿主优先含实时状态，离线回退注册表且状态 unknown）；HTTP `GET /v1/plugins` 扩展工具摘要/状态并新增 `GET /v1/plugins/describe?plugin=...`、`GET /v1/plugins/{id}/describe`；CLI 新增 `truss plugin describe`，`truss plugin list` 自动展示新字段；015 文档工具表同步保持覆盖（默认 15 / allow-write 14）。本轮不创建 tag，v2 阶段继续（v2-19 剩余改进 + v2-20～v2-22 增强）。）
-- 最后核对：2026-12-29
-- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；插件发现模型/HTTP describe/MCP 在线+离线回退/CLI describe 测试、MCP docs 工具表与资源同步测试、插件 UI asset token、项目注册注销与前台 PID/stop 测试通过；`internal/services/plugincatalog` 分层与 README/architecture 依赖表同步；本轮不创建 tag。
+- 发布阶段：**alpha**（v2.7.7-alpha（PATCH +1）：落地 DSH 按项目/会话路由（devnote 0105/0108）——用户级实例注册表（宿主自动注册、项目根动态发现、workspace 映射、`truss instance list/register/unregister`）；`hook --route-by-project` dispatcher（显式 `hook.json` > 注册表，旧 `--route-by-session` 隐式兼容，兜底 dataDir）；项目/工作区 `hook.json` 显式覆盖；新增 `@local/dsh-truss-session-router` MCP router，按 DSH Agent scope 挂载各自实例的 `truss mcp`，并用 registry/project 配置解析。本轮不创建 tag，v2 阶段继续（v2-19 剩余改进 + v2-20～v2-22 增强）。）
+- 最后核对：2026-12-30
+- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；实例注册表/路由优先级/工作区映射/歧义/hook dispatcher/MCP router 生成与 JS mock/宿主自动注册测试通过；Live 双会话实测 hook 与 MCP 分别命中 Truss 与 Bot-Lienis 实例；文档与内嵌模板同步；本轮不创建 tag。
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 - 阶段：**v2 受控协作与工作台**（v2.7 版本段已验收收口）
-- 当前目标：`v2.7.6-alpha` 已完成使用反馈 016 的插件发现（MCP `plugin_list`/`plugin_describe`、HTTP `/v1/plugins` 摘要与 describe 端点、CLI `truss plugin describe`，并同步 015 工具表；本轮不创建 tag）；继续 v2 阶段：推进项目与工作流剩余改进（`v2-19`）及共享缓存 / 组件包 / 文件访问审计（`v2-20`～`v2-22`），v2 全部完成后再进入 v3（TWC L2/L2.5）。
+- 当前目标：`v2.7.7-alpha` 已落地 DSH 的按项目/会话 hook 与 MCP 路由（实例注册表、dispatcher、显式覆盖、按 Agent scope 挂载的 MCP router；本轮不创建 tag）；继续 v2 阶段：推进项目与工作流剩余改进（`v2-19`）及共享缓存 / 组件包 / 文件访问审计（`v2-20`～`v2-22`），v2 全部完成后再进入 v3（TWC L2/L2.5）。
 
 ## 0.1 文档规则
 
@@ -35,7 +35,7 @@
 ## 0.2 版本与流程
 
 - **版本规则**：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`；阶段内修复与小更新按 `PATCH +1`；版本号与阶段名不自动对应。
-- **当前版本链**：`v2.7.0-beta`（v2.7 版本段发布）→ `v2.7.1-alpha`（0101 控制台）→ `v2.7.2-alpha`（收口修复）→ `v2.7.3-alpha`（验收后补丁 + release 自动化）→ `v2.7.4-alpha`（009–014 反馈与 hook 文档）→ `v2.7.5-alpha`（017/018 反馈、MCP 文档与项目注册管理）→ `v2.7.6-alpha`（当前，016 插件发现：MCP/HTTP/CLI 对齐）。
+- **当前版本链**：`v2.7.0-beta`（v2.7 版本段发布）→ `v2.7.1-alpha`（0101 控制台）→ `v2.7.2-alpha`（收口修复）→ `v2.7.3-alpha`（验收后补丁 + release 自动化）→ `v2.7.4-alpha`（009–014 反馈与 hook 文档）→ `v2.7.5-alpha`（017/018 反馈、MCP 文档与项目注册管理）→ `v2.7.6-alpha`（016 插件发现：MCP/HTTP/CLI 对齐）→ `v2.7.7-alpha`（当前，DSH 实例注册表与按会话 hook/MCP 路由）。
 - **开工 / 收工**：按 [AGENTS.md](AGENTS.md) 选择 workflow；`truss twc context -workflow <id> -node <入口>` → `truss twc round start ...` → 修改 → `truss run -workflow <id> .` → `truss twc round finish ...`。
 - **质量门禁**：`gofmt` 无输出、`go vet ./...`、`go test ./...`、`GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow、`truss roadmap check` 与 `cr_ledger.py check` 通过。
 
@@ -43,7 +43,7 @@
 
 - **阶段**是能力规划坐标：`v1` 地基、`v2` 受控协作与工作台、`v3` 规划、`v4` 产品化；它们是规划代号，不是 semver，**和版本号没有自动对应关系**。
 - **版本**是发布坐标：`v2.7.0-beta`、`v2.7.1-alpha`、`v2.7.2-alpha` 等；同一个阶段可以发布多个版本。
-- 当前**阶段**是 v2，当前**版本**是 v2.7.6-alpha；`v2.7` 收口 ≠ v2 阶段完成。
+- 当前**阶段**是 v2，当前**版本**是 v2.7.7-alpha；`v2.7` 收口 ≠ v2 阶段完成。
 
 ### 0.2.2 新阶段边界
 
@@ -60,9 +60,9 @@
 
 ### 当前断点
 
-- **v2.7 已验收收口**：里程碑 `v2-15`～`v2-18`；第十九轮 CR-375～CR-383 于 2026-12-28 验收通过，记录见 [01-acceptance-1.md](.codereview/2026-12-25/01-acceptance-1.md)；当前版本 `v2.7.6-alpha`。
+- **v2.7 已验收收口**：里程碑 `v2-15`～`v2-18`；第十九轮 CR-375～CR-383 于 2026-12-28 验收通过，记录见 [01-acceptance-1.md](.codereview/2026-12-25/01-acceptance-1.md)；当前版本 `v2.7.7-alpha`。
 - **v2 尚未结束**：继续 `v2-19` 剩余改进与 `v2-20`～`v2-22` 增强（共享缓存 / 组件包 / 文件访问审计），之后才进入 v3（`v3-01`～`v3-03`）。
-- **当前补丁批次**：使用反馈 016 的插件发现（MCP `plugin_list`/`plugin_describe`、HTTP 列表摘要与 describe、CLI `truss plugin describe`）与 015 工具清单同步；009–014、017/018 留在前两版（2026-12-29，见变更记录）。
+- **当前补丁批次**：DSH 按项目/会话路由（实例注册表、`hook --route-by-project`、显式 `hook.json`、按 Agent 挂载的 MCP session router）；使用反馈 009–018 留在前序版本（见变更记录）。
 - **未规划想法**（不构成本文件路线）：临时、尚未排期的条目只记在 [docs/notes.md](docs/notes.md)。
 
 ## 里程碑
@@ -158,9 +158,10 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-DECISIONS -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
+| [0108](.devnote/0108-dsh-instance-registry-mcp-router.md) | 2026-12-30 | DSH 实例注册表与按会话 MCP 路由实现（0105 落地） | accepted | 20261230T051707-bab80c50 | — | — |
+| [0105](.devnote/0105-dsh-per-project-hook-config.md) | 2026-12-30 | DSH hook 与 MCP：实例注册表、按项目覆盖与按会话路由 | accepted | 20261230T051707-bab80c50 | — | — |
 | [0107](.devnote/0107-mcp-plugin-discovery-016.md) | 2026-12-29 | 016 插件发现：MCP plugin_list/plugin_describe 与 HTTP/CLI 对齐 | accepted | 20261229T144939-9265a29c | — | — |
 | [0106](.devnote/0106-feedback-017-018-ui-asset-token-and-project-registry.md) | 2026-12-29 | 017–018 反馈：插件 UI 资源令牌、项目注册管理与 MCP 文档入口 | accepted | 20261229T144011-97acaa06 | — | — |
-| [0105](.devnote/0105-dsh-per-project-hook-config.md) | 2026-12-29 | DSH hook：每项目独立配置与 dispatcher | accepted |  | — | — |
 | [0104](.devnote/0104-plugin-runtime-state-feedback.md) | 2026-12-29 | 009–014 反馈：插件运行时、数据目录与注册表恢复 | accepted |  | — | — |
 | [0103](.devnote/0103-roadmap-milestone-numbering.md) | 2026-12-27 | 里程碑编号：阶段前缀独立序号；v2.7 归入 v2 阶段 | accepted |  | — | v2-19 |
 | [0102](.devnote/0102-wasm-host-network.md) | 2026-12-27 | wasm 宿主联网能力（net.out）与 SDK HTTP 代理 | draft |  | — | — |
@@ -330,6 +331,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-30 | 版本推进 `v2.7.6-alpha → v2.7.7-alpha`（PATCH +1，本轮不创建 tag）：落地 DSH 按项目/会话路由（devnote 0105/0108）——新增用户级实例注册表（默认 `~/.truss/instances`，`TRUSS_INSTANCE_DIR` / `-instance-dir` 可覆盖；宿主 `OnReady` 自动注册；`truss instance list/register/unregister`；按 `<dataDir>/projects/*/root.txt` 动态发现，支持项目内最深根、workspace 单项目映射、同项目取最新注册、歧义 fail-closed）；`hook --route-by-project` dispatcher（显式 `truss.project/hook.json` / 工作区 `.truss/hook.json` 优先于注册表，旧 `--route-by-session` 隐式兼容，转发目标 exe/dataDir/projectDir 与退出码，未命中用兜底 dataDir）；`truss hook install --host dsh` 生成 hook settings（含 `--instance-dir`）、hooks bridge bundle 与独立 `@local/dsh-truss-session-router` bundle（按 DSH Agent scope 挂载 `truss mcp`，默认 on-demand / `-allow-write`，项目 `mcp.enabled/allowWrite` 可控；需停用旧全局 `truss-mcp` row）；更新 docs/agent-hooks、docs/cli、docs/quickstart、docs/mcp、README 与 AGENTS 模板；新增 `dsh_project_test.go`、`instance_registry_test.go`、`hook_route_test.go`，更新 hook install / host PID / embedded docs 测试；生成 router bundle 并通过 Node mock（`router-js-tests: OK`）；本机 DSH 实装：`include:truss-mcp` 已 disabled，`@local/dsh-truss-session-router` 已安装 applied；当前会话 `mcp__truss__status.dataDir = E:\TimeOoout\.Projects\Truss\.truss`，router 为 Truss/Bot 各启动独立 MCP 进程，旧/新 hook 命令对两个 cwd 分别输出正确 workflow；`truss run -workflow default .` run `20261230-054107-67fb` 通过（check/test/vet/cross-build/doc-sync/cr/cr-fix/consolidate 全 ok，版本 `v2.7.7-alpha`），`truss run -workflow devnote .` run `20261230-054146-47cd` 通过（devnotes 108 / journals 117 / index-build changed 2）。本机因 DSH sandbox 不能写用户目录，注册目录使用 `Truss/.truss/instances`，并写入 hook 命令与 router 配置。 |
 | 2026-12-29 | 版本推进 `v2.7.5-alpha → v2.7.6-alpha`（PATCH +1；随后创建 tag 触发 Release）：完成使用反馈 016——新增 `internal/services/plugincatalog` 共享发现模型（列表摘要、工具 schema 详情、选择器解析）；MCP 默认只读新增 `plugin_list` / `plugin_describe`（宿主优先含实时状态，离线回退 `index.json` 且 `status.state:"unknown"`，结果带 `source`）；HTTP `GET /v1/plugins` 扩展 `plugin`/`nodeId`/`status`/`tools` 摘要并新增 `GET /v1/plugins/describe?plugin=...` 与 `GET /v1/plugins/{id}/describe`；CLI 新增 `truss plugin describe <selector>`，`truss plugin list` 自动展示新字段；`__truss_event` 从可调用工具中排除；`plugin_call` 仍只在 `-allow-write`。同步 `docs/mcp.md`（默认 15 / 合计 29 工具 + 发现说明）、`docs/cli.md`、`docs/quickstart.md`、`docs/architecture.md` 与 README 包结构；新增 devnote 0107；015/016 原文补归档到 `.issues/feedback-2026-12-29/`；`truss run -workflow default .` run `20261229-150021-e7c3` 通过（check/test/vet/cross-build/doc-sync/cr/cr-fix/consolidate 全 ok），`truss run -workflow devnote .` run `20261229-150044-5b19` 通过（records 107 / journals 115 / index-build changed 2），`cr_ledger.py check` 通过。随后 `v2.7.6-alpha` tag 触发 Release；新增 `.github/release-notes/v2.7.6-alpha.md` 与 `release-notes-sync.yml`，发布说明列明自 `v2.7.4-alpha` 以来的新增功能、修复 bug、兼容性与验证（tag 的 workflow 构建产物已上传）。 |
 | 2026-12-29 | 版本推进 `v2.7.4-alpha → v2.7.5-alpha`（PATCH +1，本轮不创建 tag / Release）：实施使用反馈 017/018——插件 UI 会话级 asset token 修复 sandbox iframe 相对 CSS/JS 401，`docs/plugin-ui.md` 补 503 `starting` 重试、`/api/call` 两层返回与 `/api/instances` 形状；MCP 文档资源入口（补齐 guide + `truss://doc/<topic>` 覆盖全部 contractdocs 专题）与 `docs/mcp.md` 工具清单对齐（同步 015，新增 docs 同步测试）；`truss project list/remove` 与 admin `GET/DELETE /v1/admin/projects`（只注销注册、保留源码与 rounds/runs/插件数据、活动 run 返回 409）；前台宿主就绪后写 `truss.pid`/`truss.addr`，`truss stop` 对前台/daemon 均可用，并补 admin stop 文档；新增 devnote 0106；`truss run -workflow default .` run `20261229-144204-a594` 通过（check/test/vet/cross-build/doc-sync/cr/cr-fix/consolidate 全 ok），`truss run -workflow devnote .` run `20261229-144226-e348` 通过（records 106 / journals 114 / index-build）；`cr_ledger.py check` 通过；016 的 `plugin_list` / `plugin_describe` 仍未实现。 |
 | 2026-12-29 | 版本推进 `v2.7.3-alpha → v2.7.4-alpha`（PATCH +1，tag 驱动 prerelease）：实施使用反馈 009–014（009 归项目侧不改 Truss；010 统一权限错误提示与宿主启动 dataDir 预检；011 注册表 index 缺失/为空时从 `.plugin` 自动重扫恢复并补 pending 说明；012 Truss 自有 dataDir 权限自保与 Windows 保护 DACL/Low 标签；013 Windows 隐藏插件主进程/Python 探活/venv 控制台；014 构建源 `args` → `declared.runtime.args`）；插件 UI 主动提示与 README/AGENTS 模板/docs 内嵌文档更新（含 hook 职责、DSH 多实例限制与 0105 未实现说明）；DSH 全局 hook 切到 Truss 自有 exe/dataDir；新增 devnote 0104/0105；`truss run -workflow default .` run `20261229-063033-baeb` 通过；`cr_ledger.py check` 通过；tag `v2.7.4-alpha` 已创建并推送，GitHub Release 自动标为 prerelease；本地 `scripts/release.ps1` 在 go1.27.5 下重建 `Still_Here-v2.7.4-alpha-truss.exe` `14,296,576` B（SHA-256 `dba849bc585cff206b05b29847b218cf83beb76bcdcea53eebc3c1ae43573296`）、`v2.7.4-alpha.zip` `5,738,548` B（SHA-256 `59015219cb283c11cdcd91cd93ee80d5b95ee9ec077a450f90103136630a732b`）；反馈 009–014 原文补归档到 `.issues/feedback-2026-12-28/`，0104/0105 的“尚未实施”与归档路径滞后已修正；`release.ps1` 增加与 CI 固定 Go 1.27.5 的版本校验。 |

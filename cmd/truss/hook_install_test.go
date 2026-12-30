@@ -99,6 +99,7 @@ func TestInstallClaudeHooksUpgradesLegacyMatcher(t *testing.T) {
 func TestInstallDSHHooksWritesGlobalSettingsBundleAndPrompt(t *testing.T) {
 	project := t.TempDir()
 	data := t.TempDir()
+	registry := t.TempDir()
 	exe := filepath.Join(t.TempDir(), "truss.exe")
 	agentsPath := filepath.Join(project, "AGENTS.md")
 	agentsBefore := []byte("# AGENTS.md — demo\n\nkeep me\n")
@@ -114,7 +115,7 @@ func TestInstallDSHHooksWritesGlobalSettingsBundleAndPrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	res, err := installDSHHooks(exe, data, "0.3.0-rc.5")
+	res, err := installDSHHooks(exe, data, "0.3.0-rc.5", registry)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,18 +128,27 @@ func TestInstallDSHHooksWritesGlobalSettingsBundleAndPrompt(t *testing.T) {
 	if res.PromptPath != filepath.Join(data, "dsh-hooks", "truss-dsh-setup.md") {
 		t.Fatalf("global prompt path=%q", res.PromptPath)
 	}
+	if res.RegistryDir != registry {
+		t.Fatalf("registry dir=%q want %q", res.RegistryDir, registry)
+	}
 	if filepath.Clean(res.BundleDir) != filepath.Clean(filepath.Join(data, "dsh-hooks", "truss-claude-hooks-bundle")) {
 		t.Fatalf("bundle dir=%q", res.BundleDir)
+	}
+	if filepath.Clean(res.RouterBundleDir) != filepath.Clean(filepath.Join(data, "dsh-hooks", "truss-session-router-bundle")) {
+		t.Fatalf("router bundle dir=%q", res.RouterBundleDir)
 	}
 	settingsRaw, err := os.ReadFile(res.SettingsPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	settings := string(settingsRaw)
-	for _, want := range []string{"hook --host claude-code --route-by-session --data", "--data"} {
+	for _, want := range []string{"hook --host claude-code --route-by-project --data", "--data", "--instance-dir", filepath.ToSlash(registry)} {
 		if !strings.Contains(settings, want) {
 			t.Fatalf("global DSH settings missing %q: %s", want, settings)
 		}
+	}
+	if strings.Contains(settings, "--route-by-session") {
+		t.Fatalf("new global DSH settings should use --route-by-project: %s", settings)
 	}
 	if strings.Contains(settings, filepath.ToSlash(project)) {
 		t.Fatalf("global DSH settings must not contain a project path: %s", settings)
@@ -171,6 +181,20 @@ func TestInstallDSHHooksWritesGlobalSettingsBundleAndPrompt(t *testing.T) {
 			t.Fatalf("bundle dependency %s=%q, want exact runtime version", dep, pkg.Dependencies[dep])
 		}
 	}
+	routerPkgRaw, err := os.ReadFile(filepath.Join(res.RouterBundleDir, "package.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var routerPkg struct {
+		Name         string            `json:"name"`
+		Dependencies map[string]string `json:"dependencies"`
+	}
+	if err := json.Unmarshal(routerPkgRaw, &routerPkg); err != nil || routerPkg.Name != "@local/dsh-truss-session-router" {
+		t.Fatalf("router package.json invalid: %v %s", err, routerPkgRaw)
+	}
+	if routerPkg.Dependencies["@deepseek-ai/dsh-mcp-client"] != "0.3.0-rc.5" {
+		t.Fatalf("router mcp-client dependency=%q, want exact runtime version", routerPkg.Dependencies["@deepseek-ai/dsh-mcp-client"])
+	}
 	patchRaw, err := os.ReadFile(filepath.Join(res.BundleDir, "cordis.patch.yml"))
 	if err != nil {
 		t.Fatal(err)
@@ -184,23 +208,49 @@ func TestInstallDSHHooksWritesGlobalSettingsBundleAndPrompt(t *testing.T) {
 	if strings.Contains(patch, "projectDir:") {
 		t.Fatalf("global bundle must not pin a projectDir:\n%s", patch)
 	}
-	for _, rel := range []string{"index.js", "icon.svg", "locale/en.json", "locale/zh.json"} {
+	routerPatchRaw, err := os.ReadFile(filepath.Join(res.RouterBundleDir, "cordis.patch.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	routerPatch := string(routerPatchRaw)
+	for _, want := range []string{
+		"id: truss-dsh-session-router",
+		"name: '@local/dsh-truss-session-router'",
+		"defaultTrussExe: '" + filepath.ToSlash(exe) + "'",
+		"registryDir: '" + filepath.ToSlash(registry) + "'",
+		"serverName: 'truss'",
+		"toolLoading: 'on-demand'",
+	} {
+		if !strings.Contains(routerPatch, want) {
+			t.Fatalf("router bundle patch missing %q:\n%s", want, routerPatch)
+		}
+	}
+	for _, rel := range []string{"index.js", "icon.svg", "locale/en.json", "locale/zh.json", "cordis.patch.yml", "package.json"} {
 		if _, err := os.Stat(filepath.Join(res.BundleDir, filepath.FromSlash(rel))); err != nil {
 			t.Fatalf("bundle file %s missing: %v", rel, err)
 		}
+	}
+	for _, rel := range []string{"index.js", "icon.svg", "locale/en.json", "locale/zh.json"} {
+		if _, err := os.Stat(filepath.Join(res.RouterBundleDir, filepath.FromSlash(rel))); err != nil {
+			t.Fatalf("router bundle file %s missing: %v", rel, err)
+		}
+	}
+	routerIndex, err := os.ReadFile(filepath.Join(res.RouterBundleDir, "index.js"))
+	if err != nil || !strings.Contains(string(routerIndex), "truss-dsh-session-router") || !strings.Contains(string(routerIndex), "agent/created") {
+		t.Fatalf("router index.js not generated as expected: err=%v", err)
 	}
 	promptRaw, err := os.ReadFile(res.PromptPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	prompt := string(promptRaw)
-	for _, want := range []string{res.BundleDir, res.SettingsPath, "plugin_manager", "install_bundle", "0.3.0-rc.5", "不要使用 npm 的 latest", "全局", "session_id"} {
+	for _, want := range []string{res.BundleDir, res.RouterBundleDir, res.SettingsPath, registry, "plugin_manager", "install_bundle", "0.3.0-rc.5", "不要使用 npm 的 latest", "全局", "session_id", "truss instance register", "truss-mcp", "--route-by-project", "实例注册"} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("DSH global setup prompt missing %q", want)
 		}
 	}
 
-	res2, err := installDSHHooks(exe, data, "0.3.0-rc.6")
+	res2, err := installDSHHooks(exe, data, "0.3.0-rc.6", registry)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,12 +258,22 @@ func TestInstallDSHHooksWritesGlobalSettingsBundleAndPrompt(t *testing.T) {
 		t.Fatalf("second DSH install should update in place: %+v", res2)
 	}
 	promptRaw, _ = os.ReadFile(res.PromptPath)
-	if !strings.Contains(string(promptRaw), "0.3.0-rc.6") || strings.Contains(string(promptRaw), "生成时匹配的 DSH bridge 版本：0.3.0-rc.5") {
+	if !strings.Contains(string(promptRaw), "0.3.0-rc.6") || strings.Contains(string(promptRaw), "生成时匹配的 DSH 包版本：0.3.0-rc.5") {
 		t.Fatalf("global prompt not refreshed: %s", promptRaw)
 	}
 }
 
-func TestRunHookInstallDSHHostUsesExeSiblingDataDir(t *testing.T) {
+func makeTestTrussProject(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(dir, "truss.project"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "truss.project", "project.json"), []byte(`{"schemaVersion":"twc/v1"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRunHookInstallDSHGlobalUsesExeSiblingDataDir(t *testing.T) {
 	installDir := filepath.Join(t.TempDir(), "install")
 	if err := os.MkdirAll(installDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -222,7 +282,8 @@ func TestRunHookInstallDSHHostUsesExeSiblingDataDir(t *testing.T) {
 	project := t.TempDir()
 	other := t.TempDir()
 	t.Setenv("TRUSS_DATA", other)
-	code := runHookInstall([]string{"--host", "dsh", "-dir", project, "-exe", exe, "-dsh-version", "0.3.0-rc.5"})
+	registry := t.TempDir()
+	code := runHookInstall([]string{"--host", "dsh", "-exe", exe, "-dsh-version", "0.4.0-rc.1", "-instance-dir", registry})
 	if code != 0 {
 		t.Fatalf("hook install --host dsh exit=%d", code)
 	}
@@ -230,6 +291,8 @@ func TestRunHookInstallDSHHostUsesExeSiblingDataDir(t *testing.T) {
 	for _, p := range []string{
 		filepath.Join(data, "dsh-hooks", "truss-claude-settings.json"),
 		filepath.Join(data, "dsh-hooks", "truss-claude-hooks-bundle", "package.json"),
+		filepath.Join(data, "dsh-hooks", "truss-session-router-bundle", "package.json"),
+		filepath.Join(data, "dsh-hooks", "truss-session-router-bundle", "index.js"),
 		filepath.Join(data, "dsh-hooks", "truss-dsh-setup.md"),
 	} {
 		if _, err := os.Stat(p); err != nil {
@@ -244,6 +307,111 @@ func TestRunHookInstallDSHHostUsesExeSiblingDataDir(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(other); len(entries) != 0 {
 		t.Fatalf("DSH install should ignore TRUSS_DATA and use the installed exe sibling .truss: %v", entries)
+	}
+	if _, err := os.Stat(filepath.Join(project, "truss.project", "hook.json")); !os.IsNotExist(err) {
+		t.Fatalf("global install must not write a project config: %v", err)
+	}
+}
+
+func TestRunHookInstallDSHProjectWritesExplicitConfig(t *testing.T) {
+	installDir := filepath.Join(t.TempDir(), "install")
+	if err := os.MkdirAll(installDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(installDir, "truss.exe")
+	project := t.TempDir()
+	makeTestTrussProject(t, project)
+	other := t.TempDir()
+	t.Setenv("TRUSS_DATA", other)
+
+	code := runHookInstall([]string{"--host", "dsh", "-dir", project, "-exe", exe})
+	if code != 0 {
+		t.Fatalf("project hook install exit=%d", code)
+	}
+	configPath := filepath.Join(project, "truss.project", "hook.json")
+	raw, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatalf("project hook config not written: %v", err)
+	}
+	var cfg dshProjectConfig
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Schema != dshHookProjectSchema || cfg.TrussExe == "" || cfg.DataDir != ".truss" {
+		t.Fatalf("unexpected project config: %+v", cfg)
+	}
+	if cfg.ProjectDir != "" {
+		t.Fatalf("normal project config must not set projectDir: %+v", cfg)
+	}
+	route, err := discoverDSHProjectRoute(project)
+	if err != nil || route == nil {
+		t.Fatalf("project config not discoverable: route=%+v err=%v", route, err)
+	}
+	if route.ProjectDir != project || route.DataDir != filepath.Join(project, ".truss") || route.TrussExe != exe {
+		t.Fatalf("resolved project route=%+v", route)
+	}
+	if _, err := os.Stat(filepath.Join(installDir, ".truss", "dsh-hooks", "truss-claude-settings.json")); !os.IsNotExist(err) {
+		t.Fatalf("project install must not rewrite global hook settings: %v", err)
+	}
+	if entries, _ := os.ReadDir(other); len(entries) != 0 {
+		t.Fatalf("project install should ignore TRUSS_DATA: %v", entries)
+	}
+	for _, p := range []string{filepath.Join(project, "AGENTS.md"), filepath.Join(project, ".claude", "settings.json")} {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Fatalf("DSH project install must not create %s: %v", p, err)
+		}
+	}
+}
+
+func TestRunHookInstallDSHWorkspaceMapping(t *testing.T) {
+	workspace := t.TempDir()
+	exe := filepath.Join(workspace, "truss.exe")
+	project := filepath.Join(workspace, "lienis-assistant")
+	makeTestTrussProject(t, project)
+	code := runHookInstall([]string{"--host", "dsh", "-dir", workspace, "-exe", exe})
+	if code != 0 {
+		t.Fatalf("workspace hook install exit=%d", code)
+	}
+	configPath := filepath.Join(workspace, ".truss", "hook.json")
+	raw, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatalf("workspace hook config not written: %v", err)
+	}
+	var cfg dshProjectConfig
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ProjectDir != "lienis-assistant" || cfg.TrussExe != "truss.exe" || cfg.DataDir != ".truss" {
+		t.Fatalf("unexpected workspace config: %+v", cfg)
+	}
+	route, err := discoverDSHProjectRoute(workspace)
+	if err != nil || route == nil {
+		t.Fatalf("workspace config not discoverable: route=%+v err=%v", route, err)
+	}
+	if route.ProjectDir != project || route.DataDir != filepath.Join(workspace, ".truss") {
+		t.Fatalf("resolved workspace route=%+v", route)
+	}
+	if _, err := os.Stat(filepath.Join(project, "truss.project", "hook.json")); !os.IsNotExist(err) {
+		t.Fatalf("workspace mapping should write .truss/hook.json, not project hook.json: %v", err)
+	}
+}
+
+func TestRunHookInstallDSHWorkspaceExplicitProjectAndAmbiguity(t *testing.T) {
+	workspace := t.TempDir()
+	exe := filepath.Join(workspace, "truss.exe")
+	p1 := filepath.Join(workspace, "p1")
+	p2 := filepath.Join(workspace, "p2")
+	makeTestTrussProject(t, p1)
+	makeTestTrussProject(t, p2)
+	if code := runHookInstall([]string{"--host", "dsh", "-dir", workspace, "-exe", exe}); code == 0 {
+		t.Fatalf("workspace with two projects should require -project")
+	}
+	if code := runHookInstall([]string{"--host", "dsh", "-dir", workspace, "-project", "p2", "-exe", exe}); code != 0 {
+		t.Fatalf("explicit -project workspace install exit=%d", code)
+	}
+	route, err := discoverDSHProjectRoute(workspace)
+	if err != nil || route == nil || route.ProjectDir != p2 {
+		t.Fatalf("explicit workspace route=%+v err=%v", route, err)
 	}
 }
 

@@ -4,12 +4,12 @@
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-online-blue?style=flat)](https://timeooout.github.io/Truss/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat)](LICENSE)
 <!-- BEGIN CR-LEDGER:README-VERSION -->
-[![Version](https://img.shields.io/badge/version-v2.7.6--alpha-orange?style=flat)](ROADMAP.md)
+[![Version](https://img.shields.io/badge/version-v2.7.7--alpha-orange?style=flat)](ROADMAP.md)
 <!-- END CR-LEDGER:README-VERSION -->
 [![Go](https://img.shields.io/badge/go-1.27%2B-00ADD8?style=flat)](go.mod)
 
 <!-- BEGIN CR-LEDGER:README-HEADER -->
-> 对应版本：v2.7.6-alpha（最后核对 2026-12-29）
+> 对应版本：v2.7.7-alpha（最后核对 2026-12-30）
 >
 > 进度、里程碑、验收基线的唯一事实来源是 [ROADMAP.md](ROADMAP.md)；本 README 只做入口。
 <!-- END CR-LEDGER:README-HEADER -->
@@ -51,11 +51,16 @@ DSH 的 bridge 插件要装进 profile；如果 agent 不能自己完成，它�
 | 宿主 | 命令 | 完成后 |
 |---|---|---|
 | Claude Code | `truss hook install --host claude-code -dir .` | 重开或重载该项目的会话（写入 `.claude/settings.json`，保留已有设置） |
-| DSH | `truss hook install --host dsh` | 按生成的 `truss-dsh-setup.md` 安装 bridge 插件，重启/重载 DSH |
+| DSH | `truss hook install --host dsh` | 按生成的 `truss-dsh-setup.md` 安装 hook bridge 与 MCP router 两个 bundle，停用旧全局 `truss-mcp`，重启/重载 DSH |
 
 DSH 的安装是 profile 级的，装一次即可；Truss 不会自动修改 DSH profile。其他宿主见 [docs/agent-hooks.md](docs/agent-hooks.md)。
 
-Hook 的边界：宿主在事件发生时执行配置里的 hook 命令；`truss hook` 只读当前项目的 round / 规则并输出 allow/block 或提示词注入，**不会启动插件或执行项目源码**。Claude Code 的项目级配置可让每个项目使用自己的 exe/dataDir；DSH 是 profile 级全局 bridge，`--data` 只绑定一个 dataDir——单实例管理多项目没问题，但便携/嵌入式项目各自带 exe/dataDir 时当前一次只能指向一个实例，切换要重装全局 hook 并重载 DSH。每项目独立配置 + dispatcher 是已记录、尚未实现的设计（devnote 0105）。DSH bridge 依赖版本必须与当前 DSH 精确匹配（DSH Desktop 读不到安装版本时会回退旧版本，用 `-dsh-version` 指定，如 `0.4.0-rc.1`）。
+Hook 与 MCP 的边界：宿主在事件发生时执行配置里的 hook 命令；`truss hook` 只读当前项目的 round / 规则并输出 allow/block 或提示词注入，**不会启动项目源码**。Claude Code 的项目级配置可让每个项目使用自己的 exe/dataDir。DSH 使用一次全局安装的两个 bundle：
+
+- **hook dispatcher**：按实例注册表或项目/工作区 `hook.json` 把事件转发给对应实例的 `truss.exe` 与 dataDir；旧 `--route-by-session` 命令也有隐式兼容路由。
+- **MCP 会话 router**：按每个 Agent 会话的 cwd 挂载对应实例的 `truss mcp`，Truss 会话与 Bot-Lienis 会话各自用 7777/7788 对应的 dataDir；没有路由的会话不会得到 Truss MCP。
+
+实例注册表默认在 `<用户目录>/.truss/instances`（`TRUSS_INSTANCE_DIR` / `-instance-dir` 可改），宿主就绪时自动登记，旧宿主可用 `truss instance register` 补登记。显式 `truss.project/hook.json` 或 `<workspace>/.truss/hook.json` 可覆盖自动发现（多项目 workspace、未注册实例或指定 exe/dataDir）。启用 MCP router 前要停用旧的全局 `truss-mcp` row，避免同名工具冲突；旧 DSH bridge 的 `--route-by-session` 命令可由新 exe 隐式路由，重启后切到完整 `--route-by-project`。见 [docs/agent-hooks.md](docs/agent-hooks.md) 与 devnote 0105/0108。DSH 依赖版本必须与运行版本精确匹配（读不到安装版本时默认回退 `0.4.0-rc.1`，可用 `-dsh-version` 指定）；按 Agent 挂载 MCP 需要 DSH >= 0.4.0-rc.1。
 
 **确认生效**：新会话能看到 `[Truss hook]`；不开 round 改文件被拒，开好 write round 后放行。若没拦截，先检查会话是否重载；DSH 还要检查 bridge 插件是否安装。工作台 **Hooks** 页只证明文件存在，不证明 DSH 插件已加载。
 
@@ -212,11 +217,11 @@ go run ./cmd/truss workspace check .
 ## 版本与路线图
 
 <!-- BEGIN CR-LEDGER:README-CURRENT -->
-当前 **v2.7.6-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
+当前 **v2.7.7-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
 只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.7.6-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR 已验收闭合；实施使用反馈 009–018 修复（插件 UI asset token、MCP 文档资源入口、project list/remove 与前台宿主停止；016 的 MCP/HTTP/CLI 插件发现 `plugin_list` / `plugin_describe` / `truss plugin describe` 与工具 schema 已对齐）；v2 阶段继续 v2-19～v2-22 后续增强。
+当前为 **v2.7.7-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR 已验收闭合；实施使用反馈 009–018 修复；本轮落地 DSH 按项目/会话路由（devnote 0105/0108）：用户级实例注册表、`hook --route-by-project` dispatcher、项目/工作区 `hook.json` 显式覆盖，以及按 Agent 作用域挂载的 Truss MCP router；v2 阶段继续 v2-19～v2-22 后续增强。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 结构

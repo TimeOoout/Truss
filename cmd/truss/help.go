@@ -1,6 +1,6 @@
 // 本文件（help.go）：`truss help` 与顶层 `--help` 的统一命令目录（M31）。
 //
-// truss: v2.7.6-alpha
+// truss: v2.7.7-alpha
 package main
 
 import (
@@ -26,6 +26,7 @@ var topLevelHelp = []helpEntry{
 	{"goal", "goal start/status/context/next/check/finish/abort（项目目标状态机）"},
 	{"project", "project check / init / activate / list / remove（项目注册管理）"},
 	{"workspace", "workspace check"},
+	{"instance", "实例注册表 list / register / unregister（DSH hook 与 MCP 按会话路由发现）"},
 	{"run", "执行项目 workflow；run list / run get <id> 查历史"},
 	{"serve", "启动宿主（前台/ -daemon 后台）；-stop 或 truss stop 停止"},
 	{"stop", "停止当前 dataDir 下的宿主（前台或 -daemon）"},
@@ -68,6 +69,8 @@ func helpFor(name string) (string, bool) {
 		return "用法:\n  truss project check [-json] [目录]\n  truss project init [-force] [-template <名字|目录>] [-templates-dir <根>] [-list] [项目目录]\n  truss project activate [-data 目录] [项目目录]\n  truss project list [-json] [-addr 地址] [-data 目录]\n  truss project remove <project-id | 项目根目录 | project:<id>> [-addr 地址] [-data 目录]\n\nproject list：宿主可达时走 GET /v1/admin/projects（含 runtime/active 运行态）；不可达时离线扫描 <data>/projects 注册目录，-json 输出同一字段结构。\nproject remove：宿主可达时走 DELETE /v1/admin/projects/{id}；仅连接失败时离线删除注册文件并提示。只注销注册（<data>/projects/<id>/root.txt、project.token），不删除项目源码/工作区，保留 rounds/runs/插件数据；有活动 run 时宿主拒绝（409）。", true
 	case "workspace":
 		return "用法: truss workspace check [-json] [目录]", true
+	case "instance":
+		return "用法:\n  truss instance list [-json]\n  truss instance register [-data 数据目录] [-exe truss 路径] [-addr 地址] [-workspace 工作区目录] [-version 版本]\n  truss instance unregister [-data 数据目录]\n\n实例注册表默认位于 <用户目录>/.truss/instances（TRUSS_INSTANCE_DIR 可覆盖）；宿主启动时自动注册。路径匹配使用每个实例 <dataDir>/projects/*/root.txt 的动态项目清单；workspace 默认取 dataDir 名为 .truss 时的父目录。旧宿主升级后可运行 register 补登记。", true
 	case "run":
 		return "用法:\n  truss run [-addr 地址] [-data 目录] [-workflow id] [项目目录]\n  truss run list [-addr 地址] [-data 目录] [-json]\n  truss run get <run-id> [-addr 地址] [-data 目录] [-json]", true
 	case "plugin":
@@ -83,7 +86,7 @@ func helpFor(name string) (string, bool) {
 	case "twc":
 		return "用法:\n  truss twc context -node <节点> [-workflow id] [-dir 目录]\n  truss twc round start ... [--access write|read]（默认 write；read 独立只读记录，不占写锁、不授权编辑）\n  truss twc round renew|finish ...\n  truss twc plan -provider <插件> -intent <意图> [-workflow id] [-dir 目录] [-apply]\n  truss twc answer -run <run-id> -node <节点> -answer <文本>\n仅准备修改项目文件时才需要 write round；纯问答/只读可选 read round 或不用 round。", true
 	case "hook":
-		return "用法: truss hook --event session-start|pre-tool|post-tool|stop [--dir 目录] [--host claude-code] [--route-by-session]（或 stdin JSON）\n      truss hook install --host claude-code [-dir 项目目录] [-exe truss 路径] [-data 数据目录]\n      truss hook install --host dsh [-exe truss 路径] [-data 全局数据目录] [-dsh-version 版本]（全局安装，默认 dataDir=安装 exe 同级 .truss）", true
+		return "用法: truss hook --event session-start|pre-tool|post-tool|stop [--dir 目录] [--host claude-code] [--route-by-session|--route-by-project] [--instance-dir 目录]（或 stdin JSON）\n      truss hook install --host claude-code [-dir 项目目录] [-exe truss 路径] [-data 数据目录]\n      truss hook install --host dsh [-exe truss 路径] [-data 兜底数据目录] [-instance-dir 实例注册目录] [-dsh-version 版本]（全局安装 hook dispatcher + MCP 会话 router 两个 bundle，默认 dataDir=安装 exe 同级 .truss）\n      truss hook install --host dsh -dir <项目或工作区> [-project <子项目>] [-exe ...] [-data ...]（写显式路由覆盖 truss.project/hook.json 或 <工作区>/.truss/hook.json）", true
 	case "mcp":
 		return "用法: truss mcp [-data 目录] [-addr 地址] [-allow-write]\n默认只读治理工具 + round 检查点；-allow-write 才暴露 workflow/run/answer/plan/plugin 写工具。", true
 	case "api":

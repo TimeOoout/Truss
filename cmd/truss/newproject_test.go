@@ -295,7 +295,7 @@ func TestCR383QuickstartAgentFirstAndDocsConsistent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"不会启动插件", "多项目与多实例", "一次只能指向其中一个实例"} {
+	for _, want := range []string{"不会启动插件", "多项目与多实例", "实例注册表", "按 Agent 会话路由", "route-by-project", "truss instance"} {
 		if !strings.Contains(hooksDoc, want) {
 			t.Fatalf("embedded docs agent-hooks missing %q", want)
 		}

@@ -1,6 +1,6 @@
 // 本文件（repl.go）：宿主启动后的交互 REPL —— 复用同一套 CLI 函数，不重新实现业务逻辑（M33）。
 //
-// truss: v2.7.5-alpha
+// truss: v2.7.7-alpha
 package main
 
 import (
@@ -187,6 +187,7 @@ func init() {
 			return runProject(hostFlagsForREPL("project", args, addr, dataDir))
 		},
 		"workspace": func(args []string, _, _ string) int { return runWorkspace(args) },
+		"instance":  func(args []string, _, _ string) int { return runInstance(args) },
 		"run": func(args []string, addr, dataDir string) int {
 			return runWorkflowCLI(hostFlagsForREPL("run", args, addr, dataDir))
 		},

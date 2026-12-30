@@ -1,6 +1,6 @@
 // 本文件（host.go）：宿主进程启动（默认入口与 `truss serve` 共用），含可选交互 REPL（M33）。
 //
-// truss: v2.7.5-alpha
+// truss: v2.7.7-alpha
 package main
 
 import (
@@ -53,6 +53,9 @@ func runHostWith(opts hostOptions, run hostRunner) int {
 		}
 		if err := os.WriteFile(filepath.Join(dataDir, "truss.addr"), []byte(actual+"\n"), 0o644); err != nil {
 			fmt.Fprintln(os.Stderr, "truss: 警告: 写宿主地址失败:", err)
+		}
+		if _, err := registerHostInstance(dataDir, actual); err != nil {
+			fmt.Fprintln(os.Stderr, "truss: 警告: 写实例注册失败:", err)
 		}
 	}
 	if opts.Repl {

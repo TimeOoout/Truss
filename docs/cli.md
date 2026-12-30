@@ -8,7 +8,7 @@
 
 `truss workbench [-no-open]` 读本地 admin token 申请一次性 60 秒 ticket 并打开 `/workbench/#ticket=...`；`truss plugin ui <plugin> [-no-open]` 同理申请插件 UI ticket（`truss_ui` cookie）。详见 [docs/workbench.md](workbench.md) 与 [docs/plugin-ui.md](plugin-ui.md)。
 
-不带子命令启动前台宿主时会进入 `truss>` REPL。REPL 与顶层 CLI 共用命令表：直接输入 `status`、`run ...`、`plugin ...`、`workflow ...`、`goal ...`、`workbench ...`、`hook install ...`、`version` 等（不要写 `truss` 前缀）；`help` 只列出 REPL 实际可用的命令，并单独注明 `serve` / `stop` / `mcp` 等必须在 REPL 外运行及原因。`pwd`、`project use <目录>`、`quit` / `exit` 是 REPL 专用命令；运行期 `hook` 事件模式需要独立 stdio。新增顶层命令时要同时同步 REPL 命令表、help 和 `repl_sync_test.go`。
+不带子命令启动前台宿主时会进入 `truss>` REPL。REPL 与顶层 CLI 共用命令表：直接输入 `status`、`run ...`、`plugin ...`、`workflow ...`、`instance ...`、`goal ...`、`workbench ...`、`hook install ...`、`version` 等（不要写 `truss` 前缀）；`help` 只列出 REPL 实际可用的命令，并单独注明 `serve` / `stop` / `mcp` 等必须在 REPL 外运行及原因。`pwd`、`project use <目录>`、`quit` / `exit` 是 REPL 专用命令；运行期 `hook` 事件模式需要独立 stdio。新增顶层命令时要同时同步 REPL 命令表、help 和 `repl_sync_test.go`。
 
 | HTTP | CLI |
 |---|---|
@@ -88,6 +88,24 @@ truss plugin call github.com/timeooout/lienis-memory@0.1.0 recall --input 'query
   ```
 
   `GET /v1/admin/projects` 与 `DELETE /v1/admin/projects/{id}` 仅接受 admin token（`X-Truss-Token: <data>/admin.token`）；无 token 或 project token 返回 `403`。`DELETE` 成功返回 `{"ok":true,"project":{...}}`（`registered/hasToken/inMemory/runtime/active` 为注销后的状态）；错误码：`400`（id 非法）、`404`（未注册/已注销）、`409`（有活动 run）。
+
+## 实例注册表（`truss instance`）
+
+DSH 的 hook dispatcher 与按会话 MCP router 用实例注册表自动发现每个 Truss 实例对应的 exe 与 dataDir；注册表默认位于 `<用户目录>/.truss/instances`，`TRUSS_INSTANCE_DIR` 或 `truss hook ... -instance-dir` 可覆盖。每个 `truss serve` 宿主就绪后自动写入 `<dataDir-id>.json`（持久保留，退出不删除）；注册项记录 `exe`、`dataDir`、`workspace`、`addr`、`pid`、`version`、`updatedAt`。路由时动态读取各实例 `<dataDir>/projects/*/root.txt`，所以项目新增/注销会立即反映。
+
+```bash
+truss instance list [-json]
+truss instance register -data <dataDir> [-exe <truss.exe>] [-workspace <工作区>] [-addr <地址>] [-version <版本>]
+truss instance unregister -data <dataDir>
+# 自定义注册目录时，CLI 与宿主使用同一个环境变量：
+$env:TRUSS_INSTANCE_DIR = 'E:\path\to\instances'
+truss instance list
+```
+
+- `register` 用于给升级前已在运行的旧宿主补登记；`exe` 默认当前进程，`addr`/`pid` 默认读 `<dataDir>/truss.addr`、`truss.pid`，`workspace` 默认取 dataDir 名为 `.truss` 时的父目录。
+- 匹配规则：cwd 位于已注册项目内时取最深的项目根（同一项目多个实例取最新注册）；否则如 cwd 位于实例 workspace 内且该 workspace 只注册了一个项目，则用该实例；workspace 多项目时需用 `truss.project/hook.json` 或 `<workspace>/.truss/hook.json` 的 `projectDir` 消歧。
+- 注册表、`-instance-dir` 与 hook/router 配置必须一致。受限环境（如 DSH 沙箱）若无法写用户目录，把注册目录放到共享可写路径，并让全局安装、router 配置、宿主启动环境（`TRUSS_INSTANCE_DIR`）与 `instance` 命令都指向它；`truss hook install --host dsh -instance-dir <目录>` 会把该路径写入 hook 命令与 router bundle。详见 [docs/agent-hooks.md](agent-hooks.md)。
+- 注册项可以指向项目外的 exe，仅使用自己信任的注册表和项目配置；`hook` / MCP 不会扫描任意目录或执行项目源码。
 
 ## 停止宿主（前台与 daemon）
 

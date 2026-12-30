@@ -7,7 +7,7 @@
 // 后面加一个子系统就要改一次 main。保持它是"壳"，加多少功能都不用动它。
 // 本文件（main.go）：进程入口：子命令分发、监听参数、信号处理。
 //
-// truss: v2.7.0-beta
+// truss: v2.7.7-alpha
 package main
 
 import (
@@ -78,6 +78,10 @@ func main() {
 	// `truss workspace ...`：TWC L1 的工作区配置校验入口（离线）。
 	if len(os.Args) > 1 && os.Args[1] == "workspace" {
 		os.Exit(runWorkspace(os.Args[2:]))
+	}
+	// `truss instance ...`：用户级 Truss 实例注册表（DSH hook/MCP 路由发现）。
+	if len(os.Args) > 1 && os.Args[1] == "instance" {
+		os.Exit(runInstance(os.Args[2:]))
 	}
 
 	// `truss mcp`：只读 MCP 治理面（stdio，JSON-RPC 2.0）。

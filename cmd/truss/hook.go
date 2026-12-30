@@ -3,7 +3,7 @@
 // 从一个规范化 JSON 事件（stdin）或 --event 读取会话事件：session-start 注入 workflow 约定，
 // pre-tool 在编辑工具前要求存在活动 round；输出 JSON（decision allow/block + context/message）。
 //
-// truss: v2.7.0-beta
+// truss: v2.7.7-alpha
 package main
 
 import (
@@ -601,13 +601,38 @@ func runHook(args []string) int {
 	host := fs.String("host", "", "宿主适配：generic / claude-code（默认从 hook_event_name 自动判断）")
 	toolFlag := fs.String("tool", "", "工具名（pre-tool / post-tool 时指定；等价于事件 JSON 的 tool/tool_name）")
 	routeBySession := fs.Bool("route-by-session", false, "DSH 多会话路由：按 session_id 校验 active round owner")
+	routeByProject := fs.Bool("route-by-project", false, "DSH 多实例路由：按 cwd 读取 hook.json / 实例注册表并转发给对应 truss 实例")
+	instanceDir := fs.String("instance-dir", "", "DSH 实例注册目录（默认 TRUSS_INSTANCE_DIR 或用户目录 .truss/instances）")
 	fs.StringVar(&hookDataDir, "data", defaultDataDir(), "Truss 数据目录")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+	prevInstanceDir := instanceRegistryDirOverride
+	defer func() { instanceRegistryDirOverride = prevInstanceDir }()
+	if v := strings.TrimSpace(*instanceDir); v != "" {
+		abs, err := filepath.Abs(v)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "truss hook: -instance-dir 无效:", err)
+			return 2
+		}
+		instanceRegistryDirOverride = filepath.Clean(abs)
+	} else if strings.TrimSpace(os.Getenv(instanceRegistryDirEnv)) == "" {
+		// 兼容升级前的 DSH bridge：旧命令只有 --data，没有 --instance-dir。
+		// 若全局 dataDir 下存在 instances/，把它当作本次路由的注册目录。
+		if data := strings.TrimSpace(hookDataDir); data != "" {
+			candidate := filepath.Join(data, "instances")
+			if info, err := os.Stat(candidate); err == nil && info.IsDir() {
+				instanceRegistryDirOverride = filepath.Clean(candidate)
+			}
+		}
+	}
+	if *routeByProject {
+		return runProjectHookDispatcher(*host, *dir, hookDataDir, os.Stdin, os.Stdout, os.Stderr)
+	}
 	var ev hookEvent
+	var raw []byte
 	if *eventName == "" {
-		raw, _ := io.ReadAll(io.LimitReader(os.Stdin, 1<<20))
+		raw, _ = io.ReadAll(io.LimitReader(os.Stdin, 1<<20))
 		if len(strings.TrimSpace(string(raw))) > 0 {
 			raw = bytes.TrimPrefix(raw, []byte{0xEF, 0xBB, 0xBF})
 			if err := json.Unmarshal(raw, &ev); err != nil {
@@ -648,6 +673,16 @@ func runHook(args []string) int {
 		fmt.Fprintln(os.Stderr, "用法: truss hook --event session-start|pre-tool|post-tool [--dir 项目目录]；也可从 stdin 读 {event,dir,cwd,tool}")
 		return 2
 	}
+	if *routeBySession {
+		handled, code, routeErr := maybeRouteHookBySession(raw, ev, selectedHost, hookDataDir, os.Stdout, os.Stderr)
+		if routeErr != nil {
+			fmt.Fprintln(os.Stderr, "truss hook:", routeErr)
+			return 1
+		}
+		if handled {
+			return code
+		}
+	}
 	startErr := ensureHookHost(ev)
 	res := hookDecision(ev)
 	if startErr != nil {
@@ -659,8 +694,8 @@ func runHook(args []string) int {
 		}
 		res.Message += startErr.Error()
 	}
-	raw, code := hookOutput(selectedHost, res)
-	fmt.Println(raw)
+	out, code := hookOutput(selectedHost, res)
+	fmt.Println(out)
 	return code
 }
 

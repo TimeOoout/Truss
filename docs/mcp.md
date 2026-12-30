@@ -110,6 +110,10 @@ MCP `initialize` 声明 `resources` 能力；客户端通过 `resources/list` �
 
 `truss://rule/<RULE-ID>`（如 `truss://rule/P-026`、`truss://rule/M-000`）返回 docs 中匹配该规则编号的表格行与来源，等价于 `truss explain <RULE-ID>`。规则编号格式不合法或文档中不存在时返回错误。规则按编号动态解析，不在 `resources/list` 中逐条枚举；`resources/list` 列出上面的固定资源和全部 `truss://doc/<topic>`。
 
+## DSH 按会话挂载
+
+DSH profile 可以安装 `truss-session-router` bundle，让每个 Agent 会话使用对应 Truss 实例的 MCP：router 在 `agent/created`（以及激活时对现有 Agent）按会话 cwd 查找实例注册表或 `hook.json`，再以 `serverName: truss` 挂载 `truss mcp -data <dataDir> [-allow-write]`。不传 `-addr`，所以 MCP server 从 `<dataDir>/truss.addr` 解析宿主地址；每个 Agent 的 `serverName` 在各自 scope 内独立，Truss 与 Bot-Lienis 会话互不冲突。没有匹配路由的会话不会得到 Truss MCP；`mcp.enabled=false` 也会跳过。启用 router 前需停用旧的、固定指向单个实例的全局 `truss-mcp` row。安装、实例注册表与 `hook.json` 见 [docs/agent-hooks.md](agent-hooks.md)。
+
 ## 边界
 
 - 未启动宿主 / 没有 `admin.token` 时，写工具返回清晰错误；

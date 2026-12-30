@@ -59,7 +59,7 @@ internal/support：低耦合工具（bus / logging / contractdocs / repocheck）
 
 | 包 | 职责 | 依赖 |
 |---|---|---|
-| `internal/contract/manifest` | 清单结构、严格解析（`M-000`）、结构规则 `M-001~M-022`、版本解析 | 标准库 |
+| `internal/contract/manifest` | 清单结构、严格解析（`M-000`）、结构规则 `M-001~M-023`、版本解析 | 标准库 |
 | `internal/contract/graph` | 把清单建成有向图：拓扑分层、环检测、幻影节点 | contract/manifest |
 | `internal/contract/gate` | 在图上执行 `G-001~G-006` 与批次规则 `M-016`，产出结构化诊断 | contract/graph, contract/manifest |
 | `internal/contract/repair` | 图编辑修复：操作原语、代价模型、贪心 + 前瞻、`Optimal` 穷举对照 | contract/gate, contract/graph, contract/manifest |
@@ -111,16 +111,16 @@ internal/support：低耦合工具（bus / logging / contractdocs / repocheck）
 ## 4. 数据布局
 
 ```text
-<data>/                         # 数据目录：默认 ./.truss，可用 -data 改
+<data>/                         # 数据目录：默认 exe 同级 .truss（TRUSS_DATA 可覆盖），可用 -data 改
 ├── index.json                     # 安装记录（原子写；version 字段写当前 truss 版本）
 ├── admin.token                    # 管理员令牌（0600；Windows 上非 ACL 隔离，审计 B3）
-├── .plugin/<name>-<version>/      # 产物 + manifest.json
+├── .plugin/<publisher>/<name>-<version>/  # 产物 + manifest.json（无 publisher 回退 .plugin/<name>-<version>/）
 ├── .data/<publisher>/<name>/      # 插件数据目录（跨版本保留）
 ├── .log/<会话>/                    # events.jsonl + framework.log + meta.json + crash-*.json
 ├── .toolchain/go/<version>/        # 按需下载的 Go 工具链
 ├── .toolchain/python/<version>/    # 按需下载的 Python 解释器
-├── src/<插件名>/                  页面「粘贴构建」写入的源码（长期保留）
-├── projects/<projectID>/          round 状态：rounds.json、rounds.lock、rounds/<roundId>.json、runs/…
+├── src/<publisher>/<name>/        页面「粘贴构建」写入的源码（长期保留；publisher 缺省为 unknown）
+├── projects/<projectID>/          round 状态：rounds.json、read_rounds.json、rounds.lock、rounds/<roundId>.json、runs/…
 └── .temp/                         构建临时区（装完只删本次的产物目录，回收空父目录）
     ├── .work/                      编译临时目录（go build 的工作目录）
     └── <publisher>/<插件名>/       产物 zip + manifest
@@ -170,7 +170,7 @@ workspace/                          # 可选示例：自描述工作区根（008
 
 ### 4.3 注册/目录概念（taxonomy）
 
-Truss 里几类“注册/目录”生命周期与信任边界不同，命名和归属固定如下。目标收敛包名见 `.devnote/0112` / `.devnote/0113`，落地前不提前占用。
+Truss 里几类“注册/目录”生命周期与信任边界不同，命名和归属固定如下（包划分与收敛见 `.devnote/0112` / `.devnote/0113`，均已落地）。
 
 | 术语 | 当前实现 | 持久化 | 不应承担 |
 |---|---|---|---|
@@ -180,11 +180,11 @@ Truss 里几类“注册/目录”生命周期与信任边界不同，命名和�
 | DSH 实例注册表（instance registry） | `internal/services/instanceregistry`（CLI 薄包装在 `cmd/truss/instance_registry.go`；JS router 另读 `root.txt`） | 用户级 `~/.truss/instances/*.json`（`TRUSS_INSTANCE_DIR` / `-instance-dir` 可覆盖） | 项目/插件注册 |
 | DSH 路由匹配（hook project route） | Go：`internal/services/dshroute`（含 dispatcher/子进程调用计划；`cmd/truss/hook_route.go` 仅事件 glue 与可替换执行入口）；JS：`cmd/truss/assets/dsh-router/index.js`（仍是双实现，Go/JS 共用 `truss.dsh-route/v1` fixture 契约） | 无状态 | 插件/项目注册 |
 
-- 只有 `internal/storage/registry` 可以叫插件 registry；其他统一用 `projectstore`、`projectcatalog`、`instanceregistry`、`dshroute` 等具体名称（目标包名见 0112/0113，迁移完成前不先占用）。
-- 迁移方向：项目注册文件读写 → `internal/storage/projectstore`；项目列表/离线摘要 → `internal/services/projectcatalog`；实例发现/健康/匹配 → `internal/services/instanceregistry`；DSH 路由匹配 → `internal/services/dshroute`，Go/JS 共用 `truss.dsh-route/v1` fixture（`internal/services/dshroute/testdata/dsh-route/cases.json`；Go `contract_test.go` 与 Node `cmd/truss/assets/dsh-router/router.test.mjs` 都读取它，CI 同时运行）；`cmd/truss` 只保留参数、stdin/stdout、退出码与 `truss mcp` 入口胶水（门禁见 `internal/support/repocheck/cmd_boundary_test.go`）。
+- 只有 `internal/storage/registry` 可以叫插件 registry；其他统一用 `projectstore`、`projectcatalog`、`instanceregistry`、`dshroute` 等具体名称（边界见 `.devnote/0112` / `.devnote/0113`）。
+- 落地边界（0112/0113 已完成）：项目注册文件读写在 `internal/storage/projectstore`；项目列表/离线摘要在 `internal/services/projectcatalog`；实例发现/健康/匹配在 `internal/services/instanceregistry`；DSH 路由匹配在 `internal/services/dshroute`，Go/JS 共用 `truss.dsh-route/v1` fixture（`internal/services/dshroute/testdata/dsh-route/cases.json`；Go `contract_test.go` 与 Node `cmd/truss/assets/dsh-router/router.test.mjs` 都读取它，CI 同时运行）；`cmd/truss` 只保留参数、stdin/stdout、退出码与 `truss mcp` 入口胶水（门禁见 `internal/support/repocheck/cmd_boundary_test.go`）。
 - 新代码不得在 `cmd/truss` 或 `internal/host` 新增 `*registry.go` 承载可复用格式/匹配逻辑；JS router 只读必要字段，不重新实现校验规则，读取失败 fail-closed 并提示。
-- 路由优先级与失败语义以 `docs/agent-hooks.md` 为准：显式 `hook.json` > 工作区 `.truss/hook.json`（带 `projectDir`）> 实例注册表 > 自身 exe + `--data` 兜底；显式配置非法、多项目 workspace 歧义必须 fail-closed；`mcp.enabled=false` 不回落注册表；注册表同项目取 `updatedAt` 最新、同时间按 id 稳定排序；子进程带 `TRUSS_HOOK_ROUTED=1` 防递归。
-- `stale` 与无 `addr` 实例记录不参与有效路由（0113 已实现，后续收紧无 `addr`）：有 `addr` 的注册项在 Go hook dispatcher 与 JS MCP router 选择候选前都会核对 `/healthz`；无应答、`pid` 或 `version` 与记录不一致即跳过。无 `addr` 的注册记录无法核对健康状态，也不再参与路由；同一项目有健康新旧记录时取健康候选中最新的 `updatedAt`，全部不可用时 Go 走兜底、JS 跳过 MCP。`instance list` 仍展示更细的 `pidAlive`/`staleReason` 供排查。
+- 路由优先级与失败语义以 `docs/agent-hooks.md` 为准：从 cwd 向上最近的显式配置（每层先 `truss.project/hook.json`，再看 `.truss/hook.json` 带 `projectDir`）> 实例注册表 > 自身 exe + `--data` 兜底；显式配置非法、多项目 workspace 歧义必须 fail-closed；`mcp.enabled=false` 不回落注册表；注册表同项目取健康候选中 `updatedAt` 最新、同时间按 id 稳定排序；子进程带 `TRUSS_HOOK_ROUTED=1` 防递归。
+- `stale` 与无 `addr` 实例记录不参与有效路由（0113 已实现）：有 `addr` 的注册项在 Go hook dispatcher 与 JS MCP router 选择候选前都会核对 `/healthz`；无应答、`pid` 或 `version` 与记录不一致即跳过。无 `addr` 的注册记录无法核对健康状态，也不再参与路由；同一项目有健康新旧记录时取健康候选中最新的 `updatedAt`，全部不可用时 Go 走兜底、JS 跳过 MCP。`instance list` 仍展示更细的 `pidAlive`/`staleReason` 供排查。
 - `--route-by-session` 的隐式注册表回退（0108 过渡兼容）已移除：`--route-by-session` 只保留 `session_id` 的 active round owner 校验；全局 hook 命令必须使用 `--route-by-project` + `--instance-dir`。旧配置需重新运行 `truss hook install --host dsh` 并重载/重启 DSH；未升级的旧调用不再自动按项目转发。
 - 信任边界：仅信任本机用户控制的注册表/项目配置（可指向项目外 exe/dataDir），不做网络发现/广播；注册文件不存 token/secret。
 
@@ -290,10 +290,10 @@ repair.Repair(manifests, cfg)
 
 | 面 | 措施 | 强度 |
 |---|---|---|
-| 安装/卸载 | 管理员令牌（`admin.token`，0600；Windows 上非 ACL 隔离）；Token 由用户手动粘贴到 /demo/，服务端不注入；Host 白名单仅允许回环地址（DNS rebinding 加固） | 强（默认拒绝，但不构成多用户隔离） |
+| 安装/卸载 | 管理员令牌（`admin.token`，0600；Windows 上非 ACL 隔离）；Token 由用户手动粘贴到 `/workbench/` 登录页（旧 `/demo/` 301 重定向到 `/workbench/`），服务端不注入；Host 白名单仅允许回环地址（DNS rebinding 加固） | 强（默认拒绝，但不构成多用户隔离） |
 | 插件 → 宿主 | 每插件独立令牌，身份由令牌解析 | 强 |
 | 宿主 → 插件 | `/call` 校验令牌 | 强 |
-| 文件访问 | 逻辑根约束（`plugin:` → 插件数据目录，`fs.*`；`workspace:` → 工作区共享区，`workspace.*`）+ 符号链接/junction 拦截 + 旧整文件 16 MiB 上限 / 句柄分块单次 1 MiB | 强（wasm 前唯一强制项）；wasm 另有单插件句柄/总读写配额 |
+| 文件访问 | 逻辑根约束（`plugin:` → 插件数据目录，`fs.*`；`workspace:` → 工作区共享区，`workspace.*`；生产宿主不配置 `workspace:` 根，调用 fail closed）+ 符号链接/junction 拦截 + 旧整文件 16 MiB 上限 / 句柄分块单次 1 MiB | 强（wasm 前唯一强制项）；wasm 另有单插件句柄/总读写配额 |
 | 插件行为 | 事后审计（`capability.call`） | 弱（exec 无法阻断，见 `.devnote/0009`） |
 
 ## 10. 版本与文档约定

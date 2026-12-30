@@ -40,7 +40,7 @@ truss workbench -no-open        # 只打印 URL
 - 页面默认每 2 秒自动刷新，页面不可见时暂停；顶栏 Auto-refresh 按钮可手动暂停/恢复，Refresh 可立即刷新。自动重绘保留已展开的 `<details>` 详情与页面滚动位置；焦点在输入框/下拉框或正在选中页面文本时暂缓 DOM 更新（快照仍更新，交互结束后下一个周期应用），手动 Refresh 立即重绘。操作按钮请求中禁用，成功/失败以 toast 提示；401 回到登录引导。Stop run 与 Reject approval 需确认。
 - Slice 1 覆盖审批与 run 控制；Slice 2–5 在其上补齐 round 控制、run/journal 详情、插件管理、Hooks 配置、Goals 控制和 SSE 实时流。
 
-## 后续切片（0101 Slice 2–5）
+## 已交付切片（0101 Slice 2–5）
 
 ### Rounds / Runs（Slice 2）
 

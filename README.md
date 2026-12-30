@@ -57,10 +57,10 @@ DSH 的安装是 profile 级的，装一次即可；Truss 不会自动修改 DSH
 
 Hook 与 MCP 的边界：宿主在事件发生时执行配置里的 hook 命令；`truss hook` 只读当前项目的 round / 规则并输出 allow/block 或提示词注入，**不会启动项目源码**。Claude Code 的项目级配置可让每个项目使用自己的 exe/dataDir。DSH 使用一次全局安装的两个 bundle：
 
-- **hook dispatcher**：按实例注册表或项目/工作区 `hook.json` 把事件转发给对应实例的 `truss.exe` 与 dataDir；旧 `--route-by-session` 命令也有隐式兼容路由。
+- **hook dispatcher**：用 `--route-by-project` 按实例注册表或项目/工作区 `hook.json` 把事件转发给对应实例的 `truss.exe` 与 dataDir；注册项必须有 `addr` 且通过 `/healthz` 核对（无应答或 pid/version 不一致的 stale 记录不参与路由）。旧 `--route-by-session` 隐式回退已移除，该 flag 现在只做 `session_id` 的 active round owner 校验。
 - **MCP 会话 router**：按每个 Agent 会话的 cwd 挂载对应实例的 `truss mcp`，Truss 会话与 Bot-Lienis 会话各自用 7777/7788 对应的 dataDir；没有路由的会话不会得到 Truss MCP。
 
-实例注册表默认在 `<用户目录>/.truss/instances`（`TRUSS_INSTANCE_DIR` / `-instance-dir` 可改），宿主就绪时自动登记，旧宿主可用 `truss instance register` 补登记。显式 `truss.project/hook.json` 或 `<workspace>/.truss/hook.json` 可覆盖自动发现（多项目 workspace、未注册实例或指定 exe/dataDir）。启用 MCP router 前要停用旧的全局 `truss-mcp` row，避免同名工具冲突；旧 DSH bridge 的 `--route-by-session` 命令可由新 exe 隐式路由，重启后切到完整 `--route-by-project`。见 [docs/agent-hooks.md](docs/agent-hooks.md) 与 devnote 0105/0108。DSH 依赖版本必须与运行版本精确匹配（读不到安装版本时默认回退 `0.4.0-rc.1`，可用 `-dsh-version` 指定）；按 Agent 挂载 MCP 需要 DSH >= 0.4.0-rc.1。
+实例注册表默认在 `<用户目录>/.truss/instances`（`TRUSS_INSTANCE_DIR` / `-instance-dir` 可改），宿主就绪时自动登记；旧宿主可用 `truss instance register` 补登记，但补登记时须确保 `<dataDir>/truss.addr` 存在或用 `-addr` 指定（无 `addr` 记录只列出、不参与路由）。显式 `truss.project/hook.json` 或 `<workspace>/.truss/hook.json` 可覆盖自动发现（多项目 workspace、未注册实例或指定 exe/dataDir）。启用 MCP router 前要停用旧的全局 `truss-mcp` row，避免同名工具冲突。旧 `--route-by-session` 隐式路由已移除：升级后需重新运行 `truss hook install --host dsh` 并重载/重启 DSH，使 hook 命令切换为 `--route-by-project --instance-dir`。见 [docs/agent-hooks.md](docs/agent-hooks.md) 与 devnote 0105/0108/0113。DSH 依赖版本必须与运行版本精确匹配（读不到安装版本时默认回退 `0.4.0-rc.1`，可用 `-dsh-version` 指定）；按 Agent 挂载 MCP 需要 DSH >= 0.4.0-rc.1。
 
 **确认生效**：新会话能看到 `[Truss hook]`；不开 round 改文件被拒，开好 write round 后放行。若没拦截，先检查会话是否重载；DSH 还要检查 bridge 插件是否安装。工作台 **Hooks** 页只证明文件存在，不证明 DSH 插件已加载。
 
@@ -222,7 +222,7 @@ go run ./cmd/truss workspace check .
 只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.7.9-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR 已验收闭合；实施使用反馈 009–018 修复；DSH 按项目/会话路由（实例注册表、dispatcher、`hook.json` 覆盖、按 Agent 作用域挂载的 MCP router）；新增 `truss docs dsh-plugin` 内嵌指南；exe 移除内嵌 `site-workflow`；修复实例注册表 019/020（宿主日志、实时核对与 stale 标记、注册写入回退）；v2 阶段继续 v2-19～v2-22 后续增强。
+当前为 **v2.7.9-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR 已验收闭合；实施使用反馈 009–018 修复；DSH 按项目/会话路由（Go/JS 共享 fixture、`/healthz` stale 过滤；无 `addr` 记录不参与路由）；新增 `truss docs dsh-plugin` 内嵌指南；exe 移除内嵌 `site-workflow`；修复实例注册表 019/020；0088 workflow inputs/RoundJournal、0112 cmd 边界、0114 覆盖率基线收口；v2-19 已完成，v2 阶段继续 v2-20～v2-22 后续增强。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 结构
@@ -231,11 +231,11 @@ go run ./cmd/truss workspace check .
 <summary>点击展开包结构（开发参考）</summary>
 
 ```text
-cmd/truss/                          程序入口（serve / build / run / project / workspace / mcp / twc）
+cmd/truss/                          程序入口与 CLI 边界（serve / build / run / project / workspace / mcp / twc / hook / workbench）；业务在 services 与 storage
 internal/app/                       唯一组合根：启动顺序、生命周期与 stack 装配
 
 # adapters — 外部协议边界
-internal/adapters/httpapi/          HTTP 路由、Host 白名单与内嵌演示页
+internal/adapters/httpapi/          HTTP 路由、Host 白名单、工作台 / 插件 Web UI 与旧 /demo/ 重定向
 internal/adapters/mcp/              MCP 治理面（stdio JSON-RPC；含 round_start/round_finish/twc_context）
 
 # host — 宿主进程与多项目运行时
@@ -248,7 +248,7 @@ internal/services/goalservice/      Goal 状态机：预算/重试/验收、goal
 internal/services/hookconfig/       Hook 提示词模板配置（默认模板、校验、global/project 合并、渲染、原子存取）
 internal/services/hookinstall/      Claude Code / DSH hook 安装：设置合并、bridge/router bundle 与 DSH 项目路由配置生成
 internal/services/instanceregistry/ 本机 Truss 实例注册表（读写、健康核对、实例视图、项目根发现与候选排序）
-internal/services/pluginconfig/     插件有效配置合并（默认 < 工作区 < 项目）
+internal/services/pluginconfig/     插件有效配置合并（插件默认 < 项目；workspace 已按 0082 解绑）
 internal/services/plugincatalog/    插件发现模型（列表摘要 / 工具 schema 详情 / 选择器解析；HTTP·MCP·CLI 共用）
 internal/services/projectcatalog/   项目目录/离线摘要模型与项目 ID 参数解析（在线/离线共用）
 internal/services/projecttemplates/ 新项目/工作区治理骨架生成与模板归档 export/import（默认 project/workspace、治理模板、workflow 行渲染）
@@ -286,16 +286,16 @@ internal/support/repocheck/         仓库自检门禁：文件头、文档事�
 
 # twc — TWC 领域内核（保持原位）
 twc/project/                        TWC 内核：项目规格 / WorkflowDAG 契约 + project check / 激活检查
-twc/workspace/                      TWC 内核：WorkspaceSpec + workspace check + 默认工作区 / runs
+twc/workspace/                      TWC 内核：WorkspaceSpec + workspace check（离线）；默认工作区 / runs 助手仅兼容导出，不参与生产运行时
 twc/workflow/                       TWC 内核：WorkflowDAG 执行引擎
 twc/planner/                        TWC 规划层契约：TwcPlan 请求/响应与 Planner 接口
 twc/round/                          v2-09：stateVersion + round start/finish + lease/fencing/context/handoff（dataDir RoundJournal）
 
 sdk/                                Go SDK（exec/wasm）与 sdk/python/truss_sdk.py
-templates/                          内嵌演示模板（demo-web）与模板源码
+templates/                          旧内嵌演示模板（demo-web；/ 与 /demo/ 已重定向到 /workbench/，仅测试/历史保留）
 tests/e2e/                          手工端到端冒烟脚本
 truss-plugins/timeooout-site-workflow/  文档站构建/校验 Python 插件（含 MkDocs hook）
-truss-plugins/timeooout-cr-ledger/      CR 台账 render/check/show Python 插件（cr 流）
+truss-plugins/timeooout-cr-ledger/      CR 台账 render/check/show Python 插件（独立；当前 cr.json 未引用，改 ledger 后直接运行 render/check）
 truss-plugins/timeooout-dev-workflow/   仓库开发工作流 Python 插件；scripts/ 放自检与分发辅助脚本
 docs/                               规格与专题文档
 .devnote/                           决策与理由（为什么这么选）

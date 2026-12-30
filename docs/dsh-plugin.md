@@ -131,7 +131,7 @@ export const inject = ['agents']
 export async function applyWith(ctx, rawConfig, mcpPlugin) {
   const mount = async (agent) => {
     const cwd = sessionCwd(ctx, agent) // workingDirectory.get，回退 session header.cwd
-    const route = resolveSessionRoute(cwd, options) // 显式 hook.json → 实例注册表
+    const route = await resolveSessionRouteAsync(cwd, options) // 显式 hook.json → 健康实例注册表
     if (route.skip) return
     const fiber = agent.ctx.plugin(mcpPlugin ?? trussMcpClient, buildMcpConfig(route, options))
     await fiber.await()
@@ -145,6 +145,7 @@ export async function applyWith(ctx, rawConfig, mcpPlugin) {
 
 - `ctx.on('agent/created', ...)` 的初始化监听会被 await，因此 `mount` 完成前 Agent 不会进入下一步；失败要 catch 并日志告警，不能让单个会话的 MCP 连接拖垮 Agent 创建。
 - `inject` 里只放 `agents`；`workingDirectory` 通过 `ctx.get('workingDirectory')` 可选读取，未安装该插件时回退到 `agent.session.header.cwd`。
+- `resolveSessionRouteAsync` 是实际挂载路径（先核对带 `addr` 实例的 `/healthz`，stale 或无 `addr` 跳过）；同步 `resolveSessionRoute` 仅保留为无健康预检的兼容入口。
 - mcp-client 配置是纯数据：`{ transport: 'stdio', serverName, command, args, env, cwd, toolLoading, startupTimeoutMs, failOnStartupError, reconnect, ... }`。要查最新字段用 `cordis_inspect` 的 `Config.listConfigs` 查 `@deepseek-ai/dsh-mcp-client` 的 schema。
 - 配置校验（schema、未知字段）出错时 fail-closed：给该会话跳过或报错日志，不要回退到错误实例。
 
@@ -164,7 +165,7 @@ DSH 通过 `plugin_manager` 工具或 Plugins 页面管理 profile：
 - `plugin_manager` 写操作需要 `danger-full-access` 或当次审批；它修改的是**当前 profile**，影响该 profile 的所有会话。
 - 修改 bundle 文件（例如重新运行 `truss hook install --host dsh` 生成新的 `index.js`）后，需要让运行中的 DSH 重新加载：`set_plugin` `enabled: true` 对已启用行可能 `changed:false` 但仍 `application: applied` 重新加载；不生效时重载/重启 DSH 或新开会话。Truss 文档里的“重载 hook/router”即此操作。
 - 安装在 `install_bundle` 后若报告依赖未满足/peer 提示，先在该 bundle 目录按 `package.json` 装好官方依赖，再重试 `install_bundle`；不要把第三方依赖混进 bundle。
-- 卸载旧 bundle 前确认没有其它行/配置引用它；Truss 的升级说明要求保留旧的 `@local/dsh-truss-hooks-bundle`，只停用固定实例的 `truss-mcp` 行。
+- 卸载旧 bundle 前确认没有其它行/配置引用它；安装/更新两个当前 bundle，只停用固定实例的 `truss-mcp` 行。若旧版 `@local/dsh-truss-hooks-bundle` 仍指向某个项目的 `.claude/settings.json`，或存在 `@local/dsh-truss-claude-hooks` / `hooks-claude-code-truss` 等旧验证残留，提醒用户先卸载旧 bundle（先取得同意）。
 
 ## 5. 从零写一个最小 bundle
 
@@ -226,11 +227,11 @@ Truss 自己的 DSH 集成全部由 `truss hook install --host dsh` 生成，源
 
 | 产物 | 源码 / 生成器 |
 |---|---|
-| hook bridge bundle | `cmd/truss/hook_install.go` 的 `writeDshHookBundle`（`package.json` / `cordis.patch.yml` / locale / icon） |
-| session router bundle 的 `index.js` | `cmd/truss/assets/dsh-router/index.js`（`//go:embed` 进 exe，生成时原样写出） |
-| session router bundle 的 `package.json` / patch | `cmd/truss/hook_install.go` 的 `writeDshRouterBundle` |
-| 安装提示 `truss-dsh-setup.md` | `cmd/truss/hook_install.go` 的 `dshHookPrompt` |
-| 全局 hook settings / 兜底 dataDir / 注册目录 | `installHookSettings` 与 `dshRouteHookCommand` |
+| hook bridge bundle | `internal/services/hookinstall/dsh_bundle.go` 的 `writeDshHookBundle`（`package.json` / `cordis.patch.yml` / locale / icon）；CLI 入口在 `cmd/truss/hook_install.go` |
+| session router bundle 的 `index.js` | `cmd/truss/assets/dsh-router/index.js`（`//go:embed` 进 exe 后由 `cmd/truss/hook_install.go` 传入 `hookinstall.InstallDSHHooks`，生成时原样写出） |
+| session router bundle 的 `package.json` / patch | `internal/services/hookinstall/dsh_bundle.go` 的 `writeDshRouterBundle` |
+| 安装提示 `truss-dsh-setup.md` | `internal/services/hookinstall/dsh_bundle.go` 的 `dshHookPrompt` |
+| 全局 hook settings / 兜底 dataDir / 注册目录 | `internal/services/hookinstall/hookinstall.go` 的 `installHookSettings` 与 `dshRouteHookCommand`；`dsh_bundle.go` 的 `InstallDSHHooks` 组装 |
 
 修改 router 逻辑的流程：
 

@@ -1,6 +1,6 @@
 # Truss 项目与工作区规格（TWC L1 schema `twc/v1`）
 
-> 对应版本：v2.4.0-alpha
+> 对应版本：v2.7.9-alpha（最后核对 2026-12-30）
 >
 > 状态：v2 的首个切片已实现（`twc/project` + `truss project check`，`twc/workspace` + `truss workspace check`）。
 > 这是**离线契约检查**，不依赖已安装插件，也不调用 LLM。
@@ -56,7 +56,7 @@ truss.workspace/
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
 | `schemaVersion` | string | 是 | `twc/v1` |
-| `inputs` | map | 否 | 0088 运行输入声明：`{type: string|number|boolean|object|array, required?, default?, description?}`；**input 名必须匹配 nameRE `^[a-z0-9][a-z0-9._-]*$`**（小写字母/数字开头，仅 a-z 0-9 . _ -；用 `display_name`，不要 camelCase `displayName`）；required 与 default 互斥，default 必须匹配 type |
+| `inputs` | map | 否 | 0088 运行输入声明：`{type: string|number|boolean|object|array, required?, default?, description?}`；**input 名必须匹配 nameRE `^[a-z0-9][a-z0-9._-]*$`**（小写字母/数字开头，仅 a-z 0-9 . _ -；用 `display_name`，不要 camelCase `displayName`）；required=true 与非 null default 互斥，default 必须匹配 type |
 | `nodes[].id` | string | 是 | 小写 slug，唯一 |
 | `nodes[].builtin` | string | 否 | 宿主内置任务名（dev-workflow 用，如 `project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`）；与 `plugin`+`tool` 互斥，且不参与插件声明检查 |
 | `nodes[].plugin` | string | 与 `builtin` 二选一 | 必须在本项目 `ProjectSpec.plugins` 中声明；与 `tool` 成对使用 |
@@ -84,7 +84,7 @@ decision 节点：`actor` 只能是 `agent` / `human`，`prompt` 必填；`optio
 `{ schemaVersion, id, version, description, compatible, params }`
 
 - `id`、`version`、`compatible`（兼容的 schema 版本，如 `twc/v1`）必填；
-- `params`：参数名 → `{type, description, required, default}`，type 同上枚举。
+- `params`：参数名 → `{type, description, required, default}`，type 与 Slot 相同（string/number/boolean/object/array/file）。
 
 ## 3. 工作区 Workspace（`truss.workspace/workspace.json`）
 
@@ -127,10 +127,9 @@ decision 节点：`actor` 只能是 `agent` / `human`，`prompt` 必填；`optio
 | `P-005` | error | 插件 id 非法、缺少 `version`，或 `config` 不是 JSON 对象 / 含疑似密钥字段 |
 | `P-006` | error | `acceptance` 为空或含空字符串 |
 | `P-007` | error | `failurePolicy` 非法 |
-| `P-008` | error | 工作区槽位不是 input/shared/output/tmp |
 | `P-010` | error | workflow 没有节点 |
 | `P-011` | error | 节点 id 缺失/非法/重复 |
-| `P-012` | error | 节点既没有 `builtin` 也没有 `plugin`+`tool`；或 `builtin` 与 `plugin`/`tool` 混用；或 builtin 名非法 |
+| `P-012` | error | 节点既没有 `builtin`、`plugin`+`tool` 也没有 `decision`；或 `builtin` 与 `plugin`/`tool` 混用；或 builtin 名非法 |
 | `P-013` | error | `after` 引用不存在或指向自身 |
 | `P-014` | error | workflow 的 `after` 存在环 |
 | `P-015` | error | 节点 `onFailure` 非法 |
@@ -147,6 +146,12 @@ decision 节点：`actor` 只能是 `agent` / `human`，`prompt` 必填；`optio
 | `P-025` | error | ProjectSpec `runsCacheMaxBytes` 为负数 |
 | `P-026` | error | decision 节点字段非法，或与 builtin/plugin/tool 混用 |
 | `P-027` | error | ProjectSpec `approvals.approver` 只能是 agent / human |
+| `P-030` | error | workflow 顶层 `inputs`：名字非法、`type` 不在枚举内，或 `required=true` 且 `default` 非 null |
+| `P-031` | error | workflow `inputs.<name>.default` 与声明的 `type` 不匹配 |
+| `P-032` | error | 只有 plugin+tool 节点可以写 `nodes[].inputs`（builtin/decision 写了报错） |
+| `P-033` | error | `nodes[].inputs` 的 `${...}` 引用必须整体为一个引用、`${inputs.name}` 必须已声明，且只支持 `${inputs.name}` / `${project.root}` / `${<node>.output}`（节点须存在） |
+
+> `P-008`（工作区槽位）随 0088 移除 `ProjectSpec.workspace` 后不再产生。
 
 ## 5. 用法
 
@@ -167,9 +172,9 @@ truss workspace check -json [目录]  # 工作区 Report JSON
 
 - **`project check` 不检查插件是否已安装、tool 是否存在**；激活期用 `project activate` 做安装/版本/硬依赖闭包检查（P-018，tool 存在性仍未查）。
 - **0088 inputs**：顶层 `inputs` 声明与节点 `inputs` 引用由 `project check` 静态校验；运行时 preflight 合并 default、拒绝未知 key、缺失必填（错误含名称与 description）及类型不符。CLI 用 `truss run --input key=value` / `--inputs-file <json>`；HTTP/MCP 传 `inputs` 对象；解析后的 inputs 写入 run.json。仅 plugin+tool 节点可配 inputs。
-- **builtin 任务已实现**（`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`，见 `internal/app/workflow.go`）；其中 `doc-sync` 只跑 `go test ./internal/support/repocheck`，不改写文档。
-- **`failurePolicy: retry` 目前仅 schema/校验**（工作流只看节点 `onFailure` 的 abort/skip）。旧 `nodes[].outputs`、`nodes[].slots`、`ProjectSpec.inputs|outputs|workspace` 已按 0088 删除（严格 JSON 遇到会报 P-000）。
-- **运行目录与逻辑根**：`twc/workflow` 引擎创建 `runs/workflows/<run-id>/{input,shared,output,tmp}`；生产 runtime 的 `project:` / `run:` 已接能力网关（SDK 统一发 `fs.read/write`，宿主按 path 前缀判 `project.read/write`、`run.read/write`）；`permissions` 白名单只读项目配置（显式 `[]` = 全拒绝）。`workspace:`/`workspace.*` 仅保留通用 capability API，生产 `NewCapabilityHost` 已按 0082 解绑、不配置 workspace 根。并发多 run 各用独立 runId/目录/记录，并发期间 `project:`/`run:` 根 fail closed。
-- **MCP 工具已实现**：`project_check` / `check` / `repair` dry-run / `status` / `logs` 之外，还有 `twc_context` / `round_start` / `round_finish` / `twc_plan`。
+- **builtin 任务已实现**：`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync` / `fix` / `consolidate`（见 `internal/services/devbuiltins/builtins.go`），以及记录类 `records-validate` / `index-build` / `cr-result` / `cr` / `cr-fix`（见 `internal/services/recordsbuiltins/builtins.go`，合并进同一张 Builtins 表）；其中 `doc-sync` 只跑 `go test ./internal/support/repocheck`，不改写文档，`fix` 只做 gofmt。
+- **`failurePolicy: retry` 目前仅 schema/校验**（工作流只看节点 `onFailure` 的 abort/skip）。旧 `nodes[].outputs`、`nodes[].slots`、`WorkflowDAG.outputs`、`ProjectSpec.inputs|outputs|workspace` 已按 0088 删除（严格 JSON 遇到会报 P-000）。
+- **运行目录与逻辑根**：`runhost` 通过 `runstore.EnsureRunDir` 创建 `runs/workflows/<run-id>/{input,shared,output,tmp}`；`twc/workflow.Run` 要求显式 `RunDir`，写入 `input/`、`output/` 节点文件；decision 节点由 `runhost` 回调写入 `decision/`；生产 runtime 的 `project:` / `run:` 已接能力网关（SDK 统一发 `fs.read/write`，宿主按 path 前缀判 `project.read/write`、`run.read/write`）；`permissions` 白名单只读项目配置（显式 `[]` = 全拒绝）。`workspace:`/`workspace.*` 仅保留通用 capability API，生产 `NewCapabilityHost` 已按 0082 解绑、不配置 workspace 根。并发多 run 各用独立 runId/目录/记录，并发期间 `project:`/`run:` 根 fail closed。
+- **MCP 工具已实现**：默认只读治理工具 + round 检查点（含 `round_journal`、`plugin_list`/`plugin_describe`、`goal_*` 等），`-allow-write` 追加具名写工具（`workflow_run`、`plugin_call`、`twc_plan` 等）；完整列表与边界见 `docs/mcp.md`。
 - **TWC L2 / L2.5**（澄清、候选 DAG 生成、缺口展开）与 `spec.json`：属于 v3。
-- **`failurePolicy: retry` 的运行时动作仍未消费**（slots/workspace 运行时裁剪同）；planner 宿主入口与写回（`/v1/twc/plan`、`twc_plan.go`/`twc_apply.go`，含 workflow id 选择）、SDK 事件总线 / wasm / Python 模式均已实现（见 ROADMAP 的 M22/M25/M10/M11）。
+- **`failurePolicy: retry` 的运行时动作仍未消费**；planner 宿主入口与写回（`/v1/twc/plan`、`internal/app/twc_plan.go` 与 `internal/services/twcplan/`，含 workflow id 选择）、SDK 事件总线 / wasm / Python 模式均已实现（见 ROADMAP 的 M22/M25/M10/M11）。

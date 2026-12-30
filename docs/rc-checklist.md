@@ -1,105 +1,114 @@
-# Truss v1.0.9-rc.4 · 跨机验证清单
+# Truss v2.7.9-alpha · 跨机验证清单
 
-> 目标：在**另一台干净的 Windows x64** 上确认「拷过去就能跑」。
+> 目标：在**另一台干净的 Windows x64** 上确认发布 exe 能独立启动，并完成工作台、校验/修复、插件安装、调用、卸载流程。
 > 环境要求：Windows 10/11 x64、有写权限的目录、7777 端口空闲。
-> **不需要安装 Go**——插件 zip 已经编好。
+> **不需要安装 Go**。宿主/工作台/`check`/`repair` 与 `truss build --target=python` 都不调用 Go 编译器；
+> 但启动/调用 Python 插件（内置 `dev-workflow`、`cr-ledger` 与下面的 `reader`）需要本机有 Python 3
+> （`TRUSS_PYTHON` 或 PATH 中的 `python3` / `python` / `py`）。没有 Python 时，插件安装后可以停在 `pending`，但无法启动或调用。
+> 发布不再附带 `rc/` 目录或预编译插件 zip：内置插件通过内嵌 bundle 安装，其他插件从源码构建或使用外部 zip。
 
 ## 0. 准备
 
-把整个 `rc/` 目录拷到目标机器，例如 `D:\truss-test\`：
+从 Releases 取得 `Still_Here-v2.7.9-alpha-truss.exe`（或本地构建后取自 `dist\`），放到一个干净目录，例如 `D:\truss-test\`：
 
 ```
-rc/
-├── truss.exe
-├── plugins/hello-exec.zip
-├── plugins/reader-exec.zip
-├── plugins/writer-exec.zip
-├── demo.md
-└── CHECKLIST.md      ← 本文件
+D:\truss-test\
+└── truss.exe
 ```
 
-在该目录打开 PowerShell，运行：
+在该目录打开 PowerShell：
+
+```powershell
+.\truss.exe version
+# 预期：truss version v2.7.9-alpha
+```
+
+> 数据目录默认是 exe 同级的 `.truss`（即 `D:\truss-test\.truss`），可用 `-data` 或 `TRUSS_DATA` 覆盖。
+
+## 1. 启动与工作台
 
 ```powershell
 .\truss.exe
 ```
 
-看到两行日志即启动成功：
+看到类似日志即启动成功（`root` 应为 `D:\truss-test\.truss`）：
 
 ```text
-INFO registry opened root=...\rc\.truss installed=0
-INFO truss started addr=127.0.0.1:7777
+INFO registry opened root=...\truss-test\.truss installed=0
+INFO truss started addr=127.0.0.1:7777 version=v2.7.9-alpha
 ```
 
-## 1. 页面与概览
+另开一个 PowerShell，登录工作台（也可以直接打开 `http://127.0.0.1:7777/workbench/`，用 `<data>\admin.token` 手动换会话）：
 
-- [ ] 浏览器打开 `http://127.0.0.1:7777/`，能看到顶部「版本 v1.0.9-rc.4 · 数据目录 ...」
-- [ ] 「概览」标签显示：已安装 0、运行中 0、能力调用 0
+```powershell
+.\truss.exe workbench
+```
 
-## 2. 校验与修复
+- [ ] 工作台打开；页脚显示 `Truss v2.7.9-alpha`
+- [ ] 「概览」显示版本、数据目录 `D:\truss-test\.truss`，已安装 0 / 运行中 0
+- [ ] 旧地址 `http://127.0.0.1:7777/demo/` 会跳到 `/workbench/`（旧的「校验与修复」页面已移除）
 
-- [ ] 选 **结构错误合集** → 校验 → 出现 M-002 / M-013 / M-021 / M-022
-- [ ] 选 **互为依赖（环）** → 修复 → 计划里是 `drop-hard`，`feasible=true`
-- [ ] 选 **能力越权（G-006）** → 校验 → 出现 `G-006 代码使用了未声明的能力 "fs.write"`
+## 2. 校验与修复（CLI）
 
-## 3. 安装插件
+把 [demo.md](demo.md) 第 1–3 步的 `struct.json`、`ring.json`、`g6.json` 放到 `D:\truss-test\`，然后在**宿主运行中**执行：
 
-- [ ] 「插件」→ 选 `plugins/hello-exec.zip` → 安装
-- [ ] 响应里 `activated: true`
-- [ ] 列表出现 `hello 1.0.0`，状态 `running`
-- [ ] 点「详情」→ 能看到清单原文，`observed.capabilitiesUsed` 为 `[]`
+```powershell
+.\truss.exe check struct.json             # 预期退出码 1；出现 M-002 / M-013 / M-021 / M-022
+.\truss.exe repair -budget 10 ring.json   # 预期退出码 0；feasible=true，drop-hard 代价 5
+.\truss.exe check g6.json                 # 预期退出码 1；出现 G-006 代码使用了未声明的能力 "fs.write"
+```
 
-## 4. 能力与审计
+- [ ] 结构错误被 M-002 / M-013 / M-021 / M-022 拦住
+- [ ] 环被修掉，计划为 `drop-hard`、`feasible=true`（样例无 `observed`，`status` 为 `structural_only`）
+- [ ] G-006 命中 `fs.write`；`unverified=false`
 
-- [ ] 安装 `reader-exec.zip` → 状态 `running`
-- [ ] 安装 `writer-exec.zip` → 状态 `running`（它的启动钩子会写 `boot.txt`）
-- [ ] 「事件」→ 刷新日志 → 能看到 `capability.call`，`plugin` 字段是 `writer`
-- [ ] 数据目录里确实出现 `boot.txt`：
-      `.truss\.data\github.com\timeooout\writer\boot.txt`
+## 3. 构建、安装、启动插件
+
+源码见 [demo.md](demo.md) 第 4 步（`reader/plugin.json` + `reader/plugin.py`）。在 `D:\truss-test\`：
+
+```powershell
+.\truss.exe build --target=python reader
+# 预期输出：.truss\.temp\reader-python.zip（python 目标不需要 Go）
+```
+
+- [ ] 构建成功，生成 `D:\truss-test\.truss\.temp\reader-python.zip` 与 `reader-manifest.json`
+- [ ] 工作台「插件管理」→「安装本地 zip」选该 zip（或 `.\truss.exe plugin install .truss\.temp\reader-python.zip`）
+- [ ] 响应 `activated: true`（只表示运行时栈 reload，不是插件进程已启动）
+- [ ] 列表出现 `reader 1.0.0`，状态 `pending`
+- [ ] 点「启动」（或 `.\truss.exe plugin open reader`）后状态 `running`
+
+## 4. 调用与审计
+
+```powershell
+.\truss.exe plugin call reader WriteNote   # → {"ok": true}
+.\truss.exe plugin call reader ReadNote    # → {"text": "hello from note"}
+```
+
+- [ ] 两次调用成功；工作台「日志查看」能看到 `capability.call`（`fs.write` / `fs.read`，`path` 为 `plugin:note.txt`），或 `.\truss.exe logs -lines 20` 里能看到
+- [ ] `capability.call` 的 `plugin` 为 `github.com/me/reader`；`plugin.standalone_call` 记录 `plugin=reader`、`tool=ReadNote`、`status=ok`
 
 ## 5. 卸载
 
-- [ ] 不勾「同时删除数据」→ 卸载 `writer` → 插件消失，但 `writer` 数据目录**还在**
-- [ ] 勾选它 → 卸载 `reader` → 数据目录**被删除**
+- [ ] 按默认方式卸载 `reader`（工作台「插件管理」→「卸载」，或 `.\truss.exe plugin uninstall reader`）→ 插件消失，但 `D:\truss-test\.truss\.data\github.com\me\reader\` **还在**
+- [ ] 从 `.\truss.exe plugin list` 取 `id`，执行 `.\truss.exe api DELETE "/v1/plugins/<id>?purge=1"` → 数据目录被删除
 
 ## 6. 异常路径（可选，但建议试）
 
-- [ ] 另开一个终端，在**同一目录**再启动一次 `truss.exe` → 应报「数据目录已被另一个 truss 进程占用」
-- [ ] 关掉第一个进程，再启动 → 能正常起来（说明残留锁被自动清理）
-- [ ] 把 `7777` 占用后再启动 → 日志出现「端口被占用，已自动顺延」，页面换端口
+- [ ] 另开一个终端，在**同一目录**再启动一次 `.\truss.exe` → 报「数据目录已被另一个 truss 进程占用（…，PID=…）；请用 truss status 查看或 truss stop 停止该实例，不要删除活锁」
+- [ ] 关掉第一个进程（或 `.\truss.exe stop`），再启动 → 能正常起来
+- [ ] 把 7777 占用后再启动 → 日志出现「端口被占用，已自动顺延」，实际端口在 `actual=` 字段，最多顺延 2 个端口
 
 ## 7. 收尾
 
-- [ ] 关闭进程后删除 `rc\.truss` 整个目录
-- [ ] 再次启动，确认能重新初始化（`installed=0`）
+- [ ] 停止宿主后删除 `D:\truss-test\.truss` 整个目录
+- [ ] 再次启动，确认重新初始化（`installed=0`）
 
-## 8. 从源码构建（可选，需要联网）
+## 8. 托管 Go 工具链（可选）
 
-`sources/` 里放了三个插件的源码（`plugin.json` + `main.go`）：
-
-```
-sources/hello/   sources/reader/   sources/writer/
-```
-
-在页面「构建」页的「源码目录」里填绝对路径，例如
-`D:\truss-test\rc\sources\hello`，点「构建」。
-
-- [ ] 首次构建会**自动下载 Go 工具链**（go1.27.5，约 100 MB）到 `<data>\.toolchain\`（默认 exe 同级 `.truss`，可用 `-data` / `TRUSS_DATA` 指定）
-- [ ] 下载完成后构建成功，插件包出现在 `<data>\.temp\<publisher>\<name>\`
-- [ ] 勾选「构建后立即安装」，列表出现新插件
-
-**关于自动下载**：
-
-| 情况 | 行为 |
-|---|---|
-| 本机没有 Go、有网络 | 自动下载并校验 sha256，之后复用 |
-| 本机 PATH 里有 Go | 托管工具链不可用时退回 PATH 的 `go` |
-| 没有网络、也没有 Go | 构建失败，错误里会说明取不到工具链 |
-| 想指定位置 | 环境变量 `TRUSS_TOOLCHAIN_DIR`（优先于 dataDir） |
-
-> `python` 目标只打包 `plugin.py` 与 SDK，不调用 Go 编译器，也不会解析或下载 Go 工具链；只有 `exec` / `wasm` 目标才需要 Go。
-
-> 只想验证「安装 + 运行」的话可以跳过本节——`plugins/` 里的 zip 已经编好。
+- 仅 `--target=exec` / `--target=wasm` 需要 Go。首次使用会按内置 SHA-256 下载 `go1.27.5`（约 100 MB）到 `<data>\.toolchain`；PATH 有 Go 时，托管工具链取不到会退回 PATH 的 `go`。
+- `TRUSS_TOOLCHAIN_DIR` 或 `truss build -data` 可改工具链位置（`TRUSS_TOOLCHAIN_DIR` 优先）。
+- 离线且没有 Go 时，exec / wasm 构建失败并说明取不到工具链；`python` 目标不受影响。
+- 工作台「构建插件」页只读；实际构建走 CLI `truss build`。默认输出到当前目录 `.truss\.temp\`；HTTP `POST /v1/build` 的产物在 `<data>\.temp\<publisher>\<name>\`（安装成功后清理本次构建目录，源码保留在 `<data>\src\`）。
 
 ## 结果记录
 
@@ -107,24 +116,22 @@ sources/hello/   sources/reader/   sources/writer/
 
 | 项 | 结果 | 备注 |
 |---|---|---|
-| 启动 | ✅ / ❌ | |
-| 页面 | | |
-| 校验/修复 | | |
-| 安装 hello | | |
-| 审计日志 | | |
+| 启动 / 版本 | ✅ / ❌ | |
+| 工作台 | | |
+| 校验 / 修复 | | |
+| 插件构建 / 安装 / 启动 | | |
+| 能力调用与审计 | | |
 | 卸载（保留 / purge） | | |
 | 单实例 / 端口顺延 | | |
 
 如果失败，请附上：
 
 1. 终端里最后 20 行输出；
-2. `rc\.truss\.log\<会话>\events-*.jsonl` 的最后几行；
+2. `<data>\.log\<会话>\events.jsonl`（轮转后为 `events-<seq>.jsonl`）的最后几行；
 3. 出错时的页面截图。
 
 ## 已知限制
 
-- 只验证 **Windows x64**；Linux/macOS 未验证（交叉编译需要单独处理插件产物）。
-- 页面「构建」功能需要本机有 Go（或联网下载工具链）；只做安装演示时用不到。
+- 本清单只覆盖 **Windows x64** 发布 exe；Linux 由 CI 覆盖，macOS 尚未验证（其他平台需从源码构建）。
+- 工作台「构建插件」页只读；exec / wasm 构建需要 Go（或联网下载托管工具链）。只做安装演示时用不到 Go；Python 插件需要本机 Python。
 - 程序未签名，首次运行可能被 SmartScreen 拦一次，选「仍要运行」。
-- 托管 Go 工具链目录跟随 Truss 数据目录的 `<data>\.toolchain`（`truss build` 新增 `-data`，默认与宿主相同的 `defaultDataDir`；REPL 内也会转发宿主 `-data`）；
-  `TRUSS_TOOLCHAIN_DIR` 仍可显式覆盖。

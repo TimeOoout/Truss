@@ -1,6 +1,6 @@
 # Truss 开发约定
 
-> 对应版本：v2.5.8-alpha（最后核对 2026-12-23）
+> 对应版本：v2.7.9-alpha（最后核对 2026-12-30）
 
 本文件是给人**和 AI** 共同遵守的工程约束。改动架构约定时先改这里，再改代码。
 进度与版本规则见 [ROADMAP.md](ROADMAP.md)；决策理由见 `.devnote/`。
@@ -10,8 +10,8 @@
 - Go 1.27，**CGO_ENABLED=0**，单文件交付，**零第三方依赖原则**（仅允许已论证的 wazero/x/sys；新增依赖必须在 `.devnote` 里论证并更新许可证记录）
 - 内嵌 HTTP：标准库 `net/http`（ServeMux 方法路由），只做入口与路由
 - exec 运行时：`os/exec` + localhost HTTP（**已实现**）
-- wasm 运行时：wazero v1.12.0（Apache-2.0，已引入依赖；运行时实现进行中，M10）
-- 托盘 / 官方 UI：未实现。引入任何 GUI 依赖都要先评估体积与平台风险
+- wasm 运行时：wazero v1.12.0（Apache-2.0，已引入依赖并实现，M10 已落地）
+- 本地 Web 工作台 / 插件 Web UI / 受控控制台已交付（0096/0099/0101）；旧 M16 Wails 桌面托盘外壳不做。引入任何 GUI 依赖都要先评估体积与平台风险
 
 ## 2. 分层与依赖方向
 
@@ -39,8 +39,8 @@ twc/*                        → contract（保留 twc 领域内既有依赖）
 
    | 形态 | 谁执行 | 强制力 |
    |---|---|---|
-   | native + wasm | **宿主**（import 调用） | **强**：不给 preopen 就接触不到文件系统 |
-   | native + exec | **SDK 在进程内执行** | 弱：不强制，但 SDK 必须上报审计事件 |
+   | SDK + wasm | **宿主**（import 调用） | **强**：不给 preopen 就接触不到文件系统 |
+   | SDK + exec / python | **SDK 在进程内执行** | 弱：不强制，但 SDK 必须上报审计事件 |
    | external | 插件自己 | 无：只能事后审计 |
 
    native 插件的 IO 走 `sdk`，不直接调 `os`；wasm 目标下 SDK 内部转给宿主，
@@ -55,7 +55,7 @@ twc/*                        → contract（保留 twc 领域内既有依赖）
 | 概念 | 字段 |
 |---|---|
 | 身份 | `id`（安装时分配的 UUIDv7）+ `publisher` + `name` + `version` |
-| 形态 | `mode`（`wasm` / `exec`）+ `sdk`（是否 SDK 开发）+ `stage` + `environments` |
+| 形态 | `mode`（`wasm` / `exec` / `python`）+ `sdk`（是否 SDK 开发）+ `stage` + `environments` |
 | 方法 | `tools`（含 JSON Schema），唯一对外接口 |
 | 引用 | 硬依赖 / 软依赖（`onFailure` 只细化软依赖） |
 | 能力 | `capabilities.provides` / `requires`，是鉴权与审计的依据 |
@@ -82,7 +82,7 @@ Gate 的规则都落在对象引用图上：无环、无幻影、版本可满足
 - 涉及进程的测试**直接跑**（`internal/platform/runtime` 会真的起子进程），不靠 `-short` 跳过。
 - 新增或收紧校验规则时，必须同步更新全部样本清单——否则测试会成片失败。
 - 提交前必须 `go vet ./...` 与 `go test ./...` 通过；其中 `internal/support/repocheck` 检查文件头存在与格式 / build tag 顺序 /
-  文档头版本格式 / README 包列表 / architecture 依赖表。
+  文档头版本格式 / README 包列表 / architecture 依赖表 / `cmd/truss` import 边界与层间依赖方向。
 - **测试按平台显式声明**：`runtime.GOOS` guard 或 build tag，不得依赖 Windows 语义（审计 A1）。
 
 ## 6. 提交规范
@@ -90,6 +90,7 @@ Gate 的规则都落在对象引用图上：无环、无幻影、版本可满足
 - 提交信息用祈使句，首行 <= 72 字符；中文可以。
 - 一个提交只做一件事；格式化与逻辑改动分开。
 - 改了行为就要在提交信息里说明**影响范围**（哪个包、哪个接口）。
+- 每个提交必须带 DCO 1.1 sign-off（`git commit -s`，`Signed-off-by:` trailer；姓名/邮箱可识别提交者）。
 
 ## 7. 版本与文档
 
@@ -99,17 +100,17 @@ Gate 的规则都落在对象引用图上：无环、无幻影、版本可满足
   路线/架构变更时做一次文件头审计（改说法与注释，改完再更新版本号）。
 - CR 产物必须带版本：评审结果开头写评审版本，`RESULT.md` 写 `更新前 → 更新后`。
 - **CR 编号全局递增**：`CR-001` 起连续编号，跨轮次不重置、不复用；撤销的条目留空号并注明。
-- **每个 CR 条目在 `.codereview/bugs/<日期>.md` 补四段**：现象 / 触发机制 / 修复 / 状态。
+- **CR 事实源**：`.codereview/ledger.json` 记录编号、等级、轮次、修复状态与验证证据；`.codereview/bugs/` 是迁移前的只读历史快照，不再追加；生成页由 `cr_ledger.py render` 重建。
 - **鉴权默认关闭即拒绝**：任何端点未配置令牌时返回 403；测试/调试必须显式开启 `Insecure`。
 - **Windows 上的 `0600` 不是 ACL 隔离**：文档不得声称"仅同一用户可读"（审计 B3）。
 - **CR 模板压缩**：每 1–2 个 minor 一轮 CR；评审 / 验收只保留结论、可执行项与台账（C1–C3）。
 
-## 8. 项目 / 工作区（v2：配置 + 部分运行时已落地）
+## 8. 项目 / 工作区（v2）
 
-- 自描述目录：`truss.workspace/workspace.json`、`truss.project/project.json`；`.truss/` 只是运行时目录。
-- 插件配置放项目配置 `plugins.<id>.config`（优先级：项目 > 工作区 > 插件默认）；密钥 / 令牌不进项目配置。
-- 能力路径使用逻辑根 `plugin:` / `project:` / `workspace:` / `run:`；普通插件不能读 `truss.project/`、`workspace.json`、`.truss/`。
-- 多会话状态确认走 `twc round start/finish` + stateVersion（乐观并发）；lease 后置。
+- 自描述目录：`truss.project/project.json`（项目契约）；`truss.workspace/workspace.json` 仅用于离线检查与自描述（0082 已从生产运行时解绑）；`.truss/` 通常是默认 dataDir/运行时目录。
+- 插件配置放项目配置 `plugins.<id>.config`（优先级：项目 > 插件默认；workspace 配置不再参与运行时）；密钥 / 令牌不进项目配置。
+- 能力路径使用逻辑根 `plugin:` / `project:` / `run:`（生产宿主按 0082 不配置 `workspace:` 根，显式调用 fail closed）；普通插件不能读 `truss.project/`、`workspace.json`、`.truss/`。
+- 多会话状态确认走 `twc round start/finish` + stateVersion；lease/fencing 已实现（`round renew`、等待/接管与过期处理，状态存宿主 dataDir）。
   详见 `.devnote/0019-multi-session-state.md`；配置 schema 与离线检查见 `.devnote/0024`；
   默认工作区/共享区见 `.devnote/0025`；插件配置见 `.devnote/0026`；工作流引擎见 `.devnote/0027`；
   安装容忍缺依赖与激活检查见 `.devnote/0028`。

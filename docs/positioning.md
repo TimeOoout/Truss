@@ -50,7 +50,7 @@ Core（工作区 / 调度 / 能力网关 / 运行时）
 - **TWC（Truss Workflow Composer）**：项目规划前端与规格编译器——把模糊需求收敛成 `ProjectSpec` + `WorkflowDAG` + `GapPluginSpec`；L1 是确定性契约（schema + `project check` + 自举），L2 是有限澄清 + 模板化合成，L2.5 是受约束缺口展开；**所有候选图必须过 Gate**，概率层不负责正确性。
 - **Gate / Repair**：安装期用图算法 + 代价模型把不可信声明修成可调度对象（183/183 达到穷举最优）；能力越权、环、幻影依赖都在这里被确定性拦截。
 - **Core**：自描述目录（`truss.project/`；`truss.workspace/` 仅保留离线检查与自描述，生产运行时已按 0082 解绑，像 `.idea`）、项目/workflow、跨插件调用、插件配置、能力网关、调度与隔离；`.truss/` 只做运行时（插件、令牌、数据）。
-- **MCP / 多会话协议**：Truss 不做编排者，而是提供 `context pack`、`round start/finish`、`stateVersion`、可选 lease、handoff——**每轮工作开始确认状态、结束跑检查并交接**；多会话单一职责、单写入者，上下文压缩不再等于失忆。
+- **MCP / 多会话协议**：Truss 不做编排者，而是提供 `context pack`、`round start/finish/renew`、`stateVersion`、lease/fencing、handoff——**每轮工作开始确认状态、结束跑检查并交接**；多会话单一职责、单写入者，上下文压缩不再等于失忆。
 - **dev-workflow 自举**：用 TWC 描述 Truss 自己的开发流程（check → test → vet → cross-build → doc-sync → CR → consolidate），规则归 L1、动作归 workflow、概率归 LLM——**先管住自己，再证明能管别人**。
 
 ## 五、版本与边界
@@ -67,4 +67,4 @@ Core（工作区 / 调度 / 能力网关 / 运行时）
 ---
 
 **状态说明**（避免把规划当已实现）：v1 能力（Gate/Repair、调度、能力网关）+ v2 已落地：TWC L1 的 project schema 与 check（`docs/twc-schemas.md`；`truss.workspace/` 仅保留离线检查与自描述，生产运行时已按 0082 解绑）、M23 插件配置、
-WorkflowDAG 执行引擎与 `runs/workflows/` 运行目录、workflow `inputs` 与 RoundJournal（0088）、多 workflow（`workflows/<id>.json`）、项目运行宿主入口/CLI/MCP、跨插件调用（`sdk.Call`/`plugin.call`）、事件总线、wasm/Python 运行时、TWC planner HTTP/写回、MCP 治理面（含 round/twc 工具）与多会话检查点协议（M30 round/lease/fencing/handoff，RoundJournal 存宿主 dataDir）、DSH 实例注册表与按项目/会话路由（0113，Go/JS 共享 fixture 与 stale 过滤）、插件 Web UI / 只读工作台 / 受控控制台（0096/0099/0101）。仍属后续：TWC L2/L2.5、云编译/签名市场，以及 `failurePolicy: retry` 等长尾。证据见 `docs/refs.md`、`docs/repair-eval.md`。
+WorkflowDAG 执行引擎与 `runs/workflows/` 运行目录、workflow `inputs` 与 RoundJournal（0088）、多 workflow（`workflows/<id>.json`）、项目运行宿主入口/CLI/MCP、跨插件调用（`sdk.Call`/`plugin.call`）、事件总线、wasm/Python 运行时、TWC planner HTTP/写回、MCP 治理面（含 round/twc 工具）与多会话检查点协议（M30 round/lease/fencing/handoff，RoundJournal 存宿主 dataDir）、DSH 实例注册表与按项目/会话路由（0113，Go/JS 共享 fixture 与 stale 过滤）、插件 Web UI / 只读工作台 / 受控控制台（0096/0099/0101）；`v2-19` 已收尾。仍属后续：v2-20～v2-22（共享缓存 / 组件包 / 文件访问审计，延后）、TWC L2/L2.5、云编译/签名市场，以及 `failurePolicy: retry` 等长尾。证据见 `docs/refs.md`、`docs/repair-eval.md`。

@@ -1,6 +1,6 @@
 # 项目工作流模板接口（`truss project init`）
 
-> 对应版本：v2.1.1-alpha（2026-12-18）
+> 对应版本：v2.7.9-alpha（最后核对 2026-12-30）
 >
 > 本文只描述 **`truss project init` 的模板接口**（如何用模板生成 `truss.project/`）。
 > 它不是 `truss.project/templates/<id>.json` 的 TemplateContract（那是项目内的缺口模板契约，见 `docs/twc-schemas.md`），也不是插件模板。
@@ -40,7 +40,7 @@ truss project init -list
 
 - 模板目录可以是「含 `truss.project/` 的包目录」，也可以直接指向「含 `project.json` 的项目目录」；
 - 文件必须是普通文件（拒绝符号链接等）；按相对路径复制，路径必须留在 `truss.project/` 内；
-- 所有文件按 UTF-8/字节读取，内容中的 `{{name}}` 替换为项目名（从目标项目目录 basename 清洗：小写、保留字母数字 `-_.`、其余替换为 `-`、空则 `project`）；
+- 所有文件按 UTF-8/字节读取，内容中的 `{{name}}` 替换为项目名（从目标项目目录 basename 清洗：小写、保留字母数字 `-_.`、其余替换为 `-`、去掉首尾 `-._`、空则 `project`）；
 - 输出文件权限统一 0644，目录 0755；
 - 模板不参与任何 workflow 执行；写入后仍由 `twc/project.CheckProjectDir` 校验。
 
@@ -86,7 +86,7 @@ my-template/
 4. 都不匹配 → 报错，并在错误中列出可选名称。
 
 - 同名时，存在的目录路径优先于内置；内置优先于 `<根>/<名称>`；
-- `-list` 列出内置模板（带描述）+ 外部根下的每个子目录（标 `external`）；
+- `-list` 列出内置模板（带描述）+ 外部根下含 `project.json`（或 `truss.project/project.json`）的子目录（标 `external`）；
 - 外部模板根不会递归扫描；目录名即模板名。
 
 ## 4. 内置模板
@@ -97,14 +97,14 @@ my-template/
 | `minimal` | `check` | 只有 project-check，适合作为自定义模板的起点 |
 
 内置模板源文件在 `cmd/truss/templates/<id>/truss.project/`；`project_templates.go` 用 `go:embed` 内嵌；
-`project.json.tmpl` 中 `{{name}}` 是占位符。`dist/<version>/templates/dev-workflow/` 放独立可读副本（由分发构建脚本从同源复制）。
+`project.json.tmpl` 中 `{{name}}` 是占位符。`dist/<version>/templates/{dev-workflow,minimal}/` 放独立可读副本（由 `truss-plugins/timeooout-dev-workflow/scripts/build_template_dist.py` 从同源复制）。
 
 > `doc-sync` 是 Truss 自举项目专用的 builtin（跑 `go test ./internal/support/repocheck`），**不在默认模板里**；独立项目需要时可手工加节点或替换成自己的任务。
-> 模板的节点/槽位/schema 变更属于 TWC L1 规则，先按 `docs/twc-schemas.md` 校验。
+> 模板的节点/`inputs`/schema 变更属于 TWC L1 规则，先按 `docs/twc-schemas.md` 校验。
 
 ## 5. 失败与边界
 
 - 模板缺 `project.json` 或 `workflows/<id>.json` → 失败；缺其他文件不要求；
-- 模板文件不合法（P-* / W-* / M-* 规则）→ `project init` 写入后校验失败，打印违规；不自动清理半成品，修正或重试 `-force`；
+- 模板文件不合法（P-* 规则；`project init` 只跑 `project.CheckProjectDir`）→ 写入后校验失败，打印违规；不自动清理半成品，修正或重试 `-force`；
 - 不覆盖已有 `truss.project`（除非 `-force`）；`-force` 不清除目标目录里模板没有的旧文件；
 - 不支持：远程模板仓库、模板版本/依赖声明、参数化变量（除 `{{name}}`）、模板内脚本/构建步骤；这些留待后续，不要依赖未声明行为。

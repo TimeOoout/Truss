@@ -23,7 +23,7 @@
 | `GET /v1/logs` | `truss logs [-lines N] [-json]` |
 | `POST /v1/check` | `truss check [manifest.json...]`（省略文件从 stdin 读） |
 | `POST /v1/repair` | `truss repair [-budget N] [manifest.json...]` |
-| `POST /v1/project/run` | `truss run [-workflow id] [目录]` |
+| `POST /v1/project/run` | `truss run [-workflow id] [--input key=value ...] [--inputs-file <json>] [-project 目录] [目录]` |
 | `POST /v1/project/run/async` | MCP `workflow_run` / `truss api`：返回预分配 runId 与状态；启动超过等待窗口仍成功返回该 `runId` + `status:"starting"`，用 `GET /v1/runs/{id}` 轮询，勿重试新建 run |
 | `GET /v1/runs` / `GET /v1/runs/{id}` | `truss run list` / `truss run get <run-id>` |
 | `POST /v1/runs/{id}/answer` | `truss twc answer -run <id> -node <id> -answer <文本>` |
@@ -49,7 +49,7 @@ truss api -token <plugin-token> -body '{"topic":"t","data":{}}' POST /v1/bus/pub
 truss api POST /v1/build -body @build-request.json
 ```
 
-## 插件发现与调用（`truss plugin list` / `describe` / `call`，016）
+## 插件发现与调用（`truss plugin list` / `describe` / `call`，016/0089）
 
 - `truss plugin list [-addr 地址] [-data 目录]` 调 `GET /v1/plugins`：每项含 `id`（安装记录 UUID）、`name`、`publisher`、`plugin`（`publisher/name` 或 `name`）、`version`、`nodeId`（`plugin@version`）、`mode`、`hash`、`installedAt`、`status:{state,layer,error?,note?}` 与 `tools:[{name,description}]`。工具摘要不内嵌 schema，列表保持轻量。
 - `truss plugin describe <selector> [-addr 地址] [-data 目录]` 调 `GET /v1/plugins/describe?plugin=<selector>`（也支持按 UUID 的路径形式 `GET /v1/plugins/{id}/describe`）：返回 `{"plugin":{...}}`，其中 `plugin.tools` 额外带完整 `inputSchema`、`outputSchema`、`capabilities`，可直接用于构造 `truss plugin call` 或 MCP `plugin_call` 的 `input`。
@@ -105,7 +105,7 @@ truss instance list
 - `register` 用于给升级前已在运行的旧宿主补登记；`exe` 默认当前进程，`addr`/`pid` 默认读 `<dataDir>/truss.addr`、`truss.pid`，`workspace` 默认取 dataDir 名为 `.truss` 时的父目录。
 - `list` 会实时向每个实例 `addr/healthz` 取 `version` 与 `pid`，并在 `-json` 中附带 `liveVersion`、`livePID`、`pidAlive`、`stale`、`staleReason`；记录与当前宿主不一致（`version`/`pid` 不同）、addr 无应答，或旧宿主（healthz 无 `pid`）且记录 pid 已不在时标 `stale`（文本输出带 `STALE(...)`）；healthz 报出的 `pid` 与记录一致时信任健康检查。发现过期记录时重新 `truss instance register` 或重启宿主自动更新。宿主写注册失败会记录到宿主日志 `host.ready.failed`（`events.jsonl` / `framework.log`，`truss logs` 可查），不只打 stderr。
 - 匹配规则：cwd 位于已注册项目内时取最深的项目根（同一项目多个实例取最新注册）；否则如 cwd 位于实例 workspace 内且该 workspace 只注册了一个项目，则用该实例；workspace 多项目时需用 `truss.project/hook.json` 或 `<workspace>/.truss/hook.json` 的 `projectDir` 消歧。注册项必须带 `addr` 且 `/healthz` 可核对；无 `addr`、无应答或 `pid`/`version` 不一致（stale）都跳过，不参与路由。离线补登记时请确保 `<dataDir>/truss.addr` 存在或用 `-addr` 指定。
-- 注册表、`-instance-dir` 与 hook/router 配置必须一致。受限环境（如 DSH 沙箱）若无法写用户目录，把注册目录放到共享可写路径，并让全局安装、router 配置、宿主启动环境（`TRUSS_INSTANCE_DIR`）与 `instance` 命令都指向它；`truss hook install --host dsh -instance-dir <目录>` 会把该路径写入 hook 命令与 router bundle。详见 [docs/agent-hooks.md](agent-hooks.md)。
+- 注册表、`-instance-dir` 与 hook/router 配置必须一致。受限环境（如 DSH 沙箱）若无法写用户目录，把注册目录放到共享可写路径，并让全局安装、router 配置、宿主启动环境（`TRUSS_INSTANCE_DIR`）与 `instance` 命令都指向它；`truss hook install --host dsh -instance-dir <目录>` 会把该路径写入 hook 命令与 router bundle。全局 hook 命令使用 `truss hook --host claude-code --route-by-project --data <兜底 dataDir> --instance-dir <注册目录>`；`--route-by-session` 只保留 session_id 的 active round owner 校验，不再触发隐式按项目路由（0113）。详见 [docs/agent-hooks.md](agent-hooks.md)。
 - `instance register` 在注册目录可写但创建临时文件被拒（`Access is denied`）时会回退为直接覆盖目标 JSON（无 BOM UTF-8）；仍失败时错误会提示改用 `-instance-dir` / `TRUSS_INSTANCE_DIR` 指向可写目录。不要手工用 PowerShell `Set-Content -Encoding UTF8` 改写注册 JSON（PowerShell 5 会写入 BOM，导致 `instance list` 解析失败）。
 - 注册项可以指向项目外的 exe，仅使用自己信任的注册表和项目配置；`hook` / MCP 不会扫描任意目录或执行项目源码。
 

@@ -1,6 +1,6 @@
 # MCP 治理面与写工具
 
-`truss mcp` 以 stdio 运行 MCP（JSON-RPC 2.0）。默认只暴露只读治理工具与 round 检查点写；写操作需要显式加 `-allow-write`，并且通过运行中的 Truss 宿主 HTTP 执行（读取 `-data` 下 `admin.token`，连接 `-addr`，默认 `127.0.0.1:7777`）。除工具外，MCP 还通过 `resources/list` / `resources/read` 按需提供内嵌的 docs/指南/规则，见下方 Resources 一节。
+`truss mcp` 以 stdio 运行 MCP（JSON-RPC 2.0）。默认只暴露只读治理工具与 round 检查点写；检查点之外的具名写操作需要显式加 `-allow-write`，并且通过运行中的 Truss 宿主 HTTP 执行（读取 `-data` 下 `admin.token`；未显式传 `-addr` 时先读 `<data>/truss.addr`，否则回退 `127.0.0.1:7777`）。除工具外，MCP 还通过 `resources/list` / `resources/read` 按需提供内嵌的 docs/指南/规则，见下方 Resources 一节。
 
 ```bash
 truss mcp -data .truss -addr 127.0.0.1:7777 -allow-write
@@ -30,7 +30,7 @@ truss mcp -data .truss -addr 127.0.0.1:7777 -allow-write
 | `plugin_describe` | 只读（宿主优先，离线回退） | 按 `plugin`（或 `id`）选择器返回单个插件的身份、运行状态与每个工具的 `description`/`inputSchema`/`outputSchema`/`capabilities`，供 `plugin_call` 选择插件和构造参数 |
 | `logs` | 只读 | 返回最近一个日志会话的事件（`events.jsonl` 末尾 N 条） |
 
-`round_start` / `round_finish` / `round_renew` 经宿主 HTTP + 项目令牌操作宿主 dataDir 的 `projects/<projectID>/rounds.json` 生命周期索引与 `rounds/<roundId>.json` RoundJournal，lease 也在该状态中；`round_state` / `round_journal` / `goal_status` / `goal_context` 同样经宿主 HTTP 读取。
+`round_start` / `round_finish` / `round_renew` 经宿主 HTTP + 项目令牌操作宿主 dataDir 的 `projects/<projectID>/rounds.json` 生命周期索引与 `rounds/<roundId>.json` RoundJournal，lease 也在该状态中；`access=read` 的只读 round 记录在同目录 `read_rounds.json`（不占写锁、不写 rounds.json/journal）。`round_state` / `round_journal` / `goal_status` / `goal_context` 同样经宿主 HTTP 读取。
 
 ### `-allow-write` 追加（具名写操作）
 

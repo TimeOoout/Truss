@@ -1,6 +1,6 @@
 # Truss Repair 评估（v1）
 
-> 对应版本：v1.0.9-beta（最后核对 2026-12-17）
+> 对应版本：v2.7.9-alpha（最后核对 2026-12-30）
 
 本文记录 `internal/contract/repair` 的修复质量实验：三段算法（贪心 → 前瞻 → 局部搜索）
 相对**状态空间穷举最优解**的差距。
@@ -66,7 +66,7 @@ a 的代码引用 c，b 的代码引用 c，c 依赖 b
 go test -tags eval -run TestAblation -v ./internal/contract/repair
 ```
 
-输出会打印三行统计与样本数。
+输出会打印样本数、三策略交集与三行策略统计。
 
 ## 6. 局限
 
@@ -75,5 +75,5 @@ go test -tags eval -run TestAblation -v ./internal/contract/repair
 - **生成器是简化的**：真实 LLM 生成物的缺陷分布尚未测量，随机模型只覆盖了四类。
 - **代价表固定**：结论建立在默认代价（5/3/2/1/1）上。改变代价假设是否改变排序，
   尚未验证——这是后续实验（代价敏感度）的内容。
-- **未覆盖 External 插件**：没有 `observed` 段时 Gate 跳过三条规则，
-  修复空间更小，未纳入本实验。
+- **未覆盖缺少 `observed` 段的插件**：没有 `observed` 段时 Gate 跳过 G-004/G-005/G-006，
+  修复空间更小，未纳入本实验（当前 manifest 只有 wasm / exec / python 三种模式，没有 External 模式）。

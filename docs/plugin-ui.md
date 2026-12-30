@@ -22,13 +22,13 @@
 
 受保护 UI 的规则：**有本作用域有效 cookie 直接进入；首次进入/无有效 cookie 用一次性 ticket 换 cookie**。`truss_workbench`（`Path=/`）与 `truss_ui`（`Path=/ui/<name>/`）身份、cookie、TTL 与权限互不复用；插件 UI 路由不得读取 workbench cookie。直接打开网址但无 cookie/ticket 只显示引导（运行 `truss workbench` / `truss plugin ui <name>`，或从工作台进入），不能自动签发 ticket。
 
-1. ticket 来源：CLI `truss plugin ui <name> [-no-open]`（或 `truss workbench`）读本地 `admin.token`；或已登录工作台带 `truss_workbench` cookie + CSRF 调 `POST /v1/plugins/<name>/ui-ticket` 申请。当前宿主也保留了 admin 令牌调用该接口的入口。手动 token 兜底只用于登录页提交换票，提交后清空，不写 storage。
+1. ticket 来源：CLI `truss plugin ui <name> [-no-open]` 读本地 `admin.token` 调 `POST /v1/plugins/<name>/ui-ticket`；或已登录工作台带 `truss_workbench` cookie + CSRF 调同一接口申请（即工作台插件页的 Open UI）。当前宿主也保留了 admin 令牌调用该接口的入口。手动 token 兜底只用于登录页提交换票，提交后清空，不写 storage。
 2. 在新 tab（或同一标签）打开返回的 `url`：`/ui/<name>/#ticket=...`；fragment 不发给服务器。`plugin ui` 会先打印 URL；如果浏览器没有自动打开，直接复制该 URL 即可（CLI 也会给出提示）。
 3. 薄壳页 `POST /ui/<name>/session` 提交 `{ticket}`：ticket 原子消费、TTL 60 秒、仅内存，成功后签发 `truss_ui` cookie（HttpOnly、SameSite=Strict、Path=/ui/<name>/、默认 30 分钟滑动、2 小时绝对上限；loopback HTTP 不设 Secure，滑动续期会重新 Set-Cookie（同一会话最多每 5 分钟续发一次，避免每个静态 asset 都 Set-Cookie）），并返回 `{ok:true,csrf,asset}`，同时清掉地址栏 ticket。`asset` 是本次会话的只读静态资源 token，供 sandbox iframe 使用。`GET /ui/<name>/session` 在已有 cookie 时也返回同一组 `csrf` / `asset` 与过期时间。卸载/升级插件、重启 Host 后旧 ticket/cookie/asset 失效。同一标签再贴入新的 `#ticket=` 时，壳页捕获 `hashchange`、换新 ticket 后整页重载，避免继续运行升级前的旧 JS/内联 bundle。
 4. 壳页在 `sandbox="allow-scripts"` 的 iframe 中加载 `/ui/<name>/assets/<asset>/<ui.entry>`（例如 `/ui/demo/assets/<48位token>/index.html`）；不带 `allow-same-origin`。**为什么资源路径带 asset token**：不透明源 iframe 发出的相对资源请求会被浏览器当作跨站，通常不携带 `SameSite=Strict` 的 `truss_ui` cookie，旧路径 `/assets/<entry>` 因此会 401。壳页把会话 asset token 放进 iframe 路径前缀后，页面内的相对 CSS/JS/图片（`./style.css`、`app.js`、`img/logo.png`，以及 CSS 内的相对 `url(...)`）都会自动继承该前缀，**不需要 cookie 也能加载**。asset token 仅允许该插件、该会话的 `GET/HEAD /assets/`，不能调用 `/api/*`；随会话 30 分钟滑动 / 2 小时绝对上限失效。旧的 `/ui/<name>/assets/<rel>` cookie 鉴权路径仍兼容直接访问，但 sandbox iframe 内不要依赖它。插件页顶层访问同样带 `Content-Security-Policy: sandbox allow-scripts`。assets 响应严格 MIME、`X-Content-Type-Options: nosniff`、`Cache-Control: no-store`，禁止目录列表与目录外文件。
 
 壳页与 iframe 只通过 `postMessage` 通信：iframe 页读取 `location.search` 的 `nonce`，向父页发送
-`{type:"truss.call",nonce,id,instance,tool,input}`（或 `type:"truss.calls"`），父页校验 `event.source` 与 nonce 后回 `{type:"truss.result",nonce,id,ok,data|error}`。加载时父页发 `{type:"truss.init",nonce,instances}`，`instances` 来自 `GET /ui/<name>/api/instances`。
+`{type:"truss.call",nonce,id,instance,tool,input}`（或 `type:"truss.calls"`），父页校验 `event.source` 与 nonce 后回 `{type:"truss.result",nonce,id,ok,data|error}`。加载时父页发 `{type:"truss.init",nonce,plugin,instances}`，`instances` 来自 `GET /ui/<name>/api/instances`。
 
 ## CSP 与可用资源
 
@@ -53,7 +53,7 @@
 
 ## UI API：instances、call 与返回值层级
 
-UI API（除壳页与静态资源外，`/session`、`/api/*` 必须携带 `truss_ui` cookie；写请求还必须带同源 `Origin` 与 `X-Truss-CSRF`；iframe 不能直接 fetch，必须走 `truss.call` bridge）：
+UI API（除壳页与静态资源外：`GET /session` 与 `/api/*` 必须携带 `truss_ui` cookie；`POST /session` 用一次性 ticket 换 cookie，不要求已有 cookie/CSRF，但带 `Origin` 时必须同源；`POST /api/call` 还要求同源 `Origin` 与 `X-Truss-CSRF`，`GET /api/calls` 要求 `X-Truss-CSRF`；iframe 不能直接 fetch，必须走 `truss.call` bridge）：
 
 - `GET /ui/<name>/session`：验证已有 cookie，返回 `{ok:true,csrf,asset,expiresAt,absoluteExpiresAt}`。
 - `GET /ui/<name>/api/instances`：返回 JSON 数组，每项形状为 `{id, kind, label, available}`：
@@ -103,9 +103,10 @@ Retry-After: 1
 
 | HTTP | `status` / 字段 | 含义与处理 |
 |---|---|---|
-| 400 | `unknown_instance` / `invalid_instance` / 输入错误 | instance 不存在/非法或 `input` 不是对象；检查 `/api/instances` 与工具参数 |
+| 400 | `invalid_instance` / 输入错误 | instance 格式非法或 `input` 不是对象；检查 `/api/instances` 与工具参数 |
 | 401 | — | 缺少/过期 UI 会话 cookie；重新运行 `truss plugin ui <name>` 或刷新工作台入口 |
 | 403 | — | CSRF/Origin 不匹配，或工具不在 UI 白名单 |
+| 404 | `unknown_instance` | instance 不存在、项目未注册或项目实例上下文不可用；检查 `/api/instances` |
 | 409 | `runtime_busy`（`Retry-After:2`） | 项目 workflow 正在运行；稍后重试 |
 | 409 | `approval_required` + `approvalId` | 调用需要人类审批；到工作台批准后重试，或提示审批 id |
 | 429 | `too_many_requests`（`Retry-After:1`） | 同一实例并发 UI 调用过多；稍后重试 |

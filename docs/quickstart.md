@@ -136,7 +136,7 @@ truss workspace check my-ws
 3. 校验/构建失败带 `ruleId` / `path`：查 `truss explain <RULE-ID>` 或 MCP resource `truss://rule/<ID>`。写插件前读 `truss docs plugin`（也支持 `truss docs workflow|schema|quickstart`）；MCP resources 同样按需提供这些文档内容。
 4. 需要 `devnote` / `cr` / `release` 流程时先 `truss workflow add <id>`。其中的 `decision(agent|human)` 节点会暂停 run：用 `truss twc answer -run <run-id> -node <node> -answer "<文本>"` 或 `POST /v1/runs/{id}/answer` 回答（等待时从另一终端/客户端操作）。
 5. 需要防 agent 绕过 round 时运行 `truss hook install --host claude-code -dir .`（写入/合并项目 `.claude/settings.json`）。DSH 用户运行一次 `truss hook install --host dsh`：它生成全局 hook dispatcher settings、hook bridge bundle、按会话挂载的 MCP router bundle，以及 `<data>/dsh-hooks/truss-dsh-setup.md` 交给 DSH agent 安装；每个 `truss serve` 宿主会把 exe/dataDir 自动登记到实例注册表（默认 `<用户目录>/.truss/instances`，可用 `-instance-dir` / `TRUSS_INSTANCE_DIR` 覆盖），旧宿主用 `truss instance register` 补登记。启用 router 前停用旧的全局 `truss-mcp` row；Truss 不改 DSH profile（详见 `docs/agent-hooks.md`）。需要 MCP 写工具时 `truss mcp -allow-write`（router 默认带 `-allow-write`，项目 `mcp.allowWrite:false` 可关）。
-   - Hook 只是宿主执行配置的命令；`truss hook` 读取 round/规则并输出 allow/block 或提示词注入，**不会启动插件或项目源码**。Claude Code 项目级 hook 可让每个项目用自己的 exe/dataDir；DSH 由全局 dispatcher 按实例注册表或显式 `truss.project/hook.json` / 工作区 `.truss/hook.json` 选择对应实例，MCP 按 Agent 会话 cwd 挂载对应实例的 MCP。workspace 下多项目或未注册实例用显式配置消歧；受限环境把注册目录放到共享可写路径，并让 hook install、router 配置、宿主 `TRUSS_INSTANCE_DIR` 与 `truss instance` 命令一致。
+   - Hook 只是宿主执行配置的命令；`truss hook` 读取 round/规则并输出 allow/block 或提示词注入，**不会启动插件或项目源码**。Claude Code 项目级 hook 可让每个项目用自己的 exe/dataDir；DSH 由全局 dispatcher 按实例注册表或显式 `truss.project/hook.json` / 工作区 `.truss/hook.json` 选择对应实例，MCP 按 Agent 会话 cwd 挂载对应实例的 MCP。注册项须带 `addr` 且通过 `/healthz` 核对（无应答或 pid/version 不一致的 stale 记录、以及无 `addr` 记录都不参与路由）；旧 `--route-by-session` 隐式路由已移除，升级后需重新运行 `truss hook install --host dsh` 并重载/重启 DSH 以使用 `--route-by-project --instance-dir`。workspace 下多项目或未注册实例用显式配置消歧；受限环境把注册目录放到共享可写路径，并让 hook install、router 配置、宿主 `TRUSS_INSTANCE_DIR` 与 `truss instance` 命令一致。
 6. 安装带 `ui` 的插件后主动告诉用户打开方式：`truss plugin ui <插件>`（或 `publisher/name`）；沙箱/无浏览器时用 `truss plugin ui <插件> -no-open` 打印一次性 URL（60 秒内有效，过期重跑）；或让用户从 `truss workbench` 插件页点 **Open UI**。没有 UI 的插件直接说明只提供工具调用。
 
 ## Template 往返
@@ -185,7 +185,7 @@ truss goal abort -reason "手动停止"
 
 - ROADMAP 顶部 ` ```truss-meta ` JSON：`schema: truss.roadmap/v1`、`updatedAt`、`currentVersion`、`latestRound`、`latestCommit`；里程碑/决策索引/轮次表由 `index-build` 重建。
 - devnote：顶部 ` ```truss-meta ` JSON（`schema: truss.devnote/v1`，id/title/date/status/milestones/roundId/crIds/supersedes/supersededBy），正文固定 `## 背景 / ## 备选方案 / ## 决策 / ## 后果`。
-- CR：`.codereview/<roundId>/round.json` 是唯一事实源（roundId/date/baseCommit/headCommit/status/reviewer/verifier/notesFile/findings[]/acceptance），README/RESULT/acceptance 是视图；已关闭 round 必须有 acceptance 与 evidence。
+- CR：`.codereview/<roundId>/round.json` 是该轮评审记录（roundId/date/baseCommit/headCommit/status/reviewer/verifier/notesFile/findings[]/acceptance），README/RESULT/acceptance 是视图；已关闭 round 必须有 acceptance 与 evidence。仓库级 CR 台账唯一事实源是 `.codereview/ledger.json`（`cr_ledger.py render/check` 生成 README/ROADMAP/STATUS/BACKLOG 视图）；`.codereview/bugs/` 是只读历史快照。
 - devnote workflow：project-check → agent 写 devnote → records-validate → index-build → project-check。
 - cr workflow：project-check → agent 写 round.json+README → records-validate → human disposition/acceptance → cr-result → index-build → doc-sync → project-check。
 - 不要手改 ROADMAP 派生表、`.devnote/README.md` 或 `.codereview/README.md`；只写结构化记录（devnote truss-meta / round.json），然后让 `index-build` 生成索引。

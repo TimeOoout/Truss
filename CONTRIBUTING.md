@@ -24,7 +24,7 @@ Signed-off-by: Your Real Name <you@example.com>
 ## Development basics
 
 - Version and test rules: see `ROADMAP.md` and `CONVENTIONS.md`.
-- Run `gofmt`, `go test ./...`, and keep documentation/architecture dependency tables in sync
+- Run `gofmt`, `go vet ./...`, `go test ./...`, and keep documentation/architecture dependency tables in sync
   (`internal/support/repocheck` has checks).
 - New third-party dependencies need a `.devnote` justification and license notice update
   (`THIRD_PARTY_NOTICES.md`, `docs/licenses.md`).
@@ -72,8 +72,10 @@ fixed state, verification evidence and P3 owner. Do not hand-edit the
 `CR-LEDGER` blocks in `README.md`, `ROADMAP.md` or `.codereview/README.md`, nor
 `.codereview/STATUS.md` and `.codereview/BACKLOG.md`.
 
-After changing the ledger, render and validate the views. The dedicated CR
-workflow runs the plugin tools automatically: `truss run -workflow cr .`.
+After changing the ledger, render and validate the views directly (or call the
+cr-ledger plugin's `render`/`check` tools). The current `cr` workflow is the
+records-contract flow (`review → records-validate → human-accept → cr-result →
+index-build → doc-sync → recheck`); it does **not** run cr-ledger render/check.
 For a direct local invocation:
 
 ```powershell

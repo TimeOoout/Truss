@@ -1,18 +1,20 @@
 # Manifest 规格（Truss Spec v1）
 
-> 对应版本：v2.7.5-alpha（最后核对 2026-12-29）
+> 对应版本：v2.7.9-alpha（最后核对 2026-12-30）
 
 > 本文是 Manifest 的唯一权威定义。`internal/contract/manifest` 的结构体、Gate 的校验规则、
 > SDK 的代码生成，三者都必须与本文一致；改动先从本文改起。
 
 ## 1. 文件形态
 
-一个插件包 = 两个文件：
+一个插件包 = 清单 + 入口产物（外加可选的附加文件）：
 
 ```
-plugin.wasm        （wasm）  或  <可执行文件>（exec）
 manifest.json      （本文定义的清单）
+plugin.wasm        （wasm）  或  <可执行文件>（exec）  或  plugin.py（python）
 ```
+
+Python 包还会带上同目录其它 flat `.py` 与构建器自动注入的 `truss_sdk.py`；声明了 `ui` 的插件会带上入口目录内的静态文件（见 `docs/plugin-ui.md`）。
 
 `manifest.json` 分两个顶层段：
 
@@ -41,6 +43,7 @@ build.json 是旧的」这种无法自检的状态；合在一个文件里，二
     "license": "MIT",
     "requiresTruss": "0.7.0",
     "mode": "wasm",
+    "sdk": true,
 
     "dependencies": {
       "hard": [
@@ -133,16 +136,16 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 | `M-002` | `name` 非空，只含 `[a-z0-9-]` | 否 |
 | `M-003` | `version` 是合法三段版本号 | 否 |
 | `M-004` | `mode` ∈ {`wasm`, `exec`, `python`}（python 为 M11 第一版） | 否 |
-| `M-005` | wasm 必须有 `runtime.entry`；exec / python 必须有 `runtime.command`，且**只能是插件目录内的纯文件名**（python 为脚本文件名；不能含 `/`、`\`、盘符、`.`、`..`） | 否 |
+| `M-005` | wasm 必须有 `runtime.entry`；exec / python 必须有 `runtime.command`，且**只能是插件目录内的纯文件名**（python 为脚本文件名；不能含 `/`、`\`、盘符，也不能是 `.` 或 `..`；`plugin.exe`/`plugin.py` 这类文件名合法） | 否 |
 | `M-006` | 工具名在插件内唯一 | 否 |
-| `M-007` | 每个工具的 `inputSchema` / `outputSchema` 必须是合法 JSON Schema | 否 |
+| `M-007` | 每个工具的 `inputSchema` / `outputSchema` 必须是 JSON 对象且带 `type` 字段（当前只做浅校验，不验证完整 JSON Schema） | 否 |
 | `M-008` | `tools[].capabilities` ⊆ `declared.capabilities.provides` | 否（v1 未实现自动补 provides） |
 | `M-009` | `declared.capabilities.requires` 中不得出现空串 | 否（v1 未实现自动删除） |
 | `M-010` | 依赖名不得与本插件同名 | 是（删边） |
 | `M-011` | `versionRange` 语法合法 | 否（无法推断作者意图，需重新生成） |
 | `M-012` | `id` 若给出，必须是合法 UUIDv7 | 否（v1 未实现自动清除） |
-| `M-013` | `publisher` 若给出，只含字母、数字、`.` `/` `-`（大小写不敏感，比较时统一小写） | 否 |
-| `M-014` | `license` 若给出，形如 SPDX 标识符（字母数字与 `.` `-` `+`） | 否 |
+| `M-013` | `publisher` 若给出，只含字母、数字、`.` `/` `-` 且以字母数字开头，按 `/` 分段后每段不能为空、`.` 或 `..`（大小写不敏感，比较时统一小写） | 否 |
+| `M-014` | `license` 若给出，形如 SPDX 标识符（以字母数字开头，只含字母数字与 `.` `-` `+`，长度 ≤ 64） | 否 |
 | `M-015` | `requiresTruss` 若给出，必须是三段版本号 | 否（v1 未实现自动清除） |
 | `M-017` | `hard` 依赖只能 `abort`；`soft` 依赖只能 `degrade` / `ignore`（省略等价于 `abort` / `degrade`） | 否 |
 | `M-018` | `observed.source` ∈ {`build`, `runtime`, `self-reported`}，可省略 | 否 |
@@ -151,6 +154,9 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 | `M-022` | `environments` 每项形如 `os` 或 `os/arch`（如 `windows`、`linux/amd64`） | 否 |
 | `M-023` | `config` 配置项名非空、`type` ∈ string/number/boolean/object/array、`default` 与 `type` 一致（M23） | 否 |
 | `M-019` | `runtime.health.type` ∈ {`http`, `call`, `tcp`, `none`}；`call` 必须指定存在的 `tool` | 否（v1 未实现自动补全） |
+| `M-UI-001` | 声明 `ui` 时 `ui.entry` 必须是包内独立子目录下的干净相对路径（不能为空、绝对路径、反斜杠、盘符或 `..` 穿越） | 否 |
+| `M-UI-002` | `ui.tools` 的每一项必须非空、不是 `__truss_event`，且引用已声明的普通工具 | 否 |
+| `M-UI-003` | `ui.tools` 不能重复 | 否 |
 
 > **「可修复」只列实现过的。** 早期版本把 M-008/M-009/M-011/M-012/M-015 标成可修复，
 > 但 `repair` 根本没有对应的操作原语——文档承诺了代码没做的事，比不承诺更糟。
@@ -207,7 +213,7 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 不是 `build` 时同样标 `unverified`——结论仍然给出，但必须让人知道它建立在自述数据上。
 
 **批次级规则**（`M-016`，由 Gate 在入口处理）：同一批清单里出现重复的
-`name@version`，或出现 `null` 元素。两者都会产生带 `path`（`manifests[i]`）
+`publisher/name@version`（无 publisher 时为 `name@version`），或出现 `null` 元素。两者都会产生带 `path`（`manifests[i]`）
 的诊断，而不是让 `graph.Build` 报一个调用方无法处理的错误。
 
 ### 4.3 缓存规则（`internal/contract/manifest` 负责）
@@ -275,33 +281,37 @@ Gate 的图编辑修复需要给每种操作定价。v1 的次序（从贵到便
 
 | 字段 | 来源 | 用途 |
 |---|---|---|
-| `pluginRefs` | AST 扫描：`truss.Call(<插件名>, ...)` 的第一个参数 | G-004 欠声明 / G-005 过度声明 |
-| `capabilitiesUsed` | AST 扫描：`truss.FS()` / `truss.Net()` 等入口，查「API → 能力名」映射表 | G-006 能力越权 |
-| `imports` | `go list -deps` 的第三方包集合 | 排查依赖污染（v1 只记录，不参与判定） |
+| `pluginRefs` | AST 扫描 `sdk.Call` 的静态字符串目标（见 `internal/platform/build/scan.go`） | G-004 欠声明 / G-005 过度声明 |
+| `capabilitiesUsed` | AST 扫描：`sdk.ReadFile` / `sdk.WriteFile` / `sdk.OpenFile` / `sdk.Stat` / `sdk.List` / `sdk.Call` / `sdk.Publish` / `sdk.Subscribe` 等入口，查「函数 → 能力名」映射表 | G-006 能力越权 |
+| `imports` | 预留字段；当前 `truss build` 不填充（可缺省） | 排查依赖污染（v1 只记录，不参与判定） |
 | `toolchain` | `go version` | 实验可复现性 |
 | `builtAt` | 构建时间（RFC3339） | 实验可复现性 |
 | `artifact` | 产物的 sha256 与字节数 | 校验「清单与二进制是一对」 |
+
+Python 目标（`--target=python`）目前不扫描 Go 源码，也不生成 `capabilitiesUsed`/`pluginRefs`；`observed` 只有 `source/toolchain/builtAt/artifact`，Gate 会据此标 `unverified`。
 
 ### 7.3 扫描算法
 
 接口约定写在 SDK 里，扫描器只认这几个形状：
 
 ```go
-// 跨插件调用：第一个参数必须是字符串字面量
-raw, err := truss.Call("storage-core", "Read", req)
+// 跨插件调用：目标插件名必须是字符串字面量
+raw, err := sdk.Call(ctx, "storage-core", "Read", req)   // → plugin.call
 
-// 宿主能力：按入口函数映射到能力名
-f, err := truss.FS().Open(path)      // → fs.read
-resp, err := truss.Net().Get(url)    // → net.out
+// 宿主能力：按 SDK 入口函数映射到能力名
+data, err := sdk.ReadFile(ctx, "plugin:data/a.txt")     // → fs.read
+err = sdk.WriteFile(ctx, "plugin:data/b.txt", data)     // → fs.write
 ```
 
 扫描骨架（`truss build` 的一部分）：
 
 ```
-for each .go 文件:
+for each .go 文件（递归子目录，跳过隐藏目录与 _test.go）:
     ast.Inspect:
-        若节点是 CallExpr 且被调函数是 sdk.ReadFile / sdk.WriteFile:
-            查映射表 → capabilitiesUsed += 能力名（fs.read / fs.write）
+        若节点是 sdk 别名包的 CallExpr:
+            按 capabilityFns 映射函数名 → capabilitiesUsed += 能力名
+            （ReadFile/WriteFile/OpenFile/Stat/List/Call/Publish/Subscribe）
+            Call 的字符串字面量目标 → pluginRefs += 插件名
 ```
 
 ### 7.4 已知限制
@@ -309,8 +319,8 @@ for each .go 文件:
 **只认字面量。** 下面这种写法扫不出来：
 
 ```go
-target := pickFromConfig()          // 插件名来自配置
-truss.Call(target, "Read", req)     // AST 看不到具体值
+target := pickFromConfig()             // 插件名来自配置
+sdk.Call(ctx, target, "Read", req)     // AST 看不到具体值
 ```
 
 后果是 `pluginRefs` 里缺这一项，于是 `declared - refs` 会把它误判成「过度声明」。

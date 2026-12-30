@@ -42,7 +42,7 @@ echo '{"event":"session-start","dir":"."}' | truss hook
 
 ### Claude Code adapter
 
-`--host claude-code`（或 stdin 带 `hook_event_name` 时自动识别）输出 Claude Code hooks 的 `hookSpecificOutput` 形状：`SessionStart` / `UserPromptSubmit` 注入 `additionalContext`，`PreToolUse` 编辑类工具在无活动 round 时返回 `permissionDecision:"deny"`，`PostToolUse` 返回提醒 context。安装器默认只注册 `SessionStart`（不注册 `UserPromptSubmit`，原因见下）；`UserPromptSubmit` 仍可由自定义配置或 `--event user-prompt-submit` 触发。示例 `.claude/settings.json`（命令路径按本机 `truss` 可执行文件调整）：
+`--host claude-code`（或 stdin 带 `hook_event_name` 时自动识别）输出 Claude Code hooks 的 `hookSpecificOutput` 形状：`SessionStart` / `UserPromptSubmit` 注入 `additionalContext`，`PreToolUse` 编辑类工具在无活动 round 时返回 `permissionDecision:"deny"`，`PostToolUse` 返回提醒 context。安装器默认不注册 `UserPromptSubmit`（原因见下），注入提示词由 `SessionStart` 承担，并注册 `PreToolUse`、`PostToolUse`、`Stop`、`SubagentStop`；`UserPromptSubmit` 仍可由自定义配置或 `--event user-prompt-submit` 触发。示例 `.claude/settings.json`（命令路径按本机 `truss` 可执行文件调整）：
 
 ```json
 {
@@ -104,9 +104,9 @@ truss hook install --host dsh [-exe /abs/path/truss] [-data /abs/path/.truss] \
 - 匹配时动态读取每个实例 `<dataDir>/projects/*/root.txt`，忽略 `_old*` 与已失效的项目根；项目新增/注销不需要同步注册表。
 - **stale 过滤**：选择路由候选前，注册项必须带 `addr` 才会核对 `/healthz`；无应答、`pid` 或 `version` 与记录不一致即视为 stale 并跳过。无 `addr` 的记录无法核对，也不参与路由。全部候选不可用时，hook dispatcher 走自身 exe + `--data` 兜底，MCP router 跳过挂载。
 - 匹配规则：
-  1. 会话 `cwd` 在某个已注册项目内：取最深的项目根；同一项目有多个实例注册时取 `updatedAt` 最新的一条。
-  2. 否则，若 `cwd` 在某个实例 `workspace` 内且该 workspace 只对应一个已注册项目：用该实例。这覆盖“Bot 会话 cwd 在 `Bot-Lienis` 根、Truss 项目在 `lienis-assistant` 子目录”的情况。
-  3. `workspace` 下有多个项目，或 cwd 命中多个项目根：报歧义，用显式 `hook.json` 的 `projectDir` 消解；不会猜测。
+  1. 会话 `cwd` 在某个已注册项目内：取最深的项目根；同一项目有多个健康实例注册时取 `updatedAt` 最新的一条。
+  2. 否则，若 `cwd` 在某个健康实例的 `workspace` 内且该 workspace 只对应一个已注册项目：用该实例。这覆盖“Bot 会话 cwd 在 `Bot-Lienis` 根、Truss 项目在 `lienis-assistant` 子目录”的情况。
+  3. `workspace` 下有多个项目，或 cwd 在同一深度命中多个项目根：报歧义，用显式 `hook.json` 的 `projectDir` 消解；不会猜测。
 - 注册项的 `exe`/`dataDir` 不存在时按失败处理，不静默回退到别的实例。
 - 注册表和 `hook.json` 可以指向项目外的 exe，只应使用自己信任的注册表和项目配置；Truss 不扫描任意目录、不执行项目源码。
 

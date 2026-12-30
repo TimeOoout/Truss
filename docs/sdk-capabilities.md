@@ -1,6 +1,6 @@
 # SDK 能力清单
 
-> 版本：`v2.7.5-alpha`（2026-12-29）· 变更时同步 `.devnote` 与 ROADMAP
+> 版本：`v2.7.9-alpha`（最后核对 2026-12-30）· 变更时同步 `.devnote` 与 ROADMAP
 
 ## 运行时矩阵
 
@@ -14,7 +14,7 @@
 | `ReadFile(ctx, path)` | ✅ `fs.read` | ✅ stdio 能力桥 → 宿主网关/审计 | ✅ `read_file(path)`（走 /v1/capability） |
 | `WriteFile(ctx, path, data)` | ✅ `fs.write` | ✅ stdio 能力桥 → 宿主网关/审计 | ✅ `write_file(path, data)` |
 | `DataDir(ctx)` | ✅ 宿主数据目录 | ✅ `TRUSS_PLUGIN_DATA` 环境变量 | ✅ `data_dir()` |
-| `Call(ctx, plugin, tool, input)` | ✅ `plugin.call`（依赖边/深度/审计） | ✅ stdio 桥 → `plugin.call`（depth 传递 `CallDepth(ctx)` +1） | ✅ `call(plugin, tool, input)`（depth header 传递） |
+| `Call(ctx, plugin, tool, input)` | ✅ `plugin.call`（依赖边/深度/审计） | ✅ stdio 桥 → `plugin.call`（depth 取当前请求 depth +1） | ✅ `call(plugin, tool, input)`（depth header 传递） |
 | `Publish(ctx, topic, data)` | ✅ `bus.publish` | ✅ stdio 桥 → `bus.publish` | ✅ `publish(topic, data)` |
 | `Subscribe(ctx, topic, handler)` | ✅ `bus.subscribe` + `__truss_event` | ✅ stdio 桥 → `bus.subscribe` + `__truss_event` 分发 | ✅ `subscribe(topic, handler)` |
 | 事件内建保留工具 `__truss_event` | ✅ | ✅ | ✅ |
@@ -33,7 +33,7 @@
 - 说明：
   - exec 通过 localhost HTTP + `X-Truss-Token`；wasm 通过 wazero + stdin/stdout NDJSON 能力桥，不 preopen 文件系统、不接网络；
   - 启动参数：构建源 `plugin.json` 顶层 `args` 写入 `declared.runtime.args`；exec 作为进程参数，wasm 作为 WASI 参数。Windows 下 Truss 拉起的插件主进程、Python 探活与 venv/pip 辅助进程默认隐藏控制台窗口（`CREATE_NO_WINDOW` + `HideWindow`），不再为每个插件弹出黑框；
-  - wasm 的 `__truss_event` 由 `sdk/serve_wasip1.go` 按 topic 分发；wasm 的 `Call` 深度来自 `CallDepth(ctx)` 递推（请求带 depth，SDK 回传 depth+1）；
+  - wasm 的 `__truss_event` 由 `sdk/serve_wasip1.go` 入口调用 `deliverWasmEvent`（`sdk/capability_wasip1.go`）按 topic 分发；wasm 的 `Call` 深度取当前请求的 `depth`（工具执行前绑定）并回传 `depth+1`；
   - wasm Startup 已可用宿主能力（initWasmIO 在 Startup 之前，宿主 ready 循环处理 host_id）；
   - `fs.stat`/`fs.list` 通过新增 `sdk.Stat` / `sdk.List` 可用。
   - 句柄表在 `runtime.Wasm` 实例内（`map[handle]fileHandle{path, openedBy, ...}`），`openedBy` = 当前插件名；伪造、已关闭、别的插件/实例的 handle 都被明确拒绝。`fs.open` 仍经 `capability.Host` 的逻辑根/白名单/符号链接检查与 `fs.open` 审计；`ReadAt` 用已打开文件的 `ReadAt` 分块，不读整个文件。实例超时、`Stop`、崩溃退出会关闭并清空全部句柄。

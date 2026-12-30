@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/TimeOoout/truss/internal/contract/records"
+	"github.com/TimeOoout/truss/internal/services/projecttemplates"
 	"github.com/TimeOoout/truss/twc/project"
 )
 
@@ -240,48 +241,7 @@ func workflowDescription(id string) string {
 
 // addWorkflowRowsToRoadmap 在 ROADMAP.md 的 Workflows 章节追加未列出的 workflow 行。
 func addWorkflowRowsToRoadmap(text string, ids []string) string {
-	lines := strings.Split(text, "\n")
-	start, end := -1, len(lines)
-	for i, line := range lines {
-		if strings.TrimSpace(line) == "## Workflows" {
-			start = i
-			for j := i + 1; j < len(lines); j++ {
-				if strings.HasPrefix(lines[j], "## ") {
-					end = j
-					break
-				}
-			}
-			break
-		}
-	}
-	if start < 0 {
-		return text
-	}
-	sec := strings.Join(lines[start:end], "\n")
-	var add []string
-	for _, id := range ids {
-		id = strings.TrimSpace(id)
-		if id == "" || strings.Contains(sec, "](truss.project/workflows/"+id+".json)") {
-			continue
-		}
-		add = append(add, fmt.Sprintf("| [%s](truss.project/workflows/%s.json) | %s |", id, id, workflowDescription(id)))
-	}
-	if len(add) == 0 {
-		return text
-	}
-	lastTable := -1
-	for i := start + 1; i < end; i++ {
-		if strings.HasPrefix(strings.TrimSpace(lines[i]), "|") {
-			lastTable = i
-		}
-	}
-	if lastTable < 0 {
-		lastTable = start + 1
-	}
-	out := append([]string{}, lines[:lastTable+1]...)
-	out = append(out, add...)
-	out = append(out, lines[lastTable+1:]...)
-	return strings.Join(out, "\n")
+	return projecttemplates.AddWorkflowRowsToRoadmap(text, ids)
 }
 
 func addWorkflowToRoadmap(root, id string) error {

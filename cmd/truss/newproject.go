@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/TimeOoout/truss/internal/contract/records"
+	"github.com/TimeOoout/truss/internal/services/projecttemplates"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/workspace"
 )
@@ -318,33 +319,15 @@ func registerInWorkspace(ws *existingWorkspace, abs, id string) ([]byte, error) 
 }
 
 func newWorkspaceBytes(name string, projects []workspace.ProjectRef) []byte {
-	spec := workspace.Workspace{
-		SchemaVersion: workspace.SchemaVersion,
-		Name:          name,
-		Description:   name + " workspace（由 truss new 创建）",
-		Projects:      projects,
-	}
-	raw, _ := json.MarshalIndent(spec, "", "  ")
-	return append(raw, '\n')
+	return projecttemplates.NewWorkspaceBytes(name, projects)
 }
 
 func defaultProjectBytes(name string) []byte {
-	spec := map[string]any{
-		"schemaVersion": "twc/v1",
-		"name":          name,
-		"description":   name + " 项目契约；当前目标/里程碑/验收以 ROADMAP.md 为唯一事实来源",
-		"acceptance": []string{
-			"truss project check 通过",
-			"ROADMAP.md 记录当前目标/里程碑与验证证据",
-		},
-		"failurePolicy": "abort",
-	}
-	raw, _ := json.MarshalIndent(spec, "", "  ")
-	return append(raw, '\n')
+	return projecttemplates.DefaultProjectBytes(name)
 }
 
 func governanceTemplateFiles() map[string][]byte {
-	return records.GovernanceFiles("", "")
+	return projecttemplates.GovernanceTemplateFiles()
 }
 
 func ensureGovernanceTemplates(root string) error {
@@ -363,43 +346,7 @@ func ensureGovernanceTemplates(root string) error {
 }
 
 func newProjectFiles(name string, extraWorkflowIDs []string, customAgents []byte, hasAgents bool) (map[string][]byte, error) {
-	date := time.Now().Format("2006-01-02")
-	roadmapText := string(records.RoadmapTemplate(name, date))
-	files := map[string][]byte{
-		"truss.project/project.json":           defaultProjectBytes(name),
-		"truss.project/workflows/default.json": []byte(defaultWorkflowJSON),
-		"ROADMAP.md":                           []byte(roadmapText),
-		".gitignore":                           []byte(".truss/\nruns/\nshared/\n.cache/\n"),
-	}
-	for rel, raw := range records.GovernanceFiles(name, date) {
-		files[rel] = raw
-	}
-	if hasAgents {
-		files["AGENTS.md"] = customAgents
-	} else {
-		files["AGENTS.md"] = []byte(strings.ReplaceAll(assetText("assets/AGENTS.md.tmpl"), "{{name}}", name))
-	}
-	for _, id := range extraWorkflowIDs {
-		id = strings.TrimSpace(id)
-		if id == "" || id == "default" {
-			continue
-		}
-		raw, err := workflowTemplateRaw(id)
-		if err != nil {
-			return nil, err
-		}
-		if _, err := project.ParseWorkflowDAG(raw); err != nil {
-			return nil, fmt.Errorf("内建 workflow %q 非法: %v", id, err)
-		}
-		rel := "truss.project/workflows/" + id + ".json"
-		if _, exists := files[rel]; exists {
-			return nil, fmt.Errorf("workflow 重复: %s", id)
-		}
-		files[rel] = raw
-	}
-	roadmapText = addWorkflowRowsToRoadmap(roadmapText, extraWorkflowIDs)
-	files["ROADMAP.md"] = []byte(roadmapText)
-	return files, nil
+	return projecttemplates.NewProjectFiles(name, extraWorkflowIDs, customAgents, hasAgents, assetText("assets/AGENTS.md.tmpl"), workflowTemplateRaw)
 }
 
 func runNew(args []string) int {

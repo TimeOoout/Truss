@@ -1,4 +1,4 @@
-// 本文件（hook_route_test.go）：hook dispatcher 的路由优先级、子进程参数与隐式旧命令兼容测试。
+// 本文件（hook_route_test.go）：hook dispatcher 的路由优先级与子进程参数测试。
 //
 // truss: v2.7.7-alpha
 
@@ -191,43 +191,5 @@ func TestHookDispatcherInvalidConfigFailsClosed(t *testing.T) {
 	}
 	if !strings.Contains(errOut.String(), "typo") {
 		t.Fatalf("stderr should explain invalid config: %s", errOut.String())
-	}
-}
-
-func TestMaybeRouteHookBySessionImplicitAndGuard(t *testing.T) {
-	t.Setenv(instanceRegistryDirEnv, t.TempDir())
-	t.Setenv(hookProjectRoutedEnv, "")
-	workspace := t.TempDir()
-	project := makeTestProjectRoot(t, filepath.Join(workspace, "lienis-assistant"))
-	exe := writeTestExe(t, filepath.Join(workspace, "truss.exe"))
-	dataDir := filepath.Join(workspace, ".truss")
-	writeTestInstance(t, exe, dataDir, workspace, project)
-	payload := []byte(fmt.Sprintf(`{"hook_event_name":"PreToolUse","cwd":%q,"session_id":"s2"}`, workspace))
-	ev := hookEvent{HookEventName: "PreToolUse", Cwd: workspace, SessionID: "s2"}
-	captured := captureHookChild(t, 0, "")
-	var out, errOut bytes.Buffer
-	handled, code, err := maybeRouteHookBySession(payload, ev, "claude-code", filepath.Join(t.TempDir(), "fallback"), &out, &errOut)
-	if err != nil || !handled || code != 0 {
-		t.Fatalf("implicit route handled=%v code=%d err=%v stderr=%s", handled, code, err, errOut.String())
-	}
-	if captured.Exe != exe || !hookArgsContain(captured.Args, "--data", dataDir) || !hookArgsContain(captured.Args, "--dir", project) {
-		t.Fatalf("implicit route invocation wrong: exe=%q args=%v", captured.Exe, captured.Args)
-	}
-	// 子进程带守卫时必须跳过隐式路由，避免无限递归。
-	t.Setenv(hookProjectRoutedEnv, "1")
-	handled, _, err = maybeRouteHookBySession(payload, ev, "claude-code", t.TempDir(), &out, &errOut)
-	if err != nil || handled {
-		t.Fatalf("guarded child must skip implicit routing: handled=%v err=%v", handled, err)
-	}
-}
-
-func TestMaybeRouteHookBySessionNoRouteLeavesLegacyBehavior(t *testing.T) {
-	t.Setenv(instanceRegistryDirEnv, t.TempDir())
-	t.Setenv(hookProjectRoutedEnv, "")
-	ev := hookEvent{HookEventName: "PreToolUse", Cwd: t.TempDir()}
-	var out, errOut bytes.Buffer
-	handled, code, err := maybeRouteHookBySession([]byte(`{}`), ev, "claude-code", t.TempDir(), &out, &errOut)
-	if err != nil || handled || code != 0 {
-		t.Fatalf("no route must fall through: handled=%v code=%d err=%v", handled, code, err)
 	}
 }

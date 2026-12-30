@@ -8,10 +8,7 @@
 package main
 
 import (
-	"encoding/json"
 	"io"
-	"os"
-	"strings"
 
 	"github.com/TimeOoout/truss/internal/services/dshroute"
 )
@@ -31,19 +28,6 @@ func resolveHookRoute(start string) (*dshProjectRoute, error) {
 	return dshroute.ResolveHookRoute(start)
 }
 
-func hookEventRouteStart(ev hookEvent) string {
-	if s := strings.TrimSpace(ev.Dir); s != "" {
-		return s
-	}
-	if s := strings.TrimSpace(ev.Cwd); s != "" {
-		return s
-	}
-	if wd, err := os.Getwd(); err == nil {
-		return wd
-	}
-	return ""
-}
-
 func forwardHookInvocation(inv hookChildInvocation) (int, error) {
 	return dshroute.ForwardInvocation(inv, runHookChild)
 }
@@ -52,16 +36,4 @@ func forwardHookInvocation(inv hookChildInvocation) (int, error) {
 // 回退到 dispatcher 自身 exe 与 --data 指定的兜底 dataDir（兼容旧全局配置）。
 func runProjectHookDispatcher(host, flagDir, fallbackDataDir string, stdin io.Reader, stdout, stderr io.Writer) int {
 	return dshroute.RunProjectHookDispatcher(host, flagDir, fallbackDataDir, defaultDataDir(), stdin, stdout, stderr, forwardHookInvocation)
-}
-
-// maybeRouteHookBySession 为旧的 --route-by-session 全局命令提供隐式项目路由。
-// 返回 handled=false 时调用方继续原进程内 hook 逻辑。
-func maybeRouteHookBySession(raw []byte, ev hookEvent, host, fallbackDataDir string, stdout, stderr io.Writer) (handled bool, code int, err error) {
-	if len(raw) == 0 {
-		raw, err = json.Marshal(ev)
-		if err != nil {
-			return false, 1, err
-		}
-	}
-	return dshroute.MaybeRouteHookBySession(raw, hookEventRouteStart(ev), host, fallbackDataDir, defaultDataDir(), stdout, stderr, forwardHookInvocation)
 }

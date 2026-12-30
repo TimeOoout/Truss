@@ -217,24 +217,3 @@ func RunProjectHookDispatcher(host, flagDir, fallbackDataDir, defaultDataDir str
 	}
 	return code
 }
-
-// MaybeRouteHookBySession 为旧的 --route-by-session 全局命令提供隐式项目路由。
-// 返回 handled=false 时调用方继续原进程内 hook 逻辑；start 由调用方从事件计算。
-func MaybeRouteHookBySession(raw []byte, start, host, fallbackDataDir, defaultDataDir string, stdout, stderr io.Writer, forward ForwardFunc) (handled bool, code int, err error) {
-	if strings.TrimSpace(os.Getenv(HookProjectRoutedEnv)) != "" {
-		return false, 0, nil
-	}
-	start = strings.TrimSpace(start)
-	if start == "" {
-		return false, 0, nil
-	}
-	route, err := ResolveHookRoute(start)
-	if err != nil {
-		return false, 1, err
-	}
-	if route == nil {
-		return false, 0, nil
-	}
-	code, err = ForwardToRoute(route, host, fallbackDataDir, "", defaultDataDir, raw, stdout, stderr, forward)
-	return true, code, err
-}

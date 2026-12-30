@@ -273,8 +273,8 @@ var hostHealthAt = instanceregistry.HostHealthAt
 func instanceEntryStale(entry instanceregistry.Instance, healthCache map[string]instanceregistry.HostHealth) bool {
 	addr := strings.TrimSpace(entry.Addr)
 	if addr == "" {
-		// 旧注册记录可能没有 addr；无法核对时保持兼容，不作为 stale 过滤。
-		return false
+		// 无 addr 的记录无法核对健康状态，不再参与路由（0113 收紧旧兼容）。
+		return true
 	}
 	health, ok := healthCache[addr]
 	if !ok {

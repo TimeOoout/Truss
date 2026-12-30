@@ -135,7 +135,7 @@ func dshHookPrompt(bundleDir, routerBundleDir, settingsPath, exe, version, regis
 - 生成时匹配的 DSH 包版本：%VERSION%
 
 路由规则：
-1. 每个 Truss 宿主启动时自动在实例注册目录写注册文件（<dataDir-id>.json，含 exe/dataDir/workspace）。旧宿主可用 'truss instance register -data <dataDir> -exe <该实例 truss.exe>' 补登记，用 'truss instance list' 查看。
+1. 每个 Truss 宿主启动时自动在实例注册目录写注册文件（<dataDir-id>.json，含 exe/dataDir/workspace/addr/pid/version）。旧宿主可用 'truss instance register -data <dataDir> -exe <该实例 truss.exe> -addr <地址>' 补登记，用 'truss instance list' 查看；无 addr 或 /healthz 不匹配的记录不参与路由。
 2. hook dispatcher 与 MCP router 先看显式配置：'<项目>/truss.project/hook.json' 或 '<工作区>/.truss/hook.json'（用 projectDir 指向子项目）；没有显式配置时，按各实例 '<dataDir>/projects/*/root.txt' 的动态项目清单匹配会话 cwd。
 3. cwd 位于已注册项目内时取最深的项目根；cwd 位于实例 workspace 内且该 workspace 只有一个注册项目时（实例的 dataDir 名为 '.truss' 时，其父目录是 workspace）也会匹配。workspace 下有多个项目时需写 hook.json 的 projectDir 消歧。
 4. MCP router 只为匹配到路由的 Agent 挂载 'serverName: truss' 的 MCP；没有路由的会话不会得到 Truss MCP。hook 未命中路由时保留 dispatcher 自己的兜底 dataDir。
@@ -147,7 +147,7 @@ func dshHookPrompt(bundleDir, routerBundleDir, settingsPath, exe, version, regis
 3. 调用 plugin_manager 的 install_bundle 安装/更新两个 bundle，target 使用上面的绝对路径。hook bundle 若已安装需要更新；router bundle 是新增。没有 plugin_manager 工具时，提示用户打开 DSH 的 Plugins → Add plugin 并选择目录。
 4. 停用/移除旧的全局 'truss-mcp' row（serverName 为 truss、固定 dataDir/addr 的那条），避免与 router 的同名工具冲突；若用户依赖旧的固定实例工具，先说明 router 将接管为按会话路由。
 5. 用 'truss instance list' 确认两个 Truss 实例已注册；缺失时执行 'truss instance register -data <dataDir> -exe <truss.exe>'。随后验证两个会话：MCP 的 status/plugin_list 分别指向各自实例，hook 按各自项目 round 校验，互不冲突。hook 仍按 payload 的 session_id 校验 active write round owner，没有 owner round 的编辑应被拒绝。hook 路由在下一次 hook 事件即生效；MCP 路由在 Agent 创建时决定，现有 Agent 在 router 激活时会补挂，改项目注册或配置后请新开会话或重载 router。
-6. hook 配置和 bridge 在 DSH 启动时读取；'--route-by-project' 命令与 router bundle 的完整生效可能需要重载/重启 DSH 或新开会话。新 exe 对旧的 '--route-by-session' 命令也会做隐式项目路由，便于已打开会话在重启前先用起来。
+6. hook 配置和 bridge 在 DSH 启动时读取；'--route-by-project' 命令与 router bundle 的完整生效可能需要重载/重启 DSH 或新开会话。旧版仅带 '--route-by-session' 的全局命令不再做隐式项目路由，必须使用 '--route-by-project'（重载/重启 DSH 后生效）；'--route-by-session' 只保留 session_id 的 active round owner 校验。
 7. 通常不需要写项目级配置；只有 workspace 下有多个项目、项目未注册、或想显式指定 exe/dataDir 时，才运行 'truss hook install --host dsh -dir <项目或工作区> [-project <子项目>] [-exe ...] [-data ...]' 写 hook.json 覆盖。
 8. 安装失败时保留本提示并说明原因；不要修改 DSH profile 中的其它插件。验证完成后可在告知用户后删除本提示文件。
 

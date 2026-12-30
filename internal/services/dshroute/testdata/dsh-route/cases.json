@@ -5,13 +5,21 @@
     {
       "name": "project-config-wins-over-registry",
       "cwd": "work/app/src",
-      "dirs": ["work/app/src", "work/app/truss.project", "data/app", "data/inst-a"],
+      "dirs": [
+        "work/app/src",
+        "work/app/truss.project",
+        "data/app",
+        "data/inst-a"
+      ],
       "files": {
         "work/app/truss.project/hook.json": {
           "schema": "truss.hook-project/v1",
           "trussExe": "../../bin/truss.exe",
           "dataDir": "../../data/app",
-          "mcp": {"enabled": true, "allowWrite": false}
+          "mcp": {
+            "enabled": true,
+            "allowWrite": false
+          }
         },
         "work/app/truss.project/project.json": {}
       },
@@ -20,11 +28,18 @@
           "id": "inst-a",
           "exe": "bin/truss.exe",
           "dataDir": "data/inst-a",
-          "projects": ["work/app"],
-          "updatedAt": "2026-12-30T00:00:00Z"
+          "projects": [
+            "work/app"
+          ],
+          "updatedAt": "2026-12-30T00:00:00Z",
+          "addr": "fixture-health:inst-a",
+          "pid": 401,
+          "version": "v2.7.9-alpha"
         }
       ],
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
       "expect": {
         "decision": "route",
         "source": "project-config",
@@ -32,12 +47,25 @@
         "dataDir": "data/app",
         "trussExe": "bin/truss.exe",
         "allowWrite": false
+      },
+      "health": {
+        "fixture-health:inst-a": {
+          "alive": true,
+          "pid": 401,
+          "version": "v2.7.9-alpha"
+        }
       }
     },
     {
       "name": "project-config-beats-dot-truss-at-same-level",
       "cwd": "work/app/src",
-      "dirs": ["work/app/src", "work/app/truss.project", "work/app/.truss", "data/app", "data/wrong"],
+      "dirs": [
+        "work/app/src",
+        "work/app/truss.project",
+        "work/app/.truss",
+        "data/app",
+        "data/wrong"
+      ],
       "files": {
         "work/app/truss.project/hook.json": {
           "schema": "truss.hook-project/v1",
@@ -50,7 +78,9 @@
           "dataDir": "../../data/wrong"
         }
       },
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
       "expect": {
         "decision": "route",
         "source": "project-config",
@@ -63,17 +93,27 @@
     {
       "name": "workspace-config-projectdir",
       "cwd": "work/app/src",
-      "dirs": ["work/.truss", "work/app/src", "work/app/truss.project", "data/app"],
+      "dirs": [
+        "work/.truss",
+        "work/app/src",
+        "work/app/truss.project",
+        "data/app"
+      ],
       "files": {
         "work/.truss/hook.json": {
           "schema": "truss.hook-project/v1",
           "trussExe": "../bin/truss.exe",
           "projectDir": "app",
           "dataDir": "../data/app",
-          "mcp": {"enabled": true, "allowWrite": true}
+          "mcp": {
+            "enabled": true,
+            "allowWrite": true
+          }
         }
       },
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
       "expect": {
         "decision": "route",
         "source": "project-config",
@@ -86,7 +126,12 @@
     {
       "name": "workspace-config-default-projectdir",
       "cwd": "work/sub",
-      "dirs": ["work/.truss", "work/sub", "work/truss.project", "data/app"],
+      "dirs": [
+        "work/.truss",
+        "work/sub",
+        "work/truss.project",
+        "data/app"
+      ],
       "files": {
         "work/.truss/hook.json": {
           "schema": "truss.hook-project/v1",
@@ -94,7 +139,9 @@
           "dataDir": "../data/app"
         }
       },
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
       "expect": {
         "decision": "route",
         "source": "project-config",
@@ -107,36 +154,67 @@
     {
       "name": "workspace-config-missing-projectdir",
       "cwd": "work/app/src",
-      "dirs": ["work/.truss", "work/app/src", "work/app/truss.project"],
+      "dirs": [
+        "work/.truss",
+        "work/app/src",
+        "work/app/truss.project"
+      ],
       "files": {
         "work/.truss/hook.json": {
           "schema": "truss.hook-project/v1",
           "dataDir": "../data/app"
         }
       },
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
-      "expect": {"decision": "error", "errorContains": ["projectDir"]}
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
+      "expect": {
+        "decision": "error",
+        "errorContains": [
+          "projectDir"
+        ]
+      }
     },
     {
       "name": "project-config-invalid-json",
       "cwd": "work/app",
-      "dirs": ["work/app/truss.project"],
-      "files": {"work/app/truss.project/hook.json": "{not-json"},
-      "expect": {"decision": "error", "errorContains": ["hook.json"]}
+      "dirs": [
+        "work/app/truss.project"
+      ],
+      "files": {
+        "work/app/truss.project/hook.json": "{not-json"
+      },
+      "expect": {
+        "decision": "error",
+        "errorContains": [
+          "hook.json"
+        ]
+      }
     },
     {
       "name": "project-config-missing-dataDir",
       "cwd": "work/app",
-      "dirs": ["work/app/truss.project"],
+      "dirs": [
+        "work/app/truss.project"
+      ],
       "files": {
-        "work/app/truss.project/hook.json": {"schema": "truss.hook-project/v1"}
+        "work/app/truss.project/hook.json": {
+          "schema": "truss.hook-project/v1"
+        }
       },
-      "expect": {"decision": "error", "errorContains": ["dataDir"]}
+      "expect": {
+        "decision": "error",
+        "errorContains": [
+          "dataDir"
+        ]
+      }
     },
     {
       "name": "project-config-unknown-field",
       "cwd": "work/app",
-      "dirs": ["work/app/truss.project"],
+      "dirs": [
+        "work/app/truss.project"
+      ],
       "files": {
         "work/app/truss.project/hook.json": {
           "schema": "truss.hook-project/v1",
@@ -144,24 +222,39 @@
           "extra": true
         }
       },
-      "expect": {"decision": "error", "errorContains": ["extra"]}
+      "expect": {
+        "decision": "error",
+        "errorContains": [
+          "extra"
+        ]
+      }
     },
     {
       "name": "project-config-invalid-schema",
       "cwd": "work/app",
-      "dirs": ["work/app/truss.project"],
+      "dirs": [
+        "work/app/truss.project"
+      ],
       "files": {
         "work/app/truss.project/hook.json": {
           "schema": "truss.hook-project/v2",
           "dataDir": "../../data/app"
         }
       },
-      "expect": {"decision": "error", "errorContains": ["truss.hook-project/v1"]}
+      "expect": {
+        "decision": "error",
+        "errorContains": [
+          "truss.hook-project/v1"
+        ]
+      }
     },
     {
       "name": "project-config-missing-exe",
       "cwd": "work/app",
-      "dirs": ["work/app/truss.project", "data/app"],
+      "dirs": [
+        "work/app/truss.project",
+        "data/app"
+      ],
       "files": {
         "work/app/truss.project/hook.json": {
           "schema": "truss.hook-project/v1",
@@ -169,20 +262,32 @@
           "dataDir": "../../data/app"
         }
       },
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
-      "expect": {"decision": "error", "errorContains": ["trussExe"]}
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
+      "expect": {
+        "decision": "error",
+        "errorContains": [
+          "trussExe"
+        ]
+      }
     },
     {
       "name": "project-config-default-exe",
       "cwd": "work/app",
-      "dirs": ["work/app/truss.project", "data/app"],
+      "dirs": [
+        "work/app/truss.project",
+        "data/app"
+      ],
       "files": {
         "work/app/truss.project/hook.json": {
           "schema": "truss.hook-project/v1",
           "dataDir": "../../data/app"
         }
       },
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
       "expect": {
         "decision": "route",
         "source": "project-config",
@@ -195,13 +300,19 @@
     {
       "name": "project-config-mcp-disabled-skips-registry",
       "cwd": "work/app",
-      "dirs": ["work/app/truss.project", "data/app", "data/inst-a"],
+      "dirs": [
+        "work/app/truss.project",
+        "data/app",
+        "data/inst-a"
+      ],
       "files": {
         "work/app/truss.project/hook.json": {
           "schema": "truss.hook-project/v1",
           "trussExe": "../../bin/truss.exe",
           "dataDir": "../../data/app",
-          "mcp": {"enabled": false}
+          "mcp": {
+            "enabled": false
+          }
         }
       },
       "registry": [
@@ -209,43 +320,91 @@
           "id": "inst-a",
           "exe": "bin/truss.exe",
           "dataDir": "data/inst-a",
-          "projects": ["work/app"],
-          "updatedAt": "2026-12-30T00:00:00Z"
+          "projects": [
+            "work/app"
+          ],
+          "updatedAt": "2026-12-30T00:00:00Z",
+          "addr": "fixture-health:inst-a",
+          "pid": 401,
+          "version": "v2.7.9-alpha"
         }
       ],
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
-      "expect": {"decision": "skip"}
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
+      "expect": {
+        "decision": "skip"
+      },
+      "health": {
+        "fixture-health:inst-a": {
+          "alive": true,
+          "pid": 401,
+          "version": "v2.7.9-alpha"
+        }
+      }
     },
     {
       "name": "project-config-invalid-does-not-fallback",
       "cwd": "work/app",
-      "dirs": ["work/app/truss.project", "data/inst-a"],
-      "files": {"work/app/truss.project/hook.json": "{"},
+      "dirs": [
+        "work/app/truss.project",
+        "data/inst-a"
+      ],
+      "files": {
+        "work/app/truss.project/hook.json": "{"
+      },
       "registry": [
         {
           "id": "inst-a",
           "exe": "bin/truss.exe",
           "dataDir": "data/inst-a",
-          "projects": ["work/app"],
-          "updatedAt": "2026-12-30T00:00:00Z"
+          "projects": [
+            "work/app"
+          ],
+          "updatedAt": "2026-12-30T00:00:00Z",
+          "addr": "fixture-health:inst-a",
+          "pid": 401,
+          "version": "v2.7.9-alpha"
         }
       ],
-      "expect": {"decision": "error", "errorContains": ["hook.json"]}
+      "expect": {
+        "decision": "error",
+        "errorContains": [
+          "hook.json"
+        ]
+      },
+      "health": {
+        "fixture-health:inst-a": {
+          "alive": true,
+          "pid": 401,
+          "version": "v2.7.9-alpha"
+        }
+      }
     },
     {
       "name": "registry-exact-project",
       "cwd": "work/app/src",
-      "dirs": ["work/app/src", "data/inst-a"],
+      "dirs": [
+        "work/app/src",
+        "data/inst-a"
+      ],
       "registry": [
         {
           "id": "inst-a",
           "exe": "bin/truss.exe",
           "dataDir": "data/inst-a",
-          "projects": ["work/app"],
-          "updatedAt": "2026-12-30T00:00:00Z"
+          "projects": [
+            "work/app"
+          ],
+          "updatedAt": "2026-12-30T00:00:00Z",
+          "addr": "fixture-health:inst-a",
+          "pid": 401,
+          "version": "v2.7.9-alpha"
         }
       ],
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
       "expect": {
         "decision": "route",
         "source": "instance-registry",
@@ -253,22 +412,40 @@
         "dataDir": "data/inst-a",
         "trussExe": "bin/truss.exe",
         "allowWrite": true
+      },
+      "health": {
+        "fixture-health:inst-a": {
+          "alive": true,
+          "pid": 401,
+          "version": "v2.7.9-alpha"
+        }
       }
     },
     {
       "name": "registry-deepest-project",
       "cwd": "work/app/sub/src",
-      "dirs": ["work/app/sub/src", "data/inst-a"],
+      "dirs": [
+        "work/app/sub/src",
+        "data/inst-a"
+      ],
       "registry": [
         {
           "id": "inst-a",
           "exe": "bin/truss.exe",
           "dataDir": "data/inst-a",
-          "projects": ["work/app", "work/app/sub"],
-          "updatedAt": "2026-12-30T00:00:00Z"
+          "projects": [
+            "work/app",
+            "work/app/sub"
+          ],
+          "updatedAt": "2026-12-30T00:00:00Z",
+          "addr": "fixture-health:inst-a",
+          "pid": 401,
+          "version": "v2.7.9-alpha"
         }
       ],
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
       "expect": {
         "decision": "route",
         "source": "instance-registry",
@@ -276,29 +453,50 @@
         "dataDir": "data/inst-a",
         "trussExe": "bin/truss.exe",
         "allowWrite": true
+      },
+      "health": {
+        "fixture-health:inst-a": {
+          "alive": true,
+          "pid": 401,
+          "version": "v2.7.9-alpha"
+        }
       }
     },
     {
       "name": "registry-newest-same-project",
       "cwd": "work/app",
-      "dirs": ["work/app/truss.project"],
+      "dirs": [
+        "work/app/truss.project"
+      ],
       "registry": [
         {
           "id": "old",
           "exe": "bin/truss-old.exe",
           "dataDir": "data/old",
-          "projects": ["work/app"],
-          "updatedAt": "2026-01-01T00:00:00Z"
+          "projects": [
+            "work/app"
+          ],
+          "updatedAt": "2026-01-01T00:00:00Z",
+          "addr": "fixture-health:old",
+          "pid": 401,
+          "version": "v2.7.9-alpha"
         },
         {
           "id": "new",
           "exe": "bin/truss.exe",
           "dataDir": "data/inst-a",
-          "projects": ["work/app"],
-          "updatedAt": "2026-02-01T00:00:00Z"
+          "projects": [
+            "work/app"
+          ],
+          "updatedAt": "2026-02-01T00:00:00Z",
+          "addr": "fixture-health:new",
+          "pid": 402,
+          "version": "v2.7.9-alpha"
         }
       ],
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
       "expect": {
         "decision": "route",
         "source": "instance-registry",
@@ -306,29 +504,55 @@
         "dataDir": "data/inst-a",
         "trussExe": "bin/truss.exe",
         "allowWrite": true
+      },
+      "health": {
+        "fixture-health:old": {
+          "alive": true,
+          "pid": 401,
+          "version": "v2.7.9-alpha"
+        },
+        "fixture-health:new": {
+          "alive": true,
+          "pid": 402,
+          "version": "v2.7.9-alpha"
+        }
       }
     },
     {
       "name": "registry-tie-id-order",
       "cwd": "work/app",
-      "dirs": ["work/app/truss.project"],
+      "dirs": [
+        "work/app/truss.project"
+      ],
       "registry": [
         {
           "id": "b",
           "exe": "bin/truss-old.exe",
           "dataDir": "data/b",
-          "projects": ["work/app"],
-          "updatedAt": "2026-03-01T00:00:00Z"
+          "projects": [
+            "work/app"
+          ],
+          "updatedAt": "2026-03-01T00:00:00Z",
+          "addr": "fixture-health:b",
+          "pid": 401,
+          "version": "v2.7.9-alpha"
         },
         {
           "id": "a",
           "exe": "bin/truss.exe",
           "dataDir": "data/a",
-          "projects": ["work/app"],
-          "updatedAt": "2026-03-01T00:00:00Z"
+          "projects": [
+            "work/app"
+          ],
+          "updatedAt": "2026-03-01T00:00:00Z",
+          "addr": "fixture-health:a",
+          "pid": 402,
+          "version": "v2.7.9-alpha"
         }
       ],
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
       "expect": {
         "decision": "route",
         "source": "instance-registry",
@@ -336,23 +560,45 @@
         "dataDir": "data/a",
         "trussExe": "bin/truss.exe",
         "allowWrite": true
+      },
+      "health": {
+        "fixture-health:b": {
+          "alive": true,
+          "pid": 401,
+          "version": "v2.7.9-alpha"
+        },
+        "fixture-health:a": {
+          "alive": true,
+          "pid": 402,
+          "version": "v2.7.9-alpha"
+        }
       }
     },
     {
       "name": "registry-workspace-single-project",
       "cwd": "work/other",
-      "dirs": ["work/other", "data/inst-a"],
+      "dirs": [
+        "work/other",
+        "data/inst-a"
+      ],
       "registry": [
         {
           "id": "inst-a",
           "exe": "bin/truss.exe",
           "dataDir": "data/inst-a",
           "workspace": "work",
-          "projects": ["work/app"],
-          "updatedAt": "2026-12-30T00:00:00Z"
+          "projects": [
+            "work/app"
+          ],
+          "updatedAt": "2026-12-30T00:00:00Z",
+          "addr": "fixture-health:inst-a",
+          "pid": 401,
+          "version": "v2.7.9-alpha"
         }
       ],
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
       "expect": {
         "decision": "route",
         "source": "instance-registry",
@@ -360,40 +606,81 @@
         "dataDir": "data/inst-a",
         "trussExe": "bin/truss.exe",
         "allowWrite": true
+      },
+      "health": {
+        "fixture-health:inst-a": {
+          "alive": true,
+          "pid": 401,
+          "version": "v2.7.9-alpha"
+        }
       }
     },
     {
       "name": "registry-workspace-multiple-projects",
       "cwd": "work/other",
-      "dirs": ["work/other", "data/inst-a"],
+      "dirs": [
+        "work/other",
+        "data/inst-a"
+      ],
       "registry": [
         {
           "id": "inst-a",
           "exe": "bin/truss.exe",
           "dataDir": "data/inst-a",
           "workspace": "work",
-          "projects": ["work/app", "work/b"],
-          "updatedAt": "2026-12-30T00:00:00Z"
+          "projects": [
+            "work/app",
+            "work/b"
+          ],
+          "updatedAt": "2026-12-30T00:00:00Z",
+          "addr": "fixture-health:inst-a",
+          "pid": 401,
+          "version": "v2.7.9-alpha"
         }
       ],
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
-      "expect": {"decision": "error", "errorContains": ["projectDir"]}
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
+      "expect": {
+        "decision": "error",
+        "errorContains": [
+          "projectDir"
+        ]
+      },
+      "health": {
+        "fixture-health:inst-a": {
+          "alive": true,
+          "pid": 401,
+          "version": "v2.7.9-alpha"
+        }
+      }
     },
     {
       "name": "registry-workspace-exact-nested-project",
       "cwd": "work/app/src",
-      "dirs": ["work/app/src", "data/inst-a"],
+      "dirs": [
+        "work/app/src",
+        "data/inst-a"
+      ],
       "registry": [
         {
           "id": "inst-a",
           "exe": "bin/truss.exe",
           "dataDir": "data/inst-a",
           "workspace": "work",
-          "projects": ["work/app", "work/b"],
-          "updatedAt": "2026-12-30T00:00:00Z"
+          "projects": [
+            "work/app",
+            "work/b"
+          ],
+          "updatedAt": "2026-12-30T00:00:00Z",
+          "addr": "fixture-health:inst-a",
+          "pid": 401,
+          "version": "v2.7.9-alpha"
         }
       ],
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
       "expect": {
         "decision": "route",
         "source": "instance-registry",
@@ -401,56 +688,116 @@
         "dataDir": "data/inst-a",
         "trussExe": "bin/truss.exe",
         "allowWrite": true
+      },
+      "health": {
+        "fixture-health:inst-a": {
+          "alive": true,
+          "pid": 401,
+          "version": "v2.7.9-alpha"
+        }
       }
     },
     {
       "name": "registry-no-match-skips",
       "cwd": "work/other",
-      "dirs": ["work/other", "data/inst-a"],
+      "dirs": [
+        "work/other",
+        "data/inst-a"
+      ],
       "registry": [
         {
           "id": "inst-a",
           "exe": "bin/truss.exe",
           "dataDir": "data/inst-a",
-          "projects": ["work/app"],
-          "updatedAt": "2026-12-30T00:00:00Z"
+          "projects": [
+            "work/app"
+          ],
+          "updatedAt": "2026-12-30T00:00:00Z",
+          "addr": "fixture-health:inst-a",
+          "pid": 401,
+          "version": "v2.7.9-alpha"
         }
       ],
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
-      "expect": {"decision": "skip"}
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
+      "expect": {
+        "decision": "skip"
+      },
+      "health": {
+        "fixture-health:inst-a": {
+          "alive": true,
+          "pid": 401,
+          "version": "v2.7.9-alpha"
+        }
+      }
     },
     {
       "name": "registry-missing-exe-errors",
       "cwd": "work/app",
-      "dirs": ["work/app/truss.project"],
+      "dirs": [
+        "work/app/truss.project"
+      ],
       "registry": [
         {
           "id": "inst-a",
           "exe": "bin/missing.exe",
           "dataDir": "data/inst-a",
-          "projects": ["work/app"],
+          "projects": [
+            "work/app"
+          ],
           "updatedAt": "2026-12-30T00:00:00Z",
-          "notCreated": ["exe"]
+          "notCreated": [
+            "exe"
+          ],
+          "addr": "fixture-health:inst-a",
+          "pid": 401,
+          "version": "v2.7.9-alpha"
         }
       ],
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
-      "expect": {"decision": "error", "errorContains": ["exe 不可用"]}
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
+      "expect": {
+        "decision": "error",
+        "errorContains": [
+          "exe 不可用"
+        ]
+      },
+      "health": {
+        "fixture-health:inst-a": {
+          "alive": true,
+          "pid": 401,
+          "version": "v2.7.9-alpha"
+        }
+      }
     },
     {
       "name": "registry-env-dir-override",
       "cwd": "work/app",
-      "dirs": ["work/app/truss.project"],
-      "env": {"TRUSS_INSTANCE_DIR": "alt-registry"},
+      "dirs": [
+        "work/app/truss.project"
+      ],
+      "env": {
+        "TRUSS_INSTANCE_DIR": "alt-registry"
+      },
       "registry": [
         {
           "id": "inst-a",
           "exe": "bin/truss.exe",
           "dataDir": "data/inst-a",
-          "projects": ["work/app"],
-          "updatedAt": "2026-12-30T00:00:00Z"
+          "projects": [
+            "work/app"
+          ],
+          "updatedAt": "2026-12-30T00:00:00Z",
+          "addr": "fixture-health:inst-a",
+          "pid": 401,
+          "version": "v2.7.9-alpha"
         }
       ],
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
       "expect": {
         "decision": "route",
         "source": "instance-registry",
@@ -458,18 +805,53 @@
         "dataDir": "data/inst-a",
         "trussExe": "bin/truss.exe",
         "allowWrite": true
+      },
+      "health": {
+        "fixture-health:inst-a": {
+          "alive": true,
+          "pid": 401,
+          "version": "v2.7.9-alpha"
+        }
+      }
+    },
+    {
+      "name": "registry-no-addr-skips",
+      "cwd": "work/app",
+      "dirs": [
+        "work/app/truss.project"
+      ],
+      "registry": [
+        {
+          "id": "legacy",
+          "exe": "bin/truss.exe",
+          "dataDir": "data/legacy",
+          "projects": [
+            "work/app"
+          ],
+          "updatedAt": "2026-12-30T00:00:00Z"
+        }
+      ],
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
+      "expect": {
+        "decision": "skip"
       }
     },
     {
       "name": "registry-stale-falls-back-to-older-healthy",
       "cwd": "work/app",
-      "dirs": ["work/app/truss.project"],
+      "dirs": [
+        "work/app/truss.project"
+      ],
       "registry": [
         {
           "id": "stale-new",
           "exe": "bin/truss.exe",
           "dataDir": "data/stale",
-          "projects": ["work/app"],
+          "projects": [
+            "work/app"
+          ],
           "updatedAt": "2026-02-01T00:00:00Z",
           "addr": "fixture-health:pid-mismatch",
           "pid": 100,
@@ -479,7 +861,9 @@
           "id": "healthy-old",
           "exe": "bin/truss-old.exe",
           "dataDir": "data/old",
-          "projects": ["work/app"],
+          "projects": [
+            "work/app"
+          ],
           "updatedAt": "2026-01-01T00:00:00Z",
           "addr": "fixture-health:ok",
           "pid": 200,
@@ -487,10 +871,20 @@
         }
       ],
       "health": {
-        "fixture-health:pid-mismatch": {"alive": true, "pid": 999, "version": "v2.7.9-alpha"},
-        "fixture-health:ok": {"alive": true, "pid": 200, "version": "v2.7.9-alpha"}
+        "fixture-health:pid-mismatch": {
+          "alive": true,
+          "pid": 999,
+          "version": "v2.7.9-alpha"
+        },
+        "fixture-health:ok": {
+          "alive": true,
+          "pid": 200,
+          "version": "v2.7.9-alpha"
+        }
       },
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
       "expect": {
         "decision": "route",
         "source": "instance-registry",
@@ -503,62 +897,102 @@
     {
       "name": "registry-stale-unreachable-skips",
       "cwd": "work/app",
-      "dirs": ["work/app/truss.project"],
+      "dirs": [
+        "work/app/truss.project"
+      ],
       "registry": [
         {
           "id": "inst-a",
           "exe": "bin/truss.exe",
           "dataDir": "data/inst-a",
-          "projects": ["work/app"],
+          "projects": [
+            "work/app"
+          ],
           "updatedAt": "2026-12-30T00:00:00Z",
           "addr": "fixture-health:dead",
           "pid": 300,
           "version": "v2.7.9-alpha"
         }
       ],
-      "health": {"fixture-health:dead": {"alive": false}},
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
-      "expect": {"decision": "skip"}
+      "health": {
+        "fixture-health:dead": {
+          "alive": false
+        }
+      },
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
+      "expect": {
+        "decision": "skip"
+      }
     },
     {
       "name": "registry-stale-pid-skips",
       "cwd": "work/app",
-      "dirs": ["work/app/truss.project"],
+      "dirs": [
+        "work/app/truss.project"
+      ],
       "registry": [
         {
           "id": "inst-a",
           "exe": "bin/truss.exe",
           "dataDir": "data/inst-a",
-          "projects": ["work/app"],
+          "projects": [
+            "work/app"
+          ],
           "updatedAt": "2026-12-30T00:00:00Z",
           "addr": "fixture-health:pid",
           "pid": 300,
           "version": "v2.7.9-alpha"
         }
       ],
-      "health": {"fixture-health:pid": {"alive": true, "pid": 301, "version": "v2.7.9-alpha"}},
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
-      "expect": {"decision": "skip"}
+      "health": {
+        "fixture-health:pid": {
+          "alive": true,
+          "pid": 301,
+          "version": "v2.7.9-alpha"
+        }
+      },
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
+      "expect": {
+        "decision": "skip"
+      }
     },
     {
       "name": "registry-stale-version-skips",
       "cwd": "work/app",
-      "dirs": ["work/app/truss.project"],
+      "dirs": [
+        "work/app/truss.project"
+      ],
       "registry": [
         {
           "id": "inst-a",
           "exe": "bin/truss.exe",
           "dataDir": "data/inst-a",
-          "projects": ["work/app"],
+          "projects": [
+            "work/app"
+          ],
           "updatedAt": "2026-12-30T00:00:00Z",
           "addr": "fixture-health:version",
           "pid": 300,
           "version": "v2.7.8-alpha"
         }
       ],
-      "health": {"fixture-health:version": {"alive": true, "pid": 300, "version": "v2.7.9-alpha"}},
-      "options": {"defaultTrussExe": "bin/default-truss.exe"},
-      "expect": {"decision": "skip"}
+      "health": {
+        "fixture-health:version": {
+          "alive": true,
+          "pid": 300,
+          "version": "v2.7.9-alpha"
+        }
+      },
+      "options": {
+        "defaultTrussExe": "bin/default-truss.exe"
+      },
+      "expect": {
+        "decision": "skip"
+      }
     }
   ]
 }

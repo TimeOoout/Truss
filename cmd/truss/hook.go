@@ -600,7 +600,7 @@ func runHook(args []string) int {
 	dir := fs.String("dir", "", "项目目录（默认 stdin.cwd 或当前目录）")
 	host := fs.String("host", "", "宿主适配：generic / claude-code（默认从 hook_event_name 自动判断）")
 	toolFlag := fs.String("tool", "", "工具名（pre-tool / post-tool 时指定；等价于事件 JSON 的 tool/tool_name）")
-	routeBySession := fs.Bool("route-by-session", false, "DSH 多会话路由：按 session_id 校验 active round owner")
+	routeBySession := fs.Bool("route-by-session", false, "DSH 多会话路由：按 session_id 校验 active round owner（dispatcher 子进程使用）")
 	routeByProject := fs.Bool("route-by-project", false, "DSH 多实例路由：按 cwd 读取 hook.json / 实例注册表并转发给对应 truss 实例")
 	instanceDir := fs.String("instance-dir", "", "DSH 实例注册目录（默认 TRUSS_INSTANCE_DIR 或用户目录 .truss/instances）")
 	fs.StringVar(&hookDataDir, "data", defaultDataDir(), "Truss 数据目录")
@@ -616,15 +616,6 @@ func runHook(args []string) int {
 			return 2
 		}
 		instanceRegistryDirOverride = filepath.Clean(abs)
-	} else if strings.TrimSpace(os.Getenv(instanceRegistryDirEnv)) == "" {
-		// 兼容升级前的 DSH bridge：旧命令只有 --data，没有 --instance-dir。
-		// 若全局 dataDir 下存在 instances/，把它当作本次路由的注册目录。
-		if data := strings.TrimSpace(hookDataDir); data != "" {
-			candidate := filepath.Join(data, "instances")
-			if info, err := os.Stat(candidate); err == nil && info.IsDir() {
-				instanceRegistryDirOverride = filepath.Clean(candidate)
-			}
-		}
 	}
 	if *routeByProject {
 		return runProjectHookDispatcher(*host, *dir, hookDataDir, os.Stdin, os.Stdout, os.Stderr)
@@ -672,16 +663,6 @@ func runHook(args []string) int {
 	if strings.TrimSpace(ev.Event) == "" {
 		fmt.Fprintln(os.Stderr, "用法: truss hook --event session-start|pre-tool|post-tool [--dir 项目目录]；也可从 stdin 读 {event,dir,cwd,tool}")
 		return 2
-	}
-	if *routeBySession {
-		handled, code, routeErr := maybeRouteHookBySession(raw, ev, selectedHost, hookDataDir, os.Stdout, os.Stderr)
-		if routeErr != nil {
-			fmt.Fprintln(os.Stderr, "truss hook:", routeErr)
-			return 1
-		}
-		if handled {
-			return code
-		}
 	}
 	startErr := ensureHookHost(ev)
 	res := hookDecision(ev)

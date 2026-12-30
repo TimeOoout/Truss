@@ -34,6 +34,21 @@ func makeTestProjectRoot(t *testing.T, path string) string {
 	return path
 }
 
+// writeTestHealthServer 启动一个匹配 pid/version 的 /healthz，供需要真实路由的测试使用。
+func writeTestHealthServer(t *testing.T, version string, pid int) string {
+	t.Helper()
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/healthz" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"status":"ok","version":%q,"pid":%d}`, version, pid)
+	}))
+	t.Cleanup(ts.Close)
+	return strings.TrimPrefix(ts.URL, "http://")
+}
+
 // writeTestInstance 把项目 root.txt 写进实例 dataDir 并注册实例。
 func writeTestInstance(t *testing.T, exe, dataDir, workspace string, projects ...string) trussInstance {
 	t.Helper()
@@ -49,10 +64,13 @@ func writeTestInstance(t *testing.T, exe, dataDir, workspace string, projects ..
 			t.Fatal(err)
 		}
 	}
+	addr := writeTestHealthServer(t, "test", 4242)
 	entry, err := writeInstanceRegistration(trussInstance{
 		Exe:       exe,
 		DataDir:   dataDir,
 		Workspace: workspace,
+		Addr:      addr,
+		PID:       4242,
 		Version:   "test",
 		UpdatedAt: time.Now().UTC().Format(time.RFC3339),
 	})
@@ -124,10 +142,11 @@ func TestResolveInstanceRoutePrefersNewestAndRejectsMissingExe(t *testing.T) {
 	exe2 := writeTestExe(t, filepath.Join(workspace, "new", "truss.exe"))
 	data1 := filepath.Join(workspace, "data1")
 	data2 := filepath.Join(workspace, "data2")
-	if _, err := writeInstanceRegistration(trussInstance{Exe: exe1, DataDir: data1, Workspace: workspace, UpdatedAt: "2026-01-01T00:00:00Z"}); err != nil {
+	addr := writeTestHealthServer(t, "test", 4242)
+	if _, err := writeInstanceRegistration(trussInstance{Exe: exe1, DataDir: data1, Workspace: workspace, Addr: addr, PID: 4242, Version: "test", UpdatedAt: "2026-01-01T00:00:00Z"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := writeInstanceRegistration(trussInstance{Exe: exe2, DataDir: data2, Workspace: workspace, UpdatedAt: "2026-02-01T00:00:00Z"}); err != nil {
+	if _, err := writeInstanceRegistration(trussInstance{Exe: exe2, DataDir: data2, Workspace: workspace, Addr: addr, PID: 4242, Version: "test", UpdatedAt: "2026-02-01T00:00:00Z"}); err != nil {
 		t.Fatal(err)
 	}
 	// 两个 dataDir 都登记同一个项目 root。

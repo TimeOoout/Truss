@@ -268,6 +268,7 @@ export function resolveRegistryRoute(cwd, options = {}) {
 
 function resolveRegistryRouteFromEntries(cwd, entries, options = {}) {
   const abs = normalizedCwd(cwd)
+  entries = (entries || []).filter((entry) => typeof entry.addr === 'string' && entry.addr.trim() !== '')
   if (entries.length === 0) return null
   const candidates = []
   for (const entry of entries) {
@@ -352,6 +353,7 @@ function routeFromRegistry(registry, options) {
 }
 
 function entryStale(entry, health) {
+  if (typeof entry.addr !== 'string' || entry.addr.trim() === '') return true
   if (!health || health.alive !== true) return true
   if (health.pid > 0 && entry.pid > 0 && health.pid !== entry.pid) return true
   if (typeof health.version === 'string' && health.version !== ''
@@ -398,7 +400,7 @@ export function resolveSessionRoute(cwd, rawOptions = {}) {
 /**
  * Resolve the route used by the real mount path, filtering registry entries
  * whose live /healthz contradicts the record (stale pid/version or no reply).
- * Entries without addr are old records and remain usable for compatibility.
+ * Entries without addr cannot be verified and are not eligible for routing.
  */
 export async function resolveSessionRouteAsync(cwd, rawOptions = {}) {
   const options = normalizeOptions(rawOptions)
@@ -407,10 +409,7 @@ export async function resolveSessionRouteAsync(cwd, rawOptions = {}) {
   const entries = readRegistryEntries(options)
   const healthy = []
   for (const entry of entries) {
-    if (typeof entry.addr !== 'string' || entry.addr.trim() === '') {
-      healthy.push(entry)
-      continue
-    }
+    if (typeof entry.addr !== 'string' || entry.addr.trim() === '') continue
     let health
     try {
       health = typeof options.healthCheck === 'function' ? await options.healthCheck(entry) : await fetchEntryHealth(entry)

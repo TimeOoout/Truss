@@ -234,6 +234,8 @@ func ValidateJournal(j Journal) error {
 		if finishedAt.Before(startedAt) {
 			return fmt.Errorf("journal finishedAt 早于 startedAt")
 		}
+	} else if j.FinishedAt != "" {
+		return fmt.Errorf("journal 未结束时不应设置 finishedAt")
 	}
 	if j.Actor != "" && j.Actor != "human" && j.Actor != "agent" && j.Actor != "system" {
 		return fmt.Errorf("journal actor=%q 非法", j.Actor)
@@ -241,6 +243,18 @@ func ValidateJournal(j Journal) error {
 	if j.Outcome == "ok" || j.Outcome == "failed" {
 		if j.Handoff == nil || strings.TrimSpace(j.Handoff.Summary) == "" {
 			return fmt.Errorf("journal handoff.summary 必填")
+		}
+	}
+	if j.Handoff != nil {
+		for _, item := range j.Handoff.Next {
+			if strings.TrimSpace(item) == "" {
+				return fmt.Errorf("journal handoff.next 含空项")
+			}
+		}
+		for _, item := range j.Handoff.OpenQuestions {
+			if strings.TrimSpace(item) == "" {
+				return fmt.Errorf("journal handoff.openQuestions 含空项")
+			}
 		}
 	}
 	runSet := map[string]bool{}
@@ -252,8 +266,11 @@ func ValidateJournal(j Journal) error {
 	}
 	decSet := map[string]bool{}
 	for _, d := range j.Decisions {
-		if d.ID == "" || decSet[d.ID] {
-			return fmt.Errorf("journal decision id 为空或重复")
+		if !validJournalID('D', d.ID) {
+			return fmt.Errorf("journal decision id=%q 非法（应为 D<n>）", d.ID)
+		}
+		if decSet[d.ID] {
+			return fmt.Errorf("journal decision id=%q 重复", d.ID)
 		}
 		decSet[d.ID] = true
 		switch d.Source {
@@ -261,8 +278,19 @@ func ValidateJournal(j Journal) error {
 		default:
 			return fmt.Errorf("journal decision %s source=%q 非法", d.ID, d.Source)
 		}
-		if d.Question == "" || d.Choice == "" || d.At == "" {
+		if strings.TrimSpace(d.Question) == "" || strings.TrimSpace(d.Choice) == "" || d.At == "" {
 			return fmt.Errorf("journal decision %s 缺少 question/choice/at", d.ID)
+		}
+		for _, option := range d.Options {
+			if strings.TrimSpace(option) == "" {
+				return fmt.Errorf("journal decision %s options 含空项", d.ID)
+			}
+		}
+		if d.Rationale != "" && strings.TrimSpace(d.Rationale) == "" {
+			return fmt.Errorf("journal decision %s rationale 不能为空白", d.ID)
+		}
+		if d.Actor != "" && d.Actor != "human" && d.Actor != "agent" && d.Actor != "system" {
+			return fmt.Errorf("journal decision %s actor=%q 非法", d.ID, d.Actor)
 		}
 		at, err := time.Parse(time.RFC3339, d.At)
 		if err != nil {
@@ -280,15 +308,26 @@ func ValidateJournal(j Journal) error {
 	checkSet := map[string]bool{}
 	checkByID := map[string]JournalCheck{}
 	for _, c := range j.Checks {
-		if c.ID == "" || checkSet[c.ID] {
-			return fmt.Errorf("journal check id 为空或重复")
+		if !validJournalID('C', c.ID) {
+			return fmt.Errorf("journal check id=%q 非法（应为 C<n>）", c.ID)
+		}
+		if checkSet[c.ID] {
+			return fmt.Errorf("journal check id=%q 重复", c.ID)
 		}
 		checkSet[c.ID] = true
 		checkByID[c.ID] = c
+		switch c.Kind {
+		case "project-check", "records-validate", "index-build", "doc-sync", "test", "vet", "build", "other":
+		default:
+			return fmt.Errorf("journal check %s kind=%q 非法", c.ID, c.Kind)
+		}
+		if c.Violations < 0 {
+			return fmt.Errorf("journal check %s violations 不能为负", c.ID)
+		}
 		if c.Passed && c.Violations != 0 {
 			return fmt.Errorf("journal check %s passed=true 但 violations=%d", c.ID, c.Violations)
 		}
-		if c.Evidence == "" || c.At == "" {
+		if strings.TrimSpace(c.Evidence) == "" || c.At == "" {
 			return fmt.Errorf("journal check %s 缺少 evidence/at", c.ID)
 		}
 		at, err := time.Parse(time.RFC3339, c.At)
@@ -302,8 +341,11 @@ func ValidateJournal(j Journal) error {
 	actionSet := map[string]bool{}
 	pairSet := map[string]bool{}
 	for _, a := range j.Actions {
-		if a.ID == "" || actionSet[a.ID] {
-			return fmt.Errorf("journal action id 为空或重复")
+		if !validJournalID('A', a.ID) {
+			return fmt.Errorf("journal action id=%q 非法（应为 A<n>）", a.ID)
+		}
+		if actionSet[a.ID] {
+			return fmt.Errorf("journal action id=%q 重复", a.ID)
 		}
 		actionSet[a.ID] = true
 		key := a.Kind + ":" + a.Ref
@@ -375,6 +417,18 @@ func ValidateJournal(j Journal) error {
 		}
 	}
 	return nil
+}
+
+func validJournalID(prefix byte, id string) bool {
+	if len(id) < 2 || id[0] != prefix || id[1] == '0' {
+		return false
+	}
+	for i := 1; i < len(id); i++ {
+		if id[i] < '0' || id[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // ListJournalIDs returns sorted round IDs that have a journal file in the active state directory.

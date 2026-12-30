@@ -102,6 +102,7 @@ truss hook install --host dsh [-exe /abs/path/truss] [-data /abs/path/.truss] \
 - **注册失败可观测**：宿主启动时写注册失败会同时输出 stderr 警告和宿主日志（`events.jsonl` / `framework.log` 中的 `host.ready.failed`，可用 `truss logs` 查看）；仅看 `alive=yes` 不代表记录是最新的——以 `instance list` 的 `liveVersion`/`livePID` 与当前宿主对照为准。
 - **`instance register` 写入回退**（020）：若注册目录允许直接写文件但拒绝创建临时文件（受限令牌/沙箱的 `Access is denied`），`writeInstanceRegistration` 会回退为直接覆盖目标 JSON（无 BOM UTF-8）；仍失败时错误信息会提示用 `-instance-dir` 或 `TRUSS_INSTANCE_DIR` 指向可写目录，并给出临时文件/直接写入的具体原因。
 - 匹配时动态读取每个实例 `<dataDir>/projects/*/root.txt`，忽略 `_old*` 与已失效的项目根；项目新增/注销不需要同步注册表。
+- **stale 过滤**：选择路由候选前，带 `addr` 的注册项会核对 `/healthz`；无应答、`pid` 或 `version` 与记录不一致即视为 stale 并跳过。无 `addr` 的旧记录保持兼容（不做网络核对）。全部候选 stale 时，hook dispatcher 走自身 exe + `--data` 兜底，MCP router 跳过挂载。
 - 匹配规则：
   1. 会话 `cwd` 在某个已注册项目内：取最深的项目根；同一项目有多个实例注册时取 `updatedAt` 最新的一条。
   2. 否则，若 `cwd` 在某个实例 `workspace` 内且该 workspace 只对应一个已注册项目：用该实例。这覆盖“Bot 会话 cwd 在 `Bot-Lienis` 根、Truss 项目在 `lienis-assistant` 子目录”的情况。
@@ -129,22 +130,23 @@ truss hook install --host dsh -dir <项目或工作区> [-project <子项目>] [
   }
   ```
 
-- `trussExe` 可省略：hook 用 dispatcher 自身 exe，MCP router 用 bundle 的 `defaultTrussExe`。`dataDir` 必填。相对路径相对于配置所在的路由根（项目配置 = 项目根；工作区 `.truss` 配置 = workspace 根），不是相对 cwd。`.truss/hook.json` 中 `projectDir` 必填（除非 workspace 根本身有 `truss.project`），且必须指向含 `truss.project/` 的目录。
+- `trussExe` 可省略：hook 用 dispatcher 自身 exe，MCP router 用 bundle 的 `defaultTrussExe`。写了 `trussExe` 时必须指向存在的文件，否则显式配置 fail-closed 报错、不回落注册表。`dataDir` 必填。相对路径相对于配置所在的路由根（项目配置 = 项目根；工作区 `.truss` 配置 = workspace 根），不是相对 cwd。`.truss/hook.json` 中 `projectDir` 必填（除非 workspace 根本身有 `truss.project`），且必须指向含 `truss.project/` 的目录。
 - `mcp.enabled=false` 时该会话不挂 Truss MCP；`mcp.allowWrite` 控制 `-allow-write`（默认 true）。hook 判定本身不受这两个字段影响。
 - 显式配置优先于注册表；从 cwd 向上每层先看 `truss.project/hook.json`，再看 `.truss/hook.json`。首次/修改配置后，hook 下一次事件立即生效；MCP 在 Agent 创建或 router 重新激活时读取，改配置后请新开会话或重载 router。
-- 已有 `hook.json` 重新安装时保留 `mcp` 字段；非法 JSON / schema / 未知字段 fail-closed 报错，不回退到错误实例。
+- 已有 `hook.json` 重新安装时保留 `mcp` 字段；非法 JSON / schema / 未知字段 / 不可用 `trussExe` fail-closed 报错，不回退到错误实例。
+- Go `internal/services/dshroute` 与 JS `cmd/truss/assets/dsh-router` 共用 `truss.dsh-route/v1` fixture（`internal/services/dshroute/testdata/dsh-route/cases.json`）；改路由规则必须同步 Go/JS/fixture，CI 同时跑 Go 契约测试与 `node cmd/truss/assets/dsh-router/router.test.mjs`。
 
 #### Hook 路由
 
 - 全局命令是 `truss hook --host claude-code --route-by-project --data <兜底 dataDir> --instance-dir <注册目录>`。
 - dispatcher 从 stdin 事件 JSON 的 `cwd`（或显式 `--dir`）查找：显式 `hook.json` → 实例注册表。命中后用该实例的 exe 执行 `hook --host claude-code --route-by-session --data <dataDir> --dir <projectRoot>`，原样转发 stdin/stdout/stderr 与退出码；子进程带 `TRUSS_HOOK_ROUTED=1` 防递归。未命中时用 dispatcher 自身 exe + `--data` 兜底；显式配置/注册表非法时报错，不静默用错实例。
-- 旧版仍在内存中的全局命令可能还是 `--route-by-session --data <旧 dataDir>`（没有 `--route-by-project` / `--instance-dir`）。新 exe 在 `--route-by-session` 且未带递归守卫时也做同样的显式+注册表发现；若没有 `--instance-dir` 且 `<--data>/instances/` 存在，就把它当注册目录。因此升级前打开的 DSH 会话不用先重启 bridge 也能按项目分流。重载/重启 DSH 后会改用完整的 `--route-by-project` 命令。
+- 旧版仍在内存中的全局命令可能还是 `--route-by-session --data <旧 dataDir>`（没有 `--route-by-project` / `--instance-dir`）。新 exe 在 `--route-by-session` 且未带递归守卫时也做同样的显式+注册表发现；若没有 `--instance-dir` 且 `<--data>/instances/` 存在，就把它当注册目录。因此升级前打开的 DSH 会话不用先重启 bridge 也能按项目分流。重载/重启 DSH 后会改用完整的 `--route-by-project` 命令。**该隐式回退已标记 deprecated**：新安装统一用 `--route-by-project` + `--instance-dir`；在所有生成的 DSH hook 配置都升级且至少一个发布周期无旧调用后移除（建议 v2.8 或下一个 minor 前评估）。
 - 路由命中后仍用 payload 的 `session_id` 校验 active round owner；没有 owner round 的编辑被拒绝。hook 本身不启动项目源码或插件。
 - 新增项目或修改 `hook.json` 不需要重启 DSH；只有首次安装/更新全局 bridge、hook 命令，或修改 `<data>/dsh-hooks/truss-claude-settings.json`（bridge 启动时读取）才需要重载/重启 DSH。
 
 #### MCP 按 Agent 会话路由
 
-- `truss-session-router` 在 `agent/created` 时按 Agent 会话当前 cwd（`workingDirectory`，否则 session header cwd）解析路由，并通过 `agent.ctx.plugin(@deepseek-ai/dsh-mcp-client, config)` 挂载；router 激活时也会给已存在的 Agent 补挂，Agent 销毁/插件卸载时清理。子代理各有自己的 Agent scope，也会各自挂载。
+- `truss-session-router` 在 `agent/created` 时按 Agent 会话当前 cwd（`workingDirectory`，否则 session header cwd）解析路由，并通过 `agent.ctx.plugin(@deepseek-ai/dsh-mcp-client, config)` 挂载；router 激活时也会给已存在的 Agent 补挂，Agent 销毁/插件卸载时清理。子代理各有自己的 Agent scope，也会各自挂载。实际挂载走异步 `resolveSessionRouteAsync`：带 `addr` 的注册项先核对 `/healthz`，stale 的跳过。
 - 启动 `truss mcp -data <dataDir> [-allow-write]`，不传 `-addr`：MCP server 从 `<dataDir>/truss.addr` 解析宿主地址，因此 Truss 会话和 Bot-Lienis 会话分别连到各自宿主，不会互相串。MCP 子进程 `cwd` 为项目根。
 - 每个 Agent 的 `serverName` 默认 `truss`，工具名仍为 `mcp__truss__*`；因为挂在各自 Agent scope，不同会话可复用同名 namespace。`toolLoading` 默认 `on-demand`，`failOnStartupError:false`，连接错误只影响该 Agent 的 Truss 工具。
 - 只给命中显式配置或注册表的 Agent 挂载；没有路由的会话不会得到 Truss MCP。`mcp.enabled=false` 时跳过。

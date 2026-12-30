@@ -8,7 +8,7 @@
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
 | [0114](0114-maintainability-baseline.md) | 2026-12-30 | 可维护性基线：测试覆盖、热点文件与文档事实源校验（架构健康 03） | accepted |  | — | — |
-| [0113](0113-dsh-routing-single-source.md) | 2026-12-30 | DSH 路由单一事实源与注册表概念收敛（架构健康 02） | draft |  | — | — |
+| [0113](0113-dsh-routing-single-source.md) | 2026-12-30 | DSH 路由单一事实源与注册表概念收敛（架构健康 02） | accepted |  | — | — |
 | [0112](0112-cmd-boundary-and-layering.md) | 2026-12-30 | cmd/truss 边界治理与分层门禁扩展（架构健康 01） | accepted |  | — | — |
 | [0111](0111-hook-install-session-start-only.md) | 2026-12-30 | Hook 安装不再注册 UserPromptSubmit：会话级注入替代每 step 重复注入 | accepted | 20261230T094850-d23fd574 | — | — |
 | [0110](0110-instance-registry-019-020-fixes.md) | 2026-12-30 | 实例注册表 019/020 修复：可观测注册失败、实时核对与写入回退 | accepted | 20261230T072149-8fde4390 | — | — |

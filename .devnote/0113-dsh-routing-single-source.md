@@ -6,7 +6,7 @@
   "id": "0113",
   "title": "DSH 路由单一事实源与注册表概念收敛（架构健康 02）",
   "date": "2026-12-30",
-  "status": "draft",
+  "status": "accepted",
   "milestones": [],
   "roundId": "",
   "crIds": [],
@@ -165,7 +165,11 @@ Go 侧测试和 Node router mock 测试都读取同一批 fixture（Node 侧可�
 ## 实施进度
 
 - **2026-12-30 taxonomy 已实施**：`docs/architecture.md` 新增 §4.3“注册/目录概念（taxonomy）”，区分插件注册表、宿主项目上下文表、项目注册文件、DSH 实例注册表、DSH 路由双实现，写明命名规则、迁移方向、路由优先级/失败语义、`--route-by-session` 过渡状态与信任边界；并明确 `stale` 记录不参与有效路由尚待实现。
-- **尚未实施**：`truss.dsh-route/v1` 共享 fixture（先锁现状）、Go/JS 一致性测试、Go 逻辑下沉 `services/dshroute`/`instanceregistry`、旧兼容移除。
+- **2026-12-30 共享 fixture 与一致性测试已实施**：新增 `internal/services/dshroute/testdata/dsh-route/cases.json`（schema `truss.dsh-route/v1`，27 个用例），覆盖显式项目/工作区配置、同层优先级、默认 exe、非法 JSON/schema/未知字段/缺 `dataDir`/缺 exe、`mcp.enabled=false` 不回落、注册表最深/最新/同时间 id 排序、workspace 单项目自动映射与多项目歧义、`TRUSS_INSTANCE_DIR` 覆盖、缺失 exe、stale 过滤；Go `internal/services/dshroute/contract_test.go` 与 Node `cmd/truss/assets/dsh-router/router.test.mjs` 读取同一 fixture，CI 增加 `node .../router.test.mjs` 步骤。fixture 路径与相对路径约定见用例根说明。
+- **2026-12-30 stale 路由行为已实施**：`instanceregistry.EntryStale` 统一判定（无应答、pid/version 与 `/healthz` 不一致）；Go `ResolveInstanceRoute` 在候选匹配前跳过带 `addr` 的 stale 记录（无 `addr` 的旧记录保持兼容）；JS router 实际挂载改用异步 `resolveSessionRouteAsync` 预检 `/healthz` 并过滤 stale，同步 `resolveSessionRoute` 保留作无健康预检的兼容入口。全部候选 stale 时 Go dispatcher 走兜底、JS 跳过 MCP。
+- **2026-12-30 显式配置 exe 校验**：Go `ReadProjectRoute` 与 JS `readProjectRoute` 对写了 `trussExe` 但文件不存在的显式配置直接报错，不回落注册表；缺省 `trussExe` 仍分别回退 dispatcher 自身 exe / `defaultTrussExe`。相关 hook install 测试补真实 exe 文件。
+- **旧兼容**：`--route-by-session` 隐式回退按 §5 保留并标记 deprecated；移除条件（所有生成配置升级且至少一个发布周期无旧调用）未满足，本轮不移除。
+- **剩余**：旧兼容移除按 §5 条件等待；无 `addr` 旧注册记录当前按兼容保留，后续随旧版本淘汰评估是否收紧。
 
 ## 验证
 

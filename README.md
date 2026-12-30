@@ -251,7 +251,7 @@ internal/services/instanceregistry/ 本机 Truss 实例注册表（读写、健�
 internal/services/pluginconfig/     插件有效配置合并（默认 < 工作区 < 项目）
 internal/services/plugincatalog/    插件发现模型（列表摘要 / 工具 schema 详情 / 选择器解析；HTTP·MCP·CLI 共用）
 internal/services/projectcatalog/   项目目录/离线摘要模型与项目 ID 参数解析（在线/离线共用）
-internal/services/projecttemplates/ 新项目/工作区治理骨架生成（默认 project/workspace、治理模板与 workflow 行渲染）
+internal/services/projecttemplates/ 新项目/工作区治理骨架生成与模板归档 export/import（默认 project/workspace、治理模板、workflow 行渲染）
 internal/services/recordsbuiltins/  标准记录 builtin（records-validate / index-build / CR record）
 internal/services/roundhost/         Host round action、活动 run 互斥与 run 准入适配
 internal/services/runhost/          workflow 单次 run 执行、异步入口、decision 等待与 journal 采集

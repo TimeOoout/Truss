@@ -172,8 +172,8 @@
 - **2026-12-30 slice 4a 已实施**：新增 `internal/services/hookinstall`（Claude Code/DSH 设置合并、bridge/router bundle 与安装提示生成、DSH 项目路由配置安装）；`cmd/truss/hook_install.go` 只保留 `runHookInstall` CLI 入口与薄包装，router JS 资产仍内嵌在 CLI 并传参给服务。slice 4b（`projecttemplates`）待做。
 - **2026-12-30 slice 4b 已实施**：新增 `internal/services/projecttemplates`（默认 project/workspace 字节、治理模板、`NewProjectFiles` 骨架组装、workflow 行渲染）；`cmd/truss/newproject.go` 与 `roadmap.go` 改为调用服务，内嵌资产与文件系统安全写入仍留在 CLI。
 - **2026-12-30 slice 5 收尾**：`cmd/truss` 严格 import 门禁启用且迁移债务基线为空（不再依赖 `internal/host`）；`docs/architecture.md` 包表/依赖表/taxonomy 与 README 包列表已补齐 `projectstore`、`projectcatalog`、`instanceregistry`、`dshroute`、`hookinstall`、`projecttemplates`；全量验证见 ROADMAP 最近提交。
-- **CLI 边界说明**：`hook_route.go` 的 dispatcher/子进程执行、`template.go` 的模板归档 import/export、内嵌资产与交互输出作为 CLI 入口胶水保留在 `cmd/truss`；领域解析/生成/匹配逻辑已下沉 services/storage。
-- **2026-12-30 后续收口**：`hook_route.go` 的 dispatcher/子进程调用计划已下沉 `internal/services/dshroute/dispatcher.go`（进程执行通过 `ForwardFunc` 注入，CLI 仅保留事件 glue 与 `runHookChild` 可替换入口）；`template.go` 的模板归档命令仍待迁移。
+- **CLI 边界说明**：内嵌资产与交互输出作为 CLI 入口胶水保留在 `cmd/truss`；领域解析/生成/匹配逻辑、hook dispatcher 与模板归档 export/import 均已下沉 services/storage。
+- **2026-12-30 后续收口**：`hook_route.go` 的 dispatcher/子进程调用计划已下沉 `internal/services/dshroute/dispatcher.go`（进程执行通过 `ForwardFunc` 注入，CLI 仅保留事件 glue 与 `runHookChild` 可替换入口）；`template.go` 的模板归档 export/import 编排已下沉 `internal/services/projecttemplates/template.go`，文件系统安全 helper 通过 `Deps` 注入，CLI 仅保留命令分派与 helper 装配。
 
 ## 验证
 

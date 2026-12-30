@@ -1,5 +1,8 @@
 # site-workflow Python 插件
 
+> 本插件只用于 Truss 仓库文档站（Pages / CONTRIBUTING）的构建与校验，**不再随 `truss.exe` 内嵌**；
+> `truss plugin install --builtin site-workflow` 已移除。需要时按下面步骤从源码构建安装，或作为普通项目插件分发。
+
 页面会话的文档站构建与校验工具，把原来手工执行的三步包成两个插件工具。
 构建脚本、校验脚本和 MkDocs hook 都随插件源码一起打包：
 

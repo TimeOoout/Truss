@@ -98,13 +98,13 @@ truss twc round finish -round <round-id> -fencing <token> -outcome ok -summary "
 |---|---|
 | `truss run list` / `truss run get <run-id>` | 查看运行记录 |
 | `truss workflow list --available` / `truss workflow add devnote` | 内置 workflow：`default`（检查）、`devnote`（决策）、`cr`（评审）、`release`（发布） |
-| `truss plugin install --builtin dev-workflow` | 安装内置插件（另有 `site-workflow`、`cr-ledger`） |
+| `truss plugin install --builtin dev-workflow` | 安装内置插件（另有 `cr-ledger`；`site-workflow` 仅用于本站构建，不内嵌） |
 | `truss explain P-018` / `truss docs quickstart` / `truss logs -lines 50` | 查规则 / 内置文档 / 日志 |
 
 ### 用插件
 
 1. 启动宿主：`truss serve -daemon`。
-2. 安装：内置插件用 `truss plugin install --builtin dev-workflow`（另有 `site-workflow`、`cr-ledger`）；自己的或第三方 zip 用 `truss plugin install my-plugin.zip`。`truss plugin list` 查看已装插件。
+2. 安装：内置插件用 `truss plugin install --builtin dev-workflow`（另有 `cr-ledger`；`site-workflow` 仅用于本仓库文档站构建，不再内嵌，需从 `truss-plugins/timeooout-site-workflow` 源码构建安装）；自己的或第三方 zip 用 `truss plugin install my-plugin.zip`。`truss plugin list` 查看已装插件。
 3. 使用：
    - 直接调用：`truss plugin call <插件名> <工具名>`。
    - 放进 workflow：在 `truss.project/project.json` 的 `plugins` 里声明插件及版本，再在 workflow 加节点 `{"id": "<id>", "plugin": "<publisher>/<name>", "tool": "<Tool>"}`，然后 `truss run -workflow default .`。
@@ -171,6 +171,7 @@ truss plugin call hello-plugin Hello            # → {"hello": "world"}
 | [ROADMAP.md](ROADMAP.md) | 版本、里程碑、验收基线（唯一进度来源） |
 | [docs/quickstart.md](docs/quickstart.md) | 安装、项目、agent 与模板详解 |
 | [docs/agent-hooks.md](docs/agent-hooks.md) | Hook 安装、事件格式、模板配置 |
+| [docs/dsh-plugin.md](docs/dsh-plugin.md) | DSH 插件 / bundle 编写、安装与排查（含 Truss 的 hook 与 MCP bundle） |
 | [docs/workbench.md](docs/workbench.md) | 工作台页面与操作 |
 | [docs/cli.md](docs/cli.md) | CLI 命令与参数 |
 | [docs/architecture.md](docs/architecture.md) | 代码结构、数据布局、请求生命周期 |

@@ -7,8 +7,13 @@ import (
 )
 
 func TestBuiltinBundlesBuildZip(t *testing.T) {
-	if len(builtinBundleIDs()) != 3 {
+	if len(builtinBundleIDs()) != 2 {
 		t.Fatalf("unexpected builtin IDs: %v", builtinBundleIDs())
+	}
+	for _, id := range builtinBundleIDs() {
+		if id == "site-workflow" {
+			t.Fatalf("site-workflow 不应再出现在内嵌 bundle 列表: %v", builtinBundleIDs())
+		}
 	}
 	for _, id := range builtinBundleIDs() {
 		raw, err := builtinBundleZip(id)
@@ -31,5 +36,8 @@ func TestBuiltinBundlesBuildZip(t *testing.T) {
 	}
 	if _, err := builtinBundleZip("no-such"); err == nil {
 		t.Fatal("unknown builtin should fail")
+	}
+	if _, err := builtinBundleZip("site-workflow"); err == nil {
+		t.Fatal("site-workflow 已移出内嵌 bundle，--builtin site-workflow 应报错")
 	}
 }

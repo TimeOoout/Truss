@@ -33,6 +33,7 @@ var fixedResources = []resourceDef{
 	{URI: "truss://guide/workflow", Name: "workflow 指南", Description: "workflow JSON、decision 节点与检查点", MimeType: "text/markdown", topic: "workflow"},
 	{URI: "truss://guide/quickstart", Name: "Quickstart", Description: "单 exe 开始项目", MimeType: "text/markdown", topic: "quickstart"},
 	{URI: "truss://guide/agent-hooks", Name: "Agent hooks 指南", Description: "hook 与 decision 交互", MimeType: "text/markdown", topic: "agent-hooks"},
+	{URI: "truss://guide/dsh-plugin", Name: "DSH 插件指南", Description: "DSH 插件 / bundle 编写、安装与排查", MimeType: "text/markdown", topic: "dsh-plugin"},
 	{URI: "truss://guide/cli", Name: "CLI 与 HTTP 对照", Description: "truss 命令与宿主 HTTP 端点对照", MimeType: "text/markdown", topic: "cli"},
 	{URI: "truss://guide/mcp", Name: "MCP 指南", Description: "MCP 工具清单、写工具边界与文档资源入口", MimeType: "text/markdown", topic: "mcp"},
 	{URI: "truss://guide/architecture", Name: "架构指南", Description: "架构、包结构与边界", MimeType: "text/markdown", topic: "architecture"},

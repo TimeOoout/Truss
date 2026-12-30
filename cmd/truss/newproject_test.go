@@ -300,6 +300,15 @@ func TestCR383QuickstartAgentFirstAndDocsConsistent(t *testing.T) {
 			t.Fatalf("embedded docs agent-hooks missing %q", want)
 		}
 	}
+	dshPluginDoc, err := contractdocs.ReadTopic("dsh-plugin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"dsh.bundle.patch", "cordis.patch.yml", "inject", "agent/created", "plugin_manager", "install_bundle", "truss-session-router-bundle", "assets/dsh-router/index.js", "writeDshRouterBundle", "truss docs dsh-plugin"} {
+		if !strings.Contains(dshPluginDoc, want) {
+			t.Fatalf("embedded docs dsh-plugin missing %q", want)
+		}
+	}
 	uiDoc, err := contractdocs.ReadTopic("plugin-ui")
 	if err != nil {
 		t.Fatal(err)

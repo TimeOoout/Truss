@@ -31,6 +31,7 @@ var topics = []Topic{
 	{ID: "schema", Description: "TWC L1 schema（project / workspace / workflow）", Files: []string{"twc-schemas.md"}},
 	{ID: "quickstart", Description: "单 exe 开始项目（CLI / agent / template）", Files: []string{"quickstart.md"}},
 	{ID: "agent-hooks", Description: "agent hook 与 workflow decision 交互", Files: []string{"agent-hooks.md"}},
+	{ID: "dsh-plugin", Description: "DSH 插件 / bundle 编写、安装与排查（含 Truss 两个 bundle）", Files: []string{"dsh-plugin.md"}},
 	{ID: "mcp", Description: "MCP 治理面与写工具", Files: []string{"mcp.md"}},
 	{ID: "cli", Description: "CLI 与 HTTP 对照", Files: []string{"cli.md"}},
 	{ID: "templates", Description: "project init 模板接口", Files: []string{"project-templates.md"}},

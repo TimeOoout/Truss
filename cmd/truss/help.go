@@ -58,7 +58,7 @@ func helpFor(name string) (string, bool) {
 	case "roadmap":
 		return "用法: truss roadmap check [-dir 项目目录]\n校验 ROADMAP.md 的必填元信息、章节与 Workflows 链接。", true
 	case "docs":
-		return "用法: truss docs [topic]\n可用 topic：plugin、plugin-ui、workbench、notes、workflow、schema、quickstart、agent-hooks、mcp、cli、templates、architecture（无参数列主题）。", true
+		return "用法: truss docs [topic]\n可用 topic：plugin、plugin-ui、workbench、notes、workflow、schema、quickstart、agent-hooks、dsh-plugin、mcp、cli、templates、architecture（无参数列主题）。", true
 	case "explain":
 		return "用法: truss explain <RULE-ID>\n例: truss explain P-017 / M-000 / W-009（读取内嵌 docs 的规则表）。", true
 	case "approval":
@@ -74,7 +74,7 @@ func helpFor(name string) (string, bool) {
 	case "run":
 		return "用法:\n  truss run [-addr 地址] [-data 目录] [-workflow id] [项目目录]\n  truss run list [-addr 地址] [-data 目录] [-json]\n  truss run get <run-id> [-addr 地址] [-data 目录] [-json]", true
 	case "plugin":
-		return "用法:\n  truss plugin install [-addr 地址] [-data 目录] [--builtin id,id] [--replace] [<zip | 含 *.zip 的目录>...]\n  truss plugin list|status [-addr 地址] [-data 目录]\n  truss plugin manifest <id> [-addr 地址] [-data 目录]\n  truss plugin describe <id|publisher/name|name|name@version> [-addr 地址] [-data 目录]\n  truss plugin open|close|uninstall <id|publisher/name|name> ...\n  truss plugin ui <plugin|publisher/name> [-no-open]\n插件发现：list 返回已安装插件（含工具名/简述与运行状态）；describe 返回每个工具的 description/inputSchema/outputSchema/capabilities，供 plugin call / MCP plugin_call 构造参数。生命周期动作接受 UUID、publisher/name 或唯一短名；--replace 允许同版本重装（先卸载后安装，数据保留）。内嵌 bundle: dev-workflow / site-workflow / cr-ledger（--builtin）。插件运维通过运行中的宿主 HTTP + admin.token 执行。", true
+		return "用法:\n  truss plugin install [-addr 地址] [-data 目录] [--builtin id,id] [--replace] [<zip | 含 *.zip 的目录>...]\n  truss plugin list|status [-addr 地址] [-data 目录]\n  truss plugin manifest <id> [-addr 地址] [-data 目录]\n  truss plugin describe <id|publisher/name|name|name@version> [-addr 地址] [-data 目录]\n  truss plugin open|close|uninstall <id|publisher/name|name> ...\n  truss plugin ui <plugin|publisher/name> [-no-open]\n插件发现：list 返回已安装插件（含工具名/简述与运行状态）；describe 返回每个工具的 description/inputSchema/outputSchema/capabilities，供 plugin call / MCP plugin_call 构造参数。生命周期动作接受 UUID、publisher/name 或唯一短名；--replace 允许同版本重装（先卸载后安装，数据保留）。内嵌 bundle: dev-workflow / cr-ledger（--builtin；site-workflow 仅用于本仓库文档站构建，不再内嵌）。插件运维通过运行中的宿主 HTTP + admin.token 执行。", true
 	case "workbench":
 		return "用法: truss workbench [-addr 地址] [-data 目录] [-no-open]\n读 <data>/admin.token 申请一次性 60 秒 ticket，打开 /workbench/#ticket=...，由工作台页面换 HttpOnly truss_workbench cookie。", true
 	case "version":

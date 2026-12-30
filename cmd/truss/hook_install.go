@@ -311,6 +311,8 @@ func dshHookPrompt(bundleDir, routerBundleDir, settingsPath, exe, version, regis
 6. hook 配置和 bridge 在 DSH 启动时读取；'--route-by-project' 命令与 router bundle 的完整生效可能需要重载/重启 DSH 或新开会话。新 exe 对旧的 '--route-by-session' 命令也会做隐式项目路由，便于已打开会话在重启前先用起来。
 7. 通常不需要写项目级配置；只有 workspace 下有多个项目、项目未注册、或想显式指定 exe/dataDir 时，才运行 'truss hook install --host dsh -dir <项目或工作区> [-project <子项目>] [-exe ...] [-data ...]' 写 hook.json 覆盖。
 8. 安装失败时保留本提示并说明原因；不要修改 DSH profile 中的其它插件。验证完成后可在告知用户后删除本提示文件。
+
+需要自行编写/修改 DSH 插件或 bundle（包结构、cordis.patch.yml、Cordis 模块契约、Agent scope、依赖与排查）时，先运行 'truss docs dsh-plugin' 查看内嵌指南；路由与实例注册表细节见 'truss docs agent-hooks'。
 `
 	block = strings.ReplaceAll(block, "%BUNDLE%", bundleDir)
 	block = strings.ReplaceAll(block, "%ROUTER%", routerBundleDir)

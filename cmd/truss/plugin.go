@@ -221,7 +221,7 @@ func runPluginInstall(args []string) int {
 	fs.SetOutput(os.Stderr)
 	addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 	dataDir := fs.String("data", defaultDataDir(), "数据目录（读取 admin.token）")
-	builtin := fs.String("builtin", "", "安装 exe 内嵌 bundle（dev-workflow / site-workflow / cr-ledger，逗号分隔；无需本地 zip）")
+	builtin := fs.String("builtin", "", "安装 exe 内嵌 bundle（dev-workflow / cr-ledger，逗号分隔；无需本地 zip；site-workflow 不再内嵌）")
 	replace := fs.Bool("replace", false, "同版本重装：卸载已安装的同 publisher/name@version 后再安装（默认拒绝并提示升版本）")
 	if err := fs.Parse(reorderFlagsFor(fs, args)); err != nil {
 		return 2

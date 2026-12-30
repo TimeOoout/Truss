@@ -81,6 +81,7 @@ MCP `initialize` 声明 `resources` 能力；客户端通过 `resources/list` �
 | `truss://guide/workflow` | workflow 指南：workflow JSON、decision 节点与检查点 |
 | `truss://guide/quickstart` | Quickstart：单 exe 开始项目 |
 | `truss://guide/agent-hooks` | Agent hooks 指南：hook 与 decision 交互 |
+| `truss://guide/dsh-plugin` | DSH 插件 / bundle 编写、安装与排查（含 Truss 的 hook 与 MCP bundle） |
 | `truss://guide/cli` | CLI 与 HTTP 端点对照 |
 | `truss://guide/mcp` | 本指南：MCP 工具、写工具边界与文档资源入口 |
 | `truss://guide/architecture` | 架构、包结构与边界 |
@@ -99,6 +100,7 @@ MCP `initialize` 声明 `resources` 能力；客户端通过 `resources/list` �
 - `truss://doc/schema` — TWC L1 schema（project / workspace / workflow）
 - `truss://doc/quickstart` — 单 exe 开始项目（CLI / agent / template）
 - `truss://doc/agent-hooks` — agent hook 与 workflow decision 交互
+- `truss://doc/dsh-plugin` — DSH 插件 / bundle 编写、安装与排查（含 Truss 两个 bundle）
 - `truss://doc/mcp` — MCP 治理面与写工具（即本文件）
 - `truss://doc/cli` — CLI 与 HTTP 对照
 - `truss://doc/templates` — project init 模板接口

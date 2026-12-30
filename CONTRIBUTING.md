@@ -48,8 +48,9 @@ python -m venv .venv
 
 页面会话也可以通过已安装的 `site-workflow` 插件跑同一组检查：启动 Truss 宿主后执行
 `truss run -workflow page .`，该流依次运行
-`project-check → doc-sync → site-build → site-check`。插件的构建与安装说明见
-`truss-plugins/timeooout-site-workflow/README.md`。
+`project-check → doc-sync → site-build → site-check`。`site-workflow` 只用于本仓库
+文档站构建，**不再随 exe 内嵌**；需先从 `truss-plugins/timeooout-site-workflow` 源码构建
+安装，构建与安装说明见 `truss-plugins/timeooout-site-workflow/README.md`。
 
 On Linux/macOS use `.venv/bin/python` and the same arguments. The
 `.github/workflows/pages.yml` workflow runs the same generation/build/validation steps

@@ -165,6 +165,8 @@
   旧的 `--route-by-session` 与新的 `--route-by-project --instance-dir ~/.truss/instances`
   对 Truss/Bot cwd 均输出正确 workflow；router 重载后 `mcp__truss__status` 仍返回 Truss 的
   dataDir。工作区 `Truss/.truss/instances` 已移除。
+- 文档补充：新增内嵌专题 `truss docs dsh-plugin`（`docs/dsh-plugin.md`，MCP `truss://doc/dsh-plugin` 与 `truss://guide/dsh-plugin`），记录 DSH bundle 结构、Cordis 模块/Agent scope 契约、`plugin_manager` 安装与排查，以及 Truss 两个 bundle 的源码与重新生成流程；`truss-dsh-setup.md` 指向该专题。
+- 内嵌插件调整：exe 不再内嵌 `site-workflow`（`builtinBundleDirs` 仅保留 `dev-workflow` 与 `cr-ledger`，`truss-plugins/embed.go` 同步收窄）；仓库内 `truss-plugins/timeooout-site-workflow/` 源码保留给 Pages / `page` workflow 构建，`truss build --target=python` 后可单独安装。
 - 迁移后 workflow：`truss run -workflow default .` run `20261230-055338-1af2` 通过；
   `truss run -workflow devnote .` run `20261230-055358-97c9` 通过（devnotes 108 /
   journals 118 / index-build changed 0）。

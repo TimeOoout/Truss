@@ -20,9 +20,8 @@ import (
 )
 
 var builtinBundleDirs = map[string]string{
-	"dev-workflow":  "timeooout-dev-workflow",
-	"site-workflow": "timeooout-site-workflow",
-	"cr-ledger":     "timeooout-cr-ledger",
+	"dev-workflow": "timeooout-dev-workflow",
+	"cr-ledger":    "timeooout-cr-ledger",
 }
 
 func builtinBundleIDs() []string {

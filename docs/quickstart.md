@@ -65,9 +65,10 @@ truss plugin install --builtin dev-workflow
 
 ```bash
 truss plugin install --builtin dev-workflow
-truss plugin install --builtin site-workflow
 truss plugin install --builtin cr-ledger
 ```
+
+`site-workflow` 是仓库文档站（Pages）的构建/校验插件，**不再随 exe 内嵌**；需要时可从 `truss-plugins/timeooout-site-workflow` 源码 `truss build --target=python` 后安装，或作为项目插件单独分发。
 
 需要 Python 的插件首次打开时仍按本机 PATH / 托管 Python 规则解析；不随 exe 打包 Python 工具链。
 
@@ -150,7 +151,7 @@ truss new project --template my-app.truss-template.zip app-copy
 # 或：truss template import my-app.truss-template.zip app-copy
 ```
 
-导出与导入共用 `truss-template/v1`（`template.json` + `files/`），会替换 `{{name}}`。导入做 zip 路径/符号链接/大小检查与 project/workspace 校验，失败回滚；**不执行脚本、不自动 build 或 install 插件**。模板里的插件源码需按打印提示自行 `truss build` → `truss plugin install`（需要对应语言工具链；若是第一方内建插件，可直接 `truss plugin install --builtin dev-workflow|site-workflow|cr-ledger`，无需本地 zip）。
+导出与导入共用 `truss-template/v1`（`template.json` + `files/`），会替换 `{{name}}`。导入做 zip 路径/符号链接/大小检查与 project/workspace 校验，失败回滚；**不执行脚本、不自动 build 或 install 插件**。模板里的插件源码需按打印提示自行 `truss build` → `truss plugin install`（需要对应语言工具链；若是第一方内建插件，可直接 `truss plugin install --builtin dev-workflow|cr-ledger`，无需本地 zip；`site-workflow` 不内嵌，需从源码构建）。
 
 ## Goal 目标循环（0084 方案 A）
 

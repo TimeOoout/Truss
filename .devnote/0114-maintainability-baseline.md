@@ -179,6 +179,7 @@
 - **口径说明**：`latestRound`/`latestCommit` 继续由 `index-build` 取最近 CR 轮次对（本轮为 `2026-12-25` / `083e8f5`），不追 main HEAD；`truss roadmap check` 只要求 `latestCommit` 格式合法且在非 shallow git 仓库中可解析为提交。
 - **2026-12-30 第二批已实施**：
   - **覆盖率基线**：新增 `scripts/coverage_baseline.py` 与 `scripts/coverage-baseline.json`，登记当前有语句的 42 个包（默认取实测值 -2 个百分点；`gate`/`graph`/`repair` 下限 80%，`plugincatalog` 下限 90%；`dist/`、`truss-plugins/` 前缀豁免）；未登记新包低于 50% 失败，已登记包缺失也失败。CI 测试步骤改为 `go test -cover ./...`（Linux/Windows，bash pipefail + tee），Linux 上执行基线校验。
+  - **跨平台校准**：首轮 Linux CI 显示 `internal/platform/datadir` 62.3%、`internal/services/dshroute` 48.5% 低于按 Windows 实测设的下限；两项下限已按 Linux 实测 -2 个百分点校准为 60.3% / 46.5%，其余包 Linux 均达标。
   - **CI 稳定性**：Linux 新增 `TestStopCancelsInFlightStartWithoutRelease`（scheduler）与 `TestServeHTTPGracefulShutdown`（host）各 `-count=20` 重复 smoke；新增 `go run ./cmd/truss roadmap check .` 独立步骤。
   - **热点文件拆分**（行为等价，同包内按职责拆文件）：`internal/platform/scheduler/scheduler.go` → `scheduler.go` / `scheduler_call.go` / `scheduler_lifecycle.go` / `scheduler_layers.go`；`internal/contract/manifest/manifest.go` → `manifest.go` + `validate.go`；`internal/services/hookinstall/hookinstall.go` → `hookinstall.go` / `dsh_bundle.go` / `dsh_project_config.go`。拆分后仓库非测试 Go 源码无超过 800 行或 25 KB 的文件（当前最大 `cmd/truss/hook.go` 23.8 KB）。
   - **0112 服务层直接单测**：为 `projectstore`、`projectcatalog`、`instanceregistry`、`dshroute`、`hookinstall`、`projecttemplates` 补充直接 `*_test.go`（见 0112 进度）。

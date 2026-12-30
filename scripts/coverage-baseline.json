@@ -1,7 +1,7 @@
 {
   "schema": "truss.coverage-baseline/v1",
   "updatedAt": "2026-12-30",
-  "note": "下限按当前 Windows 本地实测值 -2 个百分点（核心包 pin 80、plugincatalog pin 90）；后续按 Linux CI 实测收紧或提高目标。新增包低于 50% 需显式豁免。",
+  "note": "下限按跨平台实测较低值 -2 个百分点（核心包 pin 80、plugincatalog pin 90）；首轮 Linux CI 发现 datadir/dshroute 低于 Windows 实测，已按 Linux 结果校准。后续按 CI 实测收紧或提高目标；新增包低于 50% 需显式豁免。",
   "exemptPrefixes": [
     "dist/",
     "truss-plugins/"
@@ -19,13 +19,13 @@
     "internal/host": 52.6,
     "internal/platform/build": 54.8,
     "internal/platform/capability": 79.7,
-    "internal/platform/datadir": 67.4,
+    "internal/platform/datadir": 60.3,
     "internal/platform/pythonenv": 35.4,
     "internal/platform/runtime": 63.2,
     "internal/platform/scheduler": 74.8,
     "internal/platform/toolchain": 60.8,
     "internal/services/devbuiltins": 56.6,
-    "internal/services/dshroute": 52.2,
+    "internal/services/dshroute": 46.5,
     "internal/services/goalservice": 51.3,
     "internal/services/hookconfig": 72.5,
     "internal/services/hookinstall": 45.8,

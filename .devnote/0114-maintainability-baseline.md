@@ -6,7 +6,7 @@
   "id": "0114",
   "title": "可维护性基线：测试覆盖、热点文件与文档事实源校验（架构健康 03）",
   "date": "2026-12-30",
-  "status": "draft",
+  "status": "accepted",
   "milestones": [],
   "roundId": "",
   "crIds": [],
@@ -177,7 +177,12 @@
 
 - **2026-12-30 第一批已实施**：修复 `docs/architecture.md` 的 workspace 矛盾与过时“不能声称”表述；修复 ROADMAP `truss-meta`（`updatedAt` 2026-12-30，`latestRound`/`latestCommit` 保持最近 CR 轮次）；`index-build` 的 `updatedAt` 改为取轮次日期与最新变更记录日期的较大值；`truss roadmap check` 增加 `currentVersion`/`updatedAt`/`latestRound`/`latestCommit` 校验（README、ledger、changelog、git）；新增 `records`/`contractdocs` 直接单测；CI test job checkout 改为 `fetch-depth: 0` 以支持 `latestCommit` 解析。
 - **口径说明**：`latestRound`/`latestCommit` 继续由 `index-build` 取最近 CR 轮次对（本轮为 `2026-12-25` / `083e8f5`），不追 main HEAD；`truss roadmap check` 只要求 `latestCommit` 格式合法且在非 shallow git 仓库中可解析为提交。
-- **尚未实施**：覆盖率基线与门禁、热点文件拆分触发线执行、其余 CI/发布稳定性步骤、`docs/architecture.md` 其余能力表述逐项核对。
+- **2026-12-30 第二批已实施**：
+  - **覆盖率基线**：新增 `scripts/coverage_baseline.py` 与 `scripts/coverage-baseline.json`，登记当前有语句的 42 个包（默认取实测值 -2 个百分点；`gate`/`graph`/`repair` 下限 80%，`plugincatalog` 下限 90%；`dist/`、`truss-plugins/` 前缀豁免）；未登记新包低于 50% 失败，已登记包缺失也失败。CI 测试步骤改为 `go test -cover ./...`（Linux/Windows，bash pipefail + tee），Linux 上执行基线校验。
+  - **CI 稳定性**：Linux 新增 `TestStopCancelsInFlightStartWithoutRelease`（scheduler）与 `TestServeHTTPGracefulShutdown`（host）各 `-count=20` 重复 smoke；新增 `go run ./cmd/truss roadmap check .` 独立步骤。
+  - **热点文件拆分**（行为等价，同包内按职责拆文件）：`internal/platform/scheduler/scheduler.go` → `scheduler.go` / `scheduler_call.go` / `scheduler_lifecycle.go` / `scheduler_layers.go`；`internal/contract/manifest/manifest.go` → `manifest.go` + `validate.go`；`internal/services/hookinstall/hookinstall.go` → `hookinstall.go` / `dsh_bundle.go` / `dsh_project_config.go`。拆分后仓库非测试 Go 源码无超过 800 行或 25 KB 的文件（当前最大 `cmd/truss/hook.go` 23.8 KB）。
+  - **0112 服务层直接单测**：为 `projectstore`、`projectcatalog`、`instanceregistry`、`dshroute`、`hookinstall`、`projecttemplates` 补充直接 `*_test.go`（见 0112 进度）。
+- **口径**：覆盖率下限以本地 Windows 实测为基线（CI 在 Linux 校验，已留 2 个百分点容差）；热点拆分不设强制门禁，按 800 行/25 KB 触发线在后续实质修改时执行；0113 的共享 fixture 不在 0114 范围内。
 
 ## 验证
 

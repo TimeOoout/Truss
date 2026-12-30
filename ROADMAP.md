@@ -158,9 +158,9 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-DECISIONS -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
-| [0114](.devnote/0114-maintainability-baseline.md) | 2026-12-30 | 可维护性基线：测试覆盖、热点文件与文档事实源校验（架构健康 03） | draft |  | — | — |
+| [0114](.devnote/0114-maintainability-baseline.md) | 2026-12-30 | 可维护性基线：测试覆盖、热点文件与文档事实源校验（架构健康 03） | accepted |  | — | — |
 | [0113](.devnote/0113-dsh-routing-single-source.md) | 2026-12-30 | DSH 路由单一事实源与注册表概念收敛（架构健康 02） | draft |  | — | — |
-| [0112](.devnote/0112-cmd-boundary-and-layering.md) | 2026-12-30 | cmd/truss 边界治理与分层门禁扩展（架构健康 01） | draft |  | — | — |
+| [0112](.devnote/0112-cmd-boundary-and-layering.md) | 2026-12-30 | cmd/truss 边界治理与分层门禁扩展（架构健康 01） | accepted |  | — | — |
 | [0111](.devnote/0111-hook-install-session-start-only.md) | 2026-12-30 | Hook 安装不再注册 UserPromptSubmit：会话级注入替代每 step 重复注入 | accepted | 20261230T094850-d23fd574 | — | — |
 | [0110](.devnote/0110-instance-registry-019-020-fixes.md) | 2026-12-30 | 实例注册表 019/020 修复：可观测注册失败、实时核对与写入回退 | accepted | 20261230T072149-8fde4390 | — | — |
 | [0109](.devnote/0109-embedded-dsh-plugin-guide-and-drop-builtin-site-workflow.md) | 2026-12-30 | 内嵌 DSH 插件指南与移除内嵌 site-workflow（v2.7.8-alpha 补丁） | accepted | 20261230T062126-10ff34b3 | — | — |
@@ -337,6 +337,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-30 | 0114 完成：同包拆分 `internal/platform/scheduler/scheduler.go`（call/lifecycle/layers）、`internal/contract/manifest/manifest.go`（validate）与 `internal/services/hookinstall/hookinstall.go`（dsh_bundle/dsh_project_config）三个热点文件，拆分后无超过 800 行/25 KB 的非测试 Go 源码；新增 `scripts/coverage_baseline.py` + `scripts/coverage-baseline.json`（42 个包；核心 `gate`/`graph`/`repair` 80%、`plugincatalog` 90%，其余按实测 -2 个百分点）并接入 CI Linux 校验；CI 新增 scheduler/host 各 `-count=20` 重复 smoke 与 `roadmap check`；0112/0114 devnote 状态改为 accepted 并刷新索引。`truss run -workflow default .` run `20261230-115656-2518` 通过；未升版本、不打 tag。 |
 | 2026-12-30 | 0112 后续项：为 `internal/storage/projectstore`、`internal/services/{projectcatalog,instanceregistry,dshroute,hookinstall,projecttemplates}` 新增直接单测，覆盖注册文件路径/数据保留、离线摘要/ID 解析、注册表读写/健康检查、路由配置优先级/路径校验/dispatcher、hook 事件清理/安装、骨架生成与 commit 文件系统 helper；`truss run -workflow default .` run `20261230-113942-ab03` 通过；未升版本、不打 tag。 |
 | 2026-12-30 | 0112 最终（template.go）：模板归档 export/import 编排下沉 `internal/services/projecttemplates/template.go`（文件系统 helper 通过 `Deps` 注入，workspace/commit/project-name helper 内聚服务）；`cmd/truss/template.go` 仅保留命令分派与 helper 装配；`docs/architecture.md`/README/0112 进度同步。`truss run -workflow default .` run `20261230-111210-b2d1` 通过；未升版本、不打 tag。 |
 | 2026-12-30 | 0112 后续（dispatcher）：`cmd/truss/hook_route.go` 的 dispatcher/子进程调用计划下沉 `internal/services/dshroute/dispatcher.go`（`HookChildInvocation`/`HookChildEnv`/`RunHookChildProcess`、`ResolveHookRoute`、`RunProjectHookDispatcher`、`MaybeRouteHookBySession`；进程执行通过 `ForwardFunc` 注入）；CLI 仅保留 `hookEvent` glue 与 `runHookChild` 可替换入口。`docs/architecture.md` 包表/taxonomy 与 0112 进度同步。`truss run -workflow default .` run `20261230-110729-272a` 通过；未升版本、不打 tag。 |

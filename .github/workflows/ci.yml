@@ -27,7 +27,20 @@ jobs:
         if: runner.os == 'Linux'
         run: test -z "$(gofmt -l cmd internal twc sdk truss-plugins)"
       - run: go vet ./...
-      - run: go test ./...
+      - name: go test with coverage
+        shell: bash
+        run: |
+          set -o pipefail
+          go test -cover ./... 2>&1 | tee coverage.txt
+      - name: coverage baseline (Linux)
+        if: runner.os == 'Linux'
+        run: python scripts/coverage_baseline.py coverage.txt
+      - name: scheduler shutdown repeat smoke (Linux)
+        if: runner.os == 'Linux'
+        run: go test -count=20 -run '^TestStopCancelsInFlightStartWithoutRelease$' ./internal/platform/scheduler
+      - name: host graceful shutdown repeat smoke (Linux)
+        if: runner.os == 'Linux'
+        run: go test -count=20 -run '^TestServeHTTPGracefulShutdown$' ./internal/host
       - name: Linux Python archive E2E (real download + venv + pip wheel)
         if: runner.os == 'Linux'
         env:
@@ -43,6 +56,8 @@ jobs:
         run: go test -race ./internal/... ./twc/... ./cmd/truss
       - name: project check
         run: go run ./cmd/truss project check .
+      - name: roadmap check
+        run: go run ./cmd/truss roadmap check .
       - name: CR ledger check
         run: python truss-plugins/timeooout-cr-ledger/cr_ledger.py check
       - name: workspace check

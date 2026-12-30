@@ -6,7 +6,7 @@
   "id": "0112",
   "title": "cmd/truss 边界治理与分层门禁扩展（架构健康 01）",
   "date": "2026-12-30",
-  "status": "draft",
+  "status": "accepted",
   "milestones": [],
   "roundId": "",
   "crIds": [],

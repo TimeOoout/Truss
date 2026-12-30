@@ -160,8 +160,12 @@
 - **明确不做**：
   - 不重写 DSH 路由规则（规则变更放 0113）；
   - 不引入新的第三方依赖；
-  - 不把 `templates/`、`sdk/` 搬进 `internal`；
-  - 不一次性重排 `internal/` 目录。
+- 不把 `templates/`、`sdk/` 搬进 `internal`；
+- 不一次性重排 `internal/` 目录。
+
+## 实施进度
+
+- **2026-12-30 slice 0 已实施**：新增 `internal/support/repocheck/cmd_boundary_test.go`：检查 `cmd/truss` 非测试 Go 文件的直接 import——允许 `internal/app`、`internal/adapters/mcp`（入口胶水）、`internal/{contract,services,storage,platform,support}/*`、`twc/*`、`sdk/*`、`truss-plugins`、`templates`；禁止 `internal/adapters/httpapi` 与未登记 internal 顶层包；迁移债务基线暂只登记 `internal/host`（slice 1 下沉 projectstore/projectcatalog 后移除，测试会提醒删除基线条目）。服务层迁移（slice 1–5）尚未开始。
 
 ## 验证
 

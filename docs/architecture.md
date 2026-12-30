@@ -162,6 +162,26 @@ workspace/                          # 可选示例：自描述工作区根（008
   普通插件不能读写 `truss.project/`、`workspace.json`、`.truss/`；
 - 多会话：`twc round start/finish` + context pack + stateVersion + lease/fencing（devnote 0019 / 0071）。
 
+### 4.3 注册/目录概念（taxonomy）
+
+Truss 里几类“注册/目录”生命周期与信任边界不同，命名和归属固定如下。目标收敛包名见 `.devnote/0112` / `.devnote/0113`，落地前不提前占用。
+
+| 术语 | 当前实现 | 持久化 | 不应承担 |
+|---|---|---|---|
+| 插件注册表（plugin registry） | `internal/storage/registry` | `dataDir/index.json` + `.plugin/` | 项目/实例路由 |
+| 宿主项目上下文表（project runtime registry） | `internal/host/registry.go` | 进程内 `ProjectContext`/token | 磁盘注册文件格式 |
+| 项目注册文件（project registration） | `internal/host/registration.go`；CLI 离线摘要 `cmd/truss/project_registry.go` | `dataDir/projects/<id>/{root.txt,project.token}` | CLI 输出/HTTP 路由 |
+| DSH 实例注册表（instance registry） | `cmd/truss/instance_registry.go`（JS router 另读 `root.txt`） | 用户级 `~/.truss/instances/*.json`（`TRUSS_INSTANCE_DIR` / `-instance-dir` 可覆盖） | 项目/插件注册 |
+| DSH 路由匹配（hook project route） | Go：`cmd/truss/hook_route.go`、`dsh_project.go`；JS：`cmd/truss/assets/dsh-router/index.js`（双实现） | 无状态 | 插件/项目注册 |
+
+- 只有 `internal/storage/registry` 可以叫插件 registry；其他统一用 `projectstore`、`projectcatalog`、`instanceregistry`、`dshroute` 等具体名称（目标包名见 0112/0113，迁移完成前不先占用）。
+- 迁移方向：项目注册文件读写 → `internal/storage/projectstore`；项目列表/离线摘要 → `internal/services/projectcatalog`；实例发现/健康/匹配 → `internal/services/instanceregistry`；DSH 路由匹配 → `internal/services/dshroute`，Go/JS 共用 `truss.dsh-route/v1` fixture 契约（先锁现状，再迁 Go）；`cmd/truss` 只保留参数、stdin/stdout、退出码与 `truss mcp` 入口胶水（门禁见 `internal/support/repocheck/cmd_boundary_test.go`）。
+- 新代码不得在 `cmd/truss` 或 `internal/host` 新增 `*registry.go` 承载可复用格式/匹配逻辑；JS router 只读必要字段，不重新实现校验规则，读取失败 fail-closed 并提示。
+- 路由优先级与失败语义以 `docs/agent-hooks.md` 为准：显式 `hook.json` > 工作区 `.truss/hook.json`（带 `projectDir`）> 实例注册表 > 自身 exe + `--data` 兜底；显式配置非法、多项目 workspace 歧义必须 fail-closed；`mcp.enabled=false` 不回落注册表；注册表同项目取 `updatedAt` 最新、同时间按 id 稳定排序；子进程带 `TRUSS_HOOK_ROUTED=1` 防递归。
+- `stale` 实例记录目前**不参与有效路由**尚未实现：Go 路由选择不查 healthz，JS router 只按 `updatedAt` 排序；这是 0113 的行为变更，需与“锁现状”的 fixture 分开落地。
+- `--route-by-session` 的隐式注册表回退是 0108 的过渡兼容，标记 deprecated；新安装使用 `--route-by-project` + `--instance-dir`，在所有生成的 DSH hook 配置升级且至少一个发布周期无旧调用后移除。
+- 信任边界：仅信任本机用户控制的注册表/项目配置（可指向项目外 exe/dataDir），不做网络发现/广播；注册文件不存 token/secret。
+
 ## 5. 核心数据结构
 
 | 结构 | 位置 | 说明 |

@@ -160,7 +160,12 @@ Go 侧测试和 Node router mock 测试都读取同一批 fixture（Node 侧可�
   - 需要设计 fixture schema 并改造 Go/Node 测试加载器；
   - 迁移 Go 逻辑到 `internal/services/*` 与 0112 切片耦合，需要分步落地；
   - JS router 与 Go 实现仍有两份代码，fixture 只能保证覆盖到的规则一致，未覆盖分支仍需 review；
-  - 信任边界仍是“本机用户可信”，不是多租户/远程安全模型；不解决不可信注册表问题。
+- 信任边界仍是“本机用户可信”，不是多租户/远程安全模型；不解决不可信注册表问题。
+
+## 实施进度
+
+- **2026-12-30 taxonomy 已实施**：`docs/architecture.md` 新增 §4.3“注册/目录概念（taxonomy）”，区分插件注册表、宿主项目上下文表、项目注册文件、DSH 实例注册表、DSH 路由双实现，写明命名规则、迁移方向、路由优先级/失败语义、`--route-by-session` 过渡状态与信任边界；并明确 `stale` 记录不参与有效路由尚待实现。
+- **尚未实施**：`truss.dsh-route/v1` 共享 fixture（先锁现状）、Go/JS 一致性测试、Go 逻辑下沉 `services/dshroute`/`instanceregistry`、旧兼容移除。
 
 ## 验证
 

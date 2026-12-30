@@ -4,7 +4,7 @@
 {
   "schema": "truss.roadmap/v1",
   "updatedAt": "2026-12-25",
-  "currentVersion": "v2.7.8-alpha",
+  "currentVersion": "v2.7.9-alpha",
   "latestRound": "2026-12-25",
   "latestCommit": "083e8f5"
 }
@@ -14,15 +14,15 @@
 > 更改状态前先改本文件，再改代码。
 
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
-- 当前版本：**v2.7.8-alpha**
+- 当前版本：**v2.7.9-alpha**
 - 版本名：**Still_Here**
-- 发布阶段：**alpha**（v2.7.8-alpha（PATCH +1）：修复并收尾 v2.7.7-alpha 发布——新增内嵌专题 `truss docs dsh-plugin`（DSH bundle 结构、Cordis 模块/Agent scope 契约、`plugin_manager` 安装与排查；MCP `truss://doc/dsh-plugin` 与 `truss://guide/dsh-plugin`，`truss-dsh-setup.md` 指向它）；exe 移除内嵌 `site-workflow`（`--builtin` 仅保留 `dev-workflow` / `cr-ledger`，仓库源码保留给 Pages / `page` 流程，自检脚本改为从源码构建安装）；补齐 release notes 脱敏与 CR ledger/ROADMAP 版本块同步。随后创建并推送 tag `v2.7.8-alpha` 触发 prerelease，v2 阶段继续（v2-19 剩余改进 + v2-20～v2-22 增强）。）
+- 发布阶段：**alpha**（v2.7.9-alpha（PATCH +1）：修复实例注册表反馈 019/020——宿主写注册失败除 stderr 外写入宿主日志（events.jsonl / framework.log，`host.ready.failed`）；`/healthz` 增加 pid；`truss instance list` 实时核对 addr 的 version/pid 并输出 liveVersion/livePID/pidAlive/stale/staleReason；`instance register` 在 CreateTemp 被拒时回退直接写目标 JSON（无 BOM UTF-8）并给出可操作错误提示；文档补充过期记录发现与排查。v2 阶段继续（v2-19 剩余改进 + v2-20～v2-22 增强）。）
 - 最后核对：2026-12-30
-- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；实例注册表/路由优先级/工作区映射/歧义/hook dispatcher/MCP router 生成与 JS mock/宿主自动注册测试通过；Live 双会话 hook 与 MCP 分别命中各自实例；默认注册目录迁移验证；`truss docs dsh-plugin` 内嵌专题（MCP `truss://doc/dsh-plugin`）覆盖 DSH bundle/Cordis/Agent scope/plugin_manager/排查，`truss-dsh-setup.md` 指向它；exe 不再内嵌 `site-workflow`（`--builtin` 仅 `dev-workflow` / `cr-ledger`），自检脚本从源码构建安装 site-workflow；帮助/README/quickstart/CONTRIBUTING/文档与内嵌模板同步；`cr_ledger.py check` 通过；随后创建并推送 tag `v2.7.8-alpha` 触发 Release。
+- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；实例注册表/路由优先级/工作区映射/歧义/hook dispatcher/MCP router 生成与 JS mock/宿主自动注册测试通过；Live 双会话 hook 与 MCP 分别命中各自实例；默认注册目录迁移验证；`truss docs dsh-plugin` 内嵌专题；exe 不再内嵌 `site-workflow`（自检脚本从源码构建安装）；新增 019/020 测试：stale 实时核对、processAlive、/healthz pid、OnReady 失败写宿主日志、无 BOM 注册写回退；`cr_ledger.py check` 通过；本轮不创建 tag（release notes 已准备，待后续发布）。
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 - 阶段：**v2 受控协作与工作台**（v2.7 版本段已验收收口）
-- 当前目标：`v2.7.8-alpha` 收尾并修复 DSH 路由发布（实例注册表、dispatcher、显式覆盖、按 Agent scope 挂载的 MCP router），新增内嵌专题 `truss docs dsh-plugin`，并移除 exe 内嵌的 `site-workflow`（保留仓库源码给 Pages / `page` 流程）；继续 v2 阶段：推进项目与工作流剩余改进（`v2-19`）及共享缓存 / 组件包 / 文件访问审计（`v2-20`～`v2-22`），v2 全部完成后再进入 v3（TWC L2/L2.5）。
+- 当前目标：`v2.7.9-alpha` 修复实例注册表 019/020（宿主日志、`/healthz` pid、`instance list` 实时核对与 `stale` 标记、`register` 临时文件被拒时回退直接写并给出 `-instance-dir` 提示）；继续 v2 阶段：推进项目与工作流剩余改进（`v2-19`）及共享缓存 / 组件包 / 文件访问审计（`v2-20`～`v2-22`），v2 全部完成后再进入 v3（TWC L2/L2.5）。
 
 ## 0.1 文档规则
 
@@ -35,7 +35,7 @@
 ## 0.2 版本与流程
 
 - **版本规则**：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`；阶段内修复与小更新按 `PATCH +1`；版本号与阶段名不自动对应。
-- **当前版本链**：`v2.7.0-beta`（v2.7 版本段发布）→ `v2.7.1-alpha`（0101 控制台）→ `v2.7.2-alpha`（收口修复）→ `v2.7.3-alpha`（验收后补丁 + release 自动化）→ `v2.7.4-alpha`（009–014 反馈与 hook 文档）→ `v2.7.5-alpha`（017/018 反馈、MCP 文档与项目注册管理）→ `v2.7.6-alpha`（016 插件发现：MCP/HTTP/CLI 对齐）→ `v2.7.7-alpha`（DSH 实例注册表与按会话 hook/MCP 路由）→ `v2.7.8-alpha`（当前，dsh-plugin 内嵌指南与移除内嵌 site-workflow）。
+- **当前版本链**：`v2.7.0-beta`（v2.7 版本段发布）→ `v2.7.1-alpha`（0101 控制台）→ `v2.7.2-alpha`（收口修复）→ `v2.7.3-alpha`（验收后补丁 + release 自动化）→ `v2.7.4-alpha`（009–014 反馈与 hook 文档）→ `v2.7.5-alpha`（017/018 反馈、MCP 文档与项目注册管理）→ `v2.7.6-alpha`（016 插件发现：MCP/HTTP/CLI 对齐）→ `v2.7.7-alpha`（DSH 实例注册表与按会话 hook/MCP 路由）→ `v2.7.8-alpha`（dsh-plugin 内嵌指南与移除内嵌 site-workflow）→ `v2.7.9-alpha`（当前，实例注册表 019/020 修复）。
 - **开工 / 收工**：按 [AGENTS.md](AGENTS.md) 选择 workflow；`truss twc context -workflow <id> -node <入口>` → `truss twc round start ...` → 修改 → `truss run -workflow <id> .` → `truss twc round finish ...`。
 - **质量门禁**：`gofmt` 无输出、`go vet ./...`、`go test ./...`、`GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow、`truss roadmap check` 与 `cr_ledger.py check` 通过。
 
@@ -43,7 +43,7 @@
 
 - **阶段**是能力规划坐标：`v1` 地基、`v2` 受控协作与工作台、`v3` 规划、`v4` 产品化；它们是规划代号，不是 semver，**和版本号没有自动对应关系**。
 - **版本**是发布坐标：`v2.7.0-beta`、`v2.7.1-alpha`、`v2.7.2-alpha` 等；同一个阶段可以发布多个版本。
-- 当前**阶段**是 v2，当前**版本**是 v2.7.8-alpha；`v2.7` 收口 ≠ v2 阶段完成。
+- 当前**阶段**是 v2，当前**版本**是 v2.7.9-alpha；`v2.7` 收口 ≠ v2 阶段完成。
 
 ### 0.2.2 新阶段边界
 
@@ -60,9 +60,9 @@
 
 ### 当前断点
 
-- **v2.7 已验收收口**：里程碑 `v2-15`～`v2-18`；第十九轮 CR-375～CR-383 于 2026-12-28 验收通过，记录见 [01-acceptance-1.md](.codereview/2026-12-25/01-acceptance-1.md)；当前版本 `v2.7.8-alpha`。
+- **v2.7 已验收收口**：里程碑 `v2-15`～`v2-18`；第十九轮 CR-375～CR-383 于 2026-12-28 验收通过，记录见 [01-acceptance-1.md](.codereview/2026-12-25/01-acceptance-1.md)；当前版本 `v2.7.9-alpha`。
 - **v2 尚未结束**：继续 `v2-19` 剩余改进与 `v2-20`～`v2-22` 增强（共享缓存 / 组件包 / 文件访问审计），之后才进入 v3（`v3-01`～`v3-03`）。
-- **当前补丁批次**：`v2.7.8-alpha` 收尾 DSH 按项目/会话路由并修复发布（新增 `truss docs dsh-plugin` 内嵌指南，exe 移除内嵌 `site-workflow`）；使用反馈 009–018 留在前序版本（见变更记录）。
+- **当前补丁批次**：`v2.7.9-alpha` 修复实例注册表 019/020（宿主日志、实时核对与 stale 标记、注册写入回退）；`v2.7.8-alpha` 收尾 DSH 按项目/会话路由（`truss docs dsh-plugin` 内嵌指南、移除内嵌 `site-workflow`）；使用反馈 009–018 留在前序版本（见变更记录）。
 - **未规划想法**（不构成本文件路线）：临时、尚未排期的条目只记在 [docs/notes.md](docs/notes.md)。
 
 ## 里程碑
@@ -158,6 +158,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-DECISIONS -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
+| [0110](.devnote/0110-instance-registry-019-020-fixes.md) | 2026-12-30 | 实例注册表 019/020 修复：可观测注册失败、实时核对与写入回退 | accepted | 20261230T072149-8fde4390 | — | — |
 | [0109](.devnote/0109-embedded-dsh-plugin-guide-and-drop-builtin-site-workflow.md) | 2026-12-30 | 内嵌 DSH 插件指南与移除内嵌 site-workflow（v2.7.8-alpha 补丁） | accepted | 20261230T062126-10ff34b3 | — | — |
 | [0108](.devnote/0108-dsh-instance-registry-mcp-router.md) | 2026-12-30 | DSH 实例注册表与按会话 MCP 路由实现（0105 落地） | accepted | 20261230T051707-bab80c50 | — | — |
 | [0105](.devnote/0105-dsh-per-project-hook-config.md) | 2026-12-30 | DSH hook 与 MCP：实例注册表、按项目覆盖与按会话路由 | accepted | 20261230T051707-bab80c50 | — | — |
@@ -332,7 +333,8 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
-| 2026-12-30 | 版本推进 2.7.7-alpha → v2.7.8-alpha（PATCH +1，随后创建并推送 tag 2.7.8-alpha 触发 prerelease）：修复 v2.7.7-alpha 发布的 CI/Release 失败——(1) exe 不再内嵌 site-workflow（--builtin 仅 dev-workflow / cr-ledger），但自检脚本 epo_workflow_selfcheck.py 误删了它的源码构建项，导致 project.json 引用的 github.com/timeooout/site-workflow@1.1.8 未安装（P-018）；已恢复为从 	russ-plugins/timeooout-site-workflow 源码构建并安装，内嵌列表仍不含它；(2) 补齐 cr_ledger 与 ROADMAP 版本块同步并提交推送 main/tag。新增内嵌专题 	russ docs dsh-plugin（docs/dsh-plugin.md；MCP 	russ://doc/dsh-plugin 与 	russ://guide/dsh-plugin；	russ-dsh-setup.md/help/README/quickstart/AGENTS 模板指向它），覆盖 DSH bundle 结构、Cordis 模块/Agent scope 契约、plugin_manager 安装与排查；release notes 与 ROADMAP/devnote 0108 清理本机路径、实例 ID、PID 与具体项目名；	russ run -workflow default . run 20261230-071140-fd28 通过（版本 2.7.7-alpha），cr_ledger.py check 通过。 |
+| 2026-12-30 | 版本推进 `v2.7.8-alpha → v2.7.9-alpha`（PATCH +1，本轮不创建 tag）：修复实例注册表反馈 019/020（devnote 0110）——(019) `OnReady` 改为日志打开后执行并返回 error，宿主写注册失败除 stderr 外写入宿主日志 `host.ready.failed`（`events.jsonl` / `framework.log`）；`/healthz` 增加 `pid`；`truss instance list` 实时向 `addr/healthz` 取 `version`/`pid`，输出 `liveVersion`/`livePID`/`pidAlive`/`stale`/`staleReason` 并标记过期记录（pid/版本不一致、pid 不在、addr 无应答）；新增 `processAlive`（Windows `OpenProcess`+`GetExitCodeProcess`、Unix `signal 0`）；(020) `writeInstanceRegistration` 在 `CreateTemp`/`rename` 被拒时回退直接覆盖目标 JSON（无 BOM UTF-8），失败信息提示 `-instance-dir`/`TRUSS_INSTANCE_DIR`；文档 `docs/agent-hooks.md` / `docs/cli.md` 补充注册失败发现、实时核对、回退与 BOM 提醒。新增测试：stale 实时核对、processAlive、`/healthz` pid、OnReady 失败写宿主日志、注册写回退；`truss run -workflow default .` run `20261230-082128-1ccd` 通过（版本 `v2.7.9-alpha`），`truss run -workflow devnote .` run `20261230-082157-d19c` 通过（devnotes 110 / journals 121 / index-build changed 2）；`cr_ledger.py check` 通过；`v2.7.8-alpha` Release 已成功（CI/Release success、3 个资产）；`v2.7.9-alpha` release notes 已准备，本轮不创建 tag，待后续发布。 |
+| 2026-12-30 | 版本推进 `v2.7.7-alpha → v2.7.8-alpha`（PATCH +1，随后创建并推送 tag `v2.7.8-alpha` 触发 prerelease）：修复 v2.7.7-alpha 发布的 CI/Release 失败——(1) exe 不再内嵌 site-workflow（`--builtin` 仅 dev-workflow / cr-ledger），但自检脚本 `repo_workflow_selfcheck.py` 误删了它的源码构建项，导致 project.json 引用的 github.com/timeooout/site-workflow@1.1.8 未安装（P-018）；已恢复为从 `truss-plugins/timeooout-site-workflow` 源码构建并安装，内嵌列表仍不含它；(2) 补齐 cr_ledger 与 ROADMAP 版本块同步并提交推送 main/tag。新增内嵌专题 `truss docs dsh-plugin`（`docs/dsh-plugin.md`；MCP `truss://doc/dsh-plugin` 与 `truss://guide/dsh-plugin`；`truss-dsh-setup.md`/help/README/quickstart/AGENTS 模板指向它），覆盖 DSH bundle 结构、Cordis 模块/Agent scope 契约、`plugin_manager` 安装与排查；release notes 与 ROADMAP/devnote 0108 清理本机路径、实例 ID、PID 与具体项目名；`truss run -workflow default .` run `20261230-071140-fd28` 通过（版本 `v2.7.7-alpha`），`cr_ledger.py check` 通过；`v2.7.8-alpha` CI 与 Release 均 success（3 个资产）。 |
 | 2026-12-30 | 版本推进 `v2.7.6-alpha → v2.7.7-alpha`（PATCH +1，随后创建并推送 tag `v2.7.7-alpha` 触发 prerelease）：落地 DSH 按项目/会话路由（devnote 0105/0108）——新增用户级实例注册表（默认 `~/.truss/instances`，`TRUSS_INSTANCE_DIR` / `-instance-dir` 可覆盖；宿主 `OnReady` 自动注册；`truss instance list/register/unregister`；按 `<dataDir>/projects/*/root.txt` 动态发现，支持项目内最深根、workspace 单项目映射、同项目取最新注册、歧义 fail-closed）；`hook --route-by-project` dispatcher（显式 `truss.project/hook.json` / 工作区 `.truss/hook.json` 优先于注册表，旧 `--route-by-session` 隐式兼容，转发目标 exe/dataDir/projectDir 与退出码，未命中用兜底 dataDir）；`truss hook install --host dsh` 生成 hook settings（含 `--instance-dir`）、hooks bridge bundle 与独立 `@local/dsh-truss-session-router` bundle（按 DSH Agent scope 挂载 `truss mcp`，默认 on-demand / `-allow-write`，项目 `mcp.enabled/allowWrite` 可控；需停用旧全局 `truss-mcp` row）；更新 docs/agent-hooks、docs/cli、docs/quickstart、docs/mcp、README 与 AGENTS 模板；新增 `dsh_project_test.go`、`instance_registry_test.go`、`hook_route_test.go`，更新 hook install / host PID / embedded docs 测试；生成 router bundle 并通过 Node mock（`router-js-tests: OK`）；DSH 实装：停用旧全局 `truss-mcp` 并启用 `@local/dsh-truss-session-router`；各会话的 `mcp__truss__status.dataDir` 指向各自实例，router 为两个会话启动独立 MCP 进程，旧/新 hook 命令对两个 cwd 分别输出正确 workflow；`truss run -workflow default .` run `20261230-054107-67fb` 通过（check/test/vet/cross-build/doc-sync/cr/cr-fix/consolidate 全 ok，版本 `v2.7.7-alpha`），`truss run -workflow devnote .` run `20261230-054146-47cd` 通过（devnotes 108 / journals 117 / index-build changed 2）。最初因 DSH sandbox 不能写用户目录，先用工作区下的临时注册目录验证；随后把注册文件迁移到默认目录 `~/.truss/instances`，重生成 hook 设置/router 配置并重载两个 DSH 插件，临时注册副本已删除；`truss instance list` 无环境变量直接列出两个实例，旧/新 hook 命令和 MCP 均按默认注册目录工作；迁移后复验 `truss run -workflow default .` run `20261230-055338-1af2`、`truss run -workflow devnote .` run `20261230-055358-97c9`（devnotes 108 / journals 118 / index-build changed 0）均通过。随后新增内嵌专题 `truss docs dsh-plugin`（`docs/dsh-plugin.md`；MCP `truss://doc/dsh-plugin` 与 `truss://guide/dsh-plugin`；`truss-dsh-setup.md` 指向它），覆盖 DSH bundle 结构、Cordis 模块/Agent scope 契约、`plugin_manager` 安装与排查；exe 移除内嵌 `site-workflow`（`--builtin` 仅保留 `dev-workflow` / `cr-ledger`，仓库 `truss-plugins/timeooout-site-workflow/` 源码保留给 Pages / `page` 流程）；同步帮助、README、quickstart、CONTRIBUTING、自检脚本与测试；`truss run -workflow default .` run `20261230-071140-fd28` 通过（版本 `v2.7.7-alpha`）；tag `v2.7.7-alpha` 随发布更新重新指向包含本次改动的提交。 |
 | 2026-12-29 | 版本推进 `v2.7.5-alpha → v2.7.6-alpha`（PATCH +1；随后创建 tag 触发 Release）：完成使用反馈 016——新增 `internal/services/plugincatalog` 共享发现模型（列表摘要、工具 schema 详情、选择器解析）；MCP 默认只读新增 `plugin_list` / `plugin_describe`（宿主优先含实时状态，离线回退 `index.json` 且 `status.state:"unknown"`，结果带 `source`）；HTTP `GET /v1/plugins` 扩展 `plugin`/`nodeId`/`status`/`tools` 摘要并新增 `GET /v1/plugins/describe?plugin=...` 与 `GET /v1/plugins/{id}/describe`；CLI 新增 `truss plugin describe <selector>`，`truss plugin list` 自动展示新字段；`__truss_event` 从可调用工具中排除；`plugin_call` 仍只在 `-allow-write`。同步 `docs/mcp.md`（默认 15 / 合计 29 工具 + 发现说明）、`docs/cli.md`、`docs/quickstart.md`、`docs/architecture.md` 与 README 包结构；新增 devnote 0107；015/016 原文补归档到 `.issues/feedback-2026-12-29/`；`truss run -workflow default .` run `20261229-150021-e7c3` 通过（check/test/vet/cross-build/doc-sync/cr/cr-fix/consolidate 全 ok），`truss run -workflow devnote .` run `20261229-150044-5b19` 通过（records 107 / journals 115 / index-build changed 2），`cr_ledger.py check` 通过。随后 `v2.7.6-alpha` tag 触发 Release；新增 `.github/release-notes/v2.7.6-alpha.md` 与 `release-notes-sync.yml`，发布说明列明自 `v2.7.4-alpha` 以来的新增功能、修复 bug、兼容性与验证（tag 的 workflow 构建产物已上传）。 |
 | 2026-12-29 | 版本推进 `v2.7.4-alpha → v2.7.5-alpha`（PATCH +1，本轮不创建 tag / Release）：实施使用反馈 017/018——插件 UI 会话级 asset token 修复 sandbox iframe 相对 CSS/JS 401，`docs/plugin-ui.md` 补 503 `starting` 重试、`/api/call` 两层返回与 `/api/instances` 形状；MCP 文档资源入口（补齐 guide + `truss://doc/<topic>` 覆盖全部 contractdocs 专题）与 `docs/mcp.md` 工具清单对齐（同步 015，新增 docs 同步测试）；`truss project list/remove` 与 admin `GET/DELETE /v1/admin/projects`（只注销注册、保留源码与 rounds/runs/插件数据、活动 run 返回 409）；前台宿主就绪后写 `truss.pid`/`truss.addr`，`truss stop` 对前台/daemon 均可用，并补 admin stop 文档；新增 devnote 0106；`truss run -workflow default .` run `20261229-144204-a594` 通过（check/test/vet/cross-build/doc-sync/cr/cr-fix/consolidate 全 ok），`truss run -workflow devnote .` run `20261229-144226-e348` 通过（records 106 / journals 114 / index-build）；`cr_ledger.py check` 通过；016 的 `plugin_list` / `plugin_describe` 仍未实现。 |

@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/TimeOoout/truss/internal/services/plugincatalog"
@@ -217,6 +218,7 @@ func NewRouter(version string, opts ...Option) http.Handler {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"status":  "ok",
 			"version": version,
+			"pid":     os.Getpid(),
 		})
 	})
 

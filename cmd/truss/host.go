@@ -43,7 +43,8 @@ func runHostWith(opts hostOptions, run hostRunner) int {
 	dataDir := effectiveDataDir(opts.DataDir)
 	pidPath := filepath.Join(dataDir, "truss.pid")
 	addrReady := make(chan string, 1)
-	onReady := func(actual string) {
+	onReady := func(actual string) error {
+		var regErr error
 		if err := writeOwnHostPID(pidPath); err != nil {
 			fmt.Fprintln(os.Stderr, "truss: 警告: 写宿主 PID 失败:", err)
 		}
@@ -56,7 +57,9 @@ func runHostWith(opts hostOptions, run hostRunner) int {
 		}
 		if _, err := registerHostInstance(dataDir, actual); err != nil {
 			fmt.Fprintln(os.Stderr, "truss: 警告: 写实例注册失败:", err)
+			regErr = fmt.Errorf("写实例注册失败: %w", err)
 		}
+		return regErr
 	}
 	if opts.Repl {
 		go runREPLReady(ctx, stop, opts.Addr, addrReady, dataDir)

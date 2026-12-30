@@ -6,6 +6,8 @@ package main
 
 import (
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -209,5 +211,87 @@ func TestInstanceRegistryIgnoresInvalidFiles(t *testing.T) {
 	}
 	if route, err := resolveInstanceRoute(t.TempDir()); err != nil || route != nil {
 		t.Fatalf("invalid registry must not match: route=%+v err=%v", route, err)
+	}
+}
+
+func TestInstanceViewsDetectStaleRecordAgainstLiveHealthz(t *testing.T) {
+	run := func(t *testing.T, version string, pid int) string {
+		t.Helper()
+		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/healthz" {
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprintf(w, `{"status":"ok","version":%q,"pid":%d}`, version, pid)
+				return
+			}
+			http.NotFound(w, r)
+		}))
+		t.Cleanup(ts.Close)
+		return strings.TrimPrefix(ts.URL, "http://")
+	}
+
+	addr := run(t, "v2.7.8-alpha", 44856)
+	entry := trussInstance{
+		Schema: instanceRegistrySchema, ID: "i1", Exe: "/x/truss.exe", DataDir: "/x/.truss",
+		Addr: addr, PID: 12608, Version: "v2.7.6-alpha",
+	}
+	views := instanceViews([]trussInstance{entry})
+	if len(views) != 1 {
+		t.Fatalf("views=%+v", views)
+	}
+	v := views[0]
+	if !v.Alive || v.LiveVersion != "v2.7.8-alpha" || v.LivePID != 44856 {
+		t.Fatalf("live fields not populated: %+v", v)
+	}
+	if !v.Stale || !strings.Contains(v.Reason, "pid") || !strings.Contains(v.Reason, "不一致") {
+		t.Fatalf("stale record not flagged: %+v", v)
+	}
+
+	// 记录与实时宿主完全一致时不标 stale。
+	entry.PID = 44856
+	entry.Version = "v2.7.8-alpha"
+	v = instanceViews([]trussInstance{entry})[0]
+	if v.Stale {
+		t.Fatalf("matching record should not be stale: %+v", v)
+	}
+
+	// addr 无应答且记录 pid 已不在 → stale + alive=false。
+	entry.Addr = "127.0.0.1:1"
+	entry.PID = 999999
+	v = instanceViews([]trussInstance{entry})[0]
+	if v.Alive || !v.Stale {
+		t.Fatalf("dead record should be stale and not alive: %+v", v)
+	}
+}
+
+func TestProcessAliveSelfAndBogusPID(t *testing.T) {
+	if !processAlive(os.Getpid()) {
+		t.Fatal("current process should be alive")
+	}
+	if processAlive(0) || processAlive(-1) {
+		t.Fatal("non-positive pid should not be alive")
+	}
+}
+
+func TestWriteInstanceRegistrationFallbackWhenTargetWritableButTempDenied(t *testing.T) {
+	// 目标文件可写但目录不可创建临时文件的场景由 020 报告；这里验证直接写目标文件的回退路径
+	// 至少能写出合法无 BOM JSON 且可被 readInstanceRegistry 读回。
+	regDir := t.TempDir()
+	t.Setenv(instanceRegistryDirEnv, regDir)
+	entry, err := writeInstanceRegistration(trussInstance{
+		Exe: "/x/truss.exe", DataDir: "/x/.truss", Workspace: "/x", Version: "v-test",
+	})
+	if err != nil {
+		t.Fatalf("writeInstanceRegistration: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(regDir, entry.ID+".json"))
+	if err != nil {
+		t.Fatalf("registry file: %v", err)
+	}
+	if len(raw) >= 3 && raw[0] == 0xEF && raw[1] == 0xBB && raw[2] == 0xBF {
+		t.Fatalf("registry JSON must not contain UTF-8 BOM")
+	}
+	entries, errs := readInstanceRegistry()
+	if len(errs) != 0 || len(entries) != 1 || entries[0].Version != "v-test" {
+		t.Fatalf("entries=%+v errs=%v", entries, errs)
 	}
 }

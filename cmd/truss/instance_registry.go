@@ -143,11 +143,17 @@ func writeInstanceRegistration(entry trussInstance) (trussInstance, error) {
 		return entry, err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return entry, err
+		return entry, fmt.Errorf("创建实例注册目录 %s 失败: %w（可用 -instance-dir 或 TRUSS_INSTANCE_DIR 指向可写目录）", filepath.Dir(path), err)
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), "instance-*.tmp")
 	if err != nil {
-		return entry, err
+		// 某些受限环境（如 DSH 沙箱 / 受限令牌）允许直接写目标文件但拒绝 CreateTemp。
+		// 回退到直接覆盖写，避免用户只能手工重写 JSON。
+		if werr := os.WriteFile(path, raw, 0o644); werr == nil {
+			return entry, nil
+		} else {
+			return entry, fmt.Errorf("写实例注册 %s 失败: %v（临时文件创建失败: %v；可用 -instance-dir 或 TRUSS_INSTANCE_DIR 指向可写目录，或检查沙箱/权限）", path, werr, err)
+		}
 	}
 	name := tmp.Name()
 	defer os.Remove(name)
@@ -159,7 +165,11 @@ func writeInstanceRegistration(entry trussInstance) (trussInstance, error) {
 		return entry, err
 	}
 	if err := os.Rename(name, path); err != nil {
-		return entry, err
+		// 临时文件写成功但 rename 被拒时，尝试直接覆盖目标文件。
+		if werr := os.WriteFile(path, raw, 0o644); werr == nil {
+			return entry, nil
+		}
+		return entry, fmt.Errorf("替换实例注册 %s 失败: %v（直接写入也失败；可用 -instance-dir 或 TRUSS_INSTANCE_DIR 指向可写目录）", path, err)
 	}
 	return entry, nil
 }
@@ -466,23 +476,37 @@ func hostPIDInDataDir(dataDir string) int {
 }
 
 func hostVersionAt(addr string) string {
+	return hostHealthAt(addr).Version
+}
+
+type hostHealth struct {
+	Version string
+	PID     int
+	Alive   bool
+}
+
+func hostHealthAt(addr string) hostHealth {
 	addr = strings.TrimSpace(addr)
 	if addr == "" {
-		return ""
+		return hostHealth{}
 	}
 	client := &http.Client{Timeout: 800 * time.Millisecond}
 	resp, err := client.Get("http://" + addr + "/healthz")
 	if err != nil {
-		return ""
+		return hostHealth{}
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return hostHealth{}
+	}
 	var payload struct {
 		Version string `json:"version"`
+		PID     int    `json:"pid"`
 	}
 	if json.NewDecoder(resp.Body).Decode(&payload) != nil {
-		return ""
+		return hostHealth{}
 	}
-	return strings.TrimSpace(payload.Version)
+	return hostHealth{Version: strings.TrimSpace(payload.Version), PID: payload.PID, Alive: true}
 }
 
 // buildInstanceEntry 供 `truss instance register` 使用：默认从 dataDir 读取 addr/pid，

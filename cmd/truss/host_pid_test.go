@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/TimeOoout/truss/internal/app"
 )
@@ -31,7 +32,9 @@ func TestRunHostWritesPIDOnReadyAndRemovesOwnPID(t *testing.T) {
 		if _, err := os.Stat(pidPath); !os.IsNotExist(err) {
 			t.Fatalf("OnReady 前不应写 PID 文件: %v", err)
 		}
-		cfg.OnReady("127.0.0.1:39999")
+		if err := cfg.OnReady("127.0.0.1:39999"); err != nil {
+			t.Fatalf("OnReady error: %v", err)
+		}
 		raw, err := os.ReadFile(pidPath)
 		if err != nil {
 			t.Fatalf("OnReady 后应写 PID 文件: %v", err)
@@ -59,7 +62,7 @@ func TestRunHostFailureCleansOwnPID(t *testing.T) {
 	t.Setenv(instanceRegistryDirEnv, t.TempDir())
 	pidPath := filepath.Join(data, "truss.pid")
 	code := runHostWith(hostOptions{DataDir: data}, func(_ context.Context, cfg app.Config) error {
-		cfg.OnReady("127.0.0.1:39999")
+		_ = cfg.OnReady("127.0.0.1:39999")
 		return errors.New("boom")
 	})
 	if code != 1 {
@@ -75,7 +78,7 @@ func TestRunHostPIDCleanupDoesNotRemoveForeignPID(t *testing.T) {
 	t.Setenv(instanceRegistryDirEnv, t.TempDir())
 	pidPath := filepath.Join(data, "truss.pid")
 	code := runHostWith(hostOptions{DataDir: data}, func(_ context.Context, cfg app.Config) error {
-		cfg.OnReady("127.0.0.1:39999")
+		_ = cfg.OnReady("127.0.0.1:39999")
 		// 模拟 PID 文件已被另一个宿主接管。
 		return os.WriteFile(pidPath, []byte("424242\n"), 0o644)
 	})
@@ -93,7 +96,9 @@ func TestRunHostRegistersInstanceOnReady(t *testing.T) {
 	data := filepath.Join(workspace, ".truss")
 	t.Setenv(instanceRegistryDirEnv, t.TempDir())
 	code := runHostWith(hostOptions{DataDir: data}, func(_ context.Context, cfg app.Config) error {
-		cfg.OnReady("127.0.0.1:39999")
+		if err := cfg.OnReady("127.0.0.1:39999"); err != nil {
+			t.Fatalf("OnReady error: %v", err)
+		}
 		entries, errs := readInstanceRegistry()
 		if len(errs) != 0 || len(entries) != 1 {
 			t.Fatalf("OnReady 后应写一条实例注册: entries=%+v errs=%v", entries, errs)
@@ -110,5 +115,62 @@ func TestRunHostRegistersInstanceOnReady(t *testing.T) {
 	entries, errs := readInstanceRegistry()
 	if len(errs) != 0 || len(entries) != 1 || entries[0].DataDir != data {
 		t.Fatalf("实例注册应保留到下次启动: entries=%+v errs=%v", entries, errs)
+	}
+}
+
+func TestRunHostWritesInstanceRegistrationFailureIntoHostLog(t *testing.T) {
+	// 019：OnReady 的注册失败不仅要打 stderr，也必须进入宿主的 events.jsonl /
+	// framework.log，`truss logs` 或日志文件才能发现「记录没更新」。这里走真实
+	// app.Run：OnReady 返回 error，然后检查日志事件。
+	workspace := t.TempDir()
+	data := filepath.Join(workspace, ".truss")
+	t.Setenv(instanceRegistryDirEnv, t.TempDir())
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	started := make(chan struct{}, 1)
+	go func() {
+		done <- app.Run(ctx, app.Config{
+			Addr: "127.0.0.1:0", Version: "v-test", DataDir: data,
+			OnReady: func(addr string) error {
+				started <- struct{}{}
+				return errors.New("simulated instance registration failure")
+			},
+		})
+	}()
+	select {
+	case <-started:
+	case err := <-done:
+		t.Fatalf("app.Run exited early: %v", err)
+	case <-time.After(10 * time.Second):
+		cancel()
+		t.Fatal("app.Run did not become ready")
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("app.Run after cancel: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("app.Run did not stop")
+	}
+	var found bool
+	logRoot := filepath.Join(data, ".log")
+	entries, _ := os.ReadDir(logRoot)
+	for _, ent := range entries {
+		if !ent.IsDir() {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(logRoot, ent.Name(), "events.jsonl"))
+		if err != nil {
+			continue
+		}
+		if strings.Contains(string(raw), "host.ready.failed") && strings.Contains(string(raw), "simulated instance registration failure") {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("host log should contain host.ready.failed event under %s", logRoot)
 	}
 }

@@ -49,8 +49,9 @@ type Config struct {
 
 	// IdleTimeout 是打开插件的空闲回收阈值；0 关闭。
 	IdleTimeout time.Duration
-	// OnReady 在监听地址确定后调用（真实 addr 可能因端口占用 fallback；CR-247）。
-	OnReady func(addr string)
+	// OnReady 在监听地址确定且宿主日志打开后调用（真实 addr 可能因端口占用 fallback；
+	// CR-247）。返回的 error 会写入宿主日志（如实例注册失败），不影响宿主继续运行。
+	OnReady func(addr string) error
 
 	// BuiltinBundleIDs / BuiltinBundleZip 由单 exe CLI 注入第一方内嵌插件包，
 	// 供工作台插件管理的内嵌安装入口使用（命令包 main 负责打包实现）。
@@ -107,10 +108,6 @@ func Run(ctx context.Context, cfg Config) error {
 	if addr != cfg.Addr {
 		slog.Warn("端口被占用，已自动顺延", "want", cfg.Addr, "actual", addr)
 	}
-	if cfg.OnReady != nil {
-		cfg.OnReady(addr)
-	}
-
 	// 打开注册表。失败就直接返回：数据目录不可用是配置问题，
 	// 带着一个空注册表跑起来只会让后面的安装操作莫名其妙地失败。
 	reg, err := registry.Open(dataDir, registry.WithVersion(cfg.Version))
@@ -147,6 +144,12 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	defer func() { _ = lg.Close() }()
 	lg.Info("app.started", map[string]any{"addr": cfg.Addr, "version": cfg.Version})
+	if cfg.OnReady != nil {
+		// 就绪回调放在日志打开之后，实例注册等失败才能进宿主日志（0109 / ISS-019）。
+		if readyErr := cfg.OnReady(addr); readyErr != nil {
+			lg.Error("host.ready.failed", map[string]any{"error": readyErr.Error()})
+		}
+	}
 
 	// 宿主令牌：插件用 X-Truss-Token 证明自己是框架启动的那个进程。
 	//

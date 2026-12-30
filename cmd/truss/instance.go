@@ -20,17 +20,50 @@ type instanceView struct {
 	trussInstance
 	Projects []string `json:"projects"`
 	Alive    bool     `json:"alive"`
+	// LiveVersion / LivePID 来自当前 addr 上的 /healthz（实时核对注册记录是否过期）。
+	LiveVersion string `json:"liveVersion,omitempty"`
+	LivePID     int    `json:"livePID,omitempty"`
+	// PIDAlive 指示注册记录里的 pid 是否仍是当前进程。
+	PIDAlive bool `json:"pidAlive"`
+	// Stale 为 true 表示记录与实时宿主不一致（版本/pid 不同或 pid 已不在），
+	// 例如注册写入失败后留下的旧记录，需要重新注册。
+	Stale  bool   `json:"stale"`
+	Reason string `json:"staleReason,omitempty"`
 }
 
 func instanceViews(entries []trussInstance) []instanceView {
 	out := make([]instanceView, 0, len(entries))
 	for _, entry := range entries {
-		alive := strings.TrimSpace(entry.Addr) != "" && hostVersionAt(entry.Addr) != ""
-		out = append(out, instanceView{
+		health := hostHealthAt(entry.Addr)
+		alive := health.Alive
+		view := instanceView{
 			trussInstance: entry,
 			Projects:      instanceProjects(entry),
 			Alive:         alive,
-		})
+			LiveVersion:   health.Version,
+			LivePID:       health.PID,
+		}
+		if entry.PID > 0 {
+			view.PIDAlive = processAlive(entry.PID)
+		}
+		switch {
+		case alive && health.PID > 0 && entry.PID > 0 && health.PID != entry.PID:
+			view.Stale = true
+			view.Reason = fmt.Sprintf("记录 pid=%d 与健康检查 pid=%d 不一致", entry.PID, health.PID)
+		case alive && health.Version != "" && entry.Version != "" && health.Version != entry.Version:
+			view.Stale = true
+			view.Reason = fmt.Sprintf("记录 version=%s 与健康检查 version=%s 不一致", entry.Version, health.Version)
+		case !alive && entry.PID > 0 && !view.PIDAlive:
+			view.Stale = true
+			view.Reason = fmt.Sprintf("记录 pid=%d 已不在且 addr 无应答", entry.PID)
+		case !alive:
+			view.Stale = true
+			view.Reason = "addr 无应答"
+		case entry.PID > 0 && !view.PIDAlive:
+			view.Stale = true
+			view.Reason = fmt.Sprintf("记录 pid=%d 已不在（但 addr 仍有宿主应答）", entry.PID)
+		}
+		out = append(out, view)
 	}
 	return out
 }
@@ -54,7 +87,15 @@ func printInstanceList(views []instanceView, jsonOut bool) error {
 		if v.Alive {
 			alive = "yes"
 		}
-		fmt.Printf("%s  alive=%s  version=%s  pid=%d  addr=%s\n", v.ID, alive, v.Version, v.PID, v.Addr)
+		live := ""
+		if v.Alive {
+			live = fmt.Sprintf("  liveVersion=%s  livePID=%d", v.LiveVersion, v.LivePID)
+		}
+		stale := ""
+		if v.Stale {
+			stale = fmt.Sprintf("  STALE(%s)", v.Reason)
+		}
+		fmt.Printf("%s  alive=%s  version=%s  pid=%d  pidAlive=%t  addr=%s%s%s\n", v.ID, alive, v.Version, v.PID, v.PIDAlive, v.Addr, live, stale)
 		fmt.Printf("  exe: %s\n", v.Exe)
 		fmt.Printf("  dataDir: %s\n", v.DataDir)
 		if v.Workspace != "" {

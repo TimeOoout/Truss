@@ -97,6 +97,9 @@ truss hook install --host dsh [-exe /abs/path/truss] [-data /abs/path/.truss] \
 每个 `truss serve` 宿主就绪后自动在注册目录写 `<dataDir-id>.json`（schema `truss.instance/v1`，含 `exe`、`dataDir`、`workspace`、`addr`、`pid`、`version`、`updatedAt`）。注册是持久的；宿主退出不删除（下次启动更新），`truss instance unregister` 可手工移除。
 
 - `truss instance list [-json]` 查看注册；`truss instance register -data <dataDir> [-exe ...] [-workspace ...]` 用于给升级前已在运行的旧宿主补登记（`workspace` 默认取 dataDir 名为 `.truss` 时的父目录）；`truss instance unregister` 移除。
+- **实时核对与过期记录**（019）：`instance list` 会向每个注册项的 `addr/healthz` 取实时 `version` 与 `pid`，输出 `liveVersion`、`livePID`、`pidAlive` 与 `stale`/`staleReason`。若记录里的 `version`/`pid` 与健康检查不一致、记录 pid 已不在或 addr 无应答，即标 `stale`（JSON 中 `stale:true`），不要把它当成当前宿主；重新执行 `truss instance register`（或重启宿主使其自动注册）即可更新。
+- **注册失败可观测**：宿主启动时写注册失败会同时输出 stderr 警告和宿主日志（`events.jsonl` / `framework.log` 中的 `host.ready.failed`，可用 `truss logs` 查看）；仅看 `alive=yes` 不代表记录是最新的——以 `instance list` 的 `liveVersion`/`livePID` 与当前宿主对照为准。
+- **`instance register` 写入回退**（020）：若注册目录允许直接写文件但拒绝创建临时文件（受限令牌/沙箱的 `Access is denied`），`writeInstanceRegistration` 会回退为直接覆盖目标 JSON（无 BOM UTF-8）；仍失败时错误信息会提示用 `-instance-dir` 或 `TRUSS_INSTANCE_DIR` 指向可写目录，并给出临时文件/直接写入的具体原因。
 - 匹配时动态读取每个实例 `<dataDir>/projects/*/root.txt`，忽略 `_old*` 与已失效的项目根；项目新增/注销不需要同步注册表。
 - 匹配规则：
   1. 会话 `cwd` 在某个已注册项目内：取最深的项目根；同一项目有多个实例注册时取 `updatedAt` 最新的一条。

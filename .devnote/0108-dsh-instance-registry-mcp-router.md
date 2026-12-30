@@ -27,7 +27,7 @@
 
 - Bot 会话的 `cwd` 是 `Bot-Lienis` 根目录，真正的 Truss 项目在 `lienis-assistant/`
   子目录；仅靠向上找 `truss.project/hook.json` 依然定位不到 Bot。
-- 当前 DSH `workspace-write` 沙箱禁止 CLI 写用户目录（`C:\Users\TimeOut\.truss`），
+- 当前 DSH `workspace-write` 沙箱禁止 CLI 写用户目录（`~/.truss`），
   因此固定注册目录必须可配置，并让安装命令把该路径同时写进 hook 命令与 router 配置。
 
 ## 备选方案
@@ -42,7 +42,7 @@
   `TRUSS_INSTANCE_DIR` / `-instance-dir`；全局安装把解析后的目录写进 hook 命令与
   router bundle，旧 `--route-by-session` 命令在未显式指定时回退读取
   `<--data>/instances`。本机最初受沙箱限制使用 `Truss/.truss/instances`，随后迁移回
-  默认目录 `C:\Users\TimeOut\.truss\instances`。
+  默认目录 `~/.truss/instances`。
 - **MCP 走 `dsh-mcp-manager` / Agent preset / 全局代理**：mcp-manager 是全局平面；
   preset 需要人工切换且改变系统提示/工具前缀；全局代理无法按 Agent 区分。采用
   `dsh-mcp-client` 的 Agent scope（`agent.ctx.plugin`）。
@@ -121,7 +121,7 @@
 ## 后果
 
 - 两个同时运行的会话可各用自己的实例与 dataDir：本机 Truss 会话 MCP 实测
-  `status.dataDir = E:\...\Truss\.truss` 且 `plugin_list.source = host`；router 同时为
+  `status.dataDir` 指向 Truss 实例的 dataDir 且 `plugin_list.source = host`；router 同时为
   Bot 会话启动了 Bot 目录的 `truss.exe` MCP 子进程（与 Truss 的 MCP 进程独立）。
 - hook 的双命令路径实测正确：旧 `--route-by-session`（无 `--instance-dir`）和新
   `--route-by-project --instance-dir` 对 Truss cwd 输出 Truss workflows（含当前 write
@@ -129,7 +129,7 @@
   cwd 是 workspace 根而找不到项目。
 - 本机最初因 DSH 沙箱不能写用户目录，注册目录暂设在 `Truss/.truss/instances`；随后通过
   单次用户授权的 `danger-full-access` 把两份注册 JSON 写入默认目录
-  `C:\Users\TimeOut\.truss\instances`，重新生成 hook 设置与 router bundle（
+  `~/.truss/instances`，重新生成 hook 设置与 router bundle（
   `--instance-dir` / `registryDir` 均指向默认目录），并重载 `include:truss-dsh-hooks`
   与 `include:truss-dsh-session-router`（均 `application: applied`）。工作区临时注册副本
   已删除；`truss instance list` 不带任何环境变量即可读到两个实例。正常终端安装默认就是
@@ -162,7 +162,7 @@
   `Get-Process` 显示 Truss 与 Bot 各有一个独立 MCP 进程；旧/新 hook 命令对两个 cwd 的
   workflow 输出均正确。
 - 默认注册目录迁移后复验：`truss instance list`（不设置 `TRUSS_INSTANCE_DIR`）列出两个实例；
-  旧的 `--route-by-session` 与新的 `--route-by-project --instance-dir C:/Users/TimeOut/.truss/instances`
+  旧的 `--route-by-session` 与新的 `--route-by-project --instance-dir ~/.truss/instances`
   对 Truss/Bot cwd 均输出正确 workflow；router 重载后 `mcp__truss__status` 仍返回 Truss 的
   dataDir。工作区 `Truss/.truss/instances` 已移除。
 - 迁移后 workflow：`truss run -workflow default .` run `20261230-055338-1af2` 通过；

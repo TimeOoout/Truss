@@ -354,7 +354,7 @@ func TestRunHookInstallDSHGlobalUsesExeSiblingDataDir(t *testing.T) {
 	if err := os.MkdirAll(installDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	exe := filepath.Join(installDir, "truss.exe")
+	exe := writeTestExe(t, filepath.Join(installDir, "truss.exe"))
 	project := t.TempDir()
 	other := t.TempDir()
 	t.Setenv("TRUSS_DATA", other)
@@ -394,7 +394,7 @@ func TestRunHookInstallDSHProjectWritesExplicitConfig(t *testing.T) {
 	if err := os.MkdirAll(installDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	exe := filepath.Join(installDir, "truss.exe")
+	exe := writeTestExe(t, filepath.Join(installDir, "truss.exe"))
 	project := t.TempDir()
 	makeTestTrussProject(t, project)
 	other := t.TempDir()
@@ -441,7 +441,7 @@ func TestRunHookInstallDSHProjectWritesExplicitConfig(t *testing.T) {
 
 func TestRunHookInstallDSHWorkspaceMapping(t *testing.T) {
 	workspace := t.TempDir()
-	exe := filepath.Join(workspace, "truss.exe")
+	exe := writeTestExe(t, filepath.Join(workspace, "truss.exe"))
 	project := filepath.Join(workspace, "lienis-assistant")
 	makeTestTrussProject(t, project)
 	code := runHookInstall([]string{"--host", "dsh", "-dir", workspace, "-exe", exe})
@@ -474,7 +474,7 @@ func TestRunHookInstallDSHWorkspaceMapping(t *testing.T) {
 
 func TestRunHookInstallDSHWorkspaceExplicitProjectAndAmbiguity(t *testing.T) {
 	workspace := t.TempDir()
-	exe := filepath.Join(workspace, "truss.exe")
+	exe := writeTestExe(t, filepath.Join(workspace, "truss.exe"))
 	p1 := filepath.Join(workspace, "p1")
 	p2 := filepath.Join(workspace, "p2")
 	makeTestTrussProject(t, p1)

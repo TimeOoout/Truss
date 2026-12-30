@@ -33,6 +33,12 @@ func TestDiscoverDSHProjectRouteFromProjectConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	exe := filepath.Join(root, "bin", "truss.exe")
+	if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(exe, []byte("x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	writeDSHTestJSON(t, filepath.Join(project, "truss.project", "hook.json"), map[string]any{
 		"schema":   dshHookProjectSchema,
 		"trussExe": "../bin/truss.exe",
@@ -63,6 +69,9 @@ func TestDiscoverDSHProjectRouteWorkspaceMappingAndPrecedence(t *testing.T) {
 		workspace := t.TempDir()
 		project := filepath.Join(workspace, "lienis-assistant")
 		if err := os.MkdirAll(filepath.Join(project, "truss.project"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(workspace, "truss.exe"), []byte("x"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 		writeDSHTestJSON(t, filepath.Join(workspace, ".truss", "hook.json"), map[string]any{

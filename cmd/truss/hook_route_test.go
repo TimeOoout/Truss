@@ -92,7 +92,7 @@ func TestHookDispatcherExplicitConfigWinsOverRegistry(t *testing.T) {
 	workspace := t.TempDir()
 	project := makeTestProjectRoot(t, filepath.Join(workspace, "project"))
 	registryExe := writeTestExe(t, filepath.Join(workspace, "registry.exe"))
-	explicitExe := filepath.Join(workspace, "explicit.exe")
+	explicitExe := writeTestExe(t, filepath.Join(workspace, "explicit.exe"))
 	registryData := filepath.Join(workspace, "registry-data")
 	writeTestInstance(t, registryExe, registryData, workspace, project)
 	writeDSHTestJSON(t, filepath.Join(project, "truss.project", "hook.json"), map[string]any{

@@ -4,6 +4,10 @@
  * .truss/hook.json) wins; otherwise the user-level instance registry is matched
  * against each instance's dynamically read project roots.
  *
+ * Routing behavior contract: truss.dsh-route/v1 shared fixture at
+ * internal/services/dshroute/testdata/dsh-route/cases.json. Changing route
+ * resolution rules must update Go, this JS router and the fixture together.
+ *
  * truss: v2.7.7-alpha
  */
 
@@ -105,6 +109,9 @@ function readProjectRoute(configPath, baseDir, defaultProjectDir) {
   const trussExe = typeof cfg.trussExe === 'string' && cfg.trussExe.trim() !== ''
     ? resolve(baseDir, cfg.trussExe.trim())
     : ''
+  if (trussExe !== '' && !isFile(trussExe)) {
+    throw new Error(`${configPath} 的 trussExe 不可用: ${trussExe}`)
+  }
   let projectDir = ''
   if (typeof cfg.projectDir === 'string' && cfg.projectDir.trim() !== '') {
     projectDir = resolve(baseDir, cfg.projectDir.trim())
@@ -256,8 +263,11 @@ function routeFromCandidate(candidate) {
 
 /** Match a cwd against the fixed instance registry. */
 export function resolveRegistryRoute(cwd, options = {}) {
+  return resolveRegistryRouteFromEntries(cwd, readRegistryEntries(options), options)
+}
+
+function resolveRegistryRouteFromEntries(cwd, entries, options = {}) {
   const abs = normalizedCwd(cwd)
-  const entries = readRegistryEntries(options)
   if (entries.length === 0) return null
   const candidates = []
   for (const entry of entries) {
@@ -312,38 +322,104 @@ function normalizeOptions(rawConfig = {}) {
     serverName,
     toolLoading,
     allowWriteByDefault: config.allowWriteByDefault !== false,
+    healthCheck: typeof config.healthCheck === 'function' ? config.healthCheck : undefined,
+  }
+}
+
+function routeFromExplicit(explicit, options) {
+  if (!explicit.mcpEnabled) {
+    return { skip: true, reason: `mcp.enabled=false (${explicit.configPath})` }
+  }
+  const exe = explicit.trussExe || options.defaultTrussExe
+  if (exe === '') {
+    throw new Error(`${explicit.configPath} 未配置 trussExe，且 router 没有 defaultTrussExe`)
+  }
+  return {
+    ...explicit,
+    trussExe: exe,
+    allowWrite: explicit.mcpAllowWrite,
+  }
+}
+
+function routeFromRegistry(registry, options) {
+  if (registry === null) {
+    return { skip: true, reason: 'no explicit route or registered Truss project matches this session cwd' }
+  }
+  return {
+    ...registry,
+    allowWrite: options.allowWriteByDefault,
+  }
+}
+
+function entryStale(entry, health) {
+  if (!health || health.alive !== true) return true
+  if (health.pid > 0 && entry.pid > 0 && health.pid !== entry.pid) return true
+  if (typeof health.version === 'string' && health.version !== ''
+    && typeof entry.version === 'string' && entry.version !== ''
+    && health.version !== entry.version) return true
+  return false
+}
+
+async function fetchEntryHealth(entry) {
+  if (typeof entry.addr !== 'string' || entry.addr.trim() === '') return null
+  if (typeof fetch !== 'function') return { alive: false }
+  const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(800)
+    : undefined
+  try {
+    const response = await fetch(`http://${entry.addr.trim()}/healthz`, { signal })
+    if (!response.ok) return { alive: false }
+    const payload = await response.json()
+    return {
+      alive: true,
+      pid: Number(payload?.pid) || 0,
+      version: typeof payload?.version === 'string' ? payload.version.trim() : '',
+    }
+  } catch {
+    return { alive: false }
   }
 }
 
 /**
  * Resolve the MCP route for one session cwd. Explicit hook.json wins;
  * the instance registry is consulted only when no explicit config exists.
+ * This synchronous helper does not preflight registry /healthz; the router's
+ * actual mount path uses resolveSessionRouteAsync, which filters stale entries.
  */
 export function resolveSessionRoute(cwd, rawOptions = {}) {
   const options = normalizeOptions(rawOptions)
   const explicit = discoverProjectConfig(cwd)
   if (explicit !== null) {
-    if (!explicit.mcpEnabled) {
-      return { skip: true, reason: `mcp.enabled=false (${explicit.configPath})` }
-    }
-    const exe = explicit.trussExe || options.defaultTrussExe
-    if (exe === '') {
-      throw new Error(`${explicit.configPath} 未配置 trussExe，且 router 没有 defaultTrussExe`)
-    }
-    return {
-      ...explicit,
-      trussExe: exe,
-      allowWrite: explicit.mcpAllowWrite,
-    }
+    return routeFromExplicit(explicit, options)
   }
-  const registry = resolveRegistryRoute(cwd, options)
-  if (registry !== null) {
-    return {
-      ...registry,
-      allowWrite: options.allowWriteByDefault,
+  return routeFromRegistry(resolveRegistryRoute(cwd, options), options)
+}
+
+/**
+ * Resolve the route used by the real mount path, filtering registry entries
+ * whose live /healthz contradicts the record (stale pid/version or no reply).
+ * Entries without addr are old records and remain usable for compatibility.
+ */
+export async function resolveSessionRouteAsync(cwd, rawOptions = {}) {
+  const options = normalizeOptions(rawOptions)
+  const explicit = discoverProjectConfig(cwd)
+  if (explicit !== null) return routeFromExplicit(explicit, options)
+  const entries = readRegistryEntries(options)
+  const healthy = []
+  for (const entry of entries) {
+    if (typeof entry.addr !== 'string' || entry.addr.trim() === '') {
+      healthy.push(entry)
+      continue
     }
+    let health
+    try {
+      health = typeof options.healthCheck === 'function' ? await options.healthCheck(entry) : await fetchEntryHealth(entry)
+    } catch {
+      health = { alive: false }
+    }
+    if (!entryStale(entry, health)) healthy.push(entry)
   }
-  return { skip: true, reason: 'no explicit route or registered Truss project matches this session cwd' }
+  return routeFromRegistry(resolveRegistryRouteFromEntries(cwd, healthy, options), options)
 }
 
 /** Build the stdio MCP client config for one resolved route. */
@@ -422,7 +498,7 @@ export async function applyWith(ctx, rawConfig = {}, mcpPlugin = null) {
     mounts.set(agent, record)
     try {
       const cwd = sessionCwd(ctx, agent)
-      const route = resolveSessionRoute(cwd, options)
+      const route = await resolveSessionRouteAsync(cwd, options)
       if (route.skip) {
         record.status = 'skipped'
         record.reason = route.reason

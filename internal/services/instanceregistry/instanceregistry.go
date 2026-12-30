@@ -341,6 +341,22 @@ type HostHealth struct {
 	Alive   bool
 }
 
+// EntryStale 判断健康检查结果是否与注册记录冲突：无应答、pid 不一致或
+// version 不一致都视为 stale。仅当注册记录与该地址的实时宿主矛盾时返回 true；
+// 无 addr 的旧记录不做网络核对（由调用方决定兼容策略）。
+func EntryStale(entry Instance, health HostHealth) bool {
+	if !health.Alive {
+		return true
+	}
+	if health.PID > 0 && entry.PID > 0 && health.PID != entry.PID {
+		return true
+	}
+	if health.Version != "" && entry.Version != "" && health.Version != entry.Version {
+		return true
+	}
+	return false
+}
+
 func HostHealthAt(addr string) HostHealth {
 	addr = strings.TrimSpace(addr)
 	if addr == "" {

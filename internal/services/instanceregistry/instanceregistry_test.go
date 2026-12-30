@@ -95,3 +95,25 @@ func TestNormalizeEntryRejectsMissingFields(t *testing.T) {
 		t.Fatal("missing exe/dataDir should fail")
 	}
 }
+
+func TestEntryStale(t *testing.T) {
+	entry := Instance{Addr: "127.0.0.1:7788", PID: 100, Version: "v2.7.9-alpha"}
+	cases := []struct {
+		name   string
+		health HostHealth
+		want   bool
+	}{
+		{"healthy", HostHealth{Alive: true, PID: 100, Version: "v2.7.9-alpha"}, false},
+		{"no reply", HostHealth{}, true},
+		{"pid mismatch", HostHealth{Alive: true, PID: 101, Version: "v2.7.9-alpha"}, true},
+		{"version mismatch", HostHealth{Alive: true, PID: 100, Version: "v2.7.8-alpha"}, true},
+		{"old host no pid/version", HostHealth{Alive: true}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := EntryStale(entry, tc.health); got != tc.want {
+				t.Fatalf("EntryStale=%v want %v", got, tc.want)
+			}
+		})
+	}
+}

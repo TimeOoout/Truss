@@ -124,6 +124,9 @@ func ReadProjectRoute(configPath, baseDir, defaultProjectDir string) (Route, err
 		if err != nil {
 			return out, err
 		}
+		if info, statErr := os.Stat(exe); statErr != nil || info.IsDir() {
+			return out, fmt.Errorf("%s 的 trussExe 不可用: %s", configPath, exe)
+		}
 	}
 	projectDir := strings.TrimSpace(defaultProjectDir)
 	if strings.TrimSpace(cfg.ProjectDir) != "" {
@@ -263,6 +266,24 @@ type instanceCandidate struct {
 	at    time.Time
 }
 
+// hostHealthAt 由测试替换，用于验证 stale 记录过滤；生产路径调用
+// instanceregistry.HostHealthAt。
+var hostHealthAt = instanceregistry.HostHealthAt
+
+func instanceEntryStale(entry instanceregistry.Instance, healthCache map[string]instanceregistry.HostHealth) bool {
+	addr := strings.TrimSpace(entry.Addr)
+	if addr == "" {
+		// 旧注册记录可能没有 addr；无法核对时保持兼容，不作为 stale 过滤。
+		return false
+	}
+	health, ok := healthCache[addr]
+	if !ok {
+		health = hostHealthAt(addr)
+		healthCache[addr] = health
+	}
+	return instanceregistry.EntryStale(entry, health)
+}
+
 func candidateUpdatedAt(c instanceCandidate) time.Time {
 	if t, err := time.Parse(time.RFC3339, c.entry.UpdatedAt); err == nil {
 		return t
@@ -321,7 +342,11 @@ func ResolveInstanceRoute(start string) (*Route, error) {
 		return nil, nil
 	}
 	var candidates []instanceCandidate
+	healthCache := map[string]instanceregistry.HostHealth{}
 	for _, entry := range entries {
+		if instanceEntryStale(entry, healthCache) {
+			continue
+		}
 		at, _ := time.Parse(time.RFC3339, entry.UpdatedAt)
 		for _, root := range instanceregistry.InstanceProjects(entry) {
 			candidates = append(candidates, instanceCandidate{entry: entry, root: root, at: at})

@@ -41,7 +41,8 @@
   bridge 也无法获知新 flag。改为默认 `<用户目录>/.truss/instances`，同时支持
   `TRUSS_INSTANCE_DIR` / `-instance-dir`；全局安装把解析后的目录写进 hook 命令与
   router bundle，旧 `--route-by-session` 命令在未显式指定时回退读取
-  `<--data>/instances`。本机即使用 `Truss/.truss/instances`。
+  `<--data>/instances`。本机最初受沙箱限制使用 `Truss/.truss/instances`，随后迁移回
+  默认目录 `C:\Users\TimeOut\.truss\instances`。
 - **MCP 走 `dsh-mcp-manager` / Agent preset / 全局代理**：mcp-manager 是全局平面；
   preset 需要人工切换且改变系统提示/工具前缀；全局代理无法按 Agent 区分。采用
   `dsh-mcp-client` 的 Agent scope（`agent.ctx.plugin`）。
@@ -126,16 +127,23 @@
   `--route-by-project --instance-dir` 对 Truss cwd 输出 Truss workflows（含当前 write
   round），对 Bot cwd 输出 Bot workflow 清单（`diary-write` 等）。Bot 会话不再因为
   cwd 是 workspace 根而找不到项目。
-- 本机因 DSH 沙箱不能写用户目录，注册目录设在 `Truss/.truss/instances`；全局 hook
-  命令、router bundle、宿主 `TRUSS_INSTANCE_DIR` 与 `truss instance` 命令均使用该路径。
-  正常终端安装默认仍是 `~/.truss/instances`，无需额外环境变量。
+- 本机最初因 DSH 沙箱不能写用户目录，注册目录暂设在 `Truss/.truss/instances`；随后通过
+  单次用户授权的 `danger-full-access` 把两份注册 JSON 写入默认目录
+  `C:\Users\TimeOut\.truss\instances`，重新生成 hook 设置与 router bundle（
+  `--instance-dir` / `registryDir` 均指向默认目录），并重载 `include:truss-dsh-hooks`
+  与 `include:truss-dsh-session-router`（均 `application: applied`）。工作区临时注册副本
+  已删除；`truss instance list` 不带任何环境变量即可读到两个实例。正常终端安装默认就是
+  `~/.truss/instances`，无需额外环境变量。
 - 本机 DSH 实装：旧 `include:truss-mcp` 已 `disabled: true`；`@local/dsh-truss-session-router`
-  已加入 profile bundles 并 `application: applied`。当前 hook bridge 仍持有旧
-  `--route-by-session` 命令，新 exe 已隐式路由；下次 DSH 重启会切到完整
-  `--route-by-project`。
+  已加入 profile bundles 并 `application: applied`。hook bridge 与 router 均已在默认
+  注册目录配置下重载；旧 `--route-by-session` 命令的隐式兼容仍然保留，供其它尚未重载的
+  环境使用。
 - 运行注意：当前 DSH shell 会回收 `serve -daemon` 子进程；本机宿主 7788 使用 managed
   background job 前台运行。正常终端可使用 `truss serve -daemon`。新宿主若使用自定义注册
-  目录，需用同一 `TRUSS_INSTANCE_DIR` 启动，或运行 `truss instance register` 补登记。
+  目录，需用同一 `TRUSS_INSTANCE_DIR` 启动，或运行 `truss instance register` 补登记；
+  使用默认目录时不需要环境变量。当前后台宿主启动时仍带着早期的自定义
+  `TRUSS_INSTANCE_DIR`，若它日后重启可能重新写出工作区副本，但 DSH hook/router 配置已
+  指向默认目录，不会使用该副本。
 - MCP 路由在 Agent 创建时确定，会话中切换项目/修改配置需新开会话或重载 router；hook
   每个事件重新解析。按 Agent 挂载会增加按 Agent 的 `truss mcp` 进程（含子代理）。
 - 注册表/项目覆盖可指向项目外 exe；信任边界由用户控制，只对信任的注册表和项目启用。
@@ -153,4 +161,11 @@
 - Live DSH：当前会话 `mcp__truss__status` 返回 Truss dataDir、`plugin_list` 返回 `source:"host"`；
   `Get-Process` 显示 Truss 与 Bot 各有一个独立 MCP 进程；旧/新 hook 命令对两个 cwd 的
   workflow 输出均正确。
+- 默认注册目录迁移后复验：`truss instance list`（不设置 `TRUSS_INSTANCE_DIR`）列出两个实例；
+  旧的 `--route-by-session` 与新的 `--route-by-project --instance-dir C:/Users/TimeOut/.truss/instances`
+  对 Truss/Bot cwd 均输出正确 workflow；router 重载后 `mcp__truss__status` 仍返回 Truss 的
+  dataDir。工作区 `Truss/.truss/instances` 已移除。
+- 迁移后 workflow：`truss run -workflow default .` run `20261230-055338-1af2` 通过；
+  `truss run -workflow devnote .` run `20261230-055358-97c9` 通过（devnotes 108 /
+  journals 118 / index-build changed 0）。
 - 相关记录：[0105](0105-dsh-per-project-hook-config.md)、0108；文档与嵌入模板已同步。

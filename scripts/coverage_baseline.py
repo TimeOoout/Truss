@@ -9,6 +9,7 @@
 - 基线表中登记的包不得低于下限（允许 tolerance 浮点误差）；
 - 基线表中登记但输出里缺失的包视为失败（防止包被误删/测试被跳过）；
 - 未登记的新包默认要求 >= newPackageFloor（50%），除非命中 exemptPrefixes；
+- phaseTargets 是阶段目标；未达到只输出告警（不阻塞），避免把基线通过误解为覆盖充分；
 - dist/、truss-plugins/ 下的自包含样例与脚本前缀豁免。
 """
 
@@ -65,6 +66,7 @@ def main(argv: list[str]) -> int:
         return 2
 
     floors: dict[str, float] = baseline.get("packages", {})
+    phase_targets: dict[str, float] = baseline.get("phaseTargets", {})
     exempt = tuple(baseline.get("exemptPrefixes", []))
     tolerance = float(baseline.get("tolerance", 0.05))
     new_floor = float(baseline.get("newPackageFloor", 50.0))
@@ -96,6 +98,18 @@ def main(argv: list[str]) -> int:
     )
     if unregistered:
         print("未登记包（>= 新包下限即可）: " + ", ".join(unregistered))
+    if phase_targets:
+        unmet = []
+        for pkg, target in sorted(phase_targets.items()):
+            cov = measured.get(pkg)
+            if cov is not None and cov + tolerance < float(target):
+                unmet.append(f"{pkg}: {cov:.1f}% < 阶段目标 {float(target):.1f}%")
+        if unmet:
+            print("覆盖阶段目标未达（不阻塞基线；基线只防回退，不代表覆盖充分）:")
+            for item in unmet:
+                print("  - " + item)
+        else:
+            print("覆盖阶段目标: 全部达到")
     if violations:
         print("覆盖率基线违规:")
         for item in violations:

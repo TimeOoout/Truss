@@ -13,13 +13,13 @@
     "note": "Legacy rounds are migrated read-only. New closed rounds may not leave P0–P2 (or promised-contract findings) unfixed; P3 may close only when an ownerRound is recorded."
   },
   "project": {
-    "version": "v2.7.9-alpha",
+    "version": "v2.7.10-alpha",
     "versionName": "Still_Here",
     "stage": "alpha",
-    "stageNote": "v2.7.9-alpha（PATCH +1）：修复实例注册表反馈 019/020——宿主写注册失败除 stderr 外写入宿主日志（events.jsonl / framework.log，`host.ready.failed`）；`/healthz` 增加 pid；`truss instance list` 实时核对 addr 的 version/pid 并输出 liveVersion/livePID/pidAlive/stale/staleReason；`instance register` 在 CreateTemp 被拒时回退直接写目标 JSON（无 BOM UTF-8）并给出可操作错误提示；文档补充过期记录发现与排查。v2.7 后续已完成 0088（workflow inputs / RoundJournal）、0111–0114（hook 安装去重、cmd/truss 边界与服务分层、DSH 路由单一事实源与 stale 过滤、覆盖率基线与热点拆分）；v2-19 已完成（0087/0088/0103 accepted）；v2 阶段继续 v2-20～v2-22（共享缓存 / 组件包 / 文件访问审计，延后推进）。",
+    "stageNote": "v2.7.10-alpha（PATCH +1）：收口 0088 workflow inputs/RoundJournal 与 0111–0114 架构健康批次——hook 安装去重（不再安装 UserPromptSubmit）、cmd/truss 边界治理与服务分层、DSH 路由单一事实源（Go/JS 共享 fixture、/healthz stale 过滤；无 addr 记录不参与路由；移除 --route-by-session 隐式路由回退）、覆盖率基线与热点文件拆分；同步全量用户文档、修复 ScanPluginRefs 第二参数、工作台 JSON 详情滚动保持与插件 UI 壳页去黑栏。v2-19 已完成（0087/0088/0103 accepted）；v2 阶段继续 v2-20～v2-22（共享缓存 / 组件包 / 文件访问审计，延后推进）。",
     "checked": "2026-12-30",
-    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；实例注册表/路由优先级/工作区映射/歧义/hook dispatcher/MCP router 生成与 JS mock/宿主自动注册测试通过；Live 双会话 hook 与 MCP 分别命中各自实例；默认注册目录迁移验证；`truss docs dsh-plugin` 内嵌专题；exe 不再内嵌 `site-workflow`（自检脚本从源码构建安装）；新增 019/020 测试：stale 实时核对、processAlive、/healthz pid、OnReady 失败写宿主日志、无 BOM 注册写回退；`cr_ledger.py check` 通过；随后创建并推送 tag `v2.7.9-alpha` 触发 prerelease。",
-    "readmeStatus": "当前为 **v2.7.9-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR 已验收闭合；实施使用反馈 009–018 修复；DSH 按项目/会话路由（Go/JS 共享 fixture、`/healthz` stale 过滤；无 `addr` 记录不参与路由）；新增 `truss docs dsh-plugin` 内嵌指南；exe 移除内嵌 `site-workflow`；修复实例注册表 019/020；0088 workflow inputs/RoundJournal、0112 cmd 边界、0114 覆盖率基线收口；v2-19 已完成，v2 阶段继续 v2-20～v2-22 后续增强。"
+    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；0088 RoundJournal 校验与 records-validate 失败用例、0113 Go/JS 共享 fixture 与 stale 过滤、0114 覆盖率基线 + 阶段目标告警、重复关闭 smoke、roadmap check 通过；文档全量对齐与链接检查通过；发布由 tag `v2.7.10-alpha` 触发 Release workflow 构建并校验 exe/zip/SHA256SUMS；`cr_ledger.py check` 通过。",
+    "readmeStatus": "当前为 **v2.7.10-alpha**：v2.7 插件 Web UI / 工作台与受控控制台、DSH 按项目/会话路由已交付；0088 workflow inputs/RoundJournal 与 0111–0114 架构健康批次（hook 安装去重、cmd/truss 边界与服务分层、DSH 路由单一事实源与 stale 过滤、覆盖率基线与热点拆分）收口；全量用户文档对齐；工作台 JSON 滚动保持、插件 UI 去顶部黑栏；v2-19 已完成，v2 阶段继续 v2-20～v2-22 后续增强。"
   },
   "rounds": [
     {

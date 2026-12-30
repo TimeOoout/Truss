@@ -183,11 +183,15 @@
   - **CI 稳定性**：Linux 新增 `TestStopCancelsInFlightStartWithoutRelease`（scheduler）与 `TestServeHTTPGracefulShutdown`（host）各 `-count=20` 重复 smoke；新增 `go run ./cmd/truss roadmap check .` 独立步骤。
   - **热点文件拆分**（行为等价，同包内按职责拆文件）：`internal/platform/scheduler/scheduler.go` → `scheduler.go` / `scheduler_call.go` / `scheduler_lifecycle.go` / `scheduler_layers.go`；`internal/contract/manifest/manifest.go` → `manifest.go` + `validate.go`；`internal/services/hookinstall/hookinstall.go` → `hookinstall.go` / `dsh_bundle.go` / `dsh_project_config.go`。拆分后仓库非测试 Go 源码无超过 800 行或 25 KB 的文件（当前最大 `cmd/truss/hook.go` 23.8 KB）。
   - **0112 服务层直接单测**：为 `projectstore`、`projectcatalog`、`instanceregistry`、`dshroute`、`hookinstall`、`projecttemplates` 补充直接 `*_test.go`（见 0112 进度）。
-- **口径**：覆盖率下限以本地 Windows 实测为基线（CI 在 Linux 校验，已留 2 个百分点容差）；热点拆分不设强制门禁，按 800 行/25 KB 触发线在后续实质修改时执行；0113 的共享 fixture 不在 0114 范围内。
+- **口径**：覆盖率下限以本地 Windows 实测为基线（CI 在 Linux 校验，已留 2 个百分点容差）；**基线是不得回退的 floor，不代表覆盖充分或阶段目标已达成**；热点拆分不设强制门禁，按 800 行/25 KB 触发线在后续实质修改时执行；0113 的共享 fixture 不在 0114 范围内。
+- **2026-12-30 发布前覆盖复核**：
+  - 当前仍偏低（实测）：`internal/services/projecttemplates` **13.1%**、`internal/services/roundhost` **25.2%**、`internal/support/contractdocs` **42.2%**、`internal/app` **47.7%**、`cmd/truss` **50.1%**、`internal/services/hookinstall` **51.3%**。这些包高于当前基线 floor（分别 9.7 / 23.2 / 40.2 / 44.1 / 46.5 / 45.8），不会让 CI 失败，但覆盖明显不足。
+  - **阶段目标仍未达到**：`roundhost` 25.2% < 60%、`app` 47.7% < 55%、`cmd/truss` 50.1% < 55%；`pythonenv`/`host`/`mcp`/`manifest` 当前基线也低于 0114 表中 50/60/60/60 的阶段目标。脚本在 `coverage_baseline.py` 新增 `phaseTargets` 告警（不阻塞基线），输出会明确列出未达目标，避免把“基线通过”误读为“覆盖充分”。
+  - **后续补测计划**（下一维护切片，不随本版本阻塞）：优先 `roundhost`（round start/finish、fencing/stateVersion、finish reconcile、lease 过期/续租、失败回滚）；`projecttemplates`（模板 export/import 回滚与路径安全分支）；`hookinstall`（bundle/项目路由配置错误分支）；`contractdocs`（内嵌 docs topic/错误路径）；`app` 启动/恢复集成路径与 `cmd/truss` 参数/退出码。补测后按实测逐步提高 floor，不把当前下调后的值当作长期目标。
 
 ## 验证
 
-- 覆盖率脚本在本地和 CI 输出每包覆盖率，并对基线违规返回非 0；`go test ./...`、`-race` 仍通过。
+- 覆盖率脚本在本地和 CI 输出每包覆盖率，并对基线违规返回非 0；阶段目标未达只告警并明确输出；`go test ./...`、`-race` 仍通过。
 - `truss roadmap check .` 对当前仓库通过；人为构造 `updatedAt` 过期、`currentVersion` 不一致、悬空 `latestRound` 时能报错。
 - `docs/architecture.md` workspace 段落与 0082 实际行为一致；`repocheck`/doc-sync 测试通过。
 - 热点拆分后各包测试、`-race`、`go vet`、`gofmt`、`cr_ledger.py check` 全通过；`truss run -workflow default .` 通过。

@@ -4,12 +4,12 @@
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-online-blue?style=flat)](https://timeooout.github.io/Truss/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat)](LICENSE)
 <!-- BEGIN CR-LEDGER:README-VERSION -->
-[![Version](https://img.shields.io/badge/version-v2.7.9--alpha-orange?style=flat)](ROADMAP.md)
+[![Version](https://img.shields.io/badge/version-v2.7.10--alpha-orange?style=flat)](ROADMAP.md)
 <!-- END CR-LEDGER:README-VERSION -->
 [![Go](https://img.shields.io/badge/go-1.27%2B-00ADD8?style=flat)](go.mod)
 
 <!-- BEGIN CR-LEDGER:README-HEADER -->
-> 对应版本：v2.7.9-alpha（最后核对 2026-12-30）
+> 对应版本：v2.7.10-alpha（最后核对 2026-12-30）
 >
 > 进度、里程碑、验收基线的唯一事实来源是 [ROADMAP.md](ROADMAP.md)；本 README 只做入口。
 <!-- END CR-LEDGER:README-HEADER -->
@@ -206,7 +206,7 @@ go run ./cmd/truss workspace check .
 
 贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)，约定见 [CONVENTIONS.md](CONVENTIONS.md)，结构与依赖方向见 [docs/architecture.md](docs/architecture.md)。提交必须带 DCO 签名（`git commit -s`）。
 
-发布由 `v*` tag 触发 GitHub Release（[release.yml](.github/workflows/release.yml)）；带 `-` 的 tag（如 `v2.7.6-alpha`）自动标为 prerelease。**每个版本发布前**在 [`.github/release-notes/<tag>.md`](.github/release-notes/) 写清“新增功能 / 修复的 bug / 兼容性与升级注意 / 验证”；release workflow 优先读取 tag 内或 `origin/main` 的该文件，缺失时才回退到自上个 tag 以来的提交列表。把说明文件更新推到 `main` 时，[release-notes-sync.yml](.github/workflows/release-notes-sync.yml) 会把内容同步到已存在的 Release，并保留原构建信息/校验和。本地可先跑 [scripts/release.ps1](scripts/release.ps1)；脚本会校验 Go 工具链与 CI 固定的 `1.27.5` 一致，以严格复现 exe 哈希。
+发布由 `v*` tag 触发 GitHub Release（[release.yml](.github/workflows/release.yml)）；带 `-` 的 tag（如 `v2.7.6-alpha`）自动标为 prerelease。**每个版本发布前**在 [`.github/release-notes/<tag>.md`](.github/release-notes/) 写清“新增功能 / 修复的 bug / 兼容性与升级注意 / 验证”；涉及升级步骤或兼容性变化的版本（如 DSH 需重新运行 `truss hook install --host dsh` 并重载/重启 DSH）必须在“兼容性与升级注意”最前重点提示。release workflow 优先读取 tag 内或 `origin/main` 的该文件，缺失时才回退到自上个 tag 以来的提交列表。把说明文件更新推到 `main` 时，[release-notes-sync.yml](.github/workflows/release-notes-sync.yml) 会把内容同步到已存在的 Release，并保留原构建信息/校验和。本地可先跑 [scripts/release.ps1](scripts/release.ps1)；脚本会校验 Go 工具链与 CI 固定的 `1.27.5` 一致，以严格复现 exe 哈希。
 
 ## 安全边界
 
@@ -218,11 +218,11 @@ go run ./cmd/truss workspace check .
 ## 版本与路线图
 
 <!-- BEGIN CR-LEDGER:README-CURRENT -->
-当前 **v2.7.9-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
+当前 **v2.7.10-alpha**。版本规则：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`，
 只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.7.9-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR 已验收闭合；实施使用反馈 009–018 修复；DSH 按项目/会话路由（Go/JS 共享 fixture、`/healthz` stale 过滤；无 `addr` 记录不参与路由）；新增 `truss docs dsh-plugin` 内嵌指南；exe 移除内嵌 `site-workflow`；修复实例注册表 019/020；0088 workflow inputs/RoundJournal、0112 cmd 边界、0114 覆盖率基线收口；v2-19 已完成，v2 阶段继续 v2-20～v2-22 后续增强。
+当前为 **v2.7.10-alpha**：v2.7 插件 Web UI / 工作台与受控控制台、DSH 按项目/会话路由已交付；0088 workflow inputs/RoundJournal 与 0111–0114 架构健康批次（hook 安装去重、cmd/truss 边界与服务分层、DSH 路由单一事实源与 stale 过滤、覆盖率基线与热点拆分）收口；全量用户文档对齐；工作台 JSON 滚动保持、插件 UI 去顶部黑栏；v2-19 已完成，v2 阶段继续 v2-20～v2-22 后续增强。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 结构

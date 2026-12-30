@@ -4,7 +4,7 @@
 {
   "schema": "truss.roadmap/v1",
   "updatedAt": "2026-12-30",
-  "currentVersion": "v2.7.9-alpha",
+  "currentVersion": "v2.7.10-alpha",
   "latestRound": "2026-12-25",
   "latestCommit": "083e8f5"
 }
@@ -14,15 +14,15 @@
 > 更改状态前先改本文件，再改代码。
 
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
-- 当前版本：**v2.7.9-alpha**
+- 当前版本：**v2.7.10-alpha**
 - 版本名：**Still_Here**
-- 发布阶段：**alpha**（v2.7.9-alpha（PATCH +1）：修复实例注册表反馈 019/020——宿主写注册失败除 stderr 外写入宿主日志（events.jsonl / framework.log，`host.ready.failed`）；`/healthz` 增加 pid；`truss instance list` 实时核对 addr 的 version/pid 并输出 liveVersion/livePID/pidAlive/stale/staleReason；`instance register` 在 CreateTemp 被拒时回退直接写目标 JSON（无 BOM UTF-8）并给出可操作错误提示；文档补充过期记录发现与排查。v2.7 后续已完成 0088（workflow inputs / RoundJournal）、0111–0114（hook 安装去重、cmd/truss 边界与服务分层、DSH 路由单一事实源与 stale 过滤、覆盖率基线与热点拆分）；v2-19 已完成（0087/0088/0103 accepted）；v2 阶段继续 v2-20～v2-22（共享缓存 / 组件包 / 文件访问审计，延后推进）。）
+- 发布阶段：**alpha**（v2.7.10-alpha（PATCH +1）：收口 0088 workflow inputs/RoundJournal 与 0111–0114 架构健康批次——hook 安装去重（不再安装 UserPromptSubmit）、cmd/truss 边界治理与服务分层、DSH 路由单一事实源（Go/JS 共享 fixture、/healthz stale 过滤；无 addr 记录不参与路由；移除 --route-by-session 隐式路由回退）、覆盖率基线与热点文件拆分；同步全量用户文档、修复 ScanPluginRefs 第二参数、工作台 JSON 详情滚动保持与插件 UI 壳页去黑栏。v2-19 已完成（0087/0088/0103 accepted）；v2 阶段继续 v2-20～v2-22（共享缓存 / 组件包 / 文件访问审计，延后推进）。）
 - 最后核对：2026-12-30
-- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；实例注册表/路由优先级/工作区映射/歧义/hook dispatcher/MCP router 生成与 JS mock/宿主自动注册测试通过；Live 双会话 hook 与 MCP 分别命中各自实例；默认注册目录迁移验证；`truss docs dsh-plugin` 内嵌专题；exe 不再内嵌 `site-workflow`（自检脚本从源码构建安装）；新增 019/020 测试：stale 实时核对、processAlive、/healthz pid、OnReady 失败写宿主日志、无 BOM 注册写回退；`cr_ledger.py check` 通过；随后创建并推送 tag `v2.7.9-alpha` 触发 prerelease。
+- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；0088 RoundJournal 校验与 records-validate 失败用例、0113 Go/JS 共享 fixture 与 stale 过滤、0114 覆盖率基线 + 阶段目标告警、重复关闭 smoke、roadmap check 通过；文档全量对齐与链接检查通过；发布由 tag `v2.7.10-alpha` 触发 Release workflow 构建并校验 exe/zip/SHA256SUMS；`cr_ledger.py check` 通过。
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 - 阶段：**v2 受控协作与工作台**（v2.7 版本段已验收收口）
-- 当前目标：`v2.7.9-alpha` 修复实例注册表 019/020（宿主日志、`/healthz` pid、`instance list` 实时核对与 `stale` 标记、`register` 临时文件被拒时回退直接写并给出 `-instance-dir` 提示）；`v2-19`（项目与工作流）已随 0088 收尾；下一步推进共享缓存 / 组件包 / 文件访问审计（`v2-20`～`v2-22`），v2 全部完成后再进入 v3（TWC L2/L2.5）。
+- 当前目标：`v2.7.10-alpha` 收口 0088 workflow inputs/RoundJournal、0111–0114 架构健康批次与全量文档/工作台修复；`v2-19` 已完成；下一步推进共享缓存 / 组件包 / 文件访问审计（`v2-20`～`v2-22`），v2 全部完成后再进入 v3（TWC L2/L2.5）。
 
 ## 0.1 文档规则
 
@@ -35,7 +35,7 @@
 ## 0.2 版本与流程
 
 - **版本规则**：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`；阶段内修复与小更新按 `PATCH +1`；版本号与阶段名不自动对应。
-- **当前版本链**：`v2.7.0-beta`（v2.7 版本段发布）→ `v2.7.1-alpha`（0101 控制台）→ `v2.7.2-alpha`（收口修复）→ `v2.7.3-alpha`（验收后补丁 + release 自动化）→ `v2.7.4-alpha`（009–014 反馈与 hook 文档）→ `v2.7.5-alpha`（017/018 反馈、MCP 文档与项目注册管理）→ `v2.7.6-alpha`（016 插件发现：MCP/HTTP/CLI 对齐）→ `v2.7.7-alpha`（DSH 实例注册表与按会话 hook/MCP 路由）→ `v2.7.8-alpha`（dsh-plugin 内嵌指南与移除内嵌 site-workflow）→ `v2.7.9-alpha`（当前，实例注册表 019/020 修复）。
+- **当前版本链**：`v2.7.0-beta`（v2.7 版本段发布）→ `v2.7.1-alpha`（0101 控制台）→ `v2.7.2-alpha`（收口修复）→ `v2.7.3-alpha`（验收后补丁 + release 自动化）→ `v2.7.4-alpha`（009–014 反馈与 hook 文档）→ `v2.7.5-alpha`（017/018 反馈、MCP 文档与项目注册管理）→ `v2.7.6-alpha`（016 插件发现：MCP/HTTP/CLI 对齐）→ `v2.7.7-alpha`（DSH 实例注册表与按会话 hook/MCP 路由）→ `v2.7.8-alpha`（dsh-plugin 内嵌指南与移除内嵌 site-workflow）→ `v2.7.9-alpha`（实例注册表 019/020 修复）→ `v2.7.10-alpha`（当前：0088/0111–0114 收口、DSH 路由旧兼容清理、文档与工作台/插件 UI 修复）。
 - **开工 / 收工**：按 [AGENTS.md](AGENTS.md) 选择 workflow；`truss twc context -workflow <id> -node <入口>` → `truss twc round start ...` → 修改 → `truss run -workflow <id> .` → `truss twc round finish ...`。
 - **质量门禁**：`gofmt` 无输出、`go vet ./...`、`go test ./...`、`GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow、`truss roadmap check` 与 `cr_ledger.py check` 通过。
 
@@ -43,7 +43,7 @@
 
 - **阶段**是能力规划坐标：`v1` 地基、`v2` 受控协作与工作台、`v3` 规划、`v4` 产品化；它们是规划代号，不是 semver，**和版本号没有自动对应关系**。
 - **版本**是发布坐标：`v2.7.0-beta`、`v2.7.1-alpha`、`v2.7.2-alpha` 等；同一个阶段可以发布多个版本。
-- 当前**阶段**是 v2，当前**版本**是 v2.7.9-alpha；`v2.7` 收口 ≠ v2 阶段完成。
+- 当前**阶段**是 v2，当前**版本**是 v2.7.10-alpha；`v2.7` 收口 ≠ v2 阶段完成。
 
 ### 0.2.2 新阶段边界
 
@@ -60,9 +60,9 @@
 
 ### 当前断点
 
-- **v2.7 已验收收口**：里程碑 `v2-15`～`v2-18`；第十九轮 CR-375～CR-383 于 2026-12-28 验收通过，记录见 [01-acceptance-1.md](.codereview/2026-12-25/01-acceptance-1.md)；当前版本 `v2.7.9-alpha`。
+- **v2.7 已验收收口**：里程碑 `v2-15`～`v2-18`；第十九轮 CR-375～CR-383 于 2026-12-28 验收通过，记录见 [01-acceptance-1.md](.codereview/2026-12-25/01-acceptance-1.md)；当前版本 `v2.7.10-alpha`。
 - **v2 尚未结束**：`v2-19` 已完成（0087/0088/0103 均 accepted）；继续 `v2-20`～`v2-22` 增强（共享缓存 / 组件包 / 文件访问审计），之后才进入 v3（`v3-01`～`v3-03`）。
-- **当前补丁批次**：`v2.7.9-alpha` 修复实例注册表 019/020（宿主日志、实时核对与 stale 标记、注册写入回退）；`v2.7.8-alpha` 收尾 DSH 按项目/会话路由（`truss docs dsh-plugin` 内嵌指南、移除内嵌 `site-workflow`）；使用反馈 009–018 留在前序版本（见变更记录）。
+- **当前补丁批次**：`v2.7.10-alpha` 收口 0088 workflow inputs/RoundJournal、0111–0114 架构健康批次（hook 安装去重、cmd/truss 边界、DSH 路由单一事实源与旧兼容清理、覆盖率基线与热点拆分）、全量文档对齐与工作台/插件 UI 修复；`v2.7.9-alpha` 为实例注册表 019/020 修复；使用反馈 009–018 留在前序版本（见变更记录）。
 - **未规划想法**（不构成本文件路线）：临时、尚未排期的条目只记在 [docs/notes.md](docs/notes.md)。
 
 ## 里程碑
@@ -337,6 +337,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-30 | 版本推进 `v2.7.9-alpha → v2.7.10-alpha`（PATCH +1，随后创建并推送 tag `v2.7.10-alpha` 触发 prerelease）：收口 0088 workflow inputs/RoundJournal 与 0111–0114 架构健康批次（hook 安装去重、cmd/truss 边界治理、DSH 路由单一事实源与旧兼容清理、覆盖率基线与热点拆分）；全量用户文档对齐；`ScanPluginRefs` 读取 `sdk.Call` 第二参数修复；工作台 JSON 详情内部滚动保持、插件 UI 顶部黑栏移除；新增 `phaseTargets` 阶段目标告警并在 0114 记录偏低包与补测计划；release notes 置顶 DSH 升级步骤（必须重新 `truss hook install --host dsh` 并重载/重启）。`truss run -workflow default .` run `20261230-140626-a0bb` 通过；`cr_ledger.py check`、`roadmap check`、文档链接扫描通过；发布由 tag 触发 Release workflow。 |
 | 2026-12-30 | 工作台 / 插件 UI 体验修复：workbench 在 2 秒快照重绘时保存并恢复 JSON/输出 `<pre>` 与 `.table-wrap` 的内部 `scrollTop`（同时继续保留 `details` 展开态、`window.scrollY`，输入/选择期间暂停重绘）；插件 UI 壳页移除 “Truss 插件 UI” 顶部黑栏与黑色背景，改为白色全高 iframe，`#status` 仅在出错时作为浮层提示显示；补 JS/壳页回归测试。`truss run -workflow default .` run `20261230-135116-1988` 通过；未升版本、不打 tag。 |
 | 2026-12-30 | 全量文档审查与对齐：过一遍 `README.md`、`AGENTS.md`、`CONVENTIONS.md`、`CONTRIBUTING.md`、`docs/*.md` 与独立插件/模板/e2e/PR 文档；修正 DSH 路由（无 `addr`/stale 不路由、`--route-by-session` 隐式回退移除）、CR 流程与 ledger 单一事实源、0088 inputs/RoundJournal、workspace 离线口径、服务/包布局、工作台/插件 UI 与 `/demo/` 重定向、dataDir 与 publisher 路径、manifest M-023/M-UI 与 TWC P-030..P-033、SDK wasm 细节；重写 demo/rc-checklist/licenses/refs、更新定位与 quickstart、`THIRD_PARTY_NOTICES.md`（Python standalone / x/sys 直接依赖）、`docs/notes.md`；同步 `.codereview/ledger.json` 的 `stageNote/readmeStatus` 并 `cr_ledger.py render/check`；顺手修复 `ScanPluginRefs` 读取 `sdk.Call` 第二个参数（插件名）的 bug 并补测试、更新相关代码注释/版本头。`truss run -workflow default .` run `20261230-133727-d28e` 通过，`cr_ledger.py check` OK；未升版本、不打 tag。 |
 | 2026-12-30 | 文档对齐：`docs/positioning.md` 从 v2.0.0-alpha 更新到 v2.7.9-alpha——补插件 Web UI / 只读工作台 / 受控控制台、0088 workflow inputs/RoundJournal、0113 DSH 路由与 stale 过滤；修正 `truss.workspace/` 仅离线检查/自描述的运行时口径；v4 移除已交付的 UI；“不做官方 UI”改为“不做旧 M16 Wails 桌面外壳/云端 IDE”。`docs/notes.md` 移除已完成的旧口径候选。`truss run -workflow default .` run `20261230-131946-0e60` 通过；未升版本、不打 tag。 |

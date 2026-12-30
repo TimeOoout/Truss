@@ -1,7 +1,17 @@
 {
   "schema": "truss.coverage-baseline/v1",
   "updatedAt": "2026-12-30",
-  "note": "下限按跨平台实测较低值 -2 个百分点（核心包 pin 80、plugincatalog pin 90）；首轮 Linux CI 发现 datadir/dshroute 低于 Windows 实测，已按 Linux 结果校准。后续按 CI 实测收紧或提高目标；新增包低于 50% 需显式豁免。",
+  "note": "下限按跨平台实测较低值 -2 个百分点（核心包 pin 80、plugincatalog pin 90）；首轮 Linux CI 发现 datadir/dshroute 低于 Windows 实测，已按 Linux 结果校准。基线只是 CI 不得回退的 floor，不代表覆盖充分或阶段目标达成；阶段目标见 phaseTargets 与 0114 devnote。后续按 CI 实测收紧或提高目标；新增包低于 50% 需显式豁免。",
+  "baselineMeaning": "防回退下限（floor），不是覆盖充分证明；阶段目标未达只在输出中告警，不阻塞基线。",
+  "phaseTargets": {
+    "internal/services/roundhost": 60.0,
+    "internal/platform/pythonenv": 50.0,
+    "internal/app": 55.0,
+    "internal/host": 60.0,
+    "internal/adapters/mcp": 60.0,
+    "internal/contract/manifest": 60.0,
+    "cmd/truss": 55.0
+  },
   "exemptPrefixes": [
     "dist/",
     "truss-plugins/"

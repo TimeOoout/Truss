@@ -13,13 +13,13 @@
     "note": "Legacy rounds are migrated read-only. New closed rounds may not leave P0–P2 (or promised-contract findings) unfixed; P3 may close only when an ownerRound is recorded."
   },
   "project": {
-    "version": "v2.7.6-alpha",
+    "version": "v2.7.7-alpha",
     "versionName": "Still_Here",
     "stage": "alpha",
-    "stageNote": "v2.7.6-alpha（PATCH +1）：完成使用反馈 016——新增 `internal/services/plugincatalog` 共享插件发现模型；MCP 默认只读 `plugin_list` / `plugin_describe`（宿主优先含实时状态，离线回退注册表且状态 unknown）；HTTP `GET /v1/plugins` 扩展工具摘要/状态并新增 `GET /v1/plugins/describe?plugin=...`、`GET /v1/plugins/{id}/describe`；CLI 新增 `truss plugin describe`，`truss plugin list` 自动展示新字段；015 文档工具表同步保持覆盖（默认 15 / allow-write 14）。本轮不创建 tag，v2 阶段继续（v2-19 剩余改进 + v2-20～v2-22 增强）。",
-    "checked": "2026-12-29",
-    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；插件发现模型/HTTP describe/MCP 在线+离线回退/CLI describe 测试、MCP docs 工具表与资源同步测试、插件 UI asset token、项目注册注销与前台 PID/stop 测试通过；`internal/services/plugincatalog` 分层与 README/architecture 依赖表同步；本轮不创建 tag。",
-    "readmeStatus": "当前为 **v2.7.6-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR 已验收闭合；实施使用反馈 009–018 修复（插件 UI asset token、MCP 文档资源入口、project list/remove 与前台宿主停止；016 的 MCP/HTTP/CLI 插件发现 `plugin_list` / `plugin_describe` / `truss plugin describe` 与工具 schema 已对齐）；v2 阶段继续 v2-19～v2-22 后续增强。"
+    "stageNote": "v2.7.7-alpha（PATCH +1）：落地 DSH 按项目/会话路由（devnote 0105/0108）——用户级实例注册表（宿主自动注册、项目根动态发现、workspace 映射、`truss instance list/register/unregister`）；`hook --route-by-project` dispatcher（显式 `hook.json` > 注册表，旧 `--route-by-session` 隐式兼容，兜底 dataDir）；项目/工作区 `hook.json` 显式覆盖；新增 `@local/dsh-truss-session-router` MCP router，按 DSH Agent scope 挂载各自实例的 `truss mcp`，并用 registry/project 配置解析。随后创建并推送 tag `v2.7.7-alpha` 触发 prerelease，v2 阶段继续（v2-19 剩余改进 + v2-20～v2-22 增强）。",
+    "checked": "2026-12-30",
+    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；实例注册表/路由优先级/工作区映射/歧义/hook dispatcher/MCP router 生成与 JS mock/宿主自动注册测试通过；Live 双会话实测 hook 与 MCP 分别命中 Truss 与 Bot-Lienis 实例；默认注册目录迁移验证；文档与内嵌模板同步；随后创建并推送 tag `v2.7.7-alpha` 触发 Release。",
+    "readmeStatus": "当前为 **v2.7.7-alpha**：v2.7 插件 Web UI / 工作台与受控控制台已交付，第十九轮 CR 已验收闭合；实施使用反馈 009–018 修复；本轮落地 DSH 按项目/会话路由（devnote 0105/0108）：用户级实例注册表、`hook --route-by-project` dispatcher、项目/工作区 `hook.json` 显式覆盖，以及按 Agent 作用域挂载的 Truss MCP router；v2 阶段继续 v2-19～v2-22 后续增强。"
   },
   "rounds": [
     {

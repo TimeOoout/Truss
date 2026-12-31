@@ -4,7 +4,7 @@
 
 **v2.7.10-alpha** · alpha · 最后核对 2026-12-30
 
-- 最新评审轮：**2026-12-31** — **Findings 待处理**：P1 ×1、P2 ×7、P3 ×5；原始评审记录，未修
+- 最新评审轮：**2026-12-31** — **退回待修（未验收通过）**：2026-12-31 评审记录已收口，CR-384～CR-396 全部未修；见 [01-disposition.md](2026-12-31/01-disposition.md)
 - 新政策未闭合阻塞项（P0–P2 / 契约违背）：**0**
 - P3 backlog：**27** 项 → [BACKLOG.md](BACKLOG.md)
 - 总账：388 条（fixed 321 / partial 29 / deferred 12 / accepted 7 / open 17 / wontfix 1 / recorded 1）

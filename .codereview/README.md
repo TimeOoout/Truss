@@ -75,7 +75,7 @@
 | 2026-12-23-02 | 第十七轮：Truss 全仓独立 CR（CR-361～CR-370） | `7cafdfd`（全仓快照） | [2026-12-23-02/README.md](2026-12-23-02/README.md) | **验收通过（最终）**：CR-361～CR-370 已修并验收；见 [01-acceptance-1.md](2026-12-23-02/01-acceptance-1.md) |
 | 2026-12-24 | 第十八轮：Truss 全仓独立 CR（CR-371～CR-374） | `b3bb903`（全仓快照） | [2026-12-24/README.md](2026-12-24/README.md) | **验收通过（最终）**：CR-371～CR-374 已修并验收；见 [01-acceptance-1.md](2026-12-24/01-acceptance-1.md) |
 | 2026-12-25 | 第十九轮：工作台与周边链路外部独立 CR（CR-375～CR-383） | `c9c1430`（`v2.7.0-beta`） | [2026-12-25/README.md](2026-12-25/README.md) | **验收通过（最终）**：CR-375～CR-383 已修并验收；见 [01-acceptance-1.md](2026-12-25/01-acceptance-1.md) |
-| 2026-12-31 | 第二十轮：Truss 全仓独立 CR（CR-384～CR-396） | `12ea99e`（`v2.7.10-alpha`；上一验收基线 `083e8f5`） | [2026-12-31/README.md](2026-12-31/README.md) | **Findings 待处理**：P1 ×1、P2 ×7、P3 ×5；原始评审记录，未修 |
+| 2026-12-31 | 第二十轮：Truss 全仓独立 CR（CR-384～CR-396） | `12ea99e`（`v2.7.10-alpha`；上一验收基线 `083e8f5`） | [2026-12-31/README.md](2026-12-31/README.md) | **退回待修（未验收通过）**：2026-12-31 评审记录已收口，CR-384～CR-396 全部未修；见 [01-disposition.md](2026-12-31/01-disposition.md) |
 <!-- END CR-LEDGER:CODEREVIEW-INDEX -->
 
 最近一次评审（2026-12-20，第十一轮）的快速入口：
@@ -182,6 +182,7 @@
 <!-- BEGIN RECORDS:ROUND-INDEX -->
 | roundId | date | resultStatus | crIds | devnoteIds | runId/evidence | roadmapChanges |
 |---|---|---|---|---|---|---|
+| 2026-12-31 | 2026-12-31 | closed | CR-384, CR-385, CR-386, CR-387, CR-388, CR-389, CR-390, CR-391, CR-392, CR-393, CR-394, CR-395, CR-396 | — | 2026-12-31/01-disposition.md | — |
 | 2026-12-25 | 2026-12-25 | accepted | CR-375, CR-376, CR-377, CR-378, CR-379, CR-380, CR-381, CR-382, CR-383 | 0101 | 2026-12-25/01-acceptance-1.md | — |
 | 2026-12-24 | 2026-12-24 | accepted | CR-371, CR-372, CR-373, CR-374 | — | 2026-12-24/01-acceptance-1.md | — |
 | 2026-12-23-02 | 2026-12-23 | accepted | CR-361, CR-362, CR-363, CR-364, CR-365, CR-366, CR-367, CR-368, CR-369, CR-370 | — | ledger acceptance | — |

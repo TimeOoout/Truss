@@ -228,7 +228,7 @@
       "topic": "第二十轮：Truss 全仓独立 CR（CR-384～CR-396）",
       "baseline": "`12ea99e`（`v2.7.10-alpha`；上一验收基线 `083e8f5`）",
       "entry": "2026-12-31/README.md",
-      "status": "**Findings 待处理**：P1 ×1、P2 ×7、P3 ×5；原始评审记录，未修",
+      "status": "**退回待修（未验收通过）**：2026-12-31 评审记录已收口，CR-384～CR-396 全部未修；见 [01-disposition.md](2026-12-31/01-disposition.md)",
       "legacy": false,
       "closed": false
     }
@@ -5591,7 +5591,8 @@
       "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
       "evidence": [
         "2026-12-31/README.md",
-        "2026-12-31/RESULT.md"
+        "2026-12-31/RESULT.md",
+        "2026-12-31/01-disposition.md"
       ]
     },
     {
@@ -5605,7 +5606,8 @@
       "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
       "evidence": [
         "2026-12-31/README.md",
-        "2026-12-31/RESULT.md"
+        "2026-12-31/RESULT.md",
+        "2026-12-31/01-disposition.md"
       ]
     },
     {
@@ -5619,7 +5621,8 @@
       "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
       "evidence": [
         "2026-12-31/README.md",
-        "2026-12-31/RESULT.md"
+        "2026-12-31/RESULT.md",
+        "2026-12-31/01-disposition.md"
       ]
     },
     {
@@ -5633,7 +5636,8 @@
       "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
       "evidence": [
         "2026-12-31/README.md",
-        "2026-12-31/RESULT.md"
+        "2026-12-31/RESULT.md",
+        "2026-12-31/01-disposition.md"
       ]
     },
     {
@@ -5647,7 +5651,8 @@
       "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
       "evidence": [
         "2026-12-31/README.md",
-        "2026-12-31/RESULT.md"
+        "2026-12-31/RESULT.md",
+        "2026-12-31/01-disposition.md"
       ]
     },
     {
@@ -5661,7 +5666,8 @@
       "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
       "evidence": [
         "2026-12-31/README.md",
-        "2026-12-31/RESULT.md"
+        "2026-12-31/RESULT.md",
+        "2026-12-31/01-disposition.md"
       ]
     },
     {
@@ -5675,7 +5681,8 @@
       "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
       "evidence": [
         "2026-12-31/README.md",
-        "2026-12-31/RESULT.md"
+        "2026-12-31/RESULT.md",
+        "2026-12-31/01-disposition.md"
       ]
     },
     {
@@ -5689,7 +5696,8 @@
       "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
       "evidence": [
         "2026-12-31/README.md",
-        "2026-12-31/RESULT.md"
+        "2026-12-31/RESULT.md",
+        "2026-12-31/01-disposition.md"
       ]
     },
     {
@@ -5703,7 +5711,8 @@
       "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
       "evidence": [
         "2026-12-31/README.md",
-        "2026-12-31/RESULT.md"
+        "2026-12-31/RESULT.md",
+        "2026-12-31/01-disposition.md"
       ]
     },
     {
@@ -5717,7 +5726,8 @@
       "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
       "evidence": [
         "2026-12-31/README.md",
-        "2026-12-31/RESULT.md"
+        "2026-12-31/RESULT.md",
+        "2026-12-31/01-disposition.md"
       ]
     },
     {
@@ -5731,7 +5741,8 @@
       "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
       "evidence": [
         "2026-12-31/README.md",
-        "2026-12-31/RESULT.md"
+        "2026-12-31/RESULT.md",
+        "2026-12-31/01-disposition.md"
       ]
     },
     {
@@ -5745,7 +5756,8 @@
       "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
       "evidence": [
         "2026-12-31/README.md",
-        "2026-12-31/RESULT.md"
+        "2026-12-31/RESULT.md",
+        "2026-12-31/01-disposition.md"
       ]
     },
     {
@@ -5759,7 +5771,8 @@
       "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
       "evidence": [
         "2026-12-31/README.md",
-        "2026-12-31/RESULT.md"
+        "2026-12-31/RESULT.md",
+        "2026-12-31/01-disposition.md"
       ]
     }
   ]

@@ -4,7 +4,7 @@
   "date": "2026-12-31",
   "baseCommit": "083e8f5",
   "headCommit": "12ea99e",
-  "status": "open",
+  "status": "closed",
   "reviewer": "independent CR (this session)",
   "verifier": "",
   "notesFile": "README.md",
@@ -17,8 +17,8 @@
         "internal/services/hookinstall/dsh_project_config.go"
       ],
       "status": "deferred",
-      "disposition": "待修（原始评审，未修）",
-      "evidence": "2026-12-31/RESULT.md"
+      "disposition": "退回待修（第二十轮，未修）；见 01-disposition.md",
+      "evidence": "2026-12-31/01-disposition.md"
     },
     {
       "id": "CR-385",
@@ -28,8 +28,8 @@
         "internal/contract/gate/gate.go"
       ],
       "status": "deferred",
-      "disposition": "待修（原始评审，未修）",
-      "evidence": "2026-12-31/RESULT.md"
+      "disposition": "退回待修（第二十轮，未修）；见 01-disposition.md",
+      "evidence": "2026-12-31/01-disposition.md"
     },
     {
       "id": "CR-386",
@@ -39,8 +39,8 @@
         "internal/platform/build/assemble.go"
       ],
       "status": "deferred",
-      "disposition": "待修（原始评审，未修）",
-      "evidence": "2026-12-31/RESULT.md"
+      "disposition": "退回待修（第二十轮，未修）；见 01-disposition.md",
+      "evidence": "2026-12-31/01-disposition.md"
     },
     {
       "id": "CR-387",
@@ -50,8 +50,8 @@
         "twc/workflow/workflow.go"
       ],
       "status": "deferred",
-      "disposition": "待修（原始评审，未修）",
-      "evidence": "2026-12-31/RESULT.md"
+      "disposition": "退回待修（第二十轮，未修）；见 01-disposition.md",
+      "evidence": "2026-12-31/01-disposition.md"
     },
     {
       "id": "CR-388",
@@ -61,8 +61,8 @@
         "twc/project/project.go"
       ],
       "status": "deferred",
-      "disposition": "待修（原始评审，未修）",
-      "evidence": "2026-12-31/RESULT.md"
+      "disposition": "退回待修（第二十轮，未修）；见 01-disposition.md",
+      "evidence": "2026-12-31/01-disposition.md"
     },
     {
       "id": "CR-389",
@@ -72,8 +72,8 @@
         "internal/services/runhost/decision.go"
       ],
       "status": "deferred",
-      "disposition": "待修（原始评审，未修）",
-      "evidence": "2026-12-31/RESULT.md"
+      "disposition": "退回待修（第二十轮，未修）；见 01-disposition.md",
+      "evidence": "2026-12-31/01-disposition.md"
     },
     {
       "id": "CR-390",
@@ -83,8 +83,8 @@
         "internal/services/roundhost/admission.go"
       ],
       "status": "deferred",
-      "disposition": "待修（原始评审，未修）",
-      "evidence": "2026-12-31/RESULT.md"
+      "disposition": "退回待修（第二十轮，未修）；见 01-disposition.md",
+      "evidence": "2026-12-31/01-disposition.md"
     },
     {
       "id": "CR-391",
@@ -94,8 +94,8 @@
         "internal/app/app.go"
       ],
       "status": "deferred",
-      "disposition": "待修（原始评审，未修）",
-      "evidence": "2026-12-31/RESULT.md"
+      "disposition": "退回待修（第二十轮，未修）；见 01-disposition.md",
+      "evidence": "2026-12-31/01-disposition.md"
     },
     {
       "id": "CR-392",
@@ -105,8 +105,8 @@
         "twc/round/read_rounds.go"
       ],
       "status": "deferred",
-      "disposition": "待修（原始评审，未修）",
-      "evidence": "2026-12-31/RESULT.md"
+      "disposition": "退回待修（第二十轮，未修）；见 01-disposition.md",
+      "evidence": "2026-12-31/01-disposition.md"
     },
     {
       "id": "CR-393",
@@ -116,8 +116,8 @@
         "cmd/truss/twc_round.go"
       ],
       "status": "deferred",
-      "disposition": "待修（原始评审，未修）",
-      "evidence": "2026-12-31/RESULT.md"
+      "disposition": "退回待修（第二十轮，未修）；见 01-disposition.md",
+      "evidence": "2026-12-31/01-disposition.md"
     },
     {
       "id": "CR-394",
@@ -127,8 +127,8 @@
         "internal/services/pluginconfig/pluginconfig.go"
       ],
       "status": "deferred",
-      "disposition": "待修（原始评审，未修）",
-      "evidence": "2026-12-31/RESULT.md"
+      "disposition": "退回待修（第二十轮，未修）；见 01-disposition.md",
+      "evidence": "2026-12-31/01-disposition.md"
     },
     {
       "id": "CR-395",
@@ -138,8 +138,8 @@
         "internal/platform/build/build.go"
       ],
       "status": "deferred",
-      "disposition": "待修（原始评审，未修）",
-      "evidence": "2026-12-31/RESULT.md"
+      "disposition": "退回待修（第二十轮，未修）；见 01-disposition.md",
+      "evidence": "2026-12-31/01-disposition.md"
     },
     {
       "id": "CR-396",
@@ -149,8 +149,14 @@
         "docs/twc-schemas.md"
       ],
       "status": "deferred",
-      "disposition": "待修（原始评审，未修）",
-      "evidence": "2026-12-31/RESULT.md"
+      "disposition": "退回待修（第二十轮，未修）；见 01-disposition.md",
+      "evidence": "2026-12-31/01-disposition.md"
     }
-  ]
+  ],
+  "acceptance": {
+    "acceptedByRole": "human",
+    "outcome": "returned_pending_fix",
+    "evidence": "2026-12-31/01-disposition.md",
+    "date": "2026-12-31"
+  }
 }

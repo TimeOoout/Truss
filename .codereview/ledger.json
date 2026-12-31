@@ -221,6 +221,16 @@
       "status": "**验收通过（最终）**：CR-375～CR-383 已修并验收；见 [01-acceptance-1.md](2026-12-25/01-acceptance-1.md)",
       "legacy": false,
       "closed": true
+    },
+    {
+      "id": "2026-12-31",
+      "date": "2026-12-31",
+      "topic": "第二十轮：Truss 全仓独立 CR（CR-384～CR-396）",
+      "baseline": "`12ea99e`（`v2.7.10-alpha`；上一验收基线 `083e8f5`）",
+      "entry": "2026-12-31/README.md",
+      "status": "**Findings 待处理**：P1 ×1、P2 ×7、P3 ×5；原始评审记录，未修",
+      "legacy": false,
+      "closed": false
     }
   ],
   "findings": [
@@ -5569,6 +5579,188 @@
       ],
       "acceptanceText": "通过",
       "acceptanceEvidence": "2026-12-25/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-384",
+      "round": "2026-12-31",
+      "severity": "P1",
+      "title": "`truss hook install --host dsh -dir <workspace>` 向上命中外层 `truss.project`，写坏外层项目的 `hook.json`",
+      "status": "open",
+      "fixed": false,
+      "statusText": "待修（第二十轮 CR）",
+      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "evidence": [
+        "2026-12-31/README.md",
+        "2026-12-31/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-385",
+      "round": "2026-12-31",
+      "severity": "P2",
+      "title": "G-006 把 `provides` 当可用宿主能力，运行期只认 `requires`",
+      "status": "open",
+      "fixed": false,
+      "statusText": "待修（第二十轮 CR）",
+      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "evidence": [
+        "2026-12-31/README.md",
+        "2026-12-31/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-386",
+      "round": "2026-12-31",
+      "severity": "P2",
+      "title": "`assemble` 自检把 warning 当失败，带 C-002/C-003 的插件无法构建",
+      "status": "open",
+      "fixed": false,
+      "statusText": "待修（第二十轮 CR）",
+      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "evidence": [
+        "2026-12-31/README.md",
+        "2026-12-31/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-387",
+      "round": "2026-12-31",
+      "severity": "P2",
+      "title": "`onFailure: skip` 的失败节点记为 skipped，run 仍 `succeeded`",
+      "status": "open",
+      "fixed": false,
+      "statusText": "待修（第二十轮 CR）",
+      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "evidence": [
+        "2026-12-31/README.md",
+        "2026-12-31/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-388",
+      "round": "2026-12-31",
+      "severity": "P2",
+      "title": "`${node.output}` 只校验节点存在，不要求 `after` 可达上游",
+      "status": "open",
+      "fixed": false,
+      "statusText": "待修（第二十轮 CR）",
+      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "evidence": [
+        "2026-12-31/README.md",
+        "2026-12-31/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-389",
+      "round": "2026-12-31",
+      "severity": "P2",
+      "title": "空字符串 decision answer 被接受，随后 journal 校验失败让 run 变成 failed",
+      "status": "open",
+      "fixed": false,
+      "statusText": "待修（第二十轮 CR）",
+      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "evidence": [
+        "2026-12-31/README.md",
+        "2026-12-31/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-390",
+      "round": "2026-12-31",
+      "severity": "P2",
+      "title": "run 准入只比 roundId+fencing，不校验 active round 的 workflow/node 与本次 run 一致",
+      "status": "open",
+      "fixed": false,
+      "statusText": "待修（第二十轮 CR）",
+      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "evidence": [
+        "2026-12-31/README.md",
+        "2026-12-31/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-391",
+      "round": "2026-12-31",
+      "severity": "P2",
+      "title": "Goal 没有启动恢复/崩溃收口；`waiting_human` 是只读不写的残留状态",
+      "status": "open",
+      "fixed": false,
+      "statusText": "待修（第二十轮 CR）",
+      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "evidence": [
+        "2026-12-31/README.md",
+        "2026-12-31/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-392",
+      "round": "2026-12-31",
+      "severity": "P3",
+      "title": "read round 无显式 finish，只能等 30 分钟 TTL",
+      "status": "open",
+      "fixed": false,
+      "statusText": "待修（第二十轮 CR）",
+      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "evidence": [
+        "2026-12-31/README.md",
+        "2026-12-31/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-393",
+      "round": "2026-12-31",
+      "severity": "P3",
+      "title": "read round 空 owner 重复 start 不幂等；`round finish` CLI usage 漏 `-fencing`",
+      "status": "open",
+      "fixed": false,
+      "statusText": "待修（第二十轮 CR）",
+      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "evidence": [
+        "2026-12-31/README.md",
+        "2026-12-31/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-394",
+      "round": "2026-12-31",
+      "severity": "P3",
+      "title": "项目插件 config 覆盖只校验对象/密钥，不校验声明 type、不消费 required",
+      "status": "open",
+      "fixed": false,
+      "statusText": "待修（第二十轮 CR）",
+      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "evidence": [
+        "2026-12-31/README.md",
+        "2026-12-31/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-395",
+      "round": "2026-12-31",
+      "severity": "P3",
+      "title": "CR-142 仍记 deferred P3 backlog，但 `buildPython` 已自动注入 `truss_sdk.py`",
+      "status": "open",
+      "fixed": false,
+      "statusText": "待修（第二十轮 CR）",
+      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "evidence": [
+        "2026-12-31/README.md",
+        "2026-12-31/RESULT.md"
+      ]
+    },
+    {
+      "id": "CR-396",
+      "round": "2026-12-31",
+      "severity": "P3",
+      "title": "死代码与 TWC 规则文档卫生：`handleDemo` 不可达、`mustVersion` 无调用方、规则表缺 P-030～P-033 且 P-020 复用",
+      "status": "open",
+      "fixed": false,
+      "statusText": "待修（第二十轮 CR）",
+      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "evidence": [
+        "2026-12-31/README.md",
+        "2026-12-31/RESULT.md"
+      ]
     }
   ]
 }

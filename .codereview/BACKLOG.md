@@ -2,7 +2,7 @@
 
 # P3 Backlog
 
-由 `.codereview/ledger.json` 生成；未修 P3 共 **22** 项。自 `2026-12-21-01` 起的已关闭轮次，未修 P3 必须有 `ownerRound`；历史迁移条目的空责任轮次显示为 `—`。
+由 `.codereview/ledger.json` 生成；未修 P3 共 **27** 项。自 `2026-12-21-01` 起的已关闭轮次，未修 P3 必须有 `ownerRound`；历史迁移条目的空责任轮次显示为 `—`。
 
 | CR | 等级 | 摘要 | 发现轮 | 责任轮次 | 状态 |
 |---|---|---|---|---|---|
@@ -28,3 +28,8 @@
 | CR-195 | P3 | 文档/仓库卫生（README 徽章旧版本、过期 review-status/release-notes 等） | 2026-12-19-02 | — | partial |
 | CR-196 | P3 | CI 缺 -race/staticcheck/gosec/覆盖率门槛 | 2026-12-19-02 | — | partial |
 | CR-209 | P3 | CI -race 只覆盖 4 个包（runtime/httpapi/twc 未加）；staticcheck/gosec/覆盖率未加 | 2026-12-19-03 | — | partial |
+| CR-392 | P3 | read round 无显式 finish，只能等 30 分钟 TTL | 2026-12-31 | — | open |
+| CR-393 | P3 | read round 空 owner 重复 start 不幂等；`round finish` CLI usage 漏 `-fencing` | 2026-12-31 | — | open |
+| CR-394 | P3 | 项目插件 config 覆盖只校验对象/密钥，不校验声明 type、不消费 required | 2026-12-31 | — | open |
+| CR-395 | P3 | CR-142 仍记 deferred P3 backlog，但 `buildPython` 已自动注入 `truss_sdk.py` | 2026-12-31 | — | open |
+| CR-396 | P3 | 死代码与 TWC 规则文档卫生：`handleDemo` 不可达、`mustVersion` 无调用方、规则表缺 P-030～P-033 且 P-020 复用 | 2026-12-31 | — | open |

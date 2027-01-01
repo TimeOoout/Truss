@@ -3,7 +3,7 @@
 // run.json 的 pendingDecision 暴露当前问题；回答写入 runs/workflows/<run-id>/decision/<node>.answer.json，
 // 等待中的 hostInteractor 轮询后把答案 JSON 作为节点输出继续 workflow。
 //
-// truss: v2.5.0-alpha
+// truss: v2.7.10-alpha
 package runhost
 
 import (
@@ -80,7 +80,13 @@ func (a *Interactor) Ask(ctx context.Context, req workflow.DecisionRequest) (jso
 				return nil, fmt.Errorf("decision 答案不是合法 JSON: %s", raw)
 			}
 			var answer string
-			_ = json.Unmarshal(raw, &answer)
+			if uerr := json.Unmarshal(raw, &answer); uerr != nil || strings.TrimSpace(answer) == "" {
+				// CR-389：journal decision 要求非空 choice；空白/非字符串答案不进入 journal，丢弃后继续等待，
+				// 用户可用 truss twc answer 重新作答（AnswerRun 已在前端拒绝空答案，这里是防御性兜底）。
+				_ = os.Remove(answerPath)
+				_ = os.Remove(answerPath + ".claim")
+				continue
+			}
 			if a.Record.ProjectRoot != "" && a.DataDir != "" {
 				store, serr := round.OpenStore(a.Record.ProjectRoot, a.DataDir)
 				if serr != nil {
@@ -108,6 +114,12 @@ func AnswerRun(store runstore.Store, runID, node, answer string) error {
 	name, err := decisionFileName(node)
 	if err != nil {
 		return err
+	}
+	// CR-389：空/纯空白答案在写 claim/answer 之前拒绝，避免 AnswerRun 成功但随后
+	// RoundJournal.AppendDecision 因 Choice=="" 校验失败，把等待中的 run 变成 failed；
+	// 拒绝时不产生 claim，用户可以重试。
+	if strings.TrimSpace(answer) == "" {
+		return fmt.Errorf("decision answer 不能为空或纯空白")
 	}
 	rec, err := store.Get(runID)
 	if err != nil {

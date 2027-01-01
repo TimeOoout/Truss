@@ -1,17 +1,20 @@
 // 本文件（records_test.go）：recordsbuiltins 的标准记录校验/索引重建测试。
 //
-// truss: v2.7.2-alpha
+// truss: v2.7.10-alpha
 
 package recordsbuiltins
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/TimeOoout/truss/internal/contract/records"
+	"github.com/TimeOoout/truss/internal/storage/runstore"
+	twcround "github.com/TimeOoout/truss/twc/round"
 	"github.com/TimeOoout/truss/twc/workflow"
 )
 
@@ -173,4 +176,78 @@ func TestCRRecordBuiltinsInspectLatestRound(t *testing.T) {
 			t.Fatalf("%s output missing latest round: %s", name, out)
 		}
 	}
+}
+
+func writeJournalCompatProject(t *testing.T) (root, dataDir string, store *twcround.Store, start twcround.StartResult) {
+	t.Helper()
+	root = writeStandardProject(t)
+	pj := filepath.Join(root, "truss.project")
+	writeTestFile(t, filepath.Join(pj, "project.json"), `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
+	writeTestFile(t, filepath.Join(pj, "workflows", "default.json"), `{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`)
+	dataDir = t.TempDir()
+	var err error
+	store, err = twcround.OpenStore(root, dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, err = store.Start("check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root, dataDir, store, start
+}
+
+func writeJournalCompatRun(t *testing.T, store *twcround.Store, runID, roundID, status string) {
+	t.Helper()
+	dir := filepath.Join(store.StateDir(), "runs", "workflows", runID)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(map[string]any{"runId": runID, "roundId": roundID, "status": status})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "run.json"), raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRecordsValidatePartialRunStatusAndRunAction(t *testing.T) {
+	t.Run("partial run with failed action is valid", func(t *testing.T) {
+		root, dataDir, store, start := writeJournalCompatProject(t)
+		if err := store.AppendRunEvent("r1", "started"); err != nil {
+			t.Fatal(err)
+		}
+		// CR-387：partial run 在 journal 中记 failed action。
+		if err := store.AppendRunEvent("r1", "failed"); err != nil {
+			t.Fatal(err)
+		}
+		writeJournalCompatRun(t, store, "r1", start.Round.ID, runstore.StatusSucceededWithSkips)
+		if err := RunRecordsBuiltinWithDataDir("records-validate", root, dataDir); err != nil {
+			t.Fatalf("partial run + failed run action should validate: %v", err)
+		}
+	})
+	t.Run("partial run with ok action is rejected", func(t *testing.T) {
+		root, dataDir, store, start := writeJournalCompatProject(t)
+		if err := store.AppendRunEvent("r1", "started"); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.AppendRunEvent("r1", "finished"); err != nil {
+			t.Fatal(err)
+		}
+		writeJournalCompatRun(t, store, "r1", start.Round.ID, runstore.StatusSucceededWithSkips)
+		if err := RunRecordsBuiltinWithDataDir("records-validate", root, dataDir); err == nil || !strings.Contains(err.Error(), "不一致") {
+			t.Fatalf("partial run with ok action must be rejected: %v", err)
+		}
+	})
+	t.Run("partial run missing action is rejected", func(t *testing.T) {
+		root, dataDir, store, start := writeJournalCompatProject(t)
+		if err := store.AppendRunEvent("r1", "started"); err != nil {
+			t.Fatal(err)
+		}
+		writeJournalCompatRun(t, store, "r1", start.Round.ID, runstore.StatusSucceededWithSkips)
+		if err := RunRecordsBuiltinWithDataDir("records-validate", root, dataDir); err == nil || !strings.Contains(err.Error(), "终态 run") {
+			t.Fatalf("partial run missing run action must be rejected: %v", err)
+		}
+	})
 }

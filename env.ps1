@@ -6,7 +6,10 @@ $root = Split-Path -Parent $PSCommandPath
 $env:GOROOT     = "$root\.goSDK\go1.27.5"
 $env:PATH       = "$env:GOROOT\bin;$env:PATH"
 $env:GOCACHE    = "$root\.cache\go-build"
-$env:GOTMPDIR   = "$root\.cache\tmp"
+# GOTMPDIR 放到系统临时目录（不能放仓库项目树内）：go test 的 t.TempDir() 会落在 GOTMPDIR 下，
+# 若它位于 Truss 项目里，DSH 工作区测试的临时目录就可能被当成项目内目录（CR-384）。
+$env:GOTMPDIR   = Join-Path $env:TEMP "truss-go-tmp"
+New-Item -ItemType Directory -Force -Path $env:GOTMPDIR | Out-Null
 $env:GOPATH     = "$root\.cache\gopath"
 $env:GOMODCACHE = "$root\.cache\gopath\pkg\mod"
 $env:GOENV      = "$root\.cache\go.env"

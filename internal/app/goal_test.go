@@ -2,12 +2,16 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/TimeOoout/truss/internal/host"
+	"github.com/TimeOoout/truss/internal/services/goalservice"
+	"github.com/TimeOoout/truss/internal/storage/runstore"
 	"github.com/TimeOoout/truss/twc/round"
 )
 
@@ -396,5 +400,180 @@ func TestGoalMaxRoundsExactLastStageCanCompleteDone(t *testing.T) {
 	g = raw.(*GoalState)
 	if g.Status != "done" || g.TotalRounds != 2 || g.FinishReason != "all stages accepted" {
 		t.Fatalf("last stage completing at exact maxRounds should be done: %#v", g)
+	}
+}
+
+// TestGoalCrashRecoveryReconcilesInterruptedRunAndCheckRetries 模拟宿主在 goal stage run 执行中崩溃：
+// runstore 先把中断 run 标 failed，goalservice.RecoverActive 再对账 goal，随后 status/check 行为一致。
+func TestGoalCrashRecoveryReconcilesInterruptedRunAndCheckRetries(t *testing.T) {
+	root := t.TempDir()
+	proj := filepath.Join(root, "proj")
+	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
+	writeTestFile(t, filepath.Join(proj, "truss.project", "workflows", "default.json"),
+		`{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`)
+	data := filepath.Join(root, "data")
+	st := newStack(nil, "127.0.0.1:1", nil)
+	st.dataDir = data
+	ctx := context.Background()
+	startRaw, err := st.projectGoalAction(ctx, "start", map[string]any{
+		"dir": proj, "goal": "crash recovery", "stages": []any{
+			map[string]any{"id": "dev", "workflow": "default", "acceptanceNodes": []any{"check"}},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g0 := startRaw.(*GoalState)
+	roundID := g0.Stages[0].RoundID
+	if roundID == "" {
+		t.Fatal("goal start should auto-start a stage round")
+	}
+	projectID := host.ProjectIDFor(filepath.Join(proj, "truss.project"))
+	// 崩溃前：run 已登记到 round journal 且 run.json 停在 running。
+	runID := "run-crash-app"
+	rs, err := round.OpenStore(proj, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rs.RecordRun(runID, "started"); err != nil {
+		t.Fatal(err)
+	}
+	if err := (runstore.Store{RunsDir: runstore.ProjectRunsDir(data, projectID)}).Save(runstore.Record{
+		RunID: runID, RoundID: roundID, ProjectRoot: proj, Status: "running", StartedAt: time.Now().UTC(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// 宿主启动恢复顺序：先 run，再 goal。
+	if recovered := runstore.RecoverInterruptedRuns(data); recovered != 1 {
+		t.Fatalf("interrupted runs recovered=%d want 1", recovered)
+	}
+	now := time.Now().UTC()
+	rep := goalservice.RecoverActive(data, now.Add(time.Minute))
+	if rep.Recovered != 1 || rep.Blocked != 0 || rep.RoundsClosed != 0 || len(rep.Issues) != 0 {
+		t.Fatalf("unexpected goal recovery report: %+v", rep)
+	}
+	// status 显示 running，并带上对账后的 Attempts/RunIDs/LastError。
+	statusRaw, err := st.projectGoalAction(ctx, "status", map[string]any{"dir": proj})
+	if err != nil {
+		t.Fatal(err)
+	}
+	statusMap, ok := statusRaw.(map[string]any)
+	if !ok || statusMap["active"] != true {
+		t.Fatalf("expected active goal status after recovery: %#v", statusRaw)
+	}
+	g1, ok := statusMap["goal"].(*GoalState)
+	if !ok {
+		t.Fatalf("unexpected goal payload: %#v", statusMap["goal"])
+	}
+	stg := g1.Stages[0]
+	if g1.Status != "running" || stg.Attempts != 2 || g1.TotalRounds != 1 || g1.NoProgress != 1 || len(stg.RunIDs) != 1 || stg.RunIDs[0] != runID || !strings.Contains(stg.LastError, "宿主重启") {
+		t.Fatalf("recovered app goal state wrong: %+v", g1)
+	}
+	if rsNow, rerr := goalTestRoundState(st, proj); rerr != nil || rsNow.Round == nil || rsNow.Round.ID != roundID {
+		t.Fatalf("retryable crash should keep stage round open: %+v err=%v", rsNow.Round, rerr)
+	}
+	// 再次启动恢复不得重复扣 attempt。
+	if rep2 := goalservice.RecoverActive(data, now.Add(2*time.Minute)); rep2.Recovered != 0 || rep2.Blocked != 0 {
+		t.Fatalf("second recovery pass should be a no-op: %+v", rep2)
+	}
+	// 下一次 goal check 在同一 round 内重试并完成 goal。
+	checkRaw, err := st.projectGoalAction(ctx, "check", map[string]any{"dir": proj})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g2 := checkRaw.(*GoalState)
+	if g2.Status != "done" || g2.Stages[0].Status != "succeeded" || len(g2.Stages[0].Evidence) != 1 || g2.TotalRounds != 2 {
+		t.Fatalf("goal check after recovery should complete: %+v", g2)
+	}
+	if rsNow, rerr := goalTestRoundState(st, proj); rerr != nil || rsNow.Round != nil || rsNow.Last == nil || rsNow.Last.ID != roundID || rsNow.Last.Outcome != "ok" {
+		t.Fatalf("stage round should finish ok after retry: %+v err=%v", rsNow, rerr)
+	}
+	j, jerr := rs.Journal(roundID)
+	if jerr != nil {
+		t.Fatal(jerr)
+	}
+	actions := map[string]string{}
+	for _, a := range j.Actions {
+		if a.Kind == "run" {
+			actions[a.Ref] = a.Result
+		}
+	}
+	if actions[runID] != "failed" || actions[g2.Stages[0].Evidence[0]] != "ok" {
+		t.Fatalf("journal run actions wrong after retry: %+v", actions)
+	}
+}
+
+// TestGoalCrashRecoveryBlocksExhaustedGoalAndClosesRound 验证重试耗尽时恢复直接 blocked 并以 failed 收口 round。
+func TestGoalCrashRecoveryBlocksExhaustedGoalAndClosesRound(t *testing.T) {
+	root := t.TempDir()
+	proj := filepath.Join(root, "proj")
+	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
+	writeTestFile(t, filepath.Join(proj, "truss.project", "workflows", "default.json"),
+		`{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`)
+	data := filepath.Join(root, "data")
+	st := newStack(nil, "127.0.0.1:1", nil)
+	st.dataDir = data
+	ctx := context.Background()
+	startRaw, err := st.projectGoalAction(ctx, "start", map[string]any{
+		"dir": proj, "goal": "exhausted recovery", "budget": map[string]any{"maxRetriesPerRound": 1},
+		"stages": []any{map[string]any{"id": "dev", "workflow": "default", "acceptanceNodes": []any{"check"}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g0 := startRaw.(*GoalState)
+	roundID := g0.Stages[0].RoundID
+	projectID := host.ProjectIDFor(filepath.Join(proj, "truss.project"))
+	// 模拟 retry 已在执行中时崩溃：stage 已记过一次失败 attempt。
+	goalStore := goalservice.NewStore(data, projectID)
+	cur, _, aerr := goalStore.Active()
+	if aerr != nil || cur == nil {
+		t.Fatalf("active goal missing: %+v err=%v", cur, aerr)
+	}
+	cur.Stages[0].Attempts = 2
+	cur.TotalRounds = 2
+	if err := goalStore.Save(cur); err != nil {
+		t.Fatal(err)
+	}
+	runID := "run-retry-crash"
+	rs, err := round.OpenStore(proj, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rs.RecordRun(runID, "started"); err != nil {
+		t.Fatal(err)
+	}
+	if err := (runstore.Store{RunsDir: runstore.ProjectRunsDir(data, projectID)}).Save(runstore.Record{
+		RunID: runID, RoundID: roundID, ProjectRoot: proj, Status: "running", StartedAt: time.Now().UTC(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if recovered := runstore.RecoverInterruptedRuns(data); recovered != 1 {
+		t.Fatalf("interrupted runs recovered=%d want 1", recovered)
+	}
+	rep := goalservice.RecoverActive(data, time.Now().UTC().Add(time.Minute))
+	if rep.Recovered != 1 || rep.Blocked != 1 || rep.RoundsClosed != 1 || len(rep.Issues) != 0 {
+		t.Fatalf("unexpected recovery report: %+v", rep)
+	}
+	raw, rerr := os.ReadFile(goalStore.Path(cur.ID))
+	var persisted GoalState
+	if rerr != nil || json.Unmarshal(raw, &persisted) != nil {
+		t.Fatalf("cannot read persisted goal: %v", rerr)
+	}
+	if persisted.Status != "blocked" || !strings.Contains(persisted.FinishReason, "重试耗尽") || persisted.Stages[0].Attempts != 3 || persisted.Stages[0].Status != "stopped" || !strings.Contains(persisted.Stages[0].LastError, "宿主重启") {
+		t.Fatalf("exhausted recovery goal state wrong: %+v", persisted)
+	}
+	if rsNow, rerr := goalTestRoundState(st, proj); rerr != nil || rsNow.Round != nil || rsNow.Last == nil || rsNow.Last.ID != roundID || rsNow.Last.Outcome != "failed" {
+		t.Fatalf("blocked recovery should close the bound round as failed: %+v err=%v", rsNow, rerr)
+	}
+	if statusRaw, err := st.projectGoalAction(ctx, "status", map[string]any{"dir": proj}); err != nil {
+		t.Fatal(err)
+	} else if m, ok := statusRaw.(map[string]any); !ok || m["active"] != false {
+		t.Fatalf("blocked recovered goal should not be active: %#v", statusRaw)
+	}
+	if _, err := st.projectGoalAction(ctx, "check", map[string]any{"dir": proj}); err == nil || !strings.Contains(err.Error(), "没有 running goal") {
+		t.Fatalf("goal check after blocked recovery should report no running goal: %v", err)
 	}
 }

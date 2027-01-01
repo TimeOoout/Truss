@@ -37,3 +37,7 @@
 ## 本轮状态
 
 本目录是**原始评审记录**（append-only）；未修 findings，未改生产代码；`round.json` 为 `open`，等待后续修复与独立验收。`records-validate` 对 journal 的额外校验由 `cr` workflow 编排执行；本机修复/验收轮需要先处理 CR-384 引入的仓库 `truss.project/hook.json` 污染（该文件为测试产物，已从工作区清理，但测试默认的 `GOTMPDIR` 下会再次生成）。
+
+## 后续修复（2027-01-01 追加）
+
+CR-384～CR-396 已由修复会话处理并补回归测试，逐条根因、修复与验证见 [01-fix-report.md](01-fix-report.md)；原始评审正文保持不变。`round.json` 置为 `open`（`acceptance: null`），findings 记 `deferred` + disposition 指向修复报告，`.codereview/ledger.json` 中本轮保持 `closed: false`、13 条均为 `fixed` 待独立复验。修复后的 `truss run -workflow default .` 通过（run `20270101-064644-08f2`）。

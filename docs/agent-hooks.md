@@ -116,8 +116,9 @@ truss hook install --host dsh [-exe /abs/path/truss] [-data /abs/path/.truss] \
 truss hook install --host dsh -dir <项目或工作区> [-project <子项目>] [-exe ...] [-data ...]
 ```
 
-- 普通项目：写 `<project>/truss.project/hook.json`，不写 `projectDir`。
-- 工作区：`-dir <workspace>` 下没有 `truss.project`、但直接子目录恰有一个 Truss 项目时自动识别；也可用 `-project` 显式指定。写 `<workspace>/.truss/hook.json`，包含相对 workspace 的 `projectDir`。有多个子项目时自动识别会报错并要求 `-project`。
+- 普通项目：`-dir` 自身就是项目根（含 `truss.project/`）时写 `<project>/truss.project/hook.json`，不写 `projectDir`。
+- 工作区：`-dir <workspace>` 自身不是项目根、但直接子目录恰有一个 Truss 项目时自动识别；也可用 `-project` 显式指定（必须指向 `-dir` 自身这个项目或 `-dir` 内的子项目）。写 `<workspace>/.truss/hook.json`，包含相对 workspace 的 `projectDir`。有多个子项目时自动识别会报错并要求 `-project`。
+- **显式 `-dir` 不会向上逃逸**（CR-384）：作用域只限 `-dir` 自身及其下子项目。若 `-dir` 位于某个外层 Truss 项目内但自身不是项目根，且其下没有 Truss 子项目（或 `-project` 指回外层项目），命令报错并提示把 `-dir` 指向项目根或工作区根，**不会改写外层项目的 `truss.project/hook.json`**。
 - schema `truss.hook-project/v1`：
 
   ```json
@@ -160,7 +161,7 @@ truss hook install --host dsh -dir <项目或工作区> [-project <子项目>] [
 - 无论哪种安装，hook/MCP 使用的 dataDir 必须对相应宿主/CLI 可写、可读；遇到 `Access is denied` 先按数据目录/沙箱权限排查。
 - 自定义注册目录时，确保 DSH bridge/router、启动的 Truss 宿主（`TRUSS_INSTANCE_DIR`）与 `truss instance` 命令使用同一个路径；全局安装会把 `-instance-dir` 写进 hook 命令和 router bundle，宿主侧用环境变量或 `truss instance register` 对齐。
 
-多会话路由规则：每条 hook 路由后以确定性的项目根读取 round，用 `session_id` 校验 active round 的 `ownerSessionId`。`truss twc round start --access write` 默认读取 DSH shell 注入的 `DSH_SESSION_ID` 并记录下来，也可用 `--session <id>` 显式指定；同 session 对同一 workflow/node 重复 start 会幂等返回现有 round id/fencing，不会开第二个；其它 session 有 active write round 时只读继续、编辑等待其 finish 或 lease 过期。`access` 默认 `write`；`read` round 独立存 `read_rounds.json`（不写 rounds.json/journal），可多个并发、不占写锁、不授权编辑、Stop 不要求 finish、30 分钟 lease 自动过期，SessionStart 仅提示存在只读会话而不报写冲突。没有 `truss.project` 的 cwd 直接放行；没有 `session_id` 的旧宿主 payload 维持原来“项目有 active round”的兼容语义；带 `session_id` 但 round 未绑定 owner 或属于其它 session 时拒绝编辑。当前同一项目仍只允许一个 active write round。
+多会话路由规则：每条 hook 路由后以确定性的项目根读取 round，用 `session_id` 校验 active round 的 `ownerSessionId`。`truss twc round start --access write` 默认读取 DSH shell 注入的 `DSH_SESSION_ID` 并记录下来，也可用 `--session <id>` 显式指定；同 session 对同一 workflow/node 重复 start 会幂等返回现有 round id/fencing，不会开第二个；其它 session 有 active write round 时只读继续、编辑等待其 finish 或 lease 过期。`access` 默认 `write`；`read` round 独立存 `read_rounds.json`（不写 rounds.json/journal），可多个并发、不占写锁、不授权编辑；同 owner（或均为空 owner）对同一 `(workflow,node)` 重复 `round start --access read` 幂等返回现有 round（空 owner 不再每次新建累积）。read round 可用 `truss twc round finish -round <id>` 显式结束/释放（无需 `-fencing`；终态 `status=finished` + `finishedAt` 保留在 `read_rounds.json` 作为审计，但不再计入 active read rounds / `state.readRounds`）；未显式结束时仍按 30 分钟 lease 自动过期（TTL 兜底，访问时 prune），Stop 不要求 finish，SessionStart 仅提示存在只读会话而不报写冲突。没有 `truss.project` 的 cwd 直接放行；没有 `session_id` 的旧宿主 payload 维持原来“项目有 active round”的兼容语义；带 `session_id` 但 round 未绑定 owner 或属于其它 session 时拒绝编辑。当前同一项目仍只允许一个 active write round。
 
 ## workflow decision 节点
 
@@ -186,6 +187,7 @@ WorkflowDAG 节点新增可选 `decision` 字段，用于长任务中途让 agen
   truss twc answer -run <run-id> -node choose-approach -answer "A"
   ```
 
+- 回答必须是非空、非纯空白字符串：`AnswerRun` / HTTP / CLI 在写 claim 前拒绝空答案（HTTP 400，不产生 `.claim`/answer 文件，可继续作答；CLI `truss twc answer` exit 2）；不要用空字符串“跳过” decision 节点。
 - 回答字符串以 JSON 字符串成为该节点输出，下游可用 `${choose-approach.output}`；继续后 run 回到 `running`；
 - `timeoutSeconds` 省略时 decision 节点不设自动超时（等待人/agent）；显式设置则按超时失败；
 - `decision` 节点需要宿主正在执行该 run（进程存活），回答文件写入 `runs/workflows/<run-id>/decision/<node>.answer.json`。

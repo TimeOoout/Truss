@@ -1,6 +1,6 @@
 # Truss 项目与工作区规格（TWC L1 schema `twc/v1`）
 
-> 对应版本：v2.7.9-alpha（最后核对 2026-12-30）
+> 对应版本：v2.7.10-alpha（最后核对 2027-01-01）
 >
 > 状态：v2 的首个切片已实现（`twc/project` + `truss project check`，`twc/workspace` + `truss workspace check`）。
 > 这是**离线契约检查**，不依赖已安装插件，也不调用 LLM。
@@ -43,7 +43,7 @@ truss.workspace/
 | `schemaVersion` | string | 是 | `twc/v1` |
 | `name` | string | 是 | 小写字母、数字、`. _ -` |
 | `description` | string | 是 | 给 agent 理解项目的简介 |
-| `plugins` | map | 否 | 键是插件 id（`publisher/name`），值是 `{version, config}`；`config` 是插件配置 |
+| `plugins` | map | 否 | 键是插件 id（`publisher/name`），值是 `{version, config}`；`config` 是插件配置。`project check` 只校验 `config` 是 JSON 对象且不含疑似密钥字段（P-005）；覆盖值的声明 `type` 与 `required` 在运行时由 `pluginconfig.Resolve` 校验（见 §6） |
 | `acceptance` | string[] | 是 | 至少一条验收标准 |
 | `permissions` | string[] | 否 | 项目级能力白名单；元素非空（P-019）；**显式 `[]` = 全拒绝**，未写 = 无白名单限制（不再回退工作区，0082/CR-360） |
 | `twc` | object | 否 | `{planner}`：TWC planner provider（插件短名或 `publisher/name`）；工作区 `twc.planner` 已按 0082 解绑，运行时仅项目配置 > `TRUSS_TWC_PLANNER`（P-020） |
@@ -62,7 +62,7 @@ truss.workspace/
 | `nodes[].plugin` | string | 与 `builtin` 二选一 | 必须在本项目 `ProjectSpec.plugins` 中声明；与 `tool` 成对使用 |
 | `nodes[].tool` | string | 与 `builtin` 二选一 | 工具名（配合 `plugin`） |
 | `nodes[].after` | string[] | 否 | 依赖节点 id；不能自指、必须存在、整体无环 |
-| `nodes[].inputs` | map[string]any | 否 | 仅 plugin+tool 节点的工参映射；值为任意 JSON 字面量或整值引用 `${inputs.name}` / `${project.root}` / `${<node>.output}` |
+| `nodes[].inputs` | map[string]any | 否 | 仅 plugin+tool 节点的工参映射；值为任意 JSON 字面量或整值引用 `${inputs.name}` / `${project.root}` / `${<node>.output}`；`${<node>.output}` 的目标必须在当前节点的 `after` 传递闭包内（可达上游，P-033） |
 | `nodes[].capabilities` | string[] | 否 | 节点能力声明 |
 | `nodes[].timeoutSeconds` | int | 否 | 不能为负 |
 | `nodes[].onFailure` | string | 否 | `abort` / `skip` |
@@ -138,7 +138,8 @@ decision 节点：`actor` 只能是 `agent` / `human`，`prompt` 必填；`optio
 | `P-018` | error | 激活检查（`project activate`）：引用插件未安装/版本不匹配，或硬依赖闭包不满足 |
 | `P-019` | error | ProjectSpec `permissions` 含空字符串 |
 | `P-020` | error | ProjectSpec `twc.planner` 为空/含空白/超过 256 字节 |
-| `P-020` | error | GapPluginSpec id/description/能力白名单非法 |
+| `P-034` | error | GapPluginSpec `id`/`description` 缺失或非法 |
+| `P-035` | error | GapPluginSpec `capabilityWhitelist` 含空字符串 |
 | `P-021` | error | TemplateContract id/version/compatible 缺失或非法 |
 | `P-022` | error | 模板参数类型非法 |
 | `P-023` | error | workflow id（`workflows/<id>.json` 文件名）非法 |
@@ -149,7 +150,7 @@ decision 节点：`actor` 只能是 `agent` / `human`，`prompt` 必填；`optio
 | `P-030` | error | workflow 顶层 `inputs`：名字非法、`type` 不在枚举内，或 `required=true` 且 `default` 非 null |
 | `P-031` | error | workflow `inputs.<name>.default` 与声明的 `type` 不匹配 |
 | `P-032` | error | 只有 plugin+tool 节点可以写 `nodes[].inputs`（builtin/decision 写了报错） |
-| `P-033` | error | `nodes[].inputs` 的 `${...}` 引用必须整体为一个引用、`${inputs.name}` 必须已声明，且只支持 `${inputs.name}` / `${project.root}` / `${<node>.output}`（节点须存在） |
+| `P-033` | error | `nodes[].inputs` 的 `${...}` 引用必须整体为一个引用、`${inputs.name}` 必须已声明，且只支持 `${inputs.name}` / `${project.root}` / `${<node>.output}`；`${<node>.output}` 的目标节点必须存在且在引用节点的 `after` 传递闭包内（可达上游；不能是自身、并行或下游节点） |
 
 > `P-008`（工作区槽位）随 0088 移除 `ProjectSpec.workspace` 后不再产生。
 
@@ -171,6 +172,7 @@ truss workspace check -json [目录]  # 工作区 Report JSON
 ## 6. 尚未覆盖 / 运行时未消费
 
 - **`project check` 不检查插件是否已安装、tool 是否存在**；激活期用 `project activate` 做安装/版本/硬依赖闭包检查（P-018，tool 存在性仍未查）。
+- **插件配置类型与必填**：`project check` 只校验项目 `plugins.<id>.config` 是 JSON 对象且不含疑似密钥字段；运行时 `pluginconfig.Resolve` 才按 `manifest.declared.config` 校验项目覆盖值的声明 `type`（string/number/boolean/object/array；`number` 必须是 JSON 数字，不能是字符串）并强制 `required: true`（无 default 且项目未提供时报错，错误信息指名插件与参数）。未声明的额外 key 不做校验。
 - **0088 inputs**：顶层 `inputs` 声明与节点 `inputs` 引用由 `project check` 静态校验；运行时 preflight 合并 default、拒绝未知 key、缺失必填（错误含名称与 description）及类型不符。CLI 用 `truss run --input key=value` / `--inputs-file <json>`；HTTP/MCP 传 `inputs` 对象；解析后的 inputs 写入 run.json。仅 plugin+tool 节点可配 inputs。
 - **builtin 任务已实现**：`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync` / `fix` / `consolidate`（见 `internal/services/devbuiltins/builtins.go`），以及记录类 `records-validate` / `index-build` / `cr-result` / `cr` / `cr-fix`（见 `internal/services/recordsbuiltins/builtins.go`，合并进同一张 Builtins 表）；其中 `doc-sync` 只跑 `go test ./internal/support/repocheck`，不改写文档，`fix` 只做 gofmt。
 - **`failurePolicy: retry` 目前仅 schema/校验**（工作流只看节点 `onFailure` 的 abort/skip）。旧 `nodes[].outputs`、`nodes[].slots`、`WorkflowDAG.outputs`、`ProjectSpec.inputs|outputs|workspace` 已按 0088 删除（严格 JSON 遇到会报 P-000）。

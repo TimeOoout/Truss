@@ -1,6 +1,6 @@
 // 本文件（workflow_test.go）：工作流引擎测试。
 //
-// truss: v2.0.0-alpha
+// truss: v2.7.10-alpha
 
 package workflow
 
@@ -157,11 +157,37 @@ func TestRunSkipFailureAndDependent(t *testing.T) {
 	for _, s := range res.Steps {
 		status[s.ID] = s.Status
 	}
-	if status["bad"] != "skipped" || status["dep"] != "skipped" || status["free"] != "ok" {
-		t.Fatalf("跳过传播不对: %+v", status)
+	if status["bad"] != "failed" || status["dep"] != "skipped" || status["free"] != "ok" {
+		t.Fatalf("失败/跳过传播不对: %+v", status)
+	}
+	if !res.HasFailedStep() {
+		t.Fatalf("onFailure=skip 的失败节点应保留 failed 供宿主判定 partial: %+v", res.Steps)
+	}
+	var badStep StepResult
+	for _, s := range res.Steps {
+		if s.ID == "bad" {
+			badStep = s
+		}
+	}
+	if badStep.Status != "failed" || badStep.Error == "" {
+		t.Fatalf("失败节点应保留 failed 状态与 Error: %+v", badStep)
 	}
 	if len(caller.calls) != 2 {
 		t.Fatalf("dep 不应被调用: %v", caller.calls)
+	}
+}
+
+func TestRunHasFailedStepFalseForCleanRun(t *testing.T) {
+	caller := &fakeCaller{inputs: map[string]json.RawMessage{}}
+	dag := &project.WorkflowDAG{SchemaVersion: project.SchemaVersion, Nodes: []project.WorkflowNode{
+		{ID: "ok", Plugin: "p/ok", Tool: "Tool"},
+	}}
+	res, err := Run(context.Background(), dag, Options{RunDir: t.TempDir(), Caller: caller})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.HasFailedStep() {
+		t.Fatalf("clean run must not report failed steps: %+v", res.Steps)
 	}
 }
 

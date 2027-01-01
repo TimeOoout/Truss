@@ -1,6 +1,6 @@
 // 本文件（workbench_test.go）：0099 工作台 ticket/session cookie/CSRF 与只读快照入口回归。
 //
-// truss: v2.6.2-alpha
+// truss: v2.7.10-alpha
 
 package httpapi
 
@@ -317,7 +317,7 @@ func TestWorkbenchAssetsExposeControlPlaneActions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`data-action="approval"`, `data-action="cancel-run"`, `data-action="round-finish"`, `data-action="goal-check"`, `data-action="install-builtin"`, "pollRefresh", "autoRefresh", "EventSource", "X-Truss-Project", "hook-save", "log-level"} {
+	for _, want := range []string{`data-action="approval"`, `data-action="cancel-run"`, `data-action="round-finish"`, `data-action="goal-check"`, `data-action="install-builtin"`, "pollRefresh", "autoRefresh", "EventSource", "X-Truss-Project", "hook-save", "log-level", "succeeded_with_skips"} {
 		if !strings.Contains(string(js), want) {
 			t.Fatalf("workbench.js missing control-plane marker %q", want)
 		}

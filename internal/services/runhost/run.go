@@ -3,7 +3,7 @@
 // runhost.Service 的依赖全部显式注入：runstore、scheduler/插件调用、活动 run 注册/注销、
 // round journal 采集（经 dataDir）、builtin 任务表、clock/ID 与输入提取；不持有 app stack。
 //
-// truss: v2.5.8-alpha
+// truss: v2.7.10-alpha
 package runhost
 
 import (
@@ -197,6 +197,9 @@ func (s *Service) Run(ctx context.Context, pjDir string, spec *project.ProjectSp
 	if err != nil {
 		rec.Status = "failed"
 		rec.Error = err.Error()
+	} else if res.HasFailedStep() {
+		// CR-387：onFailure=skip 的节点失败不中断 run，但顶层不能记为干净成功。
+		rec.Status = runstore.StatusSucceededWithSkips
 	} else {
 		rec.Status = "succeeded"
 	}

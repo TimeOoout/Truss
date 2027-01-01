@@ -2,7 +2,7 @@
 
 # P3 Backlog
 
-由 `.codereview/ledger.json` 生成；未修 P3 共 **27** 项。自 `2026-12-21-01` 起的已关闭轮次，未修 P3 必须有 `ownerRound`；历史迁移条目的空责任轮次显示为 `—`。
+由 `.codereview/ledger.json` 生成；未修 P3 共 **21** 项。自 `2026-12-21-01` 起的已关闭轮次，未修 P3 必须有 `ownerRound`；历史迁移条目的空责任轮次显示为 `—`。
 
 | CR | 等级 | 摘要 | 发现轮 | 责任轮次 | 状态 |
 |---|---|---|---|---|---|
@@ -21,15 +21,9 @@
 | CR-139 | P3 | busPublish 任何错误都回 403 记 denied；部分投递仍继续 | 2026-12-18-02 | — | deferred |
 | CR-140 | P3 | twc_apply 的 os.WriteFile 跟随 symlink/junction；dir 不限启动项目 | 2026-12-18-02 | — | deferred |
 | CR-141 | P3 | 测试缺口：cmd/truss 无测试；fix 测试任何错误都 Skip；模板 E2E 断言恒假 | 2026-12-18-02 | — | deferred |
-| CR-142 | P3 | buildPython 不自动注入 sdk/python/truss_sdk.py | 2026-12-18-02 | — | deferred |
 | CR-155 | P3 | M30/MCP 文档与文件头仍写未开始/后置/只读 | 2026-12-19-01 | — | partial |
 | CR-191 | P3 | plugin.call 深度依赖客户端 header | 2026-12-19-02 | — | accepted |
 | CR-193 | P3 | registry 批量安装 I/O 失败不回收 | 2026-12-19-02 | — | partial |
 | CR-195 | P3 | 文档/仓库卫生（README 徽章旧版本、过期 review-status/release-notes 等） | 2026-12-19-02 | — | partial |
 | CR-196 | P3 | CI 缺 -race/staticcheck/gosec/覆盖率门槛 | 2026-12-19-02 | — | partial |
 | CR-209 | P3 | CI -race 只覆盖 4 个包（runtime/httpapi/twc 未加）；staticcheck/gosec/覆盖率未加 | 2026-12-19-03 | — | partial |
-| CR-392 | P3 | read round 无显式 finish，只能等 30 分钟 TTL | 2026-12-31 | — | open |
-| CR-393 | P3 | read round 空 owner 重复 start 不幂等；`round finish` CLI usage 漏 `-fencing` | 2026-12-31 | — | open |
-| CR-394 | P3 | 项目插件 config 覆盖只校验对象/密钥，不校验声明 type、不消费 required | 2026-12-31 | — | open |
-| CR-395 | P3 | CR-142 仍记 deferred P3 backlog，但 `buildPython` 已自动注入 `truss_sdk.py` | 2026-12-31 | — | open |
-| CR-396 | P3 | 死代码与 TWC 规则文档卫生：`handleDemo` 不可达、`mustVersion` 无调用方、规则表缺 P-030～P-033 且 P-020 复用 | 2026-12-31 | — | open |

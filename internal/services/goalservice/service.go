@@ -3,7 +3,7 @@
 // 通过函数端口调用 round/run/activity，不持有 app stack 或 projectContext；
 // 调用方负责 GoalMu，ActLock 用于 Check 内读取/更新状态的互斥。
 //
-// truss: v2.6.1-alpha
+// truss: v2.7.10-alpha
 
 package goalservice
 
@@ -120,7 +120,7 @@ func (svc *Service) Start(payload map[string]any) (*GoalState, error) {
 		}
 	}
 	now := time.Now().UTC()
-	g := &GoalState{SchemaVersion: "twc-goal/v1", ID: newGoalID(), Goal: req.Goal, Inputs: req.Inputs, Outputs: req.Outputs, Acceptance: req.Acceptance, Constraints: req.Constraints, Budget: budget, OwnerSessionID: strings.TrimSpace(req.SessionID), Status: "running", CreatedAt: now, UpdatedAt: now, DeadlineAt: now.Add(time.Duration(budget.TimeBudgetMinutes) * time.Minute)}
+	g := &GoalState{SchemaVersion: "twc-goal/v1", ID: newGoalID(), Goal: req.Goal, ProjectRoot: svc.ProjectRoot, Inputs: req.Inputs, Outputs: req.Outputs, Acceptance: req.Acceptance, Constraints: req.Constraints, Budget: budget, OwnerSessionID: strings.TrimSpace(req.SessionID), Status: "running", CreatedAt: now, UpdatedAt: now, DeadlineAt: now.Add(time.Duration(budget.TimeBudgetMinutes) * time.Minute)}
 	seen := map[string]bool{}
 	for _, sp := range req.Stages {
 		st, err := ValidateGoalStage(svc.ProjectDir, sp)
@@ -281,6 +281,56 @@ func (svc *Service) Check(ctx context.Context) (*GoalState, error) {
 		svc.ActLock.Unlock()
 		return active, nil
 	}
+	// CR-391：启动恢复在绑定 round 已结束/丢失时会清掉 stage.RoundID；重试前先开一个新的
+	// stage round，保证本轮 run 仍受 round journal 约束。预算由 run 完成后的 TotalRounds++ 统计。
+	if stage.RoundID == "" {
+		if strings.TrimSpace(stage.RoundNode) == "" {
+			st := &active.Stages[active.CurrentStage]
+			st.LastError = "stage 缺少起始节点，无法开始 round"
+			active.Status = "blocked"
+			active.FinishReason = "stage 缺少起始节点，无法开始 round"
+			active.UpdatedAt = time.Now().UTC()
+			if serr := svc.Store.Save(active); serr != nil {
+				svc.ActLock.Unlock()
+				return nil, serr
+			}
+			svc.ActLock.Unlock()
+			return active, nil
+		}
+		rr, rerr := svc.StartRound(workflowID, stage.RoundNode, active.OwnerSessionID)
+		if rerr != nil {
+			st := &active.Stages[active.CurrentStage]
+			st.LastError = "重新开始阶段 round 失败: " + rerr.Error()
+			active.NoProgress++
+			active.UpdatedAt = time.Now().UTC()
+			if active.NoProgress >= 2 {
+				active.Status = "blocked"
+				active.FinishReason = "阶段 round 启动失败，需要人工处理"
+			}
+			if serr := svc.Store.Save(active); serr != nil {
+				svc.ActLock.Unlock()
+				return nil, serr
+			}
+			svc.ActLock.Unlock()
+			return active, nil
+		}
+		st := &active.Stages[active.CurrentStage]
+		st.RoundID = rr.ID
+		st.RoundFencing = rr.Fencing
+		st.RoundIDs = append(st.RoundIDs, rr.ID)
+		if stage.Attempts <= 1 {
+			// 首次尝试没有 round 计数时的兜底；重试的 TotalRounds 由 run 结束后的逻辑累加。
+			active.TotalRounds++
+		}
+		active.UpdatedAt = time.Now().UTC()
+		if serr := svc.Store.Save(active); serr != nil {
+			// 写 goal 失败时回滚刚开的 round，避免留下孤儿 active round（与 Start 一致）。
+			_ = svc.FinishRound(FinishRoundRequest{RoundID: rr.ID, Fencing: rr.Fencing, Outcome: "failed", Summary: "goal 重试 round 保存失败回滚", OpenQuestions: []string{"goal write failed"}})
+			svc.ActLock.Unlock()
+			return nil, serr
+		}
+		stage = *st
+	}
 	goalID := active.ID
 	beforeDigest := active.ProgressDigest
 	svc.ActLock.Unlock()
@@ -328,8 +378,12 @@ func (svc *Service) Check(ctx context.Context) (*GoalState, error) {
 		return active, fmt.Errorf("计算 goal 项目进展摘要失败: %w", digestErr)
 	}
 	acceptErr := ""
-	if recErr == nil && rec.Status == "succeeded" {
+	if recErr == nil && (rec.Status == "succeeded" || rec.Status == runstore.StatusSucceededWithSkips) {
 		acceptErr = GoalAcceptanceError(&rec, st.AcceptanceNodes)
+		if acceptErr == "" && rec.Status == runstore.StatusSucceededWithSkips {
+			// CR-387：partial run（存在 onFailure:skip 失败节点）即使验收节点恰好 ok 也不能算验收通过。
+			acceptErr = "run 部分成功（succeeded_with_skips）：存在失败/跳过的节点，不能作为 Goal 验收依据"
+		}
 	}
 	if recErr != nil {
 		errText := "run 未产生记录"
@@ -405,7 +459,7 @@ func (svc *Service) Check(ctx context.Context) (*GoalState, error) {
 	} else {
 		st.Attempts++
 		st.LastError = rec.Error
-		if rec.Status == "succeeded" && acceptErr != "" {
+		if acceptErr != "" {
 			st.LastError = acceptErr
 		} else if st.LastError == "" {
 			st.LastError = "run status=" + rec.Status

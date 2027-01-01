@@ -1,6 +1,6 @@
 // 本文件（journal.go）：0088 RoundJournal（truss.round-journal/v1，dataDir projects/<id>/rounds/<roundId>.json）。
 //
-// truss: v2.6.1-alpha
+// truss: v2.7.10-alpha
 
 package round
 
@@ -664,6 +664,9 @@ func runActionOutcome(status string) (string, bool) {
 	case "succeeded", "success", "finished", "ok":
 		return "ok", true
 	case "failed", "fail", "error":
+		return "failed", true
+	case "succeeded_with_skips":
+		// CR-387：partial run 在 journal 中记为 failed run action（journal 结果只有 ok/failed）。
 		return "failed", true
 	default:
 		return "", false

@@ -1,6 +1,6 @@
 # Manifest 规格（Truss Spec v1）
 
-> 对应版本：v2.7.9-alpha（最后核对 2026-12-30）
+> 对应版本：v2.7.10-alpha（最后核对 2027-01-01）
 
 > 本文是 Manifest 的唯一权威定义。`internal/contract/manifest` 的结构体、Gate 的校验规则、
 > SDK 的代码生成，三者都必须与本文一致；改动先从本文改起。
@@ -197,7 +197,7 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 | `G-003` | 版本范围可被目标版本满足 | 是（改版本） |
 | `G-004` | `observed.pluginRefs` ⊆ 声明的依赖（发现欠声明） | 是（加边） |
 | `G-005` | 声明的依赖 ⊆ `observed.pluginRefs`（发现过度声明） | 是（删边） |
-| `G-006` | `observed.capabilitiesUsed` ⊆ `requires` ∪ `provides` | 是（加能力） |
+| `G-006` | `observed.capabilitiesUsed` ⊆ `requires` | 是（加能力到 `requires`） |
 
 **严重级别由依赖强度决定（D1：`Kind` 权威）**：
 
@@ -236,11 +236,14 @@ semver 的「兼容升级」语义（即 `^` 的等价物），因为本项目�
 
 `declared.capabilities` 不是装饰，是**运行时强制的白名单**：
 
-- `requires`：本插件可以调用的宿主能力（文件、网络、其他插件）；
-- `provides`：本插件对外提供的能力，供其他插件 `requires`。
+- `requires`：本插件可以调用的宿主能力（文件、网络、其他插件）；**只有它授予运行时调用权限**（`internal/platform/capability.NewPolicy` 只读取 `requires`）。
+- `provides`：本插件对外提供的能力，供其他插件 `requires`；它只用于对外声明，**不授予本插件的运行时调用权限**，也不能用来满足 `G-006`。
 
 触发点只有一个——**插件每次调用宿主能力**（`/v1/capability`）：
-把 `{调用方, 目标, 能力}` 交给鉴权表，调用方没有声明该能力就拒绝。
+把 `{调用方, 目标, 能力}` 交给鉴权表，调用方没有在 `requires` 中声明该能力就拒绝。
+
+因此 `G-006` 的公式是 `observed.capabilitiesUsed ⊆ requires`：某个能力只出现在 `provides`、
+却被本插件实际调用时仍算越权，修复器会把它补进 `requires`（不会补 `provides`）。
 
 设计上有意做成**最小信息量**：只看「有没有声明」，不做细粒度参数校验（那是 v2 的事）。
 

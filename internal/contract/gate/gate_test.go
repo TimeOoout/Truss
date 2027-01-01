@@ -166,6 +166,51 @@ func TestCheckCapability(t *testing.T) {
 	}
 }
 
+// TestCheckCapabilityProvidesIsNotRuntimeAuth 验证 G-006 只认 requires（CR-385）：
+// 能力只写在 provides、但 observed 实际使用了它，仍要报越权——运行时 NewPolicy 只看 requires。
+func TestCheckCapabilityProvidesIsNotRuntimeAuth(t *testing.T) {
+	a := mk("a", nil, nil)
+	a.Declared.Capabilities = manifest.Capabilities{Provides: []string{"fs.write"}}
+	a.Observed = &manifest.Observed{
+		Source:           manifest.ObservedBuild,
+		PluginRefs:       []string{},
+		CapabilitiesUsed: []string{"fs.write"},
+	}
+
+	res, err := Check([]*manifest.Manifest{a})
+	if err != nil {
+		t.Fatalf("Check 失败: %v", err)
+	}
+	if !hasRule(res, RuleCapability) {
+		t.Fatalf("provides 不是运行时授权，应报 G-006，实际命中: %v", res.Rules())
+	}
+	if !res.Blocking() {
+		t.Fatalf("G-006 应为阻塞级 error: %v", res.Violations)
+	}
+}
+
+// TestCheckCapabilityRequiresDeclaredPasses 验证能力写进 requires 后 G-006 通过。
+func TestCheckCapabilityRequiresDeclaredPasses(t *testing.T) {
+	a := mk("a", nil, nil)
+	a.Declared.Capabilities = manifest.Capabilities{Requires: []string{"fs.read"}}
+	a.Observed = &manifest.Observed{
+		Source:           manifest.ObservedBuild,
+		PluginRefs:       []string{},
+		CapabilitiesUsed: []string{"fs.read"},
+	}
+
+	res, err := Check([]*manifest.Manifest{a})
+	if err != nil {
+		t.Fatalf("Check 失败: %v", err)
+	}
+	if hasRule(res, RuleCapability) {
+		t.Fatalf("requires 已声明，不应报 G-006，实际: %v", res.Violations)
+	}
+	if res.Blocking() {
+		t.Fatalf("不应有阻塞项: %v", res.Violations)
+	}
+}
+
 // TestCheckUnverified 验证缺少 observed 时标记 unverified，而不是报违规。
 func TestCheckUnverified(t *testing.T) {
 	a := mk("a", nil, nil)

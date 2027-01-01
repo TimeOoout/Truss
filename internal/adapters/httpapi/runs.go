@@ -1,6 +1,6 @@
 // 本文件（runs.go）：GET /v1/runs 与 GET /v1/runs/{id} —— 工作流运行历史/状态查询。
 //
-// truss: v2.0.0-alpha
+// truss: v2.7.10-alpha
 
 package httpapi
 
@@ -114,6 +114,15 @@ func handleRunAnswer(answer func(string, string, string) error, token string, in
 			} else {
 				writeJSON(w, http.StatusBadRequest, map[string]any{"error": "请求不是合法 JSON: " + err.Error()})
 			}
+			return
+		}
+		// CR-389：空/纯空白答案不是合法 decision choice，直接 400 让用户重答（不写 claim/answer）。
+		if strings.TrimSpace(req.Node) == "" {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "node 不能为空"})
+			return
+		}
+		if strings.TrimSpace(req.Answer) == "" {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "answer 不能为空或纯空白"})
 			return
 		}
 		if err := answer(id, req.Node, req.Answer); err != nil {

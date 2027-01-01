@@ -102,7 +102,7 @@ afterViolations: []
 预期（退出码 1）：
 
 ```text
-G-006  declared.capabilities  代码使用了未声明的能力 "fs.write"
+G-006  declared.capabilities  代码使用了未在 requires 中声明的能力 "fs.write"
 ```
 
 **讲什么**：`observed.capabilitiesUsed` 是构建期扫源码得到的**证据**，不是作者自述；

@@ -1,6 +1,6 @@
 // 本文件（domain.go）：goal 纯领域函数：workflow 快照校验、项目 digest、模板展开、context 与验收判定。
 //
-// truss: v2.5.8-alpha
+// truss: v2.7.10-alpha
 
 package goalservice
 
@@ -187,9 +187,10 @@ func GoalContext(g *GoalState) any {
 	}
 }
 
-// goalAcceptanceError verifies the referenced acceptance nodes really ran ok.
-// workflow.Run may return succeeded with an onFailure:skip node recorded as skipped/failed;
-// those must not count as acceptance (CR-325).
+// GoalAcceptanceError verifies the referenced acceptance nodes really ran ok.
+// workflow.Run returns a partial result (run status succeeded_with_skips) when an onFailure:skip
+// node fails: the failed node keeps status failed and its dependents are skipped, so neither the
+// node statuses nor the top-level status can satisfy goal acceptance (CR-325 / CR-387).
 func GoalAcceptanceError(rec *runstore.Record, nodes []string) string {
 	if rec == nil || rec.Result == nil {
 		return "验收结果缺失"

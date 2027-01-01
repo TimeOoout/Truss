@@ -8,7 +8,7 @@
 // 技术路线：只用标准库 encoding/json；诊断结构与 manifest.Violation 同形
 // （ruleId / severity / path / message），方便 TWC / MCP / 页面复用同一套展示。
 //
-// truss: v2.7.2-alpha
+// truss: v2.7.10-alpha
 
 package project
 
@@ -478,6 +478,7 @@ func validateWorkflowDAG(d *WorkflowDAG) []Violation {
 	// after 引用与环检测（Kahn）。
 	indeg := map[string]int{}
 	adj := map[string][]string{}
+	afterDeps := map[string][]string{}
 	for _, n := range d.Nodes {
 		indeg[n.ID] = indeg[n.ID]
 	}
@@ -489,6 +490,7 @@ func validateWorkflowDAG(d *WorkflowDAG) []Violation {
 				continue
 			}
 			adj[dep] = append(adj[dep], n.ID)
+			afterDeps[n.ID] = append(afterDeps[n.ID], dep)
 			indeg[n.ID]++
 		}
 	}
@@ -513,6 +515,13 @@ func validateWorkflowDAG(d *WorkflowDAG) []Violation {
 	if visited != len(ids) {
 		vs = append(vs, errV("P-014", "workflow.json#nodes", "workflow 的 after 关系存在环"))
 	}
+	// 每个节点的 after 传递闭包（可达上游），用于校验 ${<node>.output} 的引用拓扑。
+	upstream := make(map[string]map[string]bool, len(d.Nodes))
+	for _, n := range d.Nodes {
+		if _, ok := upstream[n.ID]; !ok {
+			upstream[n.ID] = afterUpstream(n.ID, afterDeps)
+		}
+	}
 	for i, n := range d.Nodes {
 		for key, raw := range n.Inputs {
 			var v string
@@ -533,13 +542,36 @@ func validateWorkflowDAG(d *WorkflowDAG) []Violation {
 					vs = append(vs, errV("P-033", fmt.Sprintf("workflow.json#nodes[%d].inputs.%s", i, key), "引用了未声明的 input: "+name))
 				}
 			} else if inner != "project.root" {
-				if !strings.HasSuffix(inner, ".output") || !ids[strings.TrimSuffix(inner, ".output")] {
+				target := strings.TrimSuffix(inner, ".output")
+				if !strings.HasSuffix(inner, ".output") || !ids[target] {
 					vs = append(vs, errV("P-033", fmt.Sprintf("workflow.json#nodes[%d].inputs.%s", i, key), "只支持 ${inputs.name} / ${project.root} / ${<node>.output}"))
+					continue
+				}
+				if !upstream[n.ID][target] {
+					vs = append(vs, errV("P-033", fmt.Sprintf("workflow.json#nodes[%d].inputs.%s", i, key),
+						fmt.Sprintf("引用的节点 %q 不是 after 可达上游（需在节点 %q 的 after 传递闭包内）", target, n.ID)))
 				}
 			}
 		}
 	}
 	return vs
+}
+
+// afterUpstream 返回 start 节点沿 after 边可达的全部上游节点（不含 start 自身，
+// 除非存在把 start 绕回来的环）。只遍历已校验存在的 after 依赖；环另行报 P-014。
+func afterUpstream(start string, deps map[string][]string) map[string]bool {
+	seen := map[string]bool{}
+	stack := append([]string(nil), deps[start]...)
+	for len(stack) > 0 {
+		cur := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if seen[cur] {
+			continue
+		}
+		seen[cur] = true
+		stack = append(stack, deps[cur]...)
+	}
+	return seen
 }
 
 func workflowInputTypeOK(t string, v any) bool {
@@ -579,15 +611,15 @@ func validateGapPluginSpec(g *GapPluginSpec, prefix string) []Violation {
 			fmt.Sprintf("schemaVersion 必须是 %s，实际 %q", SchemaVersion, g.SchemaVersion)))
 	}
 	if g.ID == "" || !nameRE.MatchString(g.ID) {
-		vs = append(vs, errV("P-020", prefix+"#id", "缺口 id 必填，且只能是小写字母、数字、. _ -"))
+		vs = append(vs, errV("P-034", prefix+"#id", "缺口 id 必填，且只能是小写字母、数字、. _ -"))
 	}
 	if strings.TrimSpace(g.Description) == "" {
-		vs = append(vs, errV("P-020", prefix+"#description", "缺口 description 必填"))
+		vs = append(vs, errV("P-034", prefix+"#description", "缺口 description 必填"))
 	}
 	vs = append(vs, validateSlots(g.Inputs, g.Outputs, prefix)...)
 	for i, c := range g.CapabilityWhitelist {
 		if strings.TrimSpace(c) == "" {
-			vs = append(vs, errV("P-020", fmt.Sprintf("%s#capabilityWhitelist[%d]", prefix, i), "能力名不能为空"))
+			vs = append(vs, errV("P-035", fmt.Sprintf("%s#capabilityWhitelist[%d]", prefix, i), "能力名不能为空"))
 		}
 	}
 	return vs

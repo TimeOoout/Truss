@@ -36,10 +36,10 @@ truss mcp -data .truss -addr 127.0.0.1:7777 -allow-write
 
 | 工具 | 读写 | 作用 |
 |---|---|---|
-| `workflow_run` | 写 | 非阻塞启动项目 workflow（`POST /v1/project/run/async`），返回 runId/当前状态；active round 内需传 `roundId`/`fencing` |
+| `workflow_run` | 写 | 非阻塞启动项目 workflow（`POST /v1/project/run/async`），返回 runId/当前状态；active round 内需传 `roundId`/`fencing`，且本次 workflow 必须与 active round 的 workflow 一致 |
 | `run_list` | 读 | 查询宿主运行历史（`GET /v1/runs`） |
 | `run_get` | 读 | 查询单个 run 状态 / `pendingDecision`（`GET /v1/runs/{id}`） |
-| `run_answer` | 写 | 回答等待中的 workflow decision 节点（`POST /v1/runs/{id}/answer`）：`{run（或 id）, node, answer}` |
+| `run_answer` | 写 | 回答等待中的 workflow decision 节点（`POST /v1/runs/{id}/answer`）：`{run（或 id）, node, answer}`；`answer` 必须非空（空/纯空白返回 400，不消费作答机会） |
 | `twc_plan` | 读/写 | 调用 TWC planner（`POST /v1/twc/plan`）；`apply=true` 才写回项目 |
 | `twc_apply` | 写 | 同 `twc_plan` 并强制 `apply=true`（候选校验通过后写回项目） |
 | `plugin_install` | 写 | 安装本地 python/exec/wasm 插件 zip（`POST /v1/plugins/install`）：`{path}` |
@@ -119,7 +119,7 @@ DSH profile 可以安装 `truss-session-router` bundle，让每个 Agent 会话�
 ## 边界
 
 - 未启动宿主 / 没有 `admin.token` 时，写工具返回清晰错误；
-- `workflow_run` 走异步端点，返回预分配 runId 与当前状态（`starting` / `running` / `waiting` / `succeeded` / `failed`）。若启动等待窗口超时，仍返回同一个 `runId` 且 `status=starting`：用 `run_get` 轮询它，**不要因超时重试 workflow_run**（重试会新建 run）。遇到 `decision` 节点后用另一个 MCP 客户端、CLI（`truss twc answer`）或直接 `POST /v1/runs/{id}/answer` 回答；
+- `workflow_run` 走异步端点，返回预分配 runId 与当前状态（`starting` / `running` / `waiting` / `succeeded` / `failed` / `succeeded_with_skips`；后者是 `onFailure: skip` 节点失败的部分成功终态，不算干净成功）。若启动等待窗口超时，仍返回同一个 `runId` 且 `status=starting`：用 `run_get` 轮询它，**不要因超时重试 workflow_run**（重试会新建 run）。遇到 `decision` 节点后用另一个 MCP 客户端、CLI（`truss twc answer`）或直接 `POST /v1/runs/{id}/answer` 回答（answer 不能为空/纯空白）；
 - resources 只读取内嵌 `docs/*.md` 与规则表，不按 URI 读取任意文件路径，也不提供 shell；
 - `plugin_list` / `plugin_describe` 在宿主不可达时只读 `<data>/index.json` 与内嵌 manifest，不启动插件、不修改注册表；`plugin_call` 仍只属于 `-allow-write`；
 - MCP 只做工具层，不托管会话、不自己开子 agent；`truss hook` 负责把 agent 引到 Truss workflow。

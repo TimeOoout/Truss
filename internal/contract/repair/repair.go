@@ -2,7 +2,7 @@
 //
 // 先试算再选：图上的违规互相影响，估算收益容易高估；前瞻用于解决“先变差再变好”的两步解，纯贪心会误判为不可修复。
 //
-// truss: v1.0.9-beta.2
+// truss: v2.7.10-alpha
 
 package repair
 
@@ -428,6 +428,7 @@ func applyOp(ms []*manifest.Manifest, op Op) error {
 			OnFailure:    "abort",
 		})
 	case OpAddCapability:
+		// 补进 requires：provides 只是对外提供，运行时授权只认 requires。
 		m.Declared.Capabilities.Requires = append(m.Declared.Capabilities.Requires, op.Target)
 	}
 	return nil
@@ -551,11 +552,12 @@ func declaredNames(m *manifest.Manifest) map[string]bool {
 	return out
 }
 
+// declaredCapabilities 返回运行时已授权的能力集合：只有 requires（CR-385）。
+//
+// provides 只表示本插件对外提供的能力，NewPolicy 不把它算作调用权限；若把它也当成已声明，
+// 只写在 provides 里的能力被实际使用时，repair 就不会提出 addCapability 把能力补进 requires。
 func declaredCapabilities(m *manifest.Manifest) map[string]bool {
-	out := make(map[string]bool, len(m.Declared.Capabilities.Provides)+len(m.Declared.Capabilities.Requires))
-	for _, c := range m.Declared.Capabilities.Provides {
-		out[c] = true
-	}
+	out := make(map[string]bool, len(m.Declared.Capabilities.Requires))
 	for _, c := range m.Declared.Capabilities.Requires {
 		out[c] = true
 	}

@@ -126,4 +126,12 @@ truss instance list
 
      仅 admin token 可调用；`pid` 必须等于宿主自身 PID（否则 `409`），JSON 非法或缺少 `pid` 返回 `400`。`truss stop` 只作用于当前 `-data` / `TRUSS_DATA` 指向的宿主，不影响其它 dataDir 的宿主。
 
-浏览器页面 `GET /` / `GET /demo/` 不是 CLI 目标；浏览器与 CLI 共用上述宿主 API。`truss twc context` / `truss twc round ...` 是本地文件协议，不依赖运行中的宿主 HTTP。
+## TWC round 检查点（`truss twc round`）
+
+- `truss twc round start -node <节点> [-workflow id] [--access write|read] [-session <id>] [-dir 目录]` 创建检查点；`state` / `journal` 读取当前状态与 RoundJournal；`renew -round <id> -fencing <token>` 续租。
+- `truss twc round finish -round <id> -fencing <token> [-outcome ok|failed] [-summary <文本>] [-dir 目录]` 结束 write round：`-round`、`-fencing`、lease 与 stateVersion 一起校验（write round 的 `-fencing` 必填）。
+- read round 独立记录在 `<data>/projects/<id>/read_rounds.json`（不写 rounds.json/journal），可并发、不占写锁、不授权编辑、无 fencingToken。read round 可显式 `truss twc round finish -round <id>` 结束/释放（无需 `-fencing`，也不影响 write round 状态）；终态 `status=finished` + `finishedAt` 保留在 `read_rounds.json` 作为审计，但不再出现在 active read rounds / `state.readRounds` 中。未显式结束时按 30 分钟 lease 自动过期（TTL 兜底，访问时 prune）。同一 owner（或均为空 owner）对同一 `(workflow,node)` 重复 read start 幂等返回现有 round。
+- run 准入（`POST /v1/project/run`、`/v1/project/run/async`、`truss run` 与 Goal 阶段 run）：项目有 active write round 时，必须携带匹配的 `roundId`+`fencing`，且本次实际解析出的 workflow 必须等于 active round 的 workflow；跨 workflow 复用 round 凭据会被拒绝（409）。`truss run` 自动附带当前 active round 凭据前会先比对显式 `-workflow`，服务端仍会再校验一次。
+- decision 回答（`POST /v1/runs/{id}/answer` / `truss twc answer`）必须提供非空、非纯空白 `answer`；空答案返回 400 且不写 claim/answer 文件，可继续作答。
+
+浏览器页面 `GET /` / `GET /demo/` 不是 CLI 目标；浏览器与 CLI 共用上述宿主 API。`truss twc context` / `truss twc round ...` 通过运行中的宿主的 `/v1/project/round/<action>` 端点读写检查点（需要宿主可达）；`truss project check` / `truss workspace check` 等离线校验直接读文件。

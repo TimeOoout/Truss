@@ -55,7 +55,7 @@ INFO truss started addr=127.0.0.1:7777 version=v2.7.9-alpha
 ```powershell
 .\truss.exe check struct.json             # 预期退出码 1；出现 M-002 / M-013 / M-021 / M-022
 .\truss.exe repair -budget 10 ring.json   # 预期退出码 0；feasible=true，drop-hard 代价 5
-.\truss.exe check g6.json                 # 预期退出码 1；出现 G-006 代码使用了未声明的能力 "fs.write"
+.\truss.exe check g6.json                 # 预期退出码 1；出现 G-006 代码使用了未在 requires 中声明的能力 "fs.write"
 ```
 
 - [ ] 结构错误被 M-002 / M-013 / M-021 / M-022 拦住

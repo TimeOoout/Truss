@@ -2,7 +2,7 @@
 //
 // 只负责数据：不持有 stack/Host，不管理活动 run 注册表或审批注入。
 //
-// truss: v2.5.9-alpha
+// truss: v2.7.10-alpha
 
 package runstore
 
@@ -23,12 +23,16 @@ import (
 
 var runIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 
+// StatusSucceededWithSkips 标记部分成功的 run：workflow 未中断，但至少一个 onFailure=skip
+// 节点失败、其依赖节点被跳过。它既不是干净成功（不能作为 Goal 验收依据），也不是整体 failed。
+const StatusSucceededWithSkips = "succeeded_with_skips"
+
 // Record 是一次 workflow 运行的持久化记录（JSON 字段保持既有 run.json 格式）。
 type Record struct {
 	RunID            string                     `json:"runId"`
 	RoundID          string                     `json:"roundId,omitempty"`
 	ProjectRoot      string                     `json:"projectRoot,omitempty"`
-	Status           string                     `json:"status"` // starting / running / waiting / succeeded / failed
+	Status           string                     `json:"status"` // starting / running / waiting / succeeded / succeeded_with_skips / failed
 	StartedAt        time.Time                  `json:"startedAt"`
 	FinishedAt       *time.Time                 `json:"finishedAt,omitempty"`
 	Result           *workflow.Result           `json:"result,omitempty"`

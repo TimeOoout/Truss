@@ -1,6 +1,6 @@
 // 本文件（project_test.go）：TWC L1 schema 与 project check 的测试。
 //
-// truss: v2.7.2-alpha
+// truss: v2.7.10-alpha
 
 package project
 
@@ -146,6 +146,12 @@ func TestWorkflowDAGValidAndRules(t *testing.T) {
 		{"builtin 与 plugin 混用", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","builtin":"go-test","plugin":"p/q","tool":"T"}]}`, "P-012"},
 		{"builtin 名非法", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","builtin":"Go Test"}]}`, "P-012"},
 		{"builtin 也缺 plugin/tool", `{"schemaVersion":"twc/v1","nodes":[{"id":"a"}]}`, "P-012"},
+		{"${<node>.output} 引用非上游节点（声明在前）", `{"schemaVersion":"twc/v1","nodes":[{"id":"b","plugin":"p/q","tool":"T"},{"id":"a","plugin":"p/q","tool":"T","inputs":{"x":"${b.output}"}}]}`, "P-033"},
+		{"${<node>.output} 引用下游节点", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","inputs":{"x":"${b.output}"}},{"id":"b","plugin":"p/q","tool":"T","after":["a"]}]}`, "P-033"},
+		{"${<node>.output} 自引用", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","inputs":{"x":"${a.output}"}}]}`, "P-033"},
+		{"${<node>.output} 节点不存在", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","inputs":{"x":"${z.output}"}}]}`, "P-033"},
+		{"${inputs.name} 未声明", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","inputs":{"x":"${inputs.missing}"}}]}`, "P-033"},
+		{"引用未整体包裹", `{"schemaVersion":"twc/v1","nodes":[{"id":"a","plugin":"p/q","tool":"T","inputs":{"x":"${project.root"}}]}`, "P-033"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -205,8 +211,14 @@ func TestGapAndTemplateSchemas(t *testing.T) {
 	if _, vs := ParseGapPluginSpec([]byte(validGap)); len(vs) != 0 {
 		t.Fatalf("有效 gap 不应有诊断: %v", vs)
 	}
-	if _, vs := ParseGapPluginSpec([]byte(`{"schemaVersion":"twc/v1","id":"Bad","description":"d"}`)); !hasRule(vs, "P-020") {
-		t.Fatalf("大写 gap id 应报 P-020: %v", vs)
+	if _, vs := ParseGapPluginSpec([]byte(`{"schemaVersion":"twc/v1","id":"Bad","description":"d"}`)); !hasRule(vs, "P-034") || hasRule(vs, "P-020") {
+		t.Fatalf("大写 gap id 应报 P-034（不复用 P-020）: %v", vs)
+	}
+	if _, vs := ParseGapPluginSpec([]byte(`{"schemaVersion":"twc/v1","id":"g","description":" "}`)); !hasRule(vs, "P-034") {
+		t.Fatalf("空 gap description 应报 P-034: %v", vs)
+	}
+	if _, vs := ParseGapPluginSpec([]byte(`{"schemaVersion":"twc/v1","id":"g","description":"d","capabilityWhitelist":["fs.read",""]}`)); !hasRule(vs, "P-035") {
+		t.Fatalf("capabilityWhitelist 空元素应报 P-035: %v", vs)
 	}
 	if _, vs := ParseGapPluginSpec([]byte(`{"schemaVersion":"twc/v1","id":"g","description":"d","extra":1}`)); !hasRule(vs, "P-000") {
 		t.Fatalf("未知字段应报 P-000: %v", vs)
@@ -228,6 +240,40 @@ func writeFile(t *testing.T, path, content string) {
 	}
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestWorkflowInputReferenceTransitiveUpstream(t *testing.T) {
+	valid := `{"schemaVersion":"twc/v1","nodes":[
+		{"id":"a","plugin":"p/q","tool":"T"},
+		{"id":"b","plugin":"p/q","tool":"T","after":["a"],"inputs":{"from_a":"${a.output}"}},
+		{"id":"c","plugin":"p/q","tool":"T","after":["b"],"inputs":{"from_a":"${a.output}","from_b":"${b.output}","root":"${project.root}"}}
+	]}`
+	if _, vs := ParseWorkflowDAG([]byte(valid)); len(vs) != 0 {
+		t.Fatalf("after 传递闭包内的上游引用应通过: %v", vs)
+	}
+}
+
+func TestWorkflowInputReferenceNonUpstreamMessage(t *testing.T) {
+	raw := `{"schemaVersion":"twc/v1","nodes":[
+		{"id":"b","plugin":"p/q","tool":"T"},
+		{"id":"a","plugin":"p/q","tool":"T","inputs":{"x":"${b.output}"}}
+	]}`
+	_, vs := ParseWorkflowDAG([]byte(raw))
+	found := false
+	for _, v := range vs {
+		if v.RuleID != "P-033" {
+			continue
+		}
+		found = true
+		for _, want := range []string{"after", "可达上游"} {
+			if !strings.Contains(v.Message, want) {
+				t.Fatalf("P-033 message should mention %q, got %q", want, v.Message)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("非上游引用应报 P-033, got %v", vs)
 	}
 }
 

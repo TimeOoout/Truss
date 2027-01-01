@@ -1,6 +1,6 @@
 // 本文件（run_test.go）：runhost Service.Run 的独立测试（假 builtin/端口 + 真 runstore）。
 //
-// truss: v2.5.8-alpha
+// truss: v2.7.10-alpha
 
 package runhost
 
@@ -14,8 +14,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/TimeOoout/truss/internal/storage/projectstore"
 	"github.com/TimeOoout/truss/internal/storage/runstore"
 	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/round"
 	"github.com/TimeOoout/truss/twc/workflow"
 )
 
@@ -260,5 +262,94 @@ func TestServiceRunAbortsWhenRegisterRunFails(t *testing.T) {
 	rec, gerr := store.Get("reg-fail")
 	if gerr != nil || rec.Status != "failed" || rec.FinishedAt == nil || !strings.Contains(rec.Error, "journal lock busy") {
 		t.Fatalf("failed registration record not persisted correctly: %+v err=%v", rec, gerr)
+	}
+}
+
+func TestServiceRunSkipFailureRecordsPartialStatusAndFailedCheck(t *testing.T) {
+	root := t.TempDir()
+	pjDir := filepath.Join(root, "truss.project")
+	if err := os.MkdirAll(filepath.Join(pjDir, "workflows"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pjDir, "project.json"), []byte(`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pjDir, "workflows", "default.json"), []byte(`{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"go-test","onFailure":"skip"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	data := filepath.Join(root, "data")
+	rs, err := round.OpenStore(root, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, err := rs.Start("check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := runstore.Store{DataDir: data, RunsDir: runstore.ProjectRunsDir(data, projectstore.ProjectIDFor(pjDir))}
+	dag, vs := project.ParseWorkflowDAG([]byte(`{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"go-test","onFailure":"skip"},{"id":"after","builtin":"project-check","after":["check"]},{"id":"free","builtin":"echo"}]}`))
+	if dag == nil || len(vs) > 0 {
+		t.Fatalf("bad test dag: %v", vs)
+	}
+	svc := &Service{
+		DataDir: data,
+		Store:   store,
+		Builtins: func() map[string]workflow.Builtin {
+			return map[string]workflow.Builtin{
+				"go-test": func(context.Context, workflow.Env) (json.RawMessage, error) {
+					return nil, errors.New("tests failed")
+				},
+				"project-check": func(context.Context, workflow.Env) (json.RawMessage, error) {
+					t.Error("skipped dependent must not run")
+					return json.RawMessage(`{"ok":true}`), nil
+				},
+				"echo": func(context.Context, workflow.Env) (json.RawMessage, error) {
+					return json.RawMessage(`{"ok":true}`), nil
+				},
+			}
+		},
+		NewRunID:      func() string { return "run-partial" },
+		RegisterRun:   func(runID, projectRoot, runDir string) error { return rs.RecordRun(runID, "started") },
+		UnregisterRun: func(string) {},
+	}
+	res, err := svc.Run(context.Background(), pjDir, nil, dag, map[string]string{})
+	if err != nil {
+		t.Fatalf("onFailure=skip must not abort the run: %v", err)
+	}
+	status := map[string]string{}
+	for _, s := range res.Steps {
+		status[s.ID] = s.Status
+	}
+	if status["check"] != "failed" || status["after"] != "skipped" || status["free"] != "ok" {
+		t.Fatalf("unexpected step statuses: %+v", res.Steps)
+	}
+	if !res.HasFailedStep() {
+		t.Fatalf("partial result must report a failed step: %+v", res.Steps)
+	}
+	rec, gerr := store.Get("run-partial")
+	if gerr != nil || rec.Status != runstore.StatusSucceededWithSkips || rec.Error != "" {
+		t.Fatalf("run record should be partial without Error: %+v err=%v", rec, gerr)
+	}
+	if rec.Result == nil || len(rec.Result.Steps) != 3 {
+		t.Fatalf("run record should persist partial steps: %+v", rec.Result)
+	}
+	j, jerr := rs.Journal(start.Round.ID)
+	if jerr != nil {
+		t.Fatal(jerr)
+	}
+	failedCheck := false
+	for _, c := range j.Checks {
+		if c.Kind == "project-check" {
+			t.Fatalf("skipped dependent must not produce a check: %+v", c)
+		}
+		if c.Kind == "test" && !c.Passed && c.Violations == 1 && c.RunID == "run-partial" {
+			failedCheck = true
+			if !strings.Contains(c.Evidence, "failed") || !strings.Contains(c.Evidence, "tests failed") {
+				t.Fatalf("failed check evidence wrong: %+v", c)
+			}
+		}
+	}
+	if !failedCheck {
+		t.Fatalf("onFailure=skip failed node must be recorded as failed journal check: %+v", j.Checks)
 	}
 }

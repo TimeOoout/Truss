@@ -3,7 +3,7 @@
 // 存储、目录、列表、缓存策略和恢复实现已迁到 internal/storage/runstore；本文件保留
 // 活动 run 注册表、项目归属过滤、审批注入和 Host run root 协调。
 //
-// truss: v2.5.8-alpha
+// truss: v2.7.10-alpha
 package app
 
 import (
@@ -116,7 +116,9 @@ func (s *stack) registerRun(id, projectRoot, runDir string) error {
 func (s *stack) unregisterRun(id string) error {
 	scope := s.runState.Unregister(id, s.hostNow(), s.projectRootDir())
 	runStatus := "finished"
-	if rec, rerr := s.getRun(id); rerr == nil && rec.Status == "failed" {
+	if rec, rerr := s.getRun(id); rerr == nil && (rec.Status == "failed" || rec.Status == runstore.StatusSucceededWithSkips) {
+		// CR-387：partial run 在 journal 里按 failed run action 记账（journal 结果只有 ok/failed），
+		// 避免把带失败节点的 run 记成干净成功。
 		runStatus = "failed"
 	}
 	jerr := s.recordRunEvent(scope.ProjectRoot, id, runStatus)

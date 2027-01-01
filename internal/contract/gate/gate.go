@@ -21,7 +21,7 @@
 // 这也是「结构化反馈驱动收敛」这个辅助创新点的技术基础。
 // 本文件（gate.go）：在图上执行 G-001~G-006 与批次规则 M-016，产出结构化诊断。
 //
-// truss: v2.0.0-alpha
+// truss: v2.7.10-alpha
 package gate
 
 import (
@@ -41,7 +41,7 @@ const (
 	RuleVersionMiss  = "G-003" // 插件存在但版本范围不满足
 	RuleUnderDeclare = "G-004" // 代码里用了、清单里没声明（隐藏依赖）
 	RuleOverDeclare  = "G-005" // 清单里声明了、代码里没用（过度声明）
-	RuleCapability   = "G-006" // 代码用到的能力没有声明
+	RuleCapability   = "G-006" // 代码用到的能力没有在 requires 中声明
 
 	// RuleBatch 是「批次级」问题：重复清单、nil 清单。
 	//
@@ -314,13 +314,16 @@ func checkObserved(m *manifest.Manifest) []manifest.Violation {
 		})
 	}
 
-	// G-006 能力越权：代码用了清单没声明（也没提供）的宿主能力。
-	allowed := make(map[string]bool, len(d.Capabilities.Requires)+len(d.Capabilities.Provides))
+	// G-006 能力越权：代码用了 requires 没声明的宿主能力（CR-385）。
+	// 运行时只有 requires 授予调用权限（internal/platform/capability.NewPolicy 只看 Requires）；
+	// provides 只是本插件对外提供的能力，供其他插件 requires，不能当作本插件的运行时授权。
+	allowed := make(map[string]bool, len(d.Capabilities.Requires))
 	for _, c := range d.Capabilities.Requires {
 		allowed[c] = true
 	}
+	provides := make(map[string]bool, len(d.Capabilities.Provides))
 	for _, c := range d.Capabilities.Provides {
-		allowed[c] = true
+		provides[c] = true
 	}
 	var undeclared []string
 	for _, c := range m.Observed.CapabilitiesUsed {
@@ -330,11 +333,15 @@ func checkObserved(m *manifest.Manifest) []manifest.Violation {
 	}
 	sort.Strings(undeclared)
 	for _, c := range undeclared {
+		msg := fmt.Sprintf("代码使用了未在 requires 中声明的能力 %q", c)
+		if provides[c] {
+			msg += "（该能力只在 provides 中；provides 仅对外提供，不是运行时授权，请补进 requires）"
+		}
 		out = append(out, manifest.Violation{
 			RuleID:   RuleCapability,
 			Severity: manifest.SeverityError,
 			Path:     "declared.capabilities",
-			Message:  fmt.Sprintf("代码使用了未声明的能力 %q", c),
+			Message:  msg,
 		})
 	}
 

@@ -13,7 +13,7 @@
 // 也就是说，A 依赖 B 时，边是 A→B，而拓扑分层时 B 必须排在 A 前面。
 // 本文件（graph.go）：把清单建成有向图，实现拓扑分层、环检测、幻影节点检测。
 //
-// truss: v1.0.9-beta.2
+// truss: v2.7.10-alpha
 package graph
 
 import (
@@ -463,18 +463,4 @@ func (g *Graph) sortedNodeIDs() []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-// nodeID 生成 "name@version" 形式的节点标识。
-func nodeID(name string, v manifest.Version) string {
-	return name + "@" + v.String()
-}
-
-// mustVersion 只用于已经过 ParseVersion 校验的字符串。
-func mustVersion(s string) manifest.Version {
-	v, err := manifest.ParseVersion(s)
-	if err != nil {
-		panic("graph: 内部错误，版本号未经校验: " + s)
-	}
-	return v
 }

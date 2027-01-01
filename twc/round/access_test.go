@@ -1,13 +1,15 @@
 // 本文件（access_test.go）：0098 access 默认 write、同 owner 同节点 start 幂等、冲突错误与只读占位。
 //
-// truss: v2.6.2-alpha
+// truss: v2.7.10-alpha
 
 package round
 
 import (
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestRoundAccessWriteAndSameOwnerStartIsIdempotent(t *testing.T) {
@@ -82,5 +84,117 @@ func TestReadRoundsAreIndependentConcurrentAndDoNotLockWrite(t *testing.T) {
 	}
 	if _, err := os.Stat(store.readRoundsPath()); err != nil {
 		t.Fatalf("read_rounds.json missing: %v", err)
+	}
+}
+
+func TestReadRoundExplicitFinishPersistsTerminalAndIsIdempotent(t *testing.T) {
+	root := mkProject(t)
+	store := newTestStore(t, root)
+	read, err := store.StartWithOptions("default", "build", StartOptions{SessionID: "reader-a", Access: "read"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	write, err := store.StartWithOptions("default", "build", StartOptions{SessionID: "writer", Access: "write"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 与 write round 并存时也可显式 finish read round（不需要 fencing，不动 write state）。
+	done, matched, err := store.FinishReadRound(read.Round.ID)
+	if err != nil || !matched {
+		t.Fatalf("finish read round: matched=%v err=%v", matched, err)
+	}
+	if done.ID != read.Round.ID || done.Status != "finished" || done.FinishedAt == nil {
+		t.Fatalf("finished read round wrong: %+v", done)
+	}
+	if st, err := store.State(); err != nil || st.Round == nil || st.Round.ID != write.Round.ID || st.Round.Status != "started" || st.StateVersion != 0 {
+		t.Fatalf("read finish must not change write state: %+v err=%v", st, err)
+	}
+	reads, err := store.ReadRounds()
+	if err != nil || len(reads) != 0 {
+		t.Fatalf("finished read round must not be live: %v err=%v", reads, err)
+	}
+	// 终态记录仍保留在 read_rounds.json 供审计。
+	raw, err := os.ReadFile(store.readRoundsPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f readRoundsFile
+	if err := json.Unmarshal(raw, &f); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Rounds) != 1 || f.Rounds[0].ID != read.Round.ID || f.Rounds[0].Status != "finished" || f.Rounds[0].FinishedAt == nil {
+		t.Fatalf("terminal read round should remain in read_rounds.json: %s", raw)
+	}
+	// 重复 finish 幂等，finishedAt 不变。
+	again, matched, err := store.FinishReadRound(read.Round.ID)
+	if err != nil || !matched || again.Status != "finished" || again.FinishedAt == nil || !again.FinishedAt.Equal(*done.FinishedAt) {
+		t.Fatalf("repeated finish should be idempotent: %+v matched=%v err=%v", again, matched, err)
+	}
+	// 未知 id / write round id 不匹配 read round（返回 matched=false 让上层回落 write finish）。
+	if _, matched, err := store.FinishReadRound("no-such-round"); err != nil || matched {
+		t.Fatalf("unknown id should not match read round: matched=%v err=%v", matched, err)
+	}
+	if _, matched, err := store.FinishReadRound(write.Round.ID); err != nil || matched {
+		t.Fatalf("write round id should not match read round: matched=%v err=%v", matched, err)
+	}
+	if _, _, err := store.FinishReadRound("  "); err == nil {
+		t.Fatal("empty round id should error")
+	}
+}
+
+func TestReadRoundEmptyOwnerStartIsIdempotent(t *testing.T) {
+	root := mkProject(t)
+	store := newTestStore(t, root)
+	first, err := store.StartWithOptions("default", "build", StartOptions{Access: "read"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Round.OwnerSessionID != "" {
+		t.Fatalf("empty owner should remain empty: %+v", first.Round)
+	}
+	again, err := store.StartWithOptions("default", "build", StartOptions{Access: "read"})
+	if err != nil || again.Round.ID != first.Round.ID {
+		t.Fatalf("empty-owner read start should be idempotent: err=%v first=%s again=%s", err, first.Round.ID, again.Round.ID)
+	}
+	// 不同节点仍可各自创建独立 read round。
+	other, err := store.StartWithOptions("default", "other", StartOptions{Access: "read"})
+	if err != nil || other.Round.ID == first.Round.ID {
+		t.Fatalf("different node should get its own read round: %v / %+v", err, other.Round)
+	}
+	// 显式 owner 与空 owner 互不复用。
+	owned, err := store.StartWithOptions("default", "build", StartOptions{SessionID: "reader-x", Access: "read"})
+	if err != nil || owned.Round.ID == first.Round.ID {
+		t.Fatalf("owned read start should be independent from empty-owner round: %v / %+v", err, owned.Round)
+	}
+	reads, err := store.ReadRounds()
+	if err != nil || len(reads) != 3 {
+		t.Fatalf("expected 3 live read rounds (one per owner/node), got %v err=%v", reads, err)
+	}
+}
+
+func TestReadRoundsTTLPruneKeepsFinishedAudit(t *testing.T) {
+	root := mkProject(t)
+	store := newTestStore(t, root)
+	now := time.Now().UTC()
+	expired := now.Add(-time.Minute)
+	finishedAt := now.Add(-2 * time.Minute)
+	seeded := readRoundsFile{Rounds: []Round{
+		{ID: "read-expired", Workflow: "default", Node: "build", Access: AccessRead, Status: "started", StartedAt: now.Add(-40 * time.Minute), LeaseExpiresAt: expired},
+		{ID: "read-finished", Workflow: "default", Node: "build", Access: AccessRead, Status: "finished", StartedAt: now.Add(-50 * time.Minute), LeaseExpiresAt: expired, FinishedAt: &finishedAt},
+	}}
+	if err := store.saveReadRoundsLocked(seeded.Rounds); err != nil {
+		t.Fatal(err)
+	}
+	live, err := store.ReadRounds()
+	if err != nil || len(live) != 0 {
+		t.Fatalf("expired/finished read rounds must not be live: %v err=%v", live, err)
+	}
+	after, err := store.loadReadRoundsLocked()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after) != 1 || after[0].ID != "read-finished" || after[0].Status != "finished" || after[0].FinishedAt == nil {
+		t.Fatalf("TTL prune should drop expired started but keep finished audit: %+v", after)
 	}
 }

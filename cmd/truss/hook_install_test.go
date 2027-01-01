@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/TimeOoout/truss/twc/project"
 )
 
 func TestInstallClaudeHooksMergesAndIdempotent(t *testing.T) {
@@ -349,6 +351,20 @@ func makeTestTrussProject(t *testing.T, dir string) {
 	}
 }
 
+// requireDSHWorkspaceOutsideProject 断言 DSH 工作区测试目录不在任何 Truss 项目内。
+// 显式 -dir 不会向上映射到外层项目（CR-384）；若 t.TempDir() 落在仓库项目树里
+// （例如 GOTMPDIR 指向仓库内），工作区测试必须直接失败并提示修正环境，而不是误测外层配置。
+func requireDSHWorkspaceOutsideProject(t *testing.T, dir string) {
+	t.Helper()
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if root, findErr := project.FindProjectRoot(abs); findErr == nil {
+		t.Fatalf("DSH 工作区测试目录 %s 位于 Truss 项目 %s 内；请把 GOTMPDIR/TEMP 指向系统临时目录（不要放在仓库项目树内）", abs, root)
+	}
+}
+
 func TestRunHookInstallDSHGlobalUsesExeSiblingDataDir(t *testing.T) {
 	installDir := filepath.Join(t.TempDir(), "install")
 	if err := os.MkdirAll(installDir, 0o755); err != nil {
@@ -441,6 +457,7 @@ func TestRunHookInstallDSHProjectWritesExplicitConfig(t *testing.T) {
 
 func TestRunHookInstallDSHWorkspaceMapping(t *testing.T) {
 	workspace := t.TempDir()
+	requireDSHWorkspaceOutsideProject(t, workspace)
 	exe := writeTestExe(t, filepath.Join(workspace, "truss.exe"))
 	project := filepath.Join(workspace, "lienis-assistant")
 	makeTestTrussProject(t, project)
@@ -474,6 +491,7 @@ func TestRunHookInstallDSHWorkspaceMapping(t *testing.T) {
 
 func TestRunHookInstallDSHWorkspaceExplicitProjectAndAmbiguity(t *testing.T) {
 	workspace := t.TempDir()
+	requireDSHWorkspaceOutsideProject(t, workspace)
 	exe := writeTestExe(t, filepath.Join(workspace, "truss.exe"))
 	p1 := filepath.Join(workspace, "p1")
 	p2 := filepath.Join(workspace, "p2")
@@ -489,6 +507,92 @@ func TestRunHookInstallDSHWorkspaceExplicitProjectAndAmbiguity(t *testing.T) {
 	if err != nil || route == nil || route.ProjectDir != p2 {
 		t.Fatalf("explicit workspace route=%+v err=%v", route, err)
 	}
+}
+
+// TestRunHookInstallDSHExplicitDirNeverEscapesToEnclosingProject 覆盖 CR-384：
+// -dir 位于外层 Truss 项目内时，只能写 -dir 自身（项目根）或 -dir/.truss/hook.json
+// （映射到其下子项目），绝不能向上改写外层项目的 truss.project/hook.json。
+func TestRunHookInstallDSHExplicitDirNeverEscapesToEnclosingProject(t *testing.T) {
+	outer := t.TempDir()
+	makeTestTrussProject(t, outer)
+	outerHook := filepath.Join(outer, "truss.project", "hook.json")
+	exe := writeTestExe(t, filepath.Join(outer, "bin", "truss.exe"))
+	assertOuterHookAbsent := func(t *testing.T) {
+		t.Helper()
+		if _, err := os.Stat(outerHook); !os.IsNotExist(err) {
+			t.Fatalf("显式 -dir 绝不能改写外层项目配置 %s: %v", outerHook, err)
+		}
+	}
+
+	t.Run("inside enclosing project without child errors", func(t *testing.T) {
+		inner := filepath.Join(outer, ".cache", "tmp", "ws-empty")
+		if err := os.MkdirAll(inner, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if code := runHookInstall([]string{"--host", "dsh", "-dir", inner, "-exe", exe}); code == 0 {
+			t.Fatal("-dir 位于外层项目内且无子项目时必须失败")
+		}
+		assertOuterHookAbsent(t)
+		if _, err := os.Stat(filepath.Join(inner, ".truss", "hook.json")); !os.IsNotExist(err) {
+			t.Fatalf("失败时不应写工作区配置: %v", err)
+		}
+	})
+
+	t.Run("project flag pointing to enclosing project errors", func(t *testing.T) {
+		inner := filepath.Join(outer, ".cache", "tmp", "ws-project-outer")
+		if err := os.MkdirAll(inner, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if code := runHookInstall([]string{"--host", "dsh", "-dir", inner, "-project", outer, "-exe", exe}); code == 0 {
+			t.Fatal("-project 指回外层项目时必须失败")
+		}
+		assertOuterHookAbsent(t)
+	})
+
+	t.Run("child project is mapped without touching outer project", func(t *testing.T) {
+		inner := filepath.Join(outer, ".cache", "tmp", "ws")
+		child := filepath.Join(inner, "child")
+		makeTestTrussProject(t, child)
+		if code := runHookInstall([]string{"--host", "dsh", "-dir", inner, "-exe", exe}); code != 0 {
+			t.Fatalf("工作区映射安装 exit=%d", code)
+		}
+		assertOuterHookAbsent(t)
+		raw, err := os.ReadFile(filepath.Join(inner, ".truss", "hook.json"))
+		if err != nil {
+			t.Fatalf("工作区 hook 配置未写入: %v", err)
+		}
+		var cfg dshProjectConfig
+		if err := json.Unmarshal(raw, &cfg); err != nil {
+			t.Fatal(err)
+		}
+		if cfg.ProjectDir != "child" {
+			t.Fatalf("projectDir=%q, want child", cfg.ProjectDir)
+		}
+		route, err := discoverDSHProjectRoute(inner)
+		if err != nil || route == nil || route.BaseDir != inner || route.ProjectDir != child {
+			t.Fatalf("工作区路由=%+v err=%v", route, err)
+		}
+	})
+
+	t.Run("explicit project flag selects child within dir", func(t *testing.T) {
+		inner := filepath.Join(outer, ".cache", "tmp", "ws-multi")
+		p1 := filepath.Join(inner, "p1")
+		p2 := filepath.Join(inner, "p2")
+		makeTestTrussProject(t, p1)
+		makeTestTrussProject(t, p2)
+		if code := runHookInstall([]string{"--host", "dsh", "-dir", inner, "-exe", exe}); code == 0 {
+			t.Fatal("有两个子项目时必须要求 -project")
+		}
+		assertOuterHookAbsent(t)
+		if code := runHookInstall([]string{"--host", "dsh", "-dir", inner, "-project", "p2", "-exe", exe}); code != 0 {
+			t.Fatalf("显式 -project 指向 -dir 内子项目 exit=%d", code)
+		}
+		assertOuterHookAbsent(t)
+		route, err := discoverDSHProjectRoute(inner)
+		if err != nil || route == nil || route.ProjectDir != p2 {
+			t.Fatalf("显式 -project 工作区路由=%+v err=%v", route, err)
+		}
+	})
 }
 
 func TestDSHBridgeVersionPrefersExplicitThenRuntime(t *testing.T) {

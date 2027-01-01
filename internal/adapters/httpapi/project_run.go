@@ -1,6 +1,6 @@
 // 本文件（project_run.go）：POST /v1/project/run —— 执行项目 WorkflowDAG（M21）。
 //
-// truss: v2.0.0-alpha
+// truss: v2.7.10-alpha
 
 package httpapi
 
@@ -16,8 +16,9 @@ import (
 type roundCredKey struct{}
 
 type RoundCredentials struct {
-	RoundID string
-	Fencing uint64
+	RoundID  string
+	Fencing  uint64
+	Workflow string
 }
 
 func WithRoundCredentials(ctx context.Context, c RoundCredentials) context.Context {
@@ -60,7 +61,7 @@ func handleProjectRun(run func(context.Context, string, string) (any, error), to
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "项目令牌无权运行该项目"})
 			return
 		}
-		rctx := WithRoundCredentials(r.Context(), RoundCredentials{RoundID: req.RoundID, Fencing: req.Fencing})
+		rctx := WithRoundCredentials(r.Context(), RoundCredentials{RoundID: req.RoundID, Fencing: req.Fencing, Workflow: req.Workflow})
 		rctx = WithRunInputs(rctx, req.Inputs)
 		res, err := run(rctx, req.Dir, req.Workflow)
 		if err != nil {

@@ -1,6 +1,6 @@
 // 本文件（journal.go）：runhost 的 round 状态查询、check 节点结果采集与 run action 写入。
 //
-// truss: v2.5.8-alpha
+// truss: v2.7.10-alpha
 
 package runhost
 
@@ -64,6 +64,8 @@ func RecordWorkflowChecks(dataDir, projectDir, runID string, dag *project.Workfl
 	var checks []round.RunCheckInput
 	for _, step := range res.Steps {
 		if step.Status == "skipped" {
+			// 依赖被跳过/失败的节点未执行，不单独生成 check；失败根源节点自身保留 failed，
+			// 会作为 failed check 记录到 journal（CR-387）。
 			continue
 		}
 		node, ok := byID[step.ID]

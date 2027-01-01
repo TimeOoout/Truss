@@ -16,10 +16,10 @@
     "version": "v2.7.10-alpha",
     "versionName": "Still_Here",
     "stage": "alpha",
-    "stageNote": "v2.7.10-alpha（PATCH +1）：收口 0088 workflow inputs/RoundJournal 与 0111–0114 架构健康批次——hook 安装去重（不再安装 UserPromptSubmit）、cmd/truss 边界治理与服务分层、DSH 路由单一事实源（Go/JS 共享 fixture、/healthz stale 过滤；无 addr 记录不参与路由；移除 --route-by-session 隐式路由回退）、覆盖率基线与热点文件拆分；同步全量用户文档、修复 ScanPluginRefs 第二参数、工作台 JSON 详情滚动保持与插件 UI 壳页去黑栏。v2-19 已完成（0087/0088/0103 accepted）；v2 阶段继续 v2-20～v2-22（共享缓存 / 组件包 / 文件访问审计，延后推进）。",
-    "checked": "2026-12-30",
+    "stageNote": "v2.7.10-alpha（PATCH +1）：收口 0088 workflow inputs/RoundJournal 与 0111–0114 架构健康批次——hook 安装去重（不再安装 UserPromptSubmit）、cmd/truss 边界治理与服务分层、DSH 路由单一事实源（Go/JS 共享 fixture、/healthz stale 过滤；无 addr 记录不参与路由；移除 --route-by-session 隐式路由回退）、覆盖率基线与热点文件拆分；同步全量用户文档、修复 ScanPluginRefs 第二参数、工作台 JSON 详情滚动保持与插件 UI 壳页去黑栏。v2-19 已完成（0087/0088/0103 accepted）；v2 阶段继续 v2-20～v2-22（共享缓存 / 组件包 / 文件访问审计，延后推进）。 第二十轮 CR（CR-384～CR-396，P1×1/P2×7/P3×5）已修复待独立复验，CR-142 过时 backlog 已核销。",
+    "checked": "2027-01-01",
     "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；0088 RoundJournal 校验与 records-validate 失败用例、0113 Go/JS 共享 fixture 与 stale 过滤、0114 覆盖率基线 + 阶段目标告警、重复关闭 smoke、roadmap check 通过；文档全量对齐与链接检查通过；发布由 tag `v2.7.10-alpha` 触发 Release workflow 构建并校验 exe/zip/SHA256SUMS；`cr_ledger.py check` 通过。",
-    "readmeStatus": "当前为 **v2.7.10-alpha**：v2.7 插件 Web UI / 工作台与受控控制台、DSH 按项目/会话路由已交付；0088 workflow inputs/RoundJournal 与 0111–0114 架构健康批次（hook 安装去重、cmd/truss 边界与服务分层、DSH 路由单一事实源与 stale 过滤、覆盖率基线与热点拆分）收口；全量用户文档对齐；工作台 JSON 滚动保持、插件 UI 去顶部黑栏；v2-19 已完成，v2 阶段继续 v2-20～v2-22 后续增强。"
+    "readmeStatus": "当前为 **v2.7.10-alpha**：v2.7 插件 Web UI / 工作台与受控控制台、DSH 按项目/会话路由已交付；0088 workflow inputs/RoundJournal 与 0111–0114 架构健康批次（hook 安装去重、cmd/truss 边界与服务分层、DSH 路由单一事实源与 stale 过滤、覆盖率基线与热点拆分）收口；全量用户文档对齐；工作台 JSON 滚动保持、插件 UI 去顶部黑栏；v2-19 已完成，v2 阶段继续 v2-20～v2-22 后续增强。 第二十轮 CR（CR-384～CR-396，13 条）已修复待独立复验（round `2026-12-31`）；CR-142 已核销。"
   },
   "rounds": [
     {
@@ -228,7 +228,7 @@
       "topic": "第二十轮：Truss 全仓独立 CR（CR-384～CR-396）",
       "baseline": "`12ea99e`（`v2.7.10-alpha`；上一验收基线 `083e8f5`）",
       "entry": "2026-12-31/README.md",
-      "status": "**退回待修（未验收通过）**：2026-12-31 评审记录已收口，CR-384～CR-396 全部未修；见 [01-disposition.md](2026-12-31/01-disposition.md)",
+      "status": "**已修，待独立复验**：CR-384～CR-396 已修复，见 [01-fix-report.md](2026-12-31/01-fix-report.md)；尚未独立验收（round 仍 open）",
       "legacy": false,
       "closed": false
     }
@@ -1969,12 +1969,13 @@
       "severity": "P3",
       "title": "buildPython 不自动注入 sdk/python/truss_sdk.py",
       "evidence": [
-        "bugs/2026-12-18.md"
+        "bugs/2026-12-18.md",
+        "2026-12-31/01-fix-report.md"
       ],
-      "status": "deferred",
-      "fixed": false,
-      "statusText": "未修（接受，归后续）。",
-      "verification": ""
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修（第二十轮 CR-395 复核确认）",
+      "verification": "`internal/platform/build/build.go` 的 buildPython 在作者目录未提供 truss_sdk.py 时自动注入 pysdk.SDK（0094 平台层迁移后持续存在）；cmd/truss TestBuiltinBundlesBuildZip 断言内置 Python bundle zip 含 truss_sdk.py 且通过。该 deferred 记录已过时，改记 fixed。"
     },
     {
       "id": "CR-143",
@@ -5585,14 +5586,15 @@
       "round": "2026-12-31",
       "severity": "P1",
       "title": "`truss hook install --host dsh -dir <workspace>` 向上命中外层 `truss.project`，写坏外层项目的 `hook.json`",
-      "status": "open",
-      "fixed": false,
-      "statusText": "待修（第二十轮 CR）",
-      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，待独立复验",
+      "verification": "显式 -dir 只作用于自身及直接子项目，不再向上命中外层 truss.project；新增 TestRunHookInstallDSHExplicitDirNeverEscapesToEnclosingProject（4 子测试），并加固工作区测试临时目录不得位于项目内（requireDSHWorkspaceOutsideProject）；env.ps1 将 GOTMPDIR 移出仓库项目树；docs/agent-hooks.md 更新。",
       "evidence": [
         "2026-12-31/README.md",
         "2026-12-31/RESULT.md",
-        "2026-12-31/01-disposition.md"
+        "2026-12-31/01-disposition.md",
+        "2026-12-31/01-fix-report.md"
       ]
     },
     {
@@ -5600,14 +5602,15 @@
       "round": "2026-12-31",
       "severity": "P2",
       "title": "G-006 把 `provides` 当可用宿主能力，运行期只认 `requires`",
-      "status": "open",
-      "fixed": false,
-      "statusText": "待修（第二十轮 CR）",
-      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，待独立复验",
+      "verification": "G-006 只允许 requires（provides 仅作诊断提示，消息说明需补进 requires）；repair.declaredCapabilities 只收 requires，provide-only 使用会提出 addCapability 并补进 requires；新增 TestCheckCapabilityProvidesIsNotRuntimeAuth、TestCheckCapabilityRequiresDeclaredPasses、TestRepairCapabilityProvidesOnly；docs/manifest.md 公式与鉴权说明更新。",
       "evidence": [
         "2026-12-31/README.md",
         "2026-12-31/RESULT.md",
-        "2026-12-31/01-disposition.md"
+        "2026-12-31/01-disposition.md",
+        "2026-12-31/01-fix-report.md"
       ]
     },
     {
@@ -5615,14 +5618,15 @@
       "round": "2026-12-31",
       "severity": "P2",
       "title": "`assemble` 自检把 warning 当失败，带 C-002/C-003 的插件无法构建",
-      "status": "open",
-      "fixed": false,
-      "statusText": "待修（第二十轮 CR）",
-      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，待独立复验",
+      "verification": "assemble 仅对 SeverityError 违规失败，C-002/C-003 warning 不再阻塞构建；新增 TestAssembleAllowsManifestWarnings、TestAssembleRejectsManifestErrors。",
       "evidence": [
         "2026-12-31/README.md",
         "2026-12-31/RESULT.md",
-        "2026-12-31/01-disposition.md"
+        "2026-12-31/01-disposition.md",
+        "2026-12-31/01-fix-report.md"
       ]
     },
     {
@@ -5630,14 +5634,15 @@
       "round": "2026-12-31",
       "severity": "P2",
       "title": "`onFailure: skip` 的失败节点记为 skipped，run 仍 `succeeded`",
-      "status": "open",
-      "fixed": false,
-      "statusText": "待修（第二十轮 CR）",
-      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，待独立复验",
+      "verification": "onFailure=skip 的失败节点保留 failed+Error，依赖节点保持 skipped；run 顶层新增 succeeded_with_skips（runstore 常量）；journal 记录 failed check 与 failed run action，records-validate 要求 failed action，工作台显示 warn 且不可取消，Goal 不把 partial run 当作验收通过；新增 workflow/runhost/app/recordsbuiltins/workbench JS 回归测试。",
       "evidence": [
         "2026-12-31/README.md",
         "2026-12-31/RESULT.md",
-        "2026-12-31/01-disposition.md"
+        "2026-12-31/01-disposition.md",
+        "2026-12-31/01-fix-report.md"
       ]
     },
     {
@@ -5645,14 +5650,15 @@
       "round": "2026-12-31",
       "severity": "P2",
       "title": "`${node.output}` 只校验节点存在，不要求 `after` 可达上游",
-      "status": "open",
-      "fixed": false,
-      "statusText": "待修（第二十轮 CR）",
-      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，待独立复验",
+      "verification": "validateWorkflowDAG 以 after 传递闭包校验 ${<node>.output} 必须为可达上游，否则报 P-033；新增 TestWorkflowDAGValidAndRules 用例、TestWorkflowInputReferenceTransitiveUpstream、TestWorkflowInputReferenceNonUpstreamMessage；docs/twc-schemas.md 更新。",
       "evidence": [
         "2026-12-31/README.md",
         "2026-12-31/RESULT.md",
-        "2026-12-31/01-disposition.md"
+        "2026-12-31/01-disposition.md",
+        "2026-12-31/01-fix-report.md"
       ]
     },
     {
@@ -5660,14 +5666,15 @@
       "round": "2026-12-31",
       "severity": "P2",
       "title": "空字符串 decision answer 被接受，随后 journal 校验失败让 run 变成 failed",
-      "status": "open",
-      "fixed": false,
-      "statusText": "待修（第二十轮 CR）",
-      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，待独立复验",
+      "verification": "AnswerRun 在写 claim 前拒绝空/纯空白答案（不产生 claim）；HTTP 返回 400、CLI exit 2；Ask 对空白/非字符串 answer 文件丢弃并继续等待；新增 TestAnswerRunRejectsEmptyAnswersBeforeWritingClaim、TestDecisionEmptyAnswerRejectedWithActiveRoundThenValidAnswered、TestDecisionAskIgnoresWhitespaceAnswerFileUntilValidAnswer。",
       "evidence": [
         "2026-12-31/README.md",
         "2026-12-31/RESULT.md",
-        "2026-12-31/01-disposition.md"
+        "2026-12-31/01-disposition.md",
+        "2026-12-31/01-fix-report.md"
       ]
     },
     {
@@ -5675,14 +5682,15 @@
       "round": "2026-12-31",
       "severity": "P2",
       "title": "run 准入只比 roundId+fencing，不校验 active round 的 workflow/node 与本次 run 一致",
-      "status": "open",
-      "fixed": false,
-      "statusText": "待修（第二十轮 CR）",
-      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，待独立复验",
+      "verification": "run 准入要求 roundId+fencing+workflow 与 active round 一致；HTTP/CLI/Goal 透传并校验实际解析出的 workflow（app 以 wf.ID 校验，CLI 预检查 + 服务端权威检查）；新增 TestCheckRunAdmissionMatchesRoundWorkflow、TestCheckRunAdmissionNoActiveRoundAllowsAnyWorkflow、TestRoundRunAdmissionRejectsWorkflowMismatch、TestRunParsesRoundCredentials、TestAsyncRunParsesRoundCredentials；docs 更新。",
       "evidence": [
         "2026-12-31/README.md",
         "2026-12-31/RESULT.md",
-        "2026-12-31/01-disposition.md"
+        "2026-12-31/01-disposition.md",
+        "2026-12-31/01-fix-report.md"
       ]
     },
     {
@@ -5690,14 +5698,15 @@
       "round": "2026-12-31",
       "severity": "P2",
       "title": "Goal 没有启动恢复/崩溃收口；`waiting_human` 是只读不写的残留状态",
-      "status": "open",
-      "fixed": false,
-      "statusText": "待修（第二十轮 CR）",
-      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，待独立复验",
+      "verification": "新增 goalservice.RecoverActive 并在 app 启动 runstore 恢复后对账 running goal：未记账的中断/缺失 run 计入 Attempts/TotalRounds/NoProgress，超限/预算/期限置 blocked 并收口 round，可重试时保留 round 供 goal check 重试；Check 在空 RoundID 时重开 stage round；Store.Active 移除 waiting_human；新增 recovery 8 测试 + app 2 个崩溃恢复测试。",
       "evidence": [
         "2026-12-31/README.md",
         "2026-12-31/RESULT.md",
-        "2026-12-31/01-disposition.md"
+        "2026-12-31/01-disposition.md",
+        "2026-12-31/01-fix-report.md"
       ]
     },
     {
@@ -5705,14 +5714,15 @@
       "round": "2026-12-31",
       "severity": "P3",
       "title": "read round 无显式 finish，只能等 30 分钟 TTL",
-      "status": "open",
-      "fixed": false,
-      "statusText": "待修（第二十轮 CR）",
-      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，待独立复验",
+      "verification": "新增 Store.FinishReadRound 显式 finish/release（status=finished+finishedAt 保留审计、幂等；非 read id 回落 write finish）；roundhost finish 优先处理 read round（无需 fencing/不受活动 run 阻塞）；CLI usage/help 与 docs 更新；新增 TestReadRoundExplicitFinishPersistsTerminalAndIsIdempotent、TestReadRoundsTTLPruneKeepsFinishedAudit、TestServiceActionFinishReadRoundWithoutFencing。",
       "evidence": [
         "2026-12-31/README.md",
         "2026-12-31/RESULT.md",
-        "2026-12-31/01-disposition.md"
+        "2026-12-31/01-disposition.md",
+        "2026-12-31/01-fix-report.md"
       ]
     },
     {
@@ -5720,14 +5730,15 @@
       "round": "2026-12-31",
       "severity": "P3",
       "title": "read round 空 owner 重复 start 不幂等；`round finish` CLI usage 漏 `-fencing`",
-      "status": "open",
-      "fixed": false,
-      "statusText": "待修（第二十轮 CR）",
-      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，待独立复验",
+      "verification": "read round 空 owner start 按 (workflow,node) 幂等返回现有 round；round finish usage/help 补 -fencing 并区分 write 必填/read 可省；新增 TestReadRoundEmptyOwnerStartIsIdempotent。",
       "evidence": [
         "2026-12-31/README.md",
         "2026-12-31/RESULT.md",
-        "2026-12-31/01-disposition.md"
+        "2026-12-31/01-disposition.md",
+        "2026-12-31/01-fix-report.md"
       ]
     },
     {
@@ -5735,14 +5746,15 @@
       "round": "2026-12-31",
       "severity": "P3",
       "title": "项目插件 config 覆盖只校验对象/密钥，不校验声明 type、不消费 required",
-      "status": "open",
-      "fixed": false,
-      "statusText": "待修（第二十轮 CR）",
-      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，待独立复验",
+      "verification": "pluginconfig.Resolve 合并后按 manifest.declared.config 校验类型（number 仅 JSON 数字）与 required（无 default 且未提供报错）；project check 仍只校验对象/密钥；新增 TestResolveValidatesDeclaredTypes、TestResolveEnforcesRequired；docs/twc-schemas.md 与 docs/manifest.md 更新。",
       "evidence": [
         "2026-12-31/README.md",
         "2026-12-31/RESULT.md",
-        "2026-12-31/01-disposition.md"
+        "2026-12-31/01-disposition.md",
+        "2026-12-31/01-fix-report.md"
       ]
     },
     {
@@ -5750,14 +5762,15 @@
       "round": "2026-12-31",
       "severity": "P3",
       "title": "CR-142 仍记 deferred P3 backlog，但 `buildPython` 已自动注入 `truss_sdk.py`",
-      "status": "open",
-      "fixed": false,
-      "statusText": "待修（第二十轮 CR）",
-      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，待独立复验",
+      "verification": "核对 buildPython 自动注入 pysdk.SDK 且 TestBuiltinBundlesBuildZip 断言 truss_sdk.py 通过；ledger 中 CR-142 由 deferred 改 fixed 并补 verification/evidence；本轮 CR-395 同步记 fixed。",
       "evidence": [
         "2026-12-31/README.md",
         "2026-12-31/RESULT.md",
-        "2026-12-31/01-disposition.md"
+        "2026-12-31/01-disposition.md",
+        "2026-12-31/01-fix-report.md"
       ]
     },
     {
@@ -5765,14 +5778,15 @@
       "round": "2026-12-31",
       "severity": "P3",
       "title": "死代码与 TWC 规则文档卫生：`handleDemo` 不可达、`mustVersion` 无调用方、规则表缺 P-030～P-033 且 P-020 复用",
-      "status": "open",
-      "fixed": false,
-      "statusText": "待修（第二十轮 CR）",
-      "verification": "见 .codereview/2026-12-31/RESULT.md 与 round.json（原始评审未修）",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，待独立复验",
+      "verification": "删除不可达 handleDemo/pageInfo/web.go 与仅测它的 web_test.go，模板保留并新增 TestDemoPageHasNoInjectedToken；删除未用 graph.nodeID/mustVersion；拆分 P-020 为 P-020/P-034/P-035 并更新测试与 docs/twc-schemas.md；确认 P-030～P-033 与 builtin 位置已在 HEAD 修正；同步 templates 注释、demo/rc-checklist 的 G-006 示例。",
       "evidence": [
         "2026-12-31/README.md",
         "2026-12-31/RESULT.md",
-        "2026-12-31/01-disposition.md"
+        "2026-12-31/01-disposition.md",
+        "2026-12-31/01-fix-report.md"
       ]
     }
   ]

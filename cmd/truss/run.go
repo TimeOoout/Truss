@@ -4,7 +4,7 @@
 // 客户端地址优先 -addr，否则读取 <data>/truss.addr，最后回退 127.0.0.1:7777。
 // 从 -data 目录的 admin.token 读取管理员令牌，POST /v1/project/run，并把结果 JSON 打到 stdout。
 //
-// truss: v2.7.2-alpha
+// truss: v2.7.10-alpha
 package main
 
 import (
@@ -61,6 +61,7 @@ func runWorkflowCLI(args []string) int {
 		return 1
 	}
 	roundID := ""
+	roundWorkflow := ""
 	var fencing uint64
 	roundBody, _ := json.Marshal(map[string]string{"dir": abs})
 	if status, stRaw, rerr := (&hostHTTP{addr: *addr, dataDir: *dataDir, projectDir: abs}).request(context.Background(), http.MethodPost, "/v1/project/round/state", roundBody, "application/json"); rerr == nil && status == http.StatusOK {
@@ -68,14 +69,21 @@ func runWorkflowCLI(args []string) int {
 			Result struct {
 				Round *struct {
 					ID           string `json:"id"`
+					Workflow     string `json:"workflow"`
 					Status       string `json:"status"`
 					FencingToken uint64 `json:"fencingToken"`
 				} `json:"round"`
 			} `json:"result"`
 		}
 		if json.Unmarshal(stRaw, &out) == nil && out.Result.Round != nil && out.Result.Round.Status == "started" {
-			roundID, fencing = out.Result.Round.ID, out.Result.Round.FencingToken
+			roundID, fencing, roundWorkflow = out.Result.Round.ID, out.Result.Round.FencingToken, out.Result.Round.Workflow
 		}
+	}
+	// CR-390：自动附带 round 凭据前先按显式 -workflow 比对；服务端还会用解析后的 workflow 再校验一次，
+	// 所以即使这里没有显式指定 workflow，跨 workflow 复用凭据也会被服务端拒绝。
+	if roundID != "" && *workflowID != "" && roundWorkflow != "" && strings.TrimSpace(*workflowID) != roundWorkflow {
+		fmt.Fprintf(os.Stderr, "truss run: 项目有 active round %s（workflow %s）；本次 -workflow %s 与它不一致，不能复用该 round 凭据；请先 finish round，或运行与该 round 匹配的 workflow\n", roundID, roundWorkflow, strings.TrimSpace(*workflowID))
+		return 1
 	}
 	inputs := map[string]json.RawMessage{}
 	if *inputsFile != "" {

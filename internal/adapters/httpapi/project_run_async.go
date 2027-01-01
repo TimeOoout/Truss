@@ -1,6 +1,6 @@
 // 本文件（project_run_async.go）：POST /v1/project/run/async — MCP 非阻塞启动 run（CR-300）。
 //
-// truss: v2.5.7-alpha
+// truss: v2.7.10-alpha
 package httpapi
 
 import (
@@ -41,7 +41,7 @@ func handleProjectRunAsync(run func(context.Context, string, string) (any, error
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "项目令牌无权运行该项目"})
 			return
 		}
-		rctx := WithRoundCredentials(r.Context(), RoundCredentials{RoundID: req.RoundID, Fencing: req.Fencing})
+		rctx := WithRoundCredentials(r.Context(), RoundCredentials{RoundID: req.RoundID, Fencing: req.Fencing, Workflow: req.Workflow})
 		rctx = WithRunInputs(rctx, req.Inputs)
 		res, err := run(rctx, req.Dir, req.Workflow)
 		if err != nil {

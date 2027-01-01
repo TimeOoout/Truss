@@ -11,7 +11,7 @@
 //
 // 纯函数实现：测试只需要几十字节的假产物，不必真的编译 WASM；生成后立刻用 manifest.Parse 自检，避免产出一个装不上的包。
 //
-// truss: v2.7.4-alpha
+// truss: v2.7.10-alpha
 
 package build
 
@@ -161,10 +161,16 @@ func AssembleWithFilesRefs(metaRaw, artifact []byte, target, toolchain string, c
 	}
 
 	// 顺带自检：生成的清单必须能通过结构校验，否则装上去也是废的。
+	// manifest.Parse 的 warning（C-002 ttl 超过默认值、C-003 maxEntryBytes 超过全局上限）
+	// 只表示运行时会收紧，不阻塞构建；只有 error 级违规才说明这个包装不上（CR-386）。
 	if _, vs, err := manifest.Parse(manifestJSON); err != nil {
 		return nil, nil, fmt.Errorf("build: 生成的清单无法解析: %w", err)
-	} else if len(vs) > 0 {
-		return nil, nil, fmt.Errorf("build: 生成的清单不合法: %s", vs[0].Message)
+	} else {
+		for _, v := range vs {
+			if v.Severity == manifest.SeverityError {
+				return nil, nil, fmt.Errorf("build: 生成的清单不合法: %s", v.Message)
+			}
+		}
 	}
 
 	var buf bytes.Buffer

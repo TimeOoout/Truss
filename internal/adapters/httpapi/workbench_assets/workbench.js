@@ -226,9 +226,16 @@
     $("#version").textContent = "Truss " + (s.version || "");
     $("#stamp").textContent = L("snapshotStamp", {time:new Date().toLocaleTimeString()});
   }
+  // CR-387：succeeded_with_skips（onFailure:skip 失败）是终态 partial：显示 warn 徽标而非 ok，也不算 active。
+  function runStatusClass(status) {
+    const s = String(status || "");
+    if (["failed", "error"].includes(s)) return "bad";
+    if (["starting", "running", "waiting", "succeeded_with_skips"].includes(s)) return "warn";
+    return "ok";
+  }
   function runItem(r) {
     const status = String(r.status || "");
-    const cls = ["failed", "error"].includes(status) ? "bad" : (["starting", "running", "waiting"].includes(status) ? "warn" : "ok");
+    const cls = runStatusClass(status);
     return `<div class="item"><div class="item-head"><a href="#" class="item-title mono" data-action="go-run" data-run="${esc(r.runId)}">${esc(r.runId)}</a><span class="badge ${cls}">${esc(status)}</span></div>
       <div class="muted small">${esc(r.projectRoot || pick("standalone", "standalone"))} · ${esc(r.startedAt || "")}${r.finishedAt ? " → " + esc(r.finishedAt) : ""}${r.error ? " · " + esc(r.error) : ""}</div></div>`;
   }
@@ -358,7 +365,7 @@
     return `<div class="notice">${esc(L("runNotice"))}</div>
       <section class="panel"><div class="panel-head"><h2>${esc(L("runHistory"))}</h2><span class="muted small">${esc(L("runCount",{n:runs.length}))}</span></div>
       ${runs.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("runId"))}</th><th>${esc(L("status"))}</th><th>${esc(L("projectColumn"))}</th><th>${esc(L("started"))}</th><th>${esc(L("finished"))}</th><th>${esc(L("actions"))}</th><th>${esc(L("detail"))}</th></tr></thead><tbody>
-      ${runs.map(r => { const active = ["starting","running","waiting"].includes(r.status); return `<tr><td class="mono">${esc(r.runId)}</td><td><span class="badge ${["failed","error"].includes(r.status) ? "bad" : "ok"}">${esc(r.status)}</span></td><td class="mono">${esc(r.projectRoot || L("noData"))}</td><td>${esc(r.startedAt || "")}</td><td>${esc(r.finishedAt || L("noData"))}</td><td><div class="row-actions">${active ? `<button class="ghost danger" data-action="cancel-run" data-run="${esc(r.runId)}">${esc(L("stopRun"))}</button>` : L("noData")}</div></td><td><details${detailKeyAttr("run:" + r.runId)}${state.openRun === r.runId ? " open" : ""}><summary>${esc(L("runDetailToggle"))}</summary>${renderRunDetail(r)}<details${detailKeyAttr("run:" + r.runId + ":json")}><summary>${esc(L("json"))}</summary><pre class="pre">${esc(JSON.stringify(r, null, 2))}</pre></details></details></td></tr>`; }).join("")}
+      ${runs.map(r => { const active = ["starting","running","waiting"].includes(r.status); return `<tr><td class="mono">${esc(r.runId)}</td><td><span class="badge ${runStatusClass(r.status)}">${esc(r.status)}</span></td><td class="mono">${esc(r.projectRoot || L("noData"))}</td><td>${esc(r.startedAt || "")}</td><td>${esc(r.finishedAt || L("noData"))}</td><td><div class="row-actions">${active ? `<button class="ghost danger" data-action="cancel-run" data-run="${esc(r.runId)}">${esc(L("stopRun"))}</button>` : L("noData")}</div></td><td><details${detailKeyAttr("run:" + r.runId)}${state.openRun === r.runId ? " open" : ""}><summary>${esc(L("runDetailToggle"))}</summary>${renderRunDetail(r)}<details${detailKeyAttr("run:" + r.runId + ":json")}><summary>${esc(L("json"))}</summary><pre class="pre">${esc(JSON.stringify(r, null, 2))}</pre></details></details></td></tr>`; }).join("")}
       </tbody></table></div>` : `<div class="empty">${esc(L("noRuns"))}</div>`}</section>`;
   }
   function journalKey(projectId, roundId) { return projectId + "::" + roundId; }

@@ -178,6 +178,7 @@ truss goal abort -reason "手动停止"
   - blocked / 连续 2 次无进展 / 15 轮上限 / 4 小时时间上限 → allow 并提示人工。
 - 默认预算：15 轮、每阶段 3 次重试、4 小时；`-file` 中的 budget 可覆盖。`stop_hook_active=true` 时不再 block，避免宿主无限循环。
 - 若项目存在活动 run，`goal abort/finish` 会先返回“项目有活动 run”错误并保持 goal running；请先等待/结束该 run，再 abort/finish（当前不提供强制停止 run 的路径）。
+- 宿主启动恢复：`runstore` 先把中断的 run 标为 failed，随后对账 `running` goal 的当前 stage——把绑定 round 中未记账的失败/缺失 run 计为中断尝试（累计 Attempts/TotalRounds/NoProgress 并写入 LastError）；重试耗尽、连续无进展、预算或期限耗尽时 goal 置为 `blocked` 并收口对应 active round，仍可重试时保留 round，下一次 `goal check` 直接在同一 round 重试。`waiting_human` 状态没有写入方，已从 active 查询中移除。
 
 ## 标准记录契约（0087）
 

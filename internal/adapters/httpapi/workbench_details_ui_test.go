@@ -1,7 +1,7 @@
 // 本文件（workbench_details_ui_test.go）：工作台详情在 2 秒快照刷新下保持展开，
 // 以及输入/文本选择期间不抢换 DOM 的 JS 行为回归（通过 node 执行生产 workbench.js）。
 //
-// truss: v2.7.2-alpha
+// truss: v2.7.10-alpha
 
 package httpapi
 
@@ -220,6 +220,13 @@ function detailsByKey() {
   wb.state.openRun = 'run-a';
   assert.ok(wb.renderRuns({ runs: [makeRun('succeeded')] }).includes('data-detail-key="run:run-a" open'), 'overview link should open the matching run detail');
   wb.state.openRun = '';
+
+  // CR-387: partial runs (onFailure:skip) are terminal, shown as warn, never ok / active.
+  const partialHtml = wb.renderRuns({ runs: [makeRun('succeeded_with_skips')] });
+  assert.ok(partialHtml.includes('badge warn') && partialHtml.includes('succeeded_with_skips'), 'partial run must show a warn badge');
+  assert.ok(!partialHtml.includes('data-action="cancel-run"'), 'partial run is terminal and must not be cancellable');
+  const partialOverview = wb.renderOverview({ runs: [makeRun('succeeded_with_skips')], projects: [], plugins: [], rounds: [] });
+  assert.ok(partialOverview.includes('badge warn'), 'overview partial run badge must be warn');
 
   // Logs are readable entries: level/event/time, inline field summary, raw JSON folded.
   const richLog = { TS: '2026-12-28T00:00:00Z', Level: 'warn', Name: 'plugin.call', Fields: { plugin: 'demo', tool: 'search', long: 'x'.repeat(300), nested: { a: 1 } } };

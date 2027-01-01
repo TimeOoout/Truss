@@ -12,7 +12,7 @@
 //
 // 本文件（app.go）：组装点：注册表、日志、调度器、能力网关与 HTTP 生命周期。
 //
-// truss: v2.7.5-alpha
+// truss: v2.7.10-alpha
 package app
 
 import (
@@ -27,6 +27,7 @@ import (
 	"github.com/TimeOoout/truss/internal/adapters/httpapi"
 	"github.com/TimeOoout/truss/internal/host"
 	"github.com/TimeOoout/truss/internal/platform/datadir"
+	"github.com/TimeOoout/truss/internal/services/goalservice"
 	"github.com/TimeOoout/truss/internal/storage/registry"
 	"github.com/TimeOoout/truss/internal/storage/runstore"
 	"github.com/TimeOoout/truss/internal/support/logging"
@@ -98,6 +99,12 @@ func Run(ctx context.Context, cfg Config) error {
 	defer unlock()
 	if recovered := runstore.RecoverInterruptedRuns(dataDir); recovered > 0 {
 		slog.Info("runs.recovered", "count", recovered)
+	}
+	// CR-391：run 恢复之后再对账 running goal，避免 goal 停留在崩溃前的 round/run 绑定上。
+	goalRecovery := goalservice.RecoverActive(dataDir, time.Now().UTC())
+	slog.Info("goals.recovered", "count", goalRecovery.Recovered, "blocked", goalRecovery.Blocked, "roundsClosed", goalRecovery.RoundsClosed)
+	for _, issue := range goalRecovery.Issues {
+		slog.Warn("goals.recovery.issue", "detail", issue)
 	}
 
 	// 端口被占用时自动顺延：本地工具不该因为"上次没退干净"就起不来。

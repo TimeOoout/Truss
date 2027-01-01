@@ -1,6 +1,7 @@
 package repair
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/TimeOoout/truss/internal/contract/gate"
@@ -144,6 +145,46 @@ func TestRepairCapability(t *testing.T) {
 	}
 	if len(res.Plan.Ops) != 1 || res.Plan.Ops[0].Kind != OpAddCapability {
 		t.Fatalf("应产生一条加能力操作，实际: %v", res.Plan.Ops)
+	}
+}
+
+// TestRepairCapabilityProvidesOnly 验证 provides 不算运行时授权（CR-385）：
+// 只写在 provides 里的能力被实际使用时，修复必须提出 addCapability 并补进 requires。
+func TestRepairCapabilityProvidesOnly(t *testing.T) {
+	a := mk("a", "1.0.0", nil)
+	a.Declared.Capabilities = manifest.Capabilities{Provides: []string{"fs.write"}}
+	a.Observed = &manifest.Observed{
+		Source:           manifest.ObservedBuild,
+		PluginRefs:       []string{},
+		CapabilitiesUsed: []string{"fs.write"},
+	}
+
+	res, err := Repair([]*manifest.Manifest{a}, Config{Budget: 10})
+	if err != nil {
+		t.Fatalf("Repair 失败: %v", err)
+	}
+	if blocking(res.After) != 0 {
+		t.Fatalf("修复后仍有阻塞违规: %v", res.After)
+	}
+	if len(res.Plan.Ops) != 1 || res.Plan.Ops[0].Kind != OpAddCapability {
+		t.Fatalf("应产生一条加能力操作，实际: %v", res.Plan.Ops)
+	}
+	if res.Plan.Ops[0].Target != "fs.write" {
+		t.Fatalf("加能力目标=%q, want fs.write", res.Plan.Ops[0].Target)
+	}
+	fixed := res.Manifests[0]
+	if !slices.Contains(fixed.Declared.Capabilities.Requires, "fs.write") {
+		t.Fatalf("修复后 requires 应包含 fs.write: %+v", fixed.Declared.Capabilities)
+	}
+	if !slices.Contains(fixed.Declared.Capabilities.Provides, "fs.write") {
+		t.Fatalf("修复不应移除 provides: %+v", fixed.Declared.Capabilities)
+	}
+	chk, err := gate.Check(res.Manifests)
+	if err != nil {
+		t.Fatalf("修复后 Gate 校验失败: %v", err)
+	}
+	if chk.Blocking() {
+		t.Fatalf("修复后不应再有阻塞问题: %v", chk.Violations)
 	}
 }
 

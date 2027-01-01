@@ -3,7 +3,7 @@
 // 职责：加载项目规格与 workflow，校验项目、按项目插件引用找到已安装实例，接到 scheduler.Call，
 // 单次 run 执行（run 记录、插件调用、decision、journal 采集）委托 internal/services/runhost。
 //
-// truss: v2.7.5-alpha
+// truss: v2.7.10-alpha
 
 package app
 
@@ -79,7 +79,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 			pc.ActMu.Unlock()
 			return nil, fmt.Errorf("项目已注销（%s）；请重新执行以重新注册", pc.ID)
 		}
-		if err := s.checkRoundRunAdmission(ctx, filepath.Dir(pjDir)); err != nil {
+		if err := s.checkRoundRunAdmission(ctx, filepath.Dir(pjDir), wf.ID); err != nil {
 			pc.ActMu.Unlock()
 			return nil, err
 		}
@@ -91,7 +91,7 @@ func (s *stack) runProjectWorkflow(ctx context.Context, dir, workflowID string) 
 			pc.PendingRuns--
 			pc.ActMu.Unlock()
 		}()
-	} else if err := s.checkRoundRunAdmission(ctx, filepath.Dir(pjDir)); err != nil {
+	} else if err := s.checkRoundRunAdmission(ctx, filepath.Dir(pjDir), wf.ID); err != nil {
 		return nil, err
 	}
 	projectCtx := s.ownContext

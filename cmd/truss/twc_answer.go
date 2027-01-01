@@ -1,6 +1,6 @@
 // 本文件（twc_answer.go）：`truss twc answer` —— 回答等待中的 workflow decision 节点。
 //
-// truss: v2.7.4-alpha
+// truss: v2.7.10-alpha
 package main
 
 import (
@@ -35,6 +35,10 @@ func runTWCAnswer(args []string) int {
 	*addr = resolveHostAddr(*addr, *dataDir)
 	if strings.TrimSpace(*runID) == "" || strings.TrimSpace(*node) == "" {
 		fmt.Fprintln(os.Stderr, "用法: truss twc answer -run <run-id> -node <节点> -answer <文本> [-addr 地址] [-data 数据目录]")
+		return 2
+	}
+	if strings.TrimSpace(*answer) == "" {
+		fmt.Fprintln(os.Stderr, "truss twc answer 需要非空 -answer（不能为空或纯空白）；本地直接拒绝，不消费 waiting run 的作答机会")
 		return 2
 	}
 	rawTok, err := os.ReadFile(filepath.Join(*dataDir, "admin.token"))

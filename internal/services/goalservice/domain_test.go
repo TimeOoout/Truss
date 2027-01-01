@@ -1,6 +1,6 @@
 // 本文件（domain_test.go）：goalservice 纯领域测试（项目 digest / 验收判定）。
 //
-// truss: v2.5.8-alpha
+// truss: v2.7.10-alpha
 
 package goalservice
 
@@ -96,5 +96,10 @@ func TestGoalAcceptanceError(t *testing.T) {
 	}
 	if got := GoalAcceptanceError(rec, []string{"missing"}); !strings.Contains(got, "未执行") {
 		t.Fatalf("missing acceptance should fail: %q", got)
+	}
+	// CR-387：onFailure=skip 的失败节点保留 failed 状态，不能作为验收通过。
+	rec.Result.Steps = append(rec.Result.Steps, workflow.StepResult{ID: "failed", Status: "failed", Error: "boom"})
+	if got := GoalAcceptanceError(rec, []string{"failed"}); !strings.Contains(got, "未通过") || !strings.Contains(got, "failed") {
+		t.Fatalf("failed acceptance should fail: %q", got)
 	}
 }

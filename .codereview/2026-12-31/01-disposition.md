@@ -15,3 +15,9 @@
 ## 逐条状态
 
 见 [round.json](round.json) 与 [RESULT.md](RESULT.md)：CR-384～CR-396 全部 `deferred`（未修待处理）；无一条标记为 fixed/accepted。
+
+## 后续修复（2027-01-01 追加）
+
+- 修复会话（write round `20270101T061217-d0da21bd`，fencing `145`）已完成 CR-384～CR-396 的修复并补回归测试，见 [01-fix-report.md](01-fix-report.md)。
+- `round.json` 现为 `status: "open"`、`acceptance: null`；13 条 findings 保持 `deferred` 并指向修复报告，等待独立复验。`.codereview/ledger.json` 中本轮保持 `closed: false`，13 条记为 `fixed` 待独立验收；验收通过后再另开记录收口。
+- 修复后 `truss run -workflow default .` 通过（run `20270101-064644-08f2`）；本次追加不改变上方“退回待修”的原始收口结论。

@@ -31,7 +31,7 @@ func TestCR321AsyncFastWorkflowReturnsRunID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := httpapi.WithRoundCredentials(context.Background(), httpapi.RoundCredentials{RoundID: start.Round.ID, Fencing: start.Round.FencingToken})
+	ctx := httpapi.WithRoundCredentials(context.Background(), httpapi.RoundCredentials{RoundID: start.Round.ID, Fencing: start.Round.FencingToken, Workflow: "default"})
 	for i := 0; i < 20; i++ {
 		res, err := st.startProjectWorkflowAsync(ctx, proj, "default")
 		if err != nil {
@@ -90,7 +90,7 @@ func TestCR371AsyncStartPersistsStartingPlaceholderWithMainStackWiring(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := httpapi.WithRoundCredentials(context.Background(), httpapi.RoundCredentials{RoundID: start.Round.ID, Fencing: start.Round.FencingToken})
+	ctx := httpapi.WithRoundCredentials(context.Background(), httpapi.RoundCredentials{RoundID: start.Round.ID, Fencing: start.Round.FencingToken, Workflow: "default"})
 	pc.RunMu.Lock()
 	locked := true
 	defer func() {

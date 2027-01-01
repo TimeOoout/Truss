@@ -1,6 +1,6 @@
 // 本文件（workflow_test.go）：runProject 与 builtin 任务的集成测试（M21）。
 //
-// truss: v2.0.0-alpha
+// truss: v2.7.10-alpha
 
 package app
 
@@ -12,10 +12,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/TimeOoout/truss/internal/adapters/httpapi"
 	"github.com/TimeOoout/truss/internal/contract/manifest"
 	"github.com/TimeOoout/truss/internal/platform/runtime"
 	"github.com/TimeOoout/truss/internal/storage/registry"
+	"github.com/TimeOoout/truss/internal/storage/runstore"
 	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/round"
 	"github.com/TimeOoout/truss/twc/workflow"
 )
 
@@ -283,5 +286,69 @@ func TestEmptyProjectPermissionsDenyAll(t *testing.T) {
 	got := effectiveAllowlist(proj)
 	if got == nil || len(got) != 0 {
 		t.Fatalf("显式 [] 应为非 nil 空列表（全拒绝），实际 %#v", got)
+	}
+}
+
+// TestRunProjectSkipFailureRecordsPartialStatus 验证 CR-387：onFailure=skip 的失败节点保留 failed，
+// 顶层 run 记为 succeeded_with_skips，journal 记录 failed check 与 failed run action。
+func TestRunProjectSkipFailureRecordsPartialStatus(t *testing.T) {
+	root := t.TempDir()
+	proj := filepath.Join(root, "proj")
+	writeTestFile(t, filepath.Join(proj, "truss.project", "project.json"),
+		`{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`)
+	writeTestFile(t, filepath.Join(proj, "truss.project", "workflows/default.json"),
+		`{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"records-validate","onFailure":"skip"},{"id":"after","builtin":"project-check","after":["check"]},{"id":"free","builtin":"project-check"}]}`)
+	data := filepath.Join(root, "data")
+	st := newStack(nil, "127.0.0.1:1", nil)
+	st.dataDir = data
+	store, err := round.OpenStore(proj, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, err := store.Start("check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := httpapi.WithRoundCredentials(context.Background(), httpapi.RoundCredentials{RoundID: start.Round.ID, Fencing: start.Round.FencingToken, Workflow: "default"})
+	res, err := st.runProject(ctx, proj)
+	if err != nil {
+		t.Fatalf("onFailure=skip should let the run finish partially: %v", err)
+	}
+	wr, ok := res.(workflow.Result)
+	if !ok {
+		t.Fatalf("unexpected run result: %#v", res)
+	}
+	status := map[string]string{}
+	for _, s := range wr.Steps {
+		status[s.ID] = s.Status
+	}
+	if status["check"] != "failed" || status["after"] != "skipped" || status["free"] != "ok" {
+		t.Fatalf("step statuses wrong: %+v", wr.Steps)
+	}
+	runs := st.listRuns()
+	if len(runs) != 1 || runs[0].Status != runstore.StatusSucceededWithSkips || runs[0].Error != "" {
+		t.Fatalf("run record should be partial succeeded_with_skips: %+v", runs)
+	}
+	j, jerr := store.Journal(start.Round.ID)
+	if jerr != nil {
+		t.Fatal(jerr)
+	}
+	failedCheck := false
+	for _, c := range j.Checks {
+		if c.Kind == "records-validate" && !c.Passed && c.Violations == 1 && c.RunID == runs[0].RunID && strings.Contains(c.Evidence, "records-validate") {
+			failedCheck = true
+		}
+	}
+	if !failedCheck {
+		t.Fatalf("journal should record the onFailure=skip node as failed check: %+v", j.Checks)
+	}
+	runAction := ""
+	for _, a := range j.Actions {
+		if a.Kind == "run" && a.Ref == runs[0].RunID {
+			runAction = a.Result
+		}
+	}
+	if runAction != "failed" {
+		t.Fatalf("partial run journal action result=%q want failed: %+v", runAction, j.Actions)
 	}
 }

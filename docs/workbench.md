@@ -46,7 +46,7 @@ truss workbench -no-open        # 只打印 URL
 
 - `/v1/project/round/{state|journal|finish}` 对工作台 cookie 请求生效：带 `X-Truss-Project: <projectRoot>`；非工作台调用仍只接受对应 project token。Finish 使用 `outcome=ok`，Abort 用 `outcome=failed` 并写入用户填写的 summary/reason；两者都需要确认并释放当前 write round。
 - `round state` snapshot 增加 `projectRoot` 与 active `readRounds`（从 read_rounds.json 过滤 started 且 lease 未过期）；Rounds 页展示它们。
-- Run 记录来自既有 snapshot runstore 记录；Details 在浏览器端渲染 `result.steps[].status/output/error/durationMs`、result.runDir、inputs、pendingDecision 和错误；原始 JSON 仍可展开。
+- Run 记录来自既有 snapshot runstore 记录；Details 在浏览器端渲染 `result.steps[].status/output/error/durationMs`、result.runDir、inputs、pendingDecision 和错误；原始 JSON 仍可展开。`onFailure: skip` 节点失败时该节点步骤保持 `failed`（依赖节点为 `skipped`），run 顶层状态为 `succeeded_with_skips`（工作台显示 warn 徽标、不提供取消按钮、不算 active）；journal 将这种 partial run 记为 failed run action / failed check，Goal 也不会把它当作验收通过。
 - Logs 支持 level 与 project 过滤。
 
 ### Plugins（Slice 3）

@@ -1,6 +1,6 @@
 // 本文件（twc_round.go）：M30 CLI —— truss twc round start/state/journal/renew/finish 与 context（lease/fencing/context/handoff）。
 //
-// truss: v2.6.1-alpha
+// truss: v2.7.10-alpha
 package main
 
 import (
@@ -44,7 +44,7 @@ func hostRoundCall(addr, dataDir, projectDir, action string, payload map[string]
 
 func runTWCRound(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "用法: truss twc round start -node <节点> [-workflow id] [-dir 项目目录] [-session <session-id>]\n      truss twc round state [-dir 项目目录]\n      truss twc round journal [-round <id>] [-dir 项目目录]\n      truss twc round renew -round <id> -fencing <token> [-dir 项目目录]\n      truss twc round finish -round <id> [-outcome ok|failed] [-summary 文本] [-dir 项目目录]\n      truss twc context -node <节点> [-workflow id] [-dir 项目目录]")
+		fmt.Fprintln(os.Stderr, "用法: truss twc round start -node <节点> [-workflow id] [-access write|read] [-session <session-id>] [-dir 项目目录]\n      truss twc round state [-dir 项目目录]\n      truss twc round journal [-round <id>] [-dir 项目目录]\n      truss twc round renew -round <id> -fencing <token> [-dir 项目目录]\n      truss twc round finish -round <id> [-fencing <token>] [-outcome ok|failed] [-summary 文本] [-dir 项目目录]\n      truss twc context -node <节点> [-workflow id] [-dir 项目目录]\n      write round finish 需 -round 与 -fencing；read round 无需 -fencing（显式 finish/release）")
 		return 2
 	}
 	dir := "."
@@ -90,7 +90,7 @@ func runTWCRound(args []string) int {
 		actor := fs.String("actor", "", "round actor：human / agent / system")
 		goal := fs.String("goal", "", "本轮 goal 文本（可选）")
 		sessionID := fs.String("session", defaultRoundSessionID(), "round 所属 session ID（默认读取 DSH_SESSION_ID；空=unowned）")
-		access := fs.String("access", "write", "round access：write（默认；占项目写锁）或 read（独立只读记录；不占写锁、不授权编辑、30分钟过期）")
+		access := fs.String("access", "write", "round access：write（默认；占项目写锁）或 read（独立只读记录；不占写锁、不授权编辑；可显式 finish，未结束时 30 分钟 lease 自动过期）")
 		fs.StringVar(&dir, "dir", ".", "项目目录（含 truss.project/）")
 		addr := fs.String("addr", "", "运行中的 Truss 宿主地址（默认读 <data>/truss.addr，否则 127.0.0.1:7777）")
 		dataDir := fs.String("data", defaultDataDir(), "数据目录")
@@ -116,7 +116,7 @@ func runTWCRound(args []string) int {
 		id := fs.String("round", "", "start 返回的 round id")
 		outcome := fs.String("outcome", "ok", "ok 或 failed")
 		summary := fs.String("summary", "", "本轮交接摘要")
-		fencing := fs.Uint64("fencing", 0, "start 返回的 fencingToken")
+		fencing := fs.Uint64("fencing", 0, "start 返回的 fencingToken（write round 必填；read round 显式 finish 可省略）")
 		var next []string
 		fs.Func("next", "下一节点/下一步建议（可重复）", func(v string) error { next = append(next, v); return nil })
 		actor := fs.String("actor", "", "finish actor：human / agent / system")

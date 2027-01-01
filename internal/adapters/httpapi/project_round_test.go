@@ -50,7 +50,7 @@ func TestAsyncRunParsesRoundCredentials(t *testing.T) {
 	h := handleProjectRunAsync(func(ctx context.Context, dir, workflow string) (any, error) {
 		called = true
 		cred := RoundCredentialsFromContext(ctx)
-		if cred.RoundID != "r1" || cred.Fencing != 7 {
+		if cred.RoundID != "r1" || cred.Fencing != 7 || cred.Workflow != "default" {
 			t.Fatalf("round credentials lost: %+v", cred)
 		}
 		return map[string]any{"runId": "run-1"}, nil
@@ -61,6 +61,25 @@ func TestAsyncRunParsesRoundCredentials(t *testing.T) {
 	h.ServeHTTP(rr, req)
 	if rr.Code != http.StatusOK || !called {
 		t.Fatalf("async round creds failed: %d %s called=%v", rr.Code, rr.Body.String(), called)
+	}
+}
+
+func TestRunParsesRoundCredentials(t *testing.T) {
+	called := false
+	h := handleProjectRun(func(ctx context.Context, dir, workflow string) (any, error) {
+		called = true
+		cred := RoundCredentialsFromContext(ctx)
+		if cred.RoundID != "r1" || cred.Fencing != 7 || cred.Workflow != "default" || workflow != "default" {
+			t.Fatalf("round credentials lost: %+v workflow=%q", cred, workflow)
+		}
+		return map[string]any{"ok": true}, nil
+	}, "admin", false, func(token, dir string) bool { return token == "ptok" })
+	req := httptest.NewRequest(http.MethodPost, "/v1/project/run", strings.NewReader(`{"dir":"/p","workflow":"default","roundId":"r1","fencing":7}`))
+	req.Header.Set("X-Truss-Token", "ptok")
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK || !called {
+		t.Fatalf("sync round creds failed: %d %s called=%v", rr.Code, rr.Body.String(), called)
 	}
 }
 

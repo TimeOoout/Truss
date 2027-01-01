@@ -1,6 +1,6 @@
 // 本文件（store.go）：goal 文件持久化与 active goal 查询（dataDir/projects/<id>/goals）。
 //
-// truss: v2.5.8-alpha
+// truss: v2.7.10-alpha
 
 package goalservice
 
@@ -34,14 +34,16 @@ func newGoalID() string {
 	return time.Now().UTC().Format("20060102-150405") + "-" + hex.EncodeToString(buf)
 }
 
-// Active returns the newest running/waiting_human goal and its path.
-func (s *Store) Active() (*GoalState, string, error) {
+// Running returns every running goal state (sorted by file id), including stale goals left by a
+// crashed host so startup recovery can reconcile them (CR-391). waiting_human has no writer and was
+// removed from the state set.
+func (s *Store) Running() ([]*GoalState, error) {
 	ents, err := os.ReadDir(s.dir)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, "", nil
+			return nil, nil
 		}
-		return nil, "", err
+		return nil, err
 	}
 	var ids []string
 	for _, e := range ents {
@@ -50,8 +52,7 @@ func (s *Store) Active() (*GoalState, string, error) {
 		}
 	}
 	sort.Strings(ids)
-	var latest *GoalState
-	latestPath := ""
+	out := []*GoalState{}
 	for _, id := range ids {
 		raw, err := os.ReadFile(s.Path(id))
 		if err != nil {
@@ -61,12 +62,27 @@ func (s *Store) Active() (*GoalState, string, error) {
 		if json.Unmarshal(raw, &g) != nil {
 			continue
 		}
-		if g.Status == "running" || g.Status == "waiting_human" {
-			if latest == nil || g.UpdatedAt.After(latest.UpdatedAt) {
-				cp := g
-				latest = &cp
-				latestPath = s.Path(id)
-			}
+		if g.Status == "running" {
+			cp := g
+			out = append(out, &cp)
+		}
+	}
+	return out, nil
+}
+
+// Active returns the newest running goal and its path.
+func (s *Store) Active() (*GoalState, string, error) {
+	running, err := s.Running()
+	if err != nil {
+		return nil, "", err
+	}
+	var latest *GoalState
+	latestPath := ""
+	for _, g := range running {
+		if latest == nil || g.UpdatedAt.After(latest.UpdatedAt) {
+			cp := *g
+			latest = &cp
+			latestPath = s.Path(g.ID)
 		}
 	}
 	return latest, latestPath, nil

@@ -4,10 +4,11 @@
 // 内置节点通过 Builtins 钩子执行；输入可用 ${<node>.output} 引用上游输出。
 // 在全局：M21 的“项目与工作流”执行核心；当前提供引擎与运行目录，宿主 HTTP/CLI 接入在后续切片。
 //
-// 技术路线：单机确定性顺序执行（同层节点暂串行）；onFailure=skip 时中断该节点并连带跳过依赖它的节点；
+// 技术路线：单机确定性顺序执行（同层节点暂串行）；onFailure=skip 时失败节点保留 failed 状态与 Error，
+// 只连带跳过依赖它的节点；宿主据 HasFailedStep 把顶层 run 标为 partial（CR-387）；
 // 每节点可设 timeoutSeconds；结果含每步状态与输出，供事件 / round handoff 使用。
 //
-// truss: v2.0.0-alpha
+// truss: v2.7.10-alpha
 
 package workflow
 
@@ -72,7 +73,7 @@ type Options struct {
 // StepResult 是单个节点的执行结果。
 type StepResult struct {
 	ID         string          `json:"id"`
-	Status     string          `json:"status"` // ok / skipped / failed
+	Status     string          `json:"status"` // ok / skipped / failed（onFailure=skip 的失败节点保持 failed）
 	Output     json.RawMessage `json:"output,omitempty"`
 	Error      string          `json:"error,omitempty"`
 	DurationMS int64           `json:"durationMs,omitempty"`
@@ -181,8 +182,9 @@ func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, e
 			step.Status = "failed"
 			step.Error = stepErr.Error()
 			if n.OnFailure == "skip" {
-				status[n.ID] = "skipped"
-				step.Status = "skipped"
+				// CR-387：失败节点保留 failed 状态与 Error；依赖它的节点因依赖 failed 而 skipped。
+				// 宿主据此把顶层 run 标为 partial（succeeded_with_skips），journal 记录 failed check。
+				status[n.ID] = "failed"
 				res.Steps = append(res.Steps, step)
 				continue
 			}
@@ -206,6 +208,17 @@ func Run(ctx context.Context, dag *project.WorkflowDAG, opts Options) (Result, e
 		res.Steps = append(res.Steps, step)
 	}
 	return res, nil
+}
+
+// HasFailedStep reports whether any node ended failed. Run returns a nil error for
+// onFailure=skip failures, so callers use this to tell a partial run from a clean success.
+func (r Result) HasFailedStep() bool {
+	for _, s := range r.Steps {
+		if s.Status == "failed" {
+			return true
+		}
+	}
+	return false
 }
 
 // buildInput 把节点的 inputs 映射组装成 JSON 对象；值形如 ${id.output} 的整段替换为上游输出，

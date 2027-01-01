@@ -2,7 +2,7 @@
 //
 // 记录契约见 .devnote/0087-records-contract-and-workflow-order.md；模板来自 internal/contract/records。
 //
-// truss: v2.7.2-alpha
+// truss: v2.7.10-alpha
 
 package recordsbuiltins
 
@@ -182,6 +182,24 @@ func runRecordsValidate(ctx context.Context, env workflow.Env) (json.RawMessage,
 	return json.Marshal(map[string]any{"ok": true, "devnotes": len(d), "rounds": len(r), "journals": journals})
 }
 
+// terminalRunStatus reports whether a run.json status is terminal for round-journal bookkeeping.
+// succeeded_with_skips is a partial run: terminal (not active) but not a clean success (CR-387).
+func terminalRunStatus(status string) bool {
+	return status == "succeeded" || status == "failed" || status == runstore.StatusSucceededWithSkips
+}
+
+// expectedRunActionResult maps run.json status to the journal run-action result. A partial run
+// (succeeded_with_skips) records a failed run action so journals/handoffs don't treat it as clean ok.
+func expectedRunActionResult(status string) (string, bool) {
+	switch status {
+	case "succeeded":
+		return "ok", true
+	case "failed", runstore.StatusSucceededWithSkips:
+		return "failed", true
+	}
+	return "", false
+}
+
 func validateRoundJournals(store *twcround.Store) (int, error) {
 	root := store.Root()
 	ids, err := store.ListJournalIDs()
@@ -252,11 +270,8 @@ func validateRoundJournals(store *twcround.Store) (int, error) {
 			if a.Kind == "run" && a.Ref != "" {
 				runAction[a.Ref] = true
 				if st, ok := runStatus[a.Ref]; ok {
-					if st == "succeeded" && a.Result != "ok" {
-						return 0, fmt.Errorf("%s: run action %s result=%q 与 run.json succeeded 不一致", id, a.ID, a.Result)
-					}
-					if st == "failed" && a.Result != "failed" {
-						return 0, fmt.Errorf("%s: run action %s result=%q 与 run.json failed 不一致", id, a.ID, a.Result)
+					if want, known := expectedRunActionResult(st); known && a.Result != want {
+						return 0, fmt.Errorf("%s: run action %s result=%q 与 run.json %s 不一致（应为 %q）", id, a.ID, a.Result, st, want)
 					}
 				}
 			}
@@ -273,7 +288,7 @@ func validateRoundJournals(store *twcround.Store) (int, error) {
 			if rrRound != j.RoundID {
 				return 0, fmt.Errorf("%s: run %q roundId=%q 与 journal 不一致", id, rid, rrRound)
 			}
-			if st, ok := runStatus[rid]; ok && (st == "succeeded" || st == "failed") && !runAction[rid] {
+			if st, ok := runStatus[rid]; ok && terminalRunStatus(st) && !runAction[rid] {
 				return 0, fmt.Errorf("%s: 终态 run %q 缺少 run action", id, rid)
 			}
 			if j.Outcome != "" && (runStatus[rid] == "running" || runStatus[rid] == "waiting") {

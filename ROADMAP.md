@@ -3,7 +3,7 @@
 ```truss-meta
 {
   "schema": "truss.roadmap/v1",
-  "updatedAt": "2026-12-31",
+  "updatedAt": "2027-01-01",
   "currentVersion": "v2.7.10-alpha",
   "latestRound": "2026-12-31",
   "latestCommit": "12ea99e"
@@ -16,8 +16,8 @@
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
 - 当前版本：**v2.7.10-alpha**
 - 版本名：**Still_Here**
-- 发布阶段：**alpha**（v2.7.10-alpha（PATCH +1）：收口 0088 workflow inputs/RoundJournal 与 0111–0114 架构健康批次——hook 安装去重（不再安装 UserPromptSubmit）、cmd/truss 边界治理与服务分层、DSH 路由单一事实源（Go/JS 共享 fixture、/healthz stale 过滤；无 addr 记录不参与路由；移除 --route-by-session 隐式路由回退）、覆盖率基线与热点文件拆分；同步全量用户文档、修复 ScanPluginRefs 第二参数、工作台 JSON 详情滚动保持与插件 UI 壳页去黑栏。v2-19 已完成（0087/0088/0103 accepted）；v2 阶段继续 v2-20～v2-22（共享缓存 / 组件包 / 文件访问审计，延后推进）。）
-- 最后核对：2026-12-30
+- 发布阶段：**alpha**（v2.7.10-alpha（PATCH +1）：收口 0088 workflow inputs/RoundJournal 与 0111–0114 架构健康批次——hook 安装去重（不再安装 UserPromptSubmit）、cmd/truss 边界治理与服务分层、DSH 路由单一事实源（Go/JS 共享 fixture、/healthz stale 过滤；无 addr 记录不参与路由；移除 --route-by-session 隐式路由回退）、覆盖率基线与热点文件拆分；同步全量用户文档、修复 ScanPluginRefs 第二参数、工作台 JSON 详情滚动保持与插件 UI 壳页去黑栏。v2-19 已完成（0087/0088/0103 accepted）；v2 阶段继续 v2-20～v2-22（共享缓存 / 组件包 / 文件访问审计，延后推进）。 第二十轮 CR（CR-384～CR-396，P1×1/P2×7/P3×5）已修复待独立复验，CR-142 过时 backlog 已核销。）
+- 最后核对：2027-01-01
 - 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；0088 RoundJournal 校验与 records-validate 失败用例、0113 Go/JS 共享 fixture 与 stale 过滤、0114 覆盖率基线 + 阶段目标告警、重复关闭 smoke、roadmap check 通过；文档全量对齐与链接检查通过；发布由 tag `v2.7.10-alpha` 触发 Release workflow 构建并校验 exe/zip/SHA256SUMS；`cr_ledger.py check` 通过。
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
@@ -338,6 +338,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2027-01-01 | 第二十轮 CR 修复（CR-384～CR-396，P1×1/P2×7/P3×5）：DSH `hook install --host dsh -dir` 不再向上改外层 `truss.project/hook.json`（`env.ps1` 的 `GOTMPDIR` 移出仓库）；G-006 只认 `requires` 并与 repair 对齐；`build` 不再把 manifest warning 当失败；`onFailure: skip` 失败节点保留 `failed`、run 记 `succeeded_with_skips`（journal/工作台/Goal 一致）；`${node.output}` 要求 `after` 可达上游；空 decision answer 在写 claim 前拒绝（HTTP 400 / CLI exit 2）；run 准入校验 workflow 与 active round 一致；Goal 启动恢复对账 `RecoverActive` 并移除 `waiting_human`；read round 支持显式 finish/release 且空 owner 幂等；`pluginconfig` 校验声明 type/required；CR-142 过时 backlog 核销；删除 `handleDemo` 与 graph 未用函数、拆分 P-020→P-034/P-035；同步 docs 与回归测试。`truss run -workflow default .` run `20270101-064644-08f2` 通过、记录收尾后复验 run `20270101-064836-a16a` 通过；`cr_ledger.py check` OK（rounds=21 findings=388 fixed=335 policy_blockers=0）；round 20 状态为已修待独立复验；未升版本、不打 tag。 |
 | 2026-12-30 | 版本推进 `v2.7.9-alpha → v2.7.10-alpha`（PATCH +1，随后创建并推送 tag `v2.7.10-alpha` 触发 prerelease）：收口 0088 workflow inputs/RoundJournal 与 0111–0114 架构健康批次（hook 安装去重、cmd/truss 边界治理、DSH 路由单一事实源与旧兼容清理、覆盖率基线与热点拆分）；全量用户文档对齐；`ScanPluginRefs` 读取 `sdk.Call` 第二参数修复；工作台 JSON 详情内部滚动保持、插件 UI 顶部黑栏移除；新增 `phaseTargets` 阶段目标告警并在 0114 记录偏低包与补测计划；release notes 置顶 DSH 升级步骤（必须重新 `truss hook install --host dsh` 并重载/重启）。`truss run -workflow default .` run `20261230-140626-a0bb` 通过；`cr_ledger.py check`、`roadmap check`、文档链接扫描通过；发布由 tag 触发 Release workflow。 |
 | 2026-12-30 | 工作台 / 插件 UI 体验修复：workbench 在 2 秒快照重绘时保存并恢复 JSON/输出 `<pre>` 与 `.table-wrap` 的内部 `scrollTop`（同时继续保留 `details` 展开态、`window.scrollY`，输入/选择期间暂停重绘）；插件 UI 壳页移除 “Truss 插件 UI” 顶部黑栏与黑色背景，改为白色全高 iframe，`#status` 仅在出错时作为浮层提示显示；补 JS/壳页回归测试。`truss run -workflow default .` run `20261230-135116-1988` 通过；未升版本、不打 tag。 |
 | 2026-12-30 | 全量文档审查与对齐：过一遍 `README.md`、`AGENTS.md`、`CONVENTIONS.md`、`CONTRIBUTING.md`、`docs/*.md` 与独立插件/模板/e2e/PR 文档；修正 DSH 路由（无 `addr`/stale 不路由、`--route-by-session` 隐式回退移除）、CR 流程与 ledger 单一事实源、0088 inputs/RoundJournal、workspace 离线口径、服务/包布局、工作台/插件 UI 与 `/demo/` 重定向、dataDir 与 publisher 路径、manifest M-023/M-UI 与 TWC P-030..P-033、SDK wasm 细节；重写 demo/rc-checklist/licenses/refs、更新定位与 quickstart、`THIRD_PARTY_NOTICES.md`（Python standalone / x/sys 直接依赖）、`docs/notes.md`；同步 `.codereview/ledger.json` 的 `stageNote/readmeStatus` 并 `cr_ledger.py render/check`；顺手修复 `ScanPluginRefs` 读取 `sdk.Call` 第二个参数（插件名）的 bug 并补测试、更新相关代码注释/版本头。`truss run -workflow default .` run `20261230-133727-d28e` 通过，`cr_ledger.py check` OK；未升版本、不打 tag。 |

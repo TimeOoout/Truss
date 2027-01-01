@@ -3,7 +3,7 @@
 // Service 绑定一个规范项目根，通过回调获取活动 run / pendingRuns / reconcile / activity 发布；
 // 不持有 app stack/projectContext。调用方负责项目 ActMu（StartLocked/FinishLocked 的锁约定）。
 //
-// truss: v2.6.1-alpha
+// truss: v2.7.10-alpha
 
 package roundhost
 
@@ -119,6 +119,18 @@ func (s *Service) Action(action string, payload map[string]any) (any, error) {
 		}
 		return res, err
 	case "finish":
+		// read round 可显式 finish/release：命中 read round id 时直接返回终态（无需 fencing，
+		// 不写 write state/journal，也不受活动 run 阻塞）；未命中再走 write round finish。
+		if roundID := stringValue(payload, "round"); roundID != "" {
+			done, matched, rerr := store.FinishReadRound(roundID)
+			if rerr != nil {
+				return nil, rerr
+			}
+			if matched {
+				s.publish()
+				return done, nil
+			}
+		}
 		if s.activeBlocked() {
 			return nil, fmt.Errorf("项目有活动 run，先完成/中止 run 再 finish round")
 		}

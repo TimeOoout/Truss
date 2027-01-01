@@ -125,3 +125,8 @@
 - 本修复报告不替代独立验收；建议独立验收会话逐条核对 CR-384～CR-396 的修复代码与上述回归用例。
 - 验收通过后再新建 `01-acceptance-1.md`（按 append-only 编号），把 `round.json` 置为 `status:"accepted"`、findings 置 `fixed` 并补 `acceptance` 块，`ledger.json` 对应条目补 `acceptanceText`/`acceptanceEvidence`、round `closed:true` 后运行 `cr_ledger.py render` + `check` 与 `index-build`。
 - 仍建议在具备 `gcc` 的 CI/验收环境补跑 `go test -race ./...`；本机未执行 race（与上一轮相同，CGO 工具链缺失）。
+
+## 验收后补充（2027-01-01）
+
+- 验收后 CI 的 `coverage baseline` 发现 `internal/services/pluginconfig` 覆盖率为 85.9%，低于基线 86.9%——原因是 CR-394 新增的类型/required 校验分支未被测试覆盖。**没有下调基线**，改为补充边界测试：`TestResolveNilManifest`、`TestResolveEmptyProjectConfigOverride`、`TestDecodeConfigValueAndTypeNames`、`TestResolveInvalidManifestDefault`（覆盖 nil 清单、空白项目覆盖、非法/尾随 JSON、null/未知类型默认值、非法默认值）。
+- 补充后 `go test -cover ./internal/services/pluginconfig` 为 **98.6%**（70/71）；`truss run -workflow default .` run `20270101-065918-1acf` 通过。其余包覆盖与阶段目标告警未变（基线违规仅此一项）。

@@ -226,3 +226,77 @@ func TestResolveEnforcesRequired(t *testing.T) {
 		t.Fatalf("required 参数类型不符应报错: %v", err)
 	}
 }
+
+// TestResolveNilManifest：清单为空时在入口直接报错，不尝试读取声明/配置。
+func TestResolveNilManifest(t *testing.T) {
+	if _, err := Resolve(nil, nil); err == nil || !strings.Contains(err.Error(), "清单为空") {
+		t.Fatalf("nil 清单应报错: %v", err)
+	}
+}
+
+// TestResolveEmptyProjectConfigOverride：项目覆盖为空白时视为未提供，仍使用插件默认值并通过校验。
+func TestResolveEmptyProjectConfigOverride(t *testing.T) {
+	m := &manifest.Manifest{Declared: manifest.Declared{
+		Name: "empty", Publisher: "github.com/timeooout",
+		Config: manifest.ConfigSpec{"limit": {Type: "number", Default: json.RawMessage(`7`)}},
+	}}
+	proj := &project.ProjectSpec{Plugins: map[string]project.PluginRef{
+		"github.com/timeooout/empty": {Version: "1.0.0", Config: json.RawMessage("  \n")},
+	}}
+	out, err := Resolve(m, proj)
+	if err != nil {
+		t.Fatalf("空白项目覆盖不应报错: %v", err)
+	}
+	if got := decode(t, out); got["limit"].(float64) != 7 {
+		t.Fatalf("应保留插件默认值: %v", got)
+	}
+}
+
+// TestDecodeConfigValueAndTypeNames：类型判定对空白、非法 JSON、尾随内容、null/未知值的防御。
+func TestDecodeConfigValueAndTypeNames(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  string
+		ok   bool
+		typ  string
+	}{
+		{"empty", "   ", false, ""},
+		{"invalid", "{", false, ""},
+		{"trailing", "1 2", false, ""},
+		{"null", "null", true, "null"},
+		{"number", "42", true, "number"},
+		{"string", `"x"`, true, "string"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			v, ok := decodeConfigValue(json.RawMessage(tc.raw))
+			if ok != tc.ok {
+				t.Fatalf("decodeConfigValue(%q) ok=%v, want %v", tc.raw, ok, tc.ok)
+			}
+			if ok && configValueType(v) != tc.typ {
+				t.Fatalf("configValueType=%q, want %q", configValueType(v), tc.typ)
+			}
+			if !ok && configValueMatches(json.RawMessage(tc.raw), "string") {
+				t.Fatalf("非法 JSON 不应匹配任何声明类型: %q", tc.raw)
+			}
+		})
+	}
+	if got := configValueType(struct{}{}); got != "未知类型" {
+		t.Fatalf("未知 Go 类型应归类为“未知类型”，实际 %q", got)
+	}
+	if got := jsonTypeName(json.RawMessage("{")); got != "非法 JSON" {
+		t.Fatalf("非法 JSON 的类型名应为“非法 JSON”，实际 %q", got)
+	}
+}
+
+// TestResolveInvalidManifestDefault：清单默认值本身非法 JSON 时，校验阶段报类型不符并标注非法 JSON。
+func TestResolveInvalidManifestDefault(t *testing.T) {
+	m := &manifest.Manifest{Declared: manifest.Declared{
+		Name: "bad-default", Publisher: "github.com/timeooout",
+		Config: map[string]manifest.ConfigParam{"broken": {Type: "object", Default: json.RawMessage(`{`)}},
+	}}
+	_, err := Resolve(m, nil)
+	if err == nil || !strings.Contains(err.Error(), "类型不符") || !strings.Contains(err.Error(), "非法 JSON") {
+		t.Fatalf("非法默认值应被类型校验拒绝并标注非法 JSON: %v", err)
+	}
+}

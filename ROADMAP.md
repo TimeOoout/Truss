@@ -16,7 +16,7 @@
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
 - 当前版本：**v2.7.10-alpha**
 - 版本名：**Still_Here**
-- 发布阶段：**alpha**（v2.7.10-alpha（PATCH +1）：收口 0088 workflow inputs/RoundJournal 与 0111–0114 架构健康批次——hook 安装去重（不再安装 UserPromptSubmit）、cmd/truss 边界治理与服务分层、DSH 路由单一事实源（Go/JS 共享 fixture、/healthz stale 过滤；无 addr 记录不参与路由；移除 --route-by-session 隐式路由回退）、覆盖率基线与热点文件拆分；同步全量用户文档、修复 ScanPluginRefs 第二参数、工作台 JSON 详情滚动保持与插件 UI 壳页去黑栏。v2-19 已完成（0087/0088/0103 accepted）；v2 阶段继续 v2-20～v2-22（共享缓存 / 组件包 / 文件访问审计，延后推进）。 第二十轮 CR（CR-384～CR-396，P1×1/P2×7/P3×5）已修复待独立复验，CR-142 过时 backlog 已核销。）
+- 发布阶段：**alpha**（v2.7.10-alpha（PATCH +1）：收口 0088 workflow inputs/RoundJournal 与 0111–0114 架构健康批次——hook 安装去重（不再安装 UserPromptSubmit）、cmd/truss 边界治理与服务分层、DSH 路由单一事实源（Go/JS 共享 fixture、/healthz stale 过滤；无 addr 记录不参与路由；移除 --route-by-session 隐式路由回退）、覆盖率基线与热点文件拆分；同步全量用户文档、修复 ScanPluginRefs 第二参数、工作台 JSON 详情滚动保持与插件 UI 壳页去黑栏。v2-19 已完成（0087/0088/0103 accepted）；v2 阶段继续 v2-20～v2-22（共享缓存 / 组件包 / 文件访问审计，延后推进）。 第二十轮 CR（CR-384～CR-396，P1×1/P2×7/P3×5）已修复并通过独立验收（2027-01-01），CR-142 过时 backlog 已核销。）
 - 最后核对：2027-01-01
 - 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；0088 RoundJournal 校验与 records-validate 失败用例、0113 Go/JS 共享 fixture 与 stale 过滤、0114 覆盖率基线 + 阶段目标告警、重复关闭 smoke、roadmap check 通过；文档全量对齐与链接检查通过；发布由 tag `v2.7.10-alpha` 触发 Release workflow 构建并校验 exe/zip/SHA256SUMS；`cr_ledger.py check` 通过。
 <!-- END CR-LEDGER:ROADMAP-TOP -->

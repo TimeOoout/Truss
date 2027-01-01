@@ -3,7 +3,7 @@
 - 轮次：`2026-12-31`
 - 评审版本 / 基线：`v2.7.10-alpha` / `12ea99e`（上一验收基线 `083e8f5`）
 - 更新前 → 更新后版本：`v2.7.10-alpha → v2.7.10-alpha`（本轮为 alpha 阶段内 CR 修复批次，未变更发布版本号；实质编辑的 Go 源文件文件头更新为 `v2.7.10-alpha`）
-- 状态：**已修，待独立复验**。原始评审记录保留在 [README.md](README.md) 与 [RESULT.md](RESULT.md)（append-only）；本文件只记录修复。`round.json` 置为 `status = "open"`、`acceptance = null`，`ledger.json` 本轮保持 `closed = false`、findings 记为 `fixed` 待独立验收。
+- 状态：**已修，独立验收通过**（见 [01-acceptance-1.md](01-acceptance-1.md)）。原始评审记录保留在 [README.md](README.md) 与 [RESULT.md](RESULT.md)（append-only）；本文件只记录修复。`round.json` 为 `status = "accepted"`、`acceptance.outcome = "accepted"`，`ledger.json` 本轮 `closed = true`、findings 记 `fixed` 并附验收证据。
 - 执行方式：TWC write round `20270101T061217-d0da21bd`（fencing `145`，workflow `default`）；修复后 `truss run -workflow default .` 通过（[验证记录](#验证记录)）。
 - 范围边界：只修 CR-384～CR-396；同时同步因修复而失效的文档、补回归测试，并按要求更新 CR-142 台账与 TWC 规则表。未升版本、未打 tag，未改历史归档正文。
 

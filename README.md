@@ -222,7 +222,7 @@ go run ./cmd/truss workspace check .
 只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.7.10-alpha**：v2.7 插件 Web UI / 工作台与受控控制台、DSH 按项目/会话路由已交付；0088 workflow inputs/RoundJournal 与 0111–0114 架构健康批次（hook 安装去重、cmd/truss 边界与服务分层、DSH 路由单一事实源与 stale 过滤、覆盖率基线与热点拆分）收口；全量用户文档对齐；工作台 JSON 滚动保持、插件 UI 去顶部黑栏；v2-19 已完成，v2 阶段继续 v2-20～v2-22 后续增强。 第二十轮 CR（CR-384～CR-396，13 条）已修复待独立复验（round `2026-12-31`）；CR-142 已核销。
+当前为 **v2.7.10-alpha**：v2.7 插件 Web UI / 工作台与受控控制台、DSH 按项目/会话路由已交付；0088 workflow inputs/RoundJournal 与 0111–0114 架构健康批次（hook 安装去重、cmd/truss 边界与服务分层、DSH 路由单一事实源与 stale 过滤、覆盖率基线与热点拆分）收口；全量用户文档对齐；工作台 JSON 滚动保持、插件 UI 去顶部黑栏；v2-19 已完成，v2 阶段继续 v2-20～v2-22 后续增强。 第二十轮 CR（CR-384～CR-396，13 条）已修复并通过独立验收（round `2026-12-31`，2027-01-01）；CR-142 已核销。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 结构

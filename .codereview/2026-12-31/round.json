@@ -3,10 +3,10 @@
   "roundId": "2026-12-31",
   "date": "2026-12-31",
   "baseCommit": "083e8f5",
-  "headCommit": "12ea99e",
-  "status": "open",
+  "headCommit": "43afcb4",
+  "status": "accepted",
   "reviewer": "independent CR (this session)",
-  "verifier": "待独立会话复验（见 01-fix-report.md）",
+  "verifier": "independent acceptance session (2027-01-01)",
   "notesFile": "README.md",
   "findings": [
     {
@@ -16,9 +16,9 @@
       "files": [
         "internal/services/hookinstall/dsh_project_config.go"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md"
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-31/01-acceptance-1.md"
     },
     {
       "id": "CR-385",
@@ -27,9 +27,9 @@
       "files": [
         "internal/contract/gate/gate.go"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md"
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-31/01-acceptance-1.md"
     },
     {
       "id": "CR-386",
@@ -38,9 +38,9 @@
       "files": [
         "internal/platform/build/assemble.go"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md"
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-31/01-acceptance-1.md"
     },
     {
       "id": "CR-387",
@@ -49,9 +49,9 @@
       "files": [
         "twc/workflow/workflow.go"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md"
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-31/01-acceptance-1.md"
     },
     {
       "id": "CR-388",
@@ -60,9 +60,9 @@
       "files": [
         "twc/project/project.go"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md"
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-31/01-acceptance-1.md"
     },
     {
       "id": "CR-389",
@@ -71,9 +71,9 @@
       "files": [
         "internal/services/runhost/decision.go"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md"
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-31/01-acceptance-1.md"
     },
     {
       "id": "CR-390",
@@ -82,9 +82,9 @@
       "files": [
         "internal/services/roundhost/admission.go"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md"
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-31/01-acceptance-1.md"
     },
     {
       "id": "CR-391",
@@ -93,9 +93,9 @@
       "files": [
         "internal/app/app.go"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md"
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-31/01-acceptance-1.md"
     },
     {
       "id": "CR-392",
@@ -104,9 +104,9 @@
       "files": [
         "twc/round/read_rounds.go"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md"
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-31/01-acceptance-1.md"
     },
     {
       "id": "CR-393",
@@ -115,9 +115,9 @@
       "files": [
         "cmd/truss/twc_round.go"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md"
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-31/01-acceptance-1.md"
     },
     {
       "id": "CR-394",
@@ -126,9 +126,9 @@
       "files": [
         "internal/services/pluginconfig/pluginconfig.go"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md"
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-31/01-acceptance-1.md"
     },
     {
       "id": "CR-395",
@@ -137,9 +137,9 @@
       "files": [
         "internal/platform/build/build.go"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md"
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-31/01-acceptance-1.md"
     },
     {
       "id": "CR-396",
@@ -148,10 +148,15 @@
       "files": [
         "docs/twc-schemas.md"
       ],
-      "status": "deferred",
-      "disposition": "已修，待独立复验（见 01-fix-report.md）",
-      "evidence": "01-fix-report.md"
+      "status": "fixed",
+      "disposition": "已修，验收通过",
+      "evidence": "2026-12-31/01-acceptance-1.md"
     }
   ],
-  "acceptance": null
+  "acceptance": {
+    "acceptedByRole": "verifier",
+    "outcome": "accepted",
+    "evidence": "2026-12-31/01-acceptance-1.md",
+    "date": "2027-01-01"
+  }
 }

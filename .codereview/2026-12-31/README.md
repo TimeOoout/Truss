@@ -41,3 +41,7 @@
 ## 后续修复（2027-01-01 追加）
 
 CR-384～CR-396 已由修复会话处理并补回归测试，逐条根因、修复与验证见 [01-fix-report.md](01-fix-report.md)；原始评审正文保持不变。`round.json` 置为 `open`（`acceptance: null`），findings 记 `deferred` + disposition 指向修复报告，`.codereview/ledger.json` 中本轮保持 `closed: false`、13 条均为 `fixed` 待独立复验。修复后的 `truss run -workflow default .` 通过（run `20270101-064644-08f2`）。
+
+## 独立验收（2027-01-01 追加）
+
+CR-384～CR-396 已通过独立验收（见 [01-acceptance-1.md](01-acceptance-1.md)）：修复提交 `43afcb4`，`default` workflow run `20270101-065421-5775` 8 节点全过；`round.json` `status=accepted`、13 条 finding 均为 `fixed`，ledger 该轮 `closed=true`。

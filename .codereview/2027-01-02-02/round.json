@@ -1,0 +1,18 @@
+{
+  "schema": "truss.cr-round/v1",
+  "roundId": "2027-01-02-02",
+  "date": "2027-01-02",
+  "baseCommit": "b2fad2e398c9a74793ed7c34833275c6bbebd3d0",
+  "headCommit": "b447365b62a27510bdcddad69849289d8ec2fbe8",
+  "status": "accepted",
+  "reviewer": "independent CR reviewer (cr-review-0116, 2027-01-02)",
+  "verifier": "independent acceptance verifier (cr-verify-0116, 2027-01-02)",
+  "notesFile": "README.md",
+  "findings": [],
+  "acceptance": {
+    "acceptedByRole": "verifier",
+    "outcome": "accepted",
+    "evidence": "2027-01-02-02/01-acceptance-1.md",
+    "date": "2027-01-02"
+  }
+}

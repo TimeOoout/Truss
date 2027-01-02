@@ -16,10 +16,10 @@
     "version": "v2.7.12-alpha",
     "versionName": "Still_Here",
     "stage": "alpha",
-    "stageNote": "v2.7.12-alpha（PATCH +1）：工作台 0117 体验升级——本机回环免登录（工作台与插件 UI 独立直开、短名 302 规范 URL、Sec-Fetch-Site/Origin 与转发头校验；-require-local-auth 强制登录、daemon 与顶层 truss 透传）、Workflow 用途 description 字段与页面展示、Logs 左右分栏（中英文解释词典、2000 条内存窗口 + 200 非 HTTP/100 HTTP 采样、默认隐藏 http.request、asset token 全事件展示层脱敏）、Hooks 分组导航/宽编辑区/UTF-8 字节计数；Workflow runs 页面性能修复（snapshot runs 改轻量摘要，200 条约 920,776→85,233 字节、整份 snapshot 931,055→93,739 字节；默认 50 条 + Load more、展开按需加载/缓存/重试、摘要未变跳过整页重绘）；仓库 default workflow 新增 records-validate、index-check（只检查不写入）与 cr-ledger-check 门禁，cr-ledger 插件升级 1.0.1，docs 版本头/记录 schema/gofmt/插件版本一致性纳入本地门禁；并修复 review 发现（CSRF/会话恢复、no-store、过期 ticket 回退等）。v2-19 已完成；v2 阶段继续 v2-20～v2-22（共享缓存 / 组件包 / 文件访问审计，延后推进）。",
+    "stageNote": "v2.7.12-alpha（PATCH +1）：工作台 0117 体验升级——本机回环免登录（工作台与插件 UI 独立直开、短名 302 规范 URL、Sec-Fetch-Site/Origin 与转发头校验；-require-local-auth 强制登录、daemon 与顶层 truss 透传）、Workflow 用途 description 字段与页面展示、Logs 左右分栏（中英文解释词典、2000 条内存窗口 + 200 非 HTTP/100 HTTP 采样、默认隐藏 http.request、asset token 全事件展示层脱敏）、Hooks 分组导航/宽编辑区/UTF-8 字节计数；Workflow runs 页面性能修复（snapshot runs 改轻量摘要，200 条约 920,776→85,233 字节、整份 snapshot 931,055→93,739 字节；默认 50 条 + Load more、展开按需加载/缓存/重试、摘要未变跳过整页重绘）；仓库 default workflow 新增 records-validate、index-check（只检查不写入）与 cr-ledger-check 门禁，cr-ledger 插件升级 1.0.1，docs 版本头/记录 schema/gofmt/插件版本一致性纳入本地门禁；并修复 review 发现（CSRF/会话恢复、no-store、过期 ticket 回退等）。v2-19 已完成；v2 阶段继续 v2-20～v2-22（共享缓存 / 组件包 / 文件访问审计，延后推进）。2027-01-02 在 v2.7.12-alpha 后完成 0116 开发模式批次（v2-23～v2-27：三种开发模式与 AGENTS 托管块、architecture.json/arch-check、decision-gate/review-gate、plugin-check/plugin new、embedded/governance mode-boundary 与 Truss framework dogfooding）；独立 CR 2027-01-02（CR-397～CR-406，P1×1/P2×3/P3×6）由修复提交 b2fad2e（CR-397 二次加固，amend 自 7f6fd8c）修复并验收通过；首轮验收 default workflow 15 节点全通过（20270102-114509-5a52、20270102-114642-e6a3），二次验收在更新 headCommit 为 b2fad2e 后 default workflow 15 节点全通过（run 见 02-acceptance-2.md；更新前 run 20270102-115134-e0d8 按预期 REV-002，详见 .codereview/2027-01-02/01-acceptance-1.md 与 02-acceptance-2.md）；已知边界：EMBED-003/embed-smoke 依赖 0100 未启用、v1 import 边界仅 Go、plugin-check 174 条 warning（0 error）非阻塞。",
     "checked": "2027-01-02",
-    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow（11 节点，含 records-validate、index-check 与 cr-ledger check）run 20270102-093708-97a8 通过（11 节点全 ok）与 repocheck 通过；原生 DSH hook JS 测试（hooks.test.mjs）与 Go 继承/安装/路由测试、工作台 Hooks/Logs/Runs 测试通过；cr_ledger.py check 与全量覆盖率基线通过；浏览器 Edge E2E 通过（本机免登录、严格模式登录、插件 UI 直开、Logs 双栏、Hooks 编辑区、Workflow 用途、Workflow runs 首屏 50 行/按需详情/摘要未变跳重绘）；200 条 run 的 snapshot 931,055→93,739 字节；发布由 tag `v2.7.12-alpha` 触发 Release workflow 构建并校验 exe/zip/SHA256SUMS。",
-    "readmeStatus": "当前为 **v2.7.12-alpha**：工作台 0117 体验升级（本机免登录与插件 UI 独立直开、Workflow 用途说明、Logs 双栏与解释、Hooks 编辑区重做）与 Workflow runs 性能修复（轻量摘要、首屏 50 条与按需详情、未变化跳重绘）；default workflow 增加 records-validate、index-check（只检查不写入）与 cr-ledger-check 门禁，cr-ledger 插件 1.0.1；v2-19 已完成，v2 阶段继续 v2-20～v2-22 后续增强。"
+    "acceptanceBaseline": "v2.7.12-alpha 后 0116 开发模式批次（v2-23～v2-27）独立 CR 2027-01-02 验收通过：首轮验收 HEAD `7f6fd8c`、二次验收 HEAD `b2fad2e`（CR-397 残余加固 amend；评审基线 `f6e81ff`，实现基线 `ff66288`）；定向 `go test -count=1`（processgate CR-397/398/401/402、plugincheck、projecttemplates、cmd/truss explain/plugin new/governance）及二次验收 `go test -count=1 -v ./internal/services/processgate -run TestCR397`（含 hex-looking branch 子例）通过；首轮 `bin\\truss.exe`（19:28 重建；验收运行 20270102-114509-5a52、20270102-114642-e6a3）与二次验收 `bin\\truss.exe`（19:50 重建，SHA256 BF28F625…，宿主 pid 44012）上 default workflow 15 节点全通过；二次验收更新记录前 run 20270102-115134-e0d8 因旧 headCommit 非 amend 后 HEAD 祖先在 decision-gate 按预期 REV-002，更新 headCommit 后 15/15 通过（run 见 02-acceptance-2.md）；CLI 探针（plugin new junction 拒绝 + test_plugin.py 5 用例、governance default workflow GOV-002 拒绝、explain 19 规则）通过；`cr_ledger.py render`/`check` 0 错误（rounds=22, findings=398, fixed=345, p3_backlog=21, policy_blockers=0）；已知边界：EMBED-003/embed-smoke 依赖 0100 未启用、v1 import 边界仅 Go、plugin-check 174 条 warning 非阻塞。",
+    "readmeStatus": "当前为 **v2.7.12-alpha**：工作台 0117 体验升级（本机免登录与插件 UI 独立直开、Workflow 用途说明、Logs 双栏与解释、Hooks 编辑区重做）与 Workflow runs 性能修复（轻量摘要、首屏 50 条与按需详情、未变化跳重绘）；v2.7.12-alpha 后完成 0116 开发模式批次（v2-23～v2-27：三种开发模式与 AGENTS 托管块、architecture.json/arch-check、decision-gate/review-gate、plugin-check/plugin new、embedded/governance mode-boundary 与 framework dogfooding），独立 CR 2027-01-02（CR-397～CR-406）已验收通过（修复提交 `b2fad2e`，CR-397 二次加固），default workflow 最终 15 节点全通过；`v2-20`～`v2-22`（共享缓存 / 组件包 / 文件访问审计）保持延后。"
   },
   "rounds": [
     {
@@ -229,6 +229,16 @@
       "baseline": "`12ea99e`（`v2.7.10-alpha`；上一验收基线 `083e8f5`）",
       "entry": "2026-12-31/README.md",
       "status": "**验收通过（最终）**：CR-384～CR-396 已修并验收；见 [01-acceptance-1.md](2026-12-31/01-acceptance-1.md)",
+      "legacy": false,
+      "closed": true
+    },
+    {
+      "id": "2027-01-02",
+      "date": "2027-01-02",
+      "topic": "第二十一轮：0116 开发模式批次（v2-23～v2-27）独立 CR（CR-397～CR-406）",
+      "baseline": "`f6e81ff`（`v2.7.12-alpha` 评审基线；实现基线 `ff66288`；修复提交 `b2fad2e`，含 CR-397 二次加固，amend 自 `7f6fd8c`）",
+      "entry": "2027-01-02/README.md",
+      "status": "**验收通过（最终）**：CR-397～CR-406 已修并验收（含 2027-01-02 二次验收 CR-397 加固，headCommit `b2fad2e`）；见 [01-acceptance-1.md](2027-01-02/01-acceptance-1.md)、[02-acceptance-2.md](2027-01-02/02-acceptance-2.md)",
       "legacy": false,
       "closed": true
     }
@@ -5814,6 +5824,167 @@
       ],
       "acceptanceText": "通过",
       "acceptanceEvidence": "2026-12-31/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-397",
+      "round": "2027-01-02",
+      "severity": "P1",
+      "title": "accepted CR 的 `headCommit` 接受 `HEAD`/分支等符号引用，基线随引用漂移，两道门禁永久放行后续提交",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，验收通过",
+      "verification": "accepted CR 的 baseCommit/headCommit 只接受 7–40 位十六进制固定提交哈希（resolveFixedCommit），拒绝 HEAD/分支/tag/HEAD~0/refs 等符号引用；validateAcceptedCR 与 resolveBaseline 的 CR head 都使用严格解析，失败报 REV-002；baselineRef 仍允许 commit/tag/ref；补 HEAD/分支/HEAD~0/短 SHA/分支前进不漂移回归测试。二次验收（2027-01-02，HEAD b2fad2e）：resolveFixedCommit 追加“解析出的完整 SHA 必须以输入 hex 为前缀”校验，拒绝与 7–40 位 hex 同名的分支/tag 被 rev-parse 按引用解析（避免随引用漂移）；TestCR397SymbolicCommitHashesRejected 新增 hex-looking branch 子例，TestCR397 全套通过；headCommit 更新为 b2fad2e 后 default workflow 15/15 通过（run 见 02-acceptance-2.md）。",
+      "evidence": [
+        "2027-01-02/README.md",
+        "2027-01-02/01-acceptance-1.md",
+        "2027-01-02/02-acceptance-2.md"
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2027-01-02/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-398",
+      "round": "2027-01-02",
+      "severity": "P2",
+      "title": "门禁 glob 与 arch-check/文档语义不一致：`?` 被当字面量；`//`、尾 `/` 合法性相反",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，验收通过",
+      "verification": "processgate 的 compileGlob/matches 复用 twc/project.ValidateArchPattern/MatchGlob：支持 `?`（Unicode rune）、`**` 零段、清理 `//`/`.`/尾 `/`，仍拒绝绝对路径/盘符/`..`/NUL；sensitivePaths/decisionPaths/excludePaths 统一；补跨实现一致性测试。",
+      "evidence": [
+        "2027-01-02/README.md",
+        "2027-01-02/01-acceptance-1.md"
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2027-01-02/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-399",
+      "round": "2027-01-02",
+      "severity": "P2",
+      "title": "governance 的 `governance.forbidTrussRuntime` 在默认 workflow 下不执行（GOV-002 失效）",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，验收通过",
+      "verification": "新增 GovernanceDefaultWorkflowJSON（project-check → mode-boundary）；new project/quickstart 默认与 project init -mode governance 补齐 mode-boundary；project mode governance 只提示缺节点；framework/embedded 行为不变；补 governance workflow 级测试与 docs/AGENTS 同步。",
+      "evidence": [
+        "2027-01-02/README.md",
+        "2027-01-02/01-acceptance-1.md"
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2027-01-02/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-400",
+      "round": "2027-01-02",
+      "severity": "P2",
+      "title": "`truss plugin new -force` 缺少 symlink/junction 防护，可写到目标目录之外",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，验收通过",
+      "verification": "plugin new 写入前逐级 Lstat 检查目标目录及祖先、预检 4 个目标文件均非链接/非普通文件用 safeWriteNewFile；junction 目录/祖先与 symlink 目标文件拒绝且不写到 victim；-force 仅覆盖 4 个生成文件。",
+      "evidence": [
+        "2027-01-02/README.md",
+        "2027-01-02/01-acceptance-1.md"
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2027-01-02/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-401",
+      "round": "2027-01-02",
+      "severity": "P3",
+      "title": "`decision-gate` 不校验最新 accepted CR 记录有效性，无效 CR 仍前移其基线",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，验收通过",
+      "verification": "新增共享 validateLatestAcceptedCR；decision-gate 与 review-gate 在选用最新 accepted CR 基线前都校验完整记录（含 acceptance/outcome/date/evidence、reviewer/verifier、固定 SHA/祖先、P0–P2 fixed），无效报 REV-002 且不使用/不回退；补 acceptance=null 等回归测试。",
+      "evidence": [
+        "2027-01-02/README.md",
+        "2027-01-02/01-acceptance-1.md"
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2027-01-02/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-402",
+      "round": "2027-01-02",
+      "severity": "P3",
+      "title": "未评审窗口内“新增且直接已完成”的里程碑不触发 milestone 条件",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，验收通过",
+      "verification": "detectCompletedMilestones 将基线中不存在、当前为已完成的里程碑也计入触发（From 为空）；decision-gate 要求 accepted devnote.milestones 覆盖新完成行；requireOnMilestone=false 仍可关闭；补新增已完成/覆盖/关闭测试并同步 docs/AGENTS/devnote。",
+      "evidence": [
+        "2027-01-02/README.md",
+        "2027-01-02/01-acceptance-1.md"
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2027-01-02/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-403",
+      "round": "2027-01-02",
+      "severity": "P3",
+      "title": "测试缺口：新规则 `explain` 无自动化测试；四个新发现缺回归用例；`plugin new` 未生成测试骨架",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，验收通过",
+      "verification": "新增 TestExplainDevelopmentModeRules（19 个 MODE/ARCH/SCHEMA/DOC/SIZE/DEC/REV/EMBED/GOV ID）；为 CR-397/398/399/400 增加回归测试；plugin new 生成 test_plugin.py（标准库 unittest + stub SDK，5 个用例），并在 cmd/truss 测试中实际运行。",
+      "evidence": [
+        "2027-01-02/README.md",
+        "2027-01-02/01-acceptance-1.md"
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2027-01-02/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-404",
+      "round": "2027-01-02",
+      "severity": "P3",
+      "title": "`plugin-check` warning 噪声：`DOC-001` 对分组常量/组注释误报、`SIZE-001` 扫描 `site/` 生成物",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，验收通过",
+      "verification": "DOC-001 接受 GenDecl 组注释与组内首项/共享注释（完全无注释仍报）；SIZE-001/skipDir 跳过 site、*.min.*、*.bundle.* 与带 Code generated 标记源码；补测试；仓库实测 warning 229→174（0 error），真实大源码 warning 保留。",
+      "evidence": [
+        "2027-01-02/README.md",
+        "2027-01-02/01-acceptance-1.md"
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2027-01-02/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-405",
+      "round": "2027-01-02",
+      "severity": "P3",
+      "title": "卫生与验证证据：部分改动文件未更新 `// truss:` 头；共享宿主构建早于 HEAD 且缺最终 embedded 脚手架",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，验收通过",
+      "verification": "已更新本次改动文件的 // truss: 头到 v2.7.12-alpha；最终验收前用 HEAD 源码重建 bin\\truss.exe、重启共享宿主并重跑 default workflow，run id 记录在 RESULT/验收文档。",
+      "evidence": [
+        "2027-01-02/README.md",
+        "2027-01-02/01-acceptance-1.md"
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2027-01-02/01-acceptance-1.md"
+    },
+    {
+      "id": "CR-406",
+      "round": "2027-01-02",
+      "severity": "P3",
+      "title": "预设与 dogfooding 覆盖建议：跨插件 import 未覆盖、`decisionPaths` 未含 gate 实现、`sensitivePaths` 未含 `go.mod`/`go.sum`",
+      "status": "fixed",
+      "fixed": true,
+      "statusText": "已修，验收通过",
+      "verification": "Truss architecture.json 的 sensitivePaths 增补 go.mod/go.sum，decisionPaths 增补 gate/builtin 实现、projecttemplates、runhost_adapter 与 project_mode（并同步 AGENTS）；docs/development-modes 说明跨插件 import 由契约测试/CR 把关、需要机器门禁时在 importRules 配置具体条目的口径。",
+      "evidence": [
+        "2027-01-02/README.md",
+        "2027-01-02/01-acceptance-1.md"
+      ],
+      "acceptanceText": "通过",
+      "acceptanceEvidence": "2027-01-02/01-acceptance-1.md"
     }
   ]
 }

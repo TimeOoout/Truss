@@ -76,6 +76,7 @@
 | 2026-12-24 | 第十八轮：Truss 全仓独立 CR（CR-371～CR-374） | `b3bb903`（全仓快照） | [2026-12-24/README.md](2026-12-24/README.md) | **验收通过（最终）**：CR-371～CR-374 已修并验收；见 [01-acceptance-1.md](2026-12-24/01-acceptance-1.md) |
 | 2026-12-25 | 第十九轮：工作台与周边链路外部独立 CR（CR-375～CR-383） | `c9c1430`（`v2.7.0-beta`） | [2026-12-25/README.md](2026-12-25/README.md) | **验收通过（最终）**：CR-375～CR-383 已修并验收；见 [01-acceptance-1.md](2026-12-25/01-acceptance-1.md) |
 | 2026-12-31 | 第二十轮：Truss 全仓独立 CR（CR-384～CR-396） | `12ea99e`（`v2.7.10-alpha`；上一验收基线 `083e8f5`） | [2026-12-31/README.md](2026-12-31/README.md) | **验收通过（最终）**：CR-384～CR-396 已修并验收；见 [01-acceptance-1.md](2026-12-31/01-acceptance-1.md) |
+| 2027-01-02 | 第二十一轮：0116 开发模式批次（v2-23～v2-27）独立 CR（CR-397～CR-406） | `f6e81ff`（`v2.7.12-alpha` 评审基线；实现基线 `ff66288`；修复提交 `b2fad2e`，含 CR-397 二次加固，amend 自 `7f6fd8c`） | [2027-01-02/README.md](2027-01-02/README.md) | **验收通过（最终）**：CR-397～CR-406 已修并验收（含 2027-01-02 二次验收 CR-397 加固，headCommit `b2fad2e`）；见 [01-acceptance-1.md](2027-01-02/01-acceptance-1.md)、[02-acceptance-2.md](2027-01-02/02-acceptance-2.md) |
 <!-- END CR-LEDGER:CODEREVIEW-INDEX -->
 
 最近一次评审（2026-12-20，第十一轮）的快速入口：
@@ -182,6 +183,7 @@
 <!-- BEGIN RECORDS:ROUND-INDEX -->
 | roundId | date | resultStatus | crIds | devnoteIds | runId/evidence | roadmapChanges |
 |---|---|---|---|---|---|---|
+| 2027-01-02 | 2027-01-02 | accepted | CR-397, CR-398, CR-399, CR-400, CR-401, CR-402, CR-403, CR-404, CR-405, CR-406 | 0116 | 2027-01-02/01-acceptance-1.md | — |
 | 2026-12-31 | 2026-12-31 | accepted | CR-384, CR-385, CR-386, CR-387, CR-388, CR-389, CR-390, CR-391, CR-392, CR-393, CR-394, CR-395, CR-396 | — | 2026-12-31/01-acceptance-1.md | — |
 | 2026-12-25 | 2026-12-25 | accepted | CR-375, CR-376, CR-377, CR-378, CR-379, CR-380, CR-381, CR-382, CR-383 | 0101 | 2026-12-25/01-acceptance-1.md | — |
 | 2026-12-24 | 2026-12-24 | accepted | CR-371, CR-372, CR-373, CR-374 | — | 2026-12-24/01-acceptance-1.md | — |

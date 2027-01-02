@@ -1,0 +1,183 @@
+{
+  "schema": "truss.cr-round/v1",
+  "roundId": "2027-01-02",
+  "date": "2027-01-02",
+  "baseCommit": "f6e81ff91adcf37812d80b6be5c22fada12939d0",
+  "headCommit": "b2fad2e398c9a74793ed7c34833275c6bbebd3d0",
+  "status": "accepted",
+  "reviewer": "independent CR reviewer (cr-review-0116, 2027-01-02)",
+  "verifier": "independent acceptance verifier (cr-verify-0116, 2027-01-02)",
+  "notesFile": "README.md",
+  "findings": [
+    {
+      "id": "CR-397",
+      "severity": "P1",
+      "title": "accepted CR 的 `headCommit` 接受 `HEAD`/分支等符号引用，基线随引用漂移，两道门禁永久放行后续提交",
+      "files": [
+        "internal/services/processgate/gitbase.go",
+        "internal/services/processgate/crrecords.go",
+        "internal/services/processgate/cr_regressions_test.go",
+        "docs/development-modes.md"
+      ],
+      "status": "fixed",
+      "disposition": "已修，验收通过：baseCommit/headCommit 仅接受 7–40 位 hex 固定提交哈希，HEAD/分支/tag/HEAD~0/refs 等符号引用均 REV-002；baselineRef 仍可用 tag/ref；短 SHA 解析为固定提交且分支前进后基线不漂移；回归测试与门禁实测通过。",
+      "evidence": "2027-01-02/01-acceptance-1.md",
+      "devnoteId": "0116"
+    },
+    {
+      "id": "CR-398",
+      "severity": "P2",
+      "title": "门禁 glob 与 arch-check/文档语义不一致：`?` 被当字面量；`//`、尾 `/` 合法性相反",
+      "files": [
+        "internal/services/processgate/architecture.go",
+        "internal/services/processgate/glob_test.go",
+        "internal/services/processgate/architecture_test.go",
+        "internal/services/processgate/cr_regressions_test.go"
+      ],
+      "status": "fixed",
+      "disposition": "已修，验收通过：processgate 复用 twc/project.ValidateArchPattern/MatchGlob，`?` 单 rune、`**` 零段、`//`/`.`/尾 `/` 归一化与 arch-check/文档一致；sensitivePaths/decisionPaths/excludePaths 统一；回归测试通过。",
+      "evidence": "2027-01-02/01-acceptance-1.md",
+      "devnoteId": "0116"
+    },
+    {
+      "id": "CR-399",
+      "severity": "P2",
+      "title": "governance 的 `governance.forbidTrussRuntime` 在默认 workflow 下不执行（GOV-002 失效）",
+      "files": [
+        "internal/services/projecttemplates/projecttemplates.go",
+        "internal/services/projecttemplates/projecttemplates_test.go",
+        "cmd/truss/project_mode.go",
+        "cmd/truss/project_mode_test.go",
+        "cmd/truss/newproject_test.go",
+        "cmd/truss/project_init_test.go",
+        "cmd/truss/assets/agents/governance.md",
+        "docs/development-modes.md",
+        "docs/cli.md"
+      ],
+      "status": "fixed",
+      "disposition": "已修，验收通过：governance 默认 workflow 为 project-check→mode-boundary，project init/外部模板初始化补齐、project mode 缺节点只提示不重写；配置 forbidTrussRuntime=true 后 default workflow 实测在 mode-boundary 报 GOV-002。",
+      "evidence": "2027-01-02/01-acceptance-1.md",
+      "devnoteId": "0116"
+    },
+    {
+      "id": "CR-400",
+      "severity": "P2",
+      "title": "`truss plugin new -force` 缺少 symlink/junction 防护，可写到目标目录之外",
+      "files": [
+        "cmd/truss/plugin_new.go",
+        "cmd/truss/plugin_new_test.go",
+        "cmd/truss/plugin.go",
+        "cmd/truss/help.go",
+        "docs/cli.md",
+        "docs/development-modes.md"
+      ],
+      "status": "fixed",
+      "disposition": "已修，验收通过：目标目录/祖先/目标文件逐级 Lstat，symlink/junction 与非普通文件在写入前拒绝；CLI 探针确认 junction 目标与祖先均拒绝、victim 未被改动，正常生成 4 文件且 -force 仅覆盖生成文件；回归测试通过。",
+      "evidence": "2027-01-02/01-acceptance-1.md",
+      "devnoteId": "0116"
+    },
+    {
+      "id": "CR-401",
+      "severity": "P3",
+      "title": "`decision-gate` 不校验最新 accepted CR 记录有效性，无效 CR 仍前移其基线",
+      "files": [
+        "internal/services/processgate/crrecords.go",
+        "internal/services/processgate/decisiongate.go",
+        "internal/services/processgate/reviewgate.go",
+        "internal/services/processgate/cr_regressions_test.go"
+      ],
+      "status": "fixed",
+      "disposition": "已修，验收通过：decision-gate 与 review-gate 共用 validateLatestAcceptedCR，选用最新 accepted CR 基线前完整校验记录；acceptance=null/outcome 非 accepted/P1 未修/符号提交等均 REV-002 且不使用、不回退。",
+      "evidence": "2027-01-02/01-acceptance-1.md",
+      "devnoteId": "0116"
+    },
+    {
+      "id": "CR-402",
+      "severity": "P3",
+      "title": "未评审窗口内“新增且直接已完成”的里程碑不触发 milestone 条件",
+      "files": [
+        "internal/services/processgate/triggers.go",
+        "internal/services/processgate/cr_regressions_test.go",
+        "docs/development-modes.md",
+        "AGENTS.md",
+        "cmd/truss/assets/agents/framework.md"
+      ],
+      "status": "fixed",
+      "disposition": "已修，验收通过：基线不存在、当前新增且已完成的里程碑计入触发（From 为空），decision-gate 要求 accepted devnote.milestones 覆盖、requireOnMilestone=false 可关闭；验收前 run 实测 v2-23～v2-27 触发并由 accepted 0116 覆盖。",
+      "evidence": "2027-01-02/01-acceptance-1.md",
+      "devnoteId": "0116"
+    },
+    {
+      "id": "CR-403",
+      "severity": "P3",
+      "title": "测试缺口：新规则 `explain` 无自动化测试；四个新发现缺回归用例；`plugin new` 未生成测试骨架",
+      "files": [
+        "cmd/truss/docs_test.go",
+        "cmd/truss/plugin_new.go",
+        "cmd/truss/plugin_new_test.go",
+        "internal/services/processgate/cr_regressions_test.go",
+        "internal/services/projecttemplates/projecttemplates_test.go",
+        "cmd/truss/newproject_test.go",
+        "cmd/truss/project_init_test.go",
+        "cmd/truss/project_mode_test.go"
+      ],
+      "status": "fixed",
+      "disposition": "已修，验收通过：新增 19 个开发模式规则 ID 的 explain 表驱动测试；CR-397/398/399/400 回归测试齐全；plugin new 生成 test_plugin.py（标准库 unittest，5 用例），仓库测试与独立 Python 运行均通过。",
+      "evidence": "2027-01-02/01-acceptance-1.md",
+      "devnoteId": "0116"
+    },
+    {
+      "id": "CR-404",
+      "severity": "P3",
+      "title": "`plugin-check` warning 噪声：`DOC-001` 对分组常量/组注释误报、`SIZE-001` 扫描 `site/` 生成物",
+      "files": [
+        "internal/services/plugincheck/godoc.go",
+        "internal/services/plugincheck/scan.go",
+        "internal/services/plugincheck/size.go",
+        "internal/services/plugincheck/plugincheck_test.go"
+      ],
+      "status": "fixed",
+      "disposition": "已修，验收通过：DOC-001 接受 GenDecl 组注释/组内共享注释（完全无注释仍报）；SIZE-001/skipDir 跳过 site、*.min.*、*.bundle.* 与 Code generated 标记文件；实测 plugin-check 0 error、warning 229→174（DOC-001 159 / SIZE-001 15），真实大源码 warning 保留。",
+      "evidence": "2027-01-02/01-acceptance-1.md",
+      "devnoteId": "0116"
+    },
+    {
+      "id": "CR-405",
+      "severity": "P3",
+      "title": "卫生与验证证据：部分改动文件未更新 `// truss:` 头；共享宿主构建早于 HEAD 且缺最终 embedded 脚手架",
+      "files": [
+        "internal/host/pluginruntime.go",
+        "internal/app/runhost_adapter.go",
+        "cmd/truss/help.go",
+        "internal/services/projecttemplates/template.go",
+        "twc/project/project.go",
+        "docs/architecture.md"
+      ],
+      "status": "fixed",
+      "disposition": "已修，验收通过：本轮改动文件 `// truss:` 头统一为 v2.7.12-alpha；bin\\truss.exe 用修复源码重建（含 embedded 脚手架/固定哈希/junction 防护标记），共享宿主重启后 HEAD 7f6fd8c 的 default workflow 验收运行通过；附带把插件工具调用预算 120s→600s 与 test 节点超时对齐（见验收记录“额外修复”）。",
+      "evidence": "2027-01-02/01-acceptance-1.md",
+      "devnoteId": "0116"
+    },
+    {
+      "id": "CR-406",
+      "severity": "P3",
+      "title": "预设与 dogfooding 覆盖建议：跨插件 import 未覆盖、`decisionPaths` 未含 gate 实现、`sensitivePaths` 未含 `go.mod`/`go.sum`",
+      "files": [
+        "truss.project/architecture.json",
+        "AGENTS.md",
+        "cmd/truss/assets/agents/framework.md",
+        "docs/development-modes.md"
+      ],
+      "status": "fixed",
+      "disposition": "已修，验收通过：Truss architecture.json 的 sensitivePaths 增补 go.mod/go.sum，decisionPaths 增补 processgate/archcheck/modecheck/plugincheck/projecttemplates、runhost_adapter 与 project_mode 等；docs/AGENTS 明确跨插件 import 由契约测试与 review 把关、需要机器门禁时配置具体 importRules 条目。",
+      "evidence": "2027-01-02/01-acceptance-1.md",
+      "devnoteId": "0116"
+    }
+  ],
+  "acceptance": {
+    "acceptedByRole": "verifier",
+    "outcome": "accepted",
+    "evidence": "2027-01-02/01-acceptance-1.md",
+    "date": "2027-01-02"
+  }
+}

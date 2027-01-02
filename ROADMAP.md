@@ -5,8 +5,8 @@
   "schema": "truss.roadmap/v1",
   "updatedAt": "2027-01-02",
   "currentVersion": "v2.7.12-alpha",
-  "latestRound": "2026-12-31",
-  "latestCommit": "43afcb4"
+  "latestRound": "2027-01-02",
+  "latestCommit": "b2fad2e398c9a74793ed7c34833275c6bbebd3d0"
 }
 ```
 
@@ -16,13 +16,13 @@
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
 - 当前版本：**v2.7.12-alpha**
 - 版本名：**Still_Here**
-- 发布阶段：**alpha**（v2.7.12-alpha（PATCH +1）：工作台 0117 体验升级——本机回环免登录（工作台与插件 UI 独立直开、短名 302 规范 URL、Sec-Fetch-Site/Origin 与转发头校验；-require-local-auth 强制登录、daemon 与顶层 truss 透传）、Workflow 用途 description 字段与页面展示、Logs 左右分栏（中英文解释词典、2000 条内存窗口 + 200 非 HTTP/100 HTTP 采样、默认隐藏 http.request、asset token 全事件展示层脱敏）、Hooks 分组导航/宽编辑区/UTF-8 字节计数；Workflow runs 页面性能修复（snapshot runs 改轻量摘要，200 条约 920,776→85,233 字节、整份 snapshot 931,055→93,739 字节；默认 50 条 + Load more、展开按需加载/缓存/重试、摘要未变跳过整页重绘）；仓库 default workflow 新增 records-validate、index-check（只检查不写入）与 cr-ledger-check 门禁，cr-ledger 插件升级 1.0.1，docs 版本头/记录 schema/gofmt/插件版本一致性纳入本地门禁；并修复 review 发现（CSRF/会话恢复、no-store、过期 ticket 回退等）。v2-19 已完成；v2 阶段继续 v2-20～v2-22（共享缓存 / 组件包 / 文件访问审计，延后推进）。）
+- 发布阶段：**alpha**（v2.7.12-alpha（PATCH +1）：工作台 0117 体验升级——本机回环免登录（工作台与插件 UI 独立直开、短名 302 规范 URL、Sec-Fetch-Site/Origin 与转发头校验；-require-local-auth 强制登录、daemon 与顶层 truss 透传）、Workflow 用途 description 字段与页面展示、Logs 左右分栏（中英文解释词典、2000 条内存窗口 + 200 非 HTTP/100 HTTP 采样、默认隐藏 http.request、asset token 全事件展示层脱敏）、Hooks 分组导航/宽编辑区/UTF-8 字节计数；Workflow runs 页面性能修复（snapshot runs 改轻量摘要，200 条约 920,776→85,233 字节、整份 snapshot 931,055→93,739 字节；默认 50 条 + Load more、展开按需加载/缓存/重试、摘要未变跳过整页重绘）；仓库 default workflow 新增 records-validate、index-check（只检查不写入）与 cr-ledger-check 门禁，cr-ledger 插件升级 1.0.1，docs 版本头/记录 schema/gofmt/插件版本一致性纳入本地门禁；并修复 review 发现（CSRF/会话恢复、no-store、过期 ticket 回退等）。v2-19 已完成；v2 阶段继续 v2-20～v2-22（共享缓存 / 组件包 / 文件访问审计，延后推进）。2027-01-02 在 v2.7.12-alpha 后完成 0116 开发模式批次（v2-23～v2-27：三种开发模式与 AGENTS 托管块、architecture.json/arch-check、decision-gate/review-gate、plugin-check/plugin new、embedded/governance mode-boundary 与 Truss framework dogfooding）；独立 CR 2027-01-02（CR-397～CR-406，P1×1/P2×3/P3×6）由修复提交 b2fad2e（CR-397 二次加固，amend 自 7f6fd8c）修复并验收通过；首轮验收 default workflow 15 节点全通过（20270102-114509-5a52、20270102-114642-e6a3），二次验收在更新 headCommit 为 b2fad2e 后 default workflow 15 节点全通过（run 见 02-acceptance-2.md；更新前 run 20270102-115134-e0d8 按预期 REV-002，详见 .codereview/2027-01-02/01-acceptance-1.md 与 02-acceptance-2.md）；已知边界：EMBED-003/embed-smoke 依赖 0100 未启用、v1 import 边界仅 Go、plugin-check 174 条 warning（0 error）非阻塞。）
 - 最后核对：2027-01-02
-- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow（11 节点，含 records-validate、index-check 与 cr-ledger check）run 20270102-093708-97a8 通过（11 节点全 ok）与 repocheck 通过；原生 DSH hook JS 测试（hooks.test.mjs）与 Go 继承/安装/路由测试、工作台 Hooks/Logs/Runs 测试通过；cr_ledger.py check 与全量覆盖率基线通过；浏览器 Edge E2E 通过（本机免登录、严格模式登录、插件 UI 直开、Logs 双栏、Hooks 编辑区、Workflow 用途、Workflow runs 首屏 50 行/按需详情/摘要未变跳重绘）；200 条 run 的 snapshot 931,055→93,739 字节；发布由 tag `v2.7.12-alpha` 触发 Release workflow 构建并校验 exe/zip/SHA256SUMS。
+- 验收基线：v2.7.12-alpha 后 0116 开发模式批次（v2-23～v2-27）独立 CR 2027-01-02 验收通过：首轮验收 HEAD `7f6fd8c`、二次验收 HEAD `b2fad2e`（CR-397 残余加固 amend；评审基线 `f6e81ff`，实现基线 `ff66288`）；定向 `go test -count=1`（processgate CR-397/398/401/402、plugincheck、projecttemplates、cmd/truss explain/plugin new/governance）及二次验收 `go test -count=1 -v ./internal/services/processgate -run TestCR397`（含 hex-looking branch 子例）通过；首轮 `bin\truss.exe`（19:28 重建；验收运行 20270102-114509-5a52、20270102-114642-e6a3）与二次验收 `bin\truss.exe`（19:50 重建，SHA256 BF28F625…，宿主 pid 44012）上 default workflow 15 节点全通过；二次验收更新记录前 run 20270102-115134-e0d8 因旧 headCommit 非 amend 后 HEAD 祖先在 decision-gate 按预期 REV-002，更新 headCommit 后 15/15 通过（run 见 02-acceptance-2.md）；CLI 探针（plugin new junction 拒绝 + test_plugin.py 5 用例、governance default workflow GOV-002 拒绝、explain 19 规则）通过；`cr_ledger.py render`/`check` 0 错误（rounds=22, findings=398, fixed=345, p3_backlog=21, policy_blockers=0）；已知边界：EMBED-003/embed-smoke 依赖 0100 未启用、v1 import 边界仅 Go、plugin-check 174 条 warning 非阻塞。
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 - 阶段：**v2 受控协作与工作台**（v2.7 版本段已验收收口）
-- 当前目标：`v2.7.12-alpha` 后的开发模式批次已完成 `v2-23`～`v2-27` 实现（[0116](.devnote/0116-development-modes.md)：模式声明/AGENTS/CLI、`architecture.json`/`arch-check`、决策记录与大改 CR 门禁、插件规范/脚手架、embedded/governance 边界与 Truss framework dogfooding），正在按 0116 完成独立 CR 验收与收口；`v2-20`～`v2-22`（共享缓存 / 组件包 / 文件访问审计）保持延后，v2 全部完成后再进入 v3（TWC L2/L2.5）。
+- 当前目标：`v2.7.12-alpha` 后的开发模式批次（`v2-23`～`v2-27`）已实现并通过独立 CR `2027-01-02` 验收（[0116](.devnote/0116-development-modes.md)：模式声明/AGENTS/CLI、`architecture.json`/`arch-check`、决策记录与大改 CR 门禁、插件规范/脚手架、embedded/governance 边界与 Truss framework dogfooding；CR-397～CR-406 全部修复，修复提交 `b2fad2e`）；`v2-20`～`v2-22`（共享缓存 / 组件包 / 文件访问审计）保持延后，v2 全部完成后再进入 v3（TWC L2/L2.5）。
 
 ## 0.1 文档规则
 
@@ -61,9 +61,9 @@
 ### 当前断点
 
 - **v2.7 已验收收口**：里程碑 `v2-15`～`v2-18`；第十九轮 CR-375～CR-383 于 2026-12-28 验收通过，记录见 [01-acceptance-1.md](.codereview/2026-12-25/01-acceptance-1.md)；当前版本 `v2.7.12-alpha`。
-- **v2 尚未结束**：`v2-19` 已完成（0087/0088/0103 均 accepted）；`v2-23`～`v2-27` 三种开发模式已实现并进入独立 CR 收口（0116 accepted，framework 含决策记录与大改 CR 门禁）；`v2-20`～`v2-22`（共享缓存 / 组件包 / 文件访问审计）保持延后，之后才进入 v3（`v3-01`～`v3-03`）。
+- **v2 尚未结束**：`v2-19` 已完成（0087/0088/0103 均 accepted）；`v2-23`～`v2-27` 三种开发模式已实现并通过独立 CR `2027-01-02` 验收（0116 accepted，framework 含决策记录与大改 CR 门禁）；`v2-20`～`v2-22`（共享缓存 / 组件包 / 文件访问审计）保持延后，之后才进入 v3（`v3-01`～`v3-03`）。
 - **当前补丁批次**：`v2.7.12-alpha` 发布工作台 0117 体验升级（本机回环免登录与插件 UI 独立直开、Workflow 用途说明、Logs 双栏与中英文解释、Hooks 分组宽编辑区）与 Workflow runs 性能修复（轻量摘要、首屏 50 条、详情按需加载、摘要未变跳过重绘），仓库 default workflow 增加 records-validate/index-check/cr-ledger-check 门禁（cr-ledger 1.0.1）；`v2.7.11-alpha` 将 DSH hook 桥替换为 Truss 原生插件并支持子会话继承父会话 write round，补齐插件构建/刷新与旧 bundle 重载指引，归档 devnote 0116（draft），修复 CR ledger README 生成物与 `hookinstall` 覆盖率基线；`v2.7.10-alpha` 收口 0088 workflow inputs/RoundJournal、0111–0114 架构健康批次与全量文档/工作台修复；`v2.7.9-alpha` 为实例注册表 019/020 修复；使用反馈 009–018 留在前序版本（见变更记录）。
-- **当前开发批次**：`v2-23`～`v2-27` 已按 [0116](.devnote/0116-development-modes.md)（accepted）实现并进入 CR 验收：模式声明与脚手架、framework 架构规则、决策记录与大改 CR 门禁、插件规范与脚手架、embedded/governance 专属检查与 Truss dogfooding；开发模式优先于延后的 `v2-20`～`v2-22`。
+- **当前开发批次**：`v2-23`～`v2-27` 已按 [0116](.devnote/0116-development-modes.md)（accepted）实现并通过独立 CR `2027-01-02` 验收（CR-397～CR-406 全部修复；修复提交 `b2fad2e`，首/二次验收记录见 [.codereview/2027-01-02/](.codereview/2027-01-02/RESULT.md)）：模式声明与脚手架、framework 架构规则、决策记录与大改 CR 门禁、插件规范与脚手架、embedded/governance 专属检查与 Truss dogfooding；开发模式优先于延后的 `v2-20`～`v2-22`。
 - **未规划想法**（不构成本文件路线）：临时、尚未排期的条目只记在 [docs/notes.md](docs/notes.md)。
 
 ## 里程碑
@@ -89,7 +89,7 @@
 | v2-26 | v2 后续 | 已完成 | framework 插件规范与脚手架（0116 切片 3）：`SCHEMA-*`/`DOC-*`/`SIZE-*`、`truss plugin new`、第一方插件合规；export/plugin-contract 待导出能力落地 |
 | v2-27 | v2 后续 | 已完成 | embedded/governance 专属检查与收口（0116 切片 4）：`EMBED-*`/`GOV-*`、模式切换检查、Truss dogfooding；embed-smoke 依赖 0100 |
 
-**v2.7 收口 ≠ v2 结束**：`v2-15`～`v2-18` 是 v2.7 版本段的交付；`v2-19` 已收尾，`v2-23`～`v2-27`（0116 三种开发模式，framework 含决策/CR 门禁）已实现并进入 CR 收口，`v2-20`～`v2-22`（共享缓存 / 组件包 / 文件访问审计）保留延后，之后才进入 v3。
+**v2.7 收口 ≠ v2 结束**：`v2-15`～`v2-18` 是 v2.7 版本段的交付；`v2-19` 已收尾，`v2-23`～`v2-27`（0116 三种开发模式，framework 含决策/CR 门禁）已实现并通过独立 CR `2027-01-02` 验收，`v2-20`～`v2-22`（共享缓存 / 组件包 / 文件访问审计）保留延后，之后才进入 v3。
 v2.7 版本段验收：第十九轮 CR-375～CR-383 于 2026-12-28 验收通过、本轮闭合；全量测试、vet、Linux build、default workflow 与真实浏览器 smoke 通过。
 
 ### 尚未开始：v3 与 v4
@@ -297,6 +297,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-ROUNDS -->
 | roundId | date | resultStatus | crIds | devnoteIds | runId/evidence | roadmapChanges |
 |---|---|---|---|---|---|---|
+| 2027-01-02 | 2027-01-02 | accepted | CR-397, CR-398, CR-399, CR-400, CR-401, CR-402, CR-403, CR-404, CR-405, CR-406 | 0116 | 2027-01-02/01-acceptance-1.md | — |
 | 2026-12-31 | 2026-12-31 | accepted | CR-384, CR-385, CR-386, CR-387, CR-388, CR-389, CR-390, CR-391, CR-392, CR-393, CR-394, CR-395, CR-396 | — | 2026-12-31/01-acceptance-1.md | — |
 | 2026-12-25 | 2026-12-25 | accepted | CR-375, CR-376, CR-377, CR-378, CR-379, CR-380, CR-381, CR-382, CR-383 | 0101 | 2026-12-25/01-acceptance-1.md | — |
 | 2026-12-24 | 2026-12-24 | accepted | CR-371, CR-372, CR-373, CR-374 | — | 2026-12-24/01-acceptance-1.md | — |
@@ -347,6 +348,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2027-01-02 | 0116 开发模式批次独立 CR 收口（round `2027-01-02`，CR-397～CR-406，P1×1/P2×3/P3×6 全部修复）：CR 记录 `baseCommit`/`headCommit` 强制 7–40 位 hex 固定提交哈希并校验解析前缀（拒绝 `HEAD`/分支/tag/hex 同名引用漂移），decision/review 两门禁共用 accepted CR 有效性校验；processgate glob 复用 `twc/project`（`?`、`//`/尾 `/`、`**` 零段一致）；governance 默认 workflow 接入 `mode-boundary`（GOV-002 生效）；`truss plugin new` 防 symlink/junction 越界写并生成 `test_plugin.py`（5 用例）；新增且完成的里程碑触发、19 规则 explain 与四组回归测试、DOC/SIZE warning 收敛（229→174）；SCHEMA-001/002 对齐原规格（字段/描述/结构 vs 项目 config 覆盖类型）；工作台 snapshot 暴露 `developmentMode`；Truss `architecture.json` 将 `go.mod`/`go.sum` 与 gate/builtin 实现纳入敏感/决策路径；插件工具调用预算与 test 节点 600s 对齐。验证：独立验收 default workflow run `20270102-115727-136a` 15/15 节点全部通过（修复提交 `b2fad2e`，评审基线 `f6e81ff`；首/二次验收见 [.codereview/2027-01-02/](.codereview/2027-01-02/RESULT.md)）；`cr_ledger.py check` rounds=22/findings=398/policy_blockers=0；版本保持 `v2.7.12-alpha`，tag 未移动。 |
 | 2027-01-02 | 开发模式 v2-23～v2-27 实现并进入 CR 收口（0116 accepted）：新增 `developmentMode` 与 `MODE-001`；AGENTS base+框架/embedded/governance overlay 托管块、`quickstart/new project/project init --mode`、`truss project mode`；`architecture.json` v1 与 `arch-check`（`ARCH-000/001/002`、`MODE-002/003`）；`decision-gate`/`review-gate`（`DEC-001/002`、`REV-001/002`）：敏感路径/里程碑/模式切换须 accepted devnote，默认 >10 文件或 >500 行大改须 accepted 独立 CR（基线取最近 accepted CR 与 `baselineRef` 较新者）；`plugin-check`（`SCHEMA-001/002`、`DOC-001`、`SIZE-001`）与 `truss plugin new`；`mode-boundary`（`EMBED-001/002`、`GOV-001/002`）；Truss 仓库切换 `framework` 并接入 `architecture.json` 与门禁节点，AGENTS 迁移到托管块。验证：default workflow run `20270102-104030-77b6` 前 11 节点（check/arch-check/plugin-check/test/vet/cross-build/doc-sync/records-validate/index-check/decision-gate/cr-ledger-check）全 ok，`review-gate` 按预期以 `REV-001` 等待独立 CR 验收；CR 验收后重跑 default workflow 收口。 |
 | 2027-01-02 | 开发模式设计定稿（0116 accepted）：将 [0116](.devnote/0116-development-modes.md) 扩展为可执行落地规格（`developmentMode`、AGENTS 公共底座+模式 overlay/托管块、`architecture.json` v1、`arch-check`、`MODE`/`ARCH`/`SCHEMA`/`DOC`/`SIZE`/`EMBED`/`GOV` 规则）；framework 强约束新增 `decision-gate`（`DEC-*`：触及决策敏感路径/里程碑完成/模式切换须有 accepted devnote）与 `review-gate`（`REV-*`：未评审改动超过默认 10 文件或 500 行、或触及敏感路径/里程碑/模式切换后须有 accepted 独立 CR，基线为最近 accepted CR 的 headCommit 或根提交）；新增里程碑 `v2-23`～`v2-27`（模式声明与脚手架 → framework 架构规则 → 决策与大改 CR 门禁 → 插件规范与脚手架 → embedded/governance 专属检查与收口），`v2-20`～`v2-22` 保持延后；`truss run -workflow default .` run `20270102-100258-bcf9` 通过（11 节点全 ok）；`.devnote/README.md` 与 ROADMAP 索引由 `index-build` 重建。 |
 | 2027-01-02 | 版本推进 `v2.7.11-alpha → v2.7.12-alpha`（PATCH +1，随后创建并推送 tag `v2.7.12-alpha` 触发 prerelease）：工作台 0117 体验升级（本机回环免登录与插件 UI 独立直开、严格模式 `-require-local-auth`、Workflow `description` 用途说明、Logs 双栏与中英文解释/2000 条窗口/采样/脱敏、Hooks 分组宽编辑区/UTF-8 字节计数）；Workflow runs 性能修复（snapshot `runs[]` 轻量摘要，200 条约 920,776→85,233 字节、snapshot 931,055→93,739 字节；首屏 50 条 + Load more、详情按需加载/缓存/重试、摘要未变跳过整页重绘）；仓库 default workflow 增加 records-validate/index-check/cr-ledger-check 门禁，cr-ledger 升级 1.0.1；同步文档、E2E 与台账。验证：`truss run -workflow default .` run `20270102-093708-97a8` 通过（11 节点全 ok）；Edge headless E2E 本机免登录/插件 UI/Logs/Hooks/Workflow/runs（首屏 50 行、0 详情预取、展开按需加载、摘要未变跳重绘、Load more 50→100）通过；发布由 tag `v2.7.12-alpha` 触发 Release workflow 构建并校验 exe/zip/SHA256SUMS。 |

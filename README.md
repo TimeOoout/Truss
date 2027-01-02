@@ -222,7 +222,7 @@ go run ./cmd/truss workspace check .
 只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.7.12-alpha**：工作台 0117 体验升级（本机免登录与插件 UI 独立直开、Workflow 用途说明、Logs 双栏与解释、Hooks 编辑区重做）与 Workflow runs 性能修复（轻量摘要、首屏 50 条与按需详情、未变化跳重绘）；default workflow 增加 records-validate、index-check（只检查不写入）与 cr-ledger-check 门禁，cr-ledger 插件 1.0.1；v2-19 已完成，v2 阶段继续 v2-20～v2-22 后续增强。
+当前为 **v2.7.12-alpha**：工作台 0117 体验升级（本机免登录与插件 UI 独立直开、Workflow 用途说明、Logs 双栏与解释、Hooks 编辑区重做）与 Workflow runs 性能修复（轻量摘要、首屏 50 条与按需详情、未变化跳重绘）；v2.7.12-alpha 后完成 0116 开发模式批次（v2-23～v2-27：三种开发模式与 AGENTS 托管块、architecture.json/arch-check、decision-gate/review-gate、plugin-check/plugin new、embedded/governance mode-boundary 与 framework dogfooding），独立 CR 2027-01-02（CR-397～CR-406）已验收通过（修复提交 `b2fad2e`，CR-397 二次加固），default workflow 最终 15 节点全通过；`v2-20`～`v2-22`（共享缓存 / 组件包 / 文件访问审计）保持延后。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 结构

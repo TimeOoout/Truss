@@ -38,7 +38,7 @@ truss workbench -no-open        # 只打印 URL
 
 - Overview：项目/插件/run/round 计数、活动 run、最近 round、dataDir
 - Projects：已注册项目 id/name/root/source
-- Workflow runs：run 列表；Details 展示步骤/每步输出/错误/耗时/inputs/runDir；`starting` / `running` / `waiting` 的 run 可点 Stop run 取消
+- Workflow runs：默认显示最近 50 条轻量 run 摘要（runId、状态、项目、开始/结束时间、错误、待决策提示等），超出部分可 Load more（每次 +50）；展开某条 run 时才按需请求 `GET /v1/runs/{id}`，在浏览器端渲染步骤、每步输出、错误、耗时、inputs、runDir 与原始 JSON；从 Overview 跳转的 `state.openRun` 即使超出前 50 条也会显示并打开；`starting` / `running` / `waiting` 的 run 可点 Stop run 取消
 - Logs：左右分栏（左约 60%、右约 40%；≤1180px 上下堆叠）——左侧紧凑日志列表（搜索、level、project 过滤、“隐藏 HTTP 请求”开关默认隐藏 `http.request`，最新在上、当前/总数提示），右侧选中日志详情（中英文人话解释、级别/时间、全部字段与折叠原始 JSON）；默认选中最新可见条目，自动刷新/SSE 更新保持选中。原始事件名、字段与 JSON 保留，解释只是前端展示；CLI `truss logs`、日志文件与 `/v1/logs` 格式不变。详见下文“Logs（0117）”
 - Rounds & journal：各项目 rounds.json 当前/最近 round 摘要；活动 read rounds；加载 journal 摘要/next/actions/checks/decisions/原始 JSON；活动 write round 可 Finish round / Abort round / 复制 CLI 命令
 - Plugin manager：已安装插件、runtime 状态/错误、提供/依赖能力、config schema、项目级 effective config 摘要（敏感键打码）；安装内嵌包或本地 zip、启动/关闭、卸载、打开插件 UI；最近 runs/plugins 直接调用记录（含失败）
@@ -53,7 +53,7 @@ truss workbench -no-open        # 只打印 URL
 
 - Approve once / Approve for run / Reject 调用既有 `POST /v1/approvals/{id}/decision`；工作台 cookie 请求带 `X-Truss-Project: <projectRoot>` 指向 snapshot 中该审批所属项目，服务端从工作台认证派生 `decidedBy=human`（请求体里的 by 自报不生效）。工作台仍不接触 admin token。
 - Stop run 调用 `POST /v1/runs/{id}/cancel`（admin token、拥有该 run 的项目 token 或工作台 cookie 均可）。活动 run 使用可取消 context；运行中的节点会收到取消，排队等待项目 RunMu 的 starting run 也会被 context 唤醒，终态记录以 failed + context canceled 记录；已完成/不存在 run 返回 409，不再伪装成功。后台取消在下一轮刷新显示。
-- 页面默认每 2 秒自动刷新，页面不可见时暂停；顶栏 Auto-refresh 按钮可手动暂停/恢复，Refresh 可立即刷新。自动重绘保留已展开的 `<details>` 详情与页面滚动位置；焦点在输入框/下拉框或正在选中页面文本时暂缓 DOM 更新（快照仍更新，交互结束后下一个周期应用），手动 Refresh 立即重绘。操作按钮请求中禁用，成功/失败以 toast 提示；401 会话失效时先尝试 `/me` 补会话（本机免登录可自动恢复），失败才回登录页；写操作 401 补会话后提示重试。Stop run 与 Reject approval 需确认。
+- 页面默认每 2 秒自动刷新，页面不可见时暂停；顶栏 Auto-refresh 按钮可手动暂停/恢复，Refresh 可立即刷新。自动重绘保留已展开的 `<details>` 详情与页面滚动位置；焦点在输入框/下拉框或正在选中页面文本时暂缓 DOM 更新（快照仍更新，交互结束后下一个周期应用），手动 Refresh 立即重绘。Workflow runs 页在 run 摘要签名（runId、状态、开始/结束时间、错误、待决策等）未变化且没有待刷新的已打开详情时跳过整页重绘，只更新顶栏活动数/连接状态与快照时间；摘要变化或打开详情时才重绘。操作按钮请求中禁用，成功/失败以 toast 提示；401 会话失效时先尝试 `/me` 补会话（本机免登录可自动恢复），失败才回登录页；写操作 401 补会话后提示重试。Stop run 与 Reject approval 需确认。
 - Slice 1 覆盖审批与 run 控制；Slice 2–5 在其上补齐 round 控制、run/journal 详情、插件管理、Hooks 配置、Goals 控制和 SSE 实时流。
 
 ## 已交付切片（0101 Slice 2–5 / 0117）
@@ -62,7 +62,7 @@ truss workbench -no-open        # 只打印 URL
 
 - `/v1/project/round/{state|journal|finish}` 对工作台 cookie 请求生效：带 `X-Truss-Project: <projectRoot>`；非工作台调用仍只接受对应 project token。Finish 使用 `outcome=ok`，Abort 用 `outcome=failed` 并写入用户填写的 summary/reason；两者都需要确认并释放当前 write round。
 - `round state` snapshot 增加 `projectRoot` 与 active `readRounds`（从 read_rounds.json 过滤 started 且 lease 未过期）；Rounds 页展示它们。
-- Run 记录来自既有 snapshot runstore 记录；Details 在浏览器端渲染 `result.steps[].status/output/error/durationMs`、result.runDir、inputs、pendingDecision 和错误；原始 JSON 仍可展开。`onFailure: skip` 节点失败时该节点步骤保持 `failed`（依赖节点为 `skipped`），run 顶层状态为 `succeeded_with_skips`（工作台显示 warn 徽标、不提供取消按钮、不算 active）；journal 将这种 partial run 记为 failed run action / failed check，Goal 也不会把它当作验收通过。
+- Run 记录来自既有 runstore；为控制数据量与首屏渲染量，工作台 snapshot 的 `runs[]` 只返回轻量摘要（`runId`、`roundId`、`projectRoot`、`status`、`startedAt`、`finishedAt`、`error`、`pendingDecision`），不再内嵌 `result`、`inputs`、`pendingApprovals` 或步骤输出；完整记录仍由既有 `GET /v1/runs/{id}` 按需返回（`{run: ...}`）。列表每行只渲染摘要，展开后才加载并缓存详情；Details 在浏览器端渲染 `result.steps[].status/output/error/durationMs`、result.runDir、inputs、pendingDecision 和错误，原始 JSON 仅在详情加载成功后显示。`onFailure: skip` 节点失败时该节点步骤保持 `failed`（依赖节点为 `skipped`），run 顶层状态为 `succeeded_with_skips`（工作台显示 warn 徽标、不提供取消按钮、不算 active）；journal 将这种 partial run 记为 failed run action / failed check，Goal 也不会把它当作验收通过。
 - Logs 支持 level 与 project 过滤；搜索、隐藏 HTTP 请求开关、双栏详情与事件解释见下文“Logs（0117）”。
 
 ### Logs（0117）
@@ -103,4 +103,4 @@ truss workbench -no-open        # 只打印 URL
 ### Goals 与实时体验（Slice 5）
 
 - Goals 页提供模板化 start 表单，以及活跃 goal 的 Advance / Check（调用现有 `/v1/project/goal/check`，运行当前 stage workflow 并确定性验收）、Finish（outcome=done + reason）与 Abort（reason）；`X-Truss-Project` 路由对应项目，写请求沿用工作台 cookie/CSRF。
-- `GET /v1/workbench/events`：认证后的 SSE 事件流，每 2 秒推 `event: snapshot` + 最新 snapshot JSON（同普通 snapshot shape）；前端优先使用 EventSource，失败自动回退原有 2 秒 fetch 轮询；页面隐藏/手动暂停也暂停事件流。SSE 推送与 fetch 轮询都走同一套详情展开保留 + 交互暂缓渲染规则。日志页新增快捷 `/` 聚焦搜索，`R` 刷新、`P` 暂停/恢复实时、`?` 显示快捷键提示。
+- `GET /v1/workbench/events`：认证后的 SSE 事件流，每 2 秒推 `event: snapshot` + 最新 snapshot JSON（同普通 snapshot shape）；前端优先使用 EventSource，失败自动回退原有 2 秒 fetch 轮询；页面隐藏/手动暂停也暂停事件流。SSE 推送与 fetch 轮询都走同一套详情展开保留 + 交互暂缓渲染规则；Workflow runs 页对未变化的 run 摘要跳过整页重绘。日志页新增快捷 `/` 聚焦搜索，`R` 刷新、`P` 暂停/恢复实时、`?` 显示快捷键提示。

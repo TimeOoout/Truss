@@ -24,8 +24,9 @@ func TestWorkbenchJSPreservesExpandedDetailsAcrossRefresh(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := strings.Count(string(js), "<details"), strings.Count(string(js), "<details${detailKeyAttr"); got != want || got == 0 {
-		t.Fatalf("every workbench details node must carry a stable data-detail-key: got %d details, %d keyed", got, want)
+	total, keyed, runKeyed := strings.Count(string(js), "<details"), strings.Count(string(js), "<details${detailKeyAttr"), strings.Count(string(js), "<details data-run-detail=")
+	if total == 0 || total != keyed+runKeyed {
+		t.Fatalf("every workbench details node must carry a stable data-detail-key: got %d details, %d keyed, %d lazy-run-keyed", total, keyed, runKeyed)
 	}
 	dir := t.TempDir()
 	jsPath := filepath.Join(dir, "workbench.js")
@@ -57,7 +58,7 @@ const rawJs = fs.readFileSync(__WORKBENCH_JS_PATH__, 'utf8');
 const trimmed = rawJs.trimEnd();
 assert.ok(trimmed.endsWith('})();'), 'workbench.js must end with IIFE close');
 const inner = trimmed.slice(0, trimmed.length - '})();'.length);
-const code = inner + '\nglobalThis.__wb = { state, render, pollRefresh, autoRenderBlocked, captureDetailState, restoreDetailState, captureScrollState, restoreScrollState, renderOverview, renderRuns, renderRounds, renderPlugins, renderGoals, renderChoreographer, renderLogs, renderBuild, logDetailKey, detailKeyAttr };\n})();';
+const code = inner + '\nglobalThis.__wb = { state, render, pollRefresh, autoRenderBlocked, captureDetailState, restoreDetailState, captureScrollState, restoreScrollState, renderOverview, renderRuns, renderRounds, renderPlugins, renderGoals, renderChoreographer, renderLogs, renderBuild, logDetailKey, detailKeyAttr, ensureRunDetail, retryRunDetail, runSummarySignature, runListSignature, loadMoreRuns, renderSignals };\n})();';
 
 const els = new Map();
 function makeEl(tag = 'div') {
@@ -96,6 +97,7 @@ content.querySelector = (sel) => sel === 'details[open]' ? (content._details.fin
 content.contains = (node) => !!(node && node.__inContent);
 
 let activeElement = null;
+let runDetailRecord = null;
 let nextSnap = { runs: [], projects: [], plugins: [], rounds: [], logs: [], goals: [], approvals: [], workflows: [], buildSources: [], pluginConfigs: [], pluginCalls: [], builtinBundles: [] };
 const doc = {
   title: '', hidden: false, documentElement: { dataset: {}, lang: '' }, body: makeEl('body'),
@@ -116,7 +118,11 @@ const sandbox = {
   alert: () => {}, Event: function (type, init) { return Object.assign({ type }, init); },
   fetch: async (url) => {
     const u = String(url);
-    const data = u === '/v1/workbench/snapshot' ? nextSnap : (u === '/v1/workbench/me' ? { csrf: 'csrf' } : { ok: true, csrf: 'csrf' });
+    let data;
+    if (u === '/v1/workbench/snapshot') data = nextSnap;
+    else if (u === '/v1/workbench/me') data = { csrf: 'csrf' };
+    else if (u.indexOf('/v1/runs/') === 0 && runDetailRecord) data = { run: runDetailRecord };
+    else data = { ok: true, csrf: 'csrf' };
     return { ok: true, status: 200, json: async () => data };
   },
 };
@@ -129,12 +135,16 @@ vm.runInContext(code, sandbox, { filename: 'workbench.js' });
 function makeRun(status) {
   return {
     runId: 'run-a', status, projectRoot: '/p', startedAt: '2026-12-27T00:00:00Z', finishedAt: '2026-12-27T00:00:01Z',
-    inputs: { x: 1 },
-    result: { runDir: '/run/a', steps: [
-      { id: 's1', status: 'ok', durationMs: 1, output: { a: 1 } },
-      { id: 's2', status: 'ok', durationMs: 2, output: { b: 2 } },
-    ] },
   };
+}
+function makeFullRun(status) {
+  const r = makeRun(status);
+  r.inputs = { x: 1 };
+  r.result = { runDir: '/run/a', steps: [
+    { id: 's1', status: 'ok', durationMs: 1, output: { a: 1 } },
+    { id: 's2', status: 'ok', durationMs: 2, output: { b: 2 } },
+  ] };
+  return r;
 }
 function detailsByKey() {
   const out = {};
@@ -148,7 +158,13 @@ function detailsByKey() {
   assert.ok(wb, 'workbench test exports missing');
   wb.state.me = { csrf: 'csrf' };
   wb.state.view = 'runs';
-  wb.state.snap = { runs: [makeRun('done')] };
+  wb.state.runLimit = 50;
+  wb.state.runDetails = {};
+  const initialRun = makeRun('done');
+  const initialFull = makeFullRun('done');
+  runDetailRecord = initialFull;
+  wb.state.runDetails['run-a'] = { loading: false, status: 'ready', signature: wb.runSummarySignature(initialRun), record: initialFull };
+  wb.state.snap = { runs: [initialRun] };
   wb.render();
 
   let details = detailsByKey();
@@ -158,8 +174,8 @@ function detailsByKey() {
   details['run:run-a:inputs'].open = true;
   details['run:run-a:step:s1:output'].open = true;
 
-  // 2-second snapshot re-render must keep the same details open.
-  wb.state.snap = { runs: [makeRun('running')] };
+  // 2-second snapshot re-render (same run summary) must keep the same details open.
+  wb.state.snap = { runs: [makeRun('done')] };
   wb.render();
   details = detailsByKey();
   assert.strictEqual(details['run:run-a'].open, true, 'outer run detail collapsed on render');
@@ -183,17 +199,24 @@ function detailsByKey() {
   delete sandbox.getSelection;
 
   const setsBeforeTyping = content.setCount;
-  nextSnap = { runs: [makeRun('done')] };
+  nextSnap = { runs: [makeRun('succeeded')] };
+  runDetailRecord = makeFullRun('succeeded');
   activeElement = { tagName: 'INPUT', type: 'search', __inContent: true };
   await wb.pollRefresh();
   assert.strictEqual(content.setCount, setsBeforeTyping, 'polling must not replace content while typing');
-  assert.strictEqual(wb.state.snap.runs[0].status, 'done', 'snapshot should still be applied in memory');
+  assert.strictEqual(wb.state.snap.runs[0].status, 'succeeded', 'snapshot should still be applied in memory');
   assert.strictEqual(detailsByKey()['run:run-a'].open, true, 'blocked poll must leave DOM untouched');
 
   activeElement = null;
   await wb.pollRefresh();
   assert.strictEqual(content.setCount, setsBeforeTyping + 1, 'poll should render after interaction ends');
   assert.strictEqual(detailsByKey()['run:run-a'].open, true, 'details stay open across deferred render');
+  // run 摘要变化会让详情缓存失效；已打开的详情行在重绘后自动重新加载。
+  await new Promise((r) => setTimeout(r, 20));
+  details = detailsByKey();
+  assert.strictEqual(wb.state.runDetails['run-a'].status, 'ready', 'open run detail reloads after the summary changed');
+  assert.strictEqual(details['run:run-a'].open, true, 'open run row stays open after the lazy reload');
+  assert.ok(details['run:run-a:json'], 'raw JSON renders only after the lazy detail load');
 
   // Every view with expandable content carries a stable key.
   wb.state.journals = { 'p::r': { outcome: 'ok' } };

@@ -19,7 +19,7 @@
   const $ = (s, root = document) => root.querySelector(s);
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const state = { view: "overview", me: null, snap: null, logQuery: "", logLevel: "", logProject: "", logHideHttp: true, logSelected: "", lang: "en", autoRefresh: true, openRun: "", journals: {}, hookProjectId: "", hookScope: "project", hookData: null, hookLoading: "", hookLoadedKey: "", hookError: "", hookDirty: false, hookActiveKey: "", signin: {key:"signinDefault", vars:{}, error:false} };
+  const state = { view: "overview", me: null, snap: null, logQuery: "", logLevel: "", logProject: "", logHideHttp: true, logSelected: "", lang: "en", autoRefresh: true, openRun: "", runLimit: 50, runDetails: {}, runOpenIds: {}, runsRenderedSig: "", journals: {}, hookProjectId: "", hookScope: "project", hookData: null, hookLoading: "", hookLoadedKey: "", hookError: "", hookDirty: false, hookActiveKey: "", signin: {key:"signinDefault", vars:{}, error:false} };
   const dict = {
     en: {
       signinEyebrow:"LOCAL ADMIN CONSOLE", signinTitle:"Sign in to Truss Workbench",
@@ -148,6 +148,15 @@
   });
   Object.assign(dict.en, {allLevels:"All levels", allProjects:"All projects", shortcutsHint:"Shortcuts: R refresh · P pause/resume live · / filter logs · ? help"});
   Object.assign(dict.zh, {allLevels:"全部级别", allProjects:"全部项目", shortcutsHint:"快捷键：R 刷新 · P 暂停/恢复实时 · / 过滤日志 · ? 帮助"});
+  // 0117 性能修复：Workflow runs 摘要分页、按需加载详情、自动刷新跳重绘。
+  Object.assign(dict.en, {
+    runDetailLoading:"Loading run details…", runDetailLoadFail:"Failed to load run details: {message}", runDetailRetry:"Retry",
+    loadMoreRuns:"Load more runs", runShowing:"Showing {n} / {total} runs"
+  });
+  Object.assign(dict.zh, {
+    runDetailLoading:"正在加载运行详情…", runDetailLoadFail:"加载运行详情失败：{message}", runDetailRetry:"重试",
+    loadMoreRuns:"加载更多运行", runShowing:"显示 {n} / {total} 个运行"
+  });
   // 0117：Workflow 用途说明、Logs 双栏解释、Hooks 分组编辑区、本机免登录标识。
   Object.assign(dict.en, {
     localNoAuthBadge:"Local no-login",
@@ -472,13 +481,100 @@
     const stepHtml = steps.length ? `<ol>${steps.map(st => `<li><strong>${esc(st.id)}</strong> <span class="badge">${esc(st.status)}</span> <span class="muted small">${esc(st.durationMs ?? 0)} ms</span>${st.error ? ` <span class="error">${esc(st.error)}</span>` : ""}${st.output !== undefined ? `<details${detailKeyAttr("run:" + r.runId + ":step:" + st.id + ":output")}><summary>${esc(L("runOutput"))}</summary><pre class="pre">${esc(JSON.stringify(st.output, null, 2))}</pre></details>` : ""}</li>`).join("")}</ol>` : `<p class="muted">${esc(L("noSteps"))}</p>`;
     return `<div class="panel-body run-detail-body">${err}${pending}<dl class="kv"><dt>${esc(L("runDir"))}</dt><dd class="mono">${esc(result.runDir || L("noData"))}</dd><dt>${esc(L("runDuration"))}</dt><dd>${esc(r.startedAt && r.finishedAt ? Math.max(0, new Date(r.finishedAt) - new Date(r.startedAt)) : L("noData"))}</dd></dl>${inputs}<h4>${esc(L("runSteps"))}</h4>${stepHtml}</div>`;
   }
+  function runSummarySignature(r) {
+    const pending = r && r.pendingDecision ? JSON.stringify(r.pendingDecision) : "";
+    return JSON.stringify([
+      (r && r.runId) || "", (r && r.status) || "", (r && r.startedAt) || "", (r && r.finishedAt) || "",
+      (r && r.error) || "", (r && r.projectRoot) || "", (r && r.roundId) || "", pending
+    ]);
+  }
+  function runListSignature(runs) {
+    return (Array.isArray(runs) ? runs : []).map(runSummarySignature).join("\n");
+  }
+  function runSummaryById(id) {
+    const runs = (state.snap && state.snap.runs) || [];
+    return runs.find(r => r.runId === id) || null;
+  }
+  // 摘要签名变化（如 active → terminal）时让详情缓存失效；不改写 snapshot 对象。
+  function syncRunDetailCache(runs) {
+    const details = state.runDetails || (state.runDetails = {});
+    const byId = new Map((Array.isArray(runs) ? runs : []).map(r => [r.runId, r]));
+    for (const id of Object.keys(details)) {
+      const run = byId.get(id);
+      if (!run) { delete details[id]; continue; }
+      const entry = details[id];
+      if (entry && entry.signature && entry.signature !== runSummarySignature(run)) delete details[id];
+    }
+  }
+  function runDetailHtml(r) {
+    const entry = (state.runDetails || {})[r.runId];
+    if (entry && entry.status === "ready" && entry.record) {
+      return `${renderRunDetail(entry.record)}<details${detailKeyAttr("run:" + r.runId + ":json")}><summary>${esc(L("json"))}</summary><pre class="pre">${esc(JSON.stringify(entry.record, null, 2))}</pre></details>`;
+    }
+    if (entry && entry.status === "error") {
+      return `<div class="run-detail-state"><div class="error">${esc(L("runDetailLoadFail", {message: entry.error || ""}))}</div><div class="row-actions"><button class="ghost" type="button" data-action="retry-run-detail" data-run="${esc(r.runId)}">${esc(L("runDetailRetry"))}</button></div></div>`;
+    }
+    return `<div class="run-detail-state run-detail-loading muted small">${esc(L("runDetailLoading"))}</div>`;
+  }
+  function ensureRunDetail(id, force) {
+    if (!id) return;
+    const run = runSummaryById(id);
+    if (!run) return;
+    const sig = runSummarySignature(run);
+    state.runDetails = state.runDetails || {};
+    const entry = state.runDetails[id];
+    if (!force && entry) {
+      if (entry.loading) return;
+      if (entry.signature === sig && (entry.status === "ready" || entry.status === "error")) return;
+    }
+    const marker = { loading: true, status: "loading", signature: sig };
+    state.runDetails[id] = marker;
+    api(`/v1/runs/${encodeURIComponent(id)}`).then(d => {
+      if (state.runDetails[id] !== marker) return; // superseded by a newer load / invalidation
+      const current = runSummaryById(id);
+      const currentSig = current ? runSummarySignature(current) : "";
+      if (currentSig !== sig) {
+        delete state.runDetails[id];
+        if (state.view === "runs") { render(); ensureRunDetail(id); }
+        return;
+      }
+      state.runDetails[id] = { loading: false, status: "ready", signature: sig, record: (d && (d.run || d)) || {} };
+      if (state.view === "runs") render();
+    }).catch(e => {
+      if (state.runDetails[id] !== marker) return;
+      state.runDetails[id] = { loading: false, status: "error", signature: sig, error: (e && e.message) || String(e) };
+      if (state.view === "runs") render();
+      if (needsAuthRecovery(e)) actionFailure(e);
+    });
+  }
+  function retryRunDetail(id) {
+    if (!id) return;
+    delete state.runDetails[id];
+    ensureRunDetail(id, true);
+    if (state.view === "runs") render();
+  }
+  function loadMoreRuns() {
+    state.runLimit = Math.max(50, Number(state.runLimit) || 50) + 50;
+    if (state.view === "runs") render();
+  }
   function renderRuns(s) {
-    const runs = s.runs || [];
+    const runs = Array.isArray(s.runs) ? s.runs : [];
+    syncRunDetailCache(runs);
+    const limit = Math.max(50, Number(state.runLimit) || 50);
+    const pinned = new Set(Object.keys(state.runOpenIds || {}));
+    if (state.openRun) pinned.add(state.openRun);
+    const visible = runs.filter((r, idx) => idx < limit || pinned.has(r.runId));
+    const shown = visible.length;
     return `<div class="notice">${esc(L("runNotice"))}</div>
       <section class="panel"><div class="panel-head"><h2>${esc(L("runHistory"))}</h2><span class="muted small">${esc(L("runCount",{n:runs.length}))}</span></div>
       ${runs.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("runId"))}</th><th>${esc(L("status"))}</th><th>${esc(L("projectColumn"))}</th><th>${esc(L("started"))}</th><th>${esc(L("finished"))}</th><th>${esc(L("actions"))}</th><th>${esc(L("detail"))}</th></tr></thead><tbody>
-      ${runs.map(r => { const active = ["starting","running","waiting"].includes(r.status); return `<tr><td class="mono">${esc(r.runId)}</td><td><span class="badge ${runStatusClass(r.status)}">${esc(r.status)}</span></td><td class="mono">${esc(r.projectRoot || L("noData"))}</td><td>${esc(r.startedAt || "")}</td><td>${esc(r.finishedAt || L("noData"))}</td><td><div class="row-actions">${active ? `<button class="ghost danger" data-action="cancel-run" data-run="${esc(r.runId)}">${esc(L("stopRun"))}</button>` : L("noData")}</div></td><td><details${detailKeyAttr("run:" + r.runId)}${state.openRun === r.runId ? " open" : ""}><summary>${esc(L("runDetailToggle"))}</summary>${renderRunDetail(r)}<details${detailKeyAttr("run:" + r.runId + ":json")}><summary>${esc(L("json"))}</summary><pre class="pre">${esc(JSON.stringify(r, null, 2))}</pre></details></details></td></tr>`; }).join("")}
-      </tbody></table></div>` : `<div class="empty">${esc(L("noRuns"))}</div>`}</section>`;
+      ${visible.map(r => {
+        const active = ["starting","running","waiting"].includes(r.status);
+        const isOpen = pinned.has(r.runId);
+        return `<tr><td class="mono">${esc(r.runId)}</td><td><span class="badge ${runStatusClass(r.status)}">${esc(r.status)}</span></td><td class="mono">${esc(r.projectRoot || L("noData"))}</td><td>${esc(r.startedAt || "")}</td><td>${esc(r.finishedAt || L("noData"))}</td><td><div class="row-actions">${active ? `<button class="ghost danger" data-action="cancel-run" data-run="${esc(r.runId)}">${esc(L("stopRun"))}</button>` : L("noData")}</div></td><td><details data-run-detail="${esc(r.runId)}"${detailKeyAttr("run:" + r.runId)}${isOpen ? " open" : ""}><summary>${esc(L("runDetailToggle"))}</summary>${runDetailHtml(r)}</details></td></tr>`;
+      }).join("")}
+      </tbody></table></div>
+      <div class="run-table-foot"><span class="muted small">${esc(L("runShowing",{n:shown,total:runs.length}))}</span>${runs.length > limit ? `<button class="ghost" type="button" data-action="load-more-runs">${esc(L("loadMoreRuns"))}</button>` : ""}</div>` : `<div class="empty">${esc(L("noRuns"))}</div>`}</section>`;
   }
   function journalKey(projectId, roundId) { return projectId + "::" + roundId; }
   function renderJournal(j, detailPrefix) {
@@ -1067,7 +1163,22 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     const s = state.snap || {};
     const v = state.view;
     const content = $("#content");
+    const openRun = v === "runs" ? state.openRun : "";
     const openDetails = captureDetailState(content);
+    if (v === "runs") {
+      // 记住当前已展开的行（含 state.openRun）：分页外的行保持可见，重绘后缺缓存会再次触发加载。
+      const openIds = {};
+      if (openRun) openIds[openRun] = true;
+      if (openDetails && typeof openDetails.forEach === "function") {
+        openDetails.forEach(key => {
+          if (typeof key === "string" && key.indexOf("run:") === 0) {
+            const rest = key.slice(4);
+            if (rest && rest.indexOf(":") < 0) openIds[rest] = true;
+          }
+        });
+      }
+      state.runOpenIds = openIds;
+    }
     const scrollState = captureScrollState(content);
     const scrollY = typeof window.scrollY === "number" ? window.scrollY : 0;
     document.title = "Truss Workbench — " + pageTitle(v);
@@ -1084,6 +1195,7 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     else if (v === "build") content.innerHTML = renderBuild(s);
     else if (v === "hooks") content.innerHTML = renderHooks(s);
     else $("#content").textContent = L("unknownView");
+    if (v === "runs") state.runsRenderedSig = runListSignature(s.runs || []);
     restoreDetailState(content, openDetails);
     restoreScrollState(content, scrollState);
     if (v === "runs" && state.openRun) state.openRun = "";
@@ -1092,6 +1204,19 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     $$("[data-action=go-run]").forEach(el => el.onclick = (e) => { e.preventDefault(); state.openRun = el.dataset.run || ""; setView("runs"); });
     $$("[data-action=open-ui]").forEach(el => el.onclick = () => openPluginUI(el.dataset.plugin));
     $$("[data-action=cancel-run]").forEach(el => el.onclick = () => cancelRun(el));
+    $$("[data-action=retry-run-detail]").forEach(el => el.onclick = () => retryRunDetail(el.dataset.run));
+    $$("[data-action=load-more-runs]").forEach(el => el.onclick = () => loadMoreRuns());
+    $$("details[data-run-detail]").forEach(d => {
+      const onToggle = () => {
+        const id = d.dataset.runDetail;
+        if (!id) return;
+        if (d.open) { state.runOpenIds[id] = true; ensureRunDetail(id); }
+        else delete state.runOpenIds[id];
+      };
+      d.ontoggle = onToggle;
+      // 同时监听 toggle 事件，兼容只派发事件的测试替身/浏览器实现（重复触发由 loading 状态去重）。
+      if (typeof d.addEventListener === "function") d.addEventListener("toggle", onToggle);
+    });
     $$("[data-action=approval]").forEach(el => el.onclick = () => decideApproval(el));
     $$("[data-action=load-journal]").forEach(el => el.onclick = () => loadRoundJournal(el));
     $$("[data-action=round-finish]").forEach(el => el.onclick = () => roundAction(el, "finish"));
@@ -1153,6 +1278,7 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     $$("[data-log-key]").forEach(el => el.onclick = () => selectLog(el.dataset.logKey));
     const hideHttp = $("#log-hide-http"); if (hideHttp) hideHttp.onchange = () => setHideHttp(hideHttp.checked);
     if (v === "hooks") syncHookEditorUI();
+    if (v === "runs") Object.keys(state.runOpenIds || {}).forEach(id => ensureRunDetail(id));
     renderSignals();
   }
   async function loadSnap() { state.snap = await api("/v1/workbench/snapshot"); startLive(); }
@@ -1165,7 +1291,17 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     es.onopen = () => { if (liveES === es) liveReady = true; };
     es.addEventListener("snapshot", ev => {
       if (liveES !== es) return;
-      try { state.snap = JSON.parse(ev.data); if (!(state.view === "hooks" && state.hookDirty) && !autoRenderBlocked()) render(); } catch {}
+      try {
+        const next = JSON.parse(ev.data);
+        // runs 页：仅 run 摘要签名变化才整页重绘；否则只更新时间/信号，避免 2 秒级重绘打断阅读。
+        if (state.view === "runs" && runListSignature(next.runs || []) === state.runsRenderedSig) {
+          state.snap = next;
+          renderSignals();
+          return;
+        }
+        state.snap = next;
+        if (!(state.view === "hooks" && state.hookDirty) && !autoRenderBlocked()) render();
+      } catch {}
     });
     es.onerror = () => { if (liveES === es) { es.close(); liveES = null; liveReady = false; } };
   }
@@ -1193,7 +1329,7 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
       if (state.hookDirty && !confirm(L("hookDiscardConfirm"))) return;
       state.hookDraft = null; state.hookDirty = false; state.hookActiveKey = "";
     }
-    if (v !== "runs") state.openRun = "";
+    if (v !== "runs") { state.openRun = ""; state.runOpenIds = {}; }
     state.view = v;
     if (v === "hooks") ensureHooks();
     render();
@@ -1270,6 +1406,11 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     pollBusy = true;
     try {
       await loadSnap();
+      // runs 页：摘要签名未变化时跳过整页 render，只更新顶栏信号；签名变化（或上次被交互暂缓）才重绘。
+      if (state.view === "runs" && runListSignature((state.snap && state.snap.runs) || []) === state.runsRenderedSig) {
+        renderSignals();
+        return;
+      }
       if (!autoRenderBlocked()) render();
     } catch(e) {
       if (e && e.status === 401) {

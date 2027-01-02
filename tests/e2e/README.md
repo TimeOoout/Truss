@@ -11,7 +11,7 @@
 | `e2e_python_venv.py` | plugin.json `python.dependencies` → venv + pip check + project/run（需要 TRUSS_PYTHON 指向带 venv 的完整 Python） |
 | `e2e_template_workflow.py` | `truss project init` 模板 → 宿主 run check→fix→test |
 | `e2e_python_call_bus.py` | 两个 Python 插件通过真实宿主验证 `sdk.call` 与 `bus.publish/subscribe`（需 PATH 可用的 Python，端口 17923） |
-| `e2e_workbench_browser.mjs` | 真实 Edge/Chromium CDP 冒烟：默认本机免登录直接打开工作台（双语、Workflow 用途、Logs 双栏/解释/隐藏 HTTP、Hooks 分组宽编辑器、Build 只读页、本机模式标识/隐藏 Sign out）；`TRUSS_E2E_STRICT=1` 时验证严格模式登录页、管理员 token 登录与 Sign out。可选 `TRUSS_UI_PLUGIN=<短名>` 验证本机直接打开插件 UI。需先启动宿主并设置 `TRUSS_URL`；严格模式还需 `TRUSS_ADMIN_TOKEN`（可选 `TRUSS_E2E_BROWSER`） |
+| `e2e_workbench_browser.mjs` | 真实 Edge/Chromium CDP 冒烟：默认本机免登录直接打开工作台（双语、Workflow 用途、Logs 双栏/解释/隐藏 HTTP、Hooks 分组宽编辑器、Workflow runs 摘要分页/详情按需加载/摘要未变跳过重绘、Build 只读页、本机模式标识/隐藏 Sign out）；`TRUSS_E2E_STRICT=1` 时验证严格模式登录页、管理员 token 登录与 Sign out。可选 `TRUSS_UI_PLUGIN=<短名>` 验证本机直接打开插件 UI。需先启动宿主并设置 `TRUSS_URL`；严格模式还需 `TRUSS_ADMIN_TOKEN`（可选 `TRUSS_E2E_BROWSER`） |
 
 运行前先构建 `bin/truss.exe`（`go build -trimpath -ldflags "-s -w -X main.version=..." -o bin/truss.exe ./cmd/truss`），并设置需要的环境变量：
 
@@ -22,7 +22,7 @@
 
 脚本是手工 E2E 冒烟，不随 `go test ./...` 自动运行；执行 `python tests/e2e/e2e_wasm_smoke.py` 或 `node tests/e2e/e2e_workbench_browser.mjs` 等。
 
-工作台 E2E 的两种宿主模式（运行前宿主需已注册至少一个项目，且该项目至少有一条 workflow；否则 Workflow/Logs/Hooks 页面没有可验证内容；Truss 仓库自身作为已注册项目即可）：
+工作台 E2E 的两种宿主模式（运行前宿主需已注册至少一个项目，且该项目至少有一条 workflow 和至少一条 run；否则 Workflow/Logs/Hooks/Workflow runs 页面没有可验证内容；Truss 仓库自身作为已注册项目并跑过一次 workflow 即可）：
 
 - **本机免登录（默认）**：启动宿主时不加 `-require-local-auth`，直接运行 `node tests/e2e/e2e_workbench_browser.mjs`；无需 `TRUSS_ADMIN_TOKEN`。
 - **严格模式**：宿主以 `truss serve -require-local-auth` 启动，设置 `TRUSS_E2E_STRICT=1` 与 `TRUSS_ADMIN_TOKEN`（值来自 `<data>/admin.token`），脚本会验证登录页与 token 登录流程。

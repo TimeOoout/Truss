@@ -1,6 +1,6 @@
 // 本文件（workbench.go）：0099 只读工作台快照——项目、run、round、插件等聚合。
 //
-// truss: v2.6.2-alpha
+// truss: v2.7.11-alpha
 
 package app
 
@@ -179,9 +179,16 @@ func (s *stack) workbenchSnapshot() (any, error) {
 			})
 		}
 	}
-	runs := s.listRuns()
-	if len(runs) > 200 {
-		runs = runs[:200]
+	allRuns := s.listRuns()
+	if len(allRuns) > 200 {
+		allRuns = allRuns[:200]
+	}
+	// 0117 性能修复：工作台快照只带 run 摘要；完整 result/inputs/审批/步骤输出
+	// 由 GET /v1/runs/{id} 在用户展开某条 run 时按需读取，避免每次 2 秒快照
+	// 传输/解析数百 KB 并在前端为每一行预渲染完整详情。
+	runs := make([]map[string]any, 0, len(allRuns))
+	for _, rec := range allRuns {
+		runs = append(runs, workbenchRunSummary(rec))
 	}
 	goals := []map[string]any{}
 	approvals := []map[string]any{}
@@ -283,6 +290,32 @@ func (s *stack) workbenchSnapshot() (any, error) {
 		"goals": goals, "approvals": approvals, "workflows": workflows, "buildSources": buildSources,
 		"pluginConfigs": pluginConfigs, "pluginCalls": s.listWorkbenchPluginCalls(),
 	}, nil
+}
+
+// workbenchRunSummary 返回工作台列表/概览所需的轻量 run 字段；不含 result、inputs、
+// pendingApprovals 等大对象。完整记录由 /v1/runs/{id} 按需返回。
+func workbenchRunSummary(rec RunRecord) map[string]any {
+	m := map[string]any{
+		"runId":     rec.RunID,
+		"status":    rec.Status,
+		"startedAt": rec.StartedAt,
+	}
+	if rec.RoundID != "" {
+		m["roundId"] = rec.RoundID
+	}
+	if rec.ProjectRoot != "" {
+		m["projectRoot"] = rec.ProjectRoot
+	}
+	if rec.FinishedAt != nil {
+		m["finishedAt"] = rec.FinishedAt
+	}
+	if rec.Error != "" {
+		m["error"] = rec.Error
+	}
+	if rec.PendingDecision != nil {
+		m["pendingDecision"] = rec.PendingDecision
+	}
+	return m
 }
 
 func maskConfigValue(key string, raw json.RawMessage) any {

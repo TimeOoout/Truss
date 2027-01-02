@@ -62,6 +62,9 @@ func TestWorkbenchAssets0117LayoutAndCopy(t *testing.T) {
 		`.local-noauth{`,
 		`.booting{min-height:100vh;`,
 		`.workflow-purpose{`,
+		`.run-table-foot{`,
+		`.run-detail-state{`,
+		`.run-detail-loading::before{`,
 		`:root[data-theme=dark]`,
 	} {
 		if !strings.Contains(cssText, want) {
@@ -89,6 +92,8 @@ func TestWorkbenchAssets0117LayoutAndCopy(t *testing.T) {
 		`http.request`, `hideHttp`, `logHideHttp`, `data-log-key`, `logExplanation`, `localNoAuth`, `applyLocalMode`,
 		`Local no-login`, `本机免登录`, `recoverSessionAfter401`, `sessionRecovered`, `hookDiscardConfirm`,
 		`hookByteLength`, `logRedactAssetPath`, `logRedactValue`, `refreshMe`, `csrfRefreshed`, `needsAuthRecovery`,
+		`data-run-detail=`, `run-detail-loading`, `data-action="load-more-runs"`, `runDetailLoading`, `runDetailLoadFail`,
+		`runShowing`, `runsRenderedSig`, `runSummarySignature`,
 	} {
 		if !strings.Contains(jsText, want) {
 			t.Fatalf("workbench.js missing 0117 marker %q", want)

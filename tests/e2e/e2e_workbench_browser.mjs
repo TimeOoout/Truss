@@ -1,6 +1,7 @@
 // 本文件（e2e_workbench_browser.mjs）：0117 真实 Edge/Chromium CDP 冒烟——
 // 本机免登录工作台（默认）/严格模式 token 登录（TRUSS_E2E_STRICT=1）、双语切换、
-// Workflow 用途说明、Logs 双栏与筛选、Hooks 分组宽编辑器、Build 只读页；
+// Workflow 用途说明、Logs 双栏与筛选、Hooks 分组宽编辑器、Build 只读页、
+// Workflow runs 摘要分页/详情按需加载/摘要未变跳过重绘；
 // 可选 TRUSS_UI_PLUGIN=<short-name> 时验证本机直接打开插件 UI。
 //
 // 用法：先启动宿主并设置 TRUSS_URL；
@@ -167,6 +168,51 @@ try {
   const hookSwitched = await evaluate("({active: document.querySelectorAll('.hook-nav-item.active').length, textarea: !!document.querySelector('.hook-template')})");
   if (!hookSwitched.active || !hookSwitched.textarea) throw new Error("hooks template switch failed: " + JSON.stringify(hookSwitched));
 
+  await evaluate("document.querySelector('[data-view=runs]').click(); true");
+  await waitFor("document.querySelectorAll('details[data-run-detail]').length > 0", "runs summary list");
+  const runsInitial = await evaluate(`(() => {
+    const rows = [...document.querySelectorAll('details[data-run-detail]')];
+    return {rows: rows.length, firstId: rows[0]?.dataset.runDetail || '',
+      total: document.querySelector('.run-table-foot')?.textContent?.trim() || '',
+      detailBodies: document.querySelectorAll('.run-detail-body').length,
+      rawJson: [...document.querySelectorAll('details[data-detail-key]')].filter(d => (d.dataset.detailKey || '').endsWith(':json')).length,
+      runRequests: performance.getEntriesByType('resource').filter(e => e.name.includes('/v1/runs/')).length,
+      loadMore: !!document.querySelector('[data-action="load-more-runs"]')};
+  })()`);
+  if (runsInitial.rows < 1 || runsInitial.rows > 50) throw new Error("runs page should render at most 50 summary rows initially: " + JSON.stringify(runsInitial));
+  if (runsInitial.detailBodies !== 0 || runsInitial.rawJson !== 0 || runsInitial.runRequests !== 0) throw new Error("runs page must not prefetch or pre-render details/raw JSON: " + JSON.stringify(runsInitial));
+  await evaluate("document.querySelector('details[data-run-detail] summary').click(); true");
+  await waitFor("document.querySelector('.run-detail-body') && [...document.querySelectorAll('details[data-detail-key]')].some(d => (d.dataset.detailKey || '').endsWith(':json'))", "lazy run detail and raw JSON");
+  const runsExpanded = await evaluate(`(() => {
+    const row = document.querySelector('details[data-run-detail]');
+    return {open: !!row?.open, detailBodies: document.querySelectorAll('.run-detail-body').length,
+      rawJson: [...document.querySelectorAll('details[data-detail-key]')].filter(d => (d.dataset.detailKey || '').endsWith(':json')).length,
+      runRequests: performance.getEntriesByType('resource').filter(e => e.name.includes('/v1/runs/')).length,
+      steps: row?.querySelectorAll('.run-detail-body ol li').length || 0};
+  })()`);
+  if (!runsExpanded.open || runsExpanded.detailBodies !== 1 || runsExpanded.rawJson !== 1 || runsExpanded.runRequests < 1 || runsExpanded.steps < 1) throw new Error("lazy run detail did not load on expand: " + JSON.stringify(runsExpanded));
+  await evaluate("window.__trussRunsTable = document.querySelector('#content table'); window.__trussRunsStamp = document.querySelector('#stamp')?.textContent || ''; true");
+  await sleep(3300);
+  const runsStable = await evaluate(`({
+    sameTable: !!(window.__trussRunsTable && window.__trussRunsTable.isConnected),
+    stampBefore: window.__trussRunsStamp || "", stampAfter: document.querySelector('#stamp')?.textContent || "",
+    open: document.querySelector('details[data-run-detail]')?.open === true,
+    detailBodies: document.querySelectorAll('.run-detail-body').length
+  })`);
+  if (!runsStable.sameTable || runsStable.stampBefore === runsStable.stampAfter || !runsStable.open || runsStable.detailBodies !== 1) throw new Error("runs page should skip re-render on unchanged summary while updating the stamp and preserving the open detail: " + JSON.stringify(runsStable));
+  let runsMore = null;
+  if (runsInitial.loadMore) {
+    await evaluate("document.querySelector('[data-action=load-more-runs]').click(); true");
+    await waitFor(`document.querySelectorAll('details[data-run-detail]').length > ${runsInitial.rows}`, "load more runs");
+    runsMore = await evaluate(`({
+      rows: document.querySelectorAll('details[data-run-detail]').length,
+      open: document.querySelector('details[data-run-detail]')?.open === true,
+      detailBodies: document.querySelectorAll('.run-detail-body').length,
+      loadMore: !!document.querySelector('[data-action="load-more-runs"]')
+    })`);
+    if (runsMore.rows <= runsInitial.rows || !runsMore.open || runsMore.detailBodies !== 1) throw new Error("load more runs failed or lost the open detail: " + JSON.stringify(runsMore));
+  }
+
   let pluginUI = null;
   if (uiPlugin && !strict) {
     const url = base + "/ui/" + encodeURIComponent(uiPlugin) + "/";
@@ -181,7 +227,7 @@ try {
     pluginUI = ui;
   }
   if (exceptions.length) throw new Error("browser page exceptions: " + exceptions.join("; "));
-  console.log(JSON.stringify({ok:true, mode, language:[beforeLang,afterLang], titleAfter, buildView:true, workflow, logsBefore, logsAfter, hooks, pluginUI}));
+  console.log(JSON.stringify({ok:true, mode, language:[beforeLang,afterLang], titleAfter, buildView:true, workflow, logsBefore, logsAfter, hooks, runs:{initial:runsInitial, expanded:runsExpanded, stable:runsStable, more:runsMore}, pluginUI}));
   try { await send("Browser.close"); } catch {}
 } finally {
   try { ws?.close(); } catch {}

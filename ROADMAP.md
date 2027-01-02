@@ -3,7 +3,7 @@
 ```truss-meta
 {
   "schema": "truss.roadmap/v1",
-  "updatedAt": "2027-01-01",
+  "updatedAt": "2027-01-02",
   "currentVersion": "v2.7.10-alpha",
   "latestRound": "2026-12-31",
   "latestCommit": "12ea99e"
@@ -158,6 +158,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-DECISIONS -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
+| [0115](.devnote/0115-native-dsh-hook-plugin.md) | 2027-01-02 | Truss 原生 DSH hook 插件与子会话 write round 继承 | accepted | 20270102T060829-8bed812b | — | — |
 | [0114](.devnote/0114-maintainability-baseline.md) | 2026-12-30 | 可维护性基线：测试覆盖、热点文件与文档事实源校验（架构健康 03） | accepted |  | — | — |
 | [0113](.devnote/0113-dsh-routing-single-source.md) | 2026-12-30 | DSH 路由单一事实源与注册表概念收敛（架构健康 02） | accepted |  | — | — |
 | [0112](.devnote/0112-cmd-boundary-and-layering.md) | 2026-12-30 | cmd/truss 边界治理与分层门禁扩展（架构健康 01） | accepted |  | — | — |
@@ -338,6 +339,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2027-01-02 | Truss 原生 DSH hook 插件替换官方 Claude Code 桥：新增 `cmd/truss/assets/dsh-hooks/index.js`（`//go:embed` 进 exe，`writeDshHookBundle` 生成无 npm 依赖的原生 Cordis 插件 bundle）并保留包名 `@local/dsh-truss-hooks-bundle` / 行 `truss-dsh-hooks` 覆盖升级；`truss hook install --host dsh` 改为生成原生插件、删除旧 `truss-claude-settings.json`，setup prompt 增加“如何构建 / 刷新插件（给 agent）”；原生插件监听 `agent/created`、`tools/pre-execute`、`tools/post-execute`、`agent/turn-stopping`、`subagent/start`，从 `agent.session.header.parentSession/origin` 读取血缘，`truss hook` 新增 `eventInheritsRound`（仅 `origin=subagent` 且 owner 在祖先链时继承编辑权限，不能 finish/renew，不触发 Goal/Stop）、`sessionStartInheritedRound` 模板（17 个 key）与 `round start` 提示；`BridgeVersion` 回退更新为 `0.4.0-rc.2`；工作台 Hooks 页改探测原生 bundle；同步文档、devnote 0115、CI 原生 hook JS 测试与 `AGENTS.md.tmpl`。`truss run -workflow default .` run `20270102-062523-88f8` 通过；未升版本、不打 tag。 |
 | 2027-01-01 | CR-394 验收后补充：为 `pluginconfig` 声明类型/required 校验边界补测试（nil 清单、空白项目覆盖、非法/尾随 JSON、null/未知类型默认值、非法默认值），包覆盖率 `85.9% → 98.6%`，修复 CI 覆盖率基线违规（`pluginconfig 85.9% < 基线 86.9%`）；**未下调基线**。`truss run -workflow default .` run `20270101-065918-1acf` 通过；未升版本、不打 tag。 |
 | 2027-01-01 | 第二十轮 CR 修复（CR-384～CR-396，P1×1/P2×7/P3×5）：DSH `hook install --host dsh -dir` 不再向上改外层 `truss.project/hook.json`（`env.ps1` 的 `GOTMPDIR` 移出仓库）；G-006 只认 `requires` 并与 repair 对齐；`build` 不再把 manifest warning 当失败；`onFailure: skip` 失败节点保留 `failed`、run 记 `succeeded_with_skips`（journal/工作台/Goal 一致）；`${node.output}` 要求 `after` 可达上游；空 decision answer 在写 claim 前拒绝（HTTP 400 / CLI exit 2）；run 准入校验 workflow 与 active round 一致；Goal 启动恢复对账 `RecoverActive` 并移除 `waiting_human`；read round 支持显式 finish/release 且空 owner 幂等；`pluginconfig` 校验声明 type/required；CR-142 过时 backlog 核销；删除 `handleDemo` 与 graph 未用函数、拆分 P-020→P-034/P-035；同步 docs 与回归测试。`truss run -workflow default .` run `20270101-064644-08f2` 通过、记录收尾后复验 run `20270101-064836-a16a` 通过；`cr_ledger.py check` OK（rounds=21 findings=388 fixed=335 policy_blockers=0）；round 20 状态为已修待独立复验；未升版本、不打 tag。 |
 | 2026-12-30 | 版本推进 `v2.7.9-alpha → v2.7.10-alpha`（PATCH +1，随后创建并推送 tag `v2.7.10-alpha` 触发 prerelease）：收口 0088 workflow inputs/RoundJournal 与 0111–0114 架构健康批次（hook 安装去重、cmd/truss 边界治理、DSH 路由单一事实源与旧兼容清理、覆盖率基线与热点拆分）；全量用户文档对齐；`ScanPluginRefs` 读取 `sdk.Call` 第二参数修复；工作台 JSON 详情内部滚动保持、插件 UI 顶部黑栏移除；新增 `phaseTargets` 阶段目标告警并在 0114 记录偏低包与补测计划；release notes 置顶 DSH 升级步骤（必须重新 `truss hook install --host dsh` 并重载/重启）。`truss run -workflow default .` run `20261230-140626-a0bb` 通过；`cr_ledger.py check`、`roadmap check`、文档链接扫描通过；发布由 tag 触发 Release workflow。 |

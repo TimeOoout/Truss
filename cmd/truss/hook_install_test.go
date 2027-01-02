@@ -101,7 +101,7 @@ func TestInstallClaudeHooksUpgradesLegacyMatcher(t *testing.T) {
 	}
 }
 
-func TestInstallDSHHooksWritesGlobalSettingsBundleAndPrompt(t *testing.T) {
+func TestInstallDSHHooksWritesNativeBundleAndPrompt(t *testing.T) {
 	project := t.TempDir()
 	data := t.TempDir()
 	registry := t.TempDir()
@@ -119,16 +119,20 @@ func TestInstallDSHHooksWritesGlobalSettingsBundleAndPrompt(t *testing.T) {
 	if err := os.WriteFile(projectSettings, settingsBefore, 0o644); err != nil {
 		t.Fatal(err)
 	}
+	legacySettings := filepath.Join(data, "dsh-hooks", "truss-claude-settings.json")
+	if err := os.MkdirAll(filepath.Dir(legacySettings), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacySettings, []byte(`{"hooks":{"SessionStart":[]}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	res, err := installDSHHooks(exe, data, "0.3.0-rc.5", registry)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.HooksAdded != 5 || res.BridgeVersion != "0.3.0-rc.5" {
+	if res.BridgeVersion != "0.3.0-rc.5" {
 		t.Fatalf("unexpected install result: %+v", res)
-	}
-	if res.SettingsPath != filepath.Join(data, "dsh-hooks", "truss-claude-settings.json") {
-		t.Fatalf("global settings path=%q", res.SettingsPath)
 	}
 	if res.PromptPath != filepath.Join(data, "dsh-hooks", "truss-dsh-setup.md") {
 		t.Fatalf("global prompt path=%q", res.PromptPath)
@@ -142,29 +146,8 @@ func TestInstallDSHHooksWritesGlobalSettingsBundleAndPrompt(t *testing.T) {
 	if filepath.Clean(res.RouterBundleDir) != filepath.Clean(filepath.Join(data, "dsh-hooks", "truss-session-router-bundle")) {
 		t.Fatalf("router bundle dir=%q", res.RouterBundleDir)
 	}
-	settingsRaw, err := os.ReadFile(res.SettingsPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	settings := string(settingsRaw)
-	for _, want := range []string{"hook --host claude-code --route-by-project --data", "--data", "--instance-dir", filepath.ToSlash(registry)} {
-		if !strings.Contains(settings, want) {
-			t.Fatalf("global DSH settings missing %q: %s", want, settings)
-		}
-	}
-	if strings.Contains(settings, "--route-by-session") {
-		t.Fatalf("new global DSH settings should use --route-by-project: %s", settings)
-	}
-	if strings.Contains(settings, filepath.ToSlash(project)) {
-		t.Fatalf("global DSH settings must not contain a project path: %s", settings)
-	}
-	for _, ev := range []string{"SessionStart", "PreToolUse", "PostToolUse", "Stop", "SubagentStop"} {
-		if !strings.Contains(settings, `"`+ev+`"`) {
-			t.Fatalf("global DSH settings missing event %s", ev)
-		}
-	}
-	if strings.Contains(settings, `"UserPromptSubmit"`) {
-		t.Fatalf("global DSH settings should not install UserPromptSubmit: %s", settings)
+	if _, err := os.Stat(legacySettings); !os.IsNotExist(err) {
+		t.Fatalf("legacy truss-claude-settings.json should be removed: %v", err)
 	}
 	if got, _ := os.ReadFile(agentsPath); string(got) != string(agentsBefore) {
 		t.Fatalf("project AGENTS.md should not be touched by DSH install: %s", got)
@@ -182,11 +165,40 @@ func TestInstallDSHHooksWritesGlobalSettingsBundleAndPrompt(t *testing.T) {
 		Dependencies map[string]string `json:"dependencies"`
 	}
 	if err := json.Unmarshal(pkgRaw, &pkg); err != nil || pkg.Name != "@local/dsh-truss-hooks-bundle" {
-		t.Fatalf("bundle package.json invalid: %v %s", err, pkgRaw)
+		t.Fatalf("hook bundle package.json invalid: %v %s", err, pkgRaw)
 	}
-	for _, dep := range []string{"@deepseek-ai/dsh-hooks-claude-code", "@deepseek-ai/dsh-hook-protocol"} {
-		if pkg.Dependencies[dep] != "0.3.0-rc.5" {
-			t.Fatalf("bundle dependency %s=%q, want exact runtime version", dep, pkg.Dependencies[dep])
+	if len(pkg.Dependencies) != 0 {
+		t.Fatalf("native hook bundle should have no npm dependencies: %v", pkg.Dependencies)
+	}
+	indexRaw, err := os.ReadFile(filepath.Join(res.BundleDir, "index.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	index := string(indexRaw)
+	for _, want := range []string{"truss-dsh-hooks", "parentSession", "agent/created", "tools/pre-execute", "tools/post-execute", "agent/turn-stopping", "subagent/start", "--route-by-project", "ancestor_session_ids"} {
+		if !strings.Contains(index, want) {
+			t.Fatalf("native hook bundle index.js missing %q", want)
+		}
+	}
+	patchRaw, err := os.ReadFile(filepath.Join(res.BundleDir, "cordis.patch.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	patch := string(patchRaw)
+	for _, want := range []string{
+		"id: truss-dsh-hooks",
+		"name: '@local/dsh-truss-hooks-bundle'",
+		"trussExe: '" + filepath.ToSlash(exe) + "'",
+		"dataDir: '" + filepath.ToSlash(data) + "'",
+		"instanceDir: '" + filepath.ToSlash(registry) + "'",
+	} {
+		if !strings.Contains(patch, want) {
+			t.Fatalf("hook bundle patch missing %q:\n%s", want, patch)
+		}
+	}
+	for _, forbid := range []string{"@deepseek-ai/dsh-hooks-claude-code", "configPath:", "projectDir:"} {
+		if strings.Contains(patch, forbid) {
+			t.Fatalf("native hook bundle must not contain %q:\n%s", forbid, patch)
 		}
 	}
 	routerPkgRaw, err := os.ReadFile(filepath.Join(res.RouterBundleDir, "package.json"))
@@ -202,19 +214,6 @@ func TestInstallDSHHooksWritesGlobalSettingsBundleAndPrompt(t *testing.T) {
 	}
 	if routerPkg.Dependencies["@deepseek-ai/dsh-mcp-client"] != "0.3.0-rc.5" {
 		t.Fatalf("router mcp-client dependency=%q, want exact runtime version", routerPkg.Dependencies["@deepseek-ai/dsh-mcp-client"])
-	}
-	patchRaw, err := os.ReadFile(filepath.Join(res.BundleDir, "cordis.patch.yml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	patch := string(patchRaw)
-	for _, want := range []string{"id: truss-dsh-hooks", "name: '@deepseek-ai/dsh-hooks-claude-code'", "configPath: '" + filepath.ToSlash(res.SettingsPath) + "'"} {
-		if !strings.Contains(patch, want) {
-			t.Fatalf("bundle patch missing %q:\n%s", want, patch)
-		}
-	}
-	if strings.Contains(patch, "projectDir:") {
-		t.Fatalf("global bundle must not pin a projectDir:\n%s", patch)
 	}
 	routerPatchRaw, err := os.ReadFile(filepath.Join(res.RouterBundleDir, "cordis.patch.yml"))
 	if err != nil {
@@ -252,7 +251,12 @@ func TestInstallDSHHooksWritesGlobalSettingsBundleAndPrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	prompt := string(promptRaw)
-	for _, want := range []string{res.BundleDir, res.RouterBundleDir, res.SettingsPath, registry, "plugin_manager", "install_bundle", "0.3.0-rc.5", "不要使用 npm 的 latest", "全局", "session_id", "truss instance register", "truss-mcp", "--route-by-project", "实例注册"} {
+	for _, want := range []string{
+		res.BundleDir, res.RouterBundleDir, registry, "plugin_manager", "install_bundle",
+		"0.3.0-rc.5", "不要使用 npm 的 latest", "全局", "session_id", "truss instance register",
+		"truss-mcp", "--route-by-project", "实例注册", "如何构建 / 刷新插件",
+		"cmd/truss/assets/dsh-hooks/index.js", "go build", "不需要 pnpm install", "parentSession",
+	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("DSH global setup prompt missing %q", want)
 		}
@@ -262,7 +266,7 @@ func TestInstallDSHHooksWritesGlobalSettingsBundleAndPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res2.HooksAdded != 0 || res2.SettingsPath != res.SettingsPath || res2.PromptPath != res.PromptPath {
+	if res2.PromptPath != res.PromptPath || res2.BundleDir != res.BundleDir {
 		t.Fatalf("second DSH install should update in place: %+v", res2)
 	}
 	promptRaw, _ = os.ReadFile(res.PromptPath)
@@ -271,73 +275,53 @@ func TestInstallDSHHooksWritesGlobalSettingsBundleAndPrompt(t *testing.T) {
 	}
 }
 
-func TestInstallHooksPrunesLegacyTrussUserPromptSubmit(t *testing.T) {
+func TestInstallClaudeHooksPrunesLegacyTrussUserPromptSubmit(t *testing.T) {
 	const legacy = `{"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"old-truss hook --host claude-code --data old"}]},{"hooks":[{"type":"command","command":"my-custom-hook"}]}]}}`
-	for _, host := range []string{"claude-code", "dsh"} {
-		t.Run(host, func(t *testing.T) {
-			dir := t.TempDir()
-			var settingsPath string
-			var install func() (int, error)
-			if host == "claude-code" {
-				settingsPath = filepath.Join(dir, ".claude", "settings.json")
-				install = func() (int, error) {
-					_, added, err := installClaudeHooks(dir, "/opt/truss", "/tmp/truss-data")
-					return added, err
-				}
-			} else {
-				data := filepath.Join(dir, "data")
-				registry := filepath.Join(dir, "instances")
-				settingsPath = filepath.Join(data, "dsh-hooks", "truss-claude-settings.json")
-				install = func() (int, error) {
-					res, err := installDSHHooks(filepath.Join(dir, "truss.exe"), data, "0.4.0-rc.1", registry)
-					return res.HooksAdded, err
-				}
-			}
-			if err := os.MkdirAll(filepath.Dir(settingsPath), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(settingsPath, []byte(legacy), 0o644); err != nil {
-				t.Fatal(err)
-			}
-			added, err := install()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if added != 5 {
-				t.Fatalf("added=%d, want 5", added)
-			}
-			raw, err := os.ReadFile(settingsPath)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var settings map[string]any
-			if err := json.Unmarshal(raw, &settings); err != nil {
-				t.Fatal(err)
-			}
-			hooks, _ := settings["hooks"].(map[string]any)
-			groups, ok := hooks["UserPromptSubmit"].([]any)
-			if !ok || len(groups) != 1 {
-				t.Fatalf("custom UserPromptSubmit hook should remain: %s", raw)
-			}
-			group, _ := groups[0].(map[string]any)
-			inner, _ := group["hooks"].([]any)
-			if len(inner) != 1 {
-				t.Fatalf("only the custom hook should remain under UserPromptSubmit: %s", raw)
-			}
-			cmd, _ := inner[0].(map[string]any)["command"].(string)
-			if cmd != "my-custom-hook" {
-				t.Fatalf("legacy Truss hook not pruned, remaining command=%q: %s", cmd, raw)
-			}
-			for _, ev := range []string{"SessionStart", "PreToolUse", "PostToolUse", "Stop", "SubagentStop"} {
-				if _, ok := hooks[ev]; !ok {
-					t.Fatalf("missing event %s after install: %s", ev, raw)
-				}
-			}
-			addedAgain, err := install()
-			if err != nil || addedAgain != 0 {
-				t.Fatalf("second install should be idempotent: added=%d err=%v", addedAgain, err)
-			}
-		})
+	dir := t.TempDir()
+	settingsPath := filepath.Join(dir, ".claude", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(settingsPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settingsPath, []byte(legacy), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, added, err := installClaudeHooks(dir, "/opt/truss", "/tmp/truss-data")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if added != 5 {
+		t.Fatalf("added=%d, want 5", added)
+	}
+	raw, err := os.ReadFile(settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var settings map[string]any
+	if err := json.Unmarshal(raw, &settings); err != nil {
+		t.Fatal(err)
+	}
+	hooks, _ := settings["hooks"].(map[string]any)
+	groups, ok := hooks["UserPromptSubmit"].([]any)
+	if !ok || len(groups) != 1 {
+		t.Fatalf("custom UserPromptSubmit hook should remain: %s", raw)
+	}
+	group, _ := groups[0].(map[string]any)
+	inner, _ := group["hooks"].([]any)
+	if len(inner) != 1 {
+		t.Fatalf("only the custom hook should remain under UserPromptSubmit: %s", raw)
+	}
+	cmd, _ := inner[0].(map[string]any)["command"].(string)
+	if cmd != "my-custom-hook" {
+		t.Fatalf("legacy Truss hook not pruned, remaining command=%q: %s", cmd, raw)
+	}
+	for _, ev := range []string{"SessionStart", "PreToolUse", "PostToolUse", "Stop", "SubagentStop"} {
+		if _, ok := hooks[ev]; !ok {
+			t.Fatalf("missing event %s after install: %s", ev, raw)
+		}
+	}
+	_, addedAgain, err := installClaudeHooks(dir, "/opt/truss", "/tmp/truss-data")
+	if err != nil || addedAgain != 0 {
+		t.Fatalf("second install should be idempotent: added=%d err=%v", addedAgain, err)
 	}
 }
 
@@ -381,8 +365,9 @@ func TestRunHookInstallDSHGlobalUsesExeSiblingDataDir(t *testing.T) {
 	}
 	data := filepath.Join(installDir, ".truss")
 	for _, p := range []string{
-		filepath.Join(data, "dsh-hooks", "truss-claude-settings.json"),
 		filepath.Join(data, "dsh-hooks", "truss-claude-hooks-bundle", "package.json"),
+		filepath.Join(data, "dsh-hooks", "truss-claude-hooks-bundle", "index.js"),
+		filepath.Join(data, "dsh-hooks", "truss-claude-hooks-bundle", "cordis.patch.yml"),
 		filepath.Join(data, "dsh-hooks", "truss-session-router-bundle", "package.json"),
 		filepath.Join(data, "dsh-hooks", "truss-session-router-bundle", "index.js"),
 		filepath.Join(data, "dsh-hooks", "truss-dsh-setup.md"),
@@ -390,6 +375,9 @@ func TestRunHookInstallDSHGlobalUsesExeSiblingDataDir(t *testing.T) {
 		if _, err := os.Stat(p); err != nil {
 			t.Fatalf("expected DSH global file %s: %v", p, err)
 		}
+	}
+	if _, err := os.Stat(filepath.Join(data, "dsh-hooks", "truss-claude-settings.json")); !os.IsNotExist(err) {
+		t.Fatalf("native DSH hook install should not write truss-claude-settings.json: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(project, "AGENTS.md")); !os.IsNotExist(err) {
 		t.Fatalf("DSH install must not create project AGENTS.md: %v", err)

@@ -9,7 +9,7 @@
 [![Go](https://img.shields.io/badge/go-1.27%2B-00ADD8?style=flat)](go.mod)
 
 <!-- BEGIN CR-LEDGER:README-HEADER -->
-> 对应版本：v2.7.10-alpha（最后核对 2027-01-01）
+> 对应版本：v2.7.10-alpha（最后核对 2027-01-02）
 >
 > 进度、里程碑、验收基线的唯一事实来源是 [ROADMAP.md](ROADMAP.md)；本 README 只做入口。
 <!-- END CR-LEDGER:README-HEADER -->
@@ -40,7 +40,7 @@ Truss 不是代码生成器、聊天机器人或通用 agent 平台。
 
 4. **要插件 / 新工具**：直接跟 agent 说，例如「用 Truss 插件做一个能检查 X 的工具」或「装一个能做 Y 的插件」。它会自己查文档、构建或安装并接进 workflow；你不用了解插件结构或构建命令。带 Web UI 的插件装好后，agent 应主动告诉你怎么打开（`truss plugin ui <插件>`、`-no-open` 的一次性 URL，或工作台插件页 **Open UI**）。
 
-DSH 的 bridge 插件要装进 profile；如果 agent 不能自己完成，它会生成 `truss-dsh-setup.md` 告诉你点哪里。
+DSH 的 hook 插件与 MCP router 要装进 profile；如果 agent 不能自己完成，它会生成 `truss-dsh-setup.md` 告诉你点哪里。
 
 ## 进阶开发
 
@@ -51,18 +51,18 @@ DSH 的 bridge 插件要装进 profile；如果 agent 不能自己完成，它�
 | 宿主 | 命令 | 完成后 |
 |---|---|---|
 | Claude Code | `truss hook install --host claude-code -dir .` | 重开或重载该项目的会话（写入 `.claude/settings.json`，保留已有设置） |
-| DSH | `truss hook install --host dsh` | 按生成的 `truss-dsh-setup.md` 安装 hook bridge 与 MCP router 两个 bundle，停用旧全局 `truss-mcp`，重启/重载 DSH |
+| DSH | `truss hook install --host dsh` | 按生成的 `truss-dsh-setup.md` 安装 Truss 原生 hook 插件与 MCP router 两个 bundle，停用旧全局 `truss-mcp`，重启/重载 DSH |
 
 DSH 的安装是 profile 级的，装一次即可；Truss 不会自动修改 DSH profile。其他宿主见 [docs/agent-hooks.md](docs/agent-hooks.md)。
 
 Hook 与 MCP 的边界：宿主在事件发生时执行配置里的 hook 命令；`truss hook` 只读当前项目的 round / 规则并输出 allow/block 或提示词注入，**不会启动项目源码**。Claude Code 的项目级配置可让每个项目使用自己的 exe/dataDir。DSH 使用一次全局安装的两个 bundle：
 
-- **hook dispatcher**：用 `--route-by-project` 按实例注册表或项目/工作区 `hook.json` 把事件转发给对应实例的 `truss.exe` 与 dataDir；注册项必须有 `addr` 且通过 `/healthz` 核对（无应答或 pid/version 不一致的 stale 记录不参与路由）。旧 `--route-by-session` 隐式回退已移除，该 flag 现在只做 `session_id` 的 active round owner 校验。
+- **原生 hook 插件（内含 dispatcher 调用）**：bundle 直接监听 DSH 的 `agent/created`、`tools/pre-execute`、`tools/post-execute`、`agent/turn-stopping`、`subagent/start`，把编辑事件转发给 `truss hook --host generic --route-by-project`；无 npm 依赖。它读取会话的 `parentSession` 与 `origin`，让 `origin=subagent` 的子会话继承父会话 write round 的编辑权限（只继承编辑，不能 finish/renew）。dispatcher 用 `--route-by-project` 按实例注册表或项目/工作区 `hook.json` 把事件转发给对应实例的 `truss.exe` 与 dataDir；注册项必须有 `addr` 且通过 `/healthz` 核对（无应答或 pid/version 不一致的 stale 记录不参与路由）。旧 `--route-by-session` 隐式回退已移除，该 flag 现在只做 session 的 active round 校验与继承判定。
 - **MCP 会话 router**：按每个 Agent 会话的 cwd 挂载对应实例的 `truss mcp`，Truss 会话与 Bot-Lienis 会话各自用 7777/7788 对应的 dataDir；没有路由的会话不会得到 Truss MCP。
 
-实例注册表默认在 `<用户目录>/.truss/instances`（`TRUSS_INSTANCE_DIR` / `-instance-dir` 可改），宿主就绪时自动登记；旧宿主可用 `truss instance register` 补登记，但补登记时须确保 `<dataDir>/truss.addr` 存在或用 `-addr` 指定（无 `addr` 记录只列出、不参与路由）。显式 `truss.project/hook.json` 或 `<workspace>/.truss/hook.json` 可覆盖自动发现（多项目 workspace、未注册实例或指定 exe/dataDir）。启用 MCP router 前要停用旧的全局 `truss-mcp` row，避免同名工具冲突。旧 `--route-by-session` 隐式路由已移除：升级后需重新运行 `truss hook install --host dsh` 并重载/重启 DSH，使 hook 命令切换为 `--route-by-project --instance-dir`。见 [docs/agent-hooks.md](docs/agent-hooks.md) 与 devnote 0105/0108/0113。DSH 依赖版本必须与运行版本精确匹配（读不到安装版本时默认回退 `0.4.0-rc.1`，可用 `-dsh-version` 指定）；按 Agent 挂载 MCP 需要 DSH >= 0.4.0-rc.1。
+实例注册表默认在 `<用户目录>/.truss/instances`（`TRUSS_INSTANCE_DIR` / `-instance-dir` 可改），宿主就绪时自动登记；旧宿主可用 `truss instance register` 补登记，但补登记时须确保 `<dataDir>/truss.addr` 存在或用 `-addr` 指定（无 `addr` 记录只列出、不参与路由）。显式 `truss.project/hook.json` 或 `<workspace>/.truss/hook.json` 可覆盖自动发现（多项目 workspace、未注册实例或指定 exe/dataDir）。启用 MCP router 前要停用旧的全局 `truss-mcp` row，避免同名工具冲突。旧 `--route-by-session` 隐式路由已移除：升级后需重新运行 `truss hook install --host dsh` 并重载/重启 DSH。见 [docs/agent-hooks.md](docs/agent-hooks.md) 与 devnote 0105/0108/0113/0115。原生 hook bundle 无 npm 依赖；router bundle 的 `@deepseek-ai/dsh-mcp-client` 必须与 DSH 运行版本精确匹配（读不到安装版本时默认回退 `0.4.0-rc.2`，可用 `-dsh-version` 指定）；按 Agent 挂载 MCP 需要 DSH >= 0.4.0-rc.1。
 
-**确认生效**：新会话能看到 `[Truss hook]`；不开 round 改文件被拒，开好 write round 后放行。若没拦截，先检查会话是否重载；DSH 还要检查 bridge 插件是否安装。工作台 **Hooks** 页只证明文件存在，不证明 DSH 插件已加载。
+**确认生效**：新会话能看到 `[Truss hook]`；不开 round 改文件被拒，开好 write round 后放行；DSH 子会话继承父会话 write round 后可编辑。若没拦截，先检查会话是否重载；DSH 还要检查原生 hook 插件是否已安装并加载。工作台 **Hooks** 页只证明文件存在，不证明 DSH 插件已加载。
 
 ### 数据目录权限与受限环境
 

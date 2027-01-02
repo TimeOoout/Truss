@@ -128,6 +128,75 @@ func TestHookRouteBySessionRejectsUnownedRound(t *testing.T) {
 	}
 }
 
+// TestHookSubagentInheritsParentWriteRound 覆盖原生 DSH hook 插件的子会话继承语义：
+// 只有 origin=subagent 且 owner 在祖先链中的会话获得编辑授权；兄弟/无关/side/无血缘
+// 仍被拒绝；子会话不获得 Stop 阻断或主动 finish 生命周期权限。
+func TestHookSubagentInheritsParentWriteRound(t *testing.T) {
+	root := writeHookProject(t)
+	data := t.TempDir()
+	old := hookDataDir
+	hookDataDir = data
+	defer func() { hookDataDir = old }()
+	writeHookOwnedRound(t, data, root, "parent-session")
+
+	child := hookEvent{
+		Event: "pre-tool", Dir: root, Tool: "Edit", SessionID: "child-a",
+		SessionOrigin: "subagent", ParentSessionID: "parent-session",
+		AncestorSessionIDs: []string{"parent-session"}, RouteBySession: true,
+	}
+	if got := hookDecision(child); got.Decision != "allow" {
+		t.Fatalf("subagent should inherit parent's active write round: %+v", got)
+	}
+	grandchild := child
+	grandchild.SessionID = "grandchild"
+	grandchild.ParentSessionID = "child-a"
+	grandchild.AncestorSessionIDs = []string{"child-a", "parent-session"}
+	if got := hookDecision(grandchild); got.Decision != "allow" {
+		t.Fatalf("nested subagent should inherit ancestor's write round: %+v", got)
+	}
+
+	sibling := child
+	sibling.SessionID = "sibling"
+	sibling.ParentSessionID = "other-parent"
+	sibling.AncestorSessionIDs = []string{"other-parent"}
+	if got := hookDecision(sibling); got.Decision != "block" || !strings.Contains(got.Message, "另一个 DSH 会话") {
+		t.Fatalf("sibling/unrelated session must not inherit the round: %+v", got)
+	}
+	side := child
+	side.SessionID = "side-session"
+	side.SessionOrigin = "side"
+	if got := hookDecision(side); got.Decision != "block" {
+		t.Fatalf("side session must not inherit write access: %+v", got)
+	}
+	noLineage := child
+	noLineage.SessionID = "orphan"
+	noLineage.ParentSessionID = ""
+	noLineage.AncestorSessionIDs = nil
+	if got := hookDecision(noLineage); got.Decision != "block" {
+		t.Fatalf("missing lineage must fail closed: %+v", got)
+	}
+	if got := hookDecision(hookEvent{Event: "pre-tool", Dir: root, Tool: "Edit", SessionID: "parent-session", RouteBySession: true}); got.Decision != "allow" {
+		t.Fatalf("exact owner must keep editing: %+v", got)
+	}
+
+	start := hookDecision(hookEvent{
+		Event: "session-start", Dir: root, SessionID: "child-a",
+		SessionOrigin: "subagent", ParentSessionID: "parent-session",
+		AncestorSessionIDs: []string{"parent-session"}, RouteBySession: true,
+	})
+	if !strings.Contains(start.Context, "继承其 active write round r-owned") || strings.Contains(start.Context, "owner=当前会话") {
+		t.Fatalf("subagent SessionStart should render inherited-round template: %s", start.Context)
+	}
+	stop := hookDecision(hookEvent{
+		Event: "stop", Dir: root, SessionID: "child-a",
+		SessionOrigin: "subagent", ParentSessionID: "parent-session",
+		AncestorSessionIDs: []string{"parent-session"}, RouteBySession: true,
+	})
+	if stop.Decision != "allow" || stop.Message != "" {
+		t.Fatalf("inherited subagent Stop must not block the parent round: %+v", stop)
+	}
+}
+
 func writeHookProject(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()

@@ -120,7 +120,7 @@
     hookParams:"Parameters", hookParamHint:"Focus a template textarea first.", hookPreview:"Preview with sample values (current scope, draft included)", hookWarnings:"Warnings", hookOverride:"Override", hookInherit:"Inherit",
     hookClearHint:"Checked with an empty value explicitly clears this section; unchecked restores inheritance.", hookResetConfirm:"Delete the {scope} hook config file? Inherited/default templates will apply.",
     hookNoProjects:"No registered project; only global scope is available.", hookInstalled:"Hook installation", hookClaudeInstalled:"Claude Code settings detected", hookClaudeMissing:"Claude Code settings not detected",
-    hookDshPrompt:"DSH setup prompt", hookDshSettings:"DSH settings file", hookPresent:"present", hookAbsent:"missing", hookGlobalPath:"Global config path", hookProjectPath:"Project config path",
+    hookDshPrompt:"DSH setup prompt", hookDshBundle:"DSH native hook bundle", hookPresent:"present", hookAbsent:"missing", hookGlobalPath:"Global config path", hookProjectPath:"Project config path",
     hookLoading:"Loading hook config…", hookNoData:"No hook config data.", hookLoadBtn:"Reload hook config", hookUnsaved:"Unsaved hook edits; save or reload before refresh.",
     hookGlobalSaveConfirm:"Save global hook overrides to {path}? Global overrides affect ALL projects using this dataDir (including future projects). Continue?",
     hookProjectSaveConfirm:"Save project hook overrides to {path} (truss.project/hooks.json)? Remember to commit it with the project."
@@ -131,7 +131,7 @@
     hookParams:"参数", hookParamHint:"请先聚焦一个模板文本框。", hookPreview:"预览（示例参数值，含当前作用域草稿）", hookWarnings:"警告", hookOverride:"覆盖", hookInherit:"继承",
     hookClearHint:"勾选后留空表示显式清空该段；取消勾选会恢复继承。", hookResetConfirm:"删除 {scope} 的 hook 配置文件？继承/默认模板将生效。",
     hookNoProjects:"没有已注册项目，只可编辑全局作用域。", hookInstalled:"Hook 安装状态", hookClaudeInstalled:"检测到 Claude Code settings", hookClaudeMissing:"未检测到 Claude Code settings",
-    hookDshPrompt:"DSH 安装提示", hookDshSettings:"DSH settings 文件", hookPresent:"存在", hookAbsent:"缺失", hookGlobalPath:"全局配置路径", hookProjectPath:"项目配置路径",
+    hookDshPrompt:"DSH 安装提示", hookDshBundle:"DSH 原生 hook 插件 bundle", hookPresent:"存在", hookAbsent:"缺失", hookGlobalPath:"全局配置路径", hookProjectPath:"项目配置路径",
     hookLoading:"正在加载 hook 配置…", hookNoData:"没有 hook 配置数据。", hookLoadBtn:"重新加载 hook 配置", hookUnsaved:"有未保存的 hook 编辑；请先保存或重新加载再刷新。",
     hookGlobalSaveConfirm:"保存全局 Hook 覆盖到 {path}？全局覆盖会影响当前 dataDir 下所有项目（含未来项目）的 Hook 提示词。确定继续？",
     hookProjectSaveConfirm:"保存项目 Hook 覆盖到 {path}（truss.project/hooks.json）？请记得随项目一起提交。"
@@ -559,7 +559,7 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
         <dl class="kv"><dt>${esc(L("hookGlobalPath"))}</dt><dd class="mono">${esc(h.globalPath || "")}</dd><dt>${esc(L("hookProjectPath"))}</dt><dd class="mono">${esc(h.projectPath || "")}</dd></dl>
         ${warnings ? `<h3>${esc(L("hookWarnings"))}</h3><ul>${warnings}</ul>` : ""}
         ${scope.error ? `<div class="notice">${esc(scope.error)}</div>` : ""}
-        <h3>${esc(L("hookInstalled"))}</h3><ul><li>${esc(L("hookClaudeInstalled"))}: ${claude.installed ? esc(L("hookPresent")) : esc(L("hookAbsent"))} <span class="mono muted small">${esc(claude.path || "")}</span></li><li>${esc(L("hookDshSettings"))}: ${dsh.settingsPresent ? esc(L("hookPresent")) : esc(L("hookAbsent"))} <span class="mono muted small">${esc(dsh.settingsPath || "")}</span></li><li>${esc(L("hookDshPrompt"))}: ${dsh.promptPresent ? esc(L("hookPresent")) : esc(L("hookAbsent"))} <span class="mono muted small">${esc(dsh.promptPath || "")}</span></li></ul>
+        <h3>${esc(L("hookInstalled"))}</h3><ul><li>${esc(L("hookClaudeInstalled"))}: ${claude.installed ? esc(L("hookPresent")) : esc(L("hookAbsent"))} <span class="mono muted small">${esc(claude.path || "")}</span></li><li>${esc(L("hookDshBundle"))}: ${dsh.bundlePresent ? esc(L("hookPresent")) : esc(L("hookAbsent"))} <span class="mono muted small">${esc(dsh.bundlePath || "")}</span></li><li>${esc(L("hookDshPrompt"))}: ${dsh.promptPresent ? esc(L("hookPresent")) : esc(L("hookAbsent"))} <span class="mono muted small">${esc(dsh.promptPath || "")}</span></li></ul>
       </div></section>
       <section class="panel"><div class="panel-head"><h2>${esc(L("hookParams"))}</h2></div><div class="panel-body"><p class="muted small">${esc(L("hookParamHint"))}</p><div class="row-actions">${params.map(p => `<button class="ghost" type="button" data-hook-param="${esc(p)}">{{${esc(p)}}}</button>`).join("")}</div><p class="muted small">${esc(L("hookClearHint"))}</p></div></section>
       <section class="panel"><div class="panel-head"><h2>${esc(L("title_hooks"))} · ${esc(scopeName === "project" ? L("hookScopeProject") : L("hookScopeGlobal"))}</h2><div class="row-actions"><button class="primary" id="hook-save" type="button">${esc(L("hookSave"))}</button><button class="ghost danger" id="hook-reset" type="button">${esc(L("hookReset"))}</button></div></div><div class="panel-body">${rows}</div></section>

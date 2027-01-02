@@ -1,6 +1,6 @@
 // 本文件（hookinstall_test.go）：hook 事件清理/安装结果与版本解析的直接单测。
 //
-// truss: v2.7.9-alpha
+// truss: v2.7.10-alpha
 
 package hookinstall
 
@@ -68,23 +68,68 @@ func TestBridgeVersionAndInstallDSHHooks(t *testing.T) {
 	}
 	exe := filepath.Join(t.TempDir(), "truss.exe")
 	data := t.TempDir()
-	res, err := InstallDSHHooks(exe, data, "0.4.0-rc.1", t.TempDir(), []byte("console.log('router')\n"))
+	legacySettings := filepath.Join(data, "dsh-hooks", "truss-claude-settings.json")
+	if err := os.MkdirAll(filepath.Dir(legacySettings), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacySettings, []byte(`{"hooks":{}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hookJS := []byte("export const name = 'truss-dsh-hooks'\n")
+	routerJS := []byte("console.log('router')\n")
+	res, err := InstallDSHHooks(exe, data, "0.4.0-rc.1", t.TempDir(), hookJS, routerJS)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.HooksAdded != 5 || res.BridgeVersion != "0.4.0-rc.1" || res.RegistryDir == "" || res.BundleDir == "" || res.RouterBundleDir == "" {
+	if res.BridgeVersion != "0.4.0-rc.1" || res.RegistryDir == "" || res.BundleDir == "" || res.RouterBundleDir == "" || res.PromptPath == "" {
 		t.Fatalf("unexpected result: %+v", res)
 	}
-	raw, err := os.ReadFile(res.SettingsPath)
+	if _, err := os.Stat(legacySettings); !os.IsNotExist(err) {
+		t.Fatalf("legacy truss-claude-settings.json should be removed: %v", err)
+	}
+	bundleIndex, err := os.ReadFile(filepath.Join(res.BundleDir, "index.js"))
+	if err != nil || string(bundleIndex) != string(hookJS) {
+		t.Fatalf("hook bundle index.js mismatch: err=%v got=%q", err, bundleIndex)
+	}
+	patch, err := os.ReadFile(filepath.Join(res.BundleDir, "cordis.patch.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(raw), `"UserPromptSubmit"`) || !strings.Contains(string(raw), "--route-by-project") {
-		t.Fatalf("unexpected DSH settings: %s", raw)
+	patchText := string(patch)
+	for _, want := range []string{"id: truss-dsh-hooks", "name: '@local/dsh-truss-hooks-bundle'", "trussExe: '" + filepath.ToSlash(exe) + "'", "dataDir: '" + filepath.ToSlash(data) + "'"} {
+		if !strings.Contains(patchText, want) {
+			t.Fatalf("hook bundle patch missing %q:\n%s", want, patchText)
+		}
+	}
+	if strings.Contains(patchText, "dsh-hooks-claude-code") {
+		t.Fatalf("hook bundle must not depend on the official Claude Code bridge:\n%s", patchText)
+	}
+	pkgRaw, err := os.ReadFile(filepath.Join(res.BundleDir, "package.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pkg struct {
+		Name         string            `json:"name"`
+		Dependencies map[string]string `json:"dependencies"`
+	}
+	if err := json.Unmarshal(pkgRaw, &pkg); err != nil || pkg.Name != "@local/dsh-truss-hooks-bundle" {
+		t.Fatalf("hook bundle package.json invalid: %v %s", err, pkgRaw)
+	}
+	if len(pkg.Dependencies) != 0 {
+		t.Fatalf("native hook bundle should have no npm dependencies: %v", pkg.Dependencies)
 	}
 	for _, p := range []string{filepath.Join(res.BundleDir, "package.json"), filepath.Join(res.RouterBundleDir, "index.js"), res.PromptPath} {
 		if _, err := os.Stat(p); err != nil {
 			t.Fatalf("missing generated file %s: %v", p, err)
+		}
+	}
+	prompt, err := os.ReadFile(res.PromptPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"如何构建 / 刷新插件", "cmd/truss/assets/dsh-hooks/index.js", "go build", "truss hook install --host dsh", "不需要 pnpm install"} {
+		if !strings.Contains(string(prompt), want) {
+			t.Fatalf("DSH setup prompt missing %q:\n%s", want, prompt)
 		}
 	}
 }

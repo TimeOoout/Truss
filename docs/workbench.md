@@ -59,12 +59,12 @@ truss workbench -no-open        # 只打印 URL
 ### Hooks 模板配置（Slice 4）
 
 - 配置 schema：`truss.hook-config/v1`，`{"schema":"truss.hook-config/v1","version":1,"prompts":{"<key>":"..."}}`；全局文件 `<dataDir>/hooks/config.json`，项目文件 `<projectRoot>/truss.project/hooks.json`。
-- 16 个 key：`sessionStartIntro`、`sessionStartWorkflows`、`sessionStartOwnedRound`、`sessionStartOtherWriteRound`、`sessionStartReadRounds`、`sessionStartGoal`、`preToolNoRound`、`preToolOtherOwner`、`preToolGoalStageMismatch`、`postToolVerify`、`stopRoundOpen`、`stopGoalBlocked`、`stopGoalExhausted`、`stopGoalDone`、`stopGoalHalted`、`stopGoalHostError`。
+- 17 个 key：`sessionStartIntro`、`sessionStartWorkflows`、`sessionStartOwnedRound`、`sessionStartOtherWriteRound`、`sessionStartInheritedRound`、`sessionStartReadRounds`、`sessionStartGoal`、`preToolNoRound`、`preToolOtherOwner`、`preToolGoalStageMismatch`、`postToolVerify`、`stopRoundOpen`、`stopGoalBlocked`、`stopGoalExhausted`、`stopGoalDone`、`stopGoalHalted`、`stopGoalHostError`。
 - 占位符白名单：`hook_event`、`host`、`tool`、`project_name`、`project_root`、`workflow_ids`、`active_round_id`、`active_round_workflow`、`active_round_node`、`owner_session`、`lease_expires_at`、`read_rounds`、`goal_id`、`goal_text`、`goal_stage`、`goal_rounds`、`goal_max_rounds`、`goal_no_progress`、`goal_instructions`、`goal_last_error`、`goal_reason`、`stop_hook_active`、`goal_status`。未知 key/占位符、单模板 >16 KiB、总 >64 KiB 均拒绝。
 - 合并优先级 default < global < project（按 key）；scope 中存在空字符串即显式清空该段，删除 key 则恢复继承。非法手工配置文件（含合法对象后带尾随 JSON 的垃圾内容）不会让 hook 崩溃：该层被忽略并在 API warnings 中记录；保存采用校验后原子 rename，失败不会破坏旧文件，且通过 `os.Root` 限制在 `dataDir` / 项目根内，父目录或目标为 symlink、或父目录 junction 越出允许根目录时拒绝写入/删除。
 - 编辑器继承与预览口径：Global 作用域未覆盖项继承内置默认模板（`defaults`），Project 作用域未覆盖项继承 `global.prompts`（无则 `defaults`）；不把项目覆盖后的 `effective` 误当 Global 值。输入、勾选/取消覆盖、插入参数时只更新预览节点文本，不丢 textarea 焦点/光标。保存前二次确认影响范围（Global 提示影响当前 dataDir 下所有项目含未来项目；Project 提示写入 `truss.project/hooks.json` 需随项目提交），请求体只提交当前作用域勾选覆盖的 key。
 - 修改只影响文本与占位符渲染，**不改变** `allow/block` 判定或退出码；每次 hook 事件都会重新读取配置，因此保存后下一次调用立即生效，不需要重启。
-- 工作台接口：`GET /v1/workbench/hooks?project=<id>`、`PUT/DELETE /v1/workbench/hooks/global`、`PUT/DELETE /v1/workbench/hooks/project?project=<id>`；cookie 请求走既有 Origin + X-Truss-CSRF，项目作用域必须已注册/可用。响应含 defaults/global/project/effective/sources/paths/keys/params/warnings/install 状态（Claude Code settings 与 DSH setup files 检测）。
+- 工作台接口：`GET /v1/workbench/hooks?project=<id>`、`PUT/DELETE /v1/workbench/hooks/global`、`PUT/DELETE /v1/workbench/hooks/project?project=<id>`；cookie 请求走既有 Origin + X-Truss-CSRF，项目作用域必须已注册/可用。响应含 defaults/global/project/effective/sources/paths/keys/params/warnings/install 状态（Claude Code settings 与 DSH 原生 hook bundle / 安装提示检测）。
 - Global 保存/重置请求也携带当前 `project=<id>`，服务端返回的完整视图包含最新 project 层；Hooks 页因此不会把仅含 global 的响应误缓存为项目视图，切回 Project 或继续保存时不会丢失既有项目覆盖。
 
 ### Goals 与实时体验（Slice 5）

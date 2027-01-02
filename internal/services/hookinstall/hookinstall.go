@@ -1,6 +1,6 @@
 // 本文件（hookinstall.go）：0112 拆分自 hookinstall.go。
 //
-// truss: v2.7.9-alpha
+// truss: v2.7.10-alpha
 
 package hookinstall
 
@@ -15,22 +15,20 @@ import (
 const ClaudeHookMatcher = "Write|Edit|MultiEdit|NotebookEdit|write|edit|apply_patch"
 
 const (
-	dshHookBridgeFallbackVersion = "0.4.0-rc.1"
+	dshHookBridgeFallbackVersion = "0.4.0-rc.2"
 )
 
 type InstallResult struct {
-	SettingsPath    string
 	BundleDir       string
 	RouterBundleDir string
 	PromptPath      string
 	BridgeVersion   string
 	RegistryDir     string
-	HooksAdded      int
 }
 
 func quoteHookArg(s string) string {
 	// 路径没有空白时不加引号：PowerShell 会把 `"exe" hook ...` 解析成意外 token，
-	// 而 DSH 的 Claude Code hook bridge 在 Windows 上用 PowerShell 执行命令。
+	// Claude Code 的 hook 命令在 Windows 上经 PowerShell 执行。
 	s = filepath.ToSlash(s)
 	if strings.ContainsAny(s, " \t\"'") {
 		return `"` + strings.ReplaceAll(s, `"`, `\"`) + `"`
@@ -40,10 +38,6 @@ func quoteHookArg(s string) string {
 
 func hookCommand(exe, dataDir string) string {
 	return fmt.Sprintf("%s hook --host claude-code --data %s", quoteHookArg(exe), quoteHookArg(dataDir))
-}
-
-func dshRouteHookCommand(exe, dataDir, instanceDir string) string {
-	return fmt.Sprintf("%s hook --host claude-code --route-by-project --data %s --instance-dir %s", quoteHookArg(exe), quoteHookArg(dataDir), quoteHookArg(instanceDir))
 }
 
 func InstallClaudeHooks(projectDir, exe, dataDir string) (string, int, error) {
@@ -58,9 +52,9 @@ func InstallClaudeHooks(projectDir, exe, dataDir string) (string, int, error) {
 // installHookSettings merges the five Truss hook events into an existing settings file.
 // It returns the number of newly added events; existing Truss commands are updated in place.
 //
-// UserPromptSubmit is intentionally not installed for either host: DSH's bridge maps it
-// to agent/pre-step (once per LLM step), so the same context was injected many times per
-// user turn. The static guidance is already provided by SessionStart and AGENTS.md.
+// UserPromptSubmit is intentionally not installed: older DSH bridges mapped it to
+// agent/pre-step (once per LLM step), so the same context was injected many times per
+// user turn. The static guidance is provided by SessionStart and AGENTS.md.
 // Legacy Truss UserPromptSubmit entries are pruned on install while user-defined hooks
 // on that event are preserved.
 func installHookSettings(settingsPath, cmd string) (int, error) {
@@ -189,8 +183,9 @@ func pruneTrussHookEvent(hooks map[string]any, event string) map[string]any {
 	return hooks
 }
 
-// BridgeVersion returns the exact DSH bridge package version. Using the
-// runtime's own version matters: npm's "latest" dist-tag is not the 0.3 line.
+// BridgeVersion returns the exact DSH version used for the router bundle's
+// @deepseek-ai/dsh-mcp-client dependency. Using the runtime's own version
+// matters: npm's "latest" dist-tag may point at a different line.
 func BridgeVersion(override string) string {
 	if v := strings.TrimSpace(override); v != "" {
 		return v

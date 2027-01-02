@@ -4,7 +4,7 @@
 // RoundJournal 在 projects/<id>/rounds/<roundId>.json；不再有本地 .truss fallback。
 // 原子写 + baseVersion 冲突检测 + 多文件事务回滚。
 //
-// truss: v2.6.1-alpha
+// truss: v2.7.10-alpha
 package round
 
 import (
@@ -237,7 +237,7 @@ func (s *Store) StartWithOptions(workflow, node string, opts StartOptions) (Star
 				owner = "unowned"
 			}
 			if owner != strings.TrimSpace(opts.SessionID) {
-				return StartResult{}, fmt.Errorf("项目已有其他会话的 active write round %s（owner session %s，node=%s，lease 到 %s）；只读问答可继续，若要编辑请等待该 round finish 或 lease 过期，不要自动开第二个", st.Round.ID, owner, st.Round.Node, st.Round.LeaseExpiresAt.Format(time.RFC3339))
+				return StartResult{}, fmt.Errorf("项目已有其他会话的 active write round %s（owner session %s，node=%s，lease 到 %s）；若你是父会话的子会话并继承该 round，直接在同一 round 内编辑即可，不要另开；否则只读问答可继续，编辑请等待该 round finish 或 lease 过期，不要自动开第二个", st.Round.ID, owner, st.Round.Node, st.Round.LeaseExpiresAt.Format(time.RFC3339))
 			}
 			return StartResult{}, fmt.Errorf("当前 session 已有 active write round %s（node=%s，lease 到 %s）；请先 finish，或继续使用该 round", st.Round.ID, st.Round.Node, st.Round.LeaseExpiresAt.Format(time.RFC3339))
 		}

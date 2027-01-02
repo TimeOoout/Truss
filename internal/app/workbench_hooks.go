@@ -3,7 +3,7 @@
 // 只做项目 ID → canonical root（uiProjectContext 已有注册/可用校验）与共享
 // hookconfig 包之间的转接；模板校验/合并/原子写均在 hookconfig。
 //
-// truss: v2.7.0-beta
+// truss: v2.7.10-alpha
 
 package app
 
@@ -48,14 +48,14 @@ func (s *stack) hookInstallStatus(root string) map[string]any {
 		}
 	}
 	dshDir := filepath.Join(s.dataDir, "dsh-hooks")
-	dshSettings := filepath.Join(dshDir, "truss-claude-settings.json")
+	dshBundle := filepath.Join(dshDir, "truss-claude-hooks-bundle", "index.js")
 	dshPrompt := filepath.Join(dshDir, "truss-dsh-setup.md")
-	_, settingsErr := os.Stat(dshSettings)
+	_, bundleErr := os.Stat(dshBundle)
 	_, promptErr := os.Stat(dshPrompt)
 	return map[string]any{
 		"claudeCode": map[string]any{"path": claudePath, "installed": claudeInstalled},
 		"dsh": map[string]any{
-			"settingsPath": dshSettings, "settingsPresent": settingsErr == nil,
+			"bundlePath": dshBundle, "bundlePresent": bundleErr == nil,
 			"promptPath": dshPrompt, "promptPresent": promptErr == nil,
 		},
 	}

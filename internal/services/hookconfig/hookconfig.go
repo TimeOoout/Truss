@@ -3,7 +3,7 @@
 // 只负责模板文本的校验、默认值、global/project 覆盖合并与原子存取；
 // 不承载 hook 的 allow/block 决策，也不执行模板表达式。
 //
-// truss: v2.7.0-beta
+// truss: v2.7.10-alpha
 
 package hookconfig
 
@@ -33,6 +33,7 @@ var Keys = []string{
 	"sessionStartIntro",
 	"sessionStartWorkflows",
 	"sessionStartOwnedRound",
+	"sessionStartInheritedRound",
 	"sessionStartOtherWriteRound",
 	"sessionStartReadRounds",
 	"sessionStartGoal",
@@ -109,6 +110,7 @@ func Defaults() map[string]string {
 		"sessionStartIntro":           "[Truss hook] 本项目使用 Truss workflow 治理：不要自己反复重放检查步骤。\n修改后用 `truss run -workflow <id> .` 执行编排，失败时只读失败节点输出再修。\n",
 		"sessionStartWorkflows":       "可用 workflow: {{workflow_ids}}\n纯问答/只读不需要 round，也不受项目 active write round 阻塞；准备修改项目文件时，再运行 `truss twc context -workflow <id> -node <入口节点>` + `truss twc round start -workflow <id> -node <节点> --access write`。\n",
 		"sessionStartOwnedRound":      "当前活动 write round: {{active_round_id}}（workflow={{active_round_workflow}} node={{active_round_node}}，owner=当前会话）",
+		"sessionStartInheritedRound":  "你是父会话 {{owner_session}} 的子会话，继承其 active write round {{active_round_id}}（workflow={{active_round_workflow}} node={{active_round_node}}）；直接在该 round 内编辑即可，不要 round start / finish，也不要抢占其他会话的 round。",
 		"sessionStartOtherWriteRound": "另一个会话正在修改这个项目（round {{active_round_id}}，owner session {{owner_session}}，lease 到期 {{lease_expires_at}}），读取的文件可能正在变化；只读问答可继续，发现结果异常可等该 round finish 或 lease 过期后重试。",
 		"sessionStartReadRounds":      "\n存在 active read round（只读，不占写锁、不作为写冲突）：{{read_rounds}}。",
 		"sessionStartGoal":            "\n[goal] {{goal_id}}：{{goal_text}}（stage={{goal_stage}}，预算 {{goal_rounds}}/{{goal_max_rounds}} 轮，noProgress={{goal_no_progress}}）{{goal_instructions}}",

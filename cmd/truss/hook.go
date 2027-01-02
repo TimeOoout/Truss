@@ -3,7 +3,7 @@
 // 从一个规范化 JSON 事件（stdin）或 --event 读取会话事件：session-start 注入 workflow 约定，
 // pre-tool 在编辑工具前要求存在活动 round；输出 JSON（decision allow/block + context/message）。
 //
-// truss: v2.7.7-alpha
+// truss: v2.7.10-alpha
 package main
 
 import (
@@ -24,17 +24,21 @@ import (
 )
 
 type hookEvent struct {
-	Event          string          `json:"event"`
-	Host           string          `json:"host,omitempty"`
-	HookEventName  string          `json:"hook_event_name,omitempty"`
-	Cwd            string          `json:"cwd,omitempty"`
-	Dir            string          `json:"dir,omitempty"`
-	Tool           string          `json:"tool,omitempty"`
-	ToolName       string          `json:"tool_name,omitempty"`
-	ToolInput      json.RawMessage `json:"tool_input,omitempty"`
-	StopHookActive bool            `json:"stop_hook_active,omitempty"`
-	SessionID      string          `json:"session_id,omitempty"`
-	RouteBySession bool            `json:"-"`
+	Event              string          `json:"event"`
+	Host               string          `json:"host,omitempty"`
+	HookEventName      string          `json:"hook_event_name,omitempty"`
+	Cwd                string          `json:"cwd,omitempty"`
+	Dir                string          `json:"dir,omitempty"`
+	Tool               string          `json:"tool,omitempty"`
+	ToolName           string          `json:"tool_name,omitempty"`
+	ToolInput          json.RawMessage `json:"tool_input,omitempty"`
+	StopHookActive     bool            `json:"stop_hook_active,omitempty"`
+	SessionID          string          `json:"session_id,omitempty"`
+	ParentSessionID    string          `json:"parent_session_id,omitempty"`
+	SessionOrigin      string          `json:"session_origin,omitempty"`
+	AncestorSessionIDs []string        `json:"ancestor_session_ids,omitempty"`
+	Source             string          `json:"source,omitempty"`
+	RouteBySession     bool            `json:"-"`
 }
 
 func isGuardedWriteTool(tool string) bool {
@@ -293,6 +297,35 @@ func eventOwnsRound(event hookEvent, round *activeRound) bool {
 	return strings.TrimSpace(round.OwnerSessionID) == sessionID
 }
 
+// eventInheritsRound：子会话继承父会话/祖先的 active write round。
+//
+// 仅当 --route-by-session、payload 的 session_origin 为 subagent，且 round owner
+// 出现在该会话的祖先链（parent_session_id + ancestor_session_ids）中时成立。
+// 精确 owner 仍由 eventOwnsRound 判定：子会话只获得编辑授权，不获得 finish/renew、
+// Goal 推进或 Stop 阻断等生命周期权限；side/rewind 会话即使有 parentSession 也不继承。
+func eventInheritsRound(event hookEvent, round *activeRound) bool {
+	if round == nil || !event.RouteBySession {
+		return false
+	}
+	sessionID := strings.TrimSpace(event.SessionID)
+	owner := strings.TrimSpace(round.OwnerSessionID)
+	if sessionID == "" || owner == "" || sessionID == owner {
+		return false
+	}
+	if !strings.EqualFold(strings.TrimSpace(event.SessionOrigin), "subagent") {
+		return false
+	}
+	if strings.TrimSpace(event.ParentSessionID) == owner {
+		return true
+	}
+	for _, ancestor := range event.AncestorSessionIDs {
+		if strings.TrimSpace(ancestor) == owner {
+			return true
+		}
+	}
+	return false
+}
+
 func currentHookConfig(pjDir string) hookconfig.Resolved {
 	dataDir := strings.TrimSpace(hookDataDir)
 	if dataDir == "" {
@@ -372,6 +405,10 @@ func hookDecision(event hookEvent) hookResult {
 	if writeRound != nil && !eventOwnsRound(event, writeRound) {
 		ownedWriteRound = nil
 	}
+	inheritedWriteRound := writeRound
+	if writeRound == nil || ownedWriteRound != nil || !eventInheritsRound(event, writeRound) {
+		inheritedWriteRound = nil
+	}
 	goal := activeGoalIn(pjDir)
 	if writeRound != nil && ownedWriteRound == nil {
 		goal = nil
@@ -403,12 +440,16 @@ func hookDecision(event hookEvent) hookResult {
 		var b strings.Builder
 		params["workflow_ids"] = strings.Join(ids, ", ")
 		b.WriteString(renderPrompt("sessionStartIntro"))
-		if len(ids) > 0 {
+		inherited := inheritedWriteRound != nil
+		if len(ids) > 0 && !inherited {
 			b.WriteString(renderPrompt("sessionStartWorkflows"))
 		}
 		if r := ownedWriteRound; r != nil {
 			mergeRoundParams(r)
 			b.WriteString(renderPrompt("sessionStartOwnedRound"))
+		} else if r := inheritedWriteRound; r != nil {
+			mergeRoundParams(r)
+			b.WriteString(renderPrompt("sessionStartInheritedRound"))
 		} else if r := writeRound; r != nil {
 			mergeRoundParams(r)
 			b.WriteString(renderPrompt("sessionStartOtherWriteRound"))
@@ -449,11 +490,11 @@ func hookDecision(event hookEvent) hookResult {
 			if writeRound == nil {
 				res.Decision = "block"
 				res.Message = renderPrompt("preToolNoRound")
-			} else if ownedWriteRound == nil {
+			} else if ownedWriteRound == nil && inheritedWriteRound == nil {
 				res.Decision = "block"
 				mergeRoundParams(writeRound)
 				res.Message = renderPrompt("preToolOtherOwner")
-			} else if goal != nil {
+			} else if ownedWriteRound != nil && goal != nil {
 				if st := currentHookGoalStage(goal); st != nil && st.RoundID != "" && st.RoundID != ownedWriteRound.ID {
 					res.Decision = "block"
 					mergeRoundParams(ownedWriteRound)

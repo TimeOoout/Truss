@@ -1,6 +1,6 @@
 # DSH 插件与 bundle 编写指南
 
-本文面向需要**为 DeepSeek Harness（DSH）编写、修改或排查插件**的 agent / 开发者。Truss 自身通过两个本地 DSH bundle 接入 DSH（hook dispatcher 与按会话 MCP router）；它们的生成器、安装提示与本文对应同一套约定。
+本文面向需要**为 DeepSeek Harness（DSH）编写、修改或排查插件**的 agent / 开发者。Truss 自身通过两个本地 DSH bundle 接入 DSH（Truss 原生 hook 插件与按会话 MCP router）；它们的生成器、安装提示与本文对应同一套约定。
 
 > DSH 侧还有随 DSH 安装的 `dsh-doc` skill：涉及 DSH 版本、bundle 模板、Agent preset 或 `plugin_manager` 行为时，优先按它的指引核对运行版本与官方模板。本文只覆盖与 Truss 集成相关的约定，不替代 DSH 自己的文档。
 
@@ -15,10 +15,10 @@
 
 Truss 的两个 bundle 都由 `truss hook install --host dsh` 在 `<data>/dsh-hooks/` 下生成（默认 `<data>` 为安装版 `truss.exe` 同级 `.truss`）：
 
-- `truss-claude-hooks-bundle/`：包名 `@local/dsh-truss-hooks-bundle`，插入行 `truss-dsh-hooks`，加载官方 `@deepseek-ai/dsh-hooks-claude-code`，由其读取 Truss 生成的 Claude Code hooks settings。
+- `truss-claude-hooks-bundle/`：包名 `@local/dsh-truss-hooks-bundle`，插入行 `truss-dsh-hooks`，加载 Truss 自带的原生 hook 插件 `index.js`（源码 `cmd/truss/assets/dsh-hooks/index.js`，无 npm 依赖）。它直接监听 DSH 事件并调用 routed `truss hook --host generic`，不依赖 `@deepseek-ai/dsh-hooks-claude-code`，也不生成 `truss-claude-settings.json`。
 - `truss-session-router-bundle/`：包名 `@local/dsh-truss-session-router`，插入行 `truss-dsh-session-router`，加载本地 `index.js`，按 Agent 会话 cwd 挂载 Truss MCP。
 
-Truss 不自动修改 DSH profile：它生成 bundle 与安装提示 `truss-dsh-setup.md`，由 DSH agent 核对运行版本、安装依赖并通过 `plugin_manager` 或 **Plugins → Add plugin** 安装。
+Truss 不自动修改 DSH profile：它生成 bundle 与安装提示 `truss-dsh-setup.md`，由 DSH agent 核对运行版本、安装依赖并通过 `plugin_manager` 或 **Plugins → Add plugin** 安装。安装提示里同时写了原生 hook 插件的源码位置和重新构建/安装步骤，供 agent 后续维护。
 
 ## 2. bundle 目录结构
 
@@ -61,14 +61,14 @@ my-bundle/
   "files": ["index.js", "cordis.patch.yml", "locale/*.json", "icon.svg"],
   "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
   "dependencies": {
-    "@deepseek-ai/dsh-mcp-client": "0.4.0-rc.1"
+    "@deepseek-ai/dsh-mcp-client": "0.4.0-rc.2"
   }
 }
 ```
 
 - `dsh.bundle.patch` 必填，指向 bundle 内的 patch 文件；没有它的包会被 `plugin_manager` 判为 `not-bundle`。
 - 名称建议用 `@local/...` 私有包名，避免与官方包冲突；profile 的 `dsh.profile.bundles` 记录的是包名，`dependencies` 用 `link:` 绝对路径或 `file:` 指向本地目录。
-- 依赖必须**精确锁定**与当前 DSH 运行版本一致的官方 `@deepseek-ai` 包（如 `0.4.0-rc.1`），不要用 `latest` 或宽松范围：DSH 运行时注入的是它自己的那份依赖，版本漂移会导致 peer 不匹配或加载失败。
+- 依赖必须**精确锁定**与当前 DSH 运行版本一致的官方 `@deepseek-ai` 包（如 `0.4.0-rc.2`），不要用 `latest` 或宽松范围：DSH 运行时注入的是它自己的那份依赖，版本漂移会导致 peer 不匹配或加载失败。
 - 依赖装在 bundle 目录里（`node_modules` 由 pnpm/npm 生成）；pnpm 若报链接/依赖找不到，使用 `pnpm install --config.node-linker=hoisted`。
 - `locale/*.json` 形状：`{"meta":{"title":"...","description":"..."}}`；`icon.svg` 是 64×64 左右的简单 SVG。
 
@@ -149,6 +149,36 @@ export async function applyWith(ctx, rawConfig, mcpPlugin) {
 - mcp-client 配置是纯数据：`{ transport: 'stdio', serverName, command, args, env, cwd, toolLoading, startupTimeoutMs, failOnStartupError, reconnect, ... }`。要查最新字段用 `cordis_inspect` 的 `Config.listConfigs` 查 `@deepseek-ai/dsh-mcp-client` 的 schema。
 - 配置校验（schema、未知字段）出错时 fail-closed：给该会话跳过或报错日志，不要回退到错误实例。
 
+### Truss 原生 hook 插件的关键写法
+
+`cmd/truss/assets/dsh-hooks/index.js`（由 `truss hook install --host dsh` 写入 `truss-claude-hooks-bundle/index.js`）是一个无第三方依赖的 Cordis 插件，可对照学习如何监听根作用域事件、读取 Agent 会话 header 并把宿主事件映射成外部命令结果：
+
+```js
+export const name = 'truss-dsh-hooks'
+export const inject = []
+
+export function apply(ctx, rawConfig) {
+  ctx.on('agent/created', async ({ agent, source, signal }) => {
+    // 读取 agent.session.header.parentSession / origin，必要时 agent.inject(userMessage)
+  })
+  ctx.on('tools/pre-execute', async (exec, next) => {
+    // 编辑类工具：调用 routed `truss hook --host generic`；block → { kind: 'deny', reason }
+    return next()
+  })
+  ctx.on('tools/post-execute', async (exec, result, next) => {
+    // 附 additionalContexts，或返回 next()
+  })
+  ctx.on('agent/turn-stopping', async ({ agent, signal }) => { /* 必要时 agent.steer(userMessage) */ })
+  ctx.on('subagent/start', (info) => { /* 记录 info.parentSessionId 血缘 */ })
+}
+```
+
+- 事件与 DSH 0.4.0-rc.2 的运行签名一致：`agent/created` 为 serial `{agent, source, signal}`；`tools/pre-execute` / `tools/post-execute` 为 waterfall `(exec, next)`；`agent/turn-stopping` 为 serial `{agent, turn, signal}`；`subagent/start` 为 emit `(info)`。可用 `cordis_inspect` 的 `Event.listEvents {event}` 核对当前版本。
+- 插件只把**编辑类工具**（`/write|edit|patch|notebook|multiedit/i`）转发给 `pre-tool`/`post-tool`；与 Claude Code hook 的 matcher 一致，暂不包含 shell 工具。hook 调用失败、`trussExe` 不可用或输出非法 JSON 时 fail-open（记 warning，不阻断工具），避免 Truss 故障卡死 DSH。
+- 输出映射：`session-start` 的 `context` → `agent.inject(message)`；`pre-tool` 的 `block` → `{kind:'deny', reason}`；`post-tool` 的 `message` → `additionalContexts`；`stop` 的 `block` → `agent.steer(message)`。注入消息是冻结的 `{id, role:'user', content:[{type:'text', text}], source:{kind:'truss-hook'}}`。
+- 血缘直接取自 `agent.session.header.parentSession` 与 `origin`，`subagent/start` 的 `parentSessionId` 补全多层父子映射（深度上限 16）；只有 `origin === "subagent"` 才把 `parent_session_id` / `ancestor_session_ids` 传给 Truss，`side` / `rewind` 与无血缘 fail-closed。
+- 纯逻辑（`attach`、`createLineage`、`parseHookOutput`、`normalizeConfig`、`messageFromText`）通过 `__test` 导出，由 `node cmd/truss/assets/dsh-hooks/hooks.test.mjs` 在不启动 DSH 的情况下覆盖。
+
 ## 4. 安装、启停与更新
 
 DSH 通过 `plugin_manager` 工具或 Plugins 页面管理 profile：
@@ -163,9 +193,9 @@ DSH 通过 `plugin_manager` 工具或 Plugins 页面管理 profile：
 | 移除 bundle | `remove_bundle { target: "<bundle 包名>" }` | 移除依赖与选择；有检查会拒绝移除关键 bundle。 |
 
 - `plugin_manager` 写操作需要 `danger-full-access` 或当次审批；它修改的是**当前 profile**，影响该 profile 的所有会话。
-- 修改 bundle 文件（例如重新运行 `truss hook install --host dsh` 生成新的 `index.js`）后，需要让运行中的 DSH 重新加载：`set_plugin` `enabled: true` 对已启用行可能 `changed:false` 但仍 `application: applied` 重新加载；不生效时重载/重启 DSH 或新开会话。Truss 文档里的“重载 hook/router”即此操作。
+- 修改 bundle 文件（例如重新运行 `truss hook install --host dsh` 生成新的 `index.js`）后，需要让运行中的 DSH 重新加载：`set_plugin` `enabled: true` 对已启用行可能 `changed:false` 但仍 `application: applied` 重新加载；不生效时重载/重启 DSH 或新开会话。Truss 文档里的“重载 hook/router”即此操作。原生 hook 插件的 `agent/created` 注入只在会话创建/恢复时触发，已有会话重载后仍可立即参与 `pre-tool`/`post-tool`/`stop` 校验，但不会自动补发 SessionStart。
 - 安装在 `install_bundle` 后若报告依赖未满足/peer 提示，先在该 bundle 目录按 `package.json` 装好官方依赖，再重试 `install_bundle`；不要把第三方依赖混进 bundle。
-- 卸载旧 bundle 前确认没有其它行/配置引用它；安装/更新两个当前 bundle，只停用固定实例的 `truss-mcp` 行。若旧版 `@local/dsh-truss-hooks-bundle` 仍指向某个项目的 `.claude/settings.json`，或存在 `@local/dsh-truss-claude-hooks` / `hooks-claude-code-truss` 等旧验证残留，提醒用户先卸载旧 bundle（先取得同意）。
+- 卸载旧 bundle 前确认没有其它行/配置引用它；安装/更新两个当前 bundle，只停用固定实例的 `truss-mcp` 行。旧版 `@local/dsh-truss-hooks-bundle` 曾加载 `@deepseek-ai/dsh-hooks-claude-code` 并读取 `truss-claude-settings.json`；升级时覆盖安装同一包名即可替换为原生插件，旧 settings 文件由 `truss hook install --host dsh` 删除。若还存在 `@local/dsh-truss-claude-hooks` / `hooks-claude-code-truss` 等旧验证残留，提醒用户先卸载旧 bundle（先取得同意）。
 
 ## 5. 从零写一个最小 bundle
 
@@ -227,11 +257,13 @@ Truss 自己的 DSH 集成全部由 `truss hook install --host dsh` 生成，源
 
 | 产物 | 源码 / 生成器 |
 |---|---|
-| hook bridge bundle | `internal/services/hookinstall/dsh_bundle.go` 的 `writeDshHookBundle`（`package.json` / `cordis.patch.yml` / locale / icon）；CLI 入口在 `cmd/truss/hook_install.go` |
+| 原生 hook 插件 bundle 的 `index.js` | `cmd/truss/assets/dsh-hooks/index.js`（`//go:embed` 进 exe 后由 `cmd/truss/hook_install.go` 传入 `hookinstall.InstallDSHHooks`，`writeDshHookBundle` 原样写出；无 npm 依赖） |
+| 原生 hook 插件 bundle 的 `package.json` / `cordis.patch.yml` | `internal/services/hookinstall/dsh_bundle.go` 的 `writeDshHookBundle`（另含 locale / icon；CLI 入口在 `cmd/truss/hook_install.go`） |
 | session router bundle 的 `index.js` | `cmd/truss/assets/dsh-router/index.js`（`//go:embed` 进 exe 后由 `cmd/truss/hook_install.go` 传入 `hookinstall.InstallDSHHooks`，生成时原样写出） |
 | session router bundle 的 `package.json` / patch | `internal/services/hookinstall/dsh_bundle.go` 的 `writeDshRouterBundle` |
 | 安装提示 `truss-dsh-setup.md` | `internal/services/hookinstall/dsh_bundle.go` 的 `dshHookPrompt` |
-| 全局 hook settings / 兜底 dataDir / 注册目录 | `internal/services/hookinstall/hookinstall.go` 的 `installHookSettings` 与 `dshRouteHookCommand`；`dsh_bundle.go` 的 `InstallDSHHooks` 组装 |
+| 兜底 dataDir / 注册目录 / hook 插件配置 | `internal/services/hookinstall/dsh_bundle.go` 的 `writeDshHookBundle` 与 `InstallDSHHooks`（`trussExe` / `dataDir` / `instanceDir` / `defaultTimeoutMs`） |
+| hook 事件/决策映射与子会话血缘 | `cmd/truss/assets/dsh-hooks/index.js`；JS 单测 `cmd/truss/assets/dsh-hooks/hooks.test.mjs`；子会话继承判定在 `cmd/truss/hook.go` |
 
 修改 router 逻辑的流程：
 
@@ -241,6 +273,13 @@ Truss 自己的 DSH 集成全部由 `truss hook install --host dsh` 生成，源
 4. 用 `plugin_manager install_bundle` 更新 `@local/dsh-truss-session-router`（或 `set_plugin` 重载），按提示停用旧的全局 `truss-mcp` 行。
 5. 验证：`node cmd/truss/assets/dsh-router/router.test.mjs` 通过；新开/复用会话的 `mcp__truss__load_tools` 与 `status` 输出应为对应实例的 dataDir（无 `addr` 或带 `addr` 的 stale 实例会被跳过）；hook 用 `truss hook --route-by-project` 对两个 cwd 分别输出正确 workflow。
 
+修改原生 hook 插件逻辑的流程：
+
+1. 改 `cmd/truss/assets/dsh-hooks/index.js`（纯逻辑通过 `__test` 导出），同步 `cmd/truss/assets/dsh-hooks/hooks.test.mjs`；若改子会话继承语义，同时更新 `cmd/truss/hook.go`、`internal/services/hookconfig` 默认模板与 `docs/agent-hooks.md`。
+2. 在 Truss 仓库根构建新 exe：`go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=<truss version>" -o bin\truss.exe ./cmd/truss`（或 `scripts/release.ps1 -Tag <tag>`）；随后重新运行 `truss hook install --host dsh -exe <新 exe> -data <dataDir> [-instance-dir <注册目录>]`，覆盖生成两个 bundle 与 `truss-dsh-setup.md`。
+3. hook bundle 无 npm 依赖，直接 `plugin_manager install_bundle` 覆盖安装 `@local/dsh-truss-hooks-bundle`（包名不变，行 id 仍是 `truss-dsh-hooks`；把 `@deepseek-ai/dsh-hooks-claude-code` 从依赖中移除是预期变化），随后重载/重启 DSH。
+4. 验证：`node cmd/truss/assets/dsh-hooks/hooks.test.mjs` 通过；新会话收到 `[Truss hook]`；父会话开 write round 后子会话编辑放行、兄弟/无关会话被拒、子会话 Stop 不阻断；可用 `truss hook --event pre-tool --route-by-session` 手工验证判定与模板文案。
+
 相关文档：`truss docs agent-hooks`（路由、实例注册表、`hook.json` 字段与安装流程）、`truss docs dsh-plugin`（本文）、`truss docs mcp`（MCP 工具与资源）。`truss docs` 不带参数列出全部 topic；本文在 MCP 中对应 `truss://doc/dsh-plugin`。
 
 ## 7. 排查
@@ -248,6 +287,7 @@ Truss 自己的 DSH 集成全部由 `truss hook install --host dsh` 生成，源
 - **行没有加载 / 插件不可用**：`plugin_manager list_plugins` 看该 entry 的 `fiberPhase` 与 `readOnlyReason`；`cordis_inspect` 的 `Config.listConfigs` 查行的 schema 与包路径；`list_bundles` 看 bundle 的 `error`。常见原因是依赖版本与 DSH 不一致、peer 依赖未装、`package.json` 缺 `dsh.bundle.patch`。
 - **`serverName` 冲突 / 同名工具被遮蔽**：同一 scope 内不能有两个 `serverName` 相同的 mcp-client；Truss 场景先停用旧的全局 `truss-mcp` 行，再启用按会话 router。
 - **改了 bundle 不生效**：bundle 目录文件更新后运行中的进程不会自动重读；用 `set_plugin`/`install_bundle` 重载，仍不行则重启 DSH。`package.json`、`cordis.patch.yml` 的修改同理会触发配置重载。
+- **原生 hook 不触发 / 子会话没有继承**：先 `plugin_manager list_plugins` 确认 `truss-dsh-hooks` 行处于启用状态，`list_bundles` 查看是否有加载错误；确认 hook bundle 的 `index.js` 已是原生插件（含 `agent/created`、无 `@deepseek-ai/dsh-hooks-claude-code` 依赖）并已重载 DSH。子会话继承要求事件带 `session_origin=subagent` 且 `parent_session_id` / `ancestor_session_ids` 含 round owner；可在父会话开 write round 后，用 `truss hook --event pre-tool --route-by-session` 分别喂入父子会话 payload 验证。若 `agent/created` 已过而只重载了插件，可在新会话复测 SessionStart 注入。
 - **权限报错**：DSH shell 沙箱可能禁止写 `<用户目录>` 或 profile；`plugin_manager` 写操作需 `danger-full-access` 或审批。实例注册目录不可写时用 `-instance-dir`/`TRUSS_INSTANCE_DIR` 指向共享可写目录（详见 `truss docs agent-hooks`）。
 - **Node/pnpm 版本**：bundle 依赖由 DSH 运行环境的 Node/pnpm 安装；版本以 DSH 实际使用为准，不要依赖系统全局的 node/npm。
 - **不要把本机路径写进公开文档/发布说明**：路径、实例 ID、PID、具体项目名属于本机信息；文档只写 `~/.truss/instances`、`<data>/dsh-hooks/` 这类可移植占位。

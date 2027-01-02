@@ -37,6 +37,8 @@ jobs:
         run: python scripts/coverage_baseline.py coverage.txt
       - name: DSH router Go/JS shared fixture
         run: node cmd/truss/assets/dsh-router/router.test.mjs
+      - name: DSH native hook plugin JS tests
+        run: node cmd/truss/assets/dsh-hooks/hooks.test.mjs
       - name: scheduler shutdown repeat smoke (Linux)
         if: runner.os == 'Linux'
         run: go test -count=20 -run '^TestStopCancelsInFlightStartWithoutRelease$' ./internal/platform/scheduler

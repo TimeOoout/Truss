@@ -127,7 +127,7 @@ func TestBridgeVersionAndInstallDSHHooks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"如何构建 / 刷新插件", "cmd/truss/assets/dsh-hooks/index.js", "go build", "truss hook install --host dsh", "不需要 pnpm install"} {
+	for _, want := range []string{"如何构建 / 刷新插件", "cmd/truss/assets/dsh-hooks/index.js", "go build", "truss hook install --host dsh", "不需要 pnpm install", "already-installed", "unaddressable", "remove_bundle", "fiberPhase=active", "restart-required"} {
 		if !strings.Contains(string(prompt), want) {
 			t.Fatalf("DSH setup prompt missing %q:\n%s", want, prompt)
 		}

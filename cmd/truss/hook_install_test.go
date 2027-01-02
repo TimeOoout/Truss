@@ -256,6 +256,7 @@ func TestInstallDSHHooksWritesNativeBundleAndPrompt(t *testing.T) {
 		"0.3.0-rc.5", "不要使用 npm 的 latest", "全局", "session_id", "truss instance register",
 		"truss-mcp", "--route-by-project", "实例注册", "如何构建 / 刷新插件",
 		"cmd/truss/assets/dsh-hooks/index.js", "go build", "不需要 pnpm install", "parentSession",
+		"already-installed", "unaddressable", "remove_bundle", "fiberPhase=active", "restart-required",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("DSH global setup prompt missing %q", want)

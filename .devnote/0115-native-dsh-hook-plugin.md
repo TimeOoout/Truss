@@ -86,12 +86,13 @@ DSH 的 Agent Teams 会为每个子会话创建独立 Session（各自的 `sessi
   - 原生插件必须跟随 DSH 事件契约；DSH 升级后需用 `cordis_inspect` 核对签名并重跑 JS 测试；
   - 插件只覆盖编辑类工具，shell 写入仍不由 hook 拦截；
   - 同时激活的多个子会话可能编辑同一路径，需任务板/write scope 协调；hook 不做并发互斥；
-  - 旧 profile 里的 `@local/dsh-truss-hooks-bundle` 需要重装/重载 DSH 才会切到原生插件；旧 `node_modules` 残留无影响，可以清理。
+  - 旧 profile 里的 `@local/dsh-truss-hooks-bundle` 行模块名仍是 `@deepseek-ai/dsh-hooks-claude-code`，直接 `install_bundle` 会 `already-installed`、`set_plugin` 会 `unaddressable`；需要 `remove_bundle` → `install_bundle` 重装 hook bundle（只动 hook bundle），再确认 `list_plugins` 中行指向 `@local/dsh-truss-hooks-bundle` 且 `fiberPhase=active`，必要时重启 DSH。安装说明已写入 setup prompt 与 `docs/agent-hooks.md` / `docs/dsh-plugin.md`。
 
 ## 验证
 
 - JS：`node cmd/truss/assets/dsh-hooks/hooks.test.mjs` 通过（matcher、root/child/grandchild/sibling/side 血缘、SessionStart 注入与 payload lineage、PreToolUse deny/allow/非 guarded 跳过、PostToolUse additionalContexts、Stop steer、`parseHookOutput`、消息形状）。
 - Go：`go test ./internal/services/hookinstall ./internal/services/hookconfig ./twc/round -count=1`、`go test ./cmd/truss -run 'Hook|DSH|Install' -count=1` 通过；新增 `TestHookSubagentInheritsParentWriteRound` 覆盖父/子/孙放行、兄弟/无关/side/无血缘拒绝、子会话 SessionStart 文案与 Stop 不阻断；安装测试验证原生 bundle 无依赖、旧 settings 被删除、prompt 含构建说明。
+- 真实 DSH 0.4.0-rc.2（2027-01-02）：重新生成 bundle 后，`plugin_manager list_plugins` 中旧行 `include:truss-dsh-hooks` 为 `moduleName=@deepseek-ai/dsh-hooks-claude-code`、`enabled=false`、`readOnlyReason=unaddressable`；`install_bundle` 返回 `already-installed`，`set_plugin` 返回 `unaddressable`；按 `remove_bundle` → `install_bundle` 后该行变为 `moduleName=@local/dsh-truss-hooks-bundle`、`enabled=true`、`fiberPhase=active`，随后 `apply_patch` 经原生插件 `pre-tool` 放行（有 active write round）。`plugin_manager` 返回 `application=restart-required`，因此仍需提醒用户重启 DSH 让 profile 完全生效。
 - 文档：`docs/agent-hooks.md`、`docs/dsh-plugin.md`、`docs/quickstart.md`、`docs/workbench.md`、`docs/cli.md`、`docs/architecture.md`、`README.md` 与 `AGENTS.md.tmpl` 同步；CI 增加原生 hook JS 测试步骤。
 - 完整门禁：`truss run -workflow default .`（run id 见 ROADMAP 变更记录）。
 

@@ -196,6 +196,7 @@ DSH 通过 `plugin_manager` 工具或 Plugins 页面管理 profile：
 - 修改 bundle 文件（例如重新运行 `truss hook install --host dsh` 生成新的 `index.js`）后，需要让运行中的 DSH 重新加载：`set_plugin` `enabled: true` 对已启用行可能 `changed:false` 但仍 `application: applied` 重新加载；不生效时重载/重启 DSH 或新开会话。Truss 文档里的“重载 hook/router”即此操作。原生 hook 插件的 `agent/created` 注入只在会话创建/恢复时触发，已有会话重载后仍可立即参与 `pre-tool`/`post-tool`/`stop` 校验，但不会自动补发 SessionStart。
 - 安装在 `install_bundle` 后若报告依赖未满足/peer 提示，先在该 bundle 目录按 `package.json` 装好官方依赖，再重试 `install_bundle`；不要把第三方依赖混进 bundle。
 - 卸载旧 bundle 前确认没有其它行/配置引用它；安装/更新两个当前 bundle，只停用固定实例的 `truss-mcp` 行。旧版 `@local/dsh-truss-hooks-bundle` 曾加载 `@deepseek-ai/dsh-hooks-claude-code` 并读取 `truss-claude-settings.json`；升级时覆盖安装同一包名即可替换为原生插件，旧 settings 文件由 `truss hook install --host dsh` 删除。若还存在 `@local/dsh-truss-claude-hooks` / `hooks-claude-code-truss` 等旧验证残留，提醒用户先卸载旧 bundle（先取得同意）。
+- **同包名、不同行模块名的升级**（0115 实测，DSH 0.4.0-rc.2）：重新生成 bundle 后，直接 `install_bundle` 会返回 `already-installed`；`set_plugin {target:"include:truss-dsh-hooks", enabled:true}` 会返回 `unaddressable`（旧行的模块名 `@deepseek-ai/dsh-hooks-claude-code` 已不在新 bundle patch 中）。此时按顺序调用 `remove_bundle {target:"@local/dsh-truss-hooks-bundle"}` → `install_bundle {target:"<hook bundle 绝对路径>"}`；只移除/重装 hook bundle，不要动 session router。之后 `list_plugins` 应显示 `include:truss-dsh-hooks` 的 `moduleName` 为 `@local/dsh-truss-hooks-bundle`、`enabled:true`、`fiberPhase:"active"`。`plugin_manager` 可能同时返回 `application:"restart-required"`：行可在当前进程 hot-load，但仍应提醒用户重启/重载 DSH 使 profile 配置完全生效；不要手工编辑 profile patch。
 
 ## 5. 从零写一个最小 bundle
 
@@ -277,7 +278,7 @@ Truss 自己的 DSH 集成全部由 `truss hook install --host dsh` 生成，源
 
 1. 改 `cmd/truss/assets/dsh-hooks/index.js`（纯逻辑通过 `__test` 导出），同步 `cmd/truss/assets/dsh-hooks/hooks.test.mjs`；若改子会话继承语义，同时更新 `cmd/truss/hook.go`、`internal/services/hookconfig` 默认模板与 `docs/agent-hooks.md`。
 2. 在 Truss 仓库根构建新 exe：`go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=<truss version>" -o bin\truss.exe ./cmd/truss`（或 `scripts/release.ps1 -Tag <tag>`）；随后重新运行 `truss hook install --host dsh -exe <新 exe> -data <dataDir> [-instance-dir <注册目录>]`，覆盖生成两个 bundle 与 `truss-dsh-setup.md`。
-3. hook bundle 无 npm 依赖，直接 `plugin_manager install_bundle` 覆盖安装 `@local/dsh-truss-hooks-bundle`（包名不变，行 id 仍是 `truss-dsh-hooks`；把 `@deepseek-ai/dsh-hooks-claude-code` 从依赖中移除是预期变化），随后重载/重启 DSH。
+3. hook bundle 无 npm 依赖，直接 `plugin_manager install_bundle` 安装 `@local/dsh-truss-hooks-bundle`（包名不变，行 id 仍是 `truss-dsh-hooks`；把 `@deepseek-ai/dsh-hooks-claude-code` 从依赖中移除是预期变化）。若 bundle 已存在且 `install_bundle` 返回 `already-installed`：先尝试 `set_plugin include:truss-dsh-hooks enabled=true`；若返回 `unaddressable`（旧行模块名仍是 `@deepseek-ai/dsh-hooks-claude-code`），按 §4 的顺序 `remove_bundle` → `install_bundle` 重装 hook bundle（不要动 router），然后用 `list_plugins` 确认 `moduleName=@local/dsh-truss-hooks-bundle`、`fiberPhase=active`，并提醒用户重载/重启 DSH。
 4. 验证：`node cmd/truss/assets/dsh-hooks/hooks.test.mjs` 通过；新会话收到 `[Truss hook]`；父会话开 write round 后子会话编辑放行、兄弟/无关会话被拒、子会话 Stop 不阻断；可用 `truss hook --event pre-tool --route-by-session` 手工验证判定与模板文案。
 
 相关文档：`truss docs agent-hooks`（路由、实例注册表、`hook.json` 字段与安装流程）、`truss docs dsh-plugin`（本文）、`truss docs mcp`（MCP 工具与资源）。`truss docs` 不带参数列出全部 topic；本文在 MCP 中对应 `truss://doc/dsh-plugin`。

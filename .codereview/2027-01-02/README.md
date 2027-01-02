@@ -2,6 +2,7 @@
 
 - 日期：2027-01-02
 - 评审者：`cr-review-0116`（独立 CR reviewer，非实现者；不改实现、不写 `round.json`/`RESULT.md`/ledger）
+- 评审版本：`v2.7.12-alpha`
 - 评审基线：`f6e81ff91adcf37812d80b6be5c22fada12939d0`（tag `v2.7.12-alpha` 指向的提交；annotated tag 对象 `5a45ea05a23105af04919cce0886faa27c800dad` 未移动）
 - 评审 HEAD：`ff66288694f384dea2472340116d6bbff7fcb037`（父 `e29d9b9ff637d437c6ac7f5cb31f306071bcaa82`，DCO `Signed-off-by: Hang Jiayu (TimeOoout) <TimeOoout@outlook.com>` 正确）
 - diff 范围：`f6e81ff..ff66288`（76 个文件，+15898/−268；含 `e29d9b9` 的 0116 定稿与 `ff66288` 的实现）

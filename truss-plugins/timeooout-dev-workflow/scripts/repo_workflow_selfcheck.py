@@ -112,8 +112,10 @@ def main():
                 if st != 200:
                     raise SystemExit("install failed for " + zip_path.name)
             # 4. run repo workflow through host
+            # default workflow 的 test 节点 timeoutSeconds=600；Windows 冷缓存下 test/vet/cross-build
+            # 串行可能超过旧的 300s 外层预算。这里给 20 分钟，节点级超时仍由 workflow 自己控制。
             r = subprocess.run([str(exe), "run", "-addr", f"127.0.0.1:{port}", "-data", str(data), "-workflow", "default", "."],
-                               cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
+                               cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1200)
             print(r.stdout[-8000:]); print(r.stderr[-2000:], file=sys.stderr)
             if r.returncode != 0:
                 raise SystemExit("truss run . failed")

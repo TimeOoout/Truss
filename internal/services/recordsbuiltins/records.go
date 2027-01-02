@@ -1,8 +1,8 @@
-// 本文件（records.go）：标准记录通用 builtin（records-validate / index-build / cr-result）。
+// 本文件（records.go）：标准记录通用 builtin（records-validate / index-build / index-check / cr-result）。
 //
 // 记录契约见 .devnote/0087-records-contract-and-workflow-order.md；模板来自 internal/contract/records。
 //
-// truss: v2.7.10-alpha
+// truss: v2.7.11-alpha
 
 package recordsbuiltins
 
@@ -369,18 +369,23 @@ func writeIfChanged(path string, raw []byte) (bool, error) {
 	return true, nil
 }
 
-func runIndexBuild(ctx context.Context, env workflow.Env) (json.RawMessage, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	root := env.ProjectRoot
+// indexOutput 是一个由记录生成的索引/元数据文件及其预期内容。
+type indexOutput struct {
+	path     string
+	expected []byte
+}
+
+// buildIndexOutputs 计算 index-build 的目标内容；只读，不写盘。
+// 生成对象：.devnote/README.md 的 devnote 索引、.codereview/README.md 的轮次索引，
+// 以及 ROADMAP.md 的 truss-meta、决策索引与轮次表。
+func buildIndexOutputs(root string) ([]indexOutput, int, int, error) {
 	devnotes, err := records.LoadDevnotes(root)
 	if err != nil {
-		return nil, err
+		return nil, 0, 0, err
 	}
 	rounds, err := records.LoadRounds(root)
 	if err != nil {
-		return nil, err
+		return nil, 0, 0, err
 	}
 	// devnote index needs filenames for links.
 	nameByID := map[string]string{}
@@ -431,36 +436,32 @@ func runIndexBuild(ctx context.Context, env workflow.Env) (json.RawMessage, erro
 	devBlock := devHeader + devRows.String()
 	roadmapDevBlock := devHeader + roadmapDevRows.String()
 	roundBlock := roundHeader + roundRows.String()
-	changed := 0
+	var outputs []indexOutput
 	devReadme := filepath.Join(root, ".devnote", "README.md")
 	if raw, rerr := os.ReadFile(devReadme); rerr != nil {
-		return nil, rerr
+		return nil, 0, 0, rerr
 	} else if out, e := recordsBlock(string(raw), records.DevnoteIndexStart, records.DevnoteIndexEnd, devBlock); e != nil {
-		return nil, e
-	} else if c, werr := writeIfChanged(devReadme, []byte(out)); werr != nil {
-		return nil, werr
-	} else if c {
-		changed++
+		return nil, 0, 0, e
+	} else {
+		outputs = append(outputs, indexOutput{path: devReadme, expected: []byte(out)})
 	}
 	crReadme := filepath.Join(root, ".codereview", "README.md")
 	if raw, rerr := os.ReadFile(crReadme); rerr != nil {
-		return nil, rerr
+		return nil, 0, 0, rerr
 	} else if out, e := recordsBlock(string(raw), records.RoundIndexStart, records.RoundIndexEnd, roundBlock); e != nil {
-		return nil, e
-	} else if c, werr := writeIfChanged(crReadme, []byte(out)); werr != nil {
-		return nil, werr
-	} else if c {
-		changed++
+		return nil, 0, 0, e
+	} else {
+		outputs = append(outputs, indexOutput{path: crReadme, expected: []byte(out)})
 	}
 	roadmapPath := filepath.Join(root, "ROADMAP.md")
 	raw, err := os.ReadFile(roadmapPath)
 	if err != nil {
-		return nil, err
+		return nil, 0, 0, err
 	}
 	roadText := string(raw)
 	meta, err := records.ParseRoadmapMeta(roadText)
 	if err != nil {
-		return nil, err
+		return nil, 0, 0, err
 	}
 	if len(rounds) > 0 {
 		meta.LatestRound = rounds[0].RoundID
@@ -485,25 +486,76 @@ func runIndexBuild(ctx context.Context, env workflow.Env) (json.RawMessage, erro
 		}
 	}
 	if start < 0 || end < 0 {
-		return nil, fmt.Errorf("ROADMAP 缺少 truss-meta block")
+		return nil, 0, 0, fmt.Errorf("ROADMAP 缺少 truss-meta block")
 	}
 	roadText = roadText[:start] + "```truss-meta\n" + string(metaRaw) + "\n```" + roadText[end+3:]
 	if out, e := recordsBlock(roadText, records.RoadmapDecisionsStart, records.RoadmapDecisionsEnd, roadmapDevBlock); e != nil {
-		return nil, e
+		return nil, 0, 0, e
 	} else {
 		roadText = out
 	}
 	if out, e := recordsBlock(roadText, records.RoadmapRoundsStart, records.RoadmapRoundsEnd, roundBlock); e != nil {
-		return nil, e
+		return nil, 0, 0, e
 	} else {
 		roadText = out
 	}
-	if c, werr := writeIfChanged(roadmapPath, []byte(roadText)); werr != nil {
-		return nil, werr
-	} else if c {
-		changed++
+	outputs = append(outputs, indexOutput{path: roadmapPath, expected: []byte(roadText)})
+	return outputs, len(devnotes), len(rounds), nil
+}
+
+func runIndexBuild(ctx context.Context, env workflow.Env) (json.RawMessage, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
-	return json.Marshal(map[string]any{"ok": true, "changed": changed, "devnotes": len(devnotes), "rounds": len(rounds)})
+	outputs, devnotes, rounds, err := buildIndexOutputs(env.ProjectRoot)
+	if err != nil {
+		return nil, err
+	}
+	changed := 0
+	for _, o := range outputs {
+		c, werr := writeIfChanged(o.path, o.expected)
+		if werr != nil {
+			return nil, werr
+		}
+		if c {
+			changed++
+		}
+	}
+	return json.Marshal(map[string]any{"ok": true, "changed": changed, "devnotes": devnotes, "rounds": rounds})
+}
+
+// runIndexCheck 是 index-build 的只检查不写入模式：按当前记录重建预期内容，
+// 与实际文件逐项比较；任何索引/元数据过期都返回错误，绝不修改文件。
+func runIndexCheck(ctx context.Context, env workflow.Env) (json.RawMessage, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	outputs, devnotes, rounds, err := buildIndexOutputs(env.ProjectRoot)
+	if err != nil {
+		return nil, err
+	}
+	stale := []string{}
+	for _, o := range outputs {
+		raw, rerr := os.ReadFile(o.path)
+		if rerr != nil {
+			return nil, fmt.Errorf("index-check 读取 %s 失败: %w", o.path, rerr)
+		}
+		have := strings.ReplaceAll(string(raw), "\r\n", "\n")
+		want := strings.ReplaceAll(string(o.expected), "\r\n", "\n")
+		if have != want {
+			rel, relErr := filepath.Rel(env.ProjectRoot, o.path)
+			if relErr != nil {
+				rel = o.path
+			}
+			stale = append(stale, filepath.ToSlash(rel))
+		}
+	}
+	if len(stale) > 0 {
+		return nil, fmt.Errorf("index-build 检查失败：记录索引过期: %s（运行 index-build 重建，devnote/cr workflow 会执行生成）", strings.Join(stale, ", "))
+	}
+	return json.Marshal(map[string]any{
+		"ok": true, "check": true, "changed": 0, "devnotes": devnotes, "rounds": rounds, "stale": stale,
+	})
 }
 
 func runCRResult(ctx context.Context, env workflow.Env) (json.RawMessage, error) {

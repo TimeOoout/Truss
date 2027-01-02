@@ -186,13 +186,13 @@ truss goal abort -reason "手动停止"
 
 新项目以及 `truss workflow add devnote/cr` 使用同一份内嵌标准模板（`internal/contract/records`）：
 
-- ROADMAP 顶部 ` ```truss-meta ` JSON：`schema: truss.roadmap/v1`、`updatedAt`、`currentVersion`、`latestRound`、`latestCommit`；里程碑/决策索引/轮次表由 `index-build` 重建。
+- ROADMAP 顶部 ` ```truss-meta ` JSON：`schema: truss.roadmap/v1`、`updatedAt`、`currentVersion`、`latestRound`、`latestCommit`；里程碑/决策索引/轮次表由 `index-build` 重建，`index-check` 只检查不写入（索引或 `truss-meta` 过期会让 default workflow 失败）。
 - devnote：顶部 ` ```truss-meta ` JSON（`schema: truss.devnote/v1`，id/title/date/status/milestones/roundId/crIds/supersedes/supersededBy），正文固定 `## 背景 / ## 备选方案 / ## 决策 / ## 后果`。
 - CR：`.codereview/<roundId>/round.json` 是该轮评审记录（roundId/date/baseCommit/headCommit/status/reviewer/verifier/notesFile/findings[]/acceptance），README/RESULT/acceptance 是视图；已关闭 round 必须有 acceptance 与 evidence。仓库级 CR 台账唯一事实源是 `.codereview/ledger.json`（`cr_ledger.py render/check` 生成 README/ROADMAP/STATUS/BACKLOG 视图）；`.codereview/bugs/` 是只读历史快照。
-- default workflow：project-check → go-test → go-vet → cross-build → doc-sync → records-validate → cr-ledger check（`github.com/timeooout/cr-ledger`）→ cr → cr-fix → consolidate；其中 `cr`/`cr-fix` 只检查最新一轮 CR 记录文件存在，不是自动评审。
+- default workflow：project-check → go-test → go-vet → cross-build → doc-sync → records-validate → index-check → cr-ledger check（`github.com/timeooout/cr-ledger`）→ cr → cr-fix → consolidate；其中 `cr`/`cr-fix` 只检查最新一轮 CR 记录文件存在，不是自动评审。
 - devnote workflow：project-check → agent 写 devnote → records-validate → index-build → project-check。
 - cr workflow：project-check → agent 写 round.json+README → records-validate → human disposition/acceptance → cr-result → index-build → doc-sync → project-check。
-- 不要手改 ROADMAP 派生表、`.devnote/README.md` 或 `.codereview/README.md`；只写结构化记录（devnote truss-meta / round.json），然后让 `index-build` 生成索引。
+- 不要手改 ROADMAP 派生表、`.devnote/README.md` 或 `.codereview/README.md`；只写结构化记录（devnote truss-meta / round.json），然后让 `index-build` 生成索引；default 的 `index-check` 会校验这些生成物是否最新。
 
 ## 更多
 

@@ -85,7 +85,7 @@ internal/support：低耦合工具（bus / logging / contractdocs / repocheck）
 | `internal/services/projecttemplates` | 新项目/工作区治理骨架生成（默认 project/workspace 字节、治理模板、workflow 行渲染）与模板归档 export/import 编排列（内嵌资产与文件系统安全 helper 由 CLI 注入） | contract/records, twc/project, twc/workspace |
 | `internal/services/hookconfig` | 0101 Hook 提示词模板配置：默认模板、`truss.hook-config/v1` 校验、global/project 覆盖合并、占位符渲染、原子存取；不参与 allow/block 决策 | 标准库 |
 | `internal/contract/records` | Truss 标准记录契约：ROADMAP/devnote/CR round 解析、枚举与外键类型、内嵌标准模板 | 标准库 |
-| `internal/services/recordsbuiltins` | 标准记录 builtin：ROADMAP/CR 解析、records-validate、index-build、cr-result、CR record 门禁 | contract/records, storage/runstore, twc/round, twc/workflow |
+| `internal/services/recordsbuiltins` | 标准记录 builtin：ROADMAP/CR 解析、records-validate、index-build、index-check（只检查不写入）、cr-result、CR record 门禁 | contract/records, storage/runstore, twc/round, twc/workflow |
 | `internal/services/devbuiltins` | 开发 workflow builtin：project-check/go-test/go-vet/cross-build/doc-sync/fix(go fmt)/consolidate；合并 recordsbuiltins 的 builtin 表 | services/recordsbuiltins, twc/project, twc/workflow |
 | `internal/services/runhost` | workflow 单次 run 执行管线：run 记录落盘、插件调用/builtin 执行、异步入口、decision 等待/回答、run action/check 的 round journal 采集；依赖经 Service 端口注入 | storage/runstore, twc/project, twc/round, twc/workflow, twc/workspace |
 | `internal/storage/runstore` | run 记录存储：run.json 原子读写、run 目录、列表/查找、缓存淘汰与启动中断恢复；不持有 stack/Host | platform/capability, twc/workflow |

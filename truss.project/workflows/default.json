@@ -49,11 +49,18 @@
       ]
     },
     {
+      "id": "index-check",
+      "builtin": "index-check",
+      "after": [
+        "records-validate"
+      ]
+    },
+    {
       "id": "cr-ledger-check",
       "plugin": "github.com/timeooout/cr-ledger",
       "tool": "check",
       "after": [
-        "records-validate"
+        "index-check"
       ]
     },
     {

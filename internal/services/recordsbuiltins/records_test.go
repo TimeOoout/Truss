@@ -1,6 +1,6 @@
 // 本文件（records_test.go）：recordsbuiltins 的标准记录校验/索引重建测试。
 //
-// truss: v2.7.10-alpha
+// truss: v2.7.11-alpha
 
 package recordsbuiltins
 
@@ -105,6 +105,105 @@ func TestStandardRecordsValidateAndIndexBuild(t *testing.T) {
 	}
 }
 
+func TestIndexCheckDetectsStaleWithoutWriting(t *testing.T) {
+	root := writeStandardProject(t)
+	env := workflow.Env{ProjectRoot: root}
+	tasks := Builtins()
+	if _, err := tasks["index-build"](context.Background(), env); err != nil {
+		t.Fatalf("index-build failed: %v", err)
+	}
+	paths := []string{
+		filepath.Join(root, ".devnote", "README.md"),
+		filepath.Join(root, ".codereview", "README.md"),
+		filepath.Join(root, "ROADMAP.md"),
+	}
+	readAll := func() map[string]string {
+		t.Helper()
+		out := map[string]string{}
+		for _, path := range paths {
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out[path] = string(raw)
+		}
+		return out
+	}
+	assertUnchanged := func(before map[string]string) {
+		t.Helper()
+		for path, want := range before {
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(raw) != want {
+				t.Fatalf("index-check 改写了文件 %s", path)
+			}
+		}
+	}
+
+	before := readAll()
+	out, err := tasks["index-check"](context.Background(), env)
+	if err != nil {
+		t.Fatalf("fresh index-check failed: %v", err)
+	}
+	if !strings.Contains(string(out), `"check":true`) || !strings.Contains(string(out), `"stale":[]`) {
+		t.Fatalf("unexpected index-check output: %s", out)
+	}
+	assertUnchanged(before)
+
+	writeTestFile(t, filepath.Join(root, ".devnote", "0090-late.md"), `# 0090 追加决策
+
+`+"```truss-meta"+`
+{"schema":"truss.devnote/v1","id":"0090","title":"追加决策","date":"2026-12-23","status":"draft","milestones":["M0"],"roundId":"","crIds":[],"supersedes":[],"supersededBy":[]}
+`+"```"+`
+
+## 背景
+
+test.
+
+## 备选方案
+
+test.
+
+## 决策
+
+test.
+
+## 后果
+
+test.
+`)
+	_, err = tasks["index-check"](context.Background(), env)
+	if err == nil || !strings.Contains(err.Error(), "记录索引过期") ||
+		!strings.Contains(err.Error(), ".devnote/README.md") || !strings.Contains(err.Error(), "ROADMAP.md") {
+		t.Fatalf("stale indexes should fail with stale paths, got %v", err)
+	}
+	assertUnchanged(before)
+
+	if _, err := tasks["index-build"](context.Background(), env); err != nil {
+		t.Fatalf("index-build rebuild failed: %v", err)
+	}
+	before = readAll()
+	crReadme := paths[1]
+	raw, err := os.ReadFile(crReadme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tampered := strings.Replace(string(raw), "| 2026-12-22-01 |", "| 2026-12-22-01-stale |", 1)
+	if tampered == string(raw) {
+		t.Fatal("fixture row not found in .codereview/README.md")
+	}
+	if err := os.WriteFile(crReadme, []byte(tampered), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	before[crReadme] = tampered
+	if _, err := tasks["index-check"](context.Background(), env); err == nil || !strings.Contains(err.Error(), ".codereview/README.md") {
+		t.Fatalf("stale CR round index should fail, got %v", err)
+	}
+	assertUnchanged(before)
+}
+
 func TestParseRoadmapMilestonesAcrossStageSubsections(t *testing.T) {
 	text := "# ROADMAP\n\n## 里程碑\n\n" +
 		"### v2 —— 当前阶段\n\n" +
@@ -156,7 +255,7 @@ func TestRecordsValidateRejectsDanglingAndInvalidValues(t *testing.T) {
 
 func TestRepositoryStandardRecordsBuiltinNamesPresent(t *testing.T) {
 	tasks := Builtins()
-	for _, name := range []string{"records-validate", "index-build", "cr-result", "cr", "cr-fix"} {
+	for _, name := range []string{"records-validate", "index-build", "index-check", "cr-result", "cr", "cr-fix"} {
 		if tasks[name] == nil {
 			t.Fatalf("missing builtin %s", name)
 		}

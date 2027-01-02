@@ -1,6 +1,6 @@
 // 本文件（builtins.go）：recordsbuiltins 的 builtin 注册表与测试/外部调用入口。
 //
-// truss: v2.5.8-alpha
+// truss: v2.7.11-alpha
 
 package recordsbuiltins
 
@@ -16,6 +16,7 @@ func Builtins() map[string]workflow.Builtin {
 	return map[string]workflow.Builtin{
 		"records-validate": runRecordsValidate,
 		"index-build":      runIndexBuild,
+		"index-check":      runIndexCheck,
 		"cr-result":        runCRResult,
 		"cr":               runCRRecord,
 		"cr-fix":           runCRFixRecord,

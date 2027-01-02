@@ -1,6 +1,6 @@
 // 本文件（run_test.go）：runhost Service.Run 的独立测试（假 builtin/端口 + 真 runstore）。
 //
-// truss: v2.7.10-alpha
+// truss: v2.7.11-alpha
 
 package runhost
 
@@ -351,5 +351,12 @@ func TestServiceRunSkipFailureRecordsPartialStatusAndFailedCheck(t *testing.T) {
 	}
 	if !failedCheck {
 		t.Fatalf("onFailure=skip failed node must be recorded as failed journal check: %+v", j.Checks)
+	}
+}
+
+func TestCheckKindForIndexCheckNode(t *testing.T) {
+	node := project.WorkflowNode{ID: "index-check", Builtin: "index-check"}
+	if got := checkKindForNode(node); got != "index-build" {
+		t.Fatalf("checkKindForNode(index-check)=%q, want index-build", got)
 	}
 }

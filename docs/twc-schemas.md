@@ -1,6 +1,6 @@
 # Truss 项目与工作区规格（TWC L1 schema `twc/v1`）
 
-> 对应版本：v2.7.10-alpha（最后核对 2027-01-01）
+> 对应版本：v2.7.11-alpha（最后核对 2027-01-02）
 >
 > 状态：v2 的首个切片已实现（`twc/project` + `truss project check`，`twc/workspace` + `truss workspace check`）。
 > 这是**离线契约检查**，不依赖已安装插件，也不调用 LLM。
@@ -174,7 +174,7 @@ truss workspace check -json [目录]  # 工作区 Report JSON
 - **`project check` 不检查插件是否已安装、tool 是否存在**；激活期用 `project activate` 做安装/版本/硬依赖闭包检查（P-018，tool 存在性仍未查）。
 - **插件配置类型与必填**：`project check` 只校验项目 `plugins.<id>.config` 是 JSON 对象且不含疑似密钥字段；运行时 `pluginconfig.Resolve` 才按 `manifest.declared.config` 校验项目覆盖值的声明 `type`（string/number/boolean/object/array；`number` 必须是 JSON 数字，不能是字符串）并强制 `required: true`（无 default 且项目未提供时报错，错误信息指名插件与参数）。未声明的额外 key 不做校验。
 - **0088 inputs**：顶层 `inputs` 声明与节点 `inputs` 引用由 `project check` 静态校验；运行时 preflight 合并 default、拒绝未知 key、缺失必填（错误含名称与 description）及类型不符。CLI 用 `truss run --input key=value` / `--inputs-file <json>`；HTTP/MCP 传 `inputs` 对象；解析后的 inputs 写入 run.json。仅 plugin+tool 节点可配 inputs。
-- **builtin 任务已实现**：`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync` / `fix` / `consolidate`（见 `internal/services/devbuiltins/builtins.go`），以及记录类 `records-validate` / `index-build` / `cr-result` / `cr` / `cr-fix`（见 `internal/services/recordsbuiltins/builtins.go`，合并进同一张 Builtins 表）；其中 `doc-sync` 只跑 `go test ./internal/support/repocheck`，不改写文档，`fix` 只做 gofmt。
+- **builtin 任务已实现**：`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync` / `fix` / `consolidate`（见 `internal/services/devbuiltins/builtins.go`），以及记录类 `records-validate` / `index-build` / `index-check` / `cr-result` / `cr` / `cr-fix`（见 `internal/services/recordsbuiltins/builtins.go`，合并进同一张 Builtins 表）；其中 `index-build` 重建记录索引与 ROADMAP 派生表，`index-check` 是同一逻辑的只检查不写入模式（索引或 `truss-meta` 过期即失败），`doc-sync` 只跑 `go test ./internal/support/repocheck` 不改写文档，`fix` 只做 gofmt。
 - **`failurePolicy: retry` 目前仅 schema/校验**（工作流只看节点 `onFailure` 的 abort/skip）。旧 `nodes[].outputs`、`nodes[].slots`、`WorkflowDAG.outputs`、`ProjectSpec.inputs|outputs|workspace` 已按 0088 删除（严格 JSON 遇到会报 P-000）。
 - **运行目录与逻辑根**：`runhost` 通过 `runstore.EnsureRunDir` 创建 `runs/workflows/<run-id>/{input,shared,output,tmp}`；`twc/workflow.Run` 要求显式 `RunDir`，写入 `input/`、`output/` 节点文件；decision 节点由 `runhost` 回调写入 `decision/`；生产 runtime 的 `project:` / `run:` 已接能力网关（SDK 统一发 `fs.read/write`，宿主按 path 前缀判 `project.read/write`、`run.read/write`）；`permissions` 白名单只读项目配置（显式 `[]` = 全拒绝）。`workspace:`/`workspace.*` 仅保留通用 capability API，生产 `NewCapabilityHost` 已按 0082 解绑、不配置 workspace 根。并发多 run 各用独立 runId/目录/记录，并发期间 `project:`/`run:` 根 fail closed。
 - **MCP 工具已实现**：默认只读治理工具 + round 检查点（含 `round_journal`、`plugin_list`/`plugin_describe`、`goal_*` 等），`-allow-write` 追加具名写工具（`workflow_run`、`plugin_call`、`twc_plan` 等）；完整列表与边界见 `docs/mcp.md`。

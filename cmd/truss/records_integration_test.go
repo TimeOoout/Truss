@@ -71,3 +71,15 @@ func TestRepositoryRecordsValidate(t *testing.T) {
 		t.Fatalf("仓库记录未通过 records-validate: %v", err)
 	}
 }
+
+// TestRepositoryIndexesCurrent 校验仓库自身的 .devnote/README.md、.codereview/README.md
+// 与 ROADMAP 决策/轮次表、truss-meta 是否与结构化记录一致；只检查、不写盘。
+func TestRepositoryIndexesCurrent(t *testing.T) {
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := recordsbuiltins.RunRecordsBuiltin("index-check", root); err != nil {
+		t.Fatalf("仓库记录索引未通过 index-check: %v", err)
+	}
+}

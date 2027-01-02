@@ -17,7 +17,7 @@
 
 ### 编排原则
 
-- 确定性步骤优先用 builtin（`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync` / `fix` / `consolidate` / `cr` / `cr-fix` / `records-validate` / `index-build` / `cr-result`）；需要业务动作时才用 `plugin` + `tool`（如 `dev-workflow`、`cr-ledger`）。不要写不存在的 builtin；当前没有通用 `shell`/LLM 节点，需要时先提出并实现。
+- 确定性步骤优先用 builtin（`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync` / `fix` / `consolidate` / `cr` / `cr-fix` / `records-validate` / `index-build`（重建索引）/ `index-check`（只检查不写入）/ `cr-result`）；需要业务动作时才用 `plugin` + `tool`（如 `dev-workflow`、`cr-ledger`）。不要写不存在的 builtin；当前没有通用 `shell`/LLM 节点，需要时先提出并实现。
 - **既没有可用 builtin、也没有现有插件工具时**：不要删掉步骤、退回 LLM 手工反复执行，或编造一个不存在的 builtin/工具名。先读插件编写文档并自己写一个最小插件，再把它接进 workflow：
   - 入口：`README.md` 的「做插件」、`docs/sdk-capabilities.md`、`docs/manifest.md`；Python 示例见 `truss-plugins/timeooout-dev-workflow/`（`plugin.json` + `plugin.py`）；
   - 写 `plugin.json` 与入口（Python 固定 `plugin.py`；Go 用 `sdk.Serve`），声明所需 `tools` 与最小 `capabilities`；
@@ -31,7 +31,7 @@
 
 ### 角色流示例
 
-- **普通推进流**：例如 `default`（check → test → vet → cross-build → doc-sync → records-validate → cr-ledger-check → cr → cr-fix → consolidate）；当前仓库的 `workflows/default.json` 就是这条。`records-validate` 校验记录 schema/索引/视图，`cr-ledger check` 校验 CR 台账生成物。
+- **普通推进流**：例如 `default`（check → test → vet → cross-build → doc-sync → records-validate → index-check → cr-ledger-check → cr → cr-fix → consolidate）；当前仓库的 `workflows/default.json` 就是这条。`records-validate` 校验记录 schema/索引/视图，`index-check` 只读检查 `.devnote/README.md`、ROADMAP 决策/轮次表与 `truss-meta` 是否最新（不写盘；过期时运行 devnote/cr workflow 或 `index-build` 重建），`cr-ledger check` 校验 CR 台账生成物。
 - **CR 流**：`truss.project/workflows/cr.json`（记录契约流，当前未引用 cr-ledger 插件）：`project-check → review(agent) → records-validate → human-accept(human) → cr-result → index-build → doc-sync → recheck`。真正的 findings 仍由独立 review 会话产生并写入 `.codereview/<round>/`；改 `.codereview/ledger.json` 后的 render/check 见下节，不走这条 workflow。
 - **主页面/页面编辑流**（例如 `workflows/page.json`）：先检查是否已有该文件；没有就由负责主页面的会话创建它，节点只引用存在的 builtin/已安装插件工具（例如项目检查、文档/资源检查、页面构建、必要的插件工具）。如果页面构建/校验没有对应 builtin 且现有插件也没有该 tool，按上面的规则读插件编写文档、写并安装一个小插件，再用 `plugin` + `tool` 节点接入；不要阻塞在“没有自动化”上。创建或修改后必须 `truss project check .`，然后按下面流程跑。
 

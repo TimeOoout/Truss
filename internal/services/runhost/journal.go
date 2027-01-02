@@ -1,6 +1,6 @@
 // 本文件（journal.go）：runhost 的 round 状态查询、check 节点结果采集与 run action 写入。
 //
-// truss: v2.7.10-alpha
+// truss: v2.7.11-alpha
 
 package runhost
 
@@ -39,7 +39,7 @@ func checkKindForNode(n project.WorkflowNode) string {
 		return "project-check"
 	case "records-validate":
 		return "records-validate"
-	case "index-build":
+	case "index-build", "index-check":
 		return "index-build"
 	case "doc-sync":
 		return "doc-sync"

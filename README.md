@@ -222,7 +222,7 @@ go run ./cmd/truss workspace check .
 只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.7.11-alpha**（已发布 tag `v2.7.11-alpha` @ 3fa1fd7）：DSH 原生 hook 插件替代官方 Claude Code 桥并支持子会话 write round 继承；setup prompt/文档补齐插件构建与旧 bundle 重载指引；归档 devnote 0116《三种开发范式与 framework 模式 agent 自动开发约束》（draft）；修复 cr_ledger README 生成物与 hookinstall 覆盖率基线；v2-19 已完成，v2 阶段继续 v2-20～v2-22 后续增强。tag 之后 main 追加（post-release，未发版）：修订 0116 补齐 devnote schema 必填章节；default workflow 新增 records-validate 与 cr-ledger check，文档版本头/记录 schema/gofmt/插件版本一致性纳入本地门禁；cr-ledger 插件升级 1.0.1。
+当前为 **v2.7.11-alpha**（已发布 tag `v2.7.11-alpha` @ 3fa1fd7）：DSH 原生 hook 插件替代官方 Claude Code 桥并支持子会话 write round 继承；setup prompt/文档补齐插件构建与旧 bundle 重载指引；归档 devnote 0116《三种开发范式与 framework 模式 agent 自动开发约束》（draft）；修复 cr_ledger README 生成物与 hookinstall 覆盖率基线；v2-19 已完成，v2 阶段继续 v2-20～v2-22 后续增强。tag 之后 main 追加（post-release，未发版）：修订 0116 补齐 devnote schema 必填章节；default workflow 新增 records-validate、index-check（index-build 只检查不写入模式）与 cr-ledger check，文档版本头/记录 schema/gofmt/插件版本一致性纳入本地门禁；cr-ledger 插件升级 1.0.1。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 结构
@@ -252,7 +252,7 @@ internal/services/pluginconfig/     插件有效配置合并（插件默认 < �
 internal/services/plugincatalog/    插件发现模型（列表摘要 / 工具 schema 详情 / 选择器解析；HTTP·MCP·CLI 共用）
 internal/services/projectcatalog/   项目目录/离线摘要模型与项目 ID 参数解析（在线/离线共用）
 internal/services/projecttemplates/ 新项目/工作区治理骨架生成与模板归档 export/import（默认 project/workspace、治理模板、workflow 行渲染）
-internal/services/recordsbuiltins/  标准记录 builtin（records-validate / index-build / CR record）
+internal/services/recordsbuiltins/  标准记录 builtin（records-validate / index-build / index-check / CR record）
 internal/services/roundhost/         Host round action、活动 run 互斥与 run 准入适配
 internal/services/runhost/          workflow 单次 run 执行、异步入口、decision 等待与 journal 采集
 internal/services/twcplan/          TWC planner 调用、候选校验、有限重试、apply/回滚

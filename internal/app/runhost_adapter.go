@@ -13,17 +13,39 @@ import (
 	"fmt"
 
 	"github.com/TimeOoout/truss/internal/adapters/httpapi"
+	"github.com/TimeOoout/truss/internal/services/archcheck"
 	"github.com/TimeOoout/truss/internal/services/devbuiltins"
+	"github.com/TimeOoout/truss/internal/services/modecheck"
+	"github.com/TimeOoout/truss/internal/services/plugincheck"
+	"github.com/TimeOoout/truss/internal/services/processgate"
 	"github.com/TimeOoout/truss/internal/services/runhost"
 	"github.com/TimeOoout/truss/twc/project"
+	"github.com/TimeOoout/truss/twc/workflow"
 	"github.com/TimeOoout/truss/twc/workspace"
 )
+
+// hostBuiltins merges the workflow builtin tables owned by services layers. Keeping the
+// aggregation in app avoids new same-layer services->services edges under the 0094 layering gate.
+func hostBuiltins() map[string]workflow.Builtin {
+	tasks := devbuiltins.Builtins()
+	for _, group := range []map[string]workflow.Builtin{
+		archcheck.Builtins(),
+		plugincheck.Builtins(),
+		modecheck.Builtins(),
+		processgate.Builtins(),
+	} {
+		for name, fn := range group {
+			tasks[name] = fn
+		}
+	}
+	return tasks
+}
 
 func (s *stack) runHost(strictFinalSave bool) *runhost.Service {
 	return &runhost.Service{
 		DataDir:  s.dataDir,
 		Store:    s.runStore(),
-		Builtins: devbuiltins.Builtins,
+		Builtins: hostBuiltins,
 		Inputs:   httpapi.RunInputsFromContext,
 		NewRunID: workspace.NewRunID,
 		CallPlugin: func(ctx context.Context, instanceID, tool string, input json.RawMessage) (json.RawMessage, error) {

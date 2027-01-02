@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"io"
 	"os"
 	"os/exec"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/TimeOoout/truss/internal/services/projecttemplates"
 	"github.com/TimeOoout/truss/internal/support/contractdocs"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/workspace"
@@ -321,5 +323,215 @@ func TestCR383QuickstartAgentFirstAndDocsConsistent(t *testing.T) {
 	cliDocOut, cliDocCode := captureStdoutCode(func() int { return runDocs([]string{"quickstart"}) })
 	if cliDocCode != 0 || cliDocOut == "" || strings.Contains(cliDocOut, "终端 A") || !strings.Contains(cliDocOut, "truss serve -daemon") {
 		t.Fatalf("truss docs quickstart output mismatch: code=%d", cliDocCode)
+	}
+}
+
+func TestQuickstartAndNewProjectModes(t *testing.T) {
+	root := newProjectTestTemp(t)
+	readAgents := func(dir string) string { return mustReadFile(t, filepath.Join(dir, "AGENTS.md")) }
+
+	// 默认 quickstart：governance，带托管块与 governance overlay。
+	gov := filepath.Join(root, "gov-app")
+	out, code := captureStdoutCode(func() int { return runQuickstart([]string{gov}) })
+	if code != 0 {
+		t.Fatalf("quickstart exit=%d out=%s", code, out)
+	}
+	if !strings.Contains(out, "governance") {
+		t.Fatalf("quickstart 输出应说明开发模式: %s", out)
+	}
+	if got := projectJSONMap(t, gov)["developmentMode"]; got != "governance" {
+		t.Fatalf("默认 quickstart developmentMode=%v", got)
+	}
+	agents := readAgents(gov)
+	if !strings.HasPrefix(agents, projecttemplates.AgentsBlockBegin+"\n") || !strings.HasSuffix(agents, projecttemplates.AgentsBlockEnd+"\n") {
+		t.Fatalf("新项目 AGENTS.md 应带托管块: %q", agents)
+	}
+	for _, want := range []string{"# AGENTS.md — gov-app", "开发模式：governance"} {
+		if !strings.Contains(agents, want) {
+			t.Fatalf("默认 AGENTS.md 缺少 %q", want)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(gov, "truss.project", "architecture.json")); !os.IsNotExist(err) {
+		t.Fatal("governance 不应生成 architecture.json")
+	}
+	if got := defaultWorkflowBuiltins(t, gov); !got["project-check"] || len(got) != 1 {
+		t.Fatalf("governance default workflow 应保持最小预设: %v", got)
+	}
+	if rep := project.CheckProjectDir(filepath.Join(gov, "truss.project")); !rep.OK {
+		t.Fatalf("governance 新项目应通过校验: %v", rep.Violations)
+	}
+
+	// --mode framework：architecture 预设 + 门禁 workflow + framework overlay。
+	fw := filepath.Join(root, "fw-app")
+	out, code = captureStdoutCode(func() int { return runQuickstart([]string{"--mode", "framework", fw}) })
+	if code != 0 {
+		t.Fatalf("quickstart --mode framework exit=%d out=%s", code, out)
+	}
+	if got := projectJSONMap(t, fw)["developmentMode"]; got != "framework" {
+		t.Fatalf("framework developmentMode=%v", got)
+	}
+	agents = readAgents(fw)
+	for _, want := range []string{"# AGENTS.md — fw-app", "开发模式：framework", "决策记录", "独立 CR", "DEC-001", "REV-001"} {
+		if !strings.Contains(agents, want) {
+			t.Fatalf("framework AGENTS.md 缺少 %q", want)
+		}
+	}
+	archPath := filepath.Join(fw, "truss.project", "architecture.json")
+	if got := mustReadFile(t, archPath); got != projecttemplates.FrameworkArchitectureJSON {
+		t.Fatalf("framework 应生成 architecture 预设: %s", got)
+	}
+	builtins := defaultWorkflowBuiltins(t, fw)
+	for _, want := range []string{"project-check", "arch-check", "records-validate", "index-check", "decision-gate", "review-gate"} {
+		if !builtins[want] {
+			t.Fatalf("framework default workflow 缺少 builtin %q: %v", want, builtins)
+		}
+	}
+	if rep := project.CheckProjectDir(filepath.Join(fw, "truss.project")); !rep.OK {
+		t.Fatalf("framework quickstart 生成后应通过 project check: %v", rep.Violations)
+	}
+
+	// new project --mode embedded。
+	emb := filepath.Join(root, "emb-app")
+	if _, code := captureStdoutCode(func() int { return runNewProjectMode([]string{"--mode", "embedded", emb}, false) }); code != 0 {
+		t.Fatalf("new project --mode embedded exit=%d", code)
+	}
+	if got := projectJSONMap(t, emb)["developmentMode"]; got != "embedded" {
+		t.Fatalf("embedded developmentMode=%v", got)
+	}
+	agents = readAgents(emb)
+	for _, want := range []string{"开发模式：embedded", "宿主是主体", "internal/"} {
+		if !strings.Contains(agents, want) {
+			t.Fatalf("embedded AGENTS.md 缺少 %q", want)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(emb, "truss.project", "architecture.json")); !os.IsNotExist(err) {
+		t.Fatal("embedded 不应生成 architecture.json")
+	}
+	embedPath := filepath.Join(emb, "truss.project", "embed.json")
+	embedRaw := mustReadFile(t, embedPath)
+	var embedSpec map[string]any
+	if err := json.Unmarshal([]byte(embedRaw), &embedSpec); err != nil {
+		t.Fatalf("embedded embed.json 非法: %v", err)
+	}
+	if embedSpec["schemaVersion"] != "twc/v1" || embedSpec["runtimeVariant"] != "cli-only" || embedSpec["dataDir"] != ".truss" {
+		t.Fatalf("embedded embed.json 预设字段不对: %v", embedSpec)
+	}
+	if embedSpec["trussVersion"] != "dev" {
+		t.Fatalf("embedded embed.json 应写入 CLI 版本 pin: %v", embedSpec["trussVersion"])
+	}
+	if got := defaultWorkflowBuiltins(t, emb); !got["project-check"] || !got["mode-boundary"] || len(got) != 2 {
+		t.Fatalf("embedded default workflow 应含 project-check 与 mode-boundary: %v", got)
+	}
+	if rep := project.CheckProjectDir(filepath.Join(emb, "truss.project")); !rep.OK {
+		t.Fatalf("embedded 新项目应通过校验: %v", rep.Violations)
+	}
+
+	// --agents 与 --mode 同用：自定义 AGENTS 原样复制，不追加托管块；mode/预设仍按 --mode。
+	customAgents := filepath.Join(root, "CUSTOM_AGENTS.md")
+	custom := "# custom agents\nuse my workflow\n"
+	if err := os.WriteFile(customAgents, []byte(custom), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	customApp := filepath.Join(root, "custom-app")
+	if _, code := captureStdoutCode(func() int {
+		return runNewProjectMode([]string{"--mode", "framework", "--agents", customAgents, customApp}, false)
+	}); code != 0 {
+		t.Fatalf("new project --mode framework --agents exit=%d", code)
+	}
+	if got := mustReadFile(t, filepath.Join(customApp, "AGENTS.md")); got != custom {
+		t.Fatalf("--agents 自定义文件应原样复制: %q", got)
+	}
+	if strings.Contains(mustReadFile(t, filepath.Join(customApp, "AGENTS.md")), projecttemplates.AgentsBlockBegin) {
+		t.Fatal("--agents 自定义文件不应追加托管块")
+	}
+	if got := projectJSONMap(t, customApp)["developmentMode"]; got != "framework" {
+		t.Fatalf("--agents + --mode 仍应写 developmentMode: %v", got)
+	}
+	if _, err := os.Stat(filepath.Join(customApp, "truss.project", "architecture.json")); err != nil {
+		t.Fatalf("--agents + --mode framework 仍应生成 architecture.json: %v", err)
+	}
+	if rep := project.CheckProjectDir(filepath.Join(customApp, "truss.project")); !rep.OK {
+		t.Fatalf("--agents + --mode framework 项目应通过校验: %v", rep.Violations)
+	}
+
+	// 非法 --mode：退出码 2，打印可用值，不创建目录。
+	bad := filepath.Join(root, "bad-mode")
+	errOut, badCode := captureStderrCode(func() int { return runQuickstart([]string{"--mode", "bogus", bad}) })
+	if badCode != 2 {
+		t.Fatalf("非法 --mode 应退出 2，实际 %d", badCode)
+	}
+	for _, want := range []string{"bogus", "framework", "embedded", "governance"} {
+		if !strings.Contains(errOut, want) {
+			t.Fatalf("非法 --mode 提示缺少 %q: %s", want, errOut)
+		}
+	}
+	if _, err := os.Stat(bad); !os.IsNotExist(err) {
+		t.Fatal("非法 --mode 不应创建目标目录")
+	}
+
+	// flags 放在目录之后也应可解析。
+	tail := filepath.Join(root, "tail-app")
+	if _, code := captureStdoutCode(func() int { return runQuickstart([]string{tail, "--mode", "framework"}) }); code != 0 {
+		t.Fatalf("quickstart <dir> --mode framework exit=%d", code)
+	}
+	if got := projectJSONMap(t, tail)["developmentMode"]; got != "framework" {
+		t.Fatalf("位置参数后的 --mode 未生效: %v", got)
+	}
+}
+
+func TestNewProjectFromExternalTemplateWithMode(t *testing.T) {
+	root := newProjectTestTemp(t)
+	src := filepath.Join(root, "src")
+	if _, code := captureStdoutCode(func() int { return runNewProjectMode([]string{src}, false) }); code != 0 {
+		t.Fatalf("new project exit=%d", code)
+	}
+	archive := filepath.Join(root, "demo.truss-template.zip")
+	if _, code := captureStdoutCode(func() int { return runTemplateExport([]string{"-o", archive, src}) }); code != 0 {
+		t.Fatalf("template export exit=%d", code)
+	}
+
+	// 不传 --mode：保留模板自带模式与内容（旧模板导入行为）。
+	plain := filepath.Join(root, "plain-from-tpl")
+	if _, code := captureStdoutCode(func() int { return runNewProjectMode([]string{"--template", archive, plain}, false) }); code != 0 {
+		t.Fatalf("new project from template exit=%d", code)
+	}
+	if got := projectJSONMap(t, plain)["developmentMode"]; got != "governance" {
+		t.Fatalf("不传 --mode 时应保留模板自带的 developmentMode: %v", got)
+	}
+	if got := mustReadFile(t, filepath.Join(plain, "AGENTS.md")); !strings.Contains(got, "开发模式：governance") || strings.Contains(got, "src") {
+		t.Fatalf("模板导入后 AGENTS 应按目标名渲染并保留托管块: %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(plain, "truss.project", "architecture.json")); !os.IsNotExist(err) {
+		t.Fatal("不传 --mode 时不应补 architecture.json")
+	}
+
+	// 显式 --mode framework：覆盖模式、写架构预设并补齐 default workflow 门禁节点。
+	fw := filepath.Join(root, "fw-from-tpl")
+	if _, code := captureStdoutCode(func() int {
+		return runNewProjectMode([]string{"--template", archive, "--mode", "framework", fw}, false)
+	}); code != 0 {
+		t.Fatalf("new project from template --mode framework exit=%d", code)
+	}
+	if got := projectJSONMap(t, fw)["developmentMode"]; got != "framework" {
+		t.Fatalf("--mode framework 应覆盖模板模式: %v", got)
+	}
+	agents := mustReadFile(t, filepath.Join(fw, "AGENTS.md"))
+	if !strings.HasPrefix(agents, projecttemplates.AgentsBlockBegin+"\n") || !strings.Contains(agents, "# AGENTS.md — fw-from-tpl") || !strings.Contains(agents, "开发模式：framework") {
+		t.Fatalf("模板导入 + framework overlay 不对: %q", agents)
+	}
+	if strings.Contains(agents, "开发模式：governance") {
+		t.Fatalf("切到 framework 后不应残留 governance overlay: %q", agents)
+	}
+	if got := mustReadFile(t, filepath.Join(fw, "truss.project", "architecture.json")); got != projecttemplates.FrameworkArchitectureJSON {
+		t.Fatalf("framework 应写 architecture 预设: %s", got)
+	}
+	builtins := defaultWorkflowBuiltins(t, fw)
+	for _, want := range []string{"project-check", "arch-check", "records-validate", "index-check", "decision-gate", "review-gate"} {
+		if !builtins[want] {
+			t.Fatalf("模板导入 + framework 缺少 builtin %q: %v", want, builtins)
+		}
+	}
+	if rep := project.CheckProjectDir(filepath.Join(fw, "truss.project")); !rep.OK {
+		t.Fatalf("模板导入 + framework 应通过 project check: %v", rep.Violations)
 	}
 }

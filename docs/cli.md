@@ -1,6 +1,6 @@
 # CLI ↔ HTTP API 对照
 
-> 对应版本：v2.7.11-alpha（最后核对 2027-01-02）
+> 对应版本：v2.7.12-alpha（最后核对 2027-01-02）
 
 宿主的运行期命令通过 `-addr` + `-data` 下 `admin.token` 调用；**未显式传 `-addr` 时，先读取 `<data>/truss.addr`**（宿主启动时写入的实际监听地址），文件不存在或为空才回退 `127.0.0.1:7777`。显式 `-addr` 永远优先；客户端 `-addr` 同时接受 `host:port` 与 `http://` / `https://` 前缀（统一归一化，不会重复拼 scheme）；若连不上，报错会提示检查 `-addr` 与 `<data>/truss.addr`。`serve` / 无子命令的宿主监听地址默认仍是 `127.0.0.1:7777`（可用 `-addr` 改）。离线校验/检查点命令直接读文件，不走 HTTP。
 
@@ -11,6 +11,8 @@
 `truss workbench [-no-open]` 与 `truss plugin ui <plugin> [-no-open]` 仍是 ticket 快捷方式：分别读本地 admin token 申请一次性 60 秒 ticket，打开 `/workbench/#ticket=...` 或插件 UI `/ui/<name>/#ticket=...`（换取 `truss_workbench` / `truss_ui` cookie），自动完成登录、兼容严格模式与旧脚本。本机回环访问默认免登录：直接打开 `/workbench/` 或 `/ui/<name>/` 即可，不必先运行它们，也不需要 ticket。宿主默认本机免登录（回环直连、Host 在白名单、无代理转发头且浏览器同源信号通过时直接进入 `/workbench/` 与 `/ui/<name>/`，无需 ticket）；`truss serve -require-local-auth`（默认 `false`，`-daemon` 透传）或顶层 `truss -require-local-auth` 强制所有访问登录；非本机 Host/RemoteAddr、带 `Forwarded` / `X-Forwarded-*` / `X-Real-IP` / `X-Client-IP` / `CF-Connecting-IP` / `True-Client-IP` / `X-Original-*` / `X-Rewrite-URL` / `Via` 等代理转发头（出现即拒绝，空值也算），或浏览器同源信号不通过（`Sec-Fetch-Site` 为 `cross-site`/`same-site` 等；`Origin` 非同源或为 `null`）的请求不会自动登录。经本机反向代理、SSH 隧道或端口转发访问时必须显式开启 `-require-local-auth`：代理若改写 Host 且不附加转发头，服务端无法与普通本机直连区分。本机模式仍要求写请求同源 `Origin` + `X-Truss-CSRF` 与 HttpOnly + SameSite=Strict cookie，插件 iframe 仍保持 sandbox，admin token 不暴露给页面；本机上的任意程序/扩展可以访问工作台，这是明确的便利性取舍。详见 [docs/workbench.md](workbench.md) 与 [docs/plugin-ui.md](plugin-ui.md)。
 
 workflow 定义可带可选 `description` 用途说明（仓库与内置 workflow 已填，工作台 Workflow 页展示；缺失时显示未填写提示）；`truss workflow list` 仍只输出每行一个 id，不因该字段改变。详见 [docs/workbench.md](workbench.md)。
+
+开发模式（0116）：`developmentMode` 支持 `framework` / `embedded` / `governance`（缺省按 governance）。`truss quickstart --mode <mode>`、`truss new project --mode <mode>`、`truss project init -mode <mode>` 与 `truss project mode <mode> [目录]` 写入模式并维护 AGENTS 托管块；`truss project check` 校验 `MODE-001/002/003` 与 `ARCH-*`；framework default workflow 的 `decision-gate`/`review-gate` 强制决策记录与大改独立 CR。完整说明见 [docs/development-modes.md](development-modes.md)。
 
 不带子命令启动前台宿主时会进入 `truss>` REPL。REPL 与顶层 CLI 共用命令表：直接输入 `status`、`run ...`、`plugin ...`、`workflow ...`、`instance ...`、`goal ...`、`workbench ...`、`hook install ...`、`version` 等（不要写 `truss` 前缀）；`help` 只列出 REPL 实际可用的命令，并单独注明 `serve` / `stop` / `mcp` 等必须在 REPL 外运行及原因。`pwd`、`project use <目录>`、`quit` / `exit` 是 REPL 专用命令；运行期 `hook` 事件模式需要独立 stdio。新增顶层命令时要同时同步 REPL 命令表、help 和 `repl_sync_test.go`。
 
@@ -58,6 +60,7 @@ truss api POST /v1/build -body @build-request.json
 - `truss plugin list [-addr 地址] [-data 目录]` 调 `GET /v1/plugins`：每项含 `id`（安装记录 UUID）、`name`、`publisher`、`plugin`（`publisher/name` 或 `name`）、`version`、`nodeId`（`plugin@version`）、`mode`、`hash`、`installedAt`、`status:{state,layer,error?,note?}` 与 `tools:[{name,description}]`。工具摘要不内嵌 schema，列表保持轻量。
 - `truss plugin describe <selector> [-addr 地址] [-data 目录]` 调 `GET /v1/plugins/describe?plugin=<selector>`（也支持按 UUID 的路径形式 `GET /v1/plugins/{id}/describe`）：返回 `{"plugin":{...}}`，其中 `plugin.tools` 额外带完整 `inputSchema`、`outputSchema`、`capabilities`，可直接用于构造 `truss plugin call` 或 MCP `plugin_call` 的 `input`。
 - **选择器**：安装记录 `id`、`publisher/name`、`name`（唯一短名）或 `name@version`；短名命中多条记录时返回 `400` 并列出候选。`plugin call` / MCP `plugin_call` 的 `plugin` 参数接受 `publisher/name`、`name` 或带 `@version` 的写法（也可直接用列表里的 `nodeId`），但不接受安装记录 UUID——先 `describe` 或用列表里的 `plugin` 字段。
+- `truss plugin new [-force] [-name 名称] [-publisher 发布者] [-version 版本] <目录>`：离线生成最小可运行 Python 插件骨架（`plugin.json` / `plugin.py` / `README.md`）；默认从目录名清洗名称、版本 `0.1.0`，生成前用 manifest/Gate 规则自检；目录非空默认拒绝，`-force` 仅覆盖这 3 个文件。不访问宿主。
 - **状态与离线**：`status` 来自宿主调度器（`running`/`pending`/`failed`/`stopped` + `layer`/`error`/`note`）；`pending` 的 `note` 说明“等待首次打开（按需启动）”。MCP 的 `plugin_list`/`plugin_describe` 优先走同一组 HTTP 端点，宿主不可达或缺少 `admin.token` 时回退离线 `registry.ListReadOnly`（`status.state:"unknown"`、`source:"offline"`，工具 schema 仍来自已安装 manifest），不启动插件、不写注册表。CLI 的 `plugin list/describe` 需要宿主可达；旧宿主没有 describe 路由会返回 404，请换用匹配版本的 exe。
 - **工具范围**：`__truss_event` 等保留工具不会出现在 `tools` 中；`plugin_call` 仍是 `-allow-write` 的写工具，默认只读的 `plugin_list`/`plugin_describe` 不需要 `-allow-write`。
 
@@ -92,6 +95,14 @@ truss plugin call github.com/timeooout/lienis-memory@0.1.0 recall --input 'query
   ```
 
   `GET /v1/admin/projects` 与 `DELETE /v1/admin/projects/{id}` 仅接受 admin token（`X-Truss-Token: <data>/admin.token`）；无 token 或 project token 返回 `403`。`DELETE` 成功返回 `{"ok":true,"project":{...}}`（`registered/hasToken/inMemory/runtime/active` 为注销后的状态）；错误码：`400`（id 非法）、`404`（未注册/已注销）、`409`（有活动 run）。
+
+## 开发模式与项目脚手架（`truss quickstart` / `project init` / `project mode`）
+
+- `truss quickstart [--mode governance|embedded|framework] [目录]` / `truss new project --mode ...`：新项目写入 `project.json#developmentMode`（默认 governance），生成 `base + 模式 overlay` 的 AGENTS 托管块；framework 额外生成 `truss.project/architecture.json` 预设和含 `arch-check` / `plugin-check` / `records-validate` / `index-check` / `decision-gate` / `review-gate` 的 default workflow；embedded 额外生成 `truss.project/embed.json` 预设和含 `mode-boundary` 的 default workflow。`--agents <文件>` 仍原样复制自定义 AGENTS（不追加托管块），与 `--mode` 可同时使用。
+- `truss project init [-mode <mode>] ...`：不传 `-mode` 保持原行为；传了才写 mode、确保根 AGENTS 托管块，framework 同时补 architecture.json 与 default workflow 门禁节点，embedded 同时补 embed.json 与 mode-boundary 节点（保留模板节点/inputs/description）。
+- `truss project mode <mode> [目录]`：更新 `project.json#developmentMode` 与 AGENTS 托管块（块外内容保留）；framework 缺 architecture.json、embedded 缺 embed.json 时写预设；不静默重写已有 workflow，打印需补的节点、架构/嵌入配置与 devnote/CR 提示。模式迁移必须留下 accepted devnote 与独立 CR 记录（framework 下由门禁验证）。
+- `truss plugin new ...`：离线 Python 插件脚手架（见上一节）；`plugin-check` 校验插件工具 schema/描述、Go doc 与文件大小（`SCHEMA-001/002`、`DOC-001`、`SIZE-001`）。
+- 三种模式的规则、`architecture.json` 字段、`DEC-*`/`REV-*` 门禁与大改阈值见 [docs/development-modes.md](development-modes.md) 和 [docs/twc-schemas.md](twc-schemas.md)。
 
 ## 实例注册表（`truss instance`）
 

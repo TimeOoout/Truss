@@ -1,6 +1,6 @@
 # 项目工作流模板接口（`truss project init`）
 
-> 对应版本：v2.7.9-alpha（最后核对 2026-12-30）
+> 对应版本：v2.7.12-alpha（最后核对 2027-01-02）
 >
 > 本文只描述 **`truss project init` 的模板接口**（如何用模板生成 `truss.project/`）。
 > 它不是 `truss.project/templates/<id>.json` 的 TemplateContract（那是项目内的缺口模板契约，见 `docs/twc-schemas.md`），也不是插件模板。
@@ -8,11 +8,12 @@
 ## 1. 命令
 
 ```bash
-truss project init [-template 名称|目录] [-templates-dir 根目录] [-list] [-force] [项目目录]
+truss project init [-template 名称|目录] [-templates-dir 根目录] [-mode framework|embedded|governance] [-list] [-force] [项目目录]
 ```
 
 - 不写 `[项目目录]` 时为当前目录；生成的目录固定为 `<项目目录>/truss.project/`；
 - `-force`：允许覆盖已存在的 `truss.project`；没有它时若目标已存在则报错退出；
+- `-mode`（可选）：写入 `project.json#developmentMode` 并确保项目根 `AGENTS.md` 托管块（块外内容保留，不存在则创建）；framework 同时生成 `architecture.json` 预设，embedded 同时生成 `embed.json` 预设，并在模板 default workflow 末尾补齐缺失的门禁/边界节点（保留原节点、inputs、description）；不传 `-mode` 保持模板原样；
 - 写完后调用 `twc/project.CheckProjectDir` 校验，不通过则打印规则诊断并返回失败；
 - 不执行模板里的任何命令或代码，只读文件。
 
@@ -23,8 +24,11 @@ truss project init ./my-app
 truss project init -template minimal ./my-app
 truss project init -template ./my-template ./my-app
 truss project init -templates-dir ./templates -template team-dev ./my-app
+truss project init -mode framework ./my-app
 truss project init -list
 ```
+
+开发模式（`framework` / `embedded` / `governance`）与 `AGENTS.md` 公共底座+overlay、`architecture.json`、决策记录/大改 CR 门禁的关系见 [docs/development-modes.md](development-modes.md)。`truss project init` 只负责 `truss.project/` 与（传了 `-mode` 时）根 AGENTS 托管块；模式迁移的决策记录与 CR 记录不由该命令替代。
 
 ## 2. 模板契约
 

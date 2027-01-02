@@ -1,6 +1,6 @@
 # Truss 架构总览
 
-> 对应版本：v2.7.11-alpha（最后核对 2027-01-02）
+> 对应版本：v2.7.12-alpha（最后核对 2027-01-02）
 > 本文回答四个问题：**系统由什么组成、每个包负责什么、状态存在哪、一次操作怎么流动。**
 
 ---
@@ -84,6 +84,10 @@ internal/support：低耦合工具（bus / logging / contractdocs / repocheck）
 | `internal/services/hookinstall` | Claude Code settings 合并、DSH 原生 hook 插件与 router bundle / 安装提示生成、DSH 项目路由配置安装（hook/router JS 资产由 CLI 传入） | services/dshroute, services/instanceregistry, twc/project |
 | `internal/services/projecttemplates` | 新项目/工作区治理骨架生成（默认 project/workspace 字节、治理模板、workflow 行渲染）与模板归档 export/import 编排列（内嵌资产与文件系统安全 helper 由 CLI 注入） | contract/records, twc/project, twc/workspace |
 | `internal/services/hookconfig` | 0101 Hook 提示词模板配置：默认模板、`truss.hook-config/v1` 校验、global/project 覆盖合并、占位符渲染、原子存取；不参与 allow/block 决策 | 标准库 |
+| `internal/services/archcheck` | framework `arch-check` builtin：调用 `twc/project` 的架构静态规则（ARCH-000/001/002）并输出结构化结果/可操作错误 | twc/project, twc/workflow |
+| `internal/services/modecheck` | embedded/governance 的 `mode-boundary` builtin：EMBED-001/002、GOV-001/002 边界检查；framework 下 skipped | twc/workflow |
+| `internal/services/plugincheck` | `plugin-check` builtin：插件 manifest schema/description（SCHEMA-001/002）、Go doc（DOC-001 warning）与文件大小（SIZE-001 warning）检查 | twc/workflow |
+| `internal/services/processgate` | framework 流程门禁：git 基线与未评审改动计算、decision-gate（DEC-001/002）、review-gate（REV-001/002）与 CR round 校验 | contract/records, twc/round, twc/workflow |
 | `internal/contract/records` | Truss 标准记录契约：ROADMAP/devnote/CR round 解析、枚举与外键类型、内嵌标准模板 | 标准库 |
 | `internal/services/recordsbuiltins` | 标准记录 builtin：ROADMAP/CR 解析、records-validate、index-build、index-check（只检查不写入）、cr-result、CR record 门禁 | contract/records, storage/runstore, twc/round, twc/workflow |
 | `internal/services/devbuiltins` | 开发 workflow builtin：project-check/go-test/go-vet/cross-build/doc-sync/fix(go fmt)/consolidate；合并 recordsbuiltins 的 builtin 表 | services/recordsbuiltins, twc/project, twc/workflow |
@@ -100,7 +104,7 @@ internal/support：低耦合工具（bus / logging / contractdocs / repocheck）
 | `internal/adapters/mcp` | MCP 治理面（stdio JSON-RPC 2.0）：只读治理工具 + 只读插件发现（plugin_list/plugin_describe）+ round 检查点 + 可选 -allow-write 具名写工具（workflow/run/planner/plugin lifecycle）+ resources | support/contractdocs, contract/gate, contract/manifest, storage/registry, contract/repair, platform/datadir, twc/project, twc/round, services/plugincatalog |
 | `internal/support/contractdocs` | 内嵌 docs 专题与规则查询（truss docs / explain、MCP resources） | 标准库 |
 | `internal/support/repocheck` | 仓库自检门禁：文件头/文档契约/依赖与分层规则（仅测试期 AST/import 解析；非测试文件仅包声明） | 标准库 |
-| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、插件配置、项目工作流入口、TWC planner 适配、事件总线 | support/bus, platform/capability, platform/datadir, services/devbuiltins, services/goalservice, services/hookconfig, services/projecttemplates, host, adapters/httpapi, support/logging, contract/manifest, services/pluginconfig, platform/pythonenv, storage/registry, services/roundhost, services/runhost, storage/runstore, platform/runtime, platform/scheduler, services/twcplan, twc/planner, twc/project, twc/round, twc/workflow, twc/workspace |
+| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、插件配置、项目工作流入口、TWC planner 适配、事件总线 | support/bus, platform/capability, platform/datadir, services/devbuiltins, services/archcheck, services/modecheck, services/plugincheck, services/processgate, services/goalservice, services/hookconfig, services/projecttemplates, host, adapters/httpapi, support/logging, contract/manifest, services/pluginconfig, platform/pythonenv, storage/registry, services/roundhost, services/runhost, storage/runstore, platform/runtime, platform/scheduler, services/twcplan, twc/planner, twc/project, twc/round, twc/workflow, twc/workspace |
 | `sdk`（公开） | 插件作者 API：`Plugin` / `Tool` / `ReadFile` / `WriteFile` / `Call` / `Config` / `Startup` | 标准库 |
 
 **三条硬纪律**（违反即驳回，见 `CONVENTIONS.md`）：
@@ -312,3 +316,10 @@ repair.Repair(manifests, cfg)
 | 多发布者同名 | 已支持：身份键 `publisher/name`；产物 `.plugin/<publisher>/<name>-<version>/`、数据 `.data/<publisher>/<name>/`，运行时节点 `publisher/name@version`；无 publisher 退回 `name`。短名引用有歧义时写 `publisher/name` |
 | repair 口径加固 | 押后 v2（CR-069/070/079/082） |
 | `pluginRefs` 证据 | SDK `sdk.Call` 已存在（M22），但 build 的观测扫描尚未填写 `pluginRefs`，产物仍保持 `unverified` |
+
+## 12. 开发模式与流程门禁（0116）
+
+- `project.json#developmentMode` 声明 `framework` / `embedded` / `governance`（缺省按 governance）；`twc/project` 校验 `MODE-001/002/003` 与 `ARCH-000/001/002`；`architecture.json` v1 承载分层/import 规则/敏感路径/决策路径/门禁参数。
+- `internal/services/devbuiltins` 提供 dev-workflow 自带任务并合并 `recordsbuiltins`；`internal/app.runhost_adapter.go` 在装配时再合并 `archcheck`（arch-check）、`plugincheck`（plugin-check：SCHEMA/DOC/SIZE）、`modecheck`（mode-boundary：EMBED/GOV）与 `processgate`（decision-gate/review-gate）的 builtin 表，避免产生新的 services 同层依赖；`runhost` 不感知具体规则，只通过 builtins 表调度。
+- framework 的 default workflow 必须包含 `arch-check`、`decision-gate`、`review-gate`（`MODE-003`）；`processgate` 以 git 基线计算未评审改动，分别要求 accepted devnote（`DEC-*`）与 accepted CR（`REV-*`）。完整说明见 [docs/development-modes.md](development-modes.md)。
+- `truss new/quickstart/project init/project mode` 的模式与 AGENTS 组合逻辑在 `internal/services/projecttemplates`（纯函数）与 `cmd/truss/project_mode.go`（安全写入/回滚），模板资产在 `cmd/truss/assets/agents/`。

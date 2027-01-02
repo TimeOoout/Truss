@@ -1,6 +1,6 @@
 # Quickstart · 单 exe 开始一个项目
 
-> 对应版本：v2.7.11-alpha（最后核对 2027-01-02）
+> 对应版本：v2.7.12-alpha（最后核对 2027-01-02）
 
 只需一个 `truss` / `truss.exe`，不需要先 clone 仓库、准备模板目录或预构建插件。Truss 是语言无关的治理层：管理架构契约、workflow 编排、ROADMAP、devnote 与 CR；不生成任何语言源码。
 
@@ -16,6 +16,8 @@ cd my-app
 truss project check .
 truss roadmap check .
 ```
+
+从 v2-23 起，`quickstart` / `new project` 支持 `--mode governance|embedded|framework`，默认写入 `governance`。`--mode framework` 会额外生成 `truss.project/architecture.json` 和带 `arch-check` / `plugin-check` / `decision-gate` / `review-gate` 的 default workflow；`--mode embedded` 会生成 `truss.project/embed.json` 预设与带 `mode-boundary` 的 default workflow；`AGENTS.md` 由公共底座 + 当前模式 overlay 组成并放在托管块中。已有项目用 `truss project mode <mode>` 切换（先写 accepted devnote，再走独立 CR）；详细字段、阈值与门禁修复流程见 [docs/development-modes.md](development-modes.md)。
 
 把项目根目录的 **`AGENTS.md` + `ROADMAP.md`** 交给你的 coding agent 即可开始。`AGENTS.md` 告诉 agent：纯问答/只读不需要 round；准备修改文件时 `truss twc context` → `truss twc round start --access write` → `truss run -workflow <id> .` → `truss twc round finish`；需要常驻宿主时 agent 或你可以用 `truss serve -daemon` 后台启动，并用 `truss status` 检查。
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "twc/v1",
-  "description": "日常改动与发布前门禁：检查项目契约，跑测试、go vet 与跨平台构建，同步文档，校验治理记录与 CR 台账并收敛 CR。",
+  "description": "日常改动与发布前门禁：检查项目契约、framework 架构与插件规范，跑测试、go vet 与跨平台构建，同步文档，校验治理记录与 CR 台账，通过决策记录与大改 CR 门禁后收敛 CR。",
   "nodes": [
     {
       "id": "check",
@@ -9,11 +9,25 @@
       "onFailure": "abort"
     },
     {
+      "id": "arch-check",
+      "builtin": "arch-check",
+      "after": [
+        "check"
+      ]
+    },
+    {
+      "id": "plugin-check",
+      "builtin": "plugin-check",
+      "after": [
+        "arch-check"
+      ]
+    },
+    {
       "id": "test",
       "plugin": "github.com/timeooout/dev-workflow",
       "tool": "go-test",
       "after": [
-        "check"
+        "plugin-check"
       ],
       "timeoutSeconds": 600
     },
@@ -57,11 +71,25 @@
       ]
     },
     {
+      "id": "decision-gate",
+      "builtin": "decision-gate",
+      "after": [
+        "index-check"
+      ]
+    },
+    {
       "id": "cr-ledger-check",
       "plugin": "github.com/timeooout/cr-ledger",
       "tool": "check",
       "after": [
-        "index-check"
+        "decision-gate"
+      ]
+    },
+    {
+      "id": "review-gate",
+      "builtin": "review-gate",
+      "after": [
+        "cr-ledger-check"
       ]
     },
     {
@@ -75,7 +103,7 @@
       "id": "cr",
       "builtin": "cr",
       "after": [
-        "cr-ledger-check"
+        "review-gate"
       ]
     },
     {

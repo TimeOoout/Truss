@@ -1,13 +1,14 @@
 // 本文件（check.go）：truss.project 目录的发现与离线 project check。
 //
-// 本文件负责把 project.json / workflows/*.json / gap-plugins / templates 组织成一次
-// 完整的离线检查（跨文件规则在这里做，如节点引用的插件必须在项目里声明）。
+// 本文件负责把 project.json / workflows/*.json / gap-plugins / templates / architecture.json
+// 组织成一次完整的离线检查（跨文件规则在这里做，如节点引用的插件必须在项目里声明；
+// 架构静态规则与 MODE-002/003 复用 architecture.go 的 CheckArchitecture，与 arch-check 共用）。
 // 在全局：`truss project check` 与后续 MCP 的 project check 工具共用这一入口。
 //
 // 技术路线：只读文件系统 + 纯函数校验；缺失的必需文件是 P-000 错误，可选目录不存在不报错。
 // 错误诊断不提前返回——一次给出全部问题，供 LLM / 用户一次修完。
 //
-// truss: v2.0.0-alpha
+// truss: v2.7.12-alpha
 
 package project
 
@@ -73,6 +74,7 @@ func CheckProjectDir(projectDir string) Report {
 	if len(workflows) == 0 && len(wfVs) == 0 {
 		rep.Violations = append(rep.Violations, errV("P-000", "workflows", "缺少 workflow：需要 workflows/<id>.json"))
 	}
+	dags := make(map[string]*WorkflowDAG, len(workflows))
 	for _, wf := range workflows {
 		raw, err := os.ReadFile(filepath.Join(projectDir, filepath.FromSlash(wf.Path)))
 		if err != nil {
@@ -82,6 +84,9 @@ func CheckProjectDir(projectDir string) Report {
 		rep.Files = append(rep.Files, wf.Path)
 		dag, vs := ParseWorkflowDAG(raw)
 		rep.Violations = append(rep.Violations, rePrefix(vs, wf.Path)...)
+		if dag != nil {
+			dags[wf.ID] = dag
+		}
 		if dag != nil && spec != nil {
 			for i, n := range dag.Nodes {
 				if strings.TrimSpace(n.Plugin) == "" {
@@ -106,6 +111,15 @@ func CheckProjectDir(projectDir string) Report {
 		_, vs := ParseTemplateContract(raw)
 		return rePrefix(vs, prefix)
 	})
+
+	// 5) framework 架构规则（ARCH-000/001/002）与模式静态一致性（MODE-002/003）：
+	// 与 internal/services/archcheck 的 arch-check builtin 共用 CheckArchitecture。
+	// 只有 framework 要求 architecture.json；其他模式下该文件存在时仍校验 schema 与静态规则。
+	arch := CheckArchitecture(filepath.Dir(projectDir), spec, dags)
+	if arch.ArchitecturePresent {
+		rep.Files = append(rep.Files, ArchitectureRelPath)
+	}
+	rep.Violations = append(rep.Violations, arch.Violations...)
 
 	rep.OK = true
 	for _, v := range rep.Violations {

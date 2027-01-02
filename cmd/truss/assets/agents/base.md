@@ -1,6 +1,6 @@
 # AGENTS.md — {{name}}
 
-本文件是给 coding agent 的项目入口：只放短协议与指针，不是规则手册。项目状态、当前目标/里程碑与验收只看 [ROADMAP.md](ROADMAP.md)（全项目唯一事实来源）。
+本文件是给 coding agent 的项目入口：只放短协议与指针，不是规则手册。项目状态、当前目标/里程碑与验收只看 [ROADMAP.md](ROADMAP.md)（全项目唯一事实来源）。文末「开发模式」章节是 `truss.project/project.json#developmentMode` 对应模式的追加约束，由 `truss project mode` 与本托管块一起维护。
 
 ## 每次工作
 
@@ -10,6 +10,7 @@
    - 准备修改项目文件时：先选 workflow 与入口节点，运行 `truss twc context -workflow <id> -node <入口节点>`，再运行 `truss twc round start -workflow <id> -node <节点> --access write`（access 默认 write）。同一 session 已有相同 active write round 时 start 幂等返回现有 round；其它 session 的 active write round 存在时等待其 finish 或 lease 过期，不要抢占、不要自动开第二个。
 3. 真正修改文件后运行 `truss run -workflow <id> .`；失败时只读失败节点输出并修复；完成后 `truss twc round finish ...`。不要把已编排的检查手工重放一遍。
 4. 需要 schema/规则时按需查询：校验与构建输出的 `ruleId` 可用 `truss explain <RULE-ID>`（或 MCP resource `truss://rule/<ID>`）查；写插件前读 `truss docs plugin` / `truss://guide/plugin`。不要凭记忆猜规则编号或把整本手册塞进上下文。
+5. 不绕过检查、不伪造通过结果；改动同步文档、devnote/CR；敏感路径先确认。失败时读失败节点输出再修。
 
 ## 长任务与决策
 

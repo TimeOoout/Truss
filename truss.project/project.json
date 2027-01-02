@@ -2,6 +2,7 @@
   "schemaVersion": "twc/v1",
   "name": "truss",
   "description": "Truss 自身的开发项目规格（TWC 自举）：用确定性检查守住工程约束，用 workflow 描述开发流程。",
+  "developmentMode": "framework",
   "acceptance": [
     "go test ./... 全部通过",
     "go vet ./... 干净",

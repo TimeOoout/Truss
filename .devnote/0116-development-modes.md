@@ -111,7 +111,7 @@ Truss 同时服务两类使用者：
 6. **决策记录门禁（新增，强制）**：framework 的未评审改动只要触及 `decisionPaths`、导致里程碑变为已完成、或改变 `developmentMode`，必须存在与当前 round 或本次改动关联的、状态为 `accepted` 的 `.devnote/` 记录，否则 `decision-gate` 以 `DEC-001`/`DEC-002` 失败。详见 §4.7。
 7. **大改 CR 门禁（新增，强制）**：framework 的未评审改动只要触及 `sensitivePaths`、触发大改阈值（默认 >10 个文件或 >500 行变更）、完成里程碑、或改变 `developmentMode`，必须已有一轮状态为 `accepted`、验收通过且无未修 P0–P2 的独立 CR round，否则 `review-gate` 以 `REV-001`/`REV-002` 失败。详见 §4.8。
 8. **门禁不可静默关闭**：framework 模式不提供 `guards.*.enabled=false`；`architecture.json` 只能调整路径、排除项、阈值和基线引用；由于 `architecture.json` 同时在 `sensitivePaths`/`decisionPaths` 中，任何调参本身也会触发决策和 CR 门禁。移除 default workflow 的必需节点由 `MODE-003` 阻止。
-9. **基线**：门禁默认以最近一轮已接受 CR 的 `headCommit` 为基线；没有已接受 CR 时用 git 根提交；可在 `guards.review.baselineRef` 显式指定提交/标签。基线需要 git 历史；framework 项目需在 git 仓库中运行门禁（见 §4.8）。
+9. **基线**：门禁默认以最近一轮已接受 CR 的 `headCommit` 为基线；没有已接受 CR 时用 git 根提交；可在 `guards.review.baselineRef` 显式指定提交/标签。两者都存在时，取**较新（后代）**的那个作为基线，这样新 CR 验收后基线能够前移而不会死锁在旧 `baselineRef`。基线需要 git 历史；framework 项目需在 git 仓库中运行门禁（见 §4.8）。
 10. **依赖与顺序**：先做 `v2-23`（模式声明/脚手架）→ `v2-24`（架构规则）→ `v2-25`（决策与 CR 门禁）→ `v2-26`（schema/插件规范/脚手架）→ `v2-27`（embedded/governance 与收口、dogfooding）。`0100` 的嵌入运行时、`truss project export` 及对应 `embed-smoke`/`export-check` 在其能力可用后再接入，不作为 v2-23～v2-25 的前置条件。
 
 ## 一、模式声明：`developmentMode`
@@ -353,6 +353,7 @@ framework 的约束要同时落在三个地方：**模板默认值、可执行�
 | `decisionPaths` | framework 必需 | 命中则 `decision-gate` 触发；必须包含 `truss.project/architecture.json` |
 | `guards.review` | framework 必需 | `baselineRef`（空=自动）、`maxFiles`、`maxChangedLines`（正整数）、`excludePaths`、`requireOnMilestone`（默认 true） |
 | `guards.decision` | framework 必需 | `requireOnMilestone`（默认 true）、`requireAccepted` 固定为 true（不提供关闭项） |
+| `governance` | 否 | 可选 `{ "forbidTrussRuntime": true }`，供 governance 模式 `GOV-002` 检查使用；v1 允许该可选对象 |
 
 - 路径语义：相对于项目根的 `/` 分隔 glob；`*` 匹配单段内任意字符（不跨 `/`），`**` 匹配任意深度；Windows `\` 先归一化为 `/`；匹配前对 `./` 做清理。非法/空模式报 `ARCH-000`。
 - 默认值：若 `guards.review.maxFiles`/`maxChangedLines` 省略则分别按 10/500；`baselineRef` 为空时使用 §4.8 的自动基线；`excludePaths` 省略时用上表示例的默认集。修改 `maxFiles`/`maxChangedLines`/`baselineRef`/`excludePaths`/`sensitivePaths`/`decisionPaths` 都是改 `architecture.json` 本身，因此必然触发决策记录和 CR 门禁（防止通过调参静默放水）。
@@ -364,7 +365,7 @@ framework 的约束要同时落在三个地方：**模板默认值、可执行�
 
 - 共享检查服务（建议 `internal/services/archcheck`）同时供 `arch-check` builtin 和 `project check` 调用；`cmd/truss` 只做参数与输出，不实现规则；接入方式与现有 `internal/services/devbuiltins`/`recordsbuiltins` 一致。
 - `ARCH-000`（error）：`architecture.json` 缺失（framework 下由 `MODE-002` 报）、读取/解析失败、字段非法（含未知字段、非法 glob、layer 重复、阈值非法）。
-- `ARCH-001`（error）：Go 文件的 import 命中任一条 `importRules` 的 `forbid`；报错含文件、import、命中规则、修复建议。插件之间直接 import 宿主内部/跨插件实现也由规则表达；需要默认禁止跨插件 import 时，在 framework 预设的 `importRules` 中提供对应条目。
+- `ARCH-001`（error）：非测试 Go 文件（跳过 `_test.go`，与仓库分层检查口径一致）的 import 命中任一条 `importRules` 的 `forbid`；报错含文件、import、命中规则、修复建议。插件之间直接 import 宿主内部/跨插件实现也由规则表达；需要默认禁止跨插件 import 时，在 framework 预设的 `importRules` 中提供对应条目。
 - `ARCH-002`（error）：`layers` 重叠，或 `sourceRoots` 声明的文件不在任何 layer；报错给出文件、所属 layer（若重叠）和应放层。
 - `project check` 负责 `MODE-001/002/003` 与 `ARCH-000/001/002`；framework default workflow 的 `arch-check` 输出同样结果并作为门禁节点保留；`truss explain ARCH-001/ARCH-002` 可查规则。
 - Truss 仓库自身在 v2-24 提供一份真实的 `architecture.json` 作为 dogfooding 样例，并逐步把现有 `repocheck` 中的边界规则平移/对应到其中；`repocheck` 已有的分层测试不删除，两者互相校验。
@@ -382,7 +383,7 @@ framework 的约束要同时落在三个地方：**模板默认值、可执行�
 framework 只要求“契约性、不会过期的注释”，不要求每行都写注释：
 
 - 导出的 Go 符号、插件入口、公开函数必须有 doc comment；缺失时 `DOC-001`（warning）提示；
-- 每个插件 tool 必须有 `description`；每个 schema 字段必须有 `description`；缺失时 `SCHEMA-001`（error）；
+- 每个插件 tool 必须有 `description`（缺失报 `SCHEMA-001`，error）；每个 schema 字段必须有 `description`（缺失报 `SCHEMA-002`，error）；`SCHEMA-001` 同时检查 inputSchema/outputSchema 顶层必须是 `type:"object"`；
 - 必须说明错误语义、权限/能力要求、输入约束、幂等性和副作用；
 - 不写“目前/暂时/以后会改”“当前最新版本是……”这类会过期的注释，写不变量、契约和边界；
 - 注释与 manifest 描述可作为生成文档/tool schema 的来源，避免代码与文档两份漂移；
@@ -421,7 +422,7 @@ framework 模式默认强制以下规范（`SCHEMA-*`/`DOC-*`）：
    - 破坏性变更先标记 deprecated，再在明确版本移除；
    - 插件 manifest/接口变更附带 golden/契约测试和文档更新。
 5. **自动检查与脚手架**
-   - `SCHEMA-001`（error）：tool 缺 `description`、`inputSchema` 缺顶层 `type`/`properties` 结构、声明了 `properties` 但字段缺 `description`；`SCHEMA-002`（error）：项目级 config 覆盖值类型与插件声明不符；
+- `SCHEMA-001`（error）：tool 缺/空 `description`，或 `inputSchema`/`outputSchema` 缺失、非对象、缺 `type:"object"`；`SCHEMA-002`（error）：`properties` 字段缺 `description`/`type` 非法，或 `required` 引用不存在的属性/格式非法。项目级 config 覆盖值类型仍由运行时 `pluginconfig.Resolve`（P-005）校验；
    - `truss plugin new`（v2-26，建议先支持 Go/Python 至少一种可运行骨架，再扩 wasm）生成合规 manifest、schema、注释和测试骨架；
    - `truss build` / `plugin install` / `project check` 校验 schema 合法性和描述完整性；
    - 错误给稳定规则 ID（`SCHEMA-001`/`SCHEMA-002`/`DOC-001`），可 `truss explain`；
@@ -467,9 +468,9 @@ framework 模式默认强制以下规范（`SCHEMA-*`/`DOC-*`）：
 **基线算法**（`decision-gate` 与 `review-gate` 共用）：
 
 1. 解析 `architecture.json`；framework 下缺失由 `MODE-002` 报错，门禁本身也报 `REV-002`。
-2. 若 `guards.review.baselineRef` 非空：解析该 commit/tag；必须是 `HEAD` 的祖先；否则 `REV-002`。
-3. 否则找 `.codereview/*/round.json` 中状态为 `accepted` 的最新一轮（按 `roundId`/date 排序）；其 `headCommit` 必须是可解析的提交且是 `HEAD` 的祖先；否则 `REV-002`（不静默回退到更早轮次）。
-4. 若没有任何已接受 CR：基线为 git 根提交（`git rev-list --max-parents=0 HEAD`）；多个根提交/无提交/非 git 仓库报 `REV-002` 并提示初始化 git、提交基线或设置 `baselineRef`。
+2. 计算两个候选基线：`guards.review.baselineRef`（非空时解析该 commit/tag）与 `.codereview/*/round.json` 中状态为 `accepted` 的最新一轮（按 `roundId`/date 排序）的 `headCommit`。任一候选无法解析、不存在或不是 `HEAD` 的祖先，立即报 `REV-002`（不静默回退）。
+3. 若两个候选都存在：取**较新（后代）**的那个（若二者不可比，报 `REV-002`）；只有 `baselineRef` 时用 `baselineRef`；只有 accepted CR 时用其 `headCommit`。这样 `baselineRef` 可以作为初始基线（忽略启用前历史），而新 CR 验收后基线仍能前移到新 `headCommit`。
+4. 若没有任何候选：基线为 git 根提交（`git rev-list --max-parents=0 HEAD`）；多个根提交/无提交/非 git 仓库报 `REV-002` 并提示初始化 git、提交基线或设置 `baselineRef`。
 5. 计算“未评审改动” = `<baseline>..工作树`：`git diff --numstat/--name-status <baseline>`（包含已暂存/未暂存改动）+ 未跟踪且未被忽略的文件；重命名同时计旧/新路径；行数按增删合计。排除 `guards.review.excludePaths` 后再进行大改阈值统计；敏感路径/决策路径/里程碑/模式检测可用完整列表（`.devnote`、`.codereview` 等记录路径按配置排除）。
 6. 当前 `HEAD` 必须存在且基线是祖先；工作树脏不报错（未提交改动算未评审）；若 `HEAD` 不存在（空仓库）报 `REV-002`。
 
@@ -579,8 +580,8 @@ error REV-001 .codereview: 未评审改动 36 个文件 / 1280 行（> 10 文件
 | `ARCH-000` | `architecture.json` 解析/字段/glob 非法 | error | project check / arch-check |
 | `ARCH-001` | 命中 `importRules` 的禁止 import | error | arch-check / project check |
 | `ARCH-002` | layer 重叠或 `sourceRoots` 文件无归属 layer | error | arch-check / project check |
-| `SCHEMA-001` | tool 缺 description / schema 缺类型或字段描述 | error | 插件构建/安装/项目检查（v2-26） |
-| `SCHEMA-002` | 项目 config 覆盖值类型与插件声明不符 | error | 项目检查（v2-26） |
+| `SCHEMA-001` | `plugin-check`：tool 缺 description，或 inputSchema/outputSchema 缺失/非对象/缺 `type:"object"` | error | `plugin-check` builtin（v2-26） |
+| `SCHEMA-002` | `plugin-check`：properties 字段缺 description/type，或 `required` 引用不存在的属性/格式非法 | error | `plugin-check` builtin（v2-26） |
 | `DOC-001` | 公开符号/接口缺 doc comment | warning | v2-26 |
 | `SIZE-001` | 单文件超过 800 行或 25KB | warning | v2-26 |
 | `DEC-001` | 触发决策条件但没有当前 round/本次改动关联的 accepted devnote | error | `decision-gate` |
@@ -716,7 +717,7 @@ v2-23（模式声明/AGENTS/CLI）
 2. **workflow 命名**：三种模式统一用 `default`，内容由预设生成，必需节点由 `MODE-003` 检查。
 3. **AGENTS 维护**：`base + overlay`，`truss project mode` 更新托管块；新文件带标记，已有项目保留块外内容；`--agents` 保持原样复制。
 4. **architecture.json v1**：字段与语义见 §4.1；严格 JSON、只做向后兼容扩展；`MODE-002` 要求 framework 的 `architecture.json` 自身留在 `sensitivePaths`/`decisionPaths`。
-5. **决策与大改 CR 门禁**：framework 强制，默认阈值 10 文件/500 行，基线默认“最近 accepted CR 的 headCommit，否则根提交”；不允许通过 `enabled` 开关静默关闭；调参本身触发门禁。
+5. **决策与大改 CR 门禁**：framework 强制，默认阈值 10 文件/500 行，基线默认“最近 accepted CR 的 headCommit 与可选 baselineRef 取较新者，否则根提交”；不允许通过 `enabled` 开关静默关闭；调参本身触发门禁。
 6. **模式切换**：必须在当前 round 写 accepted devnote 并完成独立 CR（触发 `DEC-*`/`REV-*`）；`truss project mode` 只做文件机械更新并提示。
 7. **git 前置**：framework 的门禁依赖 git 历史；`quickstart` 不自动 `git init`/commit；错误提示初始化和提交基线；如确需无 git 运行，只能用 `baselineRef`/显式流程并在 CR 中说明（默认仍报 `REV-002`）。
 8. **embedded 运行时变体**：v2-27 的 `embed.json` 建议默认 `cli-only`（不默认带工作台），`full` 显式开启；最终定稿在 v2-27 前。
@@ -745,3 +746,11 @@ v2-23（模式声明/AGENTS/CLI）
 ## 实施与验证记录
 
 - 2027-01-02 定稿：0116 由 draft 转为 accepted；补充 `architecture.json` v1、`DEC-*`/`REV-*` 门禁、git 基线算法、规则表、v2-23～v2-27 切片与验收标准；本次只修改设计与路线记录，不实现运行时代码。验证：`truss run -workflow default .` run `20270102-100258-bcf9` 通过（11 节点全 ok）；`.devnote/README.md` 与 ROADMAP 决策索引由 `index-build` 重建；round `20270102T095830-2eb019b4`。
+- 2027-01-02 实施 v2-23～v2-27（子任务 task-24～28 + lead 集成）：
+  - v2-23：`ProjectSpec.DevelopmentMode`/`EffectiveDevelopmentMode`/`MODE-001`；`cmd/truss/assets/agents/{base,framework,embedded,governance}.md`；`projecttemplates` 纯函数组合/托管块/预设；`quickstart|new project|project init --mode` 与 `truss project mode`；`AGENTS.md` 迁移为托管块。
+  - v2-24：`twc/project/architecture.go`（v1 严格解析、glob、`MODE-002/003`、`ARCH-000/001/002`）与 `internal/services/archcheck`（arch-check builtin）；`project.CheckProjectDir` 集成。
+  - v2-25：`internal/services/processgate`（git 基线/未评审改动、`decision-gate`/`review-gate`、`DEC-001/002`、`REV-001/002`）；Truss repo `architecture.json`（`baselineRef: v2.7.12-alpha`）、`developmentMode: framework`、default workflow 接入 `arch-check`/`plugin-check`/`decision-gate`/`review-gate`。
+  - v2-26：`internal/services/plugincheck`（SCHEMA-001/002、DOC-001、SIZE-001）与 `truss plugin new`（生成 plugin.json/plugin.py/README.md 三个文件）；当前第一方 manifest 通过 SCHEMA 检查；仓库全量扫描产生 200+ 条 DOC/SIZE warning（非阻塞，待后续按需收敛）。
+  - v2-27：`internal/services/modecheck`（`mode-boundary`：EMBED-001/002、GOV-001/002）；embedded 的 quickstart/new project/project init 生成 `embed.json` 预设与含 `mode-boundary` 的 default workflow；`truss project mode embedded` 缺 `embed.json` 时写预设、只提示缺 `mode-boundary` 节点；governance 保持最小 default workflow（`mode-boundary` 可显式加入用于自定义规则）；`EMBED-003`/embed-smoke 仍按设计依赖 0100 未启用。
+  - 实现口径记录：`ARCH-001` 与 `GOV-001` 跳过 `_test.go`（与 repocheck 口径一致）；`SCHEMA-001` 管 tool description 与 input/output schema 顶层结构，`SCHEMA-002` 管 properties 字段描述/type/required；`review-gate` 即使未触发也校验最新 accepted CR 记录有效性（避免缺验收/未修 P0–P2 被静默放过）；`plugin new` 暂未生成自动测试骨架（列入后续补齐）。
+  - 验证：`truss run -workflow default .` run `20270102-104030-77b6`：check/arch-check/plugin-check/test/vet/cross-build/doc-sync/records-validate/index-check/decision-gate/cr-ledger-check 全 ok；`review-gate` 按预期 `REV-001` 等待独立 CR 验收（77 个未评审文件/66 个计阈值文件，基线 `v2.7.12-alpha`）；CR 完成后重跑 default workflow 收口。

@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "twc/v1",
+  "mode": "framework",
+  "sourceRoots": [
+    "cmd/truss/**",
+    "internal/**",
+    "twc/**",
+    "sdk/**",
+    "truss-plugins/**"
+  ],
+  "layers": [
+    {
+      "id": "core",
+      "paths": ["cmd/truss/**", "internal/**", "twc/**"]
+    },
+    {
+      "id": "sdk",
+      "paths": ["sdk/**"]
+    },
+    {
+      "id": "plugins",
+      "paths": ["truss-plugins/**"]
+    }
+  ],
+  "importRules": [
+    {
+      "from": ["truss-plugins/**", "sdk/**"],
+      "forbid": ["github.com/TimeOoout/truss/internal/**"],
+      "message": "插件和公开 SDK 只能依赖公开契约，不能 import Truss internal"
+    }
+  ],
+  "sensitivePaths": [
+    "truss.project/architecture.json",
+    "truss.project/project.json",
+    "truss.project/workflows/**",
+    "AGENTS.md",
+    "cmd/truss/**",
+    "internal/**",
+    "twc/**",
+    "sdk/**",
+    "truss-plugins/**",
+    ".github/workflows/**",
+    "scripts/release.ps1"
+  ],
+  "decisionPaths": [
+    "truss.project/architecture.json",
+    "truss.project/workflows/**",
+    "sdk/**",
+    "internal/contract/**",
+    "twc/**",
+    "cmd/truss/hook*.go",
+    "internal/adapters/httpapi/local_auth*.go"
+  ],
+  "guards": {
+    "review": {
+      "baselineRef": "v2.7.12-alpha",
+      "maxFiles": 10,
+      "maxChangedLines": 500,
+      "excludePaths": [
+        ".codereview/**",
+        ".devnote/**",
+        "docs/**",
+        "ROADMAP.md",
+        "README.md",
+        ".github/release-notes/**",
+        "dist/**",
+        ".truss/**"
+      ],
+      "requireOnMilestone": true
+    },
+    "decision": {
+      "requireOnMilestone": true
+    }
+  }
+}

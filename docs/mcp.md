@@ -1,6 +1,6 @@
 # MCP 治理面与写工具
 
-> 对应版本：v2.7.11-alpha（最后核对 2027-01-02）
+> 对应版本：v2.7.12-alpha（最后核对 2027-01-02）
 
 `truss mcp` 以 stdio 运行 MCP（JSON-RPC 2.0）。默认只暴露只读治理工具与 round 检查点写；检查点之外的具名写操作需要显式加 `-allow-write`，并且通过运行中的 Truss 宿主 HTTP 执行（读取 `-data` 下 `admin.token`；未显式传 `-addr` 时先读 `<data>/truss.addr`，否则回退 `127.0.0.1:7777`）。除工具外，MCP 还通过 `resources/list` / `resources/read` 按需提供内嵌的 docs/指南/规则，见下方 Resources 一节。
 
@@ -107,6 +107,7 @@ MCP `initialize` 声明 `resources` 能力；客户端通过 `resources/list` �
 - `truss://doc/cli` — CLI 与 HTTP 对照
 - `truss://doc/templates` — project init 模板接口
 - `truss://doc/architecture` — 架构、包结构与边界
+- `truss://doc/modes` — 开发模式：framework/embedded/governance、architecture.json 与决策/CR 门禁
 
 读取未知 topic 会返回明确错误并列出可用 topic。`truss://doc/<topic>` 与 `truss docs <topic>` 共用 `contractdocs.ReadTopic`，内容一致；`truss docs`（不带 topic）列出全部专题，`truss explain <RULE-ID>` 等价于规则查询。
 

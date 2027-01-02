@@ -2,7 +2,7 @@
 //
 // 本包不依赖 app/stack；recordsbuiltins 的条目合并进同一张 Builtins 表。
 //
-// truss: v2.5.8-alpha
+// truss: v2.7.12-alpha
 package devbuiltins
 
 import (

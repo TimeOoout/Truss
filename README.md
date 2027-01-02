@@ -242,14 +242,18 @@ internal/adapters/mcp/              MCP 治理面（stdio JSON-RPC；含 round_s
 internal/host/                      Host 基础：项目路径/ID、ProjectContext/ProjectRegistry、RuntimeManager、PluginRuntimeState、RunState、LoggedStore、能力/调度 host 构建、审批、activity、HTTP server 等
 
 # services — 领域用例与 workflow builtin 服务
+internal/services/archcheck/        架构规则静态检查与 arch-check builtin（规则在 twc/project）
 internal/services/devbuiltins/      开发 workflow builtin（project-check / go-test / go-vet / cross-build / doc-sync / fix / consolidate）
 internal/services/dshroute/         DSH 路由配置解析/发现、实例候选匹配与 workspace 歧义校验
 internal/services/goalservice/      Goal 状态机：预算/重试/验收、goal 持久化与阶段推进服务
 internal/services/hookconfig/       Hook 提示词模板配置（默认模板、校验、global/project 合并、渲染、原子存取）
 internal/services/hookinstall/      Claude Code settings 合并、DSH 原生 hook 插件与 router bundle、DSH 项目路由配置生成
 internal/services/instanceregistry/ 本机 Truss 实例注册表（读写、健康核对、实例视图、项目根发现与候选排序）
+internal/services/modecheck/        embedded/governance 边界检查（EMBED-001/002、GOV-001/002）与 mode-boundary builtin
+internal/services/plugincheck/      插件 manifest schema/文档/大小检查与 plugin-check builtin（SCHEMA-*/DOC-*/SIZE-*）
 internal/services/pluginconfig/     插件有效配置合并（插件默认 < 项目；workspace 已按 0082 解绑）
 internal/services/plugincatalog/    插件发现模型（列表摘要 / 工具 schema 详情 / 选择器解析；HTTP·MCP·CLI 共用）
+internal/services/processgate/      framework 决策/大改 CR 门禁（decision-gate / review-gate；DEC-*/REV-*）
 internal/services/projectcatalog/   项目目录/离线摘要模型与项目 ID 参数解析（在线/离线共用）
 internal/services/projecttemplates/ 新项目/工作区治理骨架生成与模板归档 export/import（默认 project/workspace、治理模板、workflow 行渲染）
 internal/services/recordsbuiltins/  标准记录 builtin（records-validate / index-build / index-check / CR record）

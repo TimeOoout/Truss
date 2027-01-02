@@ -3,8 +3,9 @@
 // 通过运行中的 Truss 宿主 HTTP 端点执行；读取 -data/admin.token。
 // 客户端地址优先 -addr，否则读取 <data>/truss.addr，最后回退 127.0.0.1:7777。
 // `plugin install` 支持 zip 文件与目录（展开目录下 *.zip，按名字排序），可一次传多个实现 bundle 安装。
+// `plugin new` 离线生成最小可运行 Python 插件骨架（v2-26，实现在 plugin_new.go，不依赖宿主）。
 //
-// truss: v2.7.6-alpha
+// truss: v2.7.12-alpha
 package main
 
 import (
@@ -126,7 +127,9 @@ func printHostResponse(status int, raw []byte) bool {
 func usagePlugin() {
 	fmt.Fprintln(os.Stderr, "用法: truss plugin install [-addr 地址] [-data 目录] [--builtin id,id] [--replace] [<插件.zip | 含 *.zip 的目录>...]\n      truss plugin list [-addr 地址] [-data 目录]\n      truss plugin status [-addr 地址] [-data 目录]\n      truss plugin open|close|uninstall <id|publisher/name|name>... [-addr 地址] [-data 目录]")
 	fmt.Fprintln(os.Stderr, "      truss plugin manifest <id> [-addr 地址] [-data 目录]\n      truss plugin describe <id|publisher/name|name|name@version> [-addr 地址] [-data 目录]")
+	fmt.Fprintln(os.Stderr, "      truss plugin new [-force] [-name 名称] [-publisher 发布者] [-version 版本] <目录>")
 	fmt.Fprintln(os.Stderr, "      生命周期动作接受 UUID、publisher/name 或唯一短名；--replace 允许同版本重装（先卸载后安装，数据保留）。")
+	fmt.Fprintln(os.Stderr, "      plugin new 离线生成最小可运行 Python 插件骨架（plugin.json / plugin.py / README.md）。")
 }
 
 func runPlugin(args []string) int {
@@ -151,6 +154,8 @@ func runPlugin(args []string) int {
 		return runPluginCall(args[1:])
 	case "ui":
 		return runPluginUI(args[1:])
+	case "new":
+		return runPluginNew(args[1:])
 	default:
 		usagePlugin()
 		return 2

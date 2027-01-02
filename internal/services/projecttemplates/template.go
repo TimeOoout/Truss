@@ -337,12 +337,37 @@ func RunTemplateExport(args []string) int {
 			}
 		}
 		for rel, prefix := range map[string]string{"ROADMAP.md": "# ROADMAP — ", "AGENTS.md": "# AGENTS.md — "} {
-			if raw, ok := files[rel]; ok && utf8.Valid(raw) {
-				first, rest, found := strings.Cut(string(raw), "\n")
-				if found && strings.HasPrefix(first, prefix+spec.Name) {
-					first = prefix + "{{name}}" + strings.TrimPrefix(first, prefix+spec.Name)
-					files[rel] = []byte(first + "\n" + rest)
+			raw, ok := files[rel]
+			if !ok || !utf8.Valid(raw) {
+				continue
+			}
+			text := string(raw)
+			// 托管块形态的 AGENTS.md（0116）：标题行位于 truss:agents 块内而非文件首行；
+			// 只在块内逐行查找带前缀的标题行并参数化项目名，块外自定义内容保持原样。
+			if rel == "AGENTS.md" && strings.Contains(text, AgentsBlockBegin) {
+				lines := strings.Split(text, "\n")
+				inBlock := false
+				for i, line := range lines {
+					switch strings.TrimSpace(line) {
+					case AgentsBlockBegin:
+						inBlock = true
+						continue
+					case AgentsBlockEnd:
+						inBlock = false
+						continue
+					}
+					if inBlock && strings.HasPrefix(line, prefix+spec.Name) {
+						lines[i] = prefix + "{{name}}" + strings.TrimPrefix(line, prefix+spec.Name)
+						files[rel] = []byte(strings.Join(lines, "\n"))
+						break
+					}
 				}
+				continue
+			}
+			first, rest, found := strings.Cut(text, "\n")
+			if found && strings.HasPrefix(first, prefix+spec.Name) {
+				first = prefix + "{{name}}" + strings.TrimPrefix(first, prefix+spec.Name)
+				files[rel] = []byte(first + "\n" + rest)
 			}
 		}
 	}

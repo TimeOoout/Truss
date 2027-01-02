@@ -23,8 +23,9 @@ func runProjectInit(args []string) int {
 	force := fs.Bool("force", false, "覆盖已存在的 truss.project")
 	template := fs.String("template", "dev-workflow", "模板名（内置 dev-workflow / minimal）或模板目录")
 	templatesDir := fs.String("templates-dir", "", "外部模板根目录（每子目录一套模板；默认 TRUSS_TEMPLATES_DIR）")
+	mode := fs.String("mode", "", "开发模式：framework / embedded / governance（传了才写入 project.json 并确保根 AGENTS.md 托管块）")
 	list := fs.Bool("list", false, "列出可用模板后退出")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(reorderFlagsFor(fs, args)); err != nil {
 		return 2
 	}
 	if *list {
@@ -38,7 +39,12 @@ func runProjectInit(args []string) int {
 		return 0
 	}
 	if fs.NArg() > 1 {
-		fmt.Fprintln(os.Stderr, "用法: truss project init [-template 名称|目录] [-templates-dir 目录] [-list] [-force] [项目目录]")
+		fmt.Fprintln(os.Stderr, "用法: truss project init [-template 名称|目录] [-templates-dir 目录] [-mode framework|embedded|governance] [-list] [-force] [项目目录]")
+		return 2
+	}
+	modeNorm := project.NormalizeDevelopmentMode(*mode)
+	if modeNorm != "" && !isConcreteDevelopmentMode(modeNorm) {
+		fmt.Fprintf(os.Stderr, "truss project init: 非法开发模式 %q（可用: %s）\n", *mode, strings.Join(project.DevelopmentModes(), " / "))
 		return 2
 	}
 	dir := "."
@@ -78,6 +84,14 @@ func runProjectInit(args []string) int {
 			return 1
 		}
 	}
+	if modeNorm != "" {
+		// 模板自带的 project.json 先渲染，再覆盖 developmentMode；框架模式同时补齐
+		// architecture.json 预设与 default workflow 门禁节点，确保随后 CheckProjectDir 通过。
+		if _, err := applyProjectMode(abs, modeNorm, modeApplyOptions{EnsureModeScaffold: true, TrussVersion: version}); err != nil {
+			fmt.Fprintln(os.Stderr, "truss project init: 应用开发模式失败:", err)
+			return 1
+		}
+	}
 	rep := project.CheckProjectDir(pj)
 	if !rep.OK {
 		fmt.Fprintf(os.Stderr, "truss project init: 模板 %s 生成的 truss.project 未通过校验\n", tpl.ID)
@@ -86,7 +100,11 @@ func runProjectInit(args []string) int {
 		}
 		return 1
 	}
-	fmt.Printf("已创建 %s（模板 %s，%d 个文件）\n", pj, tpl.ID, len(names))
+	if modeNorm != "" {
+		fmt.Printf("已创建 %s（模板 %s，%d 个文件，开发模式 %s）\n", pj, tpl.ID, len(names), modeNorm)
+	} else {
+		fmt.Printf("已创建 %s（模板 %s，%d 个文件）\n", pj, tpl.ID, len(names))
+	}
 	for _, rel := range names {
 		fmt.Printf("  %s\n", filepath.Join(pj, filepath.FromSlash(rel)))
 	}

@@ -1,6 +1,6 @@
 # Truss 项目与工作区规格（TWC L1 schema `twc/v1`）
 
-> 对应版本：v2.7.11-alpha（最后核对 2027-01-02）
+> 对应版本：v2.7.12-alpha（最后核对 2027-01-02）
 >
 > 状态：v2 的首个切片已实现（`twc/project` + `truss project check`，`twc/workspace` + `truss workspace check`）。
 > 这是**离线契约检查**，不依赖已安装插件，也不调用 LLM。
@@ -12,6 +12,8 @@
 ```text
 truss.project/
 ├── project.json          ProjectSpec（必需）
+├── architecture.json     ArchitectureSpec（可选；framework 模式必需；0116）
+├── embed.json            EmbedSpec（embedded 模式配置；0116/0100）
 ├── workflows/<id>.json   WorkflowDAG（至少一个；多 workflow）
 ├── gap-plugins/<id>.json GapPluginSpec（可选，0..N）
 └── templates/<id>.json   TemplateContract（可选，0..N）
@@ -50,6 +52,7 @@ truss.workspace/
 | `failurePolicy` | string | 否 | `abort`（默认）/ `skip` / `retry` |
 | `runsCacheMaxBytes` | int64 | 否 | `runs/workflows/<run-id>/` 缓存容量上限（字节）；`0`/省略 = 不自动清理。每次新 workflow run 启动时清理最旧目录，保留活动 run 与 active round RoundJournal 已登记的 run。 |
 | `approvals` | object | 否 | M32 运行时权限申请策略：`{enabled: bool, approver: "agent"|"human"}`；默认关闭。approver 省略按 human 处理。启用后插件只能申请已声明但被 allowlist 拦截的能力。 |
+| `developmentMode` | string | 否 | 0116 开发范式：`framework` / `embedded` / `governance`；缺省/空按 `governance` 兼容旧项目；非法值报 `MODE-001`；新项目默认写 `governance`。详见 [docs/development-modes.md](development-modes.md)。 |
 
 ### 2.2 WorkflowDAG（`workflows/<id>.json`）
 
@@ -59,7 +62,7 @@ truss.workspace/
 | `description` | string | 否 | 面向用户的用途说明：这条 workflow **什么时候用、做什么**（不要只重复节点列表）；仅用于展示与选择，不参与执行语义。旧 workflow 文件可省略该字段，仍然合法。Workbench snapshot 的 `workflows[].description` 优先取这里的值；缺失或为空时回退 `internal/services/projecttemplates.WorkflowDescription` 的内置默认说明（覆盖 `default` / `devnote` / `cr` / `page` / `release`），仍为空则返回空字符串，由前端显示“未填写用途说明”。 |
 | `inputs` | map | 否 | 0088 运行输入声明：`{type: string|number|boolean|object|array, required?, default?, description?}`；**input 名必须匹配 nameRE `^[a-z0-9][a-z0-9._-]*$`**（小写字母/数字开头，仅 a-z 0-9 . _ -；用 `display_name`，不要 camelCase `displayName`）；required=true 与非 null default 互斥，default 必须匹配 type |
 | `nodes[].id` | string | 是 | 小写 slug，唯一 |
-| `nodes[].builtin` | string | 否 | 宿主内置任务名（dev-workflow 用，如 `project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`）；与 `plugin`+`tool` 互斥，且不参与插件声明检查 |
+| `nodes[].builtin` | string | 否 | 宿主内置任务名（如 `project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync` / `records-validate` / `index-check` / `arch-check` / `plugin-check` / `decision-gate` / `review-gate` / `mode-boundary`）；与 `plugin`+`tool` 互斥，且不参与插件声明检查 |
 | `nodes[].plugin` | string | 与 `builtin` 二选一 | 必须在本项目 `ProjectSpec.plugins` 中声明；与 `tool` 成对使用 |
 | `nodes[].tool` | string | 与 `builtin` 二选一 | 工具名（配合 `plugin`） |
 | `nodes[].after` | string[] | 否 | 依赖节点 id；不能自指、必须存在、整体无环 |
@@ -102,6 +105,29 @@ decision 节点：`actor` 只能是 `agent` / `human`，`prompt` 必填；`optio
 
 - `id`、`version`、`compatible`（兼容的 schema 版本，如 `twc/v1`）必填；
 - `params`：参数名 → `{type, description, required, default}`，type 与 Slot 相同（string/number/boolean/object/array/file）。
+
+### 2.5 ArchitectureSpec（`architecture.json`，0116）
+
+framework 模式必需，其他模式可选（存在则同样校验 schema/静态规则）。严格 JSON，未知字段拒绝。完整语义与门禁流程见 [docs/development-modes.md](development-modes.md) 与 [.devnote/0116](../.devnote/0116-development-modes.md)。
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `schemaVersion` | string | 是 | `twc/v1` |
+| `mode` | string | framework 是 | 必须等于 `project.json#developmentMode`（严格小写）；不一致报 `MODE-002` |
+| `sourceRoots` | string[] | 否 | 源码根 glob；声明后 `ARCH-002` 检查其中文件是否落入某个 layer |
+| `layers` | `{id, paths[]}[]` | framework 推荐 | layer id 非空且唯一；同一文件不能命中多个 layer；`layers[].paths` 不能为空 |
+| `importRules` | `{from[], forbid[], message?}[]` | framework 推荐 | 匹配 `from` 的非测试 Go 文件 import 命中 `forbid` 时 `ARCH-001`；`from`/`forbid` 不能为空 |
+| `sensitivePaths` | string[] | framework 是 | 大改 CR 门禁触发路径；必须覆盖 `truss.project/architecture.json` |
+| `decisionPaths` | string[] | framework 是 | 决策记录门禁触发路径；必须覆盖 `truss.project/architecture.json` |
+| `guards.review` | object | framework 是 | `{baselineRef?, maxFiles?=10, maxChangedLines?=500, excludePaths?, requireOnMilestone?=true}`；阈值显式非正报 `ARCH-000`/`MODE-002`；`excludePaths` 省略用默认 7 项，显式 `[]` 表示不排除 |
+| `guards.decision` | object | framework 是 | `{requireOnMilestone?=true}`；`requireAccepted` 固定为 true（写入按未知字段报 `ARCH-000`） |
+| `governance` | object | 否 | `{forbidTrussRuntime?: bool}`，供 governance 的 `GOV-002` 检查 |
+
+路径语义：相对项目根的 `/` 分隔 glob；`*` 段内匹配（不跨 `/`），`**` 任意深度，`?` 单字符；Windows `\` 归一化为 `/`。`guards.review`/`guards.decision` 不能通过 `enabled` 关闭；修改 `architecture.json` 本身会触发 `DEC-*`/`REV-*` 门禁。
+
+### 2.6 EmbedSpec（`embed.json`，embedded 模式）
+
+`truss.project/embed.json`（严格 JSON）：`schemaVersion` 固定 `twc/v1`；`trussVersion` 非空；`runtimeVariant` 省略/空等价 `cli-only`，可选 `full`；`dataDir` 非空；`port` 必填且 `0..65535`（0=自动）；`lifecycle` 可选对象或字符串。缺失/非法由 `EMBED-002` 报告。`embed-smoke`/`EMBED-003` 依赖 devnote 0100 的实现，当前未启用。
 
 ## 3. 工作区 Workspace（`truss.workspace/workspace.json`）
 
@@ -168,6 +194,25 @@ decision 节点：`actor` 只能是 `agent` / `human`，`prompt` 必填；`optio
 | `P-031` | error | workflow `inputs.<name>.default` 与声明的 `type` 不匹配 |
 | `P-032` | error | 只有 plugin+tool 节点可以写 `nodes[].inputs`（builtin/decision 写了报错） |
 | `P-033` | error | `nodes[].inputs` 的 `${...}` 引用必须整体为一个引用、`${inputs.name}` 必须已声明，且只支持 `${inputs.name}` / `${project.root}` / `${<node>.output}`；`${<node>.output}` 的目标节点必须存在且在引用节点的 `after` 传递闭包内（可达上游；不能是自身、并行或下游节点） |
+| `MODE-001` | error | ProjectSpec `developmentMode` 非法（只允许 framework / embedded / governance；缺失/空按 governance 兼容） |
+| `MODE-002` | error | framework 模式下 `architecture.json` 缺失、`mode` 不一致、未覆盖 `truss.project/architecture.json` 于 `sensitivePaths`/`decisionPaths`，或 `guards`/阈值非法 |
+| `MODE-003` | error | framework 模式 default workflow 缺少 builtin 节点 `arch-check` / `decision-gate` / `review-gate` 任一 |
+| `ARCH-000` | error | `architecture.json` 读取/解析失败、未知字段、字段/glob/layer/阈值非法 |
+| `ARCH-001` | error | 非测试 Go 文件的 import 命中 `importRules.forbid`（跳过 `_test.go`；v1 静态扫描 Go） |
+| `ARCH-002` | error | layer 重叠，或 `sourceRoots` 下文件不属于任何 layer |
+| `SCHEMA-001` | error | `plugin-check`：tool 缺 description，或 inputSchema/outputSchema 缺失/非对象/缺 `type:"object"` |
+| `SCHEMA-002` | error | `plugin-check`：properties 字段缺 description/type，或 `required` 引用不存在的属性/格式非法 |
+| `DOC-001` | warning | `plugin-check`：Go 导出符号/方法缺 doc comment（测试、生成文件除外） |
+| `SIZE-001` | warning | `plugin-check`：源码文件超过 800 行或 25600 字节 |
+| `DEC-001` | error | `decision-gate`：未评审改动触发决策条件，但没有与当前 round 或本次改动关联的 accepted devnote |
+| `DEC-002` | error | `decision-gate`：候选 devnote 非 accepted、关联/覆盖缺失或 meta 非法 |
+| `REV-001` | error | `review-gate`：未评审改动触发大改/敏感路径/里程碑/模式条件，缺少覆盖它的 accepted CR |
+| `REV-002` | error | `review-gate`：git 基线、CR round、acceptance、P0–P2 修复记录无效，或缺少 git 历史 |
+| `EMBED-001` | error | `mode-boundary`：embedded 宿主 Go 代码 import Truss `internal/` |
+| `EMBED-002` | error | `mode-boundary`：`embed.json` 缺失/非法（schemaVersion/trussVersion/runtimeVariant/dataDir/port/lifecycle） |
+| `EMBED-003` | error | `mode-boundary`：embed smoke 失败（依赖 0100，当前未启用） |
+| `GOV-001` | error | `mode-boundary`：governance 命中 `architecture.json#importRules` 的非 internal 规则 |
+| `GOV-002` | error | `mode-boundary`：`governance.forbidTrussRuntime=true` 时生产 Go 代码引入 Truss 运行时/SDK（internal 归 EMBED/ARCH） |
 
 > `P-008`（工作区槽位）随 0088 移除 `ProjectSpec.workspace` 后不再产生。
 

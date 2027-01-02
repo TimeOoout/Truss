@@ -3,7 +3,7 @@
 // 数据来自 docs/*.md 的 go:embed；truss docs / truss explain / MCP resources 共用，
 // 不复制规则文本为第二份。
 //
-// truss: v2.7.2-alpha
+// truss: v2.7.12-alpha
 package contractdocs
 
 import (
@@ -36,6 +36,7 @@ var topics = []Topic{
 	{ID: "cli", Description: "CLI 与 HTTP 对照", Files: []string{"cli.md"}},
 	{ID: "templates", Description: "project init 模板接口", Files: []string{"project-templates.md"}},
 	{ID: "architecture", Description: "架构、包结构与边界", Files: []string{"architecture.md"}},
+	{ID: "modes", Description: "开发模式：framework/embedded/governance、architecture.json 与决策/CR 门禁", Files: []string{"development-modes.md"}},
 }
 
 // Topics 返回内置专题列表（按 ID 排序）。

@@ -24,23 +24,15 @@ import (
 	"github.com/TimeOoout/truss/twc/workspace"
 )
 
-//go:embed assets/AGENTS.md.tmpl assets/workflows/*.json
+//go:embed assets/agents/*.md assets/workflows/*.json
 var newAssets embed.FS
 
 // defaultWorkflowJSON 与 truss new project 生成的默认 workflow 共用同一份定义，
 // 避免 `truss workflow add default` 与项目骨架的用途说明漂移。
 const defaultWorkflowJSON = projecttemplates.DefaultWorkflowJSON
 
-func assetText(name string) string {
-	raw, err := newAssets.ReadFile(name)
-	if err != nil {
-		panic("missing embedded new-project asset " + name + ": " + err.Error())
-	}
-	return string(raw)
-}
-
 func usageNew() {
-	fmt.Fprintln(os.Stderr, "用法: truss new workspace [-force] [-list] <目录>\n      truss new project [--workflow id,id] [--agents 文件] [--template minimal] [-force] [-list] <目录>\n      truss quickstart [同上参数] [目录]")
+	fmt.Fprintln(os.Stderr, "用法: truss new workspace [-force] [-list] <目录>\n      truss new project [--mode governance|embedded|framework] [--workflow id,id] [--agents 文件] [--template minimal] [-force] [-list] <目录>\n      truss quickstart [--mode governance|embedded|framework] [同上参数] [目录]")
 }
 
 func splitWorkflowIDs(s string) []string {
@@ -318,8 +310,8 @@ func newWorkspaceBytes(name string, projects []workspace.ProjectRef) []byte {
 	return projecttemplates.NewWorkspaceBytes(name, projects)
 }
 
-func defaultProjectBytes(name string) []byte {
-	return projecttemplates.DefaultProjectBytes(name)
+func defaultProjectBytes(name string, modes ...string) []byte {
+	return projecttemplates.DefaultProjectBytes(name, modes...)
 }
 
 func governanceTemplateFiles() map[string][]byte {
@@ -341,8 +333,13 @@ func ensureGovernanceTemplates(root string) error {
 	return nil
 }
 
-func newProjectFiles(name string, extraWorkflowIDs []string, customAgents []byte, hasAgents bool) (map[string][]byte, error) {
-	return projecttemplates.NewProjectFiles(name, extraWorkflowIDs, customAgents, hasAgents, assetText("assets/AGENTS.md.tmpl"), workflowTemplateRaw)
+func newProjectFiles(name string, extraWorkflowIDs []string, customAgents []byte, hasAgents bool, modes ...string) (map[string][]byte, error) {
+	mode := project.DevelopmentModeGovernance
+	if len(modes) > 0 && strings.TrimSpace(modes[0]) != "" {
+		mode = modes[0]
+	}
+	return projecttemplates.NewProjectFiles(name, extraWorkflowIDs, customAgents, hasAgents, agentBaseTemplate(), workflowTemplateRaw,
+		projecttemplates.ProjectOptions{Mode: mode, Agents: embeddedAgentTemplates(), TrussVersion: version})
 }
 
 func runNew(args []string) int {
@@ -456,7 +453,8 @@ func runNewProjectMode(args []string, quick bool) int {
 	template := fs.String("template", "minimal", "starter（当前内置 minimal）")
 	workflows := fs.String("workflow", "", "额外启用的内建 workflow，逗号分隔（devnote,cr,release）")
 	agents := fs.String("agents", "", "自定义 AGENTS.md 文件（原样复制）")
-	if err := fs.Parse(args); err != nil {
+	mode := fs.String("mode", project.DevelopmentModeGovernance, "开发模式：governance（默认）/ embedded / framework")
+	if err := fs.Parse(reorderFlagsFor(fs, args)); err != nil {
 		return 2
 	}
 	if *list {
@@ -464,9 +462,21 @@ func runNewProjectMode(args []string, quick bool) int {
 		return 0
 	}
 	if fs.NArg() > 1 {
-		fmt.Fprintf(os.Stderr, "用法: truss new project [--workflow id,id] [--agents 文件] [--template minimal] [-force] [-list] <目录>\n")
+		fmt.Fprintf(os.Stderr, "用法: truss new project [--mode governance|embedded|framework] [--workflow id,id] [--agents 文件] [--template minimal] [-force] [-list] <目录>\n")
 		return 2
 	}
+	modeNorm := project.NormalizeDevelopmentMode(*mode)
+	if modeNorm != project.DevelopmentModeGovernance && modeNorm != project.DevelopmentModeEmbedded && modeNorm != project.DevelopmentModeFramework {
+		fmt.Fprintf(os.Stderr, "%s: 非法开发模式 %q（可用: %s）\n", name, *mode, strings.Join(project.DevelopmentModes(), " / "))
+		return 2
+	}
+	*mode = modeNorm
+	modeSet := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "mode" {
+			modeSet = true
+		}
+	})
 	dir := "."
 	if fs.NArg() == 1 {
 		dir = fs.Arg(0)
@@ -507,10 +517,28 @@ func runNewProjectMode(args []string, quick bool) int {
 			fmt.Fprintln(os.Stderr, name+":", err)
 			return 1
 		}
+		// 外部模板自带 project.json/AGENTS.md：只有显式传 --mode 才覆盖模式并维护托管块，
+		// 未传时保持模板原内容（模板自己的 developmentMode 不被默认值覆盖）。
+		if modeSet {
+			if _, err := applyProjectMode(abs, *mode, modeApplyOptions{
+				EnsureModeScaffold: true,
+				TrussVersion:       version,
+				SkipAgents:         hasAgents,
+			}); err != nil {
+				fmt.Fprintln(os.Stderr, name+": 应用开发模式失败:", err)
+				return 1
+			}
+			if rep := project.CheckProjectDir(filepath.Join(abs, "truss.project")); !rep.OK {
+				fmt.Fprintln(os.Stderr, name+": 应用开发模式后项目校验失败:", rep.Violations)
+				return 1
+			}
+			fmt.Printf("已从模板创建项目 %s（开发模式 %s）\n", abs, *mode)
+			return 0
+		}
 		fmt.Printf("已从模板创建项目 %s\n", abs)
 		return 0
 	}
-	files, err := newProjectFiles(projName, extraWF, custom, hasAgents)
+	files, err := newProjectFiles(projName, extraWF, custom, hasAgents, *mode)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, name+":", err)
 		return 1
@@ -574,7 +602,7 @@ func runNewProjectMode(args []string, quick bool) int {
 		}
 	}
 	if quick {
-		fmt.Printf("已创建项目 %s（%s）\n", abs, strings.Join(append([]string{"default"}, extraWF...), ", "))
+		fmt.Printf("已创建项目 %s（%s；开发模式 %s）\n", abs, strings.Join(append([]string{"default"}, extraWF...), ", "), *mode)
 		fmt.Println("下一步（主路径：交给 coding agent）:")
 		fmt.Printf("  1. cd %s\n", abs)
 		fmt.Printf("  2. 把 AGENTS.md 和 ROADMAP.md 交给你的 coding agent（位于 %s）\n", abs)
@@ -590,7 +618,7 @@ func runNewProjectMode(args []string, quick bool) int {
 		fmt.Println("    truss plugin install --builtin dev-workflow   # 第一方内嵌插件（需宿主运行时）")
 		fmt.Println("    truss docs quickstart      # 完整指南；truss explain <RULE-ID> 查规则")
 	} else {
-		fmt.Printf("已创建项目 %s（workflows: %s）\n", abs, strings.Join(append([]string{"default"}, extraWF...), ", "))
+		fmt.Printf("已创建项目 %s（workflows: %s；开发模式: %s）\n", abs, strings.Join(append([]string{"default"}, extraWF...), ", "), *mode)
 	}
 	return 0
 }

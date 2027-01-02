@@ -35,6 +35,8 @@ func runProject(args []string) int {
 		return runProjectActivate(args[1:])
 	case "init":
 		return runProjectInit(args[1:])
+	case "mode":
+		return runProjectMode(args[1:])
 	case "list":
 		return runProjectList(args[1:])
 	case "remove":
@@ -46,7 +48,7 @@ func runProject(args []string) int {
 }
 
 func usageProject() {
-	fmt.Fprintln(os.Stderr, "用法: truss project check [-json] [目录]\n      truss project init [-force] [-template <名字|目录>] [-templates-dir <根>] [-list] [项目目录]\n      truss project activate [-data 目录] [项目目录]\n      truss project list [-json] [-addr 地址] [-data 目录]\n      truss project remove <project-id | 项目根目录 | project:<id>> [-addr 地址] [-data 目录]")
+	fmt.Fprintln(os.Stderr, "用法: truss project check [-json] [目录]\n      truss project init [-force] [-template <名字|目录>] [-templates-dir <根>] [-mode <framework|embedded|governance>] [-list] [项目目录]\n      truss project activate [-data 目录] [项目目录]\n      truss project list [-json] [-addr 地址] [-data 目录]\n      truss project remove <project-id | 项目根目录 | project:<id>> [-addr 地址] [-data 目录]\n      truss project mode <framework|embedded|governance> [项目目录]")
 }
 
 // runProjectActivate 检查项目引用的插件是否已安装、硬依赖闭包是否可满足（M21）。

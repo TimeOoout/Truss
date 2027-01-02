@@ -9,7 +9,7 @@ func TestDocsAndExplainCLI(t *testing.T) {
 	if code := runDocs([]string{"plugin"}); code != 0 {
 		t.Fatalf("docs plugin exit=%d", code)
 	}
-	for _, topic := range []string{"plugin-ui", "workbench", "notes", "dsh-plugin"} {
+	for _, topic := range []string{"plugin-ui", "workbench", "notes", "dsh-plugin", "modes"} {
 		if code := runDocs([]string{topic}); code != 0 {
 			t.Fatalf("docs %s exit=%d", topic, code)
 		}

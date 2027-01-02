@@ -453,3 +453,139 @@ func TestTWCProviderValidation(t *testing.T) {
 		t.Fatalf("空 twc.planner 应报 P-020: %v", vs)
 	}
 }
+
+func TestDevelopmentModeLegacyDefault(t *testing.T) {
+	legacy := `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"]}`
+	spec, vs := ParseProjectSpec([]byte(legacy))
+	if spec == nil || len(vs) != 0 {
+		t.Fatalf("旧项目缺 developmentMode 应合法: spec=%v vs=%v", spec, vs)
+	}
+	if spec.DevelopmentMode != "" {
+		t.Fatalf("缺省值应保留为空字符串: %q", spec.DevelopmentMode)
+	}
+	if got := spec.EffectiveDevelopmentMode(); got != DevelopmentModeGovernance {
+		t.Fatalf("缺省有效模式应为 governance，实际 %q", got)
+	}
+	// 空字符串字段同样合法且按 governance 处理。
+	empty := `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"developmentMode":""}`
+	spec, vs = ParseProjectSpec([]byte(empty))
+	if spec == nil || len(vs) != 0 {
+		t.Fatalf("空 developmentMode 应合法: %v", vs)
+	}
+	if got := spec.EffectiveDevelopmentMode(); got != DevelopmentModeGovernance {
+		t.Fatalf("空字符串有效模式应为 governance，实际 %q", got)
+	}
+}
+
+func TestDevelopmentModeValidValuesAndNormalization(t *testing.T) {
+	cases := []struct {
+		raw        string
+		normalized string
+	}{
+		{"framework", DevelopmentModeFramework},
+		{" Framework ", DevelopmentModeFramework},
+		{"EMBEDDED", DevelopmentModeEmbedded},
+		{"governance", DevelopmentModeGovernance},
+		{"\\tGovernance\\n", DevelopmentModeGovernance},
+	}
+	for _, tc := range cases {
+		raw := `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"developmentMode":"` + tc.raw + `"}`
+		spec, vs := ParseProjectSpec([]byte(raw))
+		if spec == nil || len(vs) != 0 {
+			t.Fatalf("developmentMode=%q 应合法: %v", tc.raw, vs)
+		}
+		if spec.DevelopmentMode != tc.normalized {
+			t.Fatalf("developmentMode=%q 应规范化为 %q，实际 %q", tc.raw, tc.normalized, spec.DevelopmentMode)
+		}
+		if got := spec.EffectiveDevelopmentMode(); got != tc.normalized {
+			t.Fatalf("EffectiveDevelopmentMode=%q，期望 %q", got, tc.normalized)
+		}
+	}
+	if got := (&ProjectSpec{DevelopmentMode: " Framework "}).EffectiveDevelopmentMode(); got != DevelopmentModeFramework {
+		t.Fatalf("未规范化字段的 EffectiveDevelopmentMode=%q", got)
+	}
+	var nilSpec *ProjectSpec
+	if got := nilSpec.EffectiveDevelopmentMode(); got != DevelopmentModeGovernance {
+		t.Fatalf("nil spec 的有效模式应为 governance，实际 %q", got)
+	}
+	for _, mode := range []string{DevelopmentModeFramework, DevelopmentModeEmbedded, DevelopmentModeGovernance, ""} {
+		if !IsValidDevelopmentMode(mode) {
+			t.Fatalf("%q 应合法", mode)
+		}
+	}
+	if IsValidDevelopmentMode("hybrid") {
+		t.Fatal("hybrid 不应合法")
+	}
+	modes := DevelopmentModes()
+	if len(modes) != 3 || modes[0] != DevelopmentModeFramework || modes[1] != DevelopmentModeEmbedded || modes[2] != DevelopmentModeGovernance {
+		t.Fatalf("DevelopmentModes=%v", modes)
+	}
+}
+
+func TestDevelopmentModeInvalidReportsMODE001(t *testing.T) {
+	for _, bad := range []string{"hybrid", "Framework2", "none", "governance,framwork"} {
+		raw := `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"developmentMode":"` + bad + `"}`
+		spec, vs := ParseProjectSpec([]byte(raw))
+		if spec == nil {
+			t.Fatalf("非法 mode 仍应能解析出 spec 供诊断: %q", bad)
+		}
+		if !hasRule(vs, "MODE-001") {
+			t.Fatalf("developmentMode=%q 应报 MODE-001，实际: %v", bad, vs)
+		}
+		found := false
+		for _, v := range vs {
+			if v.RuleID != "MODE-001" {
+				continue
+			}
+			found = true
+			if v.Severity != SeverityError {
+				t.Fatalf("MODE-001 应为 error: %v", v)
+			}
+			if v.Path != "project.json#developmentMode" {
+				t.Fatalf("MODE-001 路径应为 project.json#developmentMode，实际 %q", v.Path)
+			}
+			for _, want := range []string{"framework", "embedded", "governance"} {
+				if !strings.Contains(v.Message, want) {
+					t.Fatalf("MODE-001 消息应列出可用值 %q: %q", want, v.Message)
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("缺少 MODE-001 诊断: %v", vs)
+		}
+	}
+}
+
+func TestDevelopmentModeStrictJSONAndRoundTrip(t *testing.T) {
+	// 未知字段仍按严格解码报 P-000，不因新增 developmentMode 而放松。
+	raw := `{"schemaVersion":"twc/v1","name":"p","description":"d","acceptance":["ok"],"developmentMode":"framework","extra":1}`
+	if _, vs := ParseProjectSpec([]byte(raw)); !hasRule(vs, "P-000") {
+		t.Fatalf("带 developmentMode 的未知字段仍应报 P-000: %v", vs)
+	}
+	// 缺省模式序列化时省略字段（旧版可读的缺省形态不额外写出）。
+	minimal := &ProjectSpec{SchemaVersion: SchemaVersion, Name: "p", Description: "d", Acceptance: []string{"ok"}}
+	encoded, err := json.Marshal(minimal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), "developmentMode") {
+		t.Fatalf("空 developmentMode 应 omitempty: %s", encoded)
+	}
+	// 显式模式可往返。
+	withMode := &ProjectSpec{SchemaVersion: SchemaVersion, Name: "p", Description: "d", Acceptance: []string{"ok"}, DevelopmentMode: DevelopmentModeEmbedded}
+	encoded, err = json.Marshal(withMode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var obj map[string]any
+	if err := json.Unmarshal(encoded, &obj); err != nil {
+		t.Fatal(err)
+	}
+	if obj["developmentMode"] != DevelopmentModeEmbedded {
+		t.Fatalf("序列化 developmentMode=%v", obj["developmentMode"])
+	}
+	spec, vs := ParseProjectSpec(encoded)
+	if spec == nil || len(vs) != 0 || spec.EffectiveDevelopmentMode() != DevelopmentModeEmbedded {
+		t.Fatalf("developmentMode 往返失败: spec=%v vs=%v", spec, vs)
+	}
+}

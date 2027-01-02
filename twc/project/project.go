@@ -30,6 +30,35 @@ const SchemaVersion = "twc/v1"
 // DirName 是自描述项目目录名（见 .devnote/0019）。
 const DirName = "truss.project"
 
+// 开发模式取值（0116）：developmentMode 合法值固定为三种；空值按 governance 兼容旧项目。
+// 比较前统一做大小写/空白规范化，写入时使用小写标准值。
+const (
+	DevelopmentModeFramework  = "framework"
+	DevelopmentModeEmbedded   = "embedded"
+	DevelopmentModeGovernance = "governance"
+)
+
+// DevelopmentModes 返回全部合法开发模式（固定顺序，供提示与校验复用）。
+func DevelopmentModes() []string {
+	return []string{DevelopmentModeFramework, DevelopmentModeEmbedded, DevelopmentModeGovernance}
+}
+
+// NormalizeDevelopmentMode 对模式做大小写与首尾空白规范化；未知值同样返回规范化后的原文，
+// 便于调用方在报错信息里展示用户输入。
+func NormalizeDevelopmentMode(mode string) string {
+	return strings.ToLower(strings.TrimSpace(mode))
+}
+
+// IsValidDevelopmentMode 判断模式是否在合法集合内；空字符串合法（旧项目缺省，按 governance）。
+func IsValidDevelopmentMode(mode string) bool {
+	switch NormalizeDevelopmentMode(mode) {
+	case "", DevelopmentModeFramework, DevelopmentModeEmbedded, DevelopmentModeGovernance:
+		return true
+	default:
+		return false
+	}
+}
+
 // Severity 与 manifest.Severity 的取值保持一致。
 type Severity string
 
@@ -87,6 +116,21 @@ type ProjectSpec struct {
 	// 清理会保留活动 run，以及当前 active round 的 RoundJournal 已登记 run。
 	RunsCacheMaxBytes int64           `json:"runsCacheMaxBytes,omitempty"`
 	Approvals         *ApprovalConfig `json:"approvals,omitempty"`
+	// DevelopmentMode 是开发范式声明：framework / embedded / governance。
+	// 可选；缺省或空字符串按 governance 兼容（旧项目无需迁移）。见 .devnote/0116。
+	DevelopmentMode string `json:"developmentMode,omitempty"`
+}
+
+// EffectiveDevelopmentMode 返回规范化后的有效开发模式；缺省/空值按 governance。
+func (s *ProjectSpec) EffectiveDevelopmentMode() string {
+	if s == nil {
+		return DevelopmentModeGovernance
+	}
+	mode := NormalizeDevelopmentMode(s.DevelopmentMode)
+	if mode == "" {
+		return DevelopmentModeGovernance
+	}
+	return mode
 }
 
 // ApprovalConfig 是 M32 运行时权限申请策略（默认关闭；approver 可为 agent / human）。
@@ -207,6 +251,8 @@ func ParseProjectSpec(raw []byte) (*ProjectSpec, []Violation) {
 	if err := strictDecode(raw, &spec); err != nil {
 		return nil, parseFail("project.json", err.Error())
 	}
+	// 比较前统一规范化；合法值在解析后即为小写标准值，非法值由 validateProjectSpec 报 MODE-001。
+	spec.DevelopmentMode = NormalizeDevelopmentMode(spec.DevelopmentMode)
 	return &spec, validateProjectSpec(&spec)
 }
 
@@ -253,6 +299,14 @@ func validateProjectSpec(s *ProjectSpec) []Violation {
 	}
 	if s.Approvals != nil && s.Approvals.Approver != "" && s.Approvals.Approver != "agent" && s.Approvals.Approver != "human" {
 		vs = append(vs, errV("P-027", "project.json#approvals.approver", "approvals.approver 只能是 agent / human"))
+	}
+	if mode := NormalizeDevelopmentMode(s.DevelopmentMode); mode != "" {
+		switch mode {
+		case DevelopmentModeFramework, DevelopmentModeEmbedded, DevelopmentModeGovernance:
+		default:
+			vs = append(vs, errV("MODE-001", "project.json#developmentMode",
+				fmt.Sprintf("developmentMode 只能是 framework / embedded / governance（缺省按 governance），实际 %q；修复：改为合法值，或运行 truss project mode <mode>", s.DevelopmentMode)))
+		}
 	}
 
 	// map 遍历顺序不稳定：排序后再校验，保证诊断顺序确定。

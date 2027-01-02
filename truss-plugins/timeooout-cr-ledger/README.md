@@ -16,7 +16,7 @@
 
 构建：`truss build --target=python --out .truss/.temp truss-plugins/timeooout-cr-ledger`
 
-项目已在 `truss.project/project.json` 声明 `github.com/timeooout/cr-ledger@1.0.0`；构建后把生成的 zip 用 `truss plugin install` 装入宿主，再运行 `render`/`check` 工具（或直接运行下面的 `cr_ledger.py` 命令）。
+项目已在 `truss.project/project.json` 声明 `github.com/timeooout/cr-ledger@1.0.1`；构建后把生成的 zip 用 `truss plugin install` 装入宿主，再运行 `render`/`check` 工具（或直接运行下面的 `cr_ledger.py` 命令）。
 
 新增或修复 finding 时改 `.codereview/ledger.json`，再运行 render/check；历史归档原文不改。
 当前 `truss.project/workflows/cr.json` 是记录契约流（review → records-validate → human-accept → cr-result → index-build → doc-sync → recheck），**不调用**本插件；不要用 `truss run -workflow cr .` 代替 ledger 的 render/check。

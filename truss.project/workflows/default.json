@@ -42,6 +42,21 @@
       ]
     },
     {
+      "id": "records-validate",
+      "builtin": "records-validate",
+      "after": [
+        "doc-sync"
+      ]
+    },
+    {
+      "id": "cr-ledger-check",
+      "plugin": "github.com/timeooout/cr-ledger",
+      "tool": "check",
+      "after": [
+        "records-validate"
+      ]
+    },
+    {
       "id": "consolidate",
       "builtin": "consolidate",
       "after": [
@@ -52,7 +67,7 @@
       "id": "cr",
       "builtin": "cr",
       "after": [
-        "doc-sync"
+        "cr-ledger-check"
       ]
     },
     {

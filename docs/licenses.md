@@ -1,8 +1,10 @@
-# 许可证与第三方依赖（工作记录，最后核对 2026-12-30）
+# 许可证与第三方依赖（工作记录）
+
+> 对应版本：v2.7.11-alpha（最后核对 2027-01-02）
 
 > 这是工程记录，不是法律意见；不替代顶层 `LICENSE`。
 
-## 现状（v2.7.9-alpha）
+## 现状（v2.7.11-alpha）
 
 - **项目许可证：Apache License 2.0**（顶层 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`、`LICENSES/`）；贡献采用 **DCO 1.1**（`CONTRIBUTING.md`），不要求 CLA。
 - **Go 模块第三方依赖**：`github.com/tetratelabs/wazero v1.12.0`（Apache-2.0，wasm 运行时）与 `golang.org/x/sys v0.44.0`（BSD-3-Clause；直接依赖，用于 Windows ACL、进程/锁与终端实现）。wazero 已论证（`.devnote/0048`）并写入 `go.mod`/`go.sum`，用于 wasm 运行时（`.devnote/0049`）；许可证文本在 `LICENSES/`。后续升级走评审与 CVE 关注。

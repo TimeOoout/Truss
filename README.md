@@ -222,7 +222,7 @@ go run ./cmd/truss workspace check .
 只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.7.11-alpha**：DSH 原生 hook 插件替代官方 Claude Code 桥并支持子会话 write round 继承；setup prompt/文档补齐插件构建与旧 bundle 重载指引；归档 devnote 0116《三种开发范式与 framework 模式 agent 自动开发约束》（draft）；修复 cr_ledger README 生成物与 hookinstall 覆盖率基线；v2-19 已完成，v2 阶段继续 v2-20～v2-22 后续增强。
+当前为 **v2.7.11-alpha**：DSH 原生 hook 插件替代官方 Claude Code 桥并支持子会话 write round 继承；setup prompt/文档补齐插件构建与旧 bundle 重载指引；归档并修订 devnote 0116《三种开发范式与 framework 模式 agent 自动开发约束》（draft，补齐 devnote schema 必填章节）；修复 cr_ledger README 生成物与 hookinstall 覆盖率基线；default workflow 新增 records-validate 与 cr-ledger check，文档版本头/记录 schema/gofmt/插件版本一致性纳入本地门禁；cr-ledger 插件升级 1.0.1；v2-19 已完成，v2 阶段继续 v2-20～v2-22 后续增强。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 结构

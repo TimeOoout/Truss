@@ -59,3 +59,15 @@ func TestStandardProjectTemplatesAndWorkflowAddValidateIndex(t *testing.T) {
 		t.Fatalf("records-validate after index-build failed: %v", err)
 	}
 }
+
+// TestRepositoryRecordsValidate 把仓库自身的 ROADMAP、.devnote、.codereview 与视图纳入
+// 与 devnote/cr workflow 相同的 records-validate 门禁，防止记录 schema 漂移只在归档时暴露。
+func TestRepositoryRecordsValidate(t *testing.T) {
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := recordsbuiltins.RunRecordsBuiltin("records-validate", root); err != nil {
+		t.Fatalf("仓库记录未通过 records-validate: %v", err)
+	}
+}

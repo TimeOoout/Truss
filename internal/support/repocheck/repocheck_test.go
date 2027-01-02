@@ -15,7 +15,7 @@
 //
 // 运行：`go test ./internal/support/repocheck`（也包含在 `go test ./...` 中）。
 //
-// truss: v2.0.0-alpha
+// truss: v2.7.11-alpha
 
 package repocheck
 
@@ -137,26 +137,33 @@ func TestFileHeaders(t *testing.T) {
 	}
 }
 
-// versionedDocs 是带「对应版本」头的文档。快照类文档（review-status、audit、release-notes）不在此列。
+// TestDocsVersion 检查仓库入口文档与 docs/ 下所有 Markdown 都有合法的「对应版本」头。
 // 版本号记录最后实质编辑 / 核对版本，不要求等于当前版本（ROADMAP §0.1）。
-var versionedDocs = []string{
-	"README.md", "CONVENTIONS.md",
-	"docs/architecture.md", "docs/demo.md", "docs/manifest.md",
-	"docs/positioning.md", "docs/repair-eval.md",
-}
-
-// TestDocsVersion 检查带「对应版本」的文档头格式合法（不追平当前版本）。
 func TestDocsVersion(t *testing.T) {
 	root := repoRoot(t)
-	re := regexp.MustCompile(`对应版本：(v[0-9]+\.[0-9]+\.[0-9]+[-a-zA-Z0-9.]*)`)
-	for _, rel := range versionedDocs {
+	re := regexp.MustCompile(`(?m)^>\s*对应版本：\s*` + "`?" + `(v[0-9]+\.[0-9]+\.[0-9]+[-a-zA-Z0-9.]*)`)
+	docs, err := os.ReadDir(filepath.Join(root, "docs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rels := []string{"README.md", "CONVENTIONS.md"}
+	for _, e := range docs {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".md") {
+			rels = append(rels, filepath.ToSlash(filepath.Join("docs", e.Name())))
+		}
+	}
+	for _, rel := range rels {
 		raw, err := os.ReadFile(filepath.Join(root, rel))
 		if err != nil {
 			t.Errorf("%s: %v", rel, err)
 			continue
 		}
-		if re.FindStringSubmatch(normalizeCRLF(string(raw))) == nil {
-			t.Errorf("%s: 缺少「对应版本：v...」或版本号非法", rel)
+		lines := strings.Split(normalizeCRLF(string(raw)), "\n")
+		if len(lines) > 20 {
+			lines = lines[:20]
+		}
+		if re.FindStringSubmatch(strings.Join(lines, "\n")) == nil {
+			t.Errorf("%s: 前 20 行缺少「> 对应版本：v...」或版本号非法", rel)
 		}
 	}
 }

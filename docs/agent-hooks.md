@@ -1,5 +1,7 @@
 # Agent hooks 与 workflow decision（M14 收口）
 
+> 对应版本：v2.7.11-alpha（最后核对 2027-01-02）
+
 Truss 不托管会话，但可以给 agent 宿主提供 **opt-in hook**，让会话先走 Truss 的 workflow / round 协议，而不是一直手工重跑检查命令。`truss hook` 读取规范化 JSON 事件并输出 JSON；还没有接 hook 的宿主仍可按 `AGENTS.md` 使用 CLI/MCP。
 
 ## Hook 做什么、不做什么

@@ -56,6 +56,17 @@ Truss 同时服务两类使用者：
 - 不要求三种模式共用同一份 `AGENTS.md` 正文；
 - 不在本阶段改变 Truss 现有的 round/hook/CR 核心协议。
 
+## 备选方案
+
+- **A. 单一通用 `AGENTS.md` / 一套约束**：维护成本最低，但 framework、embedded、governance 对“Truss 是否是生产主体”的要求直接冲突，agent 容易按错模式行事。
+- **B. 三套完全独立的模板与约束**：各模式边界清晰，但 round/workflow/CR/devnote/文档同步等公共流程会在三份副本之间漂移。
+- **C. 公共底座 + 模式 overlay，并配套可执行检查（采用）**：三种模式共用公共流程，各自只追加本模式的约束；framework 把约束落到模板默认值、可执行检查和可操作报错；embedded/governance 只保留必要边界。
+- **D. 只写提示词、不做检查**：实现最快，但约束不可验证，文档和实际行为仍会漂移，不采用。
+
+## 决策
+
+采用 `developmentMode` 三值声明（`framework` / `embedded` / `governance`），以“公共底座 + 模式 overlay”生成或维护一份项目 `AGENTS.md`。framework 使用强预设（模板默认值 + 可执行检查 + 可操作错误提示），embedded 只保留嵌入安全边界，governance 保留开发者原有架构与工具链；旧项目缺少字段时按 governance 兼容，模式切换必须留痕。下文各节给出模式定义、`AGENTS.md` 拆分、framework 约束、规则标识与实现切片的完整设计。
+
 ## 一、模式声明：`developmentMode`
 
 `truss.project/project.json` 增加字段：
@@ -377,6 +388,12 @@ framework 模式默认强制以下规范：
 - 更新 `docs/architecture.md`、`README.md`、`docs/quickstart.md`、`docs/agent-hooks.md`、`docs/cli.md`；
 - 补模式切换/旧项目兼容/自定义规则覆盖测试；
 - 全量 `gofmt`、`go vet`、`go test ./...`、默认 workflow、覆盖率基线和跨平台构建通过。
+
+## 后果
+
+- **正面**：三种模式各自得到与自身边界匹配的约束；framework 可以把“可维护、可验证”落实到默认模板和检查；embedded/governance 不被强加 framework 风格；公共流程只有一份底座，减少重复维护。
+- **成本与风险**：需要维护公共底座与模式 overlay 的组合生成/更新逻辑；framework 的架构、schema、注释检查若过严可能误伤，需要稳定规则 ID 和可解释错误；模式切换、旧项目缺省与检查预设一致性需要测试覆盖。
+- **落地要求**：先完成模式声明与模板（切片 0），再逐步接入架构/schema/导出等检查；验收标准、与现有工作的关系及待确认问题见后文。
 
 ## 八、验收标准
 

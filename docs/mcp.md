@@ -1,5 +1,7 @@
 # MCP 治理面与写工具
 
+> 对应版本：v2.7.11-alpha（最后核对 2027-01-02）
+
 `truss mcp` 以 stdio 运行 MCP（JSON-RPC 2.0）。默认只暴露只读治理工具与 round 检查点写；检查点之外的具名写操作需要显式加 `-allow-write`，并且通过运行中的 Truss 宿主 HTTP 执行（读取 `-data` 下 `admin.token`；未显式传 `-addr` 时先读 `<data>/truss.addr`，否则回退 `127.0.0.1:7777`）。除工具外，MCP 还通过 `resources/list` / `resources/read` 按需提供内嵌的 docs/指南/规则，见下方 Resources 一节。
 
 ```bash

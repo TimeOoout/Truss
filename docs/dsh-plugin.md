@@ -1,5 +1,7 @@
 # DSH 插件与 bundle 编写指南
 
+> 对应版本：v2.7.11-alpha（最后核对 2027-01-02）
+
 本文面向需要**为 DeepSeek Harness（DSH）编写、修改或排查插件**的 agent / 开发者。Truss 自身通过两个本地 DSH bundle 接入 DSH（Truss 原生 hook 插件与按会话 MCP router）；它们的生成器、安装提示与本文对应同一套约定。
 
 > DSH 侧还有随 DSH 安装的 `dsh-doc` skill：涉及 DSH 版本、bundle 模板、Agent preset 或 `plugin_manager` 行为时，优先按它的指引核对运行版本与官方模板。本文只覆盖与 Truss 集成相关的约定，不替代 DSH 自己的文档。

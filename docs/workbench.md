@@ -1,5 +1,7 @@
 # Truss Workbench（0099 / 0101）
 
+> 对应版本：v2.7.11-alpha（最后核对 2027-01-02）
+
 `/workbench/` 是内嵌在单 exe 里的本地管理控制台，替换 `/demo/`（旧地址 301 到 `/workbench/`）。0099 首版为只读看板，0101 Slice 1 起补齐审批与 run 控制的受控操作；原型来自 `docs/workbench/prototypes/` 的 20 张 light/dark 静态导出（含 sign-in light/dark 两张，按用户要求恢复）。
 
 这些原型在仓库中保留原始导出；文档站构建时会给站点副本注入统一的 SEO/分享元数据，并移除 Google Fonts 外链后回退到系统字体，原始文件不改。

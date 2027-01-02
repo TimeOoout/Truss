@@ -37,7 +37,7 @@ truss workbench -no-open        # 只打印 URL
 ## 当前页面
 
 - Overview：项目/插件/run/round 计数、活动 run、最近 round、dataDir
-- Projects：已注册项目 id/name/root/source
+- Projects：已注册项目 id/name/root/source/developmentMode（读取 `project.json#developmentMode`；缺失/旧项目按 `governance`）
 - Workflow runs：默认显示最近 50 条轻量 run 摘要（runId、状态、项目、开始/结束时间、错误、待决策提示等），超出部分可 Load more（每次 +50）；展开某条 run 时才按需请求 `GET /v1/runs/{id}`，在浏览器端渲染步骤、每步输出、错误、耗时、inputs、runDir 与原始 JSON；从 Overview 跳转的 `state.openRun` 即使超出前 50 条也会显示并打开；`starting` / `running` / `waiting` 的 run 可点 Stop run 取消
 - Logs：左右分栏（左约 60%、右约 40%；≤1180px 上下堆叠）——左侧紧凑日志列表（搜索、level、project 过滤、“隐藏 HTTP 请求”开关默认隐藏 `http.request`，最新在上、当前/总数提示），右侧选中日志详情（中英文人话解释、级别/时间、全部字段与折叠原始 JSON）；默认选中最新可见条目，自动刷新/SSE 更新保持选中。原始事件名、字段与 JSON 保留，解释只是前端展示；CLI `truss logs`、日志文件与 `/v1/logs` 格式不变。详见下文“Logs（0117）”
 - Rounds & journal：各项目 rounds.json 当前/最近 round 摘要；活动 read rounds；加载 journal 摘要/next/actions/checks/decisions/原始 JSON；活动 write round 可 Finish round / Abort round / 复制 CLI 命令

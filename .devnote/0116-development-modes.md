@@ -355,7 +355,7 @@ framework 的约束要同时落在三个地方：**模板默认值、可执行�
 | `guards.decision` | framework 必需 | `requireOnMilestone`（默认 true）、`requireAccepted` 固定为 true（不提供关闭项） |
 | `governance` | 否 | 可选 `{ "forbidTrussRuntime": true }`，供 governance 模式 `GOV-002` 检查使用；v1 允许该可选对象 |
 
-- 路径语义：相对于项目根的 `/` 分隔 glob；`*` 匹配单段内任意字符（不跨 `/`），`**` 匹配任意深度；Windows `\` 先归一化为 `/`；匹配前对 `./` 做清理。非法/空模式报 `ARCH-000`。
+- 路径语义：相对于项目根的 `/` 分隔 glob；`*` 匹配单段内任意字符（不跨 `/`），`**` 匹配任意深度（0 个或多个路径段），`?` 匹配单字符；Windows `\` 先归一化为 `/`；空路径段（`//`、结尾 `/`）与 `.` 段在匹配前清理。`arch-check`/`project check` 与 `decision-gate`/`review-gate` 使用同一语义（processgate 复用 `twc/project.ValidateArchPattern`/`MatchGlob`）。非法/空模式报 `ARCH-000`。
 - 默认值：若 `guards.review.maxFiles`/`maxChangedLines` 省略则分别按 10/500；`baselineRef` 为空时使用 §4.8 的自动基线；`excludePaths` 省略时用上表示例的默认集。修改 `maxFiles`/`maxChangedLines`/`baselineRef`/`excludePaths`/`sensitivePaths`/`decisionPaths` 都是改 `architecture.json` 本身，因此必然触发决策记录和 CR 门禁（防止通过调参静默放水）。
 - `MODE-002` 额外要求：framework 的 `sensitivePaths` 与 `decisionPaths` 都必须包含 `truss.project/architecture.json`；缺少 `guards` 或 `maxFiles`/`maxChangedLines` 非正整数直接失败。
 - v1 的静态 import 检查覆盖 Go；Python/JS/wasm 的 import 边界按语言适配在 v2-26 补齐。在补齐前，这些语言不伪装成“已扫描全部 import”，其路径归属/schema 规则照常执行。
@@ -383,7 +383,7 @@ framework 的约束要同时落在三个地方：**模板默认值、可执行�
 framework 只要求“契约性、不会过期的注释”，不要求每行都写注释：
 
 - 导出的 Go 符号、插件入口、公开函数必须有 doc comment；缺失时 `DOC-001`（warning）提示；
-- 每个插件 tool 必须有 `description`（缺失报 `SCHEMA-001`，error）；每个 schema 字段必须有 `description`（缺失报 `SCHEMA-002`，error）；`SCHEMA-001` 同时检查 inputSchema/outputSchema 顶层必须是 `type:"object"`；
+- 每个插件 tool 必须有 `description`；每个 schema 字段必须有 `description`；缺失或结构非法时报 `SCHEMA-001`（error）；
 - 必须说明错误语义、权限/能力要求、输入约束、幂等性和副作用；
 - 不写“目前/暂时/以后会改”“当前最新版本是……”这类会过期的注释，写不变量、契约和边界；
 - 注释与 manifest 描述可作为生成文档/tool schema 的来源，避免代码与文档两份漂移；
@@ -422,7 +422,7 @@ framework 模式默认强制以下规范（`SCHEMA-*`/`DOC-*`）：
    - 破坏性变更先标记 deprecated，再在明确版本移除；
    - 插件 manifest/接口变更附带 golden/契约测试和文档更新。
 5. **自动检查与脚手架**
-- `SCHEMA-001`（error）：tool 缺/空 `description`，或 `inputSchema`/`outputSchema` 缺失、非对象、缺 `type:"object"`；`SCHEMA-002`（error）：`properties` 字段缺 `description`/`type` 非法，或 `required` 引用不存在的属性/格式非法。项目级 config 覆盖值类型仍由运行时 `pluginconfig.Resolve`（P-005）校验；
+   - `SCHEMA-001`（error）：tool 缺 `description`、`inputSchema`/`outputSchema` 缺顶层 `type`/`properties` 结构、声明了 `properties` 但字段缺 `description`（或字段 type/required 非法）；`SCHEMA-002`（error）：项目级 config 覆盖值类型与插件声明不符（`plugin-check` 对照项目内扫描到的 `plugin.json#config` 声明检查；运行时 `pluginconfig.Resolve` 继续校验合并结果与 required）；
    - `truss plugin new`（v2-26，建议先支持 Go/Python 至少一种可运行骨架，再扩 wasm）生成合规 manifest、schema、注释和测试骨架；
    - `truss build` / `plugin install` / `project check` 校验 schema 合法性和描述完整性；
    - 错误给稳定规则 ID（`SCHEMA-001`/`SCHEMA-002`/`DOC-001`），可 `truss explain`；
@@ -437,7 +437,7 @@ framework 模式默认强制以下规范（`SCHEMA-*`/`DOC-*`）：
 **触发条件**（任一满足；只看“未评审改动”，定义见 §4.8 的基线算法）：
 
 1. 未评审改动触及 `decisionPaths` 中的任一文件（glob 匹配；包含新增/修改/重命名；未跟踪文件也计算）；
-2. `ROADMAP.md` 里程碑表中，有里程碑状态从非“已完成”变为“已完成”；
+2. `ROADMAP.md` 里程碑表中，有里程碑状态从非“已完成”变为“已完成”，或未评审窗口内新增且当前已为“已完成”的里程碑；
 3. `project.json#developmentMode` 相对于基线发生变化（包括从缺失/governance 切到 framework，或从 framework 切走）。
 
 不触发时直接通过（返回 `triggers: []`），不要求 active round；触发时才进入下面的记录检查。
@@ -468,7 +468,7 @@ framework 模式默认强制以下规范（`SCHEMA-*`/`DOC-*`）：
 **基线算法**（`decision-gate` 与 `review-gate` 共用）：
 
 1. 解析 `architecture.json`；framework 下缺失由 `MODE-002` 报错，门禁本身也报 `REV-002`。
-2. 计算两个候选基线：`guards.review.baselineRef`（非空时解析该 commit/tag）与 `.codereview/*/round.json` 中状态为 `accepted` 的最新一轮（按 `roundId`/date 排序）的 `headCommit`。任一候选无法解析、不存在或不是 `HEAD` 的祖先，立即报 `REV-002`（不静默回退）。
+2. 计算两个候选基线：`guards.review.baselineRef`（非空时解析该 commit/tag/ref）与 `.codereview/*/round.json` 中状态为 `accepted` 的最新一轮（按 `roundId`/date 排序）的 `headCommit`。其中 CR 记录的 `headCommit` 必须是 7–40 位十六进制固定提交哈希（短 SHA 可接受），禁止 `HEAD`/分支名/tag/`HEAD~0` 等会移动的符号引用；`decision-gate` 与 `review-gate` 都先用 `validateAcceptedCR` 校验该记录（验收字段、reviewer/verifier、提交祖先关系、P0–P2 fixed），无效时 `REV-002`（不静默使用或回退）。任一候选无法解析、不存在或不是 `HEAD` 的祖先，立即报 `REV-002`。
 3. 若两个候选都存在：取**较新（后代）**的那个（若二者不可比，报 `REV-002`）；只有 `baselineRef` 时用 `baselineRef`；只有 accepted CR 时用其 `headCommit`。这样 `baselineRef` 可以作为初始基线（忽略启用前历史），而新 CR 验收后基线仍能前移到新 `headCommit`。
 4. 若没有任何候选：基线为 git 根提交（`git rev-list --max-parents=0 HEAD`）；多个根提交/无提交/非 git 仓库报 `REV-002` 并提示初始化 git、提交基线或设置 `baselineRef`。
 5. 计算“未评审改动” = `<baseline>..工作树`：`git diff --numstat/--name-status <baseline>`（包含已暂存/未暂存改动）+ 未跟踪且未被忽略的文件；重命名同时计旧/新路径；行数按增删合计。排除 `guards.review.excludePaths` 后再进行大改阈值统计；敏感路径/决策路径/里程碑/模式检测可用完整列表（`.devnote`、`.codereview` 等记录路径按配置排除）。
@@ -485,7 +485,7 @@ framework 模式默认强制以下规范（`SCHEMA-*`/`DOC-*`）：
 **“已接受 CR”要求**：
 
 - 取最新一轮 accepted CR 的实际记录（`.codereview/<round>/round.json`，复用现有 `truss.cr-round/v1`），而不是只看最近用户声明的“已评审”文本；
-- `status == "accepted"`，`acceptance` 非空且 `outcome == "accepted"`，`acceptance.date`/`evidence` 非空；`reviewer`、`verifier` 非空；`baseCommit`/`headCommit` 能在 git 中解析且 `baseCommit` 是 `headCommit` 祖先；`headCommit` 是当前 `HEAD` 祖先（否则 `REV-002`）；
+- `status == "accepted"`，`acceptance` 非空且 `outcome == "accepted"`，`acceptance.date`/`evidence` 非空；`reviewer`、`verifier` 非空；`baseCommit`/`headCommit` 是 7–40 位十六进制固定提交哈希（不接受 `HEAD`/分支/tag/rev 表达式），能在 git 中解析且 `baseCommit` 是 `headCommit` 祖先；`headCommit` 是当前 `HEAD` 祖先（否则 `REV-002`）；
 - findings 中 `P0`/`P1`/`P2` 必须全部 `status == "fixed"`；存在未修 P0–P2 时 `REV-002`（或由 `cr-ledger-check` 报错；generic framework 的 `review-gate` 自身也要检查，不能假定装了 cr-ledger 插件）；
 - 使用 `.codereview/ledger.json` 的项目还需 `cr-ledger-check` 通过（Truss 仓库 default workflow 已有该节点）；ledger 的 `render`/`check` 与 CR round 的 `acceptance` 保持一致；
 - 独立 review 的“评审者不是实现者本人”是协议要求，确定性门禁无法验证身份；由 reviewer/verifier 字段、人工验收和 CR 审计约束。
@@ -580,8 +580,8 @@ error REV-001 .codereview: 未评审改动 36 个文件 / 1280 行（> 10 文件
 | `ARCH-000` | `architecture.json` 解析/字段/glob 非法 | error | project check / arch-check |
 | `ARCH-001` | 命中 `importRules` 的禁止 import | error | arch-check / project check |
 | `ARCH-002` | layer 重叠或 `sourceRoots` 文件无归属 layer | error | arch-check / project check |
-| `SCHEMA-001` | `plugin-check`：tool 缺 description，或 inputSchema/outputSchema 缺失/非对象/缺 `type:"object"` | error | `plugin-check` builtin（v2-26） |
-| `SCHEMA-002` | `plugin-check`：properties 字段缺 description/type，或 `required` 引用不存在的属性/格式非法 | error | `plugin-check` builtin（v2-26） |
+| `SCHEMA-001` | `plugin-check`：tool 缺 description、inputSchema/outputSchema 顶层结构或字段 description/type/required 非法 | error | `plugin-check` builtin（v2-26） |
+| `SCHEMA-002` | `plugin-check`：项目级 config 覆盖值类型与插件声明不符 | error | `plugin-check` builtin（v2-26） |
 | `DOC-001` | 公开符号/接口缺 doc comment | warning | v2-26 |
 | `SIZE-001` | 单文件超过 800 行或 25KB | warning | v2-26 |
 | `DEC-001` | 触发决策条件但没有当前 round/本次改动关联的 accepted devnote | error | `decision-gate` |
@@ -750,7 +750,14 @@ v2-23（模式声明/AGENTS/CLI）
   - v2-23：`ProjectSpec.DevelopmentMode`/`EffectiveDevelopmentMode`/`MODE-001`；`cmd/truss/assets/agents/{base,framework,embedded,governance}.md`；`projecttemplates` 纯函数组合/托管块/预设；`quickstart|new project|project init --mode` 与 `truss project mode`；`AGENTS.md` 迁移为托管块。
   - v2-24：`twc/project/architecture.go`（v1 严格解析、glob、`MODE-002/003`、`ARCH-000/001/002`）与 `internal/services/archcheck`（arch-check builtin）；`project.CheckProjectDir` 集成。
   - v2-25：`internal/services/processgate`（git 基线/未评审改动、`decision-gate`/`review-gate`、`DEC-001/002`、`REV-001/002`）；Truss repo `architecture.json`（`baselineRef: v2.7.12-alpha`）、`developmentMode: framework`、default workflow 接入 `arch-check`/`plugin-check`/`decision-gate`/`review-gate`。
-  - v2-26：`internal/services/plugincheck`（SCHEMA-001/002、DOC-001、SIZE-001）与 `truss plugin new`（生成 plugin.json/plugin.py/README.md 三个文件）；当前第一方 manifest 通过 SCHEMA 检查；仓库全量扫描产生 200+ 条 DOC/SIZE warning（非阻塞，待后续按需收敛）。
+  - v2-26：`internal/services/plugincheck`（SCHEMA-001/002、DOC-001、SIZE-001）与 `truss plugin new`（生成 plugin.json/plugin.py/test_plugin.py/README.md 四个文件）；当前第一方 manifest 通过 SCHEMA 检查；仓库全量扫描产生 200+ 条 DOC/SIZE warning（非阻塞，待后续按需收敛）。
   - v2-27：`internal/services/modecheck`（`mode-boundary`：EMBED-001/002、GOV-001/002）；embedded 的 quickstart/new project/project init 生成 `embed.json` 预设与含 `mode-boundary` 的 default workflow；`truss project mode embedded` 缺 `embed.json` 时写预设、只提示缺 `mode-boundary` 节点；governance 保持最小 default workflow（`mode-boundary` 可显式加入用于自定义规则）；`EMBED-003`/embed-smoke 仍按设计依赖 0100 未启用。
-  - 实现口径记录：`ARCH-001` 与 `GOV-001` 跳过 `_test.go`（与 repocheck 口径一致）；`SCHEMA-001` 管 tool description 与 input/output schema 顶层结构，`SCHEMA-002` 管 properties 字段描述/type/required；`review-gate` 即使未触发也校验最新 accepted CR 记录有效性（避免缺验收/未修 P0–P2 被静默放过）；`plugin new` 暂未生成自动测试骨架（列入后续补齐）。
+  - 实现口径记录：`ARCH-001` 与 `GOV-001` 跳过 `_test.go`（与 repocheck 口径一致）；`SCHEMA-001` 管 tool description、input/output schema 顶层结构与字段描述/type/required，`SCHEMA-002` 管项目级 config 覆盖值类型（`plugin new` 已生成 `test_plugin.py` 测试骨架）；`review-gate` 即使未触发也校验最新 accepted CR 记录有效性（避免缺验收/未修 P0–P2 被静默放过）；`decision-gate` 同样校验最新 accepted CR 记录，避免无效 CR 前移基线。`outputSchema` 目前与 `inputSchema` 同口径按 error 检查（第一方插件均已带 `outputSchema`；§十待确认项按更严格口径落地）。
   - 验证：`truss run -workflow default .` run `20270102-104030-77b6`：check/arch-check/plugin-check/test/vet/cross-build/doc-sync/records-validate/index-check/decision-gate/cr-ledger-check 全 ok；`review-gate` 按预期 `REV-001` 等待独立 CR 验收（77 个未评审文件/66 个计阈值文件，基线 `v2.7.12-alpha`）；CR 完成后重跑 default workflow 收口。
+- 2027-01-02 独立 CR（round `2027-01-02`，CR-397～CR-406）修复：
+  - CR-397（P1）：accepted CR 的 `baseCommit`/`headCommit` 只接受 7–40 位 hex 固定提交哈希（`resolveFixedCommit`），拒绝 `HEAD`/分支/tag/`HEAD~0` 等符号引用；`decision-gate`/`review-gate` 共用 `validateLatestAcceptedCR`，无效记录报 `REV-002` 且不前移基线（同时修复 CR-401）。
+  - CR-398（P2）：`processgate` 的 glob 复用 `twc/project.ValidateArchPattern`/`MatchGlob`，支持 `?`、`**` 零段并清理 `//`/`.`/尾 `/`，与 `arch-check` 和文档一致。
+  - CR-399（P2）：新增 `GovernanceDefaultWorkflowJSON`（`project-check` → `mode-boundary`），governance 新项目/`project init -mode` 自动带该节点，`project mode governance` 缺节点只提示不重写；配置 `governance.forbidTrussRuntime` 后 GOV-002 在 default workflow 真实执行。
+  - CR-400（P2）：`truss plugin new` 写入前拒绝目标目录/祖先/目标文件为符号链接或 junction，预检全部生成文件后经 `safeWriteNewFile` 写入；`-force` 仅覆盖 4 个生成文件。
+  - CR-402/403/404（P3）：新增且当前已完成的里程碑计入 milestone 触发；补齐 19 个规则的 `explain` 表驱动测试、CR-397/398/399/400 回归测试与 `test_plugin.py` 测试骨架（5 用例）；`DOC-001` 接受组注释/共享注释，`SIZE-001` 跳过 `site`、`*.min.*`、`*.bundle.*` 与生成标记文件（仓库 warning 229→174，0 error）。
+  - CR-405/406（P3）：更新本次改动文件 `// truss:` 头；`docs/architecture.md` 依赖表同步；Truss `architecture.json` 将 `go.mod`/`go.sum` 纳入 `sensitivePaths`，将 gate/builtin 实现、`projecttemplates`、`runhost_adapter`、`project_mode` 纳入 `decisionPaths`，并在 docs/AGENTS 说明跨插件 import 的检查口径；宿主工具调用预算从 2 分钟调整为与 workflow 节点超时对齐的 10 分钟（冷缓存 `go test ./...` 超过旧上限）。

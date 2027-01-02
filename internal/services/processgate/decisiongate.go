@@ -5,6 +5,7 @@
 //   - 候选 = 关联 + status=accepted + meta/四节合法；
 //   - 无任何关联 devnote → DEC-001；有关联但未 accepted/meta 非法/候选未覆盖本次完成的里程碑 → DEC-002。
 // active write round 通过 twc/round.OpenStore(root, env.DataDir).State().Round 读取；dataDir 为空视为没有。
+// 选用最新 accepted CR 的 headCommit 作为基线前，与 review-gate 同口径校验该记录；无效则 REV-002（CR-401）。
 //
 // truss: v2.7.12-alpha
 
@@ -264,6 +265,10 @@ func evaluateDecisionGate(ctx context.Context, env workflow.Env) (*gateReport, e
 		return rep, err
 	}
 	rep = newGateReportWithBaseline(gateDecision, base)
+	// 与 review-gate 同口径：最新 accepted CR 会前移基线，使用前必须校验其记录有效；无效 → REV-002，不静默使用/回退。
+	if verr := validateLatestAcceptedCR(ctx, root, base, rep); verr != nil {
+		return rep, verr
+	}
 
 	scope, err := collectChanges(ctx, root, base.Commit)
 	if err != nil {

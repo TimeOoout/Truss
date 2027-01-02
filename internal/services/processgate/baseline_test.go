@@ -7,6 +7,7 @@ package processgate
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -56,7 +57,7 @@ func TestBaselineMissingProjectJSONAndRoadmap(t *testing.T) {
 	base := r.commit("baseline without project.json or ROADMAP")
 
 	// 基线缺少 project.json → 按 governance；补上 framework 即发生模式变化。
-	// 基线没有 ROADMAP → 无法判断里程碑状态变化，不触发 milestoneCompleted。
+	// 基线没有 ROADMAP → 当前新增且已完成的里程碑按“新增即完成”计入 milestone 触发（CR-402）。
 	r.write("truss.project/project.json", defaultProjectJSON)
 	r.write("ROADMAP.md", roadmapMarkdown(map[string]string{"v2-25": "已完成"}))
 
@@ -68,8 +69,12 @@ func TestBaselineMissingProjectJSONAndRoadmap(t *testing.T) {
 	if !hasTrigger(rep, "developmentModeChanged") || !hasTrigger(rep, "sensitivePath") {
 		t.Fatalf("应触发模式变化与 project.json 敏感路径: %+v", rep.Triggers)
 	}
-	if hasTrigger(rep, "milestoneCompleted") {
-		t.Fatalf("基线没有 ROADMAP 时不应推断里程碑状态变化: %+v", rep.Triggers)
+	if !hasTrigger(rep, "milestoneCompleted") {
+		t.Fatalf("基线缺少 ROADMAP 时当前已完成的里程碑应视为新增完成并触发: %+v", rep.Triggers)
+	}
+	details := triggerDetails(rep, "milestoneCompleted")
+	if len(details) != 1 || !strings.Contains(details[0], "v2-25") || !strings.Contains(details[0], "新增") {
+		t.Fatalf("新增完成里程碑明细应指向 v2-25 且标明新增: %+v", details)
 	}
 }
 

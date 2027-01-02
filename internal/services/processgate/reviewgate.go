@@ -2,7 +2,8 @@
 //
 // 流程：解析 architecture.json → 解析共享基线 → 校验最新 accepted CR 记录 → 采集未评审改动 →
 // 检测里程碑/模式变化 → 计算触发原因 → 无触发直接通过；有触发但改动未被 accepted CR 覆盖则 REV-001。
-// 最新 accepted CR 记录无效（缺验收、P0–P2 未修、提交关系无效等）始终 REV-002，即使剩余改动未触发阈值。
+// 最新 accepted CR 记录无效（缺验收、P0–P2 未修、提交关系无效、base/head 非固定 SHA 等）始终 REV-002，
+// 即使剩余改动未触发阈值。
 //
 // truss: v2.7.12-alpha
 
@@ -11,7 +12,6 @@ package processgate
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/TimeOoout/truss/twc/workflow"
 )
@@ -64,21 +64,8 @@ func evaluateReviewGate(ctx context.Context, env workflow.Env) (*gateReport, err
 	rep = newGateReportWithBaseline(gateReview, base)
 
 	// 最新 accepted CR 记录本身必须有效：即使剩余改动未触发阈值，缺验收/未修 P0–P2 也应 REV-002。
-	if base.LatestAcceptedCR != nil {
-		problems, verr := validateAcceptedCR(ctx, root, base.Head, base.LatestAcceptedCR)
-		if verr != nil {
-			return rep, verr
-		}
-		if len(problems) > 0 {
-			rep.Problems = problems
-			rec := base.LatestAcceptedCR
-			return rep, &gateError{
-				RuleID:   ruleREV002,
-				Path:     rec.Path,
-				Message:  fmt.Sprintf("最新 accepted CR %s 的记录无效：%s；当前 HEAD %s，基线 %s（来源 %s）", rec.displayID(), strings.Join(problems, "；"), shortSHA(base.Head), shortSHA(base.Commit), base.Source),
-				FixSteps: crRecordFixSteps(),
-			}
-		}
+	if verr := validateLatestAcceptedCR(ctx, root, base, rep); verr != nil {
+		return rep, verr
 	}
 
 	scope, err := collectChanges(ctx, root, base.Commit)

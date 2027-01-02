@@ -1,4 +1,5 @@
-// 本文件（plugincheck_test.go）：plugincheck 的 SCHEMA/DOC/SIZE 规则与 plugin-check builtin 测试。
+// 本文件（plugincheck_test.go）：plugincheck 的 SCHEMA-001/DOC/SIZE 规则与 plugin-check builtin 测试。
+// SCHEMA-002（项目级 config 覆盖值类型）的用例在 config_test.go。
 //
 // truss: v2.7.12-alpha
 
@@ -86,7 +87,7 @@ func TestFirstPartyPluginManifestsPassSchema(t *testing.T) {
 		t.Fatalf("应至少扫描到 3 个第一方 plugin.json，实际 %d", rep.Stats.Manifests)
 	}
 	for _, v := range rep.Violations {
-		if v.RuleID != RuleSchemaTools && v.RuleID != RuleSchemaFields {
+		if v.RuleID != RuleSchema && v.RuleID != RuleConfigOverride {
 			continue
 		}
 		if strings.HasPrefix(v.Path, "truss-plugins/") || strings.HasPrefix(v.Path, "plugins/") {
@@ -127,10 +128,10 @@ func TestSchema001ToolDescriptionAndSchemaShape(t *testing.T) {
 		t.Fatal("存在 SCHEMA-001 error 时 Report.OK 应为 false")
 	}
 	file := "truss-plugins/demo/plugin.json"
-	requireViolation(t, rep, RuleSchemaTools, file+"#tools[0].description", "node-desc")
-	requireViolation(t, rep, RuleSchemaTools, file+"#tools[0].inputSchema.type", "object")
-	requireViolation(t, rep, RuleSchemaTools, file+"#tools[1].inputSchema", "JSON object")
-	requireViolation(t, rep, RuleSchemaTools, file+"#tools[1].outputSchema.type", "object")
+	requireViolation(t, rep, RuleSchema, file+"#tools[0].description", "node-desc")
+	requireViolation(t, rep, RuleSchema, file+"#tools[0].inputSchema.type", "object")
+	requireViolation(t, rep, RuleSchema, file+"#tools[1].inputSchema", "JSON object")
+	requireViolation(t, rep, RuleSchema, file+"#tools[1].outputSchema.type", "object")
 	for _, v := range rep.Violations {
 		if strings.Contains(v.Path, "tools[2]") {
 			t.Errorf("合法工具不应报违规: %s", v.String())
@@ -141,7 +142,7 @@ func TestSchema001ToolDescriptionAndSchemaShape(t *testing.T) {
 	}
 }
 
-func TestSchema002PropertyDescriptionsRequiredAndTypes(t *testing.T) {
+func TestSchema001PropertyDescriptionsRequiredAndTypes(t *testing.T) {
 	root := t.TempDir()
 	writeFixture(t, root, "truss-plugins/demo/plugin.json", `{
   "tools": [
@@ -177,15 +178,15 @@ func TestSchema002PropertyDescriptionsRequiredAndTypes(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := "truss-plugins/demo/plugin.json"
-	requireViolation(t, rep, RuleSchemaFields, file+"#tools[0].inputSchema.properties.target.description", "target")
-	requireViolation(t, rep, RuleSchemaFields, file+"#tools[0].inputSchema.properties.mode.type", "text")
-	requireViolation(t, rep, RuleSchemaFields, file+"#tools[0].inputSchema.properties.count.type", "count")
-	requireViolation(t, rep, RuleSchemaFields, file+"#tools[0].inputSchema.properties.nested.properties.inner.description", "inner")
-	requireViolation(t, rep, RuleSchemaFields, file+"#tools[0].inputSchema.required", "ghost")
-	requireViolation(t, rep, RuleSchemaFields, file+"#tools[0].outputSchema.properties.ok.description", "ok")
+	requireViolation(t, rep, RuleSchema, file+"#tools[0].inputSchema.properties.target.description", "target")
+	requireViolation(t, rep, RuleSchema, file+"#tools[0].inputSchema.properties.mode.type", "text")
+	requireViolation(t, rep, RuleSchema, file+"#tools[0].inputSchema.properties.count.type", "count")
+	requireViolation(t, rep, RuleSchema, file+"#tools[0].inputSchema.properties.nested.properties.inner.description", "inner")
+	requireViolation(t, rep, RuleSchema, file+"#tools[0].inputSchema.required", "ghost")
+	requireViolation(t, rep, RuleSchema, file+"#tools[0].outputSchema.properties.ok.description", "ok")
 
 	for _, v := range rep.Violations {
-		if v.RuleID != RuleSchemaFields {
+		if v.RuleID != RuleSchema {
 			continue
 		}
 		for _, good := range []string{
@@ -199,11 +200,11 @@ func TestSchema002PropertyDescriptionsRequiredAndTypes(t *testing.T) {
 		}
 	}
 	if len(rep.Errors()) != 6 {
-		t.Errorf("应恰好 6 个 SCHEMA-002 error，实际 %d: %v", len(rep.Errors()), rep.Violations)
+		t.Errorf("应恰好 6 个 SCHEMA-001 error，实际 %d: %v", len(rep.Errors()), rep.Violations)
 	}
 }
 
-func TestSchema002PropertiesAndRequiredShapes(t *testing.T) {
+func TestSchema001PropertiesAndRequiredShapes(t *testing.T) {
 	root := t.TempDir()
 	writeFixture(t, root, "truss-plugins/demo/plugin.json", `{
   "tools": [
@@ -219,17 +220,17 @@ func TestSchema002PropertiesAndRequiredShapes(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := "truss-plugins/demo/plugin.json"
-	requireViolation(t, rep, RuleSchemaFields, file+"#tools[0].inputSchema.properties", "properties 必须是 JSON object")
-	requireViolation(t, rep, RuleSchemaFields, file+"#tools[1].inputSchema.required", "required 必须是字符串数组")
-	requireViolation(t, rep, RuleSchemaFields, file+"#tools[2].inputSchema.required", `"x"`)
-	requireViolation(t, rep, RuleSchemaFields, file+"#tools[3].inputSchema.properties.x", "JSON object")
+	requireViolation(t, rep, RuleSchema, file+"#tools[0].inputSchema.properties", "properties 必须是 JSON object")
+	requireViolation(t, rep, RuleSchema, file+"#tools[1].inputSchema.required", "required 必须是字符串数组")
+	requireViolation(t, rep, RuleSchema, file+"#tools[2].inputSchema.required", `"x"`)
+	requireViolation(t, rep, RuleSchema, file+"#tools[3].inputSchema.properties.x", "JSON object")
 	for _, v := range rep.Violations {
 		if strings.Contains(v.Path, "tools[4]") {
 			t.Errorf("合法 schema 不应报违规: %s", v.String())
 		}
 	}
 	if len(rep.Errors()) != 4 {
-		t.Errorf("应恰好 4 个 SCHEMA-002 error，实际 %d: %v", len(rep.Errors()), rep.Violations)
+		t.Errorf("应恰好 4 个 SCHEMA-001 error，实际 %d: %v", len(rep.Errors()), rep.Violations)
 	}
 }
 
@@ -255,7 +256,7 @@ func TestSchema001ManifestParseToolsShapeAndBOM(t *testing.T) {
 			if rep.OK {
 				t.Fatalf("非法清单应使 OK=false: %v", rep.Violations)
 			}
-			got := violationPaths(rep, RuleSchemaTools)
+			got := violationPaths(rep, RuleSchema)
 			if _, ok := got[tc.path]; !ok {
 				t.Fatalf("缺少路径 %q 的 SCHEMA-001 违规，实际 %v", tc.path, rep.Violations)
 			}
@@ -305,9 +306,11 @@ func TestManifestScanSkipsIgnoredDirs(t *testing.T) {
 		"plugins/dist/x/plugin.json",
 		"plugins/goSDK/x/plugin.json",
 		"plugins/testdata/x/plugin.json",
+		"plugins/site/x/plugin.json",
 		"truss-plugins/.hidden/x/plugin.json",
 		"truss-plugins/fixtures/x/plugin.json",
 		"truss-plugins/__pycache__/x/plugin.json",
+		"site/x/plugin.json",
 	} {
 		writeFixture(t, root, rel, bad)
 	}
@@ -351,7 +354,7 @@ func TestCheckRootManifestAndConfiguredDirs(t *testing.T) {
 	if rep.Stats.Manifests != 2 || rep.OK {
 		t.Fatalf("配置目录 extra/ 应被扫描并报错: %+v", rep)
 	}
-	requireViolation(t, rep, RuleSchemaTools, "extra/x/plugin.json#tools[0].description", "bad")
+	requireViolation(t, rep, RuleSchema, "extra/x/plugin.json#tools[0].description", "bad")
 
 	absExtra := filepath.Join(root, "extra")
 	rep, err = CheckWithOptions(root, Options{PluginDirs: []string{absExtra, "extra"}})
@@ -380,6 +383,24 @@ var Value = 1
 // First and Second are documented together.
 var First, Second = 1, 2
 
+// Grouped constants share the declaration-level doc comment.
+const (
+	GroupA = 1
+	GroupB = 2
+)
+
+const (
+	// PairDocA and PairDocB share the first-spec doc comment (common Go grouping style).
+	PairDocA = 1
+	PairDocB = 2
+)
+
+// Grouped types share the declaration-level doc comment.
+type (
+	GroupTypeA struct{}
+	GroupTypeB struct{}
+)
+
 // Thing is a documented type.
 type Thing struct{}
 
@@ -398,6 +419,11 @@ type Bare int
 const Loose = 1
 
 var Global = 2
+
+const (
+	GroupBadA = 1
+	GroupBadB = 2
+)
 
 func (t *Thing) NoDoc() {}
 
@@ -431,6 +457,10 @@ func FixtureUndocumented() {}
 
 func FixturesUndocumented() {}
 `)
+	writeFixture(t, root, "site/undoc.go", `package site
+
+func SiteUndocumented() {}
+`)
 
 	rep, err := Check(root)
 	if err != nil {
@@ -440,7 +470,7 @@ func FixturesUndocumented() {}
 		t.Fatalf("DOC-001 只是 warning，不应让 OK=false: %v", rep.Errors())
 	}
 	docs := violationPaths(rep, RuleDocComment)
-	for _, want := range []string{"Missing", "Bare", "Loose", "Global", "NoDoc"} {
+	for _, want := range []string{"Missing", "Bare", "Loose", "Global", "GroupBadA", "GroupBadB", "NoDoc"} {
 		found := false
 		for path, v := range docs {
 			if strings.HasPrefix(path, "svc/bad.go:") && strings.Contains(v.Message, want) {
@@ -454,8 +484,8 @@ func FixturesUndocumented() {}
 			t.Errorf("缺少 DOC-001 违规（符号 %s）: %v", want, rep.Violations)
 		}
 	}
-	if len(docs) != 5 {
-		t.Errorf("应恰好 5 条 DOC-001，实际 %d: %v", len(docs), rep.Violations)
+	if len(docs) != 7 {
+		t.Errorf("应恰好 7 条 DOC-001，实际 %d: %v", len(docs), rep.Violations)
 	}
 	for _, v := range rep.Violations {
 		if v.RuleID != RuleDocComment {
@@ -464,12 +494,17 @@ func FixturesUndocumented() {}
 		if strings.Contains(v.Message, "ExportedMethod") {
 			t.Errorf("未导出接收者的方法不应要求 doc comment: %s", v.String())
 		}
+		for _, covered := range []string{"GroupA", "GroupB", "GroupTypeA", "GroupTypeB", "PairDocA", "PairDocB"} {
+			if strings.Contains(v.Message, covered) && !strings.Contains(v.Message, "GroupBad") {
+				t.Errorf("GenDecl 组级注释应覆盖组内符号 %s: %s", covered, v.String())
+			}
+		}
 		if strings.Contains(v.Path, "good.go") || strings.Contains(v.Path, "generated.go") {
 			t.Errorf("已注释/生成文件不应报 DOC-001: %s", v.String())
 		}
 	}
 	if rep.Stats.GoFiles != 3 {
-		t.Errorf("GoFiles=%d, want 3（good/bad/generated；测试、vendor、隐藏与夹具目录除外）", rep.Stats.GoFiles)
+		t.Errorf("GoFiles=%d, want 3（good/bad/generated；测试、vendor、site、隐藏与夹具目录除外）", rep.Stats.GoFiles)
 	}
 }
 
@@ -484,6 +519,9 @@ func TestSize001ThresholdsAndExemptions(t *testing.T) {
 	writeFixture(t, root, ".hidden/big.py", strings.Repeat("# big\n", 900))
 	writeFixture(t, root, "testdata/big.go", "package testdata\n"+strings.Repeat("// big\n", 900))
 	writeFixture(t, root, "fixtures/big.ts", strings.Repeat("// big\n", 900))
+	writeFixture(t, root, "site/assets/big.js", strings.Repeat("// big\n", 900))
+	writeFixture(t, root, "pkg/app.min.js", strings.Repeat("// big\n", 900))
+	writeFixture(t, root, "pkg/generated.go", "// Code generated by tool. DO NOT EDIT.\n\npackage pkg\n"+strings.Repeat("// big\n", 900))
 
 	rep, err := Check(root)
 	if err != nil {
@@ -505,6 +543,11 @@ func TestSize001ThresholdsAndExemptions(t *testing.T) {
 	if _, ok := sizes["pkg/exact.go"]; ok {
 		t.Error("恰好 800 行且小于 25KB 的文件不应报 SIZE-001")
 	}
+	for _, generated := range []string{"site/assets/big.js", "pkg/app.min.js", "pkg/generated.go"} {
+		if _, ok := sizes[generated]; ok {
+			t.Errorf("生成物 %s 不应报 SIZE-001", generated)
+		}
+	}
 	for _, v := range sizes {
 		if v.Severity != SeverityWarning || v.Fix == "" {
 			t.Errorf("SIZE-001 应为带修复建议的 warning: %s", v.String())
@@ -517,7 +560,7 @@ func TestSize001ThresholdsAndExemptions(t *testing.T) {
 		t.Errorf("字节违规消息应包含字节数: %s", sizes["pkg/over_bytes.go"].Message)
 	}
 	if rep.Stats.SourceFiles != 5 {
-		t.Errorf("SourceFiles=%d, want 5（4 个违规 + exact.go；忽略目录与夹具除外）", rep.Stats.SourceFiles)
+		t.Errorf("SourceFiles=%d, want 5（4 个违规 + exact.go；site、生成物、忽略目录与夹具除外）", rep.Stats.SourceFiles)
 	}
 }
 
@@ -579,10 +622,17 @@ func TestBuiltinsPluginCheckFailsWithAllErrors(t *testing.T) {
 	fn := Builtins()["plugin-check"]
 	root := t.TempDir()
 	writeFixture(t, root, "truss-plugins/bad/plugin.json", `{
+  "name": "bad",
+  "publisher": "local",
+  "config": {"port": {"type": "number", "description": "Listen port"}},
   "tools": [
     {"name": "a", "inputSchema": {"type": "object", "properties": {"x": {"type": "string"}}}, "outputSchema": {"type": "object"}},
     {"name": "b", "inputSchema": {"type": "object"}, "outputSchema": {"type": "object"}}
   ]
+}`)
+	writeFixture(t, root, "truss.project/project.json", `{
+  "schemaVersion": "twc/v1",
+  "plugins": {"local/bad": {"version": "1.0.0", "config": {"port": "8080"}}}
 }`)
 	writeFixture(t, root, "svc/undoc.go", "package svc\n\nfunc Exported() {}\n")
 
@@ -598,6 +648,7 @@ func TestBuiltinsPluginCheckFailsWithAllErrors(t *testing.T) {
 		"truss-plugins/bad/plugin.json#tools[0].description",
 		"truss-plugins/bad/plugin.json#tools[1].description",
 		"truss-plugins/bad/plugin.json#tools[0].inputSchema.properties.x.description",
+		"truss.project/project.json#plugins.local/bad.config.port",
 		"修复:",
 		"DOC-001", // warning 也随失败文本给出，便于一次修完
 	} {

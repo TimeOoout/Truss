@@ -45,7 +45,7 @@ truss.workspace/
 | `schemaVersion` | string | 是 | `twc/v1` |
 | `name` | string | 是 | 小写字母、数字、`. _ -` |
 | `description` | string | 是 | 给 agent 理解项目的简介 |
-| `plugins` | map | 否 | 键是插件 id（`publisher/name`），值是 `{version, config}`；`config` 是插件配置。`project check` 只校验 `config` 是 JSON 对象且不含疑似密钥字段（P-005）；覆盖值的声明 `type` 与 `required` 在运行时由 `pluginconfig.Resolve` 校验（见 §6） |
+| `plugins` | map | 否 | 键是插件 id（`publisher/name`），值是 `{version, config}`；`config` 是插件配置。`project check` 只校验 `config` 是 JSON 对象且不含疑似密钥字段（P-005）；覆盖值的声明 `type` 在能扫描到插件源码清单时由 `plugin-check` 的 `SCHEMA-002` 校验，合并后的 `type`/`required` 在运行时由 `pluginconfig.Resolve` 校验（见 §6） |
 | `acceptance` | string[] | 是 | 至少一条验收标准 |
 | `permissions` | string[] | 否 | 项目级能力白名单；元素非空（P-019）；**显式 `[]` = 全拒绝**，未写 = 无白名单限制（不再回退工作区，0082/CR-360） |
 | `twc` | object | 否 | `{planner}`：TWC planner provider（插件短名或 `publisher/name`）；工作区 `twc.planner` 已按 0082 解绑，运行时仅项目配置 > `TRUSS_TWC_PLANNER`（P-020） |
@@ -123,7 +123,7 @@ framework 模式必需，其他模式可选（存在则同样校验 schema/静�
 | `guards.decision` | object | framework 是 | `{requireOnMilestone?=true}`；`requireAccepted` 固定为 true（写入按未知字段报 `ARCH-000`） |
 | `governance` | object | 否 | `{forbidTrussRuntime?: bool}`，供 governance 的 `GOV-002` 检查 |
 
-路径语义：相对项目根的 `/` 分隔 glob；`*` 段内匹配（不跨 `/`），`**` 任意深度，`?` 单字符；Windows `\` 归一化为 `/`。`guards.review`/`guards.decision` 不能通过 `enabled` 关闭；修改 `architecture.json` 本身会触发 `DEC-*`/`REV-*` 门禁。
+路径语义：相对项目根的 `/` 分隔 glob；`*` 段内匹配（不跨 `/`），`**` 任意深度，`?` 单字符；Windows `\` 归一化为 `/`，空路径段（`//`、结尾 `/`）与 `.` 段在匹配前清理。`arch-check`/`project check` 与 `decision-gate`/`review-gate` 使用同一 glob 语义。`guards.review`/`guards.decision` 不能通过 `enabled` 关闭；修改 `architecture.json` 本身会触发 `DEC-*`/`REV-*` 门禁。
 
 ### 2.6 EmbedSpec（`embed.json`，embedded 模式）
 
@@ -200,14 +200,14 @@ framework 模式必需，其他模式可选（存在则同样校验 schema/静�
 | `ARCH-000` | error | `architecture.json` 读取/解析失败、未知字段、字段/glob/layer/阈值非法 |
 | `ARCH-001` | error | 非测试 Go 文件的 import 命中 `importRules.forbid`（跳过 `_test.go`；v1 静态扫描 Go） |
 | `ARCH-002` | error | layer 重叠，或 `sourceRoots` 下文件不属于任何 layer |
-| `SCHEMA-001` | error | `plugin-check`：tool 缺 description，或 inputSchema/outputSchema 缺失/非对象/缺 `type:"object"` |
-| `SCHEMA-002` | error | `plugin-check`：properties 字段缺 description/type，或 `required` 引用不存在的属性/格式非法 |
+| `SCHEMA-001` | error | `plugin-check`：tool 缺 description，inputSchema/outputSchema 缺失/非对象/缺 `type:"object"`，或 properties 字段缺 description/type、`required` 引用不存在的属性/格式非法 |
+| `SCHEMA-002` | error | `plugin-check`：项目级 `plugins.<id>.config` 覆盖值类型与扫描到的插件 `config` 声明不符（string/number/boolean/object/array；number 仅 JSON 数字） |
 | `DOC-001` | warning | `plugin-check`：Go 导出符号/方法缺 doc comment（测试、生成文件除外） |
 | `SIZE-001` | warning | `plugin-check`：源码文件超过 800 行或 25600 字节 |
 | `DEC-001` | error | `decision-gate`：未评审改动触发决策条件，但没有与当前 round 或本次改动关联的 accepted devnote |
 | `DEC-002` | error | `decision-gate`：候选 devnote 非 accepted、关联/覆盖缺失或 meta 非法 |
 | `REV-001` | error | `review-gate`：未评审改动触发大改/敏感路径/里程碑/模式条件，缺少覆盖它的 accepted CR |
-| `REV-002` | error | `review-gate`：git 基线、CR round、acceptance、P0–P2 修复记录无效，或缺少 git 历史 |
+| `REV-002` | error | `decision-gate`/`review-gate`：git 基线、CR round/验收/P0–P2 记录无效（含 `baseCommit`/`headCommit` 非固定提交哈希），或缺少 git 历史 |
 | `EMBED-001` | error | `mode-boundary`：embedded 宿主 Go 代码 import Truss `internal/` |
 | `EMBED-002` | error | `mode-boundary`：`embed.json` 缺失/非法（schemaVersion/trussVersion/runtimeVariant/dataDir/port/lifecycle） |
 | `EMBED-003` | error | `mode-boundary`：embed smoke 失败（依赖 0100，当前未启用） |
@@ -234,7 +234,7 @@ truss workspace check -json [目录]  # 工作区 Report JSON
 ## 6. 尚未覆盖 / 运行时未消费
 
 - **`project check` 不检查插件是否已安装、tool 是否存在**；激活期用 `project activate` 做安装/版本/硬依赖闭包检查（P-018，tool 存在性仍未查）。
-- **插件配置类型与必填**：`project check` 只校验项目 `plugins.<id>.config` 是 JSON 对象且不含疑似密钥字段；运行时 `pluginconfig.Resolve` 才按 `manifest.declared.config` 校验项目覆盖值的声明 `type`（string/number/boolean/object/array；`number` 必须是 JSON 数字，不能是字符串）并强制 `required: true`（无 default 且项目未提供时报错，错误信息指名插件与参数）。未声明的额外 key 不做校验。
+- **插件配置类型与必填**：`project check` 只校验项目 `plugins.<id>.config` 是 JSON 对象且不含疑似密钥字段。`plugin-check` 在项目根或 `plugins/`/`truss-plugins/` 能扫描到插件源码 `plugin.json` 的 `config` 声明时，对项目覆盖值做声明类型校验（`SCHEMA-002`：string/number/boolean/object/array；`number` 必须是 JSON 数字，不能是字符串）；未声明 key 或无源码清单时跳过。运行时 `pluginconfig.Resolve` 仍按安装后的 `manifest.declared.config` 校验合并结果的 `type` 并强制 `required: true`（无 default 且项目未提供时报错，错误信息指名插件与参数）。
 - **0088 inputs**：顶层 `inputs` 声明与节点 `inputs` 引用由 `project check` 静态校验；运行时 preflight 合并 default、拒绝未知 key、缺失必填（错误含名称与 description）及类型不符。CLI 用 `truss run --input key=value` / `--inputs-file <json>`；HTTP/MCP 传 `inputs` 对象；解析后的 inputs 写入 run.json。仅 plugin+tool 节点可配 inputs。
 - **builtin 任务已实现**：`project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync` / `fix` / `consolidate`（见 `internal/services/devbuiltins/builtins.go`），以及记录类 `records-validate` / `index-build` / `index-check` / `cr-result` / `cr` / `cr-fix`（见 `internal/services/recordsbuiltins/builtins.go`，合并进同一张 Builtins 表）；其中 `index-build` 重建记录索引与 ROADMAP 派生表，`index-check` 是同一逻辑的只检查不写入模式（索引或 `truss-meta` 过期即失败），`doc-sync` 只跑 `go test ./internal/support/repocheck` 不改写文档，`fix` 只做 gofmt。
 - **`failurePolicy: retry` 目前仅 schema/校验**（工作流只看节点 `onFailure` 的 abort/skip）。旧 `nodes[].outputs`、`nodes[].slots`、`WorkflowDAG.outputs`、`ProjectSpec.inputs|outputs|workspace` 已按 0088 删除（严格 JSON 遇到会报 P-000）。

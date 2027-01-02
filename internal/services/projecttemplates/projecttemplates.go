@@ -3,7 +3,7 @@
 // 内嵌资产（AGENTS 模板、workflow 模板）由调用方传入，服务只做选择、渲染与校验；
 // CLI 仍负责参数、输出、文件系统安全写入。
 //
-// truss: v2.7.9-alpha
+// truss: v2.7.12-alpha
 
 package projecttemplates
 
@@ -18,13 +18,27 @@ import (
 	"github.com/TimeOoout/truss/twc/workspace"
 )
 
-// DefaultWorkflowJSON 是新项目 default workflow 的初始内容（truss new project 与
-// truss workflow add default 共用，避免两处默认定义漂移）。
+// DefaultWorkflowJSON 是最小 default workflow 预设（只运行 project-check），供
+// `truss workflow add default` 与既有调用/测试使用；新项目按开发模式使用
+// DefaultWorkflowJSONForMode（governance 也会串联 mode-boundary）。
 const DefaultWorkflowJSON = `{
   "schemaVersion": "twc/v1",
   "description": "新项目默认 workflow：只运行 project-check 校验项目契约；项目成长后可改用 dev-workflow 模板或按需加入 go-test 等节点。",
   "nodes": [
     {"id": "project-check", "builtin": "project-check"}
+  ]
+}
+`
+
+// GovernanceDefaultWorkflowJSON 是 governance 模式新项目的 default workflow 预设（CR-399）：
+// project-check 之后运行 mode-boundary。没有 architecture.json/governance 配置时该 builtin
+// 直接通过；配置 governance.forbidTrussRuntime=true 时执行 GOV-001/GOV-002（0116 §五）。
+const GovernanceDefaultWorkflowJSON = `{
+    "schemaVersion": "twc/v1",
+    "description": "governance 模式默认 workflow：项目契约 → 开发模式边界检查（未配置 architecture.json/governance 时直接通过；配置 forbidTrussRuntime 时执行 GOV-001/GOV-002）。",
+    "nodes": [
+      {"id": "project-check", "builtin": "project-check"},
+      {"id": "mode-boundary", "builtin": "mode-boundary", "after": ["project-check"]}
   ]
 }
 `
@@ -151,7 +165,8 @@ func EmbedDefaultConfigJSON(trussVersion string) []byte {
 }
 
 // DefaultWorkflowJSONForMode 返回 mode 对应的新项目 default workflow 内容。
-// framework/embedded 使用模式预设；governance（含空值）沿用最小 DefaultWorkflowJSON。
+// framework/embedded/governance 使用各自模式预设；空值按 governance 处理。
+// DefaultWorkflowJSON 仍保留为最小兼容预设（例如 `truss workflow add default`），不在此改动。
 func DefaultWorkflowJSONForMode(mode string) string {
 	switch project.NormalizeDevelopmentMode(mode) {
 	case project.DevelopmentModeFramework:
@@ -159,7 +174,7 @@ func DefaultWorkflowJSONForMode(mode string) string {
 	case project.DevelopmentModeEmbedded:
 		return EmbeddedDefaultWorkflowJSON
 	default:
-		return DefaultWorkflowJSON
+		return GovernanceDefaultWorkflowJSON
 	}
 }
 

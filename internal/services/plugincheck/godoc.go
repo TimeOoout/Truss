@@ -1,8 +1,10 @@
 // 本文件（godoc.go）：DOC-001 —— Go 导出符号缺 doc comment 的轻量扫描（go/parser，不做类型检查）。
 //
 // 覆盖范围：导出函数、导出方法（接收者类型也导出时）、导出类型、导出常量与变量。
+// 分组声明（GenDecl）的组级 doc comment 覆盖组内全部 spec（如 DevelopmentMode* 常量组、guards 默认值组），
+// 避免把 go doc 可见的组注释误报为缺失。
 // 豁免：_test.go、生成代码（`// Code generated ... DO NOT EDIT.`，用 ast.IsGenerated 判定）、
-// 隐藏目录、vendor/node_modules/dist/goSDK、testdata/fixtures。
+// 隐藏目录、vendor/node_modules/dist/goSDK/site、testdata/fixtures。
 //
 // truss: v2.7.12-alpha
 
@@ -96,6 +98,7 @@ func collectUndocumented(file *ast.File, fset *token.FileSet, rel string, rep *R
 				add(d.Pos(), fmt.Sprintf("导出函数 %s 缺少 doc comment", d.Name.Name))
 			}
 		case *ast.GenDecl:
+			groupDoc := genDeclGroupDoc(d)
 			switch d.Tok {
 			case token.TYPE:
 				for _, spec := range d.Specs {
@@ -103,7 +106,7 @@ func collectUndocumented(file *ast.File, fset *token.FileSet, rel string, rep *R
 					if !ok || !ast.IsExported(ts.Name.Name) {
 						continue
 					}
-					if docForSpec(ts.Doc, d.Doc, len(d.Specs)) == nil {
+					if docForSpec(ts.Doc, groupDoc) == nil {
 						add(ts.Pos(), fmt.Sprintf("导出类型 %s 缺少 doc comment", ts.Name.Name))
 					}
 				}
@@ -126,7 +129,7 @@ func collectUndocumented(file *ast.File, fset *token.FileSet, rel string, rep *R
 					if len(names) == 0 {
 						continue
 					}
-					if docForSpec(vs.Doc, d.Doc, len(d.Specs)) == nil {
+					if docForSpec(vs.Doc, groupDoc) == nil {
 						add(vs.Pos(), fmt.Sprintf("导出%s %s 缺少 doc comment", keyword, strings.Join(names, "、")))
 					}
 				}
@@ -135,16 +138,40 @@ func collectUndocumented(file *ast.File, fset *token.FileSet, rel string, rep *R
 	}
 }
 
-// docForSpec 返回 spec 的有效 doc comment：单 spec 声明沿用 GenDecl 的注释（golint 约定），
-// 多 spec 分组声明要求每个 spec 自带注释。
-func docForSpec(specDoc, declDoc *ast.CommentGroup, specs int) *ast.CommentGroup {
+// genDeclGroupDoc 返回分组声明的组级注释：GenDecl 自身注释优先（如 `// 开发模式取值...` 后的
+// const 块）；否则若组内任一 spec 自带注释，也视为整组的说明——仓库常见写法是在组内首个常量/类型上
+// 写组说明，例如 DefaultReviewMaxFiles/DefaultReviewMaxChangedLines 与
+// BuiltinArchCheck/BuiltinDecisionGate/BuiltinReviewGate（CR-404）。
+func genDeclGroupDoc(d *ast.GenDecl) *ast.CommentGroup {
+	if d == nil {
+		return nil
+	}
+	if d.Doc != nil && strings.TrimSpace(d.Doc.Text()) != "" {
+		return d.Doc
+	}
+	for _, spec := range d.Specs {
+		switch s := spec.(type) {
+		case *ast.ValueSpec:
+			if s.Doc != nil && strings.TrimSpace(s.Doc.Text()) != "" {
+				return s.Doc
+			}
+		case *ast.TypeSpec:
+			if s.Doc != nil && strings.TrimSpace(s.Doc.Text()) != "" {
+				return s.Doc
+			}
+		}
+	}
+	return nil
+}
+
+// docForSpec 返回 spec 的有效 doc comment：spec 自带注释优先；否则沿用组级注释。
+// 组级注释在 go doc 中覆盖整组（const/var/type 块），因此组内每个导出 spec 都视为已注释；
+// 完全没有组注释也没有 spec 注释时返回 nil（CR-404）。
+func docForSpec(specDoc, declDoc *ast.CommentGroup) *ast.CommentGroup {
 	if specDoc != nil {
 		return specDoc
 	}
-	if specs == 1 {
-		return declDoc
-	}
-	return nil
+	return declDoc
 }
 
 // receiverTypeName 提取方法接收者的类型名（处理指针、泛型实例化括号）。

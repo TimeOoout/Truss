@@ -354,11 +354,23 @@ func TestQuickstartAndNewProjectModes(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(gov, "truss.project", "architecture.json")); !os.IsNotExist(err) {
 		t.Fatal("governance 不应生成 architecture.json")
 	}
-	if got := defaultWorkflowBuiltins(t, gov); !got["project-check"] || len(got) != 1 {
-		t.Fatalf("governance default workflow 应保持最小预设: %v", got)
+	if got := defaultWorkflowBuiltins(t, gov); !got["project-check"] || !got["mode-boundary"] || len(got) != 2 {
+		t.Fatalf("governance default workflow 应含 project-check 与 mode-boundary: %v", got)
 	}
 	if rep := project.CheckProjectDir(filepath.Join(gov, "truss.project")); !rep.OK {
 		t.Fatalf("governance 新项目应通过校验: %v", rep.Violations)
+	}
+	// CR-399：governance 配置 governance.forbidTrussRuntime=true 时，default workflow 已含
+	// mode-boundary，GOV-002 才能在 default workflow 中执行（未配置时 mode-boundary 直接通过）。
+	if err := os.WriteFile(filepath.Join(gov, "truss.project", "architecture.json"),
+		[]byte(`{"schemaVersion":"twc/v1","governance":{"forbidTrussRuntime":true}}`+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := defaultWorkflowBuiltins(t, gov); !got["mode-boundary"] {
+		t.Fatalf("forbidTrussRuntime=true 的 governance 新项目 default workflow 必须包含 mode-boundary: %v", got)
+	}
+	if rep := project.CheckProjectDir(filepath.Join(gov, "truss.project")); !rep.OK {
+		t.Fatalf("带 governance.forbidTrussRuntime 配置的 governance 新项目应通过校验: %v", rep.Violations)
 	}
 
 	// --mode framework：architecture 预设 + 门禁 workflow + framework overlay。
@@ -485,6 +497,12 @@ func TestNewProjectFromExternalTemplateWithMode(t *testing.T) {
 	if _, code := captureStdoutCode(func() int { return runNewProjectMode([]string{src}, false) }); code != 0 {
 		t.Fatalf("new project exit=%d", code)
 	}
+	// 把模板源项目的 workflow 换成旧版最小形态（仅 project-check），验证模板导入 + --mode 时
+	// 在保留模板节点/description 的前提下补齐各模式必需节点。
+	legacyWf := `{"schemaVersion":"twc/v1","description":"legacy tpl","nodes":[{"id":"project-check","builtin":"project-check"}]}` + "\n"
+	if err := os.WriteFile(filepath.Join(src, "truss.project", "workflows", "default.json"), []byte(legacyWf), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	archive := filepath.Join(root, "demo.truss-template.zip")
 	if _, code := captureStdoutCode(func() int { return runTemplateExport([]string{"-o", archive, src}) }); code != 0 {
 		t.Fatalf("template export exit=%d", code)
@@ -503,6 +521,37 @@ func TestNewProjectFromExternalTemplateWithMode(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(plain, "truss.project", "architecture.json")); !os.IsNotExist(err) {
 		t.Fatal("不传 --mode 时不应补 architecture.json")
+	}
+	if got := defaultWorkflowBuiltins(t, plain); !got["project-check"] || got["mode-boundary"] || len(got) != 1 {
+		t.Fatalf("不传 --mode 时应保持模板 workflow 原样: %v", got)
+	}
+
+	// 显式 --mode governance：保留模板节点/description，末尾补齐 mode-boundary；不生成架构/嵌入配置。
+	gov := filepath.Join(root, "gov-from-tpl")
+	if _, code := captureStdoutCode(func() int {
+		return runNewProjectMode([]string{"--template", archive, "--mode", "governance", gov}, false)
+	}); code != 0 {
+		t.Fatalf("new project from template --mode governance exit=%d", code)
+	}
+	if got := projectJSONMap(t, gov)["developmentMode"]; got != "governance" {
+		t.Fatalf("--mode governance 应写入模板项目: %v", got)
+	}
+	govWf := mustReadFile(t, filepath.Join(gov, "truss.project", "workflows", "default.json"))
+	for _, want := range []string{`"id": "project-check"`, `"id": "mode-boundary"`, `"description": "legacy tpl"`} {
+		if !strings.Contains(govWf, want) {
+			t.Fatalf("外部模板 + --mode governance 的 workflow 缺少 %s: %s", want, govWf)
+		}
+	}
+	if got := defaultWorkflowBuiltins(t, gov); !got["project-check"] || !got["mode-boundary"] || len(got) != 2 {
+		t.Fatalf("外部模板 + --mode governance 应补齐 mode-boundary: %v", got)
+	}
+	for _, rel := range []string{"architecture.json", "embed.json"} {
+		if _, err := os.Stat(filepath.Join(gov, "truss.project", rel)); !os.IsNotExist(err) {
+			t.Fatalf("governance 不应生成 %s", rel)
+		}
+	}
+	if rep := project.CheckProjectDir(filepath.Join(gov, "truss.project")); !rep.OK {
+		t.Fatalf("外部模板 + --mode governance 应通过 project check: %v", rep.Violations)
 	}
 
 	// 显式 --mode framework：覆盖模式、写架构预设并补齐 default workflow 门禁节点。

@@ -1,10 +1,10 @@
 // 本文件（triggers.go）：门禁触发条件计算——里程碑完成、developmentMode 变化、敏感/决策路径与大改阈值。
 //
 // 触发口径（0116 §4.7/§4.8）：
-//   - decision-gate：decisionPaths 命中、ROADMAP 里程碑由非“已完成”变为“已完成”（requireOnMilestone）、
-//     project.json#developmentMode 相对基线变化；
+//   - decision-gate：decisionPaths 命中、ROADMAP 里程碑由非“已完成”变为“已完成”或本次新增且当前为
+//     “已完成”（requireOnMilestone）、project.json#developmentMode 相对基线变化；
 //   - review-gate：sensitivePaths 命中、排除 excludePaths 后文件数 > maxFiles 或行数 > maxChangedLines、
-//     里程碑完成（requireOnMilestone）、developmentMode 变化。
+//     里程碑完成（含新增即完成；requireOnMilestone）、developmentMode 变化。
 // 敏感/决策路径与里程碑/模式检测使用完整未评审改动列表；阈值只统计排除 excludePaths 后的范围。
 //
 // truss: v2.7.12-alpha
@@ -22,7 +22,9 @@ import (
 	"strings"
 )
 
-// completedMilestone 描述本窗口内由非“已完成”变为“已完成”的里程碑。
+// completedMilestone 描述本窗口内完成/视为完成的里程碑：既有行由非“已完成”变为“已完成”，
+// 或基线中不存在、当前新增且状态为“已完成”（From 为空）。两种都需被 accepted 候选 devnote 的
+// milestones 覆盖（CR-402）。
 type completedMilestone struct {
 	ID   string
 	From string
@@ -153,7 +155,8 @@ func roadmapParseError(prefix string, err error) *gateError {
 }
 
 // detectCompletedMilestones 比较 baseline 的 ROADMAP（git show <base>:ROADMAP.md）与工作树 ROADMAP.md，
-// 返回本轮由非“已完成”变为“已完成”的里程碑（按 ID 排序）。
+// 返回本轮完成/视为完成的里程碑（按 ID 排序）：既有行由非“已完成”变为“已完成”，以及基线中不存在、
+// 当前新增且状态为“已完成”的行（From=""；基线缺 ROADMAP 时当前所有已完成行都按新增完成计）。
 func detectCompletedMilestones(ctx context.Context, root string, base *baselineInfo) ([]completedMilestone, error) {
 	baseStatuses := map[string]string{}
 	baseRaw, exists, err := gitShowFile(ctx, root, base.Commit, "ROADMAP.md")
@@ -187,10 +190,14 @@ func detectCompletedMilestones(ctx context.Context, root string, base *baselineI
 			continue
 		}
 		baseStatus, existed := baseStatuses[id]
-		if !existed || isMilestoneCompleted(baseStatus) {
+		if existed && isMilestoneCompleted(baseStatus) {
 			continue
 		}
-		completed = append(completed, completedMilestone{ID: id, From: baseStatus, To: curStatus})
+		from := baseStatus
+		if !existed {
+			from = "" // 基线中不存在的行：新增且当前已完成
+		}
+		completed = append(completed, completedMilestone{ID: id, From: from, To: curStatus})
 	}
 	sort.Slice(completed, func(i, j int) bool { return completed[i].ID < completed[j].ID })
 	return completed, nil
@@ -295,7 +302,11 @@ func pathTriggers(paths []string, globs []compiledGlob, kind, field string) []tr
 func milestoneTriggers(list []completedMilestone) []trigger {
 	out := make([]trigger, 0, len(list))
 	for _, m := range list {
-		out = append(out, trigger{Kind: "milestoneCompleted", Detail: fmt.Sprintf("里程碑 %s：%s → %s", m.ID, m.From, m.To)})
+		detail := fmt.Sprintf("里程碑 %s：%s → %s", m.ID, m.From, m.To)
+		if strings.TrimSpace(m.From) == "" {
+			detail = fmt.Sprintf("里程碑 %s：本次新增 → %s", m.ID, m.To)
+		}
+		out = append(out, trigger{Kind: "milestoneCompleted", Detail: detail})
 	}
 	return out
 }

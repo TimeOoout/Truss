@@ -8,7 +8,7 @@
 // 技术路线：只用标准库 encoding/json；诊断结构与 manifest.Violation 同形
 // （ruleId / severity / path / message），方便 TWC / MCP / 页面复用同一套展示。
 //
-// truss: v2.7.10-alpha
+// truss: v2.7.12-alpha
 
 package project
 

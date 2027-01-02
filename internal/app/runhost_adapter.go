@@ -3,7 +3,7 @@
 // runhost 持有执行管线；这里把 stack 的活动 run 注册、审批撤销、scheduler 调用与
 // builtin 表显式注入，供主 runtime 与 builtin-only fork 共用同一条执行路径。
 //
-// truss: v2.5.8-alpha
+// truss: v2.7.12-alpha
 
 package app
 

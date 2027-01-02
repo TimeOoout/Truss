@@ -61,8 +61,8 @@ func TestNewProjectDefaultWorkflowHasDescription(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw := files["truss.project/workflows/default.json"]
-	if string(raw) != DefaultWorkflowJSON {
-		t.Fatalf("默认 workflow 应使用 DefaultWorkflowJSON: %s", raw)
+	if string(raw) != GovernanceDefaultWorkflowJSON {
+		t.Fatalf("默认（governance）workflow 应使用 GovernanceDefaultWorkflowJSON: %s", raw)
 	}
 	dag, vs := project.ParseWorkflowDAG(raw)
 	if dag == nil || len(vs) != 0 {
@@ -70,6 +70,18 @@ func TestNewProjectDefaultWorkflowHasDescription(t *testing.T) {
 	}
 	if strings.TrimSpace(dag.Description) == "" {
 		t.Fatal("默认 workflow 应带用途说明")
+	}
+	builtins := map[string]bool{}
+	for _, n := range dag.Nodes {
+		builtins[n.Builtin] = true
+	}
+	if !builtins["project-check"] || !builtins["mode-boundary"] {
+		t.Fatalf("governance 默认 workflow 应含 project-check 与 mode-boundary: %+v", dag.Nodes)
+	}
+	// DefaultWorkflowJSON 仍是最小兼容预设，不被本次改动改变。
+	legacy, lvs := project.ParseWorkflowDAG([]byte(DefaultWorkflowJSON))
+	if legacy == nil || len(lvs) != 0 || len(legacy.Nodes) != 1 || legacy.Nodes[0].Builtin != "project-check" {
+		t.Fatalf("DefaultWorkflowJSON 应保持最小 project-check 预设: %+v %v", legacy, lvs)
 	}
 }
 
@@ -400,8 +412,19 @@ func TestNewProjectFilesGovernanceAndCustomAgents(t *testing.T) {
 	if _, ok := files["truss.project/architecture.json"]; ok {
 		t.Fatal("governance 不应生成 architecture.json")
 	}
-	if string(files["truss.project/workflows/default.json"]) != DefaultWorkflowJSON {
-		t.Fatalf("governance default workflow 应保持最小预设: %s", files["truss.project/workflows/default.json"])
+	if string(files["truss.project/workflows/default.json"]) != GovernanceDefaultWorkflowJSON {
+		t.Fatalf("governance default workflow 应使用 GovernanceDefaultWorkflowJSON: %s", files["truss.project/workflows/default.json"])
+	}
+	govDag, govVs := project.ParseWorkflowDAG(files["truss.project/workflows/default.json"])
+	if govDag == nil || len(govVs) != 0 {
+		t.Fatalf("governance default workflow 应合法: %v", govVs)
+	}
+	govBuiltins := map[string]bool{}
+	for _, n := range govDag.Nodes {
+		govBuiltins[n.Builtin] = true
+	}
+	if !govBuiltins["project-check"] || !govBuiltins["mode-boundary"] {
+		t.Fatalf("governance default workflow 应含 project-check 与 mode-boundary: %+v", govDag.Nodes)
 	}
 	var spec map[string]any
 	if err := json.Unmarshal(files["truss.project/project.json"], &spec); err != nil {
@@ -480,5 +503,80 @@ func TestNewProjectFilesEmbeddedMode(t *testing.T) {
 	}
 	if got := string(files["AGENTS.md"]); !strings.Contains(got, "embedded demo") || !strings.HasPrefix(got, AgentsBlockBegin+"\n") {
 		t.Fatalf("embedded AGENTS.md 应含 base + overlay 托管块: %q", got)
+	}
+}
+
+func TestGovernanceDefaultWorkflowIncludesModeBoundary(t *testing.T) {
+	// 模式映射：governance/空值使用含 mode-boundary 的 governance 预设；
+	// framework/embedded 保持各自预设；非法值由项目校验报 MODE-001，这里回退 governance 预设。
+	if got := DefaultWorkflowJSONForMode("governance"); got != GovernanceDefaultWorkflowJSON {
+		t.Fatalf("governance 预设不对: %s", got)
+	}
+	for _, mode := range []string{"", "  Governance  "} {
+		if got := DefaultWorkflowJSONForMode(mode); got != GovernanceDefaultWorkflowJSON {
+			t.Fatalf("mode %q 应回退 governance 预设: %s", mode, got)
+		}
+	}
+	if got := DefaultWorkflowJSONForMode("framework"); got != FrameworkDefaultWorkflowJSON {
+		t.Fatalf("framework 预设不应改变: %s", got)
+	}
+	if got := DefaultWorkflowJSONForMode("embedded"); got != EmbeddedDefaultWorkflowJSON {
+		t.Fatalf("embedded 预设不应改变: %s", got)
+	}
+	if got := DefaultWorkflowJSONForMode("bogus"); got != GovernanceDefaultWorkflowJSON {
+		t.Fatalf("非法 mode 应回退 governance 预设: %s", got)
+	}
+
+	dag, vs := project.ParseWorkflowDAG([]byte(GovernanceDefaultWorkflowJSON))
+	if dag == nil || len(vs) != 0 {
+		t.Fatalf("governance default workflow 应合法: %v", vs)
+	}
+	if len(dag.Nodes) != 2 || dag.Nodes[0].Builtin != "project-check" || dag.Nodes[1].Builtin != "mode-boundary" {
+		t.Fatalf("governance default workflow 节点顺序应为 project-check → mode-boundary: %+v", dag.Nodes)
+	}
+	if len(dag.Nodes[1].After) != 1 || dag.Nodes[1].After[0] != dag.Nodes[0].ID {
+		t.Fatalf("mode-boundary 应 after project-check: %+v", dag.Nodes[1])
+	}
+	if strings.TrimSpace(dag.Description) == "" {
+		t.Fatal("governance default workflow 应带用途说明")
+	}
+
+	// governance 新项目骨架加入 architecture.json#governance.forbidTrussRuntime=true 后，
+	// default workflow 必须仍包含 mode-boundary（否则 GOV-002 不会执行），且项目静态校验通过。
+	files, err := NewProjectFiles("gov-demo", nil, nil, false, "base {{name}}", nil, ProjectOptions{
+		Mode: project.DevelopmentModeGovernance,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(files["truss.project/workflows/default.json"]) != GovernanceDefaultWorkflowJSON {
+		t.Fatalf("governance 新项目应生成 GovernanceDefaultWorkflowJSON: %s", files["truss.project/workflows/default.json"])
+	}
+	files["truss.project/architecture.json"] = []byte(`{"schemaVersion":"twc/v1","governance":{"forbidTrussRuntime":true}}` + "\n")
+	wfDag, wfVs := project.ParseWorkflowDAG(files["truss.project/workflows/default.json"])
+	if wfDag == nil || len(wfVs) != 0 {
+		t.Fatalf("governance default workflow 应合法: %v", wfVs)
+	}
+	hasModeBoundary := false
+	for _, n := range wfDag.Nodes {
+		if n.Builtin == "mode-boundary" {
+			hasModeBoundary = true
+		}
+	}
+	if !hasModeBoundary {
+		t.Fatalf("forbidTrussRuntime=true 的 governance 新项目 default workflow 必须包含 mode-boundary: %+v", wfDag.Nodes)
+	}
+	root := t.TempDir()
+	for rel, raw := range files {
+		abs := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(abs, raw, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if rep := project.CheckProjectDir(filepath.Join(root, project.DirName)); !rep.OK {
+		t.Fatalf("带 governance.forbidTrussRuntime 配置的 governance 新项目应通过 project check: %v", rep.Violations)
 	}
 }

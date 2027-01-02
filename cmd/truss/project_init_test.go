@@ -188,11 +188,84 @@ func TestProjectInitModeOverridesTemplateModeAndPreservesExistingAgents(t *testi
 	if _, err := os.Stat(filepath.Join(dir, "truss.project", "architecture.json")); !os.IsNotExist(err) {
 		t.Fatal("governance 覆盖后不应生成 architecture.json")
 	}
-	if got := mustReadFile(t, filepath.Join(dir, "truss.project", "workflows", "default.json")); got != tplWorkflow {
-		t.Fatalf("非 framework 模式下不应改写模板 workflow: %s", got)
+	if _, err := os.Stat(filepath.Join(dir, "truss.project", "embed.json")); !os.IsNotExist(err) {
+		t.Fatal("governance 覆盖后不应生成 embed.json")
+	}
+	// governance 初始化应在保留模板原有节点/description 的前提下末尾串接 mode-boundary（CR-399）。
+	wfRaw := mustReadFile(t, filepath.Join(dir, "truss.project", "workflows", "default.json"))
+	wfDag, wfVs := project.ParseWorkflowDAG([]byte(wfRaw))
+	if wfDag == nil || len(wfVs) != 0 {
+		t.Fatalf("补齐 mode-boundary 后的 default workflow 应合法: %v", wfVs)
+	}
+	if wfDag.Description != "custom" {
+		t.Fatalf("模板 workflow description 应保留: %q", wfDag.Description)
+	}
+	if len(wfDag.Nodes) != 2 || wfDag.Nodes[0].ID != "check" || wfDag.Nodes[0].Builtin != "project-check" {
+		t.Fatalf("模板原有节点应保留: %+v", wfDag.Nodes)
+	}
+	last := wfDag.Nodes[1]
+	if last.ID != "mode-boundary" || last.Builtin != "mode-boundary" || len(last.After) != 1 || last.After[0] != "check" {
+		t.Fatalf("governance 应在模板 workflow 末尾串接 mode-boundary: %+v", last)
 	}
 	if rep := project.CheckProjectDir(filepath.Join(dir, "truss.project")); !rep.OK {
 		t.Fatalf("生成项目应通过校验: %v", rep.Violations)
+	}
+}
+
+func TestProjectInitGovernanceModeScaffoldsModeBoundary(t *testing.T) {
+	root := newProjectTestTemp(t)
+
+	// 内置 minimal 模板 + -mode governance：保留模板节点，末尾补齐 mode-boundary。
+	minDir := filepath.Join(root, "gov-init")
+	out, code := captureStdoutCode(func() int { return runProjectInit([]string{"-template", "minimal", "-mode", "governance", minDir}) })
+	if code != 0 {
+		t.Fatalf("project init -mode governance exit=%d out=%s", code, out)
+	}
+	if got := projectJSONMap(t, minDir)["developmentMode"]; got != "governance" {
+		t.Fatalf("developmentMode=%v", got)
+	}
+	agents := mustReadFile(t, filepath.Join(minDir, "AGENTS.md"))
+	if !strings.Contains(agents, "开发模式：governance") || !strings.HasPrefix(agents, projecttemplates.AgentsBlockBegin+"\n") {
+		t.Fatalf("governance overlay/托管块缺失: %q", agents)
+	}
+	for _, rel := range []string{"architecture.json", "embed.json"} {
+		if _, err := os.Stat(filepath.Join(minDir, "truss.project", rel)); !os.IsNotExist(err) {
+			t.Fatalf("governance 不应生成 %s", rel)
+		}
+	}
+	builtins := defaultWorkflowBuiltins(t, minDir)
+	if !builtins["project-check"] || !builtins["mode-boundary"] || len(builtins) != 2 {
+		t.Fatalf("governance 应补齐 project-check + mode-boundary: %v", builtins)
+	}
+	minWf := mustReadFile(t, filepath.Join(minDir, "truss.project", "workflows", "default.json"))
+	if !strings.Contains(minWf, `"id": "check"`) || !strings.Contains(minWf, `"builtin": "project-check"`) {
+		t.Fatalf("minimal 模板原有节点应保留: %s", minWf)
+	}
+	if rep := project.CheckProjectDir(filepath.Join(minDir, "truss.project")); !rep.OK {
+		t.Fatalf("governance 项目应通过校验: %v", rep.Violations)
+	}
+
+	// 内置 dev-workflow 模板 + -mode governance：check→fix→test 保留，末尾串接 mode-boundary。
+	devDir := filepath.Join(root, "gov-dev-init")
+	if _, code := captureStdoutCode(func() int {
+		return runProjectInit([]string{"-template", "dev-workflow", "-mode", "governance", devDir})
+	}); code != 0 {
+		t.Fatalf("project init dev-workflow -mode governance exit=%d", code)
+	}
+	devWf := mustReadFile(t, filepath.Join(devDir, "truss.project", "workflows", "default.json"))
+	for _, want := range []string{`"id": "check"`, `"id": "fix"`, `"id": "test"`, `"id": "mode-boundary"`} {
+		if !strings.Contains(devWf, want) {
+			t.Fatalf("dev-workflow + governance 缺少 %s: %s", want, devWf)
+		}
+	}
+	devBuiltins := defaultWorkflowBuiltins(t, devDir)
+	for _, want := range []string{"project-check", "go-test", "mode-boundary"} {
+		if !devBuiltins[want] {
+			t.Fatalf("dev-workflow + governance 缺少 builtin %q: %v", want, devBuiltins)
+		}
+	}
+	if rep := project.CheckProjectDir(filepath.Join(devDir, "truss.project")); !rep.OK {
+		t.Fatalf("dev-workflow + governance 应通过校验: %v", rep.Violations)
 	}
 }
 

@@ -33,9 +33,9 @@ truss project mode governance
 truss project mode framework ./my-app
 ```
 
-- `quickstart` / `new project`：生成 `AGENTS.md`（公共底座 + 当前模式 overlay，带 `<!-- truss:agents:begin -->` / `<!-- truss:agents:end -->` 托管块）、带 `developmentMode` 的 `project.json`；framework 还会生成 `architecture.json` 和含门禁节点的 default workflow；embedded 会生成 `embed.json` 预设（`runtimeVariant: cli-only`、`port: 0`）和含 `mode-boundary` 的 default workflow。
-- `project init -mode`：只写 `truss.project/`；传了 `-mode` 时同时确保项目根 `AGENTS.md` 托管块（块外内容原样保留，不存在则创建）；framework 同时补齐缺失的 `architecture.json` 与 default workflow 门禁节点，embedded 同时补齐缺失的 `embed.json` 与 `mode-boundary` 节点。
-- `truss project mode`：更新 `project.json` 的 `developmentMode`、AGENTS 托管块，以及 framework 缺失时的 `architecture.json` 预设、embedded 缺失时的 `embed.json` 预设；不静默改已有 workflow/其他文件，并打印需要同步的 workflow/架构/嵌入配置/记录提示（embedded 只提示缺失的 `mode-boundary` 节点）。模式迁移必须写 accepted devnote 并完成独立 CR。
+- `quickstart` / `new project`：生成 `AGENTS.md`（公共底座 + 当前模式 overlay，带 `<!-- truss:agents:begin -->` / `<!-- truss:agents:end -->` 托管块）、带 `developmentMode` 的 `project.json`；framework 还会生成 `architecture.json` 和含门禁节点的 default workflow；embedded 会生成 `embed.json` 预设（`runtimeVariant: cli-only`、`port: 0`）和含 `mode-boundary` 的 default workflow；governance 的 default workflow 为 `project-check` → `mode-boundary`（无 governance 配置时直接通过，开启 `forbidTrussRuntime` 后 GOV-002 生效）。
+- `project init -mode`：只写 `truss.project/`；传了 `-mode` 时同时确保项目根 `AGENTS.md` 托管块（块外内容原样保留，不存在则创建）；framework 同时补齐缺失的 `architecture.json` 与 default workflow 门禁节点，embedded 同时补齐缺失的 `embed.json` 与 `mode-boundary` 节点，governance 补齐缺失的 `mode-boundary` 节点。
+- `truss project mode`：更新 `project.json` 的 `developmentMode`、AGENTS 托管块，以及 framework 缺失时的 `architecture.json` 预设、embedded 缺失时的 `embed.json` 预设；不静默改已有 workflow/其他文件，并打印需要同步的 workflow/架构/嵌入配置/记录提示（embedded/governance 只提示缺失的 `mode-boundary` 节点）。模式迁移必须写 accepted devnote 并完成独立 CR。
 - `--agents <文件>`：保持原样复制自定义 AGENTS；不添加托管块（即使同时传了 `--mode`，`developmentMode` 仍按 `--mode` 写入）。
 - 已有 AGENTS 没有标记时，更新只在文件末尾追加托管块；标记损坏/重复时命令失败，不会覆盖原内容。
 
@@ -86,12 +86,13 @@ framework 必须维护 `truss.project/architecture.json`（严格 JSON，未知�
 }
 ```
 
-- 路径 glob：`/` 分隔；`*` 段内匹配、`**` 任意深度；Windows `\` 自动归一化。
+- 路径 glob：`/` 分隔；`*` 段内匹配（不跨 `/`）、`**` 任意深度（0 个或多个路径段）、`?` 匹配单个字符；Windows `\` 自动归一化；空路径段（`//`、结尾 `/`）与 `.` 段在匹配前清理。`project check`/`arch-check` 与 `decision-gate`/`review-gate` 使用同一语义。
 - `sourceRoots` + `layers`：同一文件不能命中多个 layer；`sourceRoots` 下的文件必须归属某个 layer（`ARCH-002`）。
 - `importRules`：匹配 `from` 的 Go 文件 import 命中 `forbid` 时报 `ARCH-001`（v1 静态扫描非测试 Go 文件；`_test.go` 跳过，与仓库分层检查口径一致；Python/JS/wasm 的 import 规则按语言后续补齐）。
+- 跨插件直接 import：通用框架预设只内置“插件/SDK 不得 import 宿主 `internal/`”规则；插件之间不直接 import 的约定由契约测试与独立 CR/review 把关。若项目需要机器门禁，可在 `importRules` 中按实际 Go 模块路径增加具体条目（`from` 插件路径、`forbid` 其他插件/模块路径），泛型预设无法枚举任意项目的模块前缀。
 - `sensitivePaths`：大改 CR 门禁触发路径；`decisionPaths`：决策记录门禁触发路径。两者都必须包含 `truss.project/architecture.json`。
 - `guards.review`：默认 `maxFiles=10`、`maxChangedLines=500`；`baselineRef` 为空自动取基线；`excludePaths` 只影响文件数/行数阈值统计，不豁免敏感路径触发。`guards.review`/`guards.decision` 不提供 `enabled` 关闭开关；调参本身是修改敏感/决策文件，会触发门禁。
-- `governance`（可选）：`{"forbidTrussRuntime": true}` 用于 governance 模式的 `GOV-002` 检查。
+- `governance`（可选）：`{"forbidTrussRuntime": true}` 用于 governance 模式的 `GOV-002` 检查；新 governance 项目的 default workflow 已含 `mode-boundary`，因此配置后默认 workflow 会真实执行该检查。
 - v1 的完整字段表、`ARCH-000` 与 `MODE-002/003` 语义见 [docs/twc-schemas.md](twc-schemas.md) 与 0116 §4.1。
 - `truss project check` 与 framework default workflow 的 `arch-check` 都会执行静态规则；`truss explain ARCH-001` 可查修复说明。
 
@@ -99,7 +100,7 @@ framework 必须维护 `truss.project/architecture.json`（严格 JSON，未知�
 
 framework 的 default workflow 必须包含 `arch-check`、`decision-gate`、`review-gate` 三个 builtin 节点；否则 `project check` 报 `MODE-003`。两个门禁共用同一份“未评审改动”范围，基于 git 基线计算：
 
-1. 候选基线：`guards.review.baselineRef`（非空时）与 `.codereview/*/round.json` 中最新 accepted CR 的 `headCommit`；两者都须是当前 `HEAD` 的祖先；都存在时取**较新（后代）**者。
+1. 候选基线：`guards.review.baselineRef`（非空时，可为 commit/tag）与 `.codereview/*/round.json` 中最新 accepted CR 的 `headCommit`（必须是 7–40 位十六进制提交哈希，不接受 `HEAD`/分支/tag 等会移动的符号引用）；两者都须是当前 `HEAD` 的祖先；都存在时取**较新（后代）**者。
 2. 若二者都不存在：使用 git 根提交（`git rev-list --max-parents=0 HEAD`）。
 3. 未评审改动 = `<baseline>..工作树`（含已提交、已暂存/未暂存与未跟踪文件）；项目根需为 git 仓库根。
 4. 门禁依赖 git 历史；`quickstart` 不自动执行 `git init`/commit。错误会提示初始化/提交基线或设置 `baselineRef`。
@@ -109,7 +110,7 @@ framework 的 default workflow 必须包含 `arch-check`、`decision-gate`、`re
 触发条件（任一）：
 
 - 未评审改动触及 `decisionPaths`；
-- `ROADMAP.md` 中有里程碑由非“已完成”变为“已完成”；
+- `ROADMAP.md` 中有里程碑由非“已完成”变为“已完成”，或未评审窗口内**新增且当前为“已完成”**的里程碑；
 - `project.json#developmentMode` 相对基线发生变化。
 
 触发时必须有状态 `accepted` 的 `.devnote/*.md` 记录，且满足：与当前 active write round 的 `roundId` 一致，或该 devnote 文件本身在本次未评审改动中；完成里程碑还必须被该 devnote 的 `milestones` 引用。缺记录报 `DEC-001`，记录不 accepted/关联或覆盖缺失报 `DEC-002`。
@@ -129,11 +130,13 @@ framework 的 default workflow 必须包含 `arch-check`、`decision-gate`、`re
 
 - `status=accepted`、`acceptance.outcome=accepted`、验收日期/证据非空；
 - `reviewer`、`verifier` 非空；
-- `baseCommit`/`headCommit` 可解析且为先后祖先关系，`headCommit` 是当前 `HEAD` 祖先；
+- `baseCommit`/`headCommit` 是 7–40 位十六进制提交哈希（不接受 `HEAD`/分支/tag/表达式），可解析且为先后祖先关系，`headCommit` 是当前 `HEAD` 祖先；
 - findings 中 P0/P1/P2 全部 `fixed`；
 - 使用 `.codereview/ledger.json` 的项目还需 `cr-ledger-check` 通过。
 
 不满足时：无 accepted CR 或触发条件成立报 `REV-001`；记录无效/未修阻塞项报 `REV-002`。CR 验收后其 `headCommit` 成为新基线；剩余改动若仅为排除路径/文档/记录或低于阈值，default workflow 通过。
+
+`decision-gate` 与 `review-gate` 都会在使用最新 accepted CR 的 `headCommit` 作为基线前校验该记录的验收状态与 P0–P2 修复；无效记录报 `REV-002`，不会静默使用或回退到更早轮次。
 
 典型流程：
 
@@ -151,14 +154,14 @@ framework 的 default workflow 必须包含 `arch-check`、`decision-gate`、`re
 
 ## 5. 其他 framework 检查（逐步启用）
 
-- `plugin-check`（builtin）：扫描项目内 `plugins/`、`truss-plugins/` 的 `plugin.json`，检查 tool description/schema（`SCHEMA-001/002`：`SCHEMA-001` 管 tool description 与 input/output schema 顶层结构，`SCHEMA-002` 管 properties 字段描述/type/required），并报告 Go 导出符号缺少 doc comment（`DOC-001`，warning）与单文件 >800 行/25KB（`SIZE-001`，warning）。仅 warning 时 builtin 成功。
-- `truss plugin new <dir>`：生成最小 Python 插件骨架（合规 `plugin.json`、`plugin.py`、`README.md`），用于起步。
+- `plugin-check`（builtin）：扫描项目内 `plugins/`、`truss-plugins/` 的 `plugin.json`，检查 tool/字段 schema 与描述（`SCHEMA-001`：tool 缺 description、input/output schema 顶层结构、properties 字段缺 description/type 或 `required` 非法）以及项目级 config 覆盖值类型（`SCHEMA-002`，对照扫描到的插件 `config` 声明；required 仍由运行时兜底），并报告 Go 导出符号缺少 doc comment（`DOC-001`，warning）与单文件 >800 行/25KB（`SIZE-001`，warning）。仅 warning 时 builtin 成功。
+- `truss plugin new <dir>`：生成最小 Python 插件骨架（合规 `plugin.json`、`plugin.py`、`test_plugin.py`、`README.md`），用于起步；`test_plugin.py` 覆盖 echo 成功与参数错误路径。
 - 导出检查（`export-check`）与插件契约检查在 `truss project export` 能力落地后接入；`embed-smoke`/`EMBED-003` 依赖 devnote 0100 的嵌入运行时，当前不启用。
 
 ## 6. embedded / governance 轻量边界
 
 - **embedded**：`embed.json` v1 配置（`schemaVersion=twc/v1`、非空 `trussVersion`、`runtimeVariant` 默认 `cli-only` 或 `full`、非空 `dataDir`、必填 `port` 0..65535、可选 `lifecycle`）；`EMBED-001` 禁止宿主 Go 代码 import Truss `internal/`；`EMBED-002` 校验配置。不强制 framework 的 schema/注释/文件大小规则；`embed-smoke` 待 0100 落地后启用。
-- **governance**：默认不启用 framework 规则；可在 `architecture.json` 配置 `importRules`（`GOV-001`）与 `governance.forbidTrussRuntime`（`GOV-002`），也可显式添加 gates 节点/guards 做 opt-in；生产代码不应依赖 Truss 运行时/宿主，除非项目明确选择其他模式。
+- **governance**：默认不启用 framework 规则；可在 `architecture.json` 配置 `importRules`（`GOV-001`）与 `governance.forbidTrussRuntime`（`GOV-002`），也可显式添加 gates 节点/guards 做 opt-in；生产代码不应依赖 Truss 运行时/宿主，除非项目明确选择其他模式。新 governance 项目的 default workflow 已含 `mode-boundary`；旧项目或自定义模板若没有该节点，`truss project mode governance` 会提示手工补齐。
 - `truss project check` 负责静态 mode/architecture 校验；`mode-boundary`（builtin）对 embedded/governance 执行上述边界检查，framework 下返回 skipped。
 
 ## 7. 规则速查

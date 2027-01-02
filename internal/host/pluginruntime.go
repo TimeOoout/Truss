@@ -3,7 +3,7 @@
 // factory 的 runtime/wasm/python 接线、WASM capability 回调与重载后的指针替换仍在 app stack；
 // 这里承接可独立测试的清单→token/scheduler/policy/host 构建。
 //
-// truss: v2.5.8-alpha
+// truss: v2.7.12-alpha
 
 package host
 
@@ -114,8 +114,9 @@ func NewPluginRuntimeFactory(deps PluginFactoryDeps, dirs, pluginDirs map[string
 		opts := []runtime.ExecOption{
 			runtime.WithWorkDir(pluginDirs[key], dirs[key]),
 			runtime.WithToken(pt),
-			// CI/冷缓存下 go build 类插件工具可能超过 30s；给工具调用 2 分钟预算。
-			runtime.WithTimeouts(0, 0, 2*time.Minute),
+			// 工作流 test 节点超时 600s；CI/冷缓存下 go build / go test ./... 可能超过 2 分钟，
+			// 工具调用预算与节点上限对齐为 10 分钟。UI/CLI/MCP 各有更短的调用方 ctx 超时。
+			runtime.WithTimeouts(0, 0, 10*time.Minute),
 			runtime.WithEnv(
 				"TRUSS_HOST_ADDR="+deps.HostAddr,
 				"TRUSS_HOST_TOKEN="+pt,

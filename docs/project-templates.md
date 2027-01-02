@@ -13,7 +13,7 @@ truss project init [-template 名称|目录] [-templates-dir 根目录] [-mode f
 
 - 不写 `[项目目录]` 时为当前目录；生成的目录固定为 `<项目目录>/truss.project/`；
 - `-force`：允许覆盖已存在的 `truss.project`；没有它时若目标已存在则报错退出；
-- `-mode`（可选）：写入 `project.json#developmentMode` 并确保项目根 `AGENTS.md` 托管块（块外内容保留，不存在则创建）；framework 同时生成 `architecture.json` 预设，embedded 同时生成 `embed.json` 预设，并在模板 default workflow 末尾补齐缺失的门禁/边界节点（保留原节点、inputs、description）；不传 `-mode` 保持模板原样；
+- `-mode`（可选）：写入 `project.json#developmentMode` 并确保项目根 `AGENTS.md` 托管块（块外内容保留，不存在则创建）；framework 同时生成 `architecture.json` 预设，embedded 同时生成 `embed.json` 预设，并在模板 default workflow 末尾补齐缺失的门禁/边界节点（framework：arch-check 等；embedded/governance：mode-boundary；保留原节点、inputs、description）；不传 `-mode` 保持模板原样；
 - 写完后调用 `twc/project.CheckProjectDir` 校验，不通过则打印规则诊断并返回失败；
 - 不执行模板里的任何命令或代码，只读文件。
 

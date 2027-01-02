@@ -2,7 +2,9 @@
 //
 // 复用 internal/contract/records 的 truss.cr-round/v1 解析（records.ParseRound / records.Round），
 // 不新造 CR 格式；选择“最新 accepted CR”按 date/roundId 排序，选中后再校验完整记录，
-// 记录无效时不静默回退到更早轮次。
+// 记录无效时不静默回退到更早轮次。baseCommit/headCommit 只接受 7–40 位 hex 的固定提交哈希
+// （resolveFixedCommit；拒绝 HEAD/分支/tag/HEAD~0 等符号引用）。decision-gate 与 review-gate
+// 都通过 validateLatestAcceptedCR 在选用该基线前完成同一口径的校验（CR-397/CR-401）。
 //
 // truss: v2.7.12-alpha
 
@@ -22,7 +24,7 @@ import (
 )
 
 // crRecord 是一份 .codereview/<dir>/round.json；Round 是宽松 JSON 解析结果（用于选择基线），
-// ParseErr 是 records.ParseRound 的完整记录契约校验结果（仅在 review-gate 校验时使用）。
+// ParseErr 是 records.ParseRound 的完整记录契约校验结果（两个门禁校验最新 accepted CR 时都使用）。
 type crRecord struct {
 	Dir      string
 	Path     string // 相对项目根：.codereview/<dir>/round.json
@@ -46,7 +48,7 @@ func crRecordFixSteps() []string {
 	return []string{
 		"按 cr 流程修复 .codereview/<round>/round.json：status=\"accepted\"、acceptance.outcome=\"accepted\" 且 date/evidence 非空、reviewer/verifier 非空",
 		"P0–P2 findings 全部修复为 status=\"fixed\" 并补 disposition/evidence（P3 未修也需 disposition/evidence）",
-		"确认 baseCommit 是 headCommit 的祖先且 headCommit 是当前 HEAD 的祖先；评审提交合入/变基后更新 round.json 的提交号",
+		"baseCommit/headCommit 必须是 7–40 位 hex 的固定提交 SHA（短/完整 SHA 均可；不接受 HEAD/分支/tag/HEAD~0 等符号引用）；确认 baseCommit 是 headCommit 的祖先且 headCommit 是当前 HEAD 的祖先，评审提交合入/变基后更新 round.json 的提交号",
 		"重新完成独立验收（有 .codereview/ledger.json 时更新并 render/check）",
 		"重跑 truss run -workflow default .",
 	}
@@ -161,8 +163,8 @@ func crSummaryFromRecord(rec *crRecord) *crSummary {
 
 // validateAcceptedCR 校验最新 accepted CR 的完整记录与提交关系（0116 §4.8）：
 // status=accepted、acceptance 非空且 outcome=accepted、date/evidence 非空、reviewer/verifier 非空、
-// baseCommit/headCommit 可解析且 base 是 head 祖先、head 是当前 HEAD 祖先、P0–P2 findings 全部 fixed。
-// 返回的问题列表为空表示通过；error 仅用于 git 基础设施失败或上下文取消。
+// baseCommit/headCommit 是 7–40 位 hex 的固定提交哈希且 base 是 head 祖先、head 是当前 HEAD 祖先、
+// P0–P2 findings 全部 fixed。返回的问题列表为空表示通过；error 仅用于 git 基础设施失败或上下文取消。
 func validateAcceptedCR(ctx context.Context, root, head string, rec *crRecord) ([]string, error) {
 	var problems []string
 	r := rec.Round
@@ -203,12 +205,12 @@ func validateAcceptedCR(ctx context.Context, root, head string, rec *crRecord) (
 	if baseRaw == "" {
 		problems = append(problems, "baseCommit 为空")
 	} else {
-		sha, ok, err := resolveCommit(ctx, root, baseRaw)
+		sha, reason, err := resolveFixedCommit(ctx, root, baseRaw)
 		if err != nil {
 			return nil, err
 		}
-		if !ok {
-			problems = append(problems, fmt.Sprintf("baseCommit %q 无法解析为提交", baseRaw))
+		if sha == "" {
+			problems = append(problems, fmt.Sprintf("baseCommit %q %s", baseRaw, reason))
 		} else {
 			baseSHA = sha
 		}
@@ -216,12 +218,12 @@ func validateAcceptedCR(ctx context.Context, root, head string, rec *crRecord) (
 	if headRaw == "" {
 		problems = append(problems, "headCommit 为空")
 	} else {
-		sha, ok, err := resolveCommit(ctx, root, headRaw)
+		sha, reason, err := resolveFixedCommit(ctx, root, headRaw)
 		if err != nil {
 			return nil, err
 		}
-		if !ok {
-			problems = append(problems, fmt.Sprintf("headCommit %q 无法解析为提交", headRaw))
+		if sha == "" {
+			problems = append(problems, fmt.Sprintf("headCommit %q %s", headRaw, reason))
 		} else {
 			headSHA = sha
 			anc, aerr := isAncestor(ctx, root, sha, head)
@@ -252,4 +254,30 @@ func validateAcceptedCR(ctx context.Context, root, head string, rec *crRecord) (
 		}
 	}
 	return problems, nil
+}
+
+// validateLatestAcceptedCR 是 decision-gate 与 review-gate 共用的“最新 accepted CR 有效性”校验入口：
+// 只要存在最新 accepted CR（它会被用于基线），就按 validateAcceptedCR 的同一口径校验；无效时填充
+// rep.Problems 并返回 REV-002（不静默使用无效记录，也不回退到更早轮次）。没有 accepted CR 时直接通过。
+func validateLatestAcceptedCR(ctx context.Context, root string, base *baselineInfo, rep *gateReport) error {
+	if base == nil || base.LatestAcceptedCR == nil {
+		return nil
+	}
+	problems, err := validateAcceptedCR(ctx, root, base.Head, base.LatestAcceptedCR)
+	if err != nil {
+		return err
+	}
+	if len(problems) == 0 {
+		return nil
+	}
+	rec := base.LatestAcceptedCR
+	if rep != nil {
+		rep.Problems = problems
+	}
+	return &gateError{
+		RuleID:   ruleREV002,
+		Path:     rec.Path,
+		Message:  fmt.Sprintf("最新 accepted CR %s 的记录无效：%s；当前 HEAD %s，基线 %s（来源 %s）", rec.displayID(), strings.Join(problems, "；"), shortSHA(base.Head), shortSHA(base.Commit), base.Source),
+		FixSteps: crRecordFixSteps(),
+	}
 }

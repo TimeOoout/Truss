@@ -3,7 +3,7 @@
 // 语言无关：只生成 truss 的治理骨架（truss.project/、truss.workspace/、ROADMAP.md、AGENTS.md、
 // .devnote/.codereview 骨架），不生成实现语言源码，不启动宿主、不安装插件。
 //
-// truss: v2.7.11-alpha
+// truss: v2.7.12-alpha
 package main
 
 import (

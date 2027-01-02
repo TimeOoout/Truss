@@ -17,7 +17,7 @@ truss project check .
 truss roadmap check .
 ```
 
-从 v2-23 起，`quickstart` / `new project` 支持 `--mode governance|embedded|framework`，默认写入 `governance`。`--mode framework` 会额外生成 `truss.project/architecture.json` 和带 `arch-check` / `plugin-check` / `decision-gate` / `review-gate` 的 default workflow；`--mode embedded` 会生成 `truss.project/embed.json` 预设与带 `mode-boundary` 的 default workflow；`AGENTS.md` 由公共底座 + 当前模式 overlay 组成并放在托管块中。已有项目用 `truss project mode <mode>` 切换（先写 accepted devnote，再走独立 CR）；详细字段、阈值与门禁修复流程见 [docs/development-modes.md](development-modes.md)。
+从 v2-23 起，`quickstart` / `new project` 支持 `--mode governance|embedded|framework`，默认写入 `governance`。`--mode framework` 会额外生成 `truss.project/architecture.json` 和带 `arch-check` / `plugin-check` / `decision-gate` / `review-gate` 的 default workflow；`--mode embedded` 会生成 `truss.project/embed.json` 预设与带 `mode-boundary` 的 default workflow；governance 的 default workflow 也含 `project-check` + `mode-boundary`（未配置 `governance.forbidTrussRuntime` 时直接通过，配置后 GOV-002 生效）；`AGENTS.md` 由公共底座 + 当前模式 overlay 组成并放在托管块中。已有项目用 `truss project mode <mode>` 切换（先写 accepted devnote，再走独立 CR）；详细字段、阈值与门禁修复流程见 [docs/development-modes.md](development-modes.md)。
 
 把项目根目录的 **`AGENTS.md` + `ROADMAP.md`** 交给你的 coding agent 即可开始。`AGENTS.md` 告诉 agent：纯问答/只读不需要 round；准备修改文件时 `truss twc context` → `truss twc round start --access write` → `truss run -workflow <id> .` → `truss twc round finish`；需要常驻宿主时 agent 或你可以用 `truss serve -daemon` 后台启动，并用 `truss status` 检查。
 

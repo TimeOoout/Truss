@@ -1,10 +1,13 @@
 // 本文件（plugin_new.go）：`truss plugin new` —— 生成最小可运行 Python 插件骨架（v2-26）。
 //
-// 生成物只有三个文件：plugin.json（合规 name/version/publisher/tools，tool 与字段都带 description）、
-// plugin.py（truss_sdk 的 Plugin/Tool/serve + echo 示例，公开函数带 docstring）与 README.md。
+// 生成物四个文件：plugin.json（合规 name/version/publisher/tools，tool 与字段都带 description）、
+// plugin.py（truss_sdk 的 Plugin/Tool/serve + echo 示例，公开函数带 docstring）、
+// test_plugin.py（纯标准库 unittest，stub truss_sdk 后验证 echo 与 manifest 一致，无需安装）与 README.md。
 // 生成前用 build.Assemble + manifest 校验兜底，保证骨架能直接 `truss build --target=python`；
 // 命令不依赖宿主、不写 truss.project/，由作者决定把骨架放到 truss-plugins/<dir> 还是独立目录。
-// 目标目录非空时默认拒绝，-force 只覆盖三个生成文件、保留其它文件。
+// 目标目录非空时默认拒绝，-force 只覆盖四个生成文件、保留其它文件。
+// 安全边界（CR-400）：目标目录、其祖先与每个目标文件都做逐组件 Lstat，任何 symlink/junction 或
+// 非普通文件都拒绝写入；写入复用 newproject.go 的 safeWriteNewFile。
 //
 // truss: v2.7.12-alpha
 
@@ -50,7 +53,7 @@ type pluginNewOptions struct {
 // usagePluginNew 打印子命令用法。
 func usagePluginNew() {
 	fmt.Fprintln(os.Stderr, "用法: truss plugin new [-force] [-name 名称] [-publisher 发布者] [-version 版本] <目录>")
-	fmt.Fprintln(os.Stderr, "      生成最小可运行 Python 插件骨架（plugin.json / plugin.py / README.md）；")
+	fmt.Fprintln(os.Stderr, "      生成最小可运行 Python 插件骨架（plugin.json / plugin.py / test_plugin.py / README.md）；")
 	fmt.Fprintln(os.Stderr, "      目标目录非空时拒绝写入，加 -force 覆盖同名生成文件（保留其它文件）。")
 	fmt.Fprintln(os.Stderr, "      名称默认取目录名清洗后的小写连字符形式；显式 -name 只接受小写字母、数字与连字符。")
 }
@@ -59,7 +62,7 @@ func usagePluginNew() {
 func runPluginNew(args []string) int {
 	fs := flag.NewFlagSet("truss plugin new", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	force := fs.Bool("force", false, "目标目录非空时仍写入骨架（覆盖 plugin.json / plugin.py / README.md，保留其它文件）")
+	force := fs.Bool("force", false, "目标目录非空时仍写入骨架（覆盖 plugin.json / plugin.py / test_plugin.py / README.md，保留其它文件）")
 	name := fs.String("name", "", "插件名（默认取目录名清洗；只允许小写字母、数字与连字符）")
 	publisher := fs.String("publisher", defaultPluginNewPublisher, "发布者标识（反向域名或用户名，只能含字母、数字、点、斜杠与连字符）")
 	version := fs.String("version", defaultPluginNewVersion, "插件版本（MAJOR.MINOR.PATCH，例如 0.1.0）")
@@ -163,40 +166,121 @@ func validatePluginPublisher(publisher string) error {
 	return nil
 }
 
-// generatePluginSkeleton 校验目标目录后写入三个骨架文件。
-func generatePluginSkeleton(opts pluginNewOptions) error {
+// pluginNewFile 是一个待写入的骨架文件。
+type pluginNewFile struct {
+	name    string
+	content []byte
+}
+
+// pluginNewSkeletonFiles 按固定顺序生成四个骨架文件。
+func pluginNewSkeletonFiles(opts pluginNewOptions) ([]pluginNewFile, error) {
 	manifestJSON, err := renderPluginNewManifest(opts)
+	if err != nil {
+		return nil, err
+	}
+	return []pluginNewFile{
+		{name: "plugin.json", content: manifestJSON},
+		{name: "plugin.py", content: []byte(renderPluginNewPython(opts.Name))},
+		{name: "test_plugin.py", content: []byte(renderPluginNewTest(opts.Name))},
+		{name: "README.md", content: []byte(renderPluginNewREADME(opts))},
+	}, nil
+}
+
+// generatePluginSkeleton 校验路径安全与目标目录后写入四个骨架文件（CR-400）。
+//
+// 顺序：先渲染/自检清单（纯内存）→ 从目标目录向上检查链接组件 → 非空目录/-force 判定 →
+// 预检所有目标文件（已存在者必须是普通文件，不能是链接/目录）→ safeWriteNewFile 逐个写入。
+// 任何链接/非普通文件都在写入第一个文件之前拒绝，避免部分写入或越界覆盖。
+func generatePluginSkeleton(opts pluginNewOptions) error {
+	files, err := pluginNewSkeletonFiles(opts)
 	if err != nil {
 		return err
 	}
-	python := renderPluginNewPython(opts.Name)
-	readme := renderPluginNewREADME(opts)
-
+	if err := checkPluginNewLinks(opts.Dir); err != nil {
+		return err
+	}
 	if err := preparePluginNewTarget(opts.Dir, opts.Force); err != nil {
 		return err
 	}
-	files := []struct {
-		name    string
-		content []byte
-	}{
-		{"plugin.json", manifestJSON},
-		{"plugin.py", []byte(python)},
-		{"README.md", []byte(readme)},
+	if err := checkPluginNewTargetFiles(opts.Dir, files); err != nil {
+		return err
 	}
 	for _, f := range files {
-		path := filepath.Join(opts.Dir, f.name)
-		if werr := os.WriteFile(path, f.content, 0o644); werr != nil {
-			return fmt.Errorf("写入 %s 失败: %w", filepath.ToSlash(path), werr)
+		if werr := safeWriteNewFile(opts.Dir, f.name, f.content, 0o644); werr != nil {
+			return fmt.Errorf("写入 %s 失败: %w", filepath.ToSlash(filepath.Join(opts.Dir, f.name)), werr)
+		}
+	}
+	return nil
+}
+
+// checkPluginNewLinks 从目标目录 abs 向上逐个 Lstat 已存在的路径组件，拒绝任何 symlink/junction（CR-400）。
+//
+// 只检查目标自身不够：若祖先是 junction（例如 target = junction/child），Lstat(target) 可能看不到链接。
+// 向上逐级检查能在创建任何目录/文件前拦住这类越界写入；尚不存在的组件跳过（由 preparePluginNewTarget 创建）。
+// 目标或祖先若是普通文件/其它非目录也在这里给出明确错误。
+func checkPluginNewLinks(dir string) error {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return fmt.Errorf("解析目标目录 %q 失败: %w", dir, err)
+	}
+	cur := abs
+	for {
+		fi, lerr := os.Lstat(cur)
+		switch {
+		case lerr == nil:
+			if isLinkLike(fi) {
+				return fmt.Errorf("拒绝写入：目标目录或其祖先包含符号链接/junction: %s", filepath.ToSlash(cur))
+			}
+			if !fi.IsDir() {
+				if cur == abs {
+					return fmt.Errorf("目标 %q 已存在且不是目录", filepath.ToSlash(cur))
+				}
+				return fmt.Errorf("目标路径的祖先 %q 不是目录", filepath.ToSlash(cur))
+			}
+		case errors.Is(lerr, os.ErrNotExist):
+			// 目标或其祖先尚不存在：继续向上检查已存在的祖先组件。
+		default:
+			return fmt.Errorf("读取目标路径 %q 失败: %w", filepath.ToSlash(cur), lerr)
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			break
+		}
+		cur = parent
+	}
+	return nil
+}
+
+// checkPluginNewTargetFiles 在写入前预检全部目标文件：已存在的必须是普通文件，
+// 拒绝符号链接/junction、目录、设备等（CR-400）。不存在的文件允许新建。
+func checkPluginNewTargetFiles(dir string, files []pluginNewFile) error {
+	for _, f := range files {
+		path := filepath.Join(dir, f.name)
+		fi, err := os.Lstat(path)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			return fmt.Errorf("读取目标文件 %q 失败: %w", filepath.ToSlash(path), err)
+		}
+		if isLinkLike(fi) {
+			return fmt.Errorf("拒绝写入：目标文件是符号链接/junction: %s", filepath.ToSlash(path))
+		}
+		if !fi.Mode().IsRegular() {
+			return fmt.Errorf("拒绝写入：目标 %s 不是普通文件", filepath.ToSlash(path))
 		}
 	}
 	return nil
 }
 
 // preparePluginNewTarget 确保目标目录可用：不存在则创建；存在且非空时要求 -force；
-// 已存在但不是目录时拒绝。
+// 已存在但不是目录或本身是链接时拒绝（链接/祖先检查由 checkPluginNewLinks 先做）。
 func preparePluginNewTarget(dir string, force bool) error {
-	info, err := os.Stat(dir)
+	info, err := os.Lstat(dir)
 	if err == nil {
+		if isLinkLike(info) {
+			return fmt.Errorf("拒绝写入：目标目录是符号链接/junction: %s", filepath.ToSlash(dir))
+		}
 		if !info.IsDir() {
 			return fmt.Errorf("目标 %q 已存在且不是目录", filepath.ToSlash(dir))
 		}
@@ -205,7 +289,7 @@ func preparePluginNewTarget(dir string, force bool) error {
 			return fmt.Errorf("读取目标目录 %q 失败: %w", filepath.ToSlash(dir), rerr)
 		}
 		if len(entries) > 0 && !force {
-			return fmt.Errorf("目标目录 %q 非空；确认要写入骨架请加 -force（只覆盖 plugin.json / plugin.py / README.md，保留其它文件）", filepath.ToSlash(dir))
+			return fmt.Errorf("目标目录 %q 非空；确认要写入骨架请加 -force（只覆盖 plugin.json / plugin.py / test_plugin.py / README.md，保留其它文件）", filepath.ToSlash(dir))
 		}
 		return nil
 	}
@@ -227,12 +311,13 @@ func printPluginNewNextSteps(opts pluginNewOptions) {
 	base := filepath.Base(abs)
 	fmt.Printf("已生成 Python 插件骨架: %s\n", filepath.ToSlash(opts.Dir))
 	fmt.Printf("  插件: %s/%s@%s\n", opts.Publisher, opts.Name, opts.Version)
-	fmt.Printf("  文件: plugin.json, plugin.py, README.md\n")
+	fmt.Printf("  文件: plugin.json, plugin.py, test_plugin.py, README.md\n")
 	fmt.Printf("下一步:\n")
 	fmt.Printf("  1) 按需修改 plugin.json 的 description/schema 与 plugin.py 里的 echo 工具\n")
-	fmt.Printf("  2) 构建: truss build --target=python %s（默认输出 .truss/.temp/%s-python.zip）\n", filepath.ToSlash(opts.Dir), base)
-	fmt.Printf("  3) 安装: truss plugin install -data <dataDir> .truss/.temp/%s-python.zip\n", base)
-	fmt.Printf("  4) 在 truss.project/project.json 的 plugins 登记 %q: {\"version\": %q}，再运行 truss project check .\n", opts.Publisher+"/"+opts.Name, opts.Version)
+	fmt.Printf("  2) 本地测试: python %s（纯标准库 unittest，无需安装或启动宿主）\n", filepath.ToSlash(filepath.Join(opts.Dir, "test_plugin.py")))
+	fmt.Printf("  3) 构建: truss build --target=python %s（默认输出 .truss/.temp/%s-python.zip）\n", filepath.ToSlash(opts.Dir), base)
+	fmt.Printf("  4) 安装: truss plugin install -data <dataDir> .truss/.temp/%s-python.zip\n", base)
+	fmt.Printf("  5) 在 truss.project/project.json 的 plugins 登记 %q: {\"version\": %q}，再运行 truss project check .\n", opts.Publisher+"/"+opts.Name, opts.Version)
 }
 
 // pluginNewManifest 是生成 plugin.json 的字段子集（与 build 的 pluginMeta 严格解码兼容）。
@@ -356,7 +441,115 @@ if __name__ == "__main__":
 `
 }
 
-// renderPluginNewREADME 生成插件 README.md，说明文件、工具语义、构建/安装/接入步骤与规范。
+// renderPluginNewTest 生成 test_plugin.py：纯标准库 unittest，不依赖安装/构建/宿主。
+//
+// 导入 plugin 之前把 truss_sdk 替换为最小 stub（Plugin/Tool/serve），因此测试只验证工具函数、
+// manifest 声明与 Plugin/Tool 注册的一致性；覆盖 echo 成功、缺失/空白/非对象参数报错。
+func renderPluginNewTest(name string) string {
+	return `"""Contract tests for the generated plugin skeleton (stdlib unittest only).
+
+Run from anywhere with: python test_plugin.py
+No install or build is needed: truss_sdk is stubbed before importing plugin, so
+the tests exercise the tool functions and manifest without starting the server.
+"""
+
+import json
+import os
+import sys
+import types
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+
+class _FakeTool:
+    def __init__(self, name, run):
+        self.name = name
+        self.run = run
+
+
+class _FakePlugin:
+    def __init__(self, name="", tools=None, startup=None):
+        self.name = name
+        self.tools = list(tools or [])
+        self.startup = startup
+
+
+_served = []
+
+
+def _fake_serve(plugin):
+    _served.append(plugin)
+
+
+# Stub truss_sdk before importing plugin.py (its top-level import needs the module).
+_stub = types.ModuleType("truss_sdk")
+_stub.Plugin = _FakePlugin
+_stub.Tool = _FakeTool
+_stub.serve = _fake_serve
+sys.modules["truss_sdk"] = _stub
+
+import plugin  # noqa: E402  (import after the truss_sdk stub is installed)
+
+
+class EchoToolTests(unittest.TestCase):
+    def test_echo_returns_message(self):
+        self.assertEqual(
+            plugin.echo({"message": "hello"}),
+            {"ok": True, "data": {"message": "hello"}},
+        )
+
+    def test_echo_rejects_missing_message(self):
+        with self.assertRaises(ValueError):
+            plugin.echo({})
+
+    def test_echo_rejects_blank_message(self):
+        for bad in ({"message": ""}, {"message": "   "}, {"message": 3}, "not-a-dict"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    plugin.echo(bad)
+
+
+class ManifestRegistrationTests(unittest.TestCase):
+    def test_manifest_matches_echo_tool(self):
+        with open(os.path.join(HERE, "plugin.json"), encoding="utf-8") as fh:
+            manifest = json.load(fh)
+        self.assertEqual(manifest["name"], "` + name + `")
+        tools = {tool["name"]: tool for tool in manifest["tools"]}
+        self.assertEqual(sorted(tools), ["echo"])
+        echo = tools["echo"]
+        self.assertTrue(echo["description"].strip())
+        self.assertEqual(echo["inputSchema"]["type"], "object")
+        message = echo["inputSchema"]["properties"]["message"]
+        self.assertEqual(message["type"], "string")
+        self.assertTrue(message["description"].strip())
+        self.assertEqual(echo["inputSchema"]["required"], ["message"])
+        self.assertEqual(echo["outputSchema"]["type"], "object")
+        for field in ("ok", "data"):
+            self.assertIn(field, echo["outputSchema"]["properties"])
+            self.assertTrue(echo["outputSchema"]["properties"][field]["description"].strip())
+        # Runtime echo result aligns with outputSchema required fields.
+        result = plugin.echo({"message": "hello"})
+        self.assertEqual(sorted(result), ["data", "ok"])
+
+    def test_main_registers_echo_tool_and_serves(self):
+        _served.clear()
+        plugin.main()
+        self.assertEqual(len(_served), 1)
+        served = _served[0]
+        self.assertEqual(served.name, "` + name + `")
+        self.assertEqual([tool.name for tool in served.tools], ["echo"])
+        self.assertIs(served.tools[0].run, plugin.echo)
+
+
+if __name__ == "__main__":
+    unittest.main()
+`
+}
+
+// renderPluginNewREADME 生成插件 README.md，说明文件、工具语义、测试、构建/安装/接入步骤与规范。
 func renderPluginNewREADME(opts pluginNewOptions) string {
 	lines := []string{
 		"# " + opts.Name,
@@ -369,6 +562,7 @@ func renderPluginNewREADME(opts pluginNewOptions) string {
 		"",
 		"- `plugin.json`：插件清单；`name`/`version`/`publisher` 与 `tools` 均在生成时通过 manifest 校验。",
 		"- `plugin.py`：入口脚本；`echo` 与 `main` 都带 docstring。",
+		"- `test_plugin.py`：纯标准库 unittest 契约测试；导入 `plugin` 前 stub `truss_sdk`，无需安装或构建。",
 		"- `README.md`：本文件。",
 		"",
 		"## 工具",
@@ -376,6 +570,17 @@ func renderPluginNewREADME(opts pluginNewOptions) string {
 		"- `echo`：输入 `{\"message\": \"hello\"}`，返回 `{\"ok\": true, \"data\": {\"message\": \"hello\"}}`；",
 		"  `message` 缺失、不是字符串或为空白时抛出 `ValueError`（宿主收到错误响应，调用方拿到明确失败）。",
 		"  纯函数、无副作用、幂等。",
+		"",
+		"## 测试",
+		"",
+		"```powershell",
+		"python test_plugin.py",
+		"```",
+		"",
+		"`test_plugin.py` 只用 Python 标准库 `unittest`，覆盖：`echo` 成功返回、缺失/空白/非对象参数报错、",
+		"`plugin.json` 与 `echo` 工具 schema 一致，以及 `main()` 通过 `Plugin`/`Tool` 注册 `echo` 并调用 `serve`。",
+		"测试在导入 `plugin` 前 stub `truss_sdk`，不需要安装依赖、构建插件包或启动宿主；",
+		"改动 `plugin.json` 的 `name`/工具/schema 或 `plugin.py` 的 `echo` 行为后先跑它。",
 		"",
 		"## 构建",
 		"",
@@ -404,7 +609,8 @@ func renderPluginNewREADME(opts pluginNewOptions) string {
 		"",
 		"`plugin-check` 会检查本目录：tool 与每个输入/输出字段都要有非空 `description`，",
 		"`inputSchema`/`outputSchema` 顶层为 `{\"type\": \"object\"}`，字段 `type` 必须合法，",
-		"`required` 只能引用已声明属性（`SCHEMA-001`/`SCHEMA-002`）。修改 schema 时保持这些约束。",
+		"`required` 只能引用已声明属性（`SCHEMA-001`）；项目级 `config` 覆盖值类型必须与",
+		"`plugin.json#config` 声明一致（`SCHEMA-002`）。修改 schema 或 config 时保持这些约束。",
 		"",
 	}
 	return strings.Join(lines, "\n")

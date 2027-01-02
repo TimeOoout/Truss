@@ -1,4 +1,5 @@
-// 本文件（glob_test.go）：glob 语义（* 单段、** 任意深度、Windows 反斜杠、./ 清理、非法模式）与里程碑表解析测试。
+// 本文件（glob_test.go）：glob 语义（* 单段、? 单 rune、** 任意深度、Windows 反斜杠、// / . / 尾 / 清理、
+// 非法模式）与里程碑表解析测试；glob 行为必须与 twc/project/architecture.go 的 arch-check 一致（CR-398）。
 //
 // truss: v2.7.12-alpha
 
@@ -39,6 +40,27 @@ func TestCompileAndMatchGlob(t *testing.T) {
 		{"internal/**/*.go", "internal/a/b.txt", false},
 		{"src/*_test.go", "src/x_test.go", true},
 		{"src/*_test.go", "src/nested/x_test.go", false},
+		// ? 匹配单个字符（Unicode rune），与 arch-check 一致。
+		{"src/?.go", "src/a.go", true},
+		{"src/?.go", "src/ab.go", false},
+		{"src/?.go", "src/.go", false},
+		{"src/a?c.go", "src/abc.go", true},
+		{"src/a?c.go", "src/ac.go", false},
+		{"docs/?.md", "docs/中.md", true},
+		{"docs/?.md", "docs/😀.md", true},
+		{"docs/??.md", "docs/中a.md", true},
+		{"docs/??.md", "docs/中.md", false},
+		// ** 可匹配零个路径段。
+		{"**/ROADMAP.md", "ROADMAP.md", true},
+		{"**/ROADMAP.md", "docs/ROADMAP.md", true},
+		{"internal/**/*.go", "internal/a.go", true},
+		// //、. 段与尾 / 被清理（与 twc/project.ValidateArchPattern 一致）。
+		{"docs//**", "docs/a.md", true},
+		{"docs/", "docs", true},
+		{"docs/", "docs/a.md", false},
+		{"internal///./**/", "internal/a.go", true},
+		{"internal///./**/", "internal/a/b.go", true},
+		{"internal///./**/", "internalx/a.go", false},
 	}
 	for _, tc := range cases {
 		g, err := compileGlob(tc.pattern)
@@ -52,10 +74,32 @@ func TestCompileAndMatchGlob(t *testing.T) {
 }
 
 func TestCompileGlobInvalid(t *testing.T) {
-	bad := []string{"", "   ", "/abs/**", "../x", "a/../b", "docs//a", "docs/", ".", "a/\x00b"}
+	bad := []string{
+		"", "   ", "/abs/**", "../x", "a/../b", ".", "./", "a/\x00b",
+		"C:/secret/**", "c:relative", "C:\\secret\\**",
+	}
 	for _, p := range bad {
 		if _, err := compileGlob(p); err == nil {
 			t.Errorf("compileGlob(%q) 应返回错误", p)
+		}
+	}
+}
+
+func TestCompileGlobNormalizes(t *testing.T) {
+	cases := map[string]string{
+		"docs//**":           "docs/**",
+		"./docs/":            "docs",
+		"internal///./**/":   "internal/**",
+		"src\\?.go":          "src/?.go",
+		"  ./sdk//./a?c.go/": "sdk/a?c.go",
+	}
+	for in, want := range cases {
+		g, err := compileGlob(in)
+		if err != nil {
+			t.Fatalf("compileGlob(%q): %v", in, err)
+		}
+		if g.raw != want {
+			t.Errorf("compileGlob(%q).raw = %q，期望 %q", in, g.raw, want)
 		}
 	}
 }

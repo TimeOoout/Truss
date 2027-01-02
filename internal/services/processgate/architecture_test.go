@@ -64,10 +64,26 @@ func TestArchitectureConfigErrors(t *testing.T) {
 		{
 			name: "invalid exclude glob",
 			arch: archJSON(t, func(m map[string]any) {
-				reviewGuardMap(m)["excludePaths"] = []any{"docs/"}
+				reviewGuardMap(m)["excludePaths"] = []any{"/abs/exclude/**"}
 			}),
 			gate: gateReview,
 			want: []string{"excludePaths[0]", "非法 glob"},
+		},
+		{
+			name: "windows drive sensitive glob",
+			arch: archJSON(t, func(m map[string]any) {
+				m["sensitivePaths"] = []any{"C:/secret/**"}
+			}),
+			gate: gateReview,
+			want: []string{"sensitivePaths[0]", "非法 glob", "盘符"},
+		},
+		{
+			name: "NUL decision glob",
+			arch: archJSON(t, func(m map[string]any) {
+				m["decisionPaths"] = []any{"sdk/\x00/**"}
+			}),
+			gate: gateDecision,
+			want: []string{"decisionPaths[0]", "非法 glob", "NUL"},
 		},
 		{
 			name: "maxFiles not positive",

@@ -86,8 +86,8 @@ internal/support：低耦合工具（bus / logging / contractdocs / repocheck）
 | `internal/services/hookconfig` | 0101 Hook 提示词模板配置：默认模板、`truss.hook-config/v1` 校验、global/project 覆盖合并、占位符渲染、原子存取；不参与 allow/block 决策 | 标准库 |
 | `internal/services/archcheck` | framework `arch-check` builtin：调用 `twc/project` 的架构静态规则（ARCH-000/001/002）并输出结构化结果/可操作错误 | twc/project, twc/workflow |
 | `internal/services/modecheck` | embedded/governance 的 `mode-boundary` builtin：EMBED-001/002、GOV-001/002 边界检查；framework 下 skipped | twc/workflow |
-| `internal/services/plugincheck` | `plugin-check` builtin：插件 manifest schema/description（SCHEMA-001/002）、Go doc（DOC-001 warning）与文件大小（SIZE-001 warning）检查 | twc/workflow |
-| `internal/services/processgate` | framework 流程门禁：git 基线与未评审改动计算、decision-gate（DEC-001/002）、review-gate（REV-001/002）与 CR round 校验 | contract/records, twc/round, twc/workflow |
+| `internal/services/plugincheck` | `plugin-check` builtin：插件 tool/字段 schema 与描述（SCHEMA-001）、项目 config 覆盖类型（SCHEMA-002）、Go doc（DOC-001 warning）与文件大小（SIZE-001 warning）检查 | twc/workflow |
+| `internal/services/processgate` | framework 流程门禁：git 基线与未评审改动计算、decision-gate（DEC-001/002）、review-gate（REV-001/002）与 CR round 校验 | contract/records, twc/project, twc/round, twc/workflow |
 | `internal/contract/records` | Truss 标准记录契约：ROADMAP/devnote/CR round 解析、枚举与外键类型、内嵌标准模板 | 标准库 |
 | `internal/services/recordsbuiltins` | 标准记录 builtin：ROADMAP/CR 解析、records-validate、index-build、index-check（只检查不写入）、cr-result、CR record 门禁 | contract/records, storage/runstore, twc/round, twc/workflow |
 | `internal/services/devbuiltins` | 开发 workflow builtin：project-check/go-test/go-vet/cross-build/doc-sync/fix(go fmt)/consolidate；合并 recordsbuiltins 的 builtin 表 | services/recordsbuiltins, twc/project, twc/workflow |

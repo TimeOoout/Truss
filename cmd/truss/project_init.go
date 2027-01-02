@@ -4,7 +4,7 @@
 // （-template <目录> / -templates-dir <根> -template <名字>）；{{name}} 替换为项目名；
 // 不覆盖已有 truss.project（除非 -force）；写后跑 project.CheckProjectDir 校验。
 //
-// truss: v2.1.1-alpha
+// truss: v2.7.12-alpha
 package main
 
 import (
@@ -85,8 +85,9 @@ func runProjectInit(args []string) int {
 		}
 	}
 	if modeNorm != "" {
-		// 模板自带的 project.json 先渲染，再覆盖 developmentMode；框架模式同时补齐
-		// architecture.json 预设与 default workflow 门禁节点，确保随后 CheckProjectDir 通过。
+		// 模板自带的 project.json 先渲染，再覆盖 developmentMode；各模式同时补齐预设与
+		// default workflow 必需节点（framework: architecture.json + 门禁；embedded: embed.json +
+		// mode-boundary；governance: mode-boundary），确保随后 CheckProjectDir 通过。
 		if _, err := applyProjectMode(abs, modeNorm, modeApplyOptions{EnsureModeScaffold: true, TrussVersion: version}); err != nil {
 			fmt.Fprintln(os.Stderr, "truss project init: 应用开发模式失败:", err)
 			return 1

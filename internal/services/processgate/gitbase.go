@@ -2,9 +2,10 @@
 //
 // 基线算法（decision-gate 与 review-gate 共用，0116 §4.8 的落地口径）：
 //  1. 项目根必须就是 git 仓库根（否则 REV-002：建议在仓库根运行或把项目放进独立 git 仓库根）；
-//  2. guards.review.baselineRef 非空时必须解析为提交/标签，且是 HEAD 的祖先；
-//  3. 同时取 .codereview/*/round.json 中最新 accepted CR 的 headCommit（按 date/roundId 排序），
-//     它必须可解析且是 HEAD 的祖先；无效时 REV-002，绝不静默回退到更早的 accepted CR；
+//  2. guards.review.baselineRef 非空时必须解析为提交/标签/引用（commit/tag/ref 均可），且是 HEAD 的祖先；
+//  3. 同时取 .codereview/*/round.json 中最新 accepted CR 的 headCommit（按 date/roundId 排序）。
+//     CR 的 baseCommit/headCommit 只接受 7–40 位 hex 的固定提交哈希（短 SHA 可接受），拒绝 HEAD/分支/tag/
+//     HEAD~0 等符号引用——否则基线会随引用漂移并让后续提交绕过门禁；无效时 REV-002，绝不静默回退到更早的 accepted CR；
 //  4. 二者同时存在时选“较新（后代）”的提交作为基线——新 accepted CR 后基线随之前移，
 //     较旧的 baselineRef 不会让已评审改动重新变成未评审；二者历史分叉则 REV-002；
 //  5. 二者都没有时用 git 根提交（git rev-list --max-parents=0 HEAD）；无 HEAD/多个根/非 git 报 REV-002。
@@ -27,6 +28,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -166,7 +168,9 @@ func resolveHead(ctx context.Context, root string) (string, error) {
 	return head, nil
 }
 
-// resolveCommit 把 commit/tag/短 SHA 解析为完整提交哈希；found=false 表示无法解析（不报基础设施错误）。
+// resolveCommit 把任意 commit/tag/ref 表达式解析为完整提交哈希；found=false 表示无法解析（不报基础设施错误）。
+// 仅用于 guards.review.baselineRef（规格允许 tag/ref）；accepted CR 的 baseCommit/headCommit 必须走
+// resolveFixedCommit 的固定哈希校验。
 func resolveCommit(ctx context.Context, root, spec string) (string, bool, error) {
 	spec = strings.TrimSpace(spec)
 	if spec == "" || strings.HasPrefix(spec, "-") || strings.ContainsAny(spec, " \t\r\n\x00") {
@@ -184,6 +188,40 @@ func resolveCommit(ctx context.Context, root, spec string) (string, bool, error)
 		return "", false, nil
 	}
 	return sha, true, nil
+}
+
+// fixedCommitHashRE 是 accepted CR baseCommit/headCommit 的唯一允许格式：7–40 位十六进制固定提交哈希
+// （允许短 SHA；拒绝 HEAD、分支、tag、HEAD~0、refs/... 等符号引用与任意 rev 表达式）。
+var fixedCommitHashRE = regexp.MustCompile(`^[0-9a-fA-F]{7,40}$`)
+
+// resolveFixedCommit 严格解析 accepted CR 的 baseCommit/headCommit：先校验 7–40 位 hex 固定哈希，再用
+// git rev-parse --verify <sha>^{commit} 解析为完整提交。sha 为空且 reason 非空表示解析失败（格式非法或
+// 仓库中不存在该提交）；err 仅用于 git 基础设施失败或上下文取消。
+func resolveFixedCommit(ctx context.Context, root, spec string) (sha, reason string, err error) {
+	raw := strings.TrimSpace(spec)
+	if raw == "" {
+		return "", "为空", nil
+	}
+	if !fixedCommitHashRE.MatchString(raw) {
+		return "", "不是固定提交哈希（需 7–40 位 hex 短/完整 SHA，不接受 HEAD/分支/tag/HEAD~0 等符号引用）", nil
+	}
+	res, rerr := runGit(ctx, root, "rev-parse", "--verify", "--quiet", strings.ToLower(raw)+"^{commit}")
+	if rerr != nil {
+		return "", "", gitExecError(rerr)
+	}
+	if res.exitCode != 0 {
+		return "", "无法解析为提交（仓库中不存在该提交的完整对象或它不是一个 commit）", nil
+	}
+	out := strings.TrimSpace(string(res.stdout))
+	if out == "" {
+		return "", "无法解析为提交（仓库中不存在该提交的完整对象或它不是一个 commit）", nil
+	}
+	// rev-parse 会优先把恰好同名的分支/tag 当作 ref 解析；只有解析结果以输入哈希为前缀时，
+	// 才能确认输入确实指向这个固定提交（排除 7–40 位 hex 名称的 ref 随引用移动）。
+	if !strings.HasPrefix(strings.ToLower(out), strings.ToLower(raw)) {
+		return "", fmt.Sprintf("不是可确认的 7–40 位 hex 固定提交哈希（不接受 HEAD/分支/tag/HEAD~0 等符号引用）：解析结果 %s 与输入 %q 不是前缀关系，该 hex 字符串可能命中同名分支/tag", shortSHA(out), raw), nil
+	}
+	return out, "", nil
 }
 
 // isAncestor 报告 a 是否为 b 的祖先（a == b 也算）。
@@ -323,19 +361,19 @@ func resolveBaseline(ctx context.Context, root string, cfg *gateConfig) (*baseli
 			return info, &gateError{
 				RuleID:   ruleREV002,
 				Path:     latest.Path,
-				Message:  fmt.Sprintf("最新 accepted CR %s 的 headCommit 为空，无法确定基线", latest.displayID()),
+				Message:  fmt.Sprintf("最新 accepted CR %s 的 headCommit 为空，无法确定基线（不静默回退到更早轮次）", latest.displayID()),
 				FixSteps: crHeadFixSteps(),
 			}
 		}
-		sha, ok, rerr := resolveCommit(ctx, root, rawHead)
+		sha, reason, rerr := resolveFixedCommit(ctx, root, rawHead)
 		if rerr != nil {
 			return info, rerr
 		}
-		if !ok {
+		if sha == "" {
 			return info, &gateError{
 				RuleID:   ruleREV002,
 				Path:     latest.Path,
-				Message:  fmt.Sprintf("最新 accepted CR %s 的 headCommit %q 无法解析为提交（不静默回退到更早轮次）", latest.displayID(), rawHead),
+				Message:  fmt.Sprintf("最新 accepted CR %s 的 headCommit %q %s；不静默回退到更早轮次", latest.displayID(), rawHead, reason),
 				FixSteps: crHeadFixSteps(),
 			}
 		}

@@ -11,7 +11,9 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -79,6 +81,59 @@ func requirePluginNewFile(t *testing.T, dir, name string) string {
 	return string(raw)
 }
 
+// findPluginNewPython 找一个可用的 Python 解释器来运行生成的 test_plugin.py。
+// 优先 TRUSS_TEST_PYTHON，其次仓库 .venv，再 PATH 中的 python3/python；找不到返回空串（测试跳过）。
+func findPluginNewPython() string {
+	var candidates []string
+	if env := strings.TrimSpace(os.Getenv("TRUSS_TEST_PYTHON")); env != "" {
+		candidates = append(candidates, env)
+	}
+	if root, err := filepath.Abs(filepath.Join("..", "..")); err == nil {
+		candidates = append(candidates,
+			filepath.Join(root, ".venv", "Scripts", "python.exe"),
+			filepath.Join(root, ".venv", "bin", "python"),
+		)
+	}
+	for _, name := range []string{"python3", "python"} {
+		if p, err := exec.LookPath(name); err == nil {
+			candidates = append(candidates, p)
+		}
+	}
+	for _, cand := range candidates {
+		if cand == "" {
+			continue
+		}
+		if !filepath.IsAbs(cand) {
+			p, err := exec.LookPath(cand)
+			if err != nil {
+				continue
+			}
+			cand = p
+		}
+		if st, err := os.Stat(cand); err != nil || st.IsDir() {
+			continue
+		}
+		return cand
+	}
+	return ""
+}
+
+// makePluginNewDirLink 创建指向 target 的目录链接：Windows 用 junction（mklink /J，无需管理员），
+// 其它平台用符号链接。权限/文件系统不支持时跳过当前测试（CR-403 回归用例）。
+func makePluginNewDirLink(t *testing.T, link, target string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		out, err := exec.Command("cmd", "/c", "mklink", "/J", link, target).CombinedOutput()
+		if err != nil {
+			t.Skipf("无法创建 junction（权限或文件系统不支持）: %v: %s", err, strings.TrimSpace(string(out)))
+		}
+		return
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("无法创建目录符号链接: %v", err)
+	}
+}
+
 func TestPluginNewGeneratesPassingSkeleton(t *testing.T) {
 	root := t.TempDir()
 	target := filepath.Join(root, "my-echo")
@@ -92,12 +147,17 @@ func TestPluginNewGeneratesPassingSkeleton(t *testing.T) {
 	if !strings.Contains(stdout, "已生成 Python 插件骨架") || !strings.Contains(stdout, "local/my-echo@0.1.0") {
 		t.Errorf("stdout 应包含生成摘要与插件标识: %s", stdout)
 	}
+	for _, name := range []string{"plugin.json", "plugin.py", "test_plugin.py", "README.md"} {
+		if !strings.Contains(stdout, name) {
+			t.Errorf("stdout 输出文件列表应包含 %s: %s", name, stdout)
+		}
+	}
 	if strings.TrimSpace(stderr) != "" {
 		t.Errorf("成功生成不应写 stderr: %s", stderr)
 	}
 
-	// 三个骨架文件。
-	for _, name := range []string{"plugin.json", "plugin.py", "README.md"} {
+	// 四个骨架文件。
+	for _, name := range []string{"plugin.json", "plugin.py", "test_plugin.py", "README.md"} {
 		if _, err := os.Stat(filepath.Join(target, name)); err != nil {
 			t.Fatalf("缺少生成文件 %s: %v", name, err)
 		}
@@ -159,9 +219,27 @@ func TestPluginNewGeneratesPassingSkeleton(t *testing.T) {
 
 	// README.md：说明文件、工具、构建/安装/接入。
 	readme := requirePluginNewFile(t, target, "README.md")
-	for _, want := range []string{"# my-echo", "--target=python", "local/my-echo", "0.1.0", "plugin-check"} {
+	for _, want := range []string{"# my-echo", "--target=python", "local/my-echo", "0.1.0", "plugin-check", "test_plugin.py", "python test_plugin.py", "SCHEMA-002"} {
 		if !strings.Contains(readme, want) {
 			t.Errorf("README.md 缺少 %q:\n%s", want, readme)
+		}
+	}
+
+	// test_plugin.py：纯标准库 unittest，stub truss_sdk 后覆盖 echo 成功/参数错误与 manifest 一致性。
+	testPy := requirePluginNewFile(t, target, "test_plugin.py")
+	for _, want := range []string{
+		"import unittest",
+		`sys.modules["truss_sdk"] = _stub`,
+		"class EchoToolTests(unittest.TestCase):",
+		"def test_echo_returns_message(self):",
+		"def test_echo_rejects_missing_message(self):",
+		"def test_echo_rejects_blank_message(self):",
+		"class ManifestRegistrationTests(unittest.TestCase):",
+		`self.assertEqual(manifest["name"], "my-echo")`,
+		`self.assertIs(served.tools[0].run, plugin.echo)`,
+	} {
+		if !strings.Contains(testPy, want) {
+			t.Errorf("test_plugin.py 缺少 %q:\n%s", want, testPy)
 		}
 	}
 
@@ -218,11 +296,28 @@ func TestPluginNewGeneratesPassingSkeleton(t *testing.T) {
 	for _, f := range zr.File {
 		names[f.Name] = true
 	}
-	for _, want := range []string{"manifest.json", "plugin.py", "truss_sdk.py"} {
+	for _, want := range []string{"manifest.json", "plugin.py", "truss_sdk.py", "test_plugin.py"} {
 		if !names[want] {
 			t.Errorf("插件包缺少 %s: %v", want, names)
 		}
 	}
+
+	// 如果环境里有 Python：真正运行生成的 test_plugin.py（不依赖安装/宿主）。
+	t.Run("generated python tests pass", func(t *testing.T) {
+		py := findPluginNewPython()
+		if py == "" {
+			t.Skip("未找到 Python 解释器；跳过运行生成的 test_plugin.py（内容断言已覆盖）")
+		}
+		cmd := exec.Command(py, "test_plugin.py")
+		cmd.Dir = target
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("生成的 test_plugin.py 未通过: %v\n%s", err, out)
+		}
+		if !strings.Contains(string(out), "OK") {
+			t.Errorf("unittest 输出应包含 OK:\n%s", out)
+		}
+	})
 }
 
 func TestPluginNewSanitizesDirectoryNames(t *testing.T) {
@@ -357,6 +452,9 @@ func TestPluginNewRejectsInvalidOptionsAndNonEmptyDirectory(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(nonEmpty, "README.md")); err != nil {
 		t.Errorf("-force 应生成 README.md: %v", err)
 	}
+	if _, err := os.Stat(filepath.Join(nonEmpty, "test_plugin.py")); err != nil {
+		t.Errorf("-force 应生成 test_plugin.py: %v", err)
+	}
 	// 已有生成文件后再次不带 -force 仍应拒绝（幂等保护）。
 	if _, _, code = capturePluginNewOutput(func() int { return runPluginNew([]string{nonEmpty}) }); code == 0 {
 		t.Error("已有生成文件的目录再次生成应要求 -force")
@@ -386,7 +484,153 @@ func TestPluginNewCustomFlags(t *testing.T) {
 	if !strings.Contains(readme, "github.com/acme/custom-tool") || !strings.Contains(readme, "2.3.4") {
 		t.Errorf("README 应写明自定义标识与版本:\n%s", readme)
 	}
+	testPy := requirePluginNewFile(t, target, "test_plugin.py")
+	for _, want := range []string{`self.assertEqual(manifest["name"], "custom-tool")`, `self.assertEqual(served.name, "custom-tool")`} {
+		if !strings.Contains(testPy, want) {
+			t.Errorf("test_plugin.py 应校验自定义插件名（%q）:\n%s", want, testPy)
+		}
+	}
 	if _, err := plugincheck.Check(target); err != nil {
 		t.Fatalf("plugincheck: %v", err)
+	}
+}
+
+func TestPluginNewRejectsLinkedTargetDirectory(t *testing.T) {
+	root := t.TempDir()
+	victim := filepath.Join(root, "victim")
+	if err := os.MkdirAll(victim, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(victim, "plugin.json"), []byte("VICTIM-ORIGINAL"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(victim, "keep.txt"), []byte("keep me"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "target-link")
+	makePluginNewDirLink(t, link, victim)
+
+	_, stderr, code := capturePluginNewOutput(func() int {
+		return runPluginNew([]string{"-force", "-name", "probe", link})
+	})
+	if code == 0 {
+		t.Fatal("目标目录是 junction/symlink 时必须拒绝写入")
+	}
+	if !strings.Contains(stderr, "链接") && !strings.Contains(stderr, "junction") {
+		t.Errorf("拒绝错误应点明链接/junction: %s", stderr)
+	}
+	if got, _ := os.ReadFile(filepath.Join(victim, "plugin.json")); string(got) != "VICTIM-ORIGINAL" {
+		t.Errorf("victim 的 plugin.json 不应被覆盖，实际 %q", got)
+	}
+	if got, _ := os.ReadFile(filepath.Join(victim, "keep.txt")); string(got) != "keep me" {
+		t.Errorf("victim 的其它文件不应被改动，实际 %q", got)
+	}
+	for _, name := range []string{"plugin.py", "test_plugin.py", "README.md"} {
+		if _, err := os.Stat(filepath.Join(victim, name)); !os.IsNotExist(err) {
+			t.Errorf("拒绝写入时不应在 victim 生成 %s", name)
+		}
+	}
+}
+
+func TestPluginNewRejectsLinkedAncestor(t *testing.T) {
+	root := t.TempDir()
+	victimParent := filepath.Join(root, "victim-parent")
+	if err := os.MkdirAll(victimParent, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	linkedParent := filepath.Join(root, "linked-parent")
+	makePluginNewDirLink(t, linkedParent, victimParent)
+
+	target := filepath.Join(linkedParent, "nested", "new-plugin")
+	_, stderr, code := capturePluginNewOutput(func() int {
+		return runPluginNew([]string{"-force", target})
+	})
+	if code == 0 {
+		t.Fatal("目标目录的祖先是 junction/symlink 时必须拒绝写入")
+	}
+	if !strings.Contains(stderr, "链接") && !strings.Contains(stderr, "junction") {
+		t.Errorf("拒绝错误应点明链接/junction: %s", stderr)
+	}
+	if _, err := os.Stat(filepath.Join(victimParent, "nested")); !os.IsNotExist(err) {
+		t.Error("拒绝写入时不应通过链接祖先在 victim 下创建目录或文件")
+	}
+}
+
+func TestPluginNewRejectsLinkedTargetFile(t *testing.T) {
+	root := t.TempDir()
+	victimFile := filepath.Join(root, "victim.json")
+	if err := os.WriteFile(victimFile, []byte("VICTIM-ORIGINAL"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(root, "plugin-dir")
+	if err := os.MkdirAll(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(victimFile, filepath.Join(target, "plugin.json")); err != nil {
+		t.Skipf("无法创建文件符号链接（Windows 需开发者模式/管理员权限）: %v", err)
+	}
+
+	_, stderr, code := capturePluginNewOutput(func() int {
+		return runPluginNew([]string{"-force", target})
+	})
+	if code == 0 {
+		t.Fatal("目标文件是 symlink 时必须拒绝写入")
+	}
+	if !strings.Contains(stderr, "链接") && !strings.Contains(stderr, "junction") {
+		t.Errorf("拒绝错误应点明链接/junction: %s", stderr)
+	}
+	if got, _ := os.ReadFile(victimFile); string(got) != "VICTIM-ORIGINAL" {
+		t.Errorf("链接指向的 victim 文件不应被覆盖，实际 %q", got)
+	}
+	for _, name := range []string{"plugin.py", "test_plugin.py", "README.md"} {
+		if _, err := os.Stat(filepath.Join(target, name)); !os.IsNotExist(err) {
+			t.Errorf("预检拒绝时不应先写入 %s（避免部分写入）", name)
+		}
+	}
+}
+
+func TestPluginNewRejectsNonRegularTargetFile(t *testing.T) {
+	root := t.TempDir()
+	target := filepath.Join(root, "dir-target")
+	if err := os.MkdirAll(filepath.Join(target, "plugin.py"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, stderr, code := capturePluginNewOutput(func() int {
+		return runPluginNew([]string{"-force", target})
+	})
+	if code == 0 {
+		t.Fatal("目标 plugin.py 是目录时必须拒绝写入")
+	}
+	if !strings.Contains(stderr, "不是普通文件") {
+		t.Errorf("拒绝错误应说明不是普通文件: %s", stderr)
+	}
+	if _, err := os.Stat(filepath.Join(target, "plugin.json")); !os.IsNotExist(err) {
+		t.Error("预检拒绝时不应先写入 plugin.json")
+	}
+
+	// 即使靠前的目标文件是合法普通文件，靠后的非普通文件也应让整次写入在落盘前失败（不部分覆盖）。
+	lateTarget := filepath.Join(root, "late-bad-target")
+	if err := os.MkdirAll(filepath.Join(lateTarget, "README.md"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(lateTarget, "plugin.py"), []byte("OLD-PLUGIN"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, stderr, code = capturePluginNewOutput(func() int {
+		return runPluginNew([]string{"-force", lateTarget})
+	})
+	if code == 0 {
+		t.Fatal("靠后目标文件不是普通文件时必须拒绝整次写入")
+	}
+	if !strings.Contains(stderr, "不是普通文件") {
+		t.Errorf("拒绝错误应说明不是普通文件: %s", stderr)
+	}
+	if got, _ := os.ReadFile(filepath.Join(lateTarget, "plugin.py")); string(got) != "OLD-PLUGIN" {
+		t.Errorf("预检失败时不应覆盖已有 plugin.py，实际 %q", got)
+	}
+	for _, name := range []string{"plugin.json", "test_plugin.py"} {
+		if _, err := os.Stat(filepath.Join(lateTarget, name)); !os.IsNotExist(err) {
+			t.Errorf("预检失败时不应先写入 %s", name)
+		}
 	}
 }

@@ -3,7 +3,8 @@
 // 职责：机械更新 project.json#developmentMode 与根 AGENTS.md 托管块；framework 缺
 // architecture.json、embedded 缺 embed.json 时写预设；不静默改已有 workflow。项目初始化
 // （project init -mode、新项目 --mode + 外部模板）可通过 EnsureModeScaffold 补齐 default
-// workflow 必需节点，使生成的项目立即满足 MODE-003 / embedded 边界检查。写入失败会回滚本次已写文件。
+// workflow 必需节点，使生成的项目立即满足 MODE-003 / embedded 边界检查 / governance 的
+// mode-boundary（GOV-001/GOV-002）。写入失败会回滚本次已写文件。
 // 规则/模板组合在 twc/project 与 internal/services/projecttemplates，CLI 只做选择与安全写入。
 //
 // truss: v2.7.12-alpha
@@ -37,6 +38,13 @@ var embeddedGateBuiltins = []string{"mode-boundary"}
 
 // embeddedWorkflowBuiltins 是 embedded 预设 default workflow 的节点顺序。
 var embeddedWorkflowBuiltins = []string{"project-check", "mode-boundary"}
+
+// governanceGateBuiltins 是 governance 模式 default workflow 必需的边界检查 builtin 节点
+// （architecture.json#governance.forbidTrussRuntime=true 时由它执行 GOV-002；未配置时直接通过）。
+var governanceGateBuiltins = []string{"mode-boundary"}
+
+// governanceWorkflowBuiltins 是 governance 预设 default workflow 的节点顺序。
+var governanceWorkflowBuiltins = []string{"project-check", "mode-boundary"}
 
 func isConcreteDevelopmentMode(mode string) bool {
 	switch project.NormalizeDevelopmentMode(mode) {
@@ -83,7 +91,7 @@ func runProjectMode(args []string) int {
 }
 
 type modeApplyOptions struct {
-	// EnsureModeScaffold 在 framework/embedded 模式下补齐 default workflow 的必需节点
+	// EnsureModeScaffold 在 framework/embedded/governance 模式下补齐 default workflow 的必需节点
 	// （仅用于新建/初始化项目；已有项目的 `truss project mode` 不重写 workflow）。
 	EnsureModeScaffold bool
 	// TrussVersion 写入 embedded 模式的 embed.json 版本 pin；空值写 dev。
@@ -191,19 +199,17 @@ func applyProjectMode(root, mode string, opts modeApplyOptions) (modeApplyResult
 		return res, fmt.Errorf("读取 default workflow 失败: %w", wfErr)
 	}
 	res.WorkflowExists = wfErr == nil
-	if mode == project.DevelopmentModeFramework || mode == project.DevelopmentModeEmbedded {
-		if opts.EnsureModeScaffold {
-			newWf, werr := ensureModeWorkflow(oldWf, res.WorkflowExists, mode)
-			if werr != nil {
-				return res, werr
-			}
-			if !res.WorkflowExists || !bytes.Equal(newWf, oldWf) {
-				writes = append(writes, modeFileWrite{rel: wfRel, raw: newWf})
-				res.WorkflowUpdated = true
-			}
-		} else {
-			res.MissingGates = missingModeBuiltins(oldWf, res.WorkflowExists, mode)
+	if opts.EnsureModeScaffold {
+		newWf, werr := ensureModeWorkflow(oldWf, res.WorkflowExists, mode)
+		if werr != nil {
+			return res, werr
 		}
+		if !res.WorkflowExists || !bytes.Equal(newWf, oldWf) {
+			writes = append(writes, modeFileWrite{rel: wfRel, raw: newWf})
+			res.WorkflowUpdated = true
+		}
+	} else {
+		res.MissingGates = missingModeBuiltins(oldWf, res.WorkflowExists, mode)
 	}
 
 	if err := writeProjectFilesWithRollback(root, writes); err != nil {
@@ -269,7 +275,7 @@ func withDevelopmentMode(raw []byte, mode string) ([]byte, error) {
 	return append(out, '\n'), nil
 }
 
-// ensureModeWorkflow 在 framework/embedded 新项目初始化时确保 default workflow 含必需节点：
+// ensureModeWorkflow 在 framework/embedded/governance 新项目初始化时确保 default workflow 含必需节点：
 // 不存在时写对应模式预设；存在时保留原有节点与 inputs/description，仅在末尾串接缺失节点。
 func ensureModeWorkflow(raw []byte, existed bool, mode string) ([]byte, error) {
 	if !existed {
@@ -336,35 +342,42 @@ func ensureModeWorkflow(raw []byte, existed bool, mode string) ([]byte, error) {
 	return out, nil
 }
 
-// modeDefaultWorkflowJSON 返回 framework/embedded 的内置 default workflow 预设。
+// modeDefaultWorkflowJSON 返回 framework/embedded/governance 的内置 default workflow 预设。
 func modeDefaultWorkflowJSON(mode string) (string, bool) {
 	switch mode {
-	case project.DevelopmentModeFramework:
-		return projecttemplates.FrameworkDefaultWorkflowJSON, true
-	case project.DevelopmentModeEmbedded:
-		return projecttemplates.EmbeddedDefaultWorkflowJSON, true
+	case project.DevelopmentModeFramework, project.DevelopmentModeEmbedded, project.DevelopmentModeGovernance:
+		return projecttemplates.DefaultWorkflowJSONForMode(mode), true
 	default:
 		return "", false
 	}
 }
 
-// modeWorkflowBuiltins 返回初始化时需补齐的节点（framework 含入口与记录/索引校验，embedded 含入口与边界检查）。
+// modeWorkflowBuiltins 返回初始化时需补齐的节点（framework 含入口与记录/索引校验，
+// embedded/governance 含入口与 mode-boundary 边界检查）。
 func modeWorkflowBuiltins(mode string) []string {
-	if mode == project.DevelopmentModeEmbedded {
+	switch mode {
+	case project.DevelopmentModeEmbedded:
 		return embeddedWorkflowBuiltins
+	case project.DevelopmentModeGovernance:
+		return governanceWorkflowBuiltins
+	default:
+		return frameworkWorkflowBuiltins
 	}
-	return frameworkWorkflowBuiltins
 }
 
 // modeGateBuiltins 返回 project mode 仅提示、不自动重写已有 workflow 的必需门禁/边界节点。
 func modeGateBuiltins(mode string) []string {
-	if mode == project.DevelopmentModeEmbedded {
+	switch mode {
+	case project.DevelopmentModeEmbedded:
 		return embeddedGateBuiltins
+	case project.DevelopmentModeGovernance:
+		return governanceGateBuiltins
+	default:
+		return frameworkGateBuiltins
 	}
-	return frameworkGateBuiltins
 }
 
-// missingModeBuiltins 返回 default workflow 缺少的 framework 门禁 / embedded 边界节点。
+// missingModeBuiltins 返回 default workflow 缺少的 framework 门禁 / embedded/governance 边界节点。
 func missingModeBuiltins(raw []byte, existed bool, mode string) []string {
 	required := modeGateBuiltins(mode)
 	missing := make([]string, 0, len(required))
@@ -419,30 +432,39 @@ func printProjectModeResult(w io.Writer, root, mode string, res modeApplyResult)
 			fmt.Fprintln(w, "embed.json 已存在（未改动）；请核对 trussVersion 与 dataDir。")
 		}
 	}
-	if mode == project.DevelopmentModeFramework || mode == project.DevelopmentModeEmbedded {
+	if mode == project.DevelopmentModeFramework || mode == project.DevelopmentModeEmbedded || mode == project.DevelopmentModeGovernance {
 		switch {
 		case res.WorkflowUpdated:
-			if mode == project.DevelopmentModeEmbedded {
+			switch mode {
+			case project.DevelopmentModeEmbedded:
 				fmt.Fprintln(w, "已为 default workflow 补齐 embedded 边界检查节点（project-check → mode-boundary）。")
-			} else {
+			case project.DevelopmentModeGovernance:
+				fmt.Fprintln(w, "已为 default workflow 补齐 governance 边界检查节点（project-check → mode-boundary）。")
+			default:
 				fmt.Fprintln(w, "已为 default workflow 补齐 framework 门禁节点（project-check → arch-check → records-validate → index-check → decision-gate → review-gate）。")
 			}
 		case !res.WorkflowExists:
-			if mode == project.DevelopmentModeEmbedded {
+			switch mode {
+			case project.DevelopmentModeEmbedded:
 				fmt.Fprintln(w, "注意: default workflow 不存在；请在 truss.project/workflows/default.json 补齐 mode-boundary 节点，否则不会执行嵌入边界检查。")
-			} else {
+			case project.DevelopmentModeGovernance:
+				fmt.Fprintln(w, "注意: default workflow 不存在；请在 truss.project/workflows/default.json 补齐 mode-boundary 节点，否则 governance 边界检查（GOV-001/GOV-002）不会执行。")
+			default:
 				fmt.Fprintln(w, "注意: default workflow 不存在；请在 truss.project/workflows/default.json 补齐门禁节点，否则 MODE-003 失败。")
 			}
 		case len(res.MissingGates) > 0:
-			if mode == project.DevelopmentModeEmbedded {
+			if mode == project.DevelopmentModeEmbedded || mode == project.DevelopmentModeGovernance {
 				fmt.Fprintf(w, "需补的 default workflow 节点: %s（project mode 不会自动改已有 workflow；请手工补齐后重跑 default workflow）。\n", strings.Join(res.MissingGates, "、"))
 			} else {
 				fmt.Fprintf(w, "需补的 default workflow 门禁节点: %s（project mode 不会自动改已有 workflow；请手工补齐后重跑 project check，否则 MODE-003 失败）。\n", strings.Join(res.MissingGates, "、"))
 			}
 		default:
-			if mode == project.DevelopmentModeEmbedded {
+			switch mode {
+			case project.DevelopmentModeEmbedded:
 				fmt.Fprintln(w, "default workflow 已包含 mode-boundary 节点（未改动）。")
-			} else {
+			case project.DevelopmentModeGovernance:
+				fmt.Fprintln(w, "default workflow 已包含 mode-boundary 节点（未改动）。")
+			default:
 				fmt.Fprintln(w, "default workflow 已包含 framework 必需门禁节点（未改动）。")
 			}
 		}
@@ -451,6 +473,7 @@ func printProjectModeResult(w io.Writer, root, mode string, res modeApplyResult)
 	fmt.Fprintln(w, "  - workflow：framework 的 default workflow 需含 arch-check / decision-gate / review-gate 三个 builtin 节点（MODE-003），并按需启用 records-validate / index-check 等。")
 	fmt.Fprintln(w, "  - 架构：framework 需保持 truss.project/architecture.json#mode 与 developmentMode 一致，且 truss.project/architecture.json 保留在 sensitivePaths 与 decisionPaths（MODE-002）。")
 	fmt.Fprintln(w, "  - 嵌入：embedded 的 default workflow 需含 mode-boundary 节点，并保持 truss.project/embed.json 的 trussVersion/dataDir/port/lifecycle 与宿主一致（EMBED-002；EMBED-001 检查宿主 import 边界）。")
+	fmt.Fprintln(w, "  - 边界：governance 的 default workflow 需含 mode-boundary 节点；在 architecture.json 配置 governance.forbidTrussRuntime=true 时由 GOV-002 禁止生产代码引入 Truss 运行时/SDK（未配置时直接通过，插件只用于开发/CI）。")
 	fmt.Fprintln(w, "  - 记录：模式迁移在当前 write round 先写 accepted 的 .devnote/ 决策记录（旧模式→新模式、影响范围、迁移计划）并运行 index-build，再按 CR 流程完成独立评审与验收（DEC-*/REV-*）。")
 	fmt.Fprintln(w, "  - 验证：truss project check . 与 truss run -workflow default .")
 }

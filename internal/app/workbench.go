@@ -1,6 +1,6 @@
 // 本文件（workbench.go）：0099 只读工作台快照——项目、run、round、插件等聚合。
 //
-// truss: v2.7.11-alpha
+// truss: v2.7.12-alpha
 
 package app
 
@@ -29,10 +29,14 @@ func (s *stack) workbenchSnapshot() (any, error) {
 			continue
 		}
 		name := pc.ID
+		mode := project.DevelopmentModeGovernance
 		if pc.Spec != nil && pc.Spec.Name != "" {
 			name = pc.Spec.Name
 		}
-		projects[pc.ID] = map[string]any{"id": pc.ID, "name": name, "root": pc.Root, "source": "runtime"}
+		if pc.Spec != nil {
+			mode = pc.Spec.EffectiveDevelopmentMode()
+		}
+		projects[pc.ID] = map[string]any{"id": pc.ID, "name": name, "root": pc.Root, "source": "runtime", "developmentMode": mode}
 	}
 	s.projectReg().Unlock()
 	if entries, err := os.ReadDir(filepath.Join(s.dataDir, "projects")); err == nil {
@@ -50,12 +54,16 @@ func (s *stack) workbenchSnapshot() (any, error) {
 				continue
 			}
 			name := e.Name()
+			mode := project.DevelopmentModeGovernance
 			if raw, err := os.ReadFile(filepath.Join(pjDir, "project.json")); err == nil {
-				if spec, _ := project.ParseProjectSpec(raw); spec != nil && spec.Name != "" {
-					name = spec.Name
+				if spec, _ := project.ParseProjectSpec(raw); spec != nil {
+					if spec.Name != "" {
+						name = spec.Name
+					}
+					mode = spec.EffectiveDevelopmentMode()
 				}
 			}
-			projects[e.Name()] = map[string]any{"id": e.Name(), "name": name, "root": root, "source": "registered"}
+			projects[e.Name()] = map[string]any{"id": e.Name(), "name": name, "root": root, "source": "registered", "developmentMode": mode}
 		}
 	}
 	projectList := make([]map[string]any, 0, len(projects))

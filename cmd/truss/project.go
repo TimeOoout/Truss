@@ -6,7 +6,7 @@
 // 技术路线：诊断以文本逐行输出（ruleId / path / message），-json 输出报告对象供工具读取；
 // 有 error 级别诊断时退出码 1，只有 warning 时退出码 0。
 //
-// truss: v2.7.5-alpha
+// truss: v2.7.12-alpha
 
 package main
 

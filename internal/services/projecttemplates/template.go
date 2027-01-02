@@ -3,7 +3,7 @@
 // 模板格式 truss-template/v1：template.json + files/；文件系统安全 helper 由 CLI 通过 Deps 注入。
 // 内嵌资产/CLI 参数与输出仍在 cmd/truss；这里只做归档格式、收集、校验与导入编排。
 //
-// truss: v2.7.9-alpha
+// truss: v2.7.12-alpha
 package projecttemplates
 
 import (

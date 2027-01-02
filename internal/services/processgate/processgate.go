@@ -277,10 +277,10 @@ func baselineRefFixSteps() []string {
 	}
 }
 
-// crHeadFixSteps 是最新 accepted CR 的 headCommit 无法解析/不是 HEAD 祖先（且不静默回退）时的修复步骤。
+// crHeadFixSteps 是最新 accepted CR 的 headCommit 不是固定 SHA/无法解析/不是 HEAD 祖先（且不静默回退）时的修复步骤。
 func crHeadFixSteps() []string {
 	return []string{
-		"修正最新 accepted CR 的 .codereview/<round>/round.json：headCommit 填实际评审通过的提交（git rev-parse --verify <sha>^{commit} 可解析且是当前 HEAD 的祖先）",
+		"修正最新 accepted CR 的 .codereview/<round>/round.json：headCommit 填实际评审通过的固定提交 SHA（7–40 位 hex 短/完整 SHA，不接受 HEAD/分支/tag/HEAD~0 等符号引用；git rev-parse --verify <sha>^{commit} 可解析且是当前 HEAD 的祖先）",
 		"如评审提交尚未合入：先合入/变基到当前分支后再验收；门禁不会静默回退到更早的 accepted CR",
 		"重跑 truss run -workflow default .",
 	}

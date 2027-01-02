@@ -2,6 +2,8 @@
 //
 // 字段与 .devnote/0116-development-modes.md §4.1 对齐；严格 schema/字段合法性由 arch-check 负责，
 // 本包只读取门禁相关字段并应用默认值，未知字段忽略以保持向后兼容（不提供 enabled 之类的关闭开关）。
+// glob 语义与 twc/project/architecture.go 的 arch-check 实现共用同一份代码（ValidateArchPattern / MatchGlob）：
+// `*` 段内任意字符、`?` 单个 rune、`**` 任意深度（可零段）；`//`、`.` 段与尾 `/` 清理；拒绝空/绝对路径/盘符/`..`。
 //
 // truss: v2.7.12-alpha
 
@@ -14,6 +16,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/TimeOoout/truss/twc/project"
 )
 
 const (
@@ -59,10 +63,9 @@ type architectureDecisionGuard struct {
 	RequireAccepted    *bool `json:"requireAccepted,omitempty"`
 }
 
-// compiledGlob 是规范化后的 glob 模式；匹配语义见 0116 §4.1：* 单段内任意字符，** 任意深度。
+// compiledGlob 是归一化后的 glob 模式（与 twc/project.ValidateArchPattern 相同的规范化结果）。
 type compiledGlob struct {
-	raw  string
-	segs []string
+	raw string
 }
 
 // gateConfig 是应用默认值并编译 glob 后的门禁配置。
@@ -168,101 +171,28 @@ func compileGlobs(patterns []string, field string) ([]compiledGlob, error) {
 	return out, nil
 }
 
-// compileGlob 规范化并校验一个相对项目根的 glob 模式：
-//   - Windows 反斜杠先归一化为 /；清理 ./ 前缀与 . 段；
-//   - 必须是相对路径、不能为空、不能含 .. 段或空路径段（//、结尾 /）；
-//   - * 匹配单段内任意字符，** 作为完整段匹配任意深度（可零段）。
+// compileGlob 复用 twc/project 的 ValidateArchPattern 规范化并校验 glob 模式：
+//   - 去空白、Windows 反斜杠归一化为 /；清理 //、. 段与尾 /；
+//   - 必须是相对路径、不能为空、不能含 NUL/.. 段、不能是绝对路径或带盘符；
+//   - 匹配语义（*、?、**）由 project.MatchGlob 提供，与 arch-check/文档保持一致。
 func compileGlob(pattern string) (compiledGlob, error) {
 	raw := strings.TrimSpace(pattern)
-	if raw == "" {
-		return compiledGlob{}, errors.New("glob 不能为空")
-	}
-	s := strings.ReplaceAll(raw, "\\", "/")
-	if strings.ContainsRune(s, 0) {
+	if strings.ContainsRune(raw, 0) {
 		return compiledGlob{}, errors.New("glob 不能包含 NUL 字符")
 	}
-	if strings.HasPrefix(s, "/") {
-		return compiledGlob{}, errors.New("glob 必须是相对项目根的路径，不能以 / 开头")
+	normalized, err := project.ValidateArchPattern(raw)
+	if err != nil {
+		return compiledGlob{}, err
 	}
-	parts := strings.Split(s, "/")
-	segs := make([]string, 0, len(parts))
-	for _, p := range parts {
-		switch p {
-		case "":
-			return compiledGlob{}, errors.New("glob 不能包含空路径段（// 或以 / 结尾）")
-		case ".":
-			continue
-		case "..":
-			return compiledGlob{}, errors.New("glob 不能包含 .. 路径段")
-		default:
-			segs = append(segs, p)
-		}
-	}
-	if len(segs) == 0 {
-		return compiledGlob{}, errors.New("glob 不能为空")
-	}
-	return compiledGlob{raw: raw, segs: segs}, nil
+	return compiledGlob{raw: normalized}, nil
 }
 
-// matches 报告相对路径（/ 分隔）是否命中该 glob。
+// matches 报告相对路径（/ 分隔）是否命中该 glob；语义与 twc/project.MatchGlob 完全一致。
 func (g compiledGlob) matches(relPath string) bool {
-	rel := normalizeRepoPath(relPath)
-	if rel == "" {
+	if g.raw == "" {
 		return false
 	}
-	return matchGlobSegments(g.segs, strings.Split(rel, "/"))
-}
-
-// matchGlobSegments 以段为单位匹配 glob：** 可吃掉零个或多个路径段，其余段用 * 通配。
-func matchGlobSegments(pattern, name []string) bool {
-	if len(pattern) == 0 {
-		return len(name) == 0
-	}
-	if pattern[0] == "**" {
-		for i := 0; i <= len(name); i++ {
-			if matchGlobSegments(pattern[1:], name[i:]) {
-				return true
-			}
-		}
-		return false
-	}
-	if len(name) == 0 {
-		return false
-	}
-	if !matchGlobSegment(pattern[0], name[0]) {
-		return false
-	}
-	return matchGlobSegments(pattern[1:], name[1:])
-}
-
-// matchGlobSegment 在单个路径段内做 * 通配匹配（不跨 /）。
-func matchGlobSegment(pattern, name string) bool {
-	pi, ni := 0, 0
-	star, mark := -1, 0
-	for ni < len(name) {
-		if pi < len(pattern) && pattern[pi] == name[ni] {
-			pi++
-			ni++
-			continue
-		}
-		if pi < len(pattern) && pattern[pi] == '*' {
-			star = pi
-			mark = ni
-			pi++
-			continue
-		}
-		if star >= 0 {
-			pi = star + 1
-			mark++
-			ni = mark
-			continue
-		}
-		return false
-	}
-	for pi < len(pattern) && pattern[pi] == '*' {
-		pi++
-	}
-	return pi == len(pattern)
+	return project.MatchGlob(g.raw, relPath)
 }
 
 // matchesAny 返回第一个命中的 glob；路径为相对项目根的 / 分隔路径。

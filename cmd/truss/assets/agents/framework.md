@@ -16,12 +16,15 @@
 - 准备改动 `decisionPaths`（至少包含 `truss.project/architecture.json`；`sensitivePaths` 也必须保留它）、完成里程碑或切换 `developmentMode` 时，**先**写 `.devnote/` 决策记录：背景、备选方案、决策、后果，并把 `roundId` 指向当前 write round、`status` 写 `accepted`；随后运行 `index-build` 更新索引，再实现并运行 default workflow。
 - 不能等 `decision-gate` 以 `DEC-001`/`DEC-002` 失败后才补记录，也不能把决定只留在聊天里；记录质量由 CR 与人工验收判断，门禁只检查是否存在、是否关联、是否覆盖本次完成的里程碑。
 - 调整 `architecture.json`（包括阈值、`baselineRef`、`excludePaths`、`sensitivePaths`、`decisionPaths`）本身就是在改敏感核心路径，同样先有决策记录并触发 CR 门禁。
+- CR 门禁与架构/模式实现属于治理契约；修改 `internal/services/processgate/**`、`internal/services/{archcheck,modecheck,plugincheck,projecttemplates}/**`、`internal/app/runhost_adapter.go`、`cmd/truss/project_mode.go` 或 `twc/**` 时，需要决策记录与独立 CR（Truss 自身 `architecture.json` 的 `decisionPaths` 已覆盖这些路径）。
 
 ### 大规模更新后的独立 CR
 
 - 未评审改动触及 `sensitivePaths`、累计超过大改阈值（默认 `> 10` 个文件或 `> 500` 行变更，测试计入、记录/文档按 `excludePaths` 排除）、完成里程碑或切换 `developmentMode` 时，在提交评审基线后发起独立 CR；评审者不能是实现者本人。
+- 策略上完成里程碑包括：既有里程碑由非“已完成”变为“已完成”，或未评审窗口内新增且当前为“已完成”的里程碑；`decision-gate` 会要求 accepted devnote 的 `milestones` 覆盖它们。
 - 按 CR 流程写入 `.codereview/<round>/round.json`、`README.md`、`RESULT.md`：`status` 为 `accepted`、`acceptance` 通过（含 `date`/`evidence`、`reviewer`/`verifier`），findings 中 P0–P2 必须全部修复；使用 cr-ledger 的项目还需 `render` / `check` 并保持台账一致。
 - 在覆盖这次改动的 accepted CR 完成前，不宣称完成、不发布、不移动版本。`review-gate` 以最近 accepted CR 的 `headCommit`（或 `guards.review.baselineRef`）为基线重新计算未评审改动；无可用基线时以 git 根提交为基线。
+- CR 记录里的 `baseCommit`/`headCommit` 必须是 7–40 位十六进制提交哈希，**不能写 `HEAD`、分支名或 tag 等会移动的符号引用**；`guards.review.baselineRef` 仍可指向 commit/tag。`decision-gate`/`review-gate` 也会校验最新 accepted CR 记录本身的验收状态与 P0–P2 修复。
 - 门禁依赖 git 历史：`truss quickstart` / `project init` 不会自动 `git init` 或提交；请由用户/agent 建立基线提交并保持基线是 `HEAD` 的祖先。没有 git 历史时 `review-gate` 以 `REV-002` 给出初始化/提交/`baselineRef` 指引。
 
 ### 门禁失败怎么修

@@ -129,7 +129,7 @@ func usagePlugin() {
 	fmt.Fprintln(os.Stderr, "      truss plugin manifest <id> [-addr 地址] [-data 目录]\n      truss plugin describe <id|publisher/name|name|name@version> [-addr 地址] [-data 目录]")
 	fmt.Fprintln(os.Stderr, "      truss plugin new [-force] [-name 名称] [-publisher 发布者] [-version 版本] <目录>")
 	fmt.Fprintln(os.Stderr, "      生命周期动作接受 UUID、publisher/name 或唯一短名；--replace 允许同版本重装（先卸载后安装，数据保留）。")
-	fmt.Fprintln(os.Stderr, "      plugin new 离线生成最小可运行 Python 插件骨架（plugin.json / plugin.py / README.md）。")
+	fmt.Fprintln(os.Stderr, "      plugin new 离线生成最小可运行 Python 插件骨架（plugin.json / plugin.py / test_plugin.py / README.md）；拒绝符号链接/junction 路径。")
 }
 
 func runPlugin(args []string) int {

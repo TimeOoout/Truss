@@ -209,6 +209,12 @@ func TestProjectModeAppendsBlockAndSwitchesOverlay(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte(custom), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// 用旧版最小 workflow（仅 project-check）模拟升级前的已有项目：project mode 不应重写它，
+	// 而应提示补齐 mode-boundary / framework 门禁节点。
+	legacyWorkflow := `{"schemaVersion":"twc/v1","nodes":[{"id":"project-check","builtin":"project-check"}]}` + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "truss.project", "workflows", "default.json"), []byte(legacyWorkflow), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	out, code := captureStdoutCode(func() int { return runProjectMode([]string{"embedded", dir}) })
 	if code != 0 {
 		t.Fatalf("project mode embedded exit=%d out=%s", code, out)
@@ -269,6 +275,8 @@ func TestProjectModeAppendsBlockAndSwitchesOverlay(t *testing.T) {
 
 	// framework → governance：architecture.json 保留不删（由用户/CR 决定同步），并提示。
 	archBefore := mustReadFile(t, filepath.Join(dir, "truss.project", "architecture.json"))
+	embedBefore := mustReadFile(t, filepath.Join(dir, "truss.project", "embed.json"))
+	wfBefore := mustReadFile(t, filepath.Join(dir, "truss.project", "workflows", "default.json"))
 	out, code = captureStdoutCode(func() int { return runProjectMode([]string{"governance", dir}) })
 	if code != 0 {
 		t.Fatalf("project mode governance exit=%d out=%s", code, out)
@@ -279,8 +287,21 @@ func TestProjectModeAppendsBlockAndSwitchesOverlay(t *testing.T) {
 	if got := mustReadFile(t, filepath.Join(dir, "truss.project", "architecture.json")); got != archBefore {
 		t.Fatal("切回 governance 不应自动修改/删除 architecture.json")
 	}
+	if got := mustReadFile(t, filepath.Join(dir, "truss.project", "embed.json")); got != embedBefore {
+		t.Fatal("切回 governance 不应自动修改/删除 embed.json")
+	}
 	if !strings.Contains(out, "已保留 architecture.json") {
 		t.Fatalf("切换后应提示 architecture.json 已保留: %s", out)
+	}
+	// 旧版最小 workflow 缺 mode-boundary：只提示、不重写（CR-399）。
+	if got := mustReadFile(t, filepath.Join(dir, "truss.project", "workflows", "default.json")); got != wfBefore {
+		t.Fatalf("project mode governance 不应改写已有 workflow: %s", got)
+	}
+	if !strings.Contains(out, "需补的 default workflow 节点: mode-boundary") {
+		t.Fatalf("project mode governance 应提示补齐 mode-boundary: %s", out)
+	}
+	if got := defaultWorkflowBuiltins(t, dir); !got["project-check"] || len(got) != 1 {
+		t.Fatalf("project mode governance 不应补齐 workflow 节点: %v", got)
 	}
 	agents = mustReadFile(t, filepath.Join(dir, "AGENTS.md"))
 	if !strings.Contains(agents, "开发模式：governance") || strings.Contains(agents, "开发模式：framework") {
@@ -317,6 +338,102 @@ func TestProjectModeRejectsMalformedAgentsWithoutPartialWrite(t *testing.T) {
 	}
 	if got := mustReadFile(t, filepath.Join(dir, "AGENTS.md")); got != beforeAgents {
 		t.Fatal("AGENTS.md 应保持原样")
+	}
+}
+
+func TestProjectModeGovernanceWorkflowHintsAndPreservesConfig(t *testing.T) {
+	root := newProjectTestTemp(t)
+	dir := filepath.Join(root, "gov-mode")
+	if code := runNewProjectMode([]string{dir}, false); code != 0 {
+		t.Fatalf("new project exit=%d", code)
+	}
+	// 新 governance 项目预设已含 mode-boundary：project mode governance 幂等且只提示已包含。
+	wfBefore := mustReadFile(t, filepath.Join(dir, "truss.project", "workflows", "default.json"))
+	out, code := captureStdoutCode(func() int { return runProjectMode([]string{"governance", dir}) })
+	if code != 0 {
+		t.Fatalf("project mode governance exit=%d out=%s", code, out)
+	}
+	if got := mustReadFile(t, filepath.Join(dir, "truss.project", "workflows", "default.json")); got != wfBefore {
+		t.Fatalf("project mode governance 不应重写已含 mode-boundary 的 workflow: %s", got)
+	}
+	if !strings.Contains(out, "default workflow 已包含 mode-boundary 节点") {
+		t.Fatalf("应提示 workflow 已含 mode-boundary: %s", out)
+	}
+	if got := defaultWorkflowBuiltins(t, dir); !got["project-check"] || !got["mode-boundary"] || len(got) != 2 {
+		t.Fatalf("governance 预设 workflow 应含 project-check + mode-boundary: %v", got)
+	}
+	for _, rel := range []string{"architecture.json", "embed.json"} {
+		if _, err := os.Stat(filepath.Join(dir, "truss.project", rel)); !os.IsNotExist(err) {
+			t.Fatalf("project mode governance 不应生成 %s", rel)
+		}
+	}
+	if rep := project.CheckProjectDir(filepath.Join(dir, "truss.project")); !rep.OK {
+		t.Fatalf("project mode governance 后项目应通过校验: %v", rep.Violations)
+	}
+
+	// 旧项目（缺 developmentMode + 最小 workflow）已有 architecture.json（forbidTrussRuntime=true）
+	// 与 embed.json：project mode governance 只更新 mode/AGENTS，workflow/架构/嵌入配置保持原样，
+	// 并提示需补 mode-boundary 与 governance 边界语义（CR-399）。
+	legacy := filepath.Join(root, "gov-legacy")
+	if code := runNewProjectMode([]string{legacy}, false); code != 0 {
+		t.Fatalf("new project exit=%d", code)
+	}
+	legacyWf := `{"schemaVersion":"twc/v1","description":"legacy","nodes":[{"id":"project-check","builtin":"project-check"}]}` + "\n"
+	if err := os.WriteFile(filepath.Join(legacy, "truss.project", "workflows", "default.json"), []byte(legacyWf), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	arch := `{"schemaVersion":"twc/v1","governance":{"forbidTrussRuntime":true}}` + "\n"
+	if err := os.WriteFile(filepath.Join(legacy, "truss.project", "architecture.json"), []byte(arch), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	embed := `{"schemaVersion":"twc/v1","trussVersion":"v2.7.11-alpha","runtimeVariant":"cli-only","dataDir":".truss","port":0,"lifecycle":"host-managed"}` + "\n"
+	if err := os.WriteFile(filepath.Join(legacy, "truss.project", "embed.json"), []byte(embed), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// 去掉 developmentMode，模拟旧项目缺省字段。
+	rawProject := mustReadFile(t, filepath.Join(legacy, "truss.project", "project.json"))
+	var obj map[string]any
+	if err := json.Unmarshal([]byte(rawProject), &obj); err != nil {
+		t.Fatal(err)
+	}
+	delete(obj, "developmentMode")
+	legacyProject, err := json.MarshalIndent(obj, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(legacy, "truss.project", "project.json"), append(legacyProject, '\n'), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	out, code = captureStdoutCode(func() int { return runProjectMode([]string{"governance", legacy}) })
+	if code != 0 {
+		t.Fatalf("project mode governance (legacy) exit=%d out=%s", code, out)
+	}
+	if got := projectJSONMap(t, legacy)["developmentMode"]; got != "governance" {
+		t.Fatalf("旧项目应写入 developmentMode=governance: %v", got)
+	}
+	if got := mustReadFile(t, filepath.Join(legacy, "truss.project", "workflows", "default.json")); got != legacyWf {
+		t.Fatalf("project mode governance 不应改写已有 workflow: %s", got)
+	}
+	if got := mustReadFile(t, filepath.Join(legacy, "truss.project", "architecture.json")); got != arch {
+		t.Fatalf("project mode governance 不应改写 architecture.json: %s", got)
+	}
+	if got := mustReadFile(t, filepath.Join(legacy, "truss.project", "embed.json")); got != embed {
+		t.Fatalf("project mode governance 不应改写 embed.json: %s", got)
+	}
+	if !strings.Contains(out, "需补的 default workflow 节点: mode-boundary") {
+		t.Fatalf("project mode governance 应提示补齐 mode-boundary: %s", out)
+	}
+	for _, want := range []string{"mode-boundary", "forbidTrussRuntime", "GOV-002"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("governance 提示缺少 %q: %s", want, out)
+		}
+	}
+	if got := defaultWorkflowBuiltins(t, legacy); !got["project-check"] || len(got) != 1 {
+		t.Fatalf("project mode governance 不应补齐 workflow 节点: %v", got)
+	}
+	if rep := project.CheckProjectDir(filepath.Join(legacy, "truss.project")); !rep.OK {
+		t.Fatalf("旧 governance 项目应仍能通过 project check: %v", rep.Violations)
 	}
 }
 

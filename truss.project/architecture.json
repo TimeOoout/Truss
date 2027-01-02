@@ -39,6 +39,8 @@
     "twc/**",
     "sdk/**",
     "truss-plugins/**",
+    "go.mod",
+    "go.sum",
     ".github/workflows/**",
     "scripts/release.ps1"
   ],
@@ -47,6 +49,13 @@
     "truss.project/workflows/**",
     "sdk/**",
     "internal/contract/**",
+    "internal/services/archcheck/**",
+    "internal/services/modecheck/**",
+    "internal/services/plugincheck/**",
+    "internal/services/processgate/**",
+    "internal/services/projecttemplates/**",
+    "internal/app/runhost_adapter.go",
+    "cmd/truss/project_mode.go",
     "twc/**",
     "cmd/truss/hook*.go",
     "internal/adapters/httpapi/local_auth*.go"

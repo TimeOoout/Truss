@@ -16,14 +16,14 @@ import (
 
 // skipDir 报告目录名是否在所有扫描中跳过。
 //
-// 隐藏目录覆盖 .truss/.cache/.git/.goSDK/.venv 等工具与缓存目录；其余是第三方依赖、构建产物
-// 与测试夹具目录——它们不是项目自己的契约，误报会逼作者关掉整条规则。
+// 隐藏目录覆盖 .truss/.cache/.git/.goSDK/.venv 等工具与缓存目录；其余是第三方依赖、构建产物、
+// 静态站点生成目录（site）与测试夹具目录——它们不是项目自己的契约，误报会逼作者关掉整条规则。
 func skipDir(name string) bool {
 	if strings.HasPrefix(name, ".") {
 		return true
 	}
 	switch name {
-	case "vendor", "node_modules", "dist", "goSDK", "testdata", "fixtures", "__pycache__":
+	case "vendor", "node_modules", "dist", "goSDK", "testdata", "fixtures", "__pycache__", "site":
 		return true
 	}
 	return false
@@ -78,10 +78,14 @@ func CheckWithOptions(root string, opts Options) (Report, error) {
 	if err != nil {
 		return rep, err
 	}
+	declared := make([]*declaredPlugin, 0, len(manifests))
 	for _, path := range manifests {
 		rep.Stats.Manifests++
-		scanManifestFile(absRoot, path, &rep)
+		if decl := scanManifestFile(absRoot, path, &rep); decl != nil {
+			declared = append(declared, decl)
+		}
 	}
+	checkProjectConfigOverrides(absRoot, declared, &rep)
 
 	if err := scanGoDocs(absRoot, &rep); err != nil {
 		return rep, err

@@ -2,21 +2,25 @@
 //
 // 检查产出稳定的规则 ID，供 `truss explain`、workflow 错误文本与 agent 修复循环引用：
 //
-//   - SCHEMA-001（error）：插件清单的 tool 缺非空 description，或 inputSchema/outputSchema
-//     不是 JSON object、缺顶层 type:"object"；
-//   - SCHEMA-002（error）：schema 的 properties 字段缺非空 description、required 引用
-//     不存在的属性，或字段 type 缺失/非法；
+//   - SCHEMA-001（error）：插件清单的 tool 缺非空 description、inputSchema/outputSchema
+//     顶层结构非法（缺失/null/非对象/缺 type:"object"），以及 schema 的 properties 字段
+//     缺非空 description/合法 type 或 required 引用不存在的属性/格式非法；
+//   - SCHEMA-002（error）：项目级 config 覆盖值类型与插件声明不符（读取 plugin.json#config
+//     与 truss.project/project.json#plugins.<id>.config，按 publisher/name 或 name 大小写不敏感
+//     匹配；只校验已声明键，number 仅接受 JSON 数字；未声明键/无 manifest 时跳过）；
 //   - DOC-001（warning）：Go 导出符号缺 doc comment；
 //   - SIZE-001（warning）：源码文件超过 800 行或 25KB（拆分触发线，不硬性禁止）。
 //
 // 检查范围：项目根（仅当根本身有 plugin.json 时）、根下 plugins/ 与 truss-plugins/、以及
 // Options.PluginDirs 指定的目录；跳过隐藏目录、vendor、node_modules、dist、goSDK、testdata、
-// fixtures 与 __pycache__。SCHEMA-001/002 只读取 plugin.json，不依赖构建/安装状态；DOC-001 只
-// 扫描项目内非测试 Go 文件（跳过生成代码）；SIZE-001 扫描常见源码扩展名。
+// fixtures、__pycache__ 与静态站点生成目录 site。SCHEMA-001/002 只读取 plugin.json 与
+// truss.project/project.json，不依赖构建/安装状态；DOC-001 只扫描项目内非测试 Go 文件（跳过生成代码）；
+// SIZE-001 扫描常见源码扩展名（跳过 site 与 *.min.js/*.bundle.js 等生成物）。
 //
 // schema 检查覆盖 JSON Schema 子集：type/properties/required/description。嵌套 properties 递归检查；
-// items、additionalProperties 与 config 覆盖值不在本包范围（项目级 config 覆盖值类型由 pluginconfig
-// 在运行期校验，属于 0116 §4.6 的另一条 SCHEMA-002 语义）。
+// items、additionalProperties 与 config 声明本身不在本包范围（config 声明结构由 manifest M-023 校验）。
+// SCHEMA-002 只做项目覆盖值的顶层键类型比对；config 对象形状、未声明键与 required 仍由 project check /
+// pluginconfig.Resolve 在运行期兜底。
 //
 // 检查是只读的、结果确定（违规按 Path/RuleID/Message 排序）。错误级违规让 plugin-check builtin
 // 失败并返回包含全部 error 的可操作文本；只有 warning 时返回成功 JSON（含 warnings 数组）。
@@ -36,11 +40,13 @@ import (
 
 // 规则 ID。与 docs/twc-schemas.md 的规则表保持一致，不重排、不复用。
 const (
-	// RuleSchemaTools 标记 tool 级清单问题：缺 description、schema 非对象或缺 type:"object"。
-	RuleSchemaTools = "SCHEMA-001"
+	// RuleSchema 标记插件清单/schema 描述问题（SCHEMA-001）：tool 缺 description、
+	// inputSchema/outputSchema 顶层结构非法，以及 properties 字段缺 description/合法 type
+	// 或 required 悬空/格式非法。
+	RuleSchema = "SCHEMA-001"
 
-	// RuleSchemaFields 标记 schema 字段问题：缺字段 description、required 悬空、字段 type 缺失/非法。
-	RuleSchemaFields = "SCHEMA-002"
+	// RuleConfigOverride 标记项目级 config 覆盖值类型与插件声明不符（SCHEMA-002）。
+	RuleConfigOverride = "SCHEMA-002"
 
 	// RuleDocComment 标记 Go 导出符号缺 doc comment（warning）。
 	RuleDocComment = "DOC-001"

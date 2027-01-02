@@ -1,4 +1,4 @@
-# Truss v2.7.9-alpha · 跨机验证清单
+# Truss v2.7.11-alpha · 跨机验证清单
 
 > 目标：在**另一台干净的 Windows x64** 上确认发布 exe 能独立启动，并完成工作台、校验/修复、插件安装、调用、卸载流程。
 > 环境要求：Windows 10/11 x64、有写权限的目录、7777 端口空闲。
@@ -9,7 +9,7 @@
 
 ## 0. 准备
 
-从 Releases 取得 `Still_Here-v2.7.9-alpha-truss.exe`（或本地构建后取自 `dist\`），放到一个干净目录，例如 `D:\truss-test\`：
+从 Releases 取得 `Still_Here-v2.7.11-alpha-truss.exe`（或本地构建后取自 `dist\`），放到一个干净目录，例如 `D:\truss-test\`：
 
 ```
 D:\truss-test\
@@ -20,7 +20,7 @@ D:\truss-test\
 
 ```powershell
 .\truss.exe version
-# 预期：truss version v2.7.9-alpha
+# 预期：truss version v2.7.11-alpha
 ```
 
 > 数据目录默认是 exe 同级的 `.truss`（即 `D:\truss-test\.truss`），可用 `-data` 或 `TRUSS_DATA` 覆盖。
@@ -35,7 +35,7 @@ D:\truss-test\
 
 ```text
 INFO registry opened root=...\truss-test\.truss installed=0
-INFO truss started addr=127.0.0.1:7777 version=v2.7.9-alpha
+INFO truss started addr=127.0.0.1:7777 version=v2.7.11-alpha
 ```
 
 另开一个 PowerShell，登录工作台（也可以直接打开 `http://127.0.0.1:7777/workbench/`，用 `<data>\admin.token` 手动换会话）：
@@ -44,7 +44,7 @@ INFO truss started addr=127.0.0.1:7777 version=v2.7.9-alpha
 .\truss.exe workbench
 ```
 
-- [ ] 工作台打开；页脚显示 `Truss v2.7.9-alpha`
+- [ ] 工作台打开；页脚显示 `Truss v2.7.11-alpha`
 - [ ] 「概览」显示版本、数据目录 `D:\truss-test\.truss`，已安装 0 / 运行中 0
 - [ ] 旧地址 `http://127.0.0.1:7777/demo/` 会跳到 `/workbench/`（旧的「校验与修复」页面已移除）
 
@@ -110,6 +110,13 @@ INFO truss started addr=127.0.0.1:7777 version=v2.7.9-alpha
 - 离线且没有 Go 时，exec / wasm 构建失败并说明取不到工具链；`python` 目标不受影响。
 - 工作台「构建插件」页只读；实际构建走 CLI `truss build`。默认输出到当前目录 `.truss\.temp\`；HTTP `POST /v1/build` 的产物在 `<data>\.temp\<publisher>\<name>\`（安装成功后清理本次构建目录，源码保留在 `<data>\src\`）。
 
+## 9. DSH 原生 hook 插件（可选，需 DSH Desktop 0.4.0-rc.2+）
+
+- [ ] 运行 `.\truss.exe hook install --host dsh`：生成 `<data>\dsh-hooks\truss-claude-hooks-bundle`（`@local/dsh-truss-hooks-bundle`，无 npm 依赖）、`truss-session-router-bundle`（仍需按其 `package.json` 装 `@deepseek-ai/dsh-mcp-client`）与 `truss-dsh-setup.md`；旧 `truss-claude-settings.json` 被删除
+- [ ] 按 `truss-dsh-setup.md` 安装/更新两个 bundle；若旧 profile 行仍指向 `@deepseek-ai/dsh-hooks-claude-code`，按文档执行 `remove_bundle` → `install_bundle`（只重装 hook bundle），并确认 `plugin_manager list_plugins` 中 `include:truss-dsh-hooks` 为 `@local/dsh-truss-hooks-bundle`、`enabled=true`、`fiberPhase=active`
+- [ ] 重启/重载 DSH 后新开会话能看到 `[Truss hook]`；父会话开 write round 后编辑放行，DSH 子会话（`origin=subagent`）继承父会话的编辑权限；父会话 finish 后子会话编辑被拒
+- [ ] `truss hook install --host claude-code -dir .` 仍走项目 `.claude/settings.json`（不生成 DSH bundle），两套宿主互不影响
+
 ## 结果记录
 
 请回填：
@@ -123,6 +130,7 @@ INFO truss started addr=127.0.0.1:7777 version=v2.7.9-alpha
 | 能力调用与审计 | | |
 | 卸载（保留 / purge） | | |
 | 单实例 / 端口顺延 | | |
+| DSH 原生 hook（可选） | | |
 
 如果失败，请附上：
 
@@ -134,4 +142,5 @@ INFO truss started addr=127.0.0.1:7777 version=v2.7.9-alpha
 
 - 本清单只覆盖 **Windows x64** 发布 exe；Linux 由 CI 覆盖，macOS 尚未验证（其他平台需从源码构建）。
 - 工作台「构建插件」页只读；exec / wasm 构建需要 Go（或联网下载托管工具链）。只做安装演示时用不到 Go；Python 插件需要本机 Python。
+- 第 9 节需要本机安装 DSH Desktop 0.4.0-rc.2+；没有 DSH 时可跳过，其余项目不依赖 DSH。
 - 程序未签名，首次运行可能被 SmartScreen 拦一次，选「仍要运行」。

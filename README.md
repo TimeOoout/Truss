@@ -57,7 +57,7 @@ DSH 的安装是 profile 级的，装一次即可；Truss 不会自动修改 DSH
 
 Hook 与 MCP 的边界：宿主在事件发生时执行配置里的 hook 命令；`truss hook` 只读当前项目的 round / 规则并输出 allow/block 或提示词注入，**不会启动项目源码**。Claude Code 的项目级配置可让每个项目使用自己的 exe/dataDir。DSH 使用一次全局安装的两个 bundle：
 
-- **原生 hook 插件（内含 dispatcher 调用）**：bundle 直接监听 DSH 的 `agent/created`、`tools/pre-execute`、`tools/post-execute`、`agent/turn-stopping`、`subagent/start`，把编辑事件转发给 `truss hook --host generic --route-by-project`；无 npm 依赖。它读取会话的 `parentSession` 与 `origin`，让 `origin=subagent` 的子会话继承父会话 write round 的编辑权限（只继承编辑，不能 finish/renew）。dispatcher 用 `--route-by-project` 按实例注册表或项目/工作区 `hook.json` 把事件转发给对应实例的 `truss.exe` 与 dataDir；注册项必须有 `addr` 且通过 `/healthz` 核对（无应答或 pid/version 不一致的 stale 记录不参与路由）。旧 `--route-by-session` 隐式回退已移除，该 flag 现在只做 session 的 active round 校验与继承判定。
+- **原生 hook 插件（内含 dispatcher 调用）**：bundle 直接监听 DSH 的 `agent/created`、`tools/pre-execute`、`tools/post-execute`、`agent/turn-stopping`、`subagent/start`，把编辑事件转发给 `truss hook --host generic --route-by-project`；无 npm 依赖。它读取会话的 `parentSession` 与 `origin`，让 `origin=subagent` 的子会话继承父会话 write round 的编辑权限（只继承编辑；按协议不能 finish/renew，由父会话收尾）。dispatcher 用 `--route-by-project` 按实例注册表或项目/工作区 `hook.json` 把事件转发给对应实例的 `truss.exe` 与 dataDir；注册项必须有 `addr` 且通过 `/healthz` 核对（无应答或 pid/version 不一致的 stale 记录不参与路由）。旧 `--route-by-session` 隐式回退已移除，该 flag 现在只做 session 的 active round 校验与继承判定。
 - **MCP 会话 router**：按每个 Agent 会话的 cwd 挂载对应实例的 `truss mcp`，Truss 会话与 Bot-Lienis 会话各自用 7777/7788 对应的 dataDir；没有路由的会话不会得到 Truss MCP。
 
 实例注册表默认在 `<用户目录>/.truss/instances`（`TRUSS_INSTANCE_DIR` / `-instance-dir` 可改），宿主就绪时自动登记；旧宿主可用 `truss instance register` 补登记，但补登记时须确保 `<dataDir>/truss.addr` 存在或用 `-addr` 指定（无 `addr` 记录只列出、不参与路由）。显式 `truss.project/hook.json` 或 `<workspace>/.truss/hook.json` 可覆盖自动发现（多项目 workspace、未注册实例或指定 exe/dataDir）。启用 MCP router 前要停用旧的全局 `truss-mcp` row，避免同名工具冲突。旧 `--route-by-session` 隐式路由已移除：升级后需重新运行 `truss hook install --host dsh` 并重载/重启 DSH。见 [docs/agent-hooks.md](docs/agent-hooks.md) 与 devnote 0105/0108/0113/0115。原生 hook bundle 无 npm 依赖；router bundle 的 `@deepseek-ai/dsh-mcp-client` 必须与 DSH 运行版本精确匹配（读不到安装版本时默认回退 `0.4.0-rc.2`，可用 `-dsh-version` 指定）；按 Agent 挂载 MCP 需要 DSH >= 0.4.0-rc.1。
@@ -246,7 +246,7 @@ internal/services/devbuiltins/      开发 workflow builtin（project-check / go
 internal/services/dshroute/         DSH 路由配置解析/发现、实例候选匹配与 workspace 歧义校验
 internal/services/goalservice/      Goal 状态机：预算/重试/验收、goal 持久化与阶段推进服务
 internal/services/hookconfig/       Hook 提示词模板配置（默认模板、校验、global/project 合并、渲染、原子存取）
-internal/services/hookinstall/      Claude Code / DSH hook 安装：设置合并、bridge/router bundle 与 DSH 项目路由配置生成
+internal/services/hookinstall/      Claude Code settings 合并、DSH 原生 hook 插件与 router bundle、DSH 项目路由配置生成
 internal/services/instanceregistry/ 本机 Truss 实例注册表（读写、健康核对、实例视图、项目根发现与候选排序）
 internal/services/pluginconfig/     插件有效配置合并（插件默认 < 项目；workspace 已按 0082 解绑）
 internal/services/plugincatalog/    插件发现模型（列表摘要 / 工具 schema 详情 / 选择器解析；HTTP·MCP·CLI 共用）

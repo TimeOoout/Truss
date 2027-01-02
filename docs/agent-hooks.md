@@ -147,7 +147,7 @@ truss hook install --host dsh -dir <项目或工作区> [-project <子项目>] [
 - 原生插件调用 `truss hook --host generic --route-by-project --data <兜底 dataDir> --instance-dir <注册目录>`。
 - dispatcher 从 stdin 事件 JSON 的 `cwd`（或显式 `--dir`）查找：显式 `hook.json` → 实例注册表。命中后用该实例的 exe 执行 `hook --host generic --route-by-session --data <dataDir> --dir <projectRoot>`，原样转发 stdin/stdout/stderr 与退出码；子进程带 `TRUSS_HOOK_ROUTED=1` 防递归。未命中时用 dispatcher 自身 exe + `--data` 兜底；显式配置/注册表非法时报错，不静默用错实例。
 - 旧的全局命令形态 `--route-by-session --data <旧 dataDir>` 的隐式路由回退**已移除**：`--route-by-session` 现在只保留 session 的 active round 校验（精确 owner，或 `origin=subagent` 且 owner 在祖先链的编辑继承），不再触发按项目发现/转发。全局 hook 必须使用 `--route-by-project --data <兜底 dataDir> --instance-dir <注册目录>`；升级后需重新运行 `truss hook install --host dsh` 并重载/重启 DSH，旧配置在重载前不会自动按项目分流。
-- 路由命中后校验 active write round：精确 owner 允许编辑；`session_origin=subagent` 且 owner 在 `parent_session_id` / `ancestor_session_ids` 祖先链中的子会话继承编辑授权；没有 owner round、兄弟/无关会话、`side`/`rewind` 或无血缘的编辑被拒绝。继承只授予编辑权限：子会话不能 `round finish`/`renew`、不触发 Goal check/Stop 阻断。hook 本身不启动项目源码或插件。
+- 路由命中后校验 active write round：精确 owner 允许编辑；`session_origin=subagent` 且 owner 在 `parent_session_id` / `ancestor_session_ids` 祖先链中的子会话继承编辑授权；没有 owner round、兄弟/无关会话、`side`/`rewind` 或无血缘的编辑被拒绝。继承只授予编辑权限：按协议子会话不应调用 `round finish`/`renew`，也不触发 Goal check/Stop 阻断；当前服务端 `finish`/`renew` 仍只校验 fencing（未按 session 强制 owner-only），因此这是协议约定而非硬隔离。hook 本身不启动项目源码或插件。
 - 新增项目或修改 `hook.json` 不需要重启 DSH；只有首次安装/更新原生 hook 插件 bundle（或替换插件使用的 truss.exe）、更新 router 依赖，或 profile 中重装 bundle 后才需要重载/重启 DSH。hook 插件与 router 都在 DSH 启动/重载时加载。
 
 #### MCP 按 Agent 会话路由
@@ -168,7 +168,7 @@ truss hook install --host dsh -dir <项目或工作区> [-project <子项目>] [
 
 多会话路由规则：每条 hook 路由后以确定性的项目根读取 round，用 `session_id` 校验 active round 的 `ownerSessionId`。`truss twc round start --access write` 默认读取 DSH shell 注入的 `DSH_SESSION_ID` 并记录下来，也可用 `--session <id>` 显式指定；同 session 对同一 workflow/node 重复 start 会幂等返回现有 round id/fencing，不会开第二个；其它 session 有 active write round 时只读继续、编辑等待其 finish 或 lease 过期。`access` 默认 `write`；`read` round 独立存 `read_rounds.json`（不写 rounds.json/journal），可多个并发、不占写锁、不授权编辑；同 owner（或均为空 owner）对同一 `(workflow,node)` 重复 `round start --access read` 幂等返回现有 round（空 owner 不再每次新建累积）。read round 可用 `truss twc round finish -round <id>` 显式结束/释放（无需 `-fencing`；终态 `status=finished` + `finishedAt` 保留在 `read_rounds.json` 作为审计，但不再计入 active read rounds / `state.readRounds`）；未显式结束时仍按 30 分钟 lease 自动过期（TTL 兜底，访问时 prune），Stop 不要求 finish，SessionStart 仅提示存在只读会话而不报写冲突。没有 `truss.project` 的 cwd 直接放行；没有 `session_id` 的旧宿主 payload 维持原来“项目有 active round”的兼容语义；带 `session_id` 但 round 未绑定 owner 或属于其它 session 时拒绝编辑。当前同一项目仍只允许一个 active write round。
 
-DSH 子会话继承（0115）：原生插件把子会话的 `session_origin`、`parent_session_id`、`ancestor_session_ids` 随事件传给 Truss。只有 `session_origin=subagent` 且 active write round 的 owner 出现在祖先链（深度上限 16）时才允许编辑；兄弟子会话、`side`/`rewind`、无血缘或血缘缺失 fail-closed。`OwnerSessionID` 仍是父会话，继承只授予编辑权限（不能 `round finish`/`renew`、不触发 Goal/Stop）；多个子会话并发编辑不由 hook 互斥，靠 Agent Teams 任务板/write scope 协调。
+DSH 子会话继承（0115）：原生插件把子会话的 `session_origin`、`parent_session_id`、`ancestor_session_ids` 随事件传给 Truss。只有 `session_origin=subagent` 且 active write round 的 owner 出现在祖先链（深度上限 16）时才允许编辑；兄弟子会话、`side`/`rewind`、无血缘或血缘缺失 fail-closed。`OwnerSessionID` 仍是父会话，继承只授予编辑权限（按协议不应调用 `round finish`/`renew`，当前服务端仍只以 fencing 保护 finish/renew；不触发 Goal/Stop）；多个子会话并发编辑不由 hook 互斥，靠 Agent Teams 任务板/write scope 协调。
 
 ## workflow decision 节点
 

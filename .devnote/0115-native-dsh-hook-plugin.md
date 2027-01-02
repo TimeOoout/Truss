@@ -63,7 +63,7 @@ DSH 的 Agent Teams 会为每个子会话创建独立 Session（各自的 `sessi
   - `eventOwnsRound`：精确 owner，继续负责 SessionStart owned 模板、Goal 推进、`stopRoundOpen`、goal stage mismatch 等生命周期逻辑；
   - `eventInheritsRound`：仅当 `--route-by-session`、`session_origin == "subagent"`、`session_id != owner`，且 owner 等于 `parent_session_id` 或位于 `ancestor_session_ids` 时成立。
 - `pre-tool` 在精确 owner 或继承成立时放行；只有两者都不成立才按其他 owner 拒绝。Goal 相关检查只对精确 owner 生效；继承会话的 `goal` 置空，避免子会话 Stop 推进/阻断父会话目标。
-- 继承只授予编辑权限，不改变 round 的 `OwnerSessionID`、fencing、stateVersion；子会话不能 `round finish`/`renew`，也不能 `round start` 抢占（`round start` 的错误文案补充“若你是父会话的子会话，直接在同一 round 内编辑即可，不要另开”）。
+- 继承只授予编辑权限，不改变 round 的 `OwnerSessionID`、fencing、stateVersion；按协议子会话不应调用 `round finish`/`renew`（当前服务端 `finish`/`renew` 仍只校验 fencing，未按 session 强制 owner-only；硬隔离留待后续），也不能 `round start` 抢占（`round start` 的错误文案补充“若你是父会话的子会话，直接在同一 round 内编辑即可，不要另开”）。
 - 多子会话并发不在 hook 层做互斥：同一祖先链下的兄弟子会话都可编辑同一 round，由 Agent Teams 任务板/write scope 协调文件级冲突。
 
 ### 4. 模板与提示词

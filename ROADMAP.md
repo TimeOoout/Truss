@@ -22,7 +22,7 @@
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 - 阶段：**v2 受控协作与工作台**（v2.7 版本段已验收收口）
-- 当前目标：`v2.7.12-alpha` 发布工作台 0117 体验升级（本机免登录与插件 UI 独立直开、Workflow 用途、Logs 双栏与解释、Hooks 编辑区）、Workflow runs 性能修复及仓库 default workflow 记录/台账门禁；`v2-19` 已完成；下一步推进共享缓存 / 组件包 / 文件访问审计（`v2-20`～`v2-22`），v2 全部完成后再进入 v3（TWC L2/L2.5）。
+- 当前目标：`v2.7.12-alpha` 已发布并完成工作台 0117 与 Workflow runs 性能修复；下一步按 [0116](.devnote/0116-development-modes.md) 推进三种开发模式（`v2-23`～`v2-27`，含 framework 决策记录与大改 CR 门禁）；`v2-19` 已完成，`v2-20`～`v2-22`（共享缓存 / 组件包 / 文件访问审计）保持延后，v2 全部完成后再进入 v3（TWC L2/L2.5）。
 
 ## 0.1 文档规则
 
@@ -61,8 +61,9 @@
 ### 当前断点
 
 - **v2.7 已验收收口**：里程碑 `v2-15`～`v2-18`；第十九轮 CR-375～CR-383 于 2026-12-28 验收通过，记录见 [01-acceptance-1.md](.codereview/2026-12-25/01-acceptance-1.md)；当前版本 `v2.7.12-alpha`。
-- **v2 尚未结束**：`v2-19` 已完成（0087/0088/0103 均 accepted）；继续 `v2-20`～`v2-22` 增强（共享缓存 / 组件包 / 文件访问审计），之后才进入 v3（`v3-01`～`v3-03`）。
+- **v2 尚未结束**：`v2-19` 已完成（0087/0088/0103 均 accepted）；下一步优先 `v2-23`～`v2-27` 三种开发模式（0116 accepted，framework 含决策记录与大改 CR 门禁）；`v2-20`～`v2-22`（共享缓存 / 组件包 / 文件访问审计）保持延后，之后才进入 v3（`v3-01`～`v3-03`）。
 - **当前补丁批次**：`v2.7.12-alpha` 发布工作台 0117 体验升级（本机回环免登录与插件 UI 独立直开、Workflow 用途说明、Logs 双栏与中英文解释、Hooks 分组宽编辑区）与 Workflow runs 性能修复（轻量摘要、首屏 50 条、详情按需加载、摘要未变跳过重绘），仓库 default workflow 增加 records-validate/index-check/cr-ledger-check 门禁（cr-ledger 1.0.1）；`v2.7.11-alpha` 将 DSH hook 桥替换为 Truss 原生插件并支持子会话继承父会话 write round，补齐插件构建/刷新与旧 bundle 重载指引，归档 devnote 0116（draft），修复 CR ledger README 生成物与 `hookinstall` 覆盖率基线；`v2.7.10-alpha` 收口 0088 workflow inputs/RoundJournal、0111–0114 架构健康批次与全量文档/工作台修复；`v2.7.9-alpha` 为实例注册表 019/020 修复；使用反馈 009–018 留在前序版本（见变更记录）。
+- **下一步规划**：按 [0116](.devnote/0116-development-modes.md)（accepted）推进 `v2-23`～`v2-27`：模式声明与脚手架、framework 架构规则、决策记录与大改 CR 门禁、插件规范与脚手架、embedded/governance 专属检查与收口；开发模式优先于延后的 `v2-20`～`v2-22`。
 - **未规划想法**（不构成本文件路线）：临时、尚未排期的条目只记在 [docs/notes.md](docs/notes.md)。
 
 ## 里程碑
@@ -82,8 +83,13 @@
 | v2-20 | v2 后续 | 延后 | 共享缓存；v2.7 收口后继续推进 |
 | v2-21 | v2 后续 | 延后 | 组件包；v2.7 收口后继续推进 |
 | v2-22 | v2 后续 | 延后 | 文件访问审计；exec 边界仍为目录约定 + SDK 上报，v2.7 收口后继续推进 |
+| v2-23 | v2 后续 | 未开始 | 开发模式声明与脚手架（0116 切片 0）：`developmentMode`、`MODE-001`、AGENTS base+overlay 托管块、`quickstart/new project/project init --mode`、`truss project mode`；旧项目缺省 governance |
+| v2-24 | v2 后续 | 未开始 | framework 架构规则（0116 切片 1）：`architecture.json` v1、`arch-check`（`ARCH-*`）、`MODE-002/003`、default workflow 接入与 `truss explain` |
+| v2-25 | v2 后续 | 未开始 | framework 决策与大改 CR 门禁（0116 切片 2）：`decision-gate`/`review-gate`、`DEC-*`/`REV-*`、git 基线与独立 CR 验收、AGENTS/default workflow 集成 |
+| v2-26 | v2 后续 | 未开始 | framework 插件规范与脚手架（0116 切片 3）：`SCHEMA-*`/`DOC-*`/`SIZE-*`、`truss plugin new`、第一方插件合规；export/plugin-contract 待导出能力落地 |
+| v2-27 | v2 后续 | 未开始 | embedded/governance 专属检查与收口（0116 切片 4）：`EMBED-*`/`GOV-*`、模式切换检查、Truss dogfooding；embed-smoke 依赖 0100 |
 
-**v2.7 收口 ≠ v2 结束**：`v2-15`～`v2-18` 是 v2.7 版本段的交付；`v2-19` 已收尾，继续 `v2-20`～`v2-22` 增强（共享缓存 / 组件包 / 文件访问审计），之后才进入 v3。
+**v2.7 收口 ≠ v2 结束**：`v2-15`～`v2-18` 是 v2.7 版本段的交付；`v2-19` 已收尾，下一步优先推进 `v2-23`～`v2-27`（0116 三种开发模式，framework 含决策/CR 门禁），`v2-20`～`v2-22`（共享缓存 / 组件包 / 文件访问审计）保留延后，之后才进入 v3。
 v2.7 版本段验收：第十九轮 CR-375～CR-383 于 2026-12-28 验收通过、本轮闭合；全量测试、vet、Linux build、default workflow 与真实浏览器 smoke 通过。
 
 ### 尚未开始：v3 与 v4
@@ -159,7 +165,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
 | [0117](.devnote/0117-workbench-local-access-and-ux.md) | 2027-01-02 | 工作台体验升级：本机免登录、插件 UI 独立访问、Workflow 用途说明、Logs 双栏与 Hooks 编辑区 | accepted | 20270102T081030-3128787a | — | — |
-| [0116](.devnote/0116-development-modes.md) | 2027-01-02 | 三种开发范式与 framework 模式 agent 自动开发约束 | draft |  | — | — |
+| [0116](.devnote/0116-development-modes.md) | 2027-01-02 | 三种开发范式与 framework 模式 agent 自动开发约束 | accepted | 20270102T095830-2eb019b4 | — | v2-23, v2-24, v2-25, v2-26, v2-27 |
 | [0115](.devnote/0115-native-dsh-hook-plugin.md) | 2027-01-02 | Truss 原生 DSH hook 插件与子会话 write round 继承 | accepted | 20270102T060829-8bed812b | — | — |
 | [0114](.devnote/0114-maintainability-baseline.md) | 2026-12-30 | 可维护性基线：测试覆盖、热点文件与文档事实源校验（架构健康 03） | accepted |  | — | — |
 | [0113](.devnote/0113-dsh-routing-single-source.md) | 2026-12-30 | DSH 路由单一事实源与注册表概念收敛（架构健康 02） | accepted |  | — | — |
@@ -341,6 +347,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2027-01-02 | 开发模式设计定稿（0116 accepted）：将 [0116](.devnote/0116-development-modes.md) 扩展为可执行落地规格（`developmentMode`、AGENTS 公共底座+模式 overlay/托管块、`architecture.json` v1、`arch-check`、`MODE`/`ARCH`/`SCHEMA`/`DOC`/`SIZE`/`EMBED`/`GOV` 规则）；framework 强约束新增 `decision-gate`（`DEC-*`：触及决策敏感路径/里程碑完成/模式切换须有 accepted devnote）与 `review-gate`（`REV-*`：未评审改动超过默认 10 文件或 500 行、或触及敏感路径/里程碑/模式切换后须有 accepted 独立 CR，基线为最近 accepted CR 的 headCommit 或根提交）；新增里程碑 `v2-23`～`v2-27`（模式声明与脚手架 → framework 架构规则 → 决策与大改 CR 门禁 → 插件规范与脚手架 → embedded/governance 专属检查与收口），`v2-20`～`v2-22` 保持延后；`truss run -workflow default .` run `20270102-100258-bcf9` 通过（11 节点全 ok）；`.devnote/README.md` 与 ROADMAP 索引由 `index-build` 重建。 |
 | 2027-01-02 | 版本推进 `v2.7.11-alpha → v2.7.12-alpha`（PATCH +1，随后创建并推送 tag `v2.7.12-alpha` 触发 prerelease）：工作台 0117 体验升级（本机回环免登录与插件 UI 独立直开、严格模式 `-require-local-auth`、Workflow `description` 用途说明、Logs 双栏与中英文解释/2000 条窗口/采样/脱敏、Hooks 分组宽编辑区/UTF-8 字节计数）；Workflow runs 性能修复（snapshot `runs[]` 轻量摘要，200 条约 920,776→85,233 字节、snapshot 931,055→93,739 字节；首屏 50 条 + Load more、详情按需加载/缓存/重试、摘要未变跳过整页重绘）；仓库 default workflow 增加 records-validate/index-check/cr-ledger-check 门禁，cr-ledger 升级 1.0.1；同步文档、E2E 与台账。验证：`truss run -workflow default .` run `20270102-093708-97a8` 通过（11 节点全 ok）；Edge headless E2E 本机免登录/插件 UI/Logs/Hooks/Workflow/runs（首屏 50 行、0 详情预取、展开按需加载、摘要未变跳重绘、Load more 50→100）通过；发布由 tag `v2.7.12-alpha` 触发 Release workflow 构建并校验 exe/zip/SHA256SUMS。 |
 | 2027-01-02 | 工作台 Workflow runs 页面性能修复（用户实测打开卡顿）：`GET /v1/workbench/snapshot` 的 `runs[]` 改为轻量摘要（`runId`/`roundId`/`projectRoot`/`status`/`startedAt`/`finishedAt`/`error`/`pendingDecision`），不再内嵌 `result`/`inputs`/`pendingApprovals` 与步骤输出，完整记录仍由 `GET /v1/runs/{id}` 按需读取；实测 200 条 run 的 JSON 从 920,776 字节降至 85,233 字节，整份 snapshot 从 931,055 字节降至 93,739 字节（约 -90%）。前端 Workflow runs 默认只渲染最近 50 条摘要并可 Load more（每次 +50，分页外的已打开/Overview 跳转的 run 保持可见），展开时才加载并缓存详情（含失败重试；摘要变化时失效重载），原始 JSON 仅在详情加载后显示；SSE/轮询在 run 摘要签名未变化时只更新顶栏信号、跳过整页重绘，展开与滚动状态保留。`truss run -workflow default .` run `20270102-092953-14af` 通过（11 节点全 ok，含新增摘要/UI 测试）；真实 Edge E2E 实测首屏 50 行且 0 个详情请求/预渲染、展开仅 1 次详情请求并显示 11 个步骤与原始 JSON、3.3 秒自动刷新期间表格节点未替换而时间戳更新、Load more 后 100 行且保留展开。本条为 tag `v2.7.11-alpha` @ `3fa1fd7` 之后 post-release 改动，不升版本、不移动 tag。 |
 | 2027-01-02 | 工作台体验升级（devnote [0117](.devnote/0117-workbench-local-access-and-ux.md)）：本机回环免登录（工作台直接进入、插件 UI 独立直开，短名 302 到规范 URL；`-require-local-auth` 强制登录，`-daemon` 与顶层 `truss` 透传；`Sec-Fetch-Site`/同源 `Origin`、扩展转发头、`no-store`、过期 `#ticket` 回退）；Workflow 新增可选 `description`（仓库四条流与内置模板补齐，snapshot/页面展示）；Logs 左右分栏 + 中英文解释词典 + 2000 条内存窗口（工作台采样 200 非 HTTP + 100 HTTP、默认隐藏 `http.request`、asset token 全事件展示层脱敏）；Hooks 分组导航 + 宽编辑器 + UTF-8 字节计数 + dirty 确认；review 修复（会话 401/403 single-flight 恢复、短名、Host 大小写等）；同步用户文档、E2E 脚本与 README。`truss run -workflow default .` run `20270102-090513-09e4` 通过（11 节点全 ok）；浏览器 E2E：本机免登录（含插件 UI 直开）与严格模式 token 登录均通过（Edge headless）。本条为 tag `v2.7.11-alpha` @ `3fa1fd7` 之后 post-release 改动，不升版本、不移动 tag。 |

@@ -8,7 +8,7 @@
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
 | [0117](0117-workbench-local-access-and-ux.md) | 2027-01-02 | 工作台体验升级：本机免登录、插件 UI 独立访问、Workflow 用途说明、Logs 双栏与 Hooks 编辑区 | accepted | 20270102T081030-3128787a | — | — |
-| [0116](0116-development-modes.md) | 2027-01-02 | 三种开发范式与 framework 模式 agent 自动开发约束 | draft |  | — | — |
+| [0116](0116-development-modes.md) | 2027-01-02 | 三种开发范式与 framework 模式 agent 自动开发约束 | accepted | 20270102T095830-2eb019b4 | — | v2-23, v2-24, v2-25, v2-26, v2-27 |
 | [0115](0115-native-dsh-hook-plugin.md) | 2027-01-02 | Truss 原生 DSH hook 插件与子会话 write round 继承 | accepted | 20270102T060829-8bed812b | — | — |
 | [0114](0114-maintainability-baseline.md) | 2026-12-30 | 可维护性基线：测试覆盖、热点文件与文档事实源校验（架构健康 03） | accepted |  | — | — |
 | [0113](0113-dsh-routing-single-source.md) | 2026-12-30 | DSH 路由单一事实源与注册表概念收敛（架构健康 02） | accepted |  | — | — |

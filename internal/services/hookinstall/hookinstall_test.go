@@ -133,3 +133,61 @@ func TestBridgeVersionAndInstallDSHHooks(t *testing.T) {
 		}
 	}
 }
+
+func TestBridgeVersionRuntimeAndFallback(t *testing.T) {
+	fallback := "0.4.0-rc.2"
+	t.Setenv("DSH_INSTALL_DIR", "")
+	if got := BridgeVersion(""); got != fallback {
+		t.Fatalf("BridgeVersion empty env=%q, want fallback %q", got, fallback)
+	}
+	t.Setenv("DSH_INSTALL_DIR", filepath.Join(t.TempDir(), "missing"))
+	if got := BridgeVersion(""); got != fallback {
+		t.Fatalf("BridgeVersion missing runtime=%q, want fallback %q", got, fallback)
+	}
+	invalid := t.TempDir()
+	if err := os.WriteFile(filepath.Join(invalid, "package.json"), []byte("{"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DSH_INSTALL_DIR", invalid)
+	if got := BridgeVersion(""); got != fallback {
+		t.Fatalf("BridgeVersion invalid runtime=%q, want fallback %q", got, fallback)
+	}
+	blank := t.TempDir()
+	if err := os.WriteFile(filepath.Join(blank, "package.json"), []byte(`{"version":"  "}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DSH_INSTALL_DIR", blank)
+	if got := BridgeVersion(""); got != fallback {
+		t.Fatalf("BridgeVersion blank runtime=%q, want fallback %q", got, fallback)
+	}
+	valid := t.TempDir()
+	if err := os.WriteFile(filepath.Join(valid, "package.json"), []byte(`{"version":"0.5.0-test"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("DSH_INSTALL_DIR", valid)
+	if got := BridgeVersion(""); got != "0.5.0-test" {
+		t.Fatalf("BridgeVersion runtime=%q, want 0.5.0-test", got)
+	}
+}
+
+func TestWriteDshBundlesRejectEmptyScripts(t *testing.T) {
+	dir := t.TempDir()
+	if err := writeDshHookBundle(filepath.Join(dir, "hook"), filepath.Join(dir, "truss.exe"), filepath.Join(dir, "data"), filepath.Join(dir, "instances"), nil); err == nil {
+		t.Fatal("writeDshHookBundle should reject an empty native hook script")
+	}
+	if err := writeDshRouterBundle(filepath.Join(dir, "router"), filepath.Join(dir, "truss.exe"), "0.4.0-rc.2", filepath.Join(dir, "instances"), nil); err == nil {
+		t.Fatal("writeDshRouterBundle should reject an empty router script")
+	}
+}
+
+func TestInstallDSHHooksPropagatesEmptyBundleErrors(t *testing.T) {
+	exe := filepath.Join(t.TempDir(), "truss.exe")
+	data := t.TempDir()
+	registry := t.TempDir()
+	if _, err := InstallDSHHooks(exe, data, "0.4.0-rc.2", registry, nil, []byte("router")); err == nil {
+		t.Fatal("InstallDSHHooks should fail when the native hook script is empty")
+	}
+	if _, err := InstallDSHHooks(exe, data, "0.4.0-rc.2", registry, []byte("hook"), nil); err == nil {
+		t.Fatal("InstallDSHHooks should fail when the router script is empty")
+	}
+}

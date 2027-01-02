@@ -158,6 +158,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 <!-- BEGIN RECORDS:ROADMAP-DECISIONS -->
 | devnoteId | date | title | status | roundId | crIds | milestones |
 |---|---|---|---|---|---|---|
+| [0116](.devnote/0116-development-modes.md) | 2027-01-02 | 三种开发范式与 framework 模式 agent 自动开发约束 | draft |  | — | — |
 | [0115](.devnote/0115-native-dsh-hook-plugin.md) | 2027-01-02 | Truss 原生 DSH hook 插件与子会话 write round 继承 | accepted | 20270102T060829-8bed812b | — | — |
 | [0114](.devnote/0114-maintainability-baseline.md) | 2026-12-30 | 可维护性基线：测试覆盖、热点文件与文档事实源校验（架构健康 03） | accepted |  | — | — |
 | [0113](.devnote/0113-dsh-routing-single-source.md) | 2026-12-30 | DSH 路由单一事实源与注册表概念收敛（架构健康 02） | accepted |  | — | — |
@@ -339,6 +340,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2027-01-02 | 归档 devnote [0116](.devnote/0116-development-modes.md)《三种开发范式与 framework 模式 agent 自动开发约束》（原本地草稿 0001 按仓库最大编号重编，保留 `draft` 状态，同步 `.devnote/README.md` 与 ROADMAP 决策索引；正文语义未改）；`cr_ledger.py render` 修复 README 生成块漂移（README-HEADER 中手动改动的核对日期回退为 ledger 的 `checked=2027-01-01`），`cr_ledger.py check` 恢复通过；为 `internal/services/hookinstall` 补 `BridgeVersion` 运行时/回退路径、空 hook/router bundle 脚本错误路径测试，包覆盖率 `45.7% → 49.3%`（高于基线 45.8%）。`truss run -workflow default .` run `20270102-063538-e8ab` 通过；未升版本、不打 tag。 |
 | 2027-01-02 | DSH 原生 hook 升级/重载指引补充（实测 DSH 0.4.0-rc.2）：记录旧 bundle 行模块名仍为 `@deepseek-ai/dsh-hooks-claude-code` 时 `install_bundle` 返回 `already-installed`、`set_plugin` 返回 `unaddressable`，需 `remove_bundle` → `install_bundle` 仅重装 hook bundle，再以 `list_plugins` 确认 `include:truss-dsh-hooks` 指向 `@local/dsh-truss-hooks-bundle` 且 `fiberPhase=active`；`application=restart-required` 时提醒用户重启 DSH，SessionStart 仅在新会话触发。同步 setup prompt、`docs/agent-hooks.md`、`docs/dsh-plugin.md`、devnote 0115 与安装测试断言，并重建 `bin/truss.exe`、刷新本机 `truss-dsh-setup.md`。`truss run -workflow default .` run `20270102-062824-275e` 通过；未升版本、不打 tag。 |
 | 2027-01-02 | Truss 原生 DSH hook 插件替换官方 Claude Code 桥：新增 `cmd/truss/assets/dsh-hooks/index.js`（`//go:embed` 进 exe，`writeDshHookBundle` 生成无 npm 依赖的原生 Cordis 插件 bundle）并保留包名 `@local/dsh-truss-hooks-bundle` / 行 `truss-dsh-hooks` 覆盖升级；`truss hook install --host dsh` 改为生成原生插件、删除旧 `truss-claude-settings.json`，setup prompt 增加“如何构建 / 刷新插件（给 agent）”；原生插件监听 `agent/created`、`tools/pre-execute`、`tools/post-execute`、`agent/turn-stopping`、`subagent/start`，从 `agent.session.header.parentSession/origin` 读取血缘，`truss hook` 新增 `eventInheritsRound`（仅 `origin=subagent` 且 owner 在祖先链时继承编辑权限，不能 finish/renew，不触发 Goal/Stop）、`sessionStartInheritedRound` 模板（17 个 key）与 `round start` 提示；`BridgeVersion` 回退更新为 `0.4.0-rc.2`；工作台 Hooks 页改探测原生 bundle；同步文档、devnote 0115、CI 原生 hook JS 测试与 `AGENTS.md.tmpl`。`truss run -workflow default .` run `20270102-062523-88f8` 通过；未升版本、不打 tag。 |
 | 2027-01-01 | CR-394 验收后补充：为 `pluginconfig` 声明类型/required 校验边界补测试（nil 清单、空白项目覆盖、非法/尾随 JSON、null/未知类型默认值、非法默认值），包覆盖率 `85.9% → 98.6%`，修复 CI 覆盖率基线违规（`pluginconfig 85.9% < 基线 86.9%`）；**未下调基线**。`truss run -workflow default .` run `20270101-065918-1acf` 通过；未升版本、不打 tag。 |

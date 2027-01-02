@@ -4,7 +4,7 @@
 {
   "schema": "truss.roadmap/v1",
   "updatedAt": "2027-01-02",
-  "currentVersion": "v2.7.10-alpha",
+  "currentVersion": "v2.7.11-alpha",
   "latestRound": "2026-12-31",
   "latestCommit": "12ea99e"
 }
@@ -14,15 +14,15 @@
 > 更改状态前先改本文件，再改代码。
 
 <!-- BEGIN CR-LEDGER:ROADMAP-TOP -->
-- 当前版本：**v2.7.10-alpha**
+- 当前版本：**v2.7.11-alpha**
 - 版本名：**Still_Here**
-- 发布阶段：**alpha**（v2.7.10-alpha（PATCH +1）：收口 0088 workflow inputs/RoundJournal 与 0111–0114 架构健康批次——hook 安装去重（不再安装 UserPromptSubmit）、cmd/truss 边界治理与服务分层、DSH 路由单一事实源（Go/JS 共享 fixture、/healthz stale 过滤；无 addr 记录不参与路由；移除 --route-by-session 隐式路由回退）、覆盖率基线与热点文件拆分；同步全量用户文档、修复 ScanPluginRefs 第二参数、工作台 JSON 详情滚动保持与插件 UI 壳页去黑栏。v2-19 已完成（0087/0088/0103 accepted）；v2 阶段继续 v2-20～v2-22（共享缓存 / 组件包 / 文件访问审计，延后推进）。 第二十轮 CR（CR-384～CR-396，P1×1/P2×7/P3×5）已修复并通过独立验收（2027-01-01），CR-142 过时 backlog 已核销。）
-- 最后核对：2027-01-01
-- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；0088 RoundJournal 校验与 records-validate 失败用例、0113 Go/JS 共享 fixture 与 stale 过滤、0114 覆盖率基线 + 阶段目标告警、重复关闭 smoke、roadmap check 通过；文档全量对齐与链接检查通过；发布由 tag `v2.7.10-alpha` 触发 Release workflow 构建并校验 exe/zip/SHA256SUMS；`cr_ledger.py check` 通过。
+- 发布阶段：**alpha**（v2.7.11-alpha（PATCH +1）：原生 DSH hook 插件替换官方 Claude Code 桥（cmd/truss/assets/dsh-hooks/index.js 嵌入 exe、无 npm 依赖、直接监听 agent/created 与工具/停止事件）；子会话（origin=subagent）按 parentSession/祖先链继承父会话 active write round 的编辑权限（不能 finish/renew，不触发 Goal/Stop）；新增 sessionStartInheritedRound 模板与 round start 提示；setup prompt 与 docs 写入插件构建/刷新及旧 bundle remove_bundle→install_bundle 重载指引；工作台改为探测原生 bundle；归档 devnote 0116（draft）；修复 README CR-LEDGER 生成物漂移与 hookinstall 覆盖率基线（45.7%→49.3%）。v2-19 已完成；v2 阶段继续 v2-20～v2-22（共享缓存 / 组件包 / 文件访问审计，延后推进）。）
+- 最后核对：2027-01-02
+- 验收基线：`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；原生 DSH hook JS 测试（hooks.test.mjs）与 Go 继承/安装/路由测试、工作台 Hooks 测试通过；真实 DSH 0.4.0-rc.2 审计：hook 行指向 @local/dsh-truss-hooks-bundle 且 fiberPhase=active，SessionStart 注入与 pre-tool 校验生效；cr_ledger.py check 与全量覆盖率基线通过；发布由 tag `v2.7.11-alpha` 触发 Release workflow 构建并校验 exe/zip/SHA256SUMS。
 <!-- END CR-LEDGER:ROADMAP-TOP -->
 
 - 阶段：**v2 受控协作与工作台**（v2.7 版本段已验收收口）
-- 当前目标：`v2.7.10-alpha` 收口 0088 workflow inputs/RoundJournal、0111–0114 架构健康批次与全量文档/工作台修复；`v2-19` 已完成；下一步推进共享缓存 / 组件包 / 文件访问审计（`v2-20`～`v2-22`），v2 全部完成后再进入 v3（TWC L2/L2.5）。
+- 当前目标：`v2.7.11-alpha` 发布原生 DSH hook 插件与子会话 write round 继承、旧 bundle 重载指引与 devnote 0116 归档，并修复 CR ledger/覆盖率 CI；`v2-19` 已完成；下一步推进共享缓存 / 组件包 / 文件访问审计（`v2-20`～`v2-22`），v2 全部完成后再进入 v3（TWC L2/L2.5）。
 
 ## 0.1 文档规则
 
@@ -35,7 +35,7 @@
 ## 0.2 版本与流程
 
 - **版本规则**：`alpha` / `beta.N` / `beta` / `rc.N` / `rc` / `release`；阶段内修复与小更新按 `PATCH +1`；版本号与阶段名不自动对应。
-- **当前版本链**：`v2.7.0-beta`（v2.7 版本段发布）→ `v2.7.1-alpha`（0101 控制台）→ `v2.7.2-alpha`（收口修复）→ `v2.7.3-alpha`（验收后补丁 + release 自动化）→ `v2.7.4-alpha`（009–014 反馈与 hook 文档）→ `v2.7.5-alpha`（017/018 反馈、MCP 文档与项目注册管理）→ `v2.7.6-alpha`（016 插件发现：MCP/HTTP/CLI 对齐）→ `v2.7.7-alpha`（DSH 实例注册表与按会话 hook/MCP 路由）→ `v2.7.8-alpha`（dsh-plugin 内嵌指南与移除内嵌 site-workflow）→ `v2.7.9-alpha`（实例注册表 019/020 修复）→ `v2.7.10-alpha`（当前：0088/0111–0114 收口、DSH 路由旧兼容清理、文档与工作台/插件 UI 修复）。
+- **当前版本链**：`v2.7.0-beta`（v2.7 版本段发布）→ `v2.7.1-alpha`（0101 控制台）→ `v2.7.2-alpha`（收口修复）→ `v2.7.3-alpha`（验收后补丁 + release 自动化）→ `v2.7.4-alpha`（009–014 反馈与 hook 文档）→ `v2.7.5-alpha`（017/018 反馈、MCP 文档与项目注册管理）→ `v2.7.6-alpha`（016 插件发现：MCP/HTTP/CLI 对齐）→ `v2.7.7-alpha`（DSH 实例注册表与按会话 hook/MCP 路由）→ `v2.7.8-alpha`（dsh-plugin 内嵌指南与移除内嵌 site-workflow）→ `v2.7.9-alpha`（实例注册表 019/020 修复）→ `v2.7.10-alpha`（0088/0111–0114 收口、DSH 路由旧兼容清理、文档与工作台/插件 UI 修复）→ `v2.7.11-alpha`（当前：原生 DSH hook 插件与子会话 write round 继承、旧 bundle 重载指引、devnote 0116 归档与 CI 修复）。
 - **开工 / 收工**：按 [AGENTS.md](AGENTS.md) 选择 workflow；`truss twc context -workflow <id> -node <入口>` → `truss twc round start ...` → 修改 → `truss run -workflow <id> .` → `truss twc round finish ...`。
 - **质量门禁**：`gofmt` 无输出、`go vet ./...`、`go test ./...`、`GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow、`truss roadmap check` 与 `cr_ledger.py check` 通过。
 
@@ -43,7 +43,7 @@
 
 - **阶段**是能力规划坐标：`v1` 地基、`v2` 受控协作与工作台、`v3` 规划、`v4` 产品化；它们是规划代号，不是 semver，**和版本号没有自动对应关系**。
 - **版本**是发布坐标：`v2.7.0-beta`、`v2.7.1-alpha`、`v2.7.2-alpha` 等；同一个阶段可以发布多个版本。
-- 当前**阶段**是 v2，当前**版本**是 v2.7.10-alpha；`v2.7` 收口 ≠ v2 阶段完成。
+- 当前**阶段**是 v2，当前**版本**是 v2.7.11-alpha；`v2.7` 收口 ≠ v2 阶段完成。
 
 ### 0.2.2 新阶段边界
 
@@ -60,9 +60,9 @@
 
 ### 当前断点
 
-- **v2.7 已验收收口**：里程碑 `v2-15`～`v2-18`；第十九轮 CR-375～CR-383 于 2026-12-28 验收通过，记录见 [01-acceptance-1.md](.codereview/2026-12-25/01-acceptance-1.md)；当前版本 `v2.7.10-alpha`。
+- **v2.7 已验收收口**：里程碑 `v2-15`～`v2-18`；第十九轮 CR-375～CR-383 于 2026-12-28 验收通过，记录见 [01-acceptance-1.md](.codereview/2026-12-25/01-acceptance-1.md)；当前版本 `v2.7.11-alpha`。
 - **v2 尚未结束**：`v2-19` 已完成（0087/0088/0103 均 accepted）；继续 `v2-20`～`v2-22` 增强（共享缓存 / 组件包 / 文件访问审计），之后才进入 v3（`v3-01`～`v3-03`）。
-- **当前补丁批次**：`v2.7.10-alpha` 收口 0088 workflow inputs/RoundJournal、0111–0114 架构健康批次（hook 安装去重、cmd/truss 边界、DSH 路由单一事实源与旧兼容清理、覆盖率基线与热点拆分）、全量文档对齐与工作台/插件 UI 修复；`v2.7.9-alpha` 为实例注册表 019/020 修复；使用反馈 009–018 留在前序版本（见变更记录）。
+- **当前补丁批次**：`v2.7.11-alpha` 将 DSH hook 桥替换为 Truss 原生插件（无 npm 依赖）并支持子会话继承父会话 write round，补齐插件构建/刷新与旧 bundle 重载指引，归档 devnote 0116（draft），修复 CR ledger README 生成物与 `hookinstall` 覆盖率基线；`v2.7.10-alpha` 收口 0088 workflow inputs/RoundJournal、0111–0114 架构健康批次与全量文档/工作台修复；`v2.7.9-alpha` 为实例注册表 019/020 修复；使用反馈 009–018 留在前序版本（见变更记录）。
 - **未规划想法**（不构成本文件路线）：临时、尚未排期的条目只记在 [docs/notes.md](docs/notes.md)。
 
 ## 里程碑
@@ -340,6 +340,7 @@ v3 验收指标：benchmark 任务集、首次过 Gate 率、修复轮数、澄�
 
 | 日期 | 变更 |
 |---|---|
+| 2027-01-02 | 版本推进 `v2.7.10-alpha → v2.7.11-alpha`（PATCH +1，随后创建并推送 tag `v2.7.11-alpha` 触发 prerelease）：原生 DSH hook 插件替换官方 Claude Code 桥并支持子会话 write round 继承；setup prompt/docs 增加构建/刷新与旧 bundle `remove_bundle→install_bundle` 重载指引；归档 devnote 0116（draft）；修复 README CR-LEDGER 生成物与 `hookinstall` 覆盖率基线（45.7%→49.3%）；同步 release notes `.github/release-notes/v2.7.11-alpha.md`。`truss run -workflow default .` run `20270102-064537-6a3e` 通过；tag 推送由 Release workflow 构建公开。 |
 | 2027-01-02 | 归档 devnote [0116](.devnote/0116-development-modes.md)《三种开发范式与 framework 模式 agent 自动开发约束》（原本地草稿 0001 按仓库最大编号重编，保留 `draft` 状态，同步 `.devnote/README.md` 与 ROADMAP 决策索引；正文语义未改）；`cr_ledger.py render` 修复 README 生成块漂移（README-HEADER 中手动改动的核对日期回退为 ledger 的 `checked=2027-01-01`），`cr_ledger.py check` 恢复通过；为 `internal/services/hookinstall` 补 `BridgeVersion` 运行时/回退路径、空 hook/router bundle 脚本错误路径测试，包覆盖率 `45.7% → 49.3%`（高于基线 45.8%）。`truss run -workflow default .` run `20270102-063538-e8ab` 通过；未升版本、不打 tag。 |
 | 2027-01-02 | DSH 原生 hook 升级/重载指引补充（实测 DSH 0.4.0-rc.2）：记录旧 bundle 行模块名仍为 `@deepseek-ai/dsh-hooks-claude-code` 时 `install_bundle` 返回 `already-installed`、`set_plugin` 返回 `unaddressable`，需 `remove_bundle` → `install_bundle` 仅重装 hook bundle，再以 `list_plugins` 确认 `include:truss-dsh-hooks` 指向 `@local/dsh-truss-hooks-bundle` 且 `fiberPhase=active`；`application=restart-required` 时提醒用户重启 DSH，SessionStart 仅在新会话触发。同步 setup prompt、`docs/agent-hooks.md`、`docs/dsh-plugin.md`、devnote 0115 与安装测试断言，并重建 `bin/truss.exe`、刷新本机 `truss-dsh-setup.md`。`truss run -workflow default .` run `20270102-062824-275e` 通过；未升版本、不打 tag。 |
 | 2027-01-02 | Truss 原生 DSH hook 插件替换官方 Claude Code 桥：新增 `cmd/truss/assets/dsh-hooks/index.js`（`//go:embed` 进 exe，`writeDshHookBundle` 生成无 npm 依赖的原生 Cordis 插件 bundle）并保留包名 `@local/dsh-truss-hooks-bundle` / 行 `truss-dsh-hooks` 覆盖升级；`truss hook install --host dsh` 改为生成原生插件、删除旧 `truss-claude-settings.json`，setup prompt 增加“如何构建 / 刷新插件（给 agent）”；原生插件监听 `agent/created`、`tools/pre-execute`、`tools/post-execute`、`agent/turn-stopping`、`subagent/start`，从 `agent.session.header.parentSession/origin` 读取血缘，`truss hook` 新增 `eventInheritsRound`（仅 `origin=subagent` 且 owner 在祖先链时继承编辑权限，不能 finish/renew，不触发 Goal/Stop）、`sessionStartInheritedRound` 模板（17 个 key）与 `round start` 提示；`BridgeVersion` 回退更新为 `0.4.0-rc.2`；工作台 Hooks 页改探测原生 bundle；同步文档、devnote 0115、CI 原生 hook JS 测试与 `AGENTS.md.tmpl`。`truss run -workflow default .` run `20270102-062523-88f8` 通过；未升版本、不打 tag。 |

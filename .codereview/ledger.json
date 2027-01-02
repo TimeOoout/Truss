@@ -13,13 +13,13 @@
     "note": "Legacy rounds are migrated read-only. New closed rounds may not leave P0–P2 (or promised-contract findings) unfixed; P3 may close only when an ownerRound is recorded."
   },
   "project": {
-    "version": "v2.7.10-alpha",
+    "version": "v2.7.11-alpha",
     "versionName": "Still_Here",
     "stage": "alpha",
-    "stageNote": "v2.7.10-alpha（PATCH +1）：收口 0088 workflow inputs/RoundJournal 与 0111–0114 架构健康批次——hook 安装去重（不再安装 UserPromptSubmit）、cmd/truss 边界治理与服务分层、DSH 路由单一事实源（Go/JS 共享 fixture、/healthz stale 过滤；无 addr 记录不参与路由；移除 --route-by-session 隐式路由回退）、覆盖率基线与热点文件拆分；同步全量用户文档、修复 ScanPluginRefs 第二参数、工作台 JSON 详情滚动保持与插件 UI 壳页去黑栏。v2-19 已完成（0087/0088/0103 accepted）；v2 阶段继续 v2-20～v2-22（共享缓存 / 组件包 / 文件访问审计，延后推进）。 第二十轮 CR（CR-384～CR-396，P1×1/P2×7/P3×5）已修复并通过独立验收（2027-01-01），CR-142 过时 backlog 已核销。",
-    "checked": "2027-01-01",
-    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；0088 RoundJournal 校验与 records-validate 失败用例、0113 Go/JS 共享 fixture 与 stale 过滤、0114 覆盖率基线 + 阶段目标告警、重复关闭 smoke、roadmap check 通过；文档全量对齐与链接检查通过；发布由 tag `v2.7.10-alpha` 触发 Release workflow 构建并校验 exe/zip/SHA256SUMS；`cr_ledger.py check` 通过。",
-    "readmeStatus": "当前为 **v2.7.10-alpha**：v2.7 插件 Web UI / 工作台与受控控制台、DSH 按项目/会话路由已交付；0088 workflow inputs/RoundJournal 与 0111–0114 架构健康批次（hook 安装去重、cmd/truss 边界与服务分层、DSH 路由单一事实源与 stale 过滤、覆盖率基线与热点拆分）收口；全量用户文档对齐；工作台 JSON 滚动保持、插件 UI 去顶部黑栏；v2-19 已完成，v2 阶段继续 v2-20～v2-22 后续增强。 第二十轮 CR（CR-384～CR-396，13 条）已修复并通过独立验收（round `2026-12-31`，2027-01-01）；CR-142 已核销。"
+    "stageNote": "v2.7.11-alpha（PATCH +1）：原生 DSH hook 插件替换官方 Claude Code 桥（cmd/truss/assets/dsh-hooks/index.js 嵌入 exe、无 npm 依赖、直接监听 agent/created 与工具/停止事件）；子会话（origin=subagent）按 parentSession/祖先链继承父会话 active write round 的编辑权限（不能 finish/renew，不触发 Goal/Stop）；新增 sessionStartInheritedRound 模板与 round start 提示；setup prompt 与 docs 写入插件构建/刷新及旧 bundle remove_bundle→install_bundle 重载指引；工作台改为探测原生 bundle；归档 devnote 0116（draft）；修复 README CR-LEDGER 生成物漂移与 hookinstall 覆盖率基线（45.7%→49.3%）。v2-19 已完成；v2 阶段继续 v2-20～v2-22（共享缓存 / 组件包 / 文件访问审计，延后推进）。",
+    "checked": "2027-01-02",
+    "acceptanceBaseline": "`gofmt` 无输出 / `go vet ./...` / `go test ./...` / `GOOS=linux go build ./...` 全通过；Windows + Linux CI；default workflow 与 repocheck 通过；原生 DSH hook JS 测试（hooks.test.mjs）与 Go 继承/安装/路由测试、工作台 Hooks 测试通过；真实 DSH 0.4.0-rc.2 审计：hook 行指向 @local/dsh-truss-hooks-bundle 且 fiberPhase=active，SessionStart 注入与 pre-tool 校验生效；cr_ledger.py check 与全量覆盖率基线通过；发布由 tag `v2.7.11-alpha` 触发 Release workflow 构建并校验 exe/zip/SHA256SUMS。",
+    "readmeStatus": "当前为 **v2.7.11-alpha**：DSH 原生 hook 插件替代官方 Claude Code 桥并支持子会话 write round 继承；setup prompt/文档补齐插件构建与旧 bundle 重载指引；归档 devnote 0116《三种开发范式与 framework 模式 agent 自动开发约束》（draft）；修复 cr_ledger README 生成物与 hookinstall 覆盖率基线；v2-19 已完成，v2 阶段继续 v2-20～v2-22 后续增强。"
   },
   "rounds": [
     {

@@ -1,6 +1,6 @@
 // 本文件（workbench_test.go）：0099 工作台 ticket/session cookie/CSRF 与只读快照入口回归。
 //
-// truss: v2.7.10-alpha
+// truss: v2.7.11-alpha
 
 package httpapi
 
@@ -24,7 +24,9 @@ import (
 func TestWorkbenchTicketCookieCSRFAndSnapshot(t *testing.T) {
 	dir := t.TempDir()
 	canceledRun := ""
-	h := NewRouter("test", WithCapability(CapabilityDeps{Token: "admin"}), WithRunCanceller(func(id string) error {
+	// 本测试验证 ticket/cookie/CSRF 与 logout 后的 401 语义，因此显式进入严格模式；
+	// 本机免登录的自动会话另有专门回归（local_auth_test.go）。
+	h := NewRouter("test", WithCapability(CapabilityDeps{Token: "admin"}), WithRequireLocalAuth(true), WithRunCanceller(func(id string) error {
 		canceledRun = id
 		return nil
 	}), WithWorkbench(WorkbenchDeps{
@@ -87,11 +89,12 @@ func TestWorkbenchTicketCookieCSRFAndSnapshot(t *testing.T) {
 	}
 	r = do("GET", "/v1/workbench/me", "", nil)
 	var me struct {
-		CSRF string `json:"csrf"`
+		CSRF        string `json:"csrf"`
+		LocalNoAuth bool   `json:"localNoAuth"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&me)
 	r.Body.Close()
-	if r.StatusCode != 200 || me.CSRF == "" {
+	if r.StatusCode != 200 || me.CSRF == "" || me.LocalNoAuth {
 		t.Fatalf("me: %d %+v", r.StatusCode, me)
 	}
 	if r := do("GET", "/v1/workbench/snapshot", "", nil); r.StatusCode != 200 {
@@ -468,7 +471,8 @@ func cr375TestRouter(t *testing.T, snapFn func() (any, error)) (*workbenchManage
 	wbDeps := WorkbenchDeps{DataDir: t.TempDir(), Snapshot: snapFn}
 	caps := CapabilityDeps{Token: "admin"}
 	wb := newWorkbench(wbDeps, caps.Token)
-	rdeps := routerDeps{version: "test", workbench: &wbDeps, dataDir: wbDeps.DataDir}
+	// 这些回归关注 logout / 过期后会话确实失效；用严格模式避免本机免登录自动补发会话。
+	rdeps := routerDeps{version: "test", workbench: &wbDeps, dataDir: wbDeps.DataDir, requireLocalAuth: true}
 	mux := http.NewServeMux()
 	wb.register(mux, rdeps, caps)
 	srv := httptest.NewServer(wb.withAuth(requireAdminV1GET(mux, caps), caps))

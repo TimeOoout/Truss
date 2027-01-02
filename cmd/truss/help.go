@@ -1,6 +1,6 @@
 // 本文件（help.go）：`truss help` 与顶层 `--help` 的统一命令目录（M31）。
 //
-// truss: v2.7.10-alpha
+// truss: v2.7.11-alpha
 package main
 
 import (
@@ -28,13 +28,13 @@ var topLevelHelp = []helpEntry{
 	{"workspace", "workspace check"},
 	{"instance", "实例注册表 list / register / unregister（DSH hook 与 MCP 按会话路由发现）"},
 	{"run", "执行项目 workflow；run list / run get <id> 查历史"},
-	{"serve", "启动宿主（前台/ -daemon 后台）；-stop 或 truss stop 停止"},
+	{"serve", "启动宿主（前台/ -daemon 后台）；-stop 或 truss stop 停止；默认本机免登录，-require-local-auth 强制登录"},
 	{"stop", "停止当前 dataDir 下的宿主（前台或 -daemon）"},
 	{"twc", "context、round、plan、answer 等 TWC 工作流工具"},
 	{"hook", "agent 宿主 hook（session-start / pre-tool / post-tool；-host claude-code）"},
 	{"mcp", "stdio MCP 治理面（默认只读；-allow-write 启用写工具）"},
 	{"plugin", "install（zip/目录 bundle）、list、status、manifest、describe、open/close/uninstall"},
-	{"workbench", "登录工作台并打开浏览器（读 admin.token 申请一次性 ticket）"},
+	{"workbench", "打开工作台（本机直接访问 URL 免登录；本命令用一次性 ticket 打开，严格模式需登录）"},
 	{"version", "离线打印版本号（等价于 --version / -version）"},
 	{"status", "宿主健康与插件状态"},
 	{"logs", "宿主最近事件（-lines N / -json）"},
@@ -74,9 +74,9 @@ func helpFor(name string) (string, bool) {
 	case "run":
 		return "用法:\n  truss run [-addr 地址] [-data 目录] [-workflow id] [项目目录]\n  truss run list [-addr 地址] [-data 目录] [-json]\n  truss run get <run-id> [-addr 地址] [-data 目录] [-json]", true
 	case "plugin":
-		return "用法:\n  truss plugin install [-addr 地址] [-data 目录] [--builtin id,id] [--replace] [<zip | 含 *.zip 的目录>...]\n  truss plugin list|status [-addr 地址] [-data 目录]\n  truss plugin manifest <id> [-addr 地址] [-data 目录]\n  truss plugin describe <id|publisher/name|name|name@version> [-addr 地址] [-data 目录]\n  truss plugin open|close|uninstall <id|publisher/name|name> ...\n  truss plugin ui <plugin|publisher/name> [-no-open]\n插件发现：list 返回已安装插件（含工具名/简述与运行状态）；describe 返回每个工具的 description/inputSchema/outputSchema/capabilities，供 plugin call / MCP plugin_call 构造参数。生命周期动作接受 UUID、publisher/name 或唯一短名；--replace 允许同版本重装（先卸载后安装，数据保留）。内嵌 bundle: dev-workflow / cr-ledger（--builtin；site-workflow 仅用于本仓库文档站构建，不再内嵌）。插件运维通过运行中的宿主 HTTP + admin.token 执行。", true
+		return "用法:\n  truss plugin install [-addr 地址] [-data 目录] [--builtin id,id] [--replace] [<zip | 含 *.zip 的目录>...]\n  truss plugin list|status [-addr 地址] [-data 目录]\n  truss plugin manifest <id> [-addr 地址] [-data 目录]\n  truss plugin describe <id|publisher/name|name|name@version> [-addr 地址] [-data 目录]\n  truss plugin open|close|uninstall <id|publisher/name|name> ...\n  truss plugin ui <plugin|publisher/name> [-no-open]\n插件发现：list 返回已安装插件（含工具名/简述与运行状态）；describe 返回每个工具的 description/inputSchema/outputSchema/capabilities，供 plugin call / MCP plugin_call 构造参数。生命周期动作接受 UUID、publisher/name 或唯一短名；--replace 允许同版本重装（先卸载后安装，数据保留）。内嵌 bundle: dev-workflow / cr-ledger（--builtin；site-workflow 仅用于本仓库文档站构建，不再内嵌）。插件运维通过运行中的宿主 HTTP + admin.token 执行。带 UI 的插件：本机可直接打开 /ui/<插件>/（默认免登录）；truss plugin ui 用一次性 ticket 打开（严格模式需登录）。", true
 	case "workbench":
-		return "用法: truss workbench [-addr 地址] [-data 目录] [-no-open]\n读 <data>/admin.token 申请一次性 60 秒 ticket，打开 /workbench/#ticket=...，由工作台页面换 HttpOnly truss_workbench cookie。", true
+		return "用法: truss workbench [-addr 地址] [-data 目录] [-no-open]\n本机可直接打开 /workbench/（默认免登录）；本命令读 <data>/admin.token 申请一次性 60 秒 ticket，打开 /workbench/#ticket=...，由工作台页面换 HttpOnly truss_workbench cookie（严格模式/兼容用途；本机严格模式或非本机访问时走此流程）。", true
 	case "version":
 		return "用法: truss version（或 truss --version / truss -version）\n离线打印构建时 -ldflags \"-X main.version=...\" 注入的版本号并 exit 0；不启动宿主、不监听端口、不初始化 dataDir、不读取项目。不支持 -v（避免与 verbose 冲突）。", true
 	case "status":
@@ -96,7 +96,7 @@ func helpFor(name string) (string, bool) {
 	case "repair":
 		return "用法: truss repair [-budget N] [manifest.json...] [-addr 地址] [-data 目录]", true
 	case "serve":
-		return "用法: truss serve [-addr 地址] [-data 目录] [-idle-timeout 时长] [-daemon|-stop] [-repl=true|false]\n无子命令启动宿主等价于 truss serve；终端默认启动 REPL；-daemon 脱离终端并写 data/truss.log。前台与 daemon 宿主启动就绪后都写 data/truss.pid 与 data/truss.addr（退出时只清理自己的 PID），都可用 truss stop 或 POST /v1/admin/stop（X-Truss-Token: admin.token，body {\"pid\":<pid>}）停止；前台也可 Ctrl+C。", true
+		return "用法: truss serve [-addr 地址] [-data 目录] [-idle-timeout 时长] [-daemon|-stop] [-repl=true|false] [-require-local-auth]\n无子命令启动宿主等价于 truss serve；终端默认启动 REPL；-daemon 脱离终端并写 data/truss.log。默认本机回环访问工作台/插件 UI 免登录（仍保留同源/CSRF 防护）；-require-local-auth 强制本机也登录，-daemon 会透传。前台与 daemon 宿主启动就绪后都写 data/truss.pid 与 data/truss.addr（退出时只清理自己的 PID），都可用 truss stop 或 POST /v1/admin/stop（X-Truss-Token: admin.token，body {\"pid\":<pid>}）停止；前台也可 Ctrl+C。", true
 	case "stop":
 		return "用法: truss stop [-data 数据目录]\n停止当前 dataDir 下的宿主（前台或 serve -daemon 启动）并清理 PID/addr 文件；读 <data>/truss.pid，向 <data>/truss.addr 的 POST /v1/admin/stop 发送 {\"pid\":<pid>}（X-Truss-Token: admin.token）。前台宿主也可直接 Ctrl+C。", true
 	case "build":

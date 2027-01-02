@@ -1,7 +1,7 @@
 # Truss 演示动线
 
 > 一份可以照着做、也能当答辩讲稿的演示脚本。
-> 对应版本：v2.7.9-alpha（最后核对 2026-12-30）
+> 对应版本：v2.7.11-alpha（最后核对 2027-01-02）
 
 > v2 的工作台 `/workbench/` 已替换旧演示页：`/demo/`（301）与 `/`（302）都重定向到 `/workbench/`。
 > 工作台是本地管理控制台（只读看板 + 审批 / run / round / 插件等受控操作），不再提供「校验与修复」页面；
@@ -13,20 +13,22 @@
 
 ```powershell
 # 构建（只需一次；本机已有可执行文件时跳过；版本号按实际发布版本填写）
-go build -trimpath -ldflags "-s -w -X main.version=v2.7.9-alpha" -o bin\truss.exe .\cmd\truss
+go build -trimpath -ldflags "-s -w -X main.version=v2.7.11-alpha" -o bin\truss.exe .\cmd\truss
 
 # 启动宿主：默认监听 127.0.0.1:7777
 # 数据目录默认是 exe 同级的 .truss（这里是 bin\.truss），可用 -data / TRUSS_DATA 覆盖
 .\bin\truss.exe
 ```
 
-另开一个终端登录工作台（读 `<data>/admin.token` 申请一次性 ticket，推荐）：
+另开浏览器直接打开 `http://127.0.0.1:7777/`（302 到 `/workbench/`）即可进入工作台——本机默认免登录，不需要登录页或 ticket，也不必先运行 `truss workbench`。
+
+如果宿主以 `-require-local-auth` 启动（严格模式，`truss -require-local-auth` 或 `truss serve -require-local-auth`）、从非本机访问，或需要兼容旧流程，仍可用一次性 ticket 快捷打开（读 `<data>/admin.token` 申请）：
 
 ```powershell
 .\bin\truss.exe workbench
 ```
 
-也可以直接打开 `http://127.0.0.1:7777/`（302 到 `/workbench/`），在登录页粘贴 `<data>/admin.token` 的内容；
+严格模式/非本机下，也可直接打开 `http://127.0.0.1:7777/` 后在登录页粘贴 `<data>/admin.token` 的内容；
 token 只用于换 HttpOnly 的 `truss_workbench` cookie，不写浏览器 storage。
 
 > 端口被占用会自动顺延（日志里会写 `端口被占用，已自动顺延` 与实际端口，最多顺延 2 个）；
@@ -211,4 +213,4 @@ Remove-Item -Recurse -Force .\bin\.truss
 | `数据目录已被另一个 truss 进程占用` | 已有实例在跑 | 用 `truss status` 查看、`truss stop` 停止该实例，不要删除活锁；PID 已死的残留锁会自动回收 |
 | 端口顺延 | 7777 被占用 | 看日志里的 `端口被占用，已自动顺延` 与 `actual=` 实际端口（最多顺延 2 个） |
 | `Access is denied` | 数据目录 / 构建缓存所在位置在受限环境不可写 | 确认宿主与 CLI 用同一个可写 `-data` / `TRUSS_DATA`；设置可写 `GOCACHE`，`truss build` 可用 `-out` / `-work` 指定输出与临时目录 |
-| 403 `令牌无效` | CLI 与宿主的 dataDir 不一致，或工作台会话 / CSRF 失效 | 让宿主与 CLI 用同一个 `-data` / `TRUSS_DATA`；工作台用 `truss workbench` 重新登录。`admin.token` 在 `<data>/admin.token`，宿主重启会复用，不会自动轮换 |
+| 403 `令牌无效` | CLI 与宿主的 dataDir 不一致，或工作台会话 / CSRF 失效 | 让宿主与 CLI 用同一个 `-data` / `TRUSS_DATA`；工作台本机默认直接访问 `/workbench/` 即可，严格模式/会话失效时用 `truss workbench` 重新申请一次性 ticket 登录。`admin.token` 在 `<data>/admin.token`，宿主重启会复用，不会自动轮换 |

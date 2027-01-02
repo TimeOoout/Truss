@@ -100,7 +100,7 @@ internal/support：低耦合工具（bus / logging / contractdocs / repocheck）
 | `internal/adapters/mcp` | MCP 治理面（stdio JSON-RPC 2.0）：只读治理工具 + 只读插件发现（plugin_list/plugin_describe）+ round 检查点 + 可选 -allow-write 具名写工具（workflow/run/planner/plugin lifecycle）+ resources | support/contractdocs, contract/gate, contract/manifest, storage/registry, contract/repair, platform/datadir, twc/project, twc/round, services/plugincatalog |
 | `internal/support/contractdocs` | 内嵌 docs 专题与规则查询（truss docs / explain、MCP resources） | 标准库 |
 | `internal/support/repocheck` | 仓库自检门禁：文件头/文档契约/依赖与分层规则（仅测试期 AST/import 解析；非测试文件仅包声明） | 标准库 |
-| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、插件配置、项目工作流入口、TWC planner 适配、事件总线 | support/bus, platform/capability, platform/datadir, services/devbuiltins, services/goalservice, services/hookconfig, host, adapters/httpapi, support/logging, contract/manifest, services/pluginconfig, platform/pythonenv, storage/registry, services/roundhost, services/runhost, storage/runstore, platform/runtime, platform/scheduler, services/twcplan, twc/planner, twc/project, twc/round, twc/workflow, twc/workspace |
+| `internal/app` | 组装：启动顺序、生命周期、`stack` 重建、插件配置、项目工作流入口、TWC planner 适配、事件总线 | support/bus, platform/capability, platform/datadir, services/devbuiltins, services/goalservice, services/hookconfig, services/projecttemplates, host, adapters/httpapi, support/logging, contract/manifest, services/pluginconfig, platform/pythonenv, storage/registry, services/roundhost, services/runhost, storage/runstore, platform/runtime, platform/scheduler, services/twcplan, twc/planner, twc/project, twc/round, twc/workflow, twc/workspace |
 | `sdk`（公开） | 插件作者 API：`Plugin` / `Tool` / `ReadFile` / `WriteFile` / `Call` / `Config` / `Startup` | 标准库 |
 
 **三条硬纪律**（违反即驳回，见 `CONVENTIONS.md`）：

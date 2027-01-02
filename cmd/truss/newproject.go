@@ -3,7 +3,7 @@
 // 语言无关：只生成 truss 的治理骨架（truss.project/、truss.workspace/、ROADMAP.md、AGENTS.md、
 // .devnote/.codereview 骨架），不生成实现语言源码，不启动宿主、不安装插件。
 //
-// truss: v2.7.0-beta
+// truss: v2.7.11-alpha
 package main
 
 import (
@@ -27,13 +27,9 @@ import (
 //go:embed assets/AGENTS.md.tmpl assets/workflows/*.json
 var newAssets embed.FS
 
-const defaultWorkflowJSON = `{
-  "schemaVersion": "twc/v1",
-  "nodes": [
-    {"id": "project-check", "builtin": "project-check"}
-  ]
-}
-`
+// defaultWorkflowJSON 与 truss new project 生成的默认 workflow 共用同一份定义，
+// 避免 `truss workflow add default` 与项目骨架的用途说明漂移。
+const defaultWorkflowJSON = projecttemplates.DefaultWorkflowJSON
 
 func assetText(name string) string {
 	raw, err := newAssets.ReadFile(name)
@@ -586,7 +582,7 @@ func runNewProjectMode(args []string, quick bool) int {
 		fmt.Println("  需要常驻宿主或浏览器控制台时（agent 或你执行）:")
 		fmt.Println("    truss serve -daemon        # 后台常驻宿主（前台交互可直接运行 truss）")
 		fmt.Println("    truss status               # 检查宿主与插件状态")
-		fmt.Println("    truss workbench            # 登录并打开工作台（控制台）")
+		fmt.Println("    truss workbench            # 打开工作台（本机默认免登录；严格模式用一次性 ticket）")
 		fmt.Println("  手动验证 / 可选命令:")
 		fmt.Println("    truss project check .      # 离线校验项目")
 		fmt.Println("    truss run -workflow default .   # 手动执行 workflow（需宿主运行中）")

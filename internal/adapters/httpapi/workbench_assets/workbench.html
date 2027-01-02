@@ -7,7 +7,11 @@
   <link rel="stylesheet" href="/workbench/workbench.css">
 </head>
 <body>
-  <main id="signin" class="signin">
+  <div id="booting" class="booting" role="status" aria-live="polite">
+    <div class="brand"><span class="mark">T</span><span>Truss Workbench</span></div>
+    <p class="muted" data-i18n="loading">Loading…</p>
+  </div>
+  <main id="signin" class="signin" hidden>
     <section class="signin-card">
       <div class="brand"><span class="mark">T</span><span>Truss Workbench</span></div>
       <p class="eyebrow" data-i18n="signinEyebrow">LOCAL ADMIN CONSOLE</p>
@@ -49,6 +53,7 @@
         <button data-view="hooks">10 <span data-view-label="hooks">Hooks</span></button>
       </nav>
       <div class="sidebar-foot">
+        <span id="local-noauth" class="badge ok local-noauth" data-i18n="localNoAuthBadge" hidden>Local no-login</span>
         <button id="theme-toggle" class="ghost" type="button">Light / Dark</button>
         <button id="lang-toggle" class="ghost" data-lang-toggle type="button">English / 中文</button>
         <button id="logout" class="ghost danger" type="button">Sign out</button>

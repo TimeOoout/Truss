@@ -27,9 +27,15 @@ import (
 	"time"
 )
 
-// recentCap 是内存里保留的最近事件数，崩溃时写进现场文件。
-// 不保留全部：崩溃现场只需要"崩溃前发生了什么"。
-const recentCap = 200
+// RecentCap 是内存里保留的最近事件数上限，工作台等只读消费者可按整个窗口取数。
+// 不保留全部：长期运行需要内存有界。
+//
+// 崩溃现场只写其中最近 crashRecentCap 条（见 Crash），避免 crash 文件随窗口膨胀。
+const (
+	RecentCap      = 2000
+	recentCap      = RecentCap
+	crashRecentCap = 200
+)
 
 // maxFileBytes 是单个事件文件的上限。超过就轮转，
 // 否则一次长跑会把 events.jsonl 写成几百 MB，谁都不想打开它。
@@ -50,10 +56,13 @@ type Logger struct {
 	mu     sync.Mutex
 	events *os.File
 	text   *os.File
-	recent []Event
-	seq    int
-	bytes  int64
-	closed bool
+	// recent 是固定容量的环形窗口：未满时按时间顺序追加；满后循环覆盖最旧事件，
+	// 内存占用固定为 recentCap 条，不会随长期运行增长。
+	recent    []Event
+	recentPos int // 窗口满后指向最旧事件（下一次覆盖位置）
+	seq       int
+	bytes     int64
+	closed    bool
 }
 
 // Open 创建一个新会话目录。
@@ -86,7 +95,7 @@ func Open(root string, meta map[string]any) (*Logger, error) {
 	raw, _ := json.MarshalIndent(meta, "", "  ")
 	_ = os.WriteFile(filepath.Join(dir, "meta.json"), raw, 0o644)
 
-	return &Logger{dir: dir, events: events, text: text, seq: 1, bytes: written}, nil
+	return &Logger{dir: dir, events: events, text: text, seq: 1, bytes: written, recent: make([]Event, 0, recentCap)}, nil
 }
 
 // Dir 返回会话目录。
@@ -127,9 +136,12 @@ func (l *Logger) Log(level, name string, fields map[string]any) {
 	_, _ = l.text.WriteString(b.String() + "\n")
 	_ = l.text.Sync()
 
-	l.recent = append(l.recent, ev)
-	if len(l.recent) > recentCap {
-		l.recent = l.recent[len(l.recent)-recentCap:]
+	if len(l.recent) < recentCap {
+		l.recent = append(l.recent, ev)
+	} else {
+		// 窗口已满：覆盖最旧事件并前移起点。固定容量环形缓冲，O(1) 且内存有界。
+		l.recent[l.recentPos] = ev
+		l.recentPos = (l.recentPos + 1) % recentCap
 	}
 }
 
@@ -139,15 +151,32 @@ func (l *Logger) Info(name string, fields map[string]any) { l.Log("info", name, 
 // Error 记录错误事件。
 func (l *Logger) Error(name string, fields map[string]any) { l.Log("error", name, fields) }
 
-// Recent 返回最近 n 条事件（崩溃现场用）。
+// Recent 返回最近 n 条事件（按时间从旧到新）；n <= 0 返回窗口内全部事件。
+// 返回的是副本，调用方可以安全持有；事件字段本身按只读约定共享。
 func (l *Logger) Recent(n int) []Event {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	if n <= 0 || n > len(l.recent) {
-		n = len(l.recent)
+	total := len(l.recent)
+	if n <= 0 || n > total {
+		n = total
 	}
-	return append([]Event(nil), l.recent[len(l.recent)-n:]...)
+	if n == 0 {
+		return nil
+	}
+	if total < recentCap {
+		return append([]Event(nil), l.recent[total-n:]...)
+	}
+	// 窗口已满：recentPos 指向最旧事件，按环形顺序取最后 n 条（旧→新）。
+	start := l.recentPos + recentCap - n
+	if start >= recentCap {
+		start -= recentCap
+	}
+	out := make([]Event, n)
+	for i := 0; i < n; i++ {
+		out[i] = l.recent[(start+i)%recentCap]
+	}
+	return out
 }
 
 // Crash 写崩溃现场：panic 值、栈、最近事件。
@@ -164,7 +193,7 @@ func (l *Logger) Crash(v any, stack []byte) error {
 		At:     time.Now().UTC(),
 		Panic:  fmt.Sprint(v),
 		Stack:  string(stack),
-		Recent: l.Recent(0),
+		Recent: l.Recent(crashRecentCap),
 	}
 
 	raw, err := json.MarshalIndent(snapshot, "", "  ")

@@ -9,7 +9,7 @@
 //
 // 本文件（router.go）：HTTP 路由注册与依赖注入，不含业务逻辑。
 //
-// truss: v2.7.6-alpha
+// truss: v2.7.11-alpha
 package httpapi
 
 import (
@@ -63,6 +63,9 @@ type routerDeps struct {
 	standaloneCall  func(context.Context, string, string, json.RawMessage) (any, error)
 	pluginUI        *PluginUIDeps
 	workbench       *WorkbenchDeps
+
+	// requireLocalAuth 为 true 时禁用本机免登录（0117 -require-local-auth）。
+	requireLocalAuth bool
 
 	// listRuns / getRun 返回工作流运行历史（可为 nil → 503）。
 	listRuns  func() (any, error)
@@ -168,6 +171,13 @@ func WithDataDir(dir string) Option {
 	return func(d *routerDeps) { d.dataDir = dir }
 }
 
+// WithRequireLocalAuth 强制本机访问工作台/插件 UI 也必须登录（0117）。
+// 默认 false：回环直连且无转发头时，/v1/workbench/me 与 /ui/<name>/session
+// 可自动建立原有受保护会话；写请求的 Origin + CSRF 保护不变。
+func WithRequireLocalAuth(require bool) Option {
+	return func(d *routerDeps) { d.requireLocalAuth = require }
+}
+
 // WithStore 注入完整的安装存储（列表 + 安装 + 卸载）。
 func WithStore(store PluginStore) Option {
 	return func(d *routerDeps) {
@@ -270,7 +280,7 @@ func NewRouter(version string, opts ...Option) http.Handler {
 	mux.HandleFunc("POST /v1/project/run/async", handleProjectRunAsync(deps.runProjectAsync, deps.capability.Token, deps.capability.Insecure, deps.capability.AuthorizeProjectRun))
 	mux.HandleFunc("POST /v1/plugins/call", handleStandalonePluginCall(deps.standaloneCall, deps.capability.Token, deps.capability.Insecure))
 	if deps.pluginUI != nil {
-		newPluginUI(*deps.pluginUI).register(mux, deps.capability)
+		newPluginUI(*deps.pluginUI).register(mux, deps, deps.capability)
 	}
 	mux.HandleFunc("POST /v1/project/round/{action}", handleProjectRound(deps.roundAction, deps.capability))
 	mux.HandleFunc("POST /v1/project/goal/{action}", handleProjectRound(deps.goalAction, deps.capability))

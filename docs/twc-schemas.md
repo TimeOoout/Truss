@@ -56,6 +56,7 @@ truss.workspace/
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
 | `schemaVersion` | string | 是 | `twc/v1` |
+| `description` | string | 否 | 面向用户的用途说明：这条 workflow **什么时候用、做什么**（不要只重复节点列表）；仅用于展示与选择，不参与执行语义。旧 workflow 文件可省略该字段，仍然合法。Workbench snapshot 的 `workflows[].description` 优先取这里的值；缺失或为空时回退 `internal/services/projecttemplates.WorkflowDescription` 的内置默认说明（覆盖 `default` / `devnote` / `cr` / `page` / `release`），仍为空则返回空字符串，由前端显示“未填写用途说明”。 |
 | `inputs` | map | 否 | 0088 运行输入声明：`{type: string|number|boolean|object|array, required?, default?, description?}`；**input 名必须匹配 nameRE `^[a-z0-9][a-z0-9._-]*$`**（小写字母/数字开头，仅 a-z 0-9 . _ -；用 `display_name`，不要 camelCase `displayName`）；required=true 与非 null default 互斥，default 必须匹配 type |
 | `nodes[].id` | string | 是 | 小写 slug，唯一 |
 | `nodes[].builtin` | string | 否 | 宿主内置任务名（dev-workflow 用，如 `project-check` / `go-test` / `go-vet` / `cross-build` / `doc-sync`）；与 `plugin`+`tool` 互斥，且不参与插件声明检查 |
@@ -69,6 +70,22 @@ truss.workspace/
 | `nodes[].decision` | object | 否 | 中途决策节点：`{actor: "agent"|"human", prompt, options?}`；与 builtin/plugin+tool 三选一。执行到该节点暂停 run，等待回答后以回答 JSON 作为输出。 |
 
 decision 节点：`actor` 只能是 `agent` / `human`，`prompt` 必填；`options` 可省略（自由回答），给出时不能有空值/重复。`timeoutSeconds` 省略时 decision 节点不设自动超时；设置后按该超时等待。run record 的 `pendingDecision` 暴露当前问题，回答通过宿主 `POST /v1/runs/{id}/answer` 或 `truss twc answer -run <id> -node <id> -answer <文本>` 写入。
+
+`description` 示例（省略 `description` 即旧文件写法，同样通过 `project check`，旧项目无需迁移）：
+
+> 兼容边界：`description` 是 0117 新增字段；旧版二进制严格解析 workflow JSON，遇到该字段会报 `P-000 unknown field`。升级 exe 后使用带 `description` 的 workflow；仍在旧版二进制下运行的项目请先省略该字段。
+
+```json
+{
+  "schemaVersion": "twc/v1",
+  "description": "新项目默认 workflow：只运行 project-check 校验项目契约；项目成长后可改用 dev-workflow 模板或按需加入 go-test 等节点。",
+  "nodes": [
+    {"id": "project-check", "builtin": "project-check"}
+  ]
+}
+```
+
+仓库与内建模板（`truss.project/workflows/*.json`、`truss workflow add` 的 `devnote` / `cr` / `release`、`truss new project` 的两个 default 模板）都已填写用途说明；`truss workflow list` 仍只输出 workflow id，便于脚本消费。
 
 ### 2.3 GapPluginSpec（`gap-plugins/<id>.json`）
 

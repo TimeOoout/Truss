@@ -116,9 +116,12 @@ type WorkflowDecision struct {
 	Options []string `json:"options,omitempty"` // 可选项；空表示自由回答
 }
 
-// WorkflowDAG 对应 truss.project/workflow.json。
+// WorkflowDAG 对应 truss.project/workflows/<id>.json。
+// Description 是可选的面向上游调用方/工作台用户的用途说明（什么时候用、做什么），
+// 不参与执行语义；旧 workflow 文件省略该字段仍然合法。
 type WorkflowDAG struct {
 	SchemaVersion string                   `json:"schemaVersion"`
+	Description   string                   `json:"description,omitempty"`
 	Inputs        map[string]WorkflowInput `json:"inputs,omitempty"`
 	Nodes         []WorkflowNode           `json:"nodes"`
 }

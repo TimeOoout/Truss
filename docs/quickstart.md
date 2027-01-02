@@ -19,14 +19,14 @@ truss roadmap check .
 
 把项目根目录的 **`AGENTS.md` + `ROADMAP.md`** 交给你的 coding agent 即可开始。`AGENTS.md` 告诉 agent：纯问答/只读不需要 round；准备修改文件时 `truss twc context` → `truss twc round start --access write` → `truss run -workflow <id> .` → `truss twc round finish`；需要常驻宿主时 agent 或你可以用 `truss serve -daemon` 后台启动，并用 `truss status` 检查。
 
-带 Web UI 的插件装好后，agent 应主动告诉你怎么打开：`truss plugin ui <插件>`（可写 `publisher/name`）；沙箱/无浏览器时用 `truss plugin ui <插件> -no-open` 打印一次性 URL（60 秒内有效，过期重跑），也可以从 `truss workbench` 插件页点 **Open UI**。没有 UI 的插件应直接说明只提供工具调用。
+带 Web UI 的插件装好后，agent 应主动告诉你怎么打开：本机默认免登录，直接打开规范 URL `http://127.0.0.1:7777/ui/<publisher%2Fname>/`（无 publisher 时 `/ui/<name>/`）即可（不需要 ticket、不必先运行 CLI/工作台；短名 `/ui/<短名>/` 会 302 到规范 URL）；也可以运行 `truss plugin ui <插件>`（仍走一次性 ticket，兼容旧流程）；沙箱/无浏览器时用 `truss plugin ui <插件> -no-open` 打印一次性 URL（60 秒内有效，过期重跑），或从 `truss workbench` 插件页点 **Open UI**。`#ticket=` 过期/失效时：本机免登录下壳页回退到直接会话并继续加载；严格模式（`truss serve -require-local-auth`）或非本机访问时显示 ticket 错误，需要重新生成 ticket/登录。没有 UI 的插件应直接说明只提供工具调用。
 
 需要后台常驻宿主或浏览器工作台时（agent 或你执行，宿主运行后也可继续执行 workflow 与插件安装）：
 
 ```bash
-truss serve -daemon        # 后台常驻宿主
+truss serve -daemon        # 后台常驻宿主（默认本机免登录）
 truss status               # 检查宿主与插件状态
-truss workbench            # 可选：登录并打开浏览器工作台
+truss workbench            # 可选：读 admin.token 申请一次性 ticket 打开工作台（本机也可直接打开 http://127.0.0.1:7777/workbench/）
 truss run -workflow default .   # 可选：手动触发默认 workflow
 truss run list
 truss workflow list --available
@@ -34,6 +34,8 @@ truss workflow add devnote
 truss plugin install --builtin dev-workflow   # exe 内嵌第一方插件，无需本地 zip（需宿主运行中）
 truss plugin list
 ```
+
+本机回环访问默认免登录：直接打开 `http://127.0.0.1:7777/workbench/` 或 `http://127.0.0.1:7777/ui/<name>/` 即可，不需要登录页、ticket 或先运行 `truss workbench` / `truss plugin ui`。`truss workbench` 与 `truss plugin ui` 仍以一次性 ticket 快捷打开（自动登录，兼容严格模式与旧脚本），不是本机免登录的前置条件。需要强制登录（共享机器/排障，或经本机反向代理、SSH 隧道、端口转发访问）时用 `truss serve -require-local-auth`（可与 `-daemon` 一起用，开关会透传）或顶层 `truss -require-local-auth`；本机反代/隧道若改写 Host 且不附加转发头，服务端无法与普通本机直连区分，因此必须显式开启。非本机、带 `Forwarded` / `X-Forwarded-*` / `X-Real-IP` 等代理转发头，或浏览器同源信号（`Sec-Fetch-Site` / `Origin`）不通过的请求不会自动登录。本机免登录仍保留写请求同源 `Origin` + CSRF、HttpOnly + SameSite=Strict cookie 与插件 iframe sandbox；本机上的任意程序/扩展可以访问工作台，这是明确的便利性取舍。详见 [docs/workbench.md](workbench.md) 与 [docs/plugin-ui.md](plugin-ui.md)。
 
 ### 手动验证 / 进阶：前台宿主 + 手动 run
 
@@ -62,6 +64,8 @@ truss plugin install --builtin dev-workflow
 - `.devnote/`、`.codereview/`、`.gitignore`
 
 不启动宿主、不安装插件、不执行模板脚本。初始只有 `default`（builtin `project-check`）；`devnote` / `cr` / `release` 等内建 workflow 全部可选，按需 `workflow add`。
+
+workflow 定义可带可选 `description` 用途说明（仓库与内置 workflow 模板已填写；面向“这条流什么时候用”）；工作台 Workflow 页展示用途说明、节点列表与默认折叠的原始 JSON，未填写时提示未填写用途说明；`truss workflow list` 仍只输出每行一个 id。自定义 workflow 可在定义顶层写 `"description"`，字段说明见 [docs/twc-schemas.md](twc-schemas.md)。
 
 宿主启动后，第一方插件可从 exe 内嵌源码离线安装：
 
@@ -139,7 +143,7 @@ truss workspace check my-ws
 4. 需要 `devnote` / `cr` / `release` 流程时先 `truss workflow add <id>`。其中的 `decision(agent|human)` 节点会暂停 run：用 `truss twc answer -run <run-id> -node <node> -answer "<文本>"` 或 `POST /v1/runs/{id}/answer` 回答（等待时从另一终端/客户端操作）。
 5. 需要防 agent 绕过 round 时运行 `truss hook install --host claude-code -dir .`（写入/合并项目 `.claude/settings.json`）。DSH 用户运行一次 `truss hook install --host dsh`：它生成 Truss 原生 hook 插件 bundle（无 npm 依赖，内含 dispatcher 调用与子会话 write round 继承）、按会话挂载的 MCP router bundle，以及 `<data>/dsh-hooks/truss-dsh-setup.md` 交给 DSH agent 安装（提示中含插件构建/刷新步骤）；每个 `truss serve` 宿主会把 exe/dataDir 自动登记到实例注册表（默认 `<用户目录>/.truss/instances`，可用 `-instance-dir` / `TRUSS_INSTANCE_DIR` 覆盖），旧宿主用 `truss instance register` 补登记。启用 router 前停用旧的全局 `truss-mcp` row；Truss 不改 DSH profile（详见 `docs/agent-hooks.md`）。需要 MCP 写工具时 `truss mcp -allow-write`（router 默认带 `-allow-write`，项目 `mcp.allowWrite:false` 可关）。
    - Hook 只是宿主事件上的校验；`truss hook` 读取 round/规则并输出 allow/block 或提示词注入，**不会启动插件或项目源码**。Claude Code 项目级 hook 可让每个项目用自己的 exe/dataDir；DSH 由原生 hook 插件把事件交给全局 dispatcher，按实例注册表或显式 `truss.project/hook.json` / 工作区 `.truss/hook.json` 选择对应实例，MCP 按 Agent 会话 cwd 挂载对应实例的 MCP。DSH 子会话（`origin=subagent`）继承父会话 write round 的编辑权限；按协议由父会话 finish/renew，子会话不触发 Goal/Stop（当前服务端 finish/renew 仍只校验 fencing）。注册项须带 `addr` 且通过 `/healthz` 核对（无应答或 pid/version 不一致的 stale 记录、以及无 `addr` 记录都不参与路由）；旧 `--route-by-session` 隐式路由已移除，升级后需重新运行 `truss hook install --host dsh` 并重载/重启 DSH。workspace 下多项目或未注册实例用显式配置消歧；受限环境把注册目录放到共享可写路径，并让 hook install、router 配置、宿主 `TRUSS_INSTANCE_DIR` 与 `truss instance` 命令一致。
-6. 安装带 `ui` 的插件后主动告诉用户打开方式：`truss plugin ui <插件>`（或 `publisher/name`）；沙箱/无浏览器时用 `truss plugin ui <插件> -no-open` 打印一次性 URL（60 秒内有效，过期重跑）；或让用户从 `truss workbench` 插件页点 **Open UI**。没有 UI 的插件直接说明只提供工具调用。
+6. 安装带 `ui` 的插件后主动告诉用户打开方式：本机默认免登录，直接打开规范 URL `http://127.0.0.1:7777/ui/<publisher%2Fname>/`（无 publisher 时 `/ui/<name>/`；短名 `/ui/<短名>/` 会 302 到规范 URL）；也可以让用户运行 `truss plugin ui <插件>`（或 `publisher/name`，仍走一次性 ticket）；沙箱/无浏览器时用 `truss plugin ui <插件> -no-open` 打印一次性 URL（60 秒内有效，过期重跑）；或让用户从 `truss workbench` 插件页点 **Open UI**。`#ticket=` 过期/失效时本机免登录下回退直接会话，严格模式（`truss serve -require-local-auth`）或非本机访问时需重新生成 ticket/登录。没有 UI 的插件直接说明只提供工具调用。
 
 ## Template 往返
 

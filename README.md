@@ -38,7 +38,7 @@ Truss 不是代码生成器、聊天机器人或通用 agent 平台。
 
 3. **确认 Hook 生效**：没开 round 时，agent 修改文件应该被 Hook 拦住；能拦住就说明生效了。其余建项目、开 round、跑 `truss run`、启动本地服务都交给 agent，细节见[进阶开发](#进阶开发)。
 
-4. **要插件 / 新工具**：直接跟 agent 说，例如「用 Truss 插件做一个能检查 X 的工具」或「装一个能做 Y 的插件」。它会自己查文档、构建或安装并接进 workflow；你不用了解插件结构或构建命令。带 Web UI 的插件装好后，agent 应主动告诉你怎么打开（`truss plugin ui <插件>`、`-no-open` 的一次性 URL，或工作台插件页 **Open UI**）。
+4. **要插件 / 新工具**：直接跟 agent 说，例如「用 Truss 插件做一个能检查 X 的工具」或「装一个能做 Y 的插件」。它会自己查文档、构建或安装并接进 workflow；你不用了解插件结构或构建命令。带 Web UI 的插件装好后，agent 应主动告诉你怎么打开（本机可直接访问 `/ui/<插件>/`（默认免登录），也可用 `truss plugin ui <插件>`、`-no-open` 的一次性 URL，或工作台插件页 **Open UI**）。
 
 DSH 的 hook 插件与 MCP router 要装进 profile；如果 agent 不能自己完成，它会生成 `truss-dsh-setup.md` 告诉你点哪里。
 
@@ -108,7 +108,7 @@ truss twc round finish -round <round-id> -fencing <token> -outcome ok -summary "
 3. 使用：
    - 直接调用：`truss plugin call <插件名> <工具名>`。
    - 放进 workflow：在 `truss.project/project.json` 的 `plugins` 里声明插件及版本，再在 workflow 加节点 `{"id": "<id>", "plugin": "<publisher>/<name>", "tool": "<Tool>"}`，然后 `truss run -workflow default .`。
-4. 打开插件 UI：`truss plugin ui <插件名>`（可写 `publisher/name`），或 `truss workbench` → 插件页 → **Open UI**；沙箱/无浏览器时用 `truss plugin ui <插件名> -no-open` 打印一次性 URL（60 秒内有效，过期重跑）。agent 装好带 UI 的插件后应主动把打开方式告诉你。
+4. 打开插件 UI：本机可直接访问 `/ui/<插件>/`（默认免登录，不依赖工作台）；也可用 `truss plugin ui <插件名>`（可写 `publisher/name`）或 `truss workbench` → 插件页 → **Open UI**；沙箱/无浏览器时用 `truss plugin ui <插件名> -no-open` 打印一次性 URL（60 秒内有效，过期重跑）。agent 装好带 UI 的插件后应主动把打开方式告诉你。
 
 Windows 下 Truss 拉起的插件主进程以及 Python 探活 / venv / pip 辅助进程默认隐藏控制台窗口，不会每个插件弹一个黑框。
 
@@ -162,7 +162,7 @@ truss plugin call hello-plugin Hello            # → {"hello": "world"}
 
 ## 工作台
 
-宿主运行时执行 `truss workbench`，会申请一次性登录并打开浏览器控制台：查看 round、run 步骤、日志与审批，管理插件和 Hook。它只监听本机，不把 admin token 放进页面。详见 [docs/workbench.md](docs/workbench.md)。
+宿主运行时，本机可直接打开 `/workbench/`（默认免登录；`truss serve -require-local-auth` 可强制本机也登录）；也可执行 `truss workbench` 申请一次性 ticket 并打开浏览器控制台（严格模式/兼容方式）：查看 round、run 步骤、日志与审批，管理插件和 Hook。它只监听本机，不把 admin token 放进页面；写操作保留同源 Origin 与 CSRF 防护。详见 [docs/workbench.md](docs/workbench.md)。
 
 ## 文档
 
@@ -222,7 +222,7 @@ go run ./cmd/truss workspace check .
 只有满足 ROADMAP §0.2.2 的**新阶段边界**才按 MINOR+1 开始；阶段内的小更新/修复按 PATCH+1，不确定时按 PATCH。详细规则、当前里程碑与验收计数只看 [ROADMAP.md](ROADMAP.md)。
 <!-- END CR-LEDGER:README-CURRENT -->
 <!-- BEGIN CR-LEDGER:README-SUMMARY -->
-当前为 **v2.7.11-alpha**（已发布 tag `v2.7.11-alpha` @ 3fa1fd7）：DSH 原生 hook 插件替代官方 Claude Code 桥并支持子会话 write round 继承；setup prompt/文档补齐插件构建与旧 bundle 重载指引；归档 devnote 0116《三种开发范式与 framework 模式 agent 自动开发约束》（draft）；修复 cr_ledger README 生成物与 hookinstall 覆盖率基线；v2-19 已完成，v2 阶段继续 v2-20～v2-22 后续增强。tag 之后 main 追加（post-release，未发版）：修订 0116 补齐 devnote schema 必填章节；default workflow 新增 records-validate、index-check（index-build 只检查不写入模式）与 cr-ledger check，文档版本头/记录 schema/gofmt/插件版本一致性纳入本地门禁；cr-ledger 插件升级 1.0.1。
+当前为 **v2.7.11-alpha**（已发布 tag `v2.7.11-alpha` @ 3fa1fd7）：DSH 原生 hook 插件替代官方 Claude Code 桥并支持子会话 write round 继承；setup prompt/文档补齐插件构建与旧 bundle 重载指引；归档 devnote 0116《三种开发范式与 framework 模式 agent 自动开发约束》（draft）；修复 cr_ledger README 生成物与 hookinstall 覆盖率基线；v2-19 已完成，v2 阶段继续 v2-20～v2-22 后续增强。tag 之后 main 追加（post-release，未发版）：修订 0116 补齐 devnote schema 必填章节；default workflow 新增 records-validate、index-check（index-build 只检查不写入模式）与 cr-ledger check，文档版本头/记录 schema/gofmt/插件版本一致性纳入本地门禁；cr-ledger 插件升级 1.0.1；工作台体验升级（0117）：本机免登录与插件 UI 独立直开、Workflow 用途说明、Logs 双栏与解释、Hooks 编辑区重做。
 <!-- END CR-LEDGER:README-SUMMARY -->
 
 ## 结构

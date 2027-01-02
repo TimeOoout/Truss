@@ -1,5 +1,6 @@
 {
   "schemaVersion": "twc/v1",
+  "description": "记录一次方案决策：按标准模板写 .devnote 记录，校验记录并重建索引后复查项目契约。",
   "nodes": [
     {"id": "project-check", "builtin": "project-check"},
     {"id": "write-devnote", "after": ["project-check"], "decision": {

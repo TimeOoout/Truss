@@ -1,5 +1,6 @@
 {
   "schemaVersion": "twc/v1",
+  "description": "最小的新项目默认流：只运行 project-check 校验项目契约，适合尚未定义测试/构建步骤的起步项目。",
   "nodes": [
     {"id": "check", "builtin": "project-check"}
   ]

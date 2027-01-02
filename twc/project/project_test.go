@@ -182,6 +182,53 @@ func TestWorkflowBuiltinNodeValid(t *testing.T) {
 	}
 }
 
+func TestWorkflowDAGDescriptionOptionalAndRoundTrip(t *testing.T) {
+	withDesc := `{"schemaVersion":"twc/v1","description":"日常改动与发布前门禁：检查契约并跑测试","nodes":[{"id":"check","builtin":"project-check"}]}`
+	dag, vs := ParseWorkflowDAG([]byte(withDesc))
+	if dag == nil || len(vs) != 0 {
+		t.Fatalf("带 description 的 workflow 应合法: %v", vs)
+	}
+	if dag.Description != "日常改动与发布前门禁：检查契约并跑测试" {
+		t.Fatalf("description 未保留: %q", dag.Description)
+	}
+	raw, err := json.Marshal(dag)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, vs := ParseWorkflowDAG(raw)
+	if again == nil || len(vs) != 0 {
+		t.Fatalf("带 description 的 workflow 往返后应合法: %s %v", raw, vs)
+	}
+	if again.Description != dag.Description || len(again.Nodes) != len(dag.Nodes) {
+		t.Fatalf("description 往返丢失: %s -> %+v", raw, again)
+	}
+
+	withoutDesc := `{"schemaVersion":"twc/v1","nodes":[{"id":"check","builtin":"project-check"}]}`
+	legacy, vs := ParseWorkflowDAG([]byte(withoutDesc))
+	if legacy == nil || len(vs) != 0 {
+		t.Fatalf("旧 workflow（无 description）仍应合法: %v", vs)
+	}
+	if legacy.Description != "" {
+		t.Fatalf("缺省 description 应为空字符串: %q", legacy.Description)
+	}
+	legacyRaw, err := json.Marshal(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(legacyRaw), `"description"`) {
+		t.Fatalf("空 description 不应序列化（omitempty）: %s", legacyRaw)
+	}
+	if _, vs := ParseWorkflowDAG(legacyRaw); len(vs) != 0 {
+		t.Fatalf("无 description 的序列化结果应可回读: %v", vs)
+	}
+
+	// description 不改变严格解码：未知字段照旧报 P-000。
+	bad := `{"schemaVersion":"twc/v1","description":"d","nodes":[{"id":"a","builtin":"project-check"}],"extra":1}`
+	if _, vs := ParseWorkflowDAG([]byte(bad)); !hasRule(vs, "P-000") {
+		t.Fatalf("带 description 的未知字段仍应报 P-000: %v", vs)
+	}
+}
+
 func TestWorkflowInputNameMessageIncludesRule(t *testing.T) {
 	raw := `{"schemaVersion":"twc/v1","inputs":{"displayName":{"type":"string"}},"nodes":[{"id":"a","plugin":"p/q","tool":"T"}]}`
 	_, vs := ParseWorkflowDAG([]byte(raw))

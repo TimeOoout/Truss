@@ -1,6 +1,12 @@
-// 本文件（e2e_workbench_browser.mjs）：真实 Edge/Chromium CDP 冒烟——手动 token 登录切换、HttpOnly cookie、双语切换、Build 只读页。
-// 用法：先启动宿主并设置 TRUSS_URL / TRUSS_ADMIN_TOKEN；`node tests/e2e/e2e_workbench_browser.mjs`
-// 可选 TRUSS_E2E_BROWSER 指定浏览器路径；Windows 默认使用 Edge。
+// 本文件（e2e_workbench_browser.mjs）：0117 真实 Edge/Chromium CDP 冒烟——
+// 本机免登录工作台（默认）/严格模式 token 登录（TRUSS_E2E_STRICT=1）、双语切换、
+// Workflow 用途说明、Logs 双栏与筛选、Hooks 分组宽编辑器、Build 只读页；
+// 可选 TRUSS_UI_PLUGIN=<short-name> 时验证本机直接打开插件 UI。
+//
+// 用法：先启动宿主并设置 TRUSS_URL；
+//   本机模式：node tests/e2e/e2e_workbench_browser.mjs
+//   严格模式：启动宿主加 -require-local-auth，设置 TRUSS_E2E_STRICT=1 与 TRUSS_ADMIN_TOKEN
+// 可选 TRUSS_E2E_BROWSER 指定浏览器路径；Windows 默认 Edge。
 
 import { spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -9,8 +15,11 @@ import path from "node:path";
 
 const base = (process.env.TRUSS_URL || "http://127.0.0.1:7788").replace(/\/$/, "");
 const token = process.env.TRUSS_ADMIN_TOKEN || "";
+const strict = process.env.TRUSS_E2E_STRICT === "1" || process.env.TRUSS_REQUIRE_LOCAL_AUTH === "1";
+const uiPlugin = process.env.TRUSS_UI_PLUGIN || "";
+const requireDescriptions = process.env.TRUSS_E2E_REQUIRE_DESCRIPTIONS === "1";
 const browser = process.env.TRUSS_E2E_BROWSER || "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
-if (!token) throw new Error("set TRUSS_ADMIN_TOKEN");
+if (strict && !token) throw new Error("strict mode requires TRUSS_ADMIN_TOKEN");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const debugPort = Number(process.env.TRUSS_E2E_DEBUG_PORT || 9338);
 const profile = await mkdtemp(path.join(os.tmpdir(), "truss-workbench-e2e-"));
@@ -51,28 +60,52 @@ try {
     if (r.exceptionDetails) throw new Error("page exception: " + JSON.stringify(r.exceptionDetails));
     return r.result?.value;
   };
+  const waitFor = async (expression, label, tries = 120) => {
+    for (let i = 0; i < tries; i++) {
+      if (await evaluate(`Boolean(${expression})`)) return;
+      await sleep(100);
+    }
+    throw new Error("timeout waiting for " + label);
+  };
   await send("Page.enable");
   await send("Runtime.enable");
+  await send("Emulation.setDeviceMetricsOverride", {width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false});
   await send("Page.navigate", {url: base + "/workbench/"});
-  for (let i = 0; i < 100; i++) {
-    if (await evaluate("document.readyState === 'complete' && !!document.querySelector('#token-form')")) break;
-    await sleep(100);
+
+  let mode;
+  if (strict) {
+    await waitFor("document.querySelector('#booting')?.hidden && !document.querySelector('#signin')?.hidden", "strict sign-in page");
+    const initial = await evaluate("({signin:!document.querySelector('#signin').hidden, app:!document.querySelector('#app').hidden})");
+    if (!initial.signin || initial.app) throw new Error("strict mode should show sign-in only: " + JSON.stringify(initial));
+    const result = await evaluate(`(async()=>{
+      const input=document.querySelector('#token-input'); input.value=${JSON.stringify(token)};
+      document.querySelector('#token-form').requestSubmit();
+      for(let i=0;i<100;i++){
+        if(!document.querySelector('#app').hidden && document.querySelector('#signin').hidden) return {ok:true,inputValue:input.value};
+        await new Promise(r=>setTimeout(r,50));
+      }
+      return {ok:false,inputValue:input.value,err:document.querySelector('#signin-error').textContent};
+    })()`);
+    if (!result.ok) throw new Error("token login did not switch to app: " + JSON.stringify(result));
+    if (result.inputValue !== "") throw new Error("token input was not cleared after submit");
+    const ui = await evaluate("({localBadge:!document.querySelector('#local-noauth').hidden, logout:!document.querySelector('#logout').hidden})");
+    if (ui.localBadge || !ui.logout) throw new Error("strict mode controls wrong: " + JSON.stringify(ui));
+    mode = "strict-token-login";
+  } else {
+    await waitFor("document.querySelector('#booting')?.hidden && !document.querySelector('#app')?.hidden", "local no-login app");
+    const ui = await evaluate(`({
+      signinHidden: document.querySelector('#signin').hidden,
+      appHidden: document.querySelector('#app').hidden,
+      localBadge: !document.querySelector('#local-noauth').hidden,
+      logoutHidden: document.querySelector('#logout').hidden,
+      cookieLeak: document.cookie.includes('truss_workbench'),
+    })`);
+    if (!ui.signinHidden || ui.appHidden) throw new Error("local mode should open app directly: " + JSON.stringify(ui));
+    if (!ui.localBadge || !ui.logoutHidden) throw new Error("local mode badge/logout controls wrong: " + JSON.stringify(ui));
+    if (ui.cookieLeak) throw new Error("truss_workbench must be HttpOnly");
+    mode = "local-no-login";
   }
-  // 首次无 cookie：登录页可见，工作台隐藏。
-  const initial = await evaluate("({signin:!document.querySelector('#signin').hidden, app:!document.querySelector('#app').hidden})");
-  if (!initial.signin || initial.app) throw new Error("unauthenticated page should show sign-in only: " + JSON.stringify(initial));
-  const result = await evaluate(`(async()=>{
-    const input=document.querySelector('#token-input'); input.value=${JSON.stringify(token)};
-    document.querySelector('#token-form').requestSubmit();
-    for(let i=0;i<100;i++){
-      if(!document.querySelector('#app').hidden && document.querySelector('#signin').hidden) return {ok:true,inputValue:input.value};
-      await new Promise(r=>setTimeout(r,50));
-    }
-    return {ok:false,inputValue:input.value,err:document.querySelector('#signin-error').textContent};
-  })()`);
-  if (!result.ok) throw new Error("token login did not switch to app: " + JSON.stringify(result));
-  if (result.inputValue !== "") throw new Error("token input was not cleared after submit");
-  if (await evaluate("document.cookie.includes('truss_workbench')")) throw new Error("truss_workbench must be HttpOnly");
+
   const beforeLang = await evaluate("document.documentElement.lang");
   await evaluate("document.querySelector('[data-lang-toggle]').click(); true");
   const afterLang = await evaluate("document.documentElement.lang");
@@ -80,12 +113,75 @@ try {
   if (beforeLang === afterLang) throw new Error(`language did not switch: ${beforeLang}`);
   const expectZh = afterLang.startsWith("zh");
   if (titleAfter !== (expectZh ? "概览" : "Overview")) throw new Error(`translated title mismatch: ${afterLang}/${titleAfter}`);
+
   await evaluate("document.querySelector('[data-view=build]').click(); true");
+  await waitFor("document.querySelector('#content')?.textContent?.includes('Build plan') || document.querySelector('#content')?.textContent?.includes('构建方式')", "build view");
   const buildText = await evaluate("document.querySelector('#content').textContent");
   if (!(buildText.includes("Source folders") || buildText.includes("源码目录"))) throw new Error("build read-only view missing");
-  if (!(buildText.includes("Build plan") || buildText.includes("构建方式"))) throw new Error("build plan missing");
+
+  await evaluate("document.querySelector('[data-view=choreographer]').click(); true");
+  await waitFor("document.querySelector('.workflow-purpose-text')", "workflow purpose");
+  const workflow = await evaluate(`(() => {
+    const purposes = [...document.querySelectorAll('.workflow-purpose-text')].map(x => x.textContent.trim()).filter(Boolean);
+    const missing = purposes.filter(x => /Purpose not provided|未填写用途说明/.test(x));
+    return {count: purposes.length, missing: missing.length, sample: purposes.slice(0, 3), nodes: document.querySelectorAll('.workflow-nodes').length};
+  })()`);
+  if (workflow.count < 1 || workflow.nodes < 1) throw new Error("workflow purposes/nodes missing: " + JSON.stringify(workflow));
+  if (requireDescriptions && workflow.missing > 0) throw new Error("workflow descriptions missing: " + JSON.stringify(workflow));
+
+  await evaluate("document.querySelector('[data-view=logs]').click(); true");
+  await waitFor("document.querySelector('.logs-split') && document.querySelector('#log-list') && document.querySelector('#log-detail')", "logs split view");
+  await waitFor("document.querySelectorAll('#log-list .log-entry').length > 0", "logs entries");
+  const logsBefore = await evaluate(`(() => {
+    const list = document.querySelector('#log-list'), detail = document.querySelector('#log-detail');
+    const lb = list.getBoundingClientRect(), db = detail.getBoundingClientRect();
+    return {entries: document.querySelectorAll('#log-list .log-entry').length, hideHttp: document.querySelector('#log-hide-http')?.checked,
+      sideBySide: lb.right <= db.left + 2, count: document.querySelector('#log-count')?.textContent || ''};
+  })()`);
+  if (!logsBefore.sideBySide) throw new Error("logs split panes are not side-by-side on wide viewport: " + JSON.stringify(logsBefore));
+  if (!logsBefore.hideHttp) throw new Error("log hide-http should default on");
+  await evaluate("document.querySelector('#log-list .log-entry').click(); true");
+  await waitFor("document.querySelector('#log-detail .log-detail-explain')?.textContent?.trim()", "log detail explanation");
+  const logDetail = await evaluate("({text: document.querySelector('#log-detail')?.textContent || '', raw: !!document.querySelector('#log-detail details')})");
+  if (logDetail.text.length < 10 || !logDetail.raw) throw new Error("log detail missing explanation/raw JSON: " + JSON.stringify(logDetail).slice(0, 300));
+  await evaluate("document.querySelector('#log-hide-http').click(); true");
+  await sleep(150);
+  const logsAfter = await evaluate("({entries: document.querySelectorAll('#log-list .log-entry').length, count: document.querySelector('#log-count')?.textContent || ''})");
+
+  await evaluate("document.querySelector('[data-view=hooks]').click(); true");
+  await waitFor("document.querySelector('.hooks-split') && document.querySelector('.hook-template')", "hooks editor");
+  const hooks = await evaluate(`(() => {
+    const ta = document.querySelector('.hook-template');
+    const r = ta.getBoundingClientRect();
+    const navItems = document.querySelectorAll('[data-hook-select]').length;
+    const groups = document.querySelectorAll('[data-hook-group]').length;
+    return {navItems, groups, width: Math.round(r.width), height: Math.round(r.height), preview: (document.querySelector('#hook-preview-text')?.textContent || '').length,
+      charText: document.querySelector('#hook-char-count')?.textContent || ''};
+  })()`);
+  if (hooks.navItems < 17 || hooks.groups < 4) throw new Error("hooks groups/nav missing: " + JSON.stringify(hooks));
+  if (hooks.width < 300 || hooks.height < 200) throw new Error("hooks textarea too small: " + JSON.stringify(hooks));
+  if (hooks.preview < 10) throw new Error("hooks preview missing");
+  if (!/bytes|字节|16/.test(hooks.charText)) throw new Error("hooks byte counter missing: " + JSON.stringify(hooks));
+  await evaluate("document.querySelectorAll('[data-hook-select]')[1]?.click(); true");
+  await sleep(150);
+  const hookSwitched = await evaluate("({active: document.querySelectorAll('.hook-nav-item.active').length, textarea: !!document.querySelector('.hook-template')})");
+  if (!hookSwitched.active || !hookSwitched.textarea) throw new Error("hooks template switch failed: " + JSON.stringify(hookSwitched));
+
+  let pluginUI = null;
+  if (uiPlugin && !strict) {
+    const url = base + "/ui/" + encodeURIComponent(uiPlugin) + "/";
+    await send("Page.navigate", {url});
+    await waitFor("document.querySelector('#frame')?.getAttribute('src')?.includes('/assets/')", "plugin UI iframe");
+    const ui = await evaluate(`({
+      path: location.pathname,
+      srcHasAssets: document.querySelector('#frame')?.getAttribute('src')?.includes('/assets/') || false,
+      status: (document.querySelector('#status')?.textContent || '').trim(),
+    })`);
+    if (!ui.srcHasAssets || ui.status) throw new Error("plugin UI direct open failed: " + JSON.stringify(ui));
+    pluginUI = ui;
+  }
   if (exceptions.length) throw new Error("browser page exceptions: " + exceptions.join("; "));
-  console.log(JSON.stringify({ok:true, login:"token->cookie->workbench", cookie:"HttpOnly", language:[beforeLang,afterLang], titleAfter, buildView:true}));
+  console.log(JSON.stringify({ok:true, mode, language:[beforeLang,afterLang], titleAfter, buildView:true, workflow, logsBefore, logsAfter, hooks, pluginUI}));
   try { await send("Browser.close"); } catch {}
 } finally {
   try { ws?.close(); } catch {}

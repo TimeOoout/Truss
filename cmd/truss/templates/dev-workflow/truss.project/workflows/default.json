@@ -1,5 +1,6 @@
 {
   "schemaVersion": "twc/v1",
+  "description": "开发骨架的默认流：先检查项目契约，再自动 gofmt 修复并运行 Go 测试，适合日常快速自查。",
   "nodes": [
     {"id": "check", "builtin": "project-check"},
     {"id": "fix", "builtin": "fix", "after": ["check"]},

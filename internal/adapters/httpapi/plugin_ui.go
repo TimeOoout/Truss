@@ -2,7 +2,7 @@
 //
 // 插件 HTML 只进 sandbox iframe；壳页只做认证与受限的 JSON 转发。
 //
-// truss: v2.7.9-alpha
+// truss: v2.7.11-alpha
 
 package httpapi
 
@@ -101,7 +101,7 @@ func randomUIKey() string {
 	return hex.EncodeToString(b[:])
 }
 
-func (u *pluginUI) register(mux *http.ServeMux, caps CapabilityDeps) {
+func (u *pluginUI) register(mux *http.ServeMux, deps routerDeps, caps CapabilityDeps) {
 	mux.HandleFunc("POST /v1/plugins/{name}/ui-ticket", func(w http.ResponseWriter, r *http.Request) {
 		if !authorized(r, caps.Token, caps.Insecure) {
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": "令牌无效"})
@@ -125,7 +125,7 @@ func (u *pluginUI) register(mux *http.ServeMux, caps CapabilityDeps) {
 			"url": "/ui/" + p + "/#ticket=" + ticket,
 		})
 	})
-	mux.Handle("/ui/", http.HandlerFunc(u.handle))
+	mux.Handle("/ui/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { u.handle(w, r, deps) }))
 }
 
 func toolSet(names []string) map[string]bool {
@@ -310,26 +310,65 @@ func splitAssetToken(rel string) (token, rest string, ok bool) {
 	return token, rel[slash+1:], true
 }
 
-func (u *pluginUI) handle(w http.ResponseWriter, r *http.Request) {
+// redirectUICanonical 302 到规范插件路径（publisher/name 经 URL 转义），保留 tail 与查询串。
+// 短名/大小写别名统一在这里归一，避免壳页、cookie Path、API 与 asset token 各用一套身份。
+func redirectUICanonical(w http.ResponseWriter, r *http.Request, pluginEsc, tailEsc string) {
+	target := "/ui/" + pluginEsc + "/"
+	if tailEsc != "" {
+		target += tailEsc
+	}
+	if r.URL.RawQuery != "" {
+		target += "?" + r.URL.RawQuery
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	http.Redirect(w, r, target, http.StatusFound)
+}
+
+func (u *pluginUI) handle(w http.ResponseWriter, r *http.Request, deps routerDeps) {
 	// Plugin identity is publisher/name, which contains a slash. Match the
 	// escaped path so a single encoded segment (%2F) stays one plugin name;
 	// ordinary names behave exactly as before.
 	restEsc := strings.TrimPrefix(r.URL.EscapedPath(), "/ui/")
 	slash := strings.IndexByte(restEsc, '/')
-	if slash < 0 {
-		if restEsc == "" {
-			http.NotFound(w, r)
-			return
-		}
-		http.Redirect(w, r, r.URL.EscapedPath()+"/", http.StatusFound)
+	pluginEsc, tailEsc := restEsc, ""
+	if slash >= 0 {
+		pluginEsc, tailEsc = restEsc[:slash], restEsc[slash+1:]
+	}
+	if pluginEsc == "" {
+		http.NotFound(w, r)
 		return
 	}
-	plugin, err := url.PathUnescape(restEsc[:slash])
+	plugin, err := url.PathUnescape(pluginEsc)
 	if err != nil || plugin == "" || strings.Contains(plugin, `\`) {
 		http.NotFound(w, r)
 		return
 	}
-	tail, err := url.PathUnescape(restEsc[slash+1:])
+	// 0117/P1-1：Info 接受短名/规范名查询，但会话、cookie Path、asset token 与
+	// 授权校验统一使用 publisher/name 规范身份。GET/HEAD 跳转到规范 URL 并保留
+	// tail/query；非 GET 请求（如 POST session）直接按规范身份处理，避免丢 body。
+	info, infoErr := u.deps.Info(plugin)
+	canonical := plugin
+	if infoErr == nil && info.Name != "" {
+		canonical = info.Name
+	}
+	if slash < 0 {
+		if canonical != plugin && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+			redirectUICanonical(w, r, url.PathEscape(canonical), "")
+			return
+		}
+		redirectUICanonical(w, r, pluginEsc, "")
+		return
+	}
+	if canonical != plugin {
+		if r.Method == http.MethodGet || r.Method == http.MethodHead {
+			redirectUICanonical(w, r, url.PathEscape(canonical), tailEsc)
+			return
+		}
+		plugin = canonical
+	}
+	tail, err := url.PathUnescape(tailEsc)
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -347,7 +386,14 @@ func (u *pluginUI) handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if tail == "session" && r.Method == http.MethodGet {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		g, ok := u.grantFromRequest(w, r, plugin)
+		if !ok {
+			// 0117：无需 ticket/工作台；本机免登录生效时按现有签发规则建立独立 UI 会话。
+			g, ok = u.localSession(w, r, plugin, deps)
+		}
 		if !ok {
 			writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "需要 UI 会话"})
 			return
@@ -487,21 +533,8 @@ func (u *pluginUI) exchange(w http.ResponseWriter, r *http.Request, plugin strin
 	if ok && g.plugin == plugin && now.Before(g.expires) {
 		info, ierr := u.deps.Info(plugin)
 		if ierr == nil && info.Version == g.version {
-			sid = randomUIKey()
-			s := g
-			s.expires = now.Add(uiIdleTTL)
-			s.absoluteUntil = now.Add(uiAbsoluteTTL)
-			if s.expires.After(s.absoluteUntil) {
-				s.expires = s.absoluteUntil
-			}
-			s.csrf = randomUIKey()
-			s.renewedAt = now
-			s.asset = randomUIKey()
-			if u.assetTokens == nil {
-				u.assetTokens = map[string]string{}
-			}
-			u.assetTokens[s.asset] = sid
-			u.sessions[sid] = s
+			var s uiGrant
+			sid, s = u.issueSessionLocked(now, g.plugin, g.version, g.tools)
 			sessionCSRF = s.csrf
 			sessionAsset = s.asset
 		} else {
@@ -515,6 +548,43 @@ func (u *pluginUI) exchange(w http.ResponseWriter, r *http.Request, plugin strin
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "ticket 无效、已使用或已过期"})
 		return
 	}
+	setUISessionCookie(w, plugin, sid)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "csrf": sessionCSRF, "asset": sessionAsset})
+}
+
+// issueSessionLocked 按 ticket exchange 的同一规则签发 UI 会话：
+// 30 分钟滑动 / 2 小时绝对上限、独立 CSRF 与 session-scoped asset token。
+// 调用方必须持有 u.mu。
+func (u *pluginUI) issueSessionLocked(now time.Time, plugin, version string, tools map[string]bool) (sid string, g uiGrant) {
+	sid = randomUIKey()
+	expires := now.Add(uiIdleTTL)
+	absolute := now.Add(uiAbsoluteTTL)
+	if expires.After(absolute) {
+		expires = absolute
+	}
+	g = uiGrant{
+		plugin:        plugin,
+		version:       version,
+		tools:         tools,
+		csrf:          randomUIKey(),
+		asset:         randomUIKey(),
+		expires:       expires,
+		absoluteUntil: absolute,
+		renewedAt:     now,
+	}
+	if u.assetTokens == nil {
+		u.assetTokens = map[string]string{}
+	}
+	u.assetTokens[g.asset] = sid
+	u.sessions[sid] = g
+	return sid, g
+}
+
+// setUISessionCookie 下发与 ticket exchange 相同属性/路径/TTL 的 truss_ui cookie。
+func setUISessionCookie(w http.ResponseWriter, plugin, sid string) {
 	maxAge := int(uiIdleTTL / time.Second)
 	if absolute := int(uiAbsoluteTTL / time.Second); absolute > 0 && absolute < maxAge {
 		maxAge = absolute
@@ -523,9 +593,25 @@ func (u *pluginUI) exchange(w http.ResponseWriter, r *http.Request, plugin strin
 		maxAge = 1
 	}
 	http.SetCookie(w, &http.Cookie{Name: "truss_ui", Value: sid, Path: "/ui/" + url.PathEscape(plugin) + "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: maxAge})
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Referrer-Policy", "no-referrer")
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "csrf": sessionCSRF, "asset": sessionAsset})
+}
+
+// localSession 在无有效 truss_ui 会话且本机免登录生效时自动建立独立 UI 会话。
+// 它不读取 truss_workbench cookie；插件不存在/没有 UI 时仍按未登录处理。
+func (u *pluginUI) localSession(w http.ResponseWriter, r *http.Request, plugin string, deps routerDeps) (uiGrant, bool) {
+	if !localNoAuthAllowed(r, deps.requireLocalAuth) {
+		return uiGrant{}, false
+	}
+	info, err := u.deps.Info(plugin)
+	if err != nil || info.Name != plugin {
+		return uiGrant{}, false
+	}
+	now := time.Now()
+	u.mu.Lock()
+	u.cleanupLocked(now)
+	sid, g := u.issueSessionLocked(now, info.Name, info.Version, toolSet(info.Tools))
+	u.mu.Unlock()
+	setUISessionCookie(w, plugin, sid)
+	return g, true
 }
 
 func (u *pluginUI) validCSRF(r *http.Request, g uiGrant) bool {
@@ -609,27 +695,43 @@ const uiShellHTML = `<!doctype html>
 const P={{.PluginJS}},BASE='/ui/'+encodeURIComponent(P)+'/',NONCE={{.NonceJS}};
 const statusEl=document.getElementById('status'),frame=document.getElementById('frame');
 let csrf='',asset='';
+const applySession=(j)=>{csrf=j.csrf||'';asset=j.asset||'';return csrf;};
+const fetchSession=async()=>{
+ const s=await fetch(BASE+'session');
+ if(!s.ok)return null;
+ const j=await s.json();
+ if(!j||!j.csrf)return null;
+ return applySession(j);
+};
+const fallbackLocalSession=async(ticketError)=>{
+ let ok=false;
+ try{ ok=!!(await fetchSession()); }catch(e){ ok=false; }
+ if(!ok) throw ticketError;
+ history.replaceState(null,'',location.pathname);
+};
 const exchangeTicket=async(ticket)=>{
  const x=await fetch(BASE+'session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket})});
  if(!x.ok) throw new Error('ticket 无效、已使用或已过期；请重新运行 truss plugin ui '+P);
  const j=await x.json();
  history.replaceState(null,'',location.pathname);
- csrf=j.csrf||''; asset=j.asset||'';
- return csrf;
+ return applySession(j);
 };
 window.addEventListener('hashchange',async()=>{
  const next=new URLSearchParams(location.hash.slice(1)).get('ticket'); if(!next)return;
  statusEl.textContent='';
  try{ await exchangeTicket(next); location.reload(); }
- catch(e){ statusEl.textContent=String(e&&e.message||e); }
+ catch(e){
+  try{ await fallbackLocalSession(e); location.reload(); }
+  catch(e2){ statusEl.textContent=String(e2&&e2.message||e2); }
+ }
 });
 try{
  let hash=new URLSearchParams(location.hash.slice(1)),ticket=hash.get('ticket');
- if(ticket) csrf=await exchangeTicket(ticket);
- if(!csrf){
-  const s=await fetch(BASE+'session'); if(!s.ok) throw new Error('未登录：请运行 truss plugin ui '+P+'，或从工作台进入');
-  const j=await s.json(); csrf=j.csrf||''; asset=j.asset||'';
+ if(ticket){
+  try{ await exchangeTicket(ticket); }
+  catch(e){ await fallbackLocalSession(e); }
  }
+ if(!csrf && !(await fetchSession())) throw new Error('未登录：请运行 truss plugin ui '+P+'，或从工作台进入');
  const ir=await fetch(BASE+'api/instances'); if(!ir.ok) throw new Error('未登录：请运行 truss plugin ui '+P+'，或从工作台进入');
  const instances=await ir.json();
  frame.addEventListener('load',()=>frame.contentWindow.postMessage({type:'truss.init',nonce:NONCE,plugin:P,instances},'*'));

@@ -19,7 +19,7 @@
   const $ = (s, root = document) => root.querySelector(s);
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const state = { view: "overview", me: null, snap: null, logQuery: "", logLevel: "", logProject: "", lang: "en", autoRefresh: true, openRun: "", journals: {}, hookProjectId: "", hookScope: "project", hookData: null, hookLoading: "", hookLoadedKey: "", hookError: "", hookDirty: false, hookActiveKey: "", signin: {key:"signinDefault", vars:{}, error:false} };
+  const state = { view: "overview", me: null, snap: null, logQuery: "", logLevel: "", logProject: "", logHideHttp: true, logSelected: "", lang: "en", autoRefresh: true, openRun: "", journals: {}, hookProjectId: "", hookScope: "project", hookData: null, hookLoading: "", hookLoadedKey: "", hookError: "", hookDirty: false, hookActiveKey: "", signin: {key:"signinDefault", vars:{}, error:false} };
   const dict = {
     en: {
       signinEyebrow:"LOCAL ADMIN CONSOLE", signinTitle:"Sign in to Truss Workbench",
@@ -148,6 +148,35 @@
   });
   Object.assign(dict.en, {allLevels:"All levels", allProjects:"All projects", shortcutsHint:"Shortcuts: R refresh · P pause/resume live · / filter logs · ? help"});
   Object.assign(dict.zh, {allLevels:"全部级别", allProjects:"全部项目", shortcutsHint:"快捷键：R 刷新 · P 暂停/恢复实时 · / 过滤日志 · ? 帮助"});
+  // 0117：Workflow 用途说明、Logs 双栏解释、Hooks 分组编辑区、本机免登录标识。
+  Object.assign(dict.en, {
+    localNoAuthBadge:"Local no-login",
+    logDetail:"Event detail", logList:"Event list", hideHttp:"Hide HTTP requests", noVisibleLogs:"No events match the current filters.",
+    logUnknown:"No built-in explanation for this event. Fields: {fields}", logUnknownEvent:"Unknown event", logFieldsDetail:"Fields: {fields}",
+    workflowPurpose:"Purpose", workflowPurposeMissing:"Purpose not provided",
+    workflowNotice:"Workflow definitions and their purposes are read from each registered project's truss.project/workflows/ directory. Editing remains file/CLI based in this slice.",
+    hookNav:"Templates", hookGroupSessionStart:"Session start", hookGroupPreEdit:"Before edit", hookGroupPostEdit:"After edit", hookGroupStopGoal:"Stop & Goal", hookGroupOther:"Other",
+    hookCharCount:"{n} / 16384 bytes", hookSourceOverride:"Overridden in this scope", hookSourceGlobal:"Inherited from Global", hookSourceDefault:"Inherited from built-in default",
+    hookUnknownName:"Custom template", hookUnknownDesc:"Custom or unknown template key; no built-in explanation is available.",
+    hookUnsavedShort:"Unsaved", hookParamHint:"Click a parameter to insert it at the cursor in the active template.",
+    hookNavHint:"Pick a template group on the left, then edit it on the right.",
+    hookDiscardConfirm:"Unsaved hook edits will be discarded. Continue?", sessionRecovered:"Session refreshed; please retry the action.",
+    csrfRefreshed:"Security token refreshed; please retry the action."
+  });
+  Object.assign(dict.zh, {
+    localNoAuthBadge:"本机免登录",
+    logDetail:"事件详情", logList:"事件列表", hideHttp:"隐藏 HTTP 请求", noVisibleLogs:"当前筛选条件下没有事件。",
+    logUnknown:"暂无这条事件的内置解释。字段：{fields}", logUnknownEvent:"未知事件", logFieldsDetail:"字段：{fields}",
+    workflowPurpose:"用途", workflowPurposeMissing:"未填写用途说明",
+    workflowNotice:"Workflow 定义与用途说明从每个已注册项目的 truss.project/workflows/ 目录只读读取。本切片仍通过文件 / CLI 编辑。",
+    hookNav:"模板", hookGroupSessionStart:"会话开始", hookGroupPreEdit:"编辑前", hookGroupPostEdit:"编辑后", hookGroupStopGoal:"停止与 Goal", hookGroupOther:"其他",
+    hookCharCount:"{n} / 16384 字节", hookSourceOverride:"当前作用域覆盖", hookSourceGlobal:"继承自全局", hookSourceDefault:"继承内置默认",
+    hookUnknownName:"自定义模板", hookUnknownDesc:"自定义或未知模板 key，暂无内置说明。",
+    hookUnsavedShort:"未保存", hookParamHint:"点击参数，将其插入当前模板的光标位置。",
+    hookNavHint:"从左侧选择使用时机分组，再在右侧编辑。",
+    hookDiscardConfirm:"有未保存的 Hook 编辑，继续将丢失这些更改。确定继续？", sessionRecovered:"会话已刷新，请重试刚才的操作。",
+    csrfRefreshed:"安全令牌已刷新，请重试刚才的操作。"
+  });
   const views = ["overview","logs","projects","choreographer","runs","rounds","plugins","build","goals","hooks"];
   function L(key, vars = {}) { let s = (dict[state.lang] && dict[state.lang][key]) || dict.en[key] || key; for (const [k,v] of Object.entries(vars)) s = s.split("{" + k + "}").join(String(v)); return s; }
   function pick(en, zh, vars = {}) { let s = state.lang === "zh" ? zh : en; for (const [k,v] of Object.entries(vars)) s = s.split("{" + k + "}").join(String(v)); return s; }
@@ -170,6 +199,7 @@
     $("#theme-toggle").textContent = L("themeToggle");
     $("#refresh").textContent = L("refresh");
     updateAutoToggle();
+    applyLocalMode();
     applySigninText();
     if (state.me && state.snap) render();
   }
@@ -194,9 +224,65 @@
     clearTimeout(toast._timer);
     toast._timer = setTimeout(() => { el.className = "toast"; }, 4200);
   }
+  let meRefreshPromise = null;
+  function refreshMe() {
+    // single-flight：并发 401 恢复 / 403 CSRF 刷新共用同一个进行中的 /me 请求，避免重复打 /me。
+    if (meRefreshPromise) return meRefreshPromise;
+    meRefreshPromise = api("/v1/workbench/me").then(me => {
+      if (!me || typeof me !== "object" || !me.csrf) throw new Error("invalid /me response");
+      state.me = me;
+      applyLocalMode();
+      return me;
+    }).finally(() => { meRefreshPromise = null; });
+    return meRefreshPromise;
+  }
+  async function recoverSessionAfter401() {
+    // 0117：会话失效（过期/撤销等）时先尝试 GET /v1/workbench/me。
+    // 本机免登录生效时服务端会复用既有会话签发逻辑自动补发受保护会话并返回 localNoAuth:true；
+    // 严格模式/非本机仍返回 401。GET 不依赖当前 CSRF，state.me 为空时也能调用。
+    try { await refreshMe(); return true; } catch { return false; }
+  }
+  function isCsrfFailure(e) {
+    if (!e || e.status !== 403) return false;
+    return /csrf|origin|跨源|同源/i.test(String(e.message || ""));
+  }
+  function needsAuthRecovery(e) { return !!(e && (e.status === 401 || e.status === 403)); }
+  function sessionExpired() {
+    state.me = null; state.snap = null; showSignIn("signinExpired", true);
+  }
   function actionFailure(e) {
-    if (e && e.status === 401) { state.me = null; state.snap = null; showSignIn("signinExpired", true); return; }
+    if (e && e.status === 401) { recoverActionSession(); return; }
+    if (e && e.status === 403) { recoverActionCsrf(e); return; }
     toast("bad", L("actionFailed", {message:(e && e.message) || String(e)}));
+  }
+  async function recoverActionCsrf(e) {
+    // 写操作遇到 403（多为 CSRF/Origin 校验失败）：刷新 /me 拿到当前 CSRF，然后提示重试；
+    // 不自动重放写操作，避免重复副作用。
+    const before = state.me && state.me.csrf;
+    try {
+      await refreshMe();
+      const after = state.me && state.me.csrf;
+      if (after !== before || isCsrfFailure(e)) toast("ok", L("csrfRefreshed"));
+      else toast("bad", L("actionFailed", {message:(e && e.message) || String(e)}));
+    } catch (err) {
+      if (err && err.status === 401) sessionExpired();
+      else toast("bad", L("actionFailed", {message:(e && e.message) || String(e)}));
+    }
+  }
+  async function recoverActionSession() {
+    // 写操作收到 401：先补会话；成功后刷新快照并提示重试（写操作不自动重放，避免重复副作用）。
+    if (await recoverSessionAfter401()) {
+      try {
+        await loadSnap();
+        if (!autoRenderBlocked()) render();
+        toast("ok", L("sessionRecovered"));
+      } catch (e2) {
+        if (e2 && e2.status === 401) sessionExpired();
+        else toast("bad", L("actionFailed", {message:(e2 && e2.message) || String(e2)}));
+      }
+      return;
+    }
+    sessionExpired();
   }
   function updateAutoToggle() {
     const b = $("#auto-toggle"); if (!b) return;
@@ -209,13 +295,28 @@
     el.textContent = L(state.signin.key, state.signin.vars || {});
     $("#signin-error").textContent = state.signin.error && state.signin.error !== true ? state.signin.error : "";
   }
+  // 0117：本机免登录生效时隐藏登录页与 Sign out，并显示“本机免登录”标识；严格模式保持登录/退出。
+  function localNoAuth() { return !!(state.me && state.me.localNoAuth); }
+  function applyLocalMode() {
+    const on = localNoAuth();
+    const badge = $("#local-noauth");
+    if (badge) { badge.hidden = !on; badge.textContent = on ? L("localNoAuthBadge") : ""; }
+    const logout = $("#logout");
+    if (logout) { logout.hidden = on; logout.disabled = on; }
+  }
+  function hideBooting() { const el = $("#booting"); if (el) el.hidden = true; }
   function showSignIn(key = "signinDefault", error = false) {
     stopLive();
+    // 回登录页即视为未认证：清空会话/快照，避免本机 badge 或旧 localNoAuth 状态与登录页并存。
+    state.me = null;
+    state.snap = null;
     state.signin = {key, vars:{}, error};
     applySigninText();
     $("#app").hidden = true; $("#signin").hidden = false;
+    hideBooting();
+    applyLocalMode();
   }
-  function showApp() { $("#signin").hidden = true; $("#app").hidden = false; }
+  function showApp() { $("#signin").hidden = true; $("#app").hidden = false; hideBooting(); applyLocalMode(); }
 
   function renderSignals() {
     const s = state.snap || {};
@@ -313,7 +414,13 @@
   function captureScrollState(root) {
     const positions = new Map();
     if (!root || typeof root.querySelectorAll !== "function") return positions;
-    const nodes = root.querySelectorAll(".pre, .table-wrap");
+    const nodes = [];
+    // 分两次查询以兼容既有测试替身（只响应 ".pre, .table-wrap"）；.log-list 是 0117 新增的滚动列表。
+    for (const sel of [".pre, .table-wrap", ".log-list"]) {
+      let list = [];
+      try { list = root.querySelectorAll(sel) || []; } catch {}
+      for (let j = 0; j < list.length; j++) nodes.push(list[j]);
+    }
     for (let i = 0; i < nodes.length; i++) {
       const el = nodes[i];
       if (!el || typeof el.scrollTop !== "number" || el.scrollTop <= 0) continue;
@@ -323,7 +430,12 @@
   }
   function restoreScrollState(root, positions) {
     if (!root || !positions || !positions.size || typeof root.querySelectorAll !== "function") return;
-    const nodes = root.querySelectorAll(".pre, .table-wrap");
+    const nodes = [];
+    for (const sel of [".pre, .table-wrap", ".log-list"]) {
+      let list = [];
+      try { list = root.querySelectorAll(sel) || []; } catch {}
+      for (let j = 0; j < list.length; j++) nodes.push(list[j]);
+    }
     for (let i = 0; i < nodes.length; i++) {
       const el = nodes[i];
       if (!el || typeof el.scrollTop !== "number") continue;
@@ -436,7 +548,21 @@
   function renderChoreographer(s) {
     const ws = s.workflows || [];
     return `<div class="notice">${esc(L("workflowNotice"))}</div>
-      ${ws.length ? ws.map(w => { const x=w.workflow||{}; const nodes=x.nodes||x.steps||[]; return `<section class="panel"><div class="panel-head"><h2>${esc(w.id)} <span class="muted small">· ${esc(w.project)}</span></h2><span class="badge">${esc(L("nodes",{n:nodes.length}))}</span></div><div class="panel-body"><div class="muted small mono">${esc(w.projectId)}</div><ol>${nodes.map(n => `<li><strong>${esc(n.id || L("node"))}</strong> <span class="muted">${esc(n.builtin || (n.plugin ? n.plugin + " · " + (n.tool||"") : ""))}</span></li>`).join("")}</ol><details${detailKeyAttr("workflow:" + (w.projectId || "") + ":" + (w.id || ""))}><summary>${esc(L("workflowJson"))}</summary><pre class="pre">${esc(JSON.stringify(x,null,2))}</pre></details></div></section>`; }).join("") : `<section class="panel"><div class="empty">${esc(L("noWorkflows"))}</div></section>`}`;
+      ${ws.length ? ws.map(w => {
+        const x = w.workflow || {};
+        const nodes = x.nodes || x.steps || [];
+        // 0117：用途说明优先取 snapshot 的 description（后端已做文件优先 + 内置回退），兼容旧快照从 workflow 定义读取。
+        const desc = String(w.description ?? x.description ?? "").trim();
+        const purpose = desc
+          ? `<p class="workflow-purpose-text">${esc(desc)}</p>`
+          : `<p class="workflow-purpose-text muted">${esc(L("workflowPurposeMissing"))}</p>`;
+        return `<section class="panel"><div class="panel-head"><h2>${esc(w.id)} <span class="muted small">· ${esc(w.project)}</span></h2><span class="badge">${esc(L("nodes",{n:nodes.length}))}</span></div><div class="panel-body">
+          <div class="workflow-purpose${desc ? "" : " missing"}"><span class="workflow-purpose-label">${esc(L("workflowPurpose"))}</span>${purpose}</div>
+          <div class="muted small mono">${esc(w.projectId)}</div>
+          <ol class="workflow-nodes">${nodes.map(n => `<li><strong>${esc(n.id || L("node"))}</strong> <span class="muted">${esc(n.builtin || (n.plugin ? n.plugin + " · " + (n.tool||"") : ""))}</span></li>`).join("")}</ol>
+          <details${detailKeyAttr("workflow:" + (w.projectId || "") + ":" + (w.id || ""))}><summary>${esc(L("workflowJson"))}</summary><pre class="pre">${esc(JSON.stringify(x,null,2))}</pre></details>
+        </div></section>`;
+      }).join("") : `<section class="panel"><div class="empty">${esc(L("noWorkflows"))}</div></section>`}`;
   }
   function clipText(value, limit = 220) {
     const s = String(value ?? "");
@@ -466,24 +592,261 @@
       return `<span class="log-field" title="${esc(clipText(raw, 2000))}"><span class="log-field-key">${esc(key)}</span><span class="log-field-val">${esc(short)}</span></span>`;
     }).join("");
   }
-  function renderLogs(s) {
-    const logs = s.logs || [];
-    const q = state.logQuery.toLowerCase();
-    const levels = [...new Set(logs.map(l => l.Level || l.level).filter(Boolean))].sort();
-    const projects = s.projects || [];
-    const chosenProject = projects.find(p => p.id === state.logProject);
-    const list = logs.map((l,i)=>({l,i})).filter(({l}) => {
-      if (q && !JSON.stringify(l).toLowerCase().includes(q)) return false;
-      if (state.logLevel && String(l.Level || l.level || "") !== state.logLevel) return false;
-      if (chosenProject) { const text = JSON.stringify(l).toLowerCase(); if (!text.includes(String(chosenProject.name).toLowerCase()) && !text.includes(String(chosenProject.id).toLowerCase())) return false; }
+  // 0117 Logs：解释只是前端展示层——原始事件名、字段与 JSON 始终保留。
+  function logEventName(l) { return String((l && (l.Name || l.name)) || ""); }
+  function logEventLevel(l) { return String((l && (l.Level || l.level)) || ""); }
+  function logEventTS(l) { return String((l && (l.TS || l.ts)) || ""); }
+  function logEventFields(l) {
+    const f = l && (l.Fields || l.fields);
+    return f && typeof f === "object" && !Array.isArray(f) ? f : {};
+  }
+  function logFieldText(value) {
+    if (value === undefined || value === null) return "";
+    if (Array.isArray(value)) return value.map(logFieldText).filter(Boolean).join(", ");
+    if (typeof value === "object") return logValueText(value);
+    return String(value);
+  }
+  function logWhy(fields) {
+    const parts = [];
+    if (fields && fields.error !== undefined && fields.error !== null && fields.error !== "") parts.push(logFieldText(fields.error));
+    if (fields && fields.reason !== undefined && fields.reason !== null && fields.reason !== "") parts.push(logFieldText(fields.reason));
+    return parts.join(" · ") || L("noData");
+  }
+  function logCallTarget(fields) {
+    const target = logFieldText(fields.target), tool = logFieldText(fields.tool);
+    if (target && tool) return target + "." + tool;
+    return target || tool || L("noData");
+  }
+  function logCapabilityTarget(fields) {
+    const cap = logFieldText(fields.cap);
+    const path = logFieldText(fields.path);
+    return (cap || L("noData")) + (path ? " (" + path + ")" : "");
+  }
+  function logFill(tpl, fields) {
+    const f = Object.assign({}, fields || {});
+    if (f.ms === undefined) {
+      if (f.durationMs !== undefined) f.ms = f.durationMs;
+      else if (f.duration !== undefined) f.ms = f.duration;
+    }
+    return String(tpl).replace(/\{([A-Za-z0-9_]+)\}/g, (_m, key) => {
+      if (!Object.prototype.hasOwnProperty.call(f, key)) return L("noData");
+      return logFieldText(f[key]) || L("noData");
+    });
+  }
+  // 展示层脱敏：任意事件字段都可能在 path/error/detail 中包含 /ui/<name>/assets/<asset-token>/...，
+  // 工作台 Logs 展示层（解释、字段、原始 JSON）统一脱敏；内部 key/搜索仍用原值，快照对象不改写。
+  function logRedactAssetPath(value) {
+    return String(value == null ? "" : value).replace(/\/ui\/(.+?)\/assets\/[^/?#]+/g, "/ui/$1/assets/<redacted>");
+  }
+  function logRedactValue(value, seen) {
+    if (typeof value === "string") return logRedactAssetPath(value);
+    if (Array.isArray(value)) {
+      const mark = seen || new WeakSet();
+      if (mark.has(value)) return value;
+      mark.add(value);
+      let changed = false;
+      const out = value.map(item => {
+        const next = logRedactValue(item, mark);
+        if (next !== item) changed = true;
+        return next;
+      });
+      return changed ? out : value;
+    }
+    if (value && typeof value === "object") {
+      const mark = seen || new WeakSet();
+      if (mark.has(value)) return value;
+      mark.add(value);
+      let changed = false;
+      const out = {};
+      for (const k of Object.keys(value)) {
+        const next = logRedactValue(value[k], mark);
+        if (next !== value[k]) changed = true;
+        out[k] = next;
+      }
+      return changed ? out : value;
+    }
+    return value;
+  }
+  function logDisplayFields(l) {
+    return logRedactValue(logEventFields(l));
+  }
+  function logRawDisplay(l) {
+    return logRedactValue(l);
+  }
+  function logHTTPRequestLine(fields) {
+    // 真实 http.request 字段：method / path / ms（见 internal/host/logging.go）。
+    const method = logFieldText(fields.method) || L("noData");
+    const path = logRedactAssetPath(logFieldText(fields.path)) || L("noData");
+    const ms = logFieldText(fields.ms);
+    return method + " " + path + (ms ? " · " + ms + " ms" : "");
+  }
+  function logGoalsRecovered(lang, fields) {
+    const count = Number(fields.count) || 0, blocked = Number(fields.blocked) || 0, rounds = Number(fields.roundsClosed) || 0;
+    if (lang === "zh") {
+      if (!count && !blocked && !rounds) return "启动检查：没有需要恢复的目标。";
+      return "启动检查：" + (count ? "恢复 " + count + " 个目标" : "没有恢复目标")
+        + (blocked ? "，阻塞 " + blocked + " 个" : "") + (rounds ? "，自动关闭 " + rounds + " 个 round" : "") + "。";
+    }
+    if (!count && !blocked && !rounds) return "Startup check: no goals needed recovery.";
+    return "Startup check: " + (count ? count + " goal(s) recovered" : "no goals recovered")
+      + (blocked ? ", " + blocked + " blocked" : "") + (rounds ? ", " + rounds + " round(s) auto-closed" : "") + ".";
+  }
+  // [en title, en detail, zh title, zh detail]；detail 可以是模板字符串或函数（用于条件措辞）。
+  const LOG_EXPLANATIONS = {
+    "app.started": ["Host started", "Truss {version} is listening on {addr}.", "宿主已启动", "Truss {version} 正在监听 {addr}。"],
+    "admin.token": ["Admin token file", "Admin token path: {path}. The token value itself is never written to the log.", "管理员 token 文件", "管理员 token 路径：{path}。日志不会记录 token 内容。"],
+    "goals.recovered": ["Goal recovery check", f => logGoalsRecovered("en", f), "目标恢复检查", f => logGoalsRecovered("zh", f)],
+    "goals.recovery.issue": ["Goal recovery issue", "A goal could not be fully reconciled during startup recovery: {detail}. Check the goal files under dataDir/projects/<id>/goals.", "目标恢复异常", "启动恢复时某个 goal 未能完全对账：{detail}。请检查 dataDir/projects/<id>/goals 下的目标文件。"],
+    "runs.recovered": ["Recovered unfinished runs", "Recovered {count} unfinished run(s) left by the previous host process.", "恢复未结束的运行", "恢复了上一个宿主进程遗留的 {count} 个未结束 run。"],
+    "registry opened": ["Plugin registry opened", "Loaded {installed} installed plugin(s) from {root}.", "插件注册表已打开", "从 {root} 加载了 {installed} 个已安装插件。"],
+    "registry.recovered": ["Plugin registry rebuilt", "Rebuilt the plugin registry index under {root}: {recovered} plugin(s) recovered, {skipped} skipped.", "插件注册表已重建", "重建了 {root} 下的插件注册表索引：恢复 {recovered} 个插件，跳过 {skipped} 个。"],
+    "registry.recovery.skipped": ["Registry recovery skipped an entry", "Skipped {path}: {reason}.", "注册表恢复跳过条目", "跳过 {path}：{reason}。"],
+    "datadir.permissions.repaired": ["Data directory permissions repaired", "Repaired permissions under {root}.", "数据目录权限已修复", "已修复 {root} 下的权限。"],
+    "host.ready.failed": ["Host readiness failed", "The host started, but its ready callback failed: {error}. Instance registration or discovery may be unavailable until this is fixed.", "宿主就绪失败", "宿主已启动，但就绪回调失败：{error}。修复前实例注册/发现可能不可用。"],
+    "http.panic": ["HTTP handler panic", "Request {method} {path} panicked and returned 500. The stack trace is saved in the host crash log.", "HTTP 处理 panic", "请求 {method} {path} 触发 panic 并返回 500。堆栈保存在宿主崩溃现场日志中。"],
+    "http.request": ["HTTP request", f => logHTTPRequestLine(f) + ".", "HTTP 请求", f => logHTTPRequestLine(f) + "。"],
+    "plugin.installed": ["Plugin installed", "Installed {name} {version} (record {id}).", "插件已安装", "已安装 {name} {version}（记录 {id}）。"],
+    "plugin.install.failed": ["Plugin installation failed", "The plugin package could not be installed: {error}.", "插件安装失败", "插件包无法安装：{error}。"],
+    "plugin.uninstalled": ["Plugin uninstalled", "Removed plugin record {id}.", "插件已卸载", "已移除插件记录 {id}。"],
+    "plugin.uninstall.failed": ["Plugin uninstall failed", "Could not uninstall plugin {id}: {error}.", "插件卸载失败", "无法卸载插件 {id}：{error}。"],
+    "plugin.activate.failed": ["Plugin activation failed", "The plugin change was applied, but rebuilding plugin runtimes failed: {error}. Restart the host or fix the plugin runtime.", "插件激活失败", "插件变更已执行，但重建插件运行时失败：{error}。请重启宿主或修复插件运行时。"],
+    "plugin.deactivate.failed": ["Plugin deactivation failed", "Reloading plugin runtimes after a change failed: {error}.", "插件停用失败", "插件变更后重新加载插件运行时失败：{error}。"],
+    "plugin.purged": ["Plugin purged", "Uninstalled plugin {id} and removed its data directory.", "插件数据已清除", "已卸载插件 {id} 并删除其数据目录。"],
+    "plugin.purge.failed": ["Plugin purge failed", "Could not remove plugin {id} together with its data: {error}.", "插件数据清除失败", "无法连同数据一起移除插件 {id}：{error}。"],
+    "plugin.reopen.failed": ["Plugin reopen failed", "Could not reopen plugin {plugin} after a change: {error}. Workflows that depend on it may fail.", "插件重新打开失败", "变更后无法重新打开插件 {plugin}：{error}。依赖它的 workflow 可能失败。"],
+    "plugin.call": ["Plugin call", f => (logFieldText(f.caller) || L("noData")) + " called " + logCallTarget(f) + (f.depth !== undefined ? " (depth " + logFieldText(f.depth) + ")" : "") + ".", "插件调用", f => (logFieldText(f.caller) || L("noData")) + " 调用了 " + logCallTarget(f) + (f.depth !== undefined ? "（深度 " + logFieldText(f.depth) + "）" : "") + "。"],
+    "plugin.call.denied": ["Plugin call denied", f => (logFieldText(f.caller) || L("noData")) + " → " + logCallTarget(f) + " was denied: " + logWhy(f) + ".", "插件调用被拒绝", f => (logFieldText(f.caller) || L("noData")) + " → " + logCallTarget(f) + " 被拒绝：" + logWhy(f) + "。"],
+    "plugin.call.error": ["Plugin call failed", f => (logFieldText(f.caller) || L("noData")) + " → " + logCallTarget(f) + " failed: " + (logFieldText(f.error) || L("noData")) + ".", "插件调用失败", f => (logFieldText(f.caller) || L("noData")) + " → " + logCallTarget(f) + " 调用失败：" + (logFieldText(f.error) || L("noData")) + "。"],
+    "plugin.call_record.failed": ["Plugin call record failed", "Could not write call record {callId}: {error}. The call itself may have succeeded, but the audit trail is incomplete.", "插件调用记录写入失败", "写入调用记录 {callId} 失败：{error}。调用本身可能已成功，但调用记录不完整。"],
+    "plugin.standalone_call": ["Standalone plugin call", "Called {plugin}.{tool} (status {status}, {durationMs} ms).", "独立插件调用", "调用了 {plugin}.{tool}（状态 {status}，耗时 {durationMs} ms）。"],
+    "plugin.idle.reclaimed": ["Idle plugin reclaimed", "Stopped idle plugin runtime(s): {plugins}.", "空闲插件已回收", "已停止空闲插件运行时：{plugins}。"],
+    "plugin.ui.project_runtime.start_failed": ["Plugin UI project runtime failed to start", "Could not start the runtime for project {projectId} while serving a plugin UI call: {error}.", "插件 UI 项目 runtime 启动失败", "处理插件 UI 调用时无法启动项目 {projectId} 的 runtime：{error}。"],
+    "bus.publish": ["Bus publish", "{caller} published an event to topic {topic}.", "事件总线发布", "{caller} 向主题 {topic} 发布了一条事件。"],
+    "bus.publish.denied": ["Bus publish denied", f => (logFieldText(f.caller) || L("noData")) + " → topic " + (logFieldText(f.topic) || L("noData")) + " publish denied: " + logWhy(f) + ".", "事件总线发布被拒绝", f => (logFieldText(f.caller) || L("noData")) + " 向主题 " + (logFieldText(f.topic) || L("noData")) + " 发布事件被拒绝：" + logWhy(f) + "。"],
+    "bus.publish.error": ["Bus publish failed", "Publishing to topic {topic} failed: {error}.", "事件总线发布失败", "向主题 {topic} 发布事件失败：{error}。"],
+    "bus.publish.delivery.failed": ["Bus delivery failed", "Could not deliver topic {topic} to subscriber {subscriber}: {error}.", "事件总线投递失败", "无法把主题 {topic} 投递给订阅者 {subscriber}：{error}。"],
+    "bus.subscribe": ["Bus subscribe", "{caller} subscribed to topic {topic}.", "事件总线订阅", "{caller} 订阅了主题 {topic}。"],
+    "bus.subscribe.denied": ["Bus subscribe denied", f => (logFieldText(f.caller) || L("noData")) + " → topic " + (logFieldText(f.topic) || L("noData")) + " subscribe denied: " + logWhy(f) + ".", "事件总线订阅被拒绝", f => (logFieldText(f.caller) || L("noData")) + " 订阅主题 " + (logFieldText(f.topic) || L("noData")) + " 被拒绝：" + logWhy(f) + "。"],
+    "runs.cache.cleanup.failed": ["Run cache cleanup failed", "Could not clean up old run cache entries: {error}. Disk usage may keep growing until the next successful cleanup.", "运行缓存清理失败", "清理旧运行缓存失败：{error}。在下一次成功清理前，磁盘占用可能继续增长。"],
+    "round.journal.append_failed": ["Round journal append failed", "Could not write to the round journal for run {runId}: {error}. Journal records for this run may be incomplete.", "Round journal 追加失败", "无法为 run {runId} 写入 round journal：{error}。该运行的 journal 记录可能不完整。"],
+    "round.journal.error_record_failed": ["Round journal error record failed", "Could not record the run error in the round journal for run {runId}: {error}.", "Round journal 错误记录写入失败", "无法在 run {runId} 的 round journal 中记录错误：{error}。"],
+    "capability.denied": ["Capability denied", f => "Plugin " + (logFieldText(f.plugin) || L("noData")) + " capability " + logCapabilityTarget(f) + " was denied: " + logWhy(f) + ".", "能力调用被拒绝", f => "插件 " + (logFieldText(f.plugin) || L("noData")) + " 的能力 " + logCapabilityTarget(f) + " 被拒绝：" + logWhy(f) + "。"],
+    "capability.error": ["Capability call failed", f => "Plugin " + (logFieldText(f.plugin) || L("noData")) + " capability " + logCapabilityTarget(f) + " failed: " + (logFieldText(f.error) || L("noData")) + ".", "能力调用失败", f => "插件 " + (logFieldText(f.plugin) || L("noData")) + " 调用能力 " + logCapabilityTarget(f) + " 失败：" + (logFieldText(f.error) || L("noData")) + "。"],
+    "capability.call": ["Capability call", f => "Plugin " + (logFieldText(f.plugin) || L("noData")) + " called capability " + logCapabilityTarget(f) + ".", "能力调用", f => "插件 " + (logFieldText(f.plugin) || L("noData")) + " 调用了能力 " + logCapabilityTarget(f) + "。"]
+  };
+  const LOG_FAMILY_FALLBACKS = [
+    { re: /^bus\./, en: ["Bus event", "Event bus activity."], zh: ["事件总线事件", "事件总线活动。"] },
+    { re: /^plugin\./, en: ["Plugin event", "Plugin lifecycle or call activity."], zh: ["插件事件", "插件生命周期或调用活动。"] },
+    { re: /^round\.journal\./, en: ["Round journal event", "Round journal activity."], zh: ["Round journal 事件", "Round journal 相关活动。"] },
+    { re: /^capability\./, en: ["Capability event", "Plugin capability activity."], zh: ["能力调用事件", "插件能力调用活动。"] }
+  ];
+  function logUnknownSummary(fields) {
+    const entries = fields && typeof fields === "object" && !Array.isArray(fields) ? Object.entries(fields) : [];
+    if (!entries.length) return L("noFields");
+    return entries.map(([key, value]) => key + "=" + clipText(logFieldText(value), 120)).join(" · ");
+  }
+  function logExplanation(l) {
+    const name = logEventName(l), fields = logEventFields(l);
+    let result;
+    if (Object.prototype.hasOwnProperty.call(LOG_EXPLANATIONS, name)) {
+      const entry = LOG_EXPLANATIONS[name];
+      const loc = state.lang === "zh" ? 2 : 0;
+      const detail = entry[loc + 1];
+      result = { title: entry[loc], detail: typeof detail === "function" ? detail(fields) : logFill(detail, fields), known: true };
+    } else {
+      const family = LOG_FAMILY_FALLBACKS.find(x => x.re.test(name));
+      if (family) {
+        const pair = state.lang === "zh" ? family.zh : family.en;
+        result = { title: pair[0], detail: pair[1] + " " + L("logFieldsDetail", {fields: logUnknownSummary(fields)}), known: true };
+      } else {
+        result = { title: name || L("logUnknownEvent"), detail: L("logUnknown", {fields: logUnknownSummary(fields)}), known: false };
+      }
+    }
+    // 解释文本可能拼接 path/error/detail 等任意字段，展示前统一脱敏 asset token。
+    result.title = logRedactAssetPath(result.title);
+    result.detail = logRedactAssetPath(result.detail);
+    return result;
+  }
+  function logSortNewestFirst(logs) {
+    // /v1/workbench/snapshot 的 logs 来自 logging.Recent，已按时间正序返回；
+    // 直接逆序即最新在上。不能按 ts 的日内时间比较：跨午夜时 23:59 会排在 00:00 之前。
+    return Array.isArray(logs) ? logs.slice().reverse() : [];
+  }
+  function logVisibleEntries(logs, projects) {
+    const q = String(state.logQuery || "").toLowerCase();
+    const chosenProject = (projects || []).find(p => p.id === state.logProject);
+    return logSortNewestFirst(Array.isArray(logs) ? logs : []).filter(l => {
+      if (state.logHideHttp && logEventName(l) === "http.request") return false;
+      if (state.logLevel && logEventLevel(l) !== state.logLevel) return false;
+      if (chosenProject) {
+        const text = JSON.stringify(l).toLowerCase();
+        if (!text.includes(String(chosenProject.name || "").toLowerCase()) && !text.includes(String(chosenProject.id || "").toLowerCase())) return false;
+      }
+      if (q) {
+        const ex = logExplanation(l);
+        const hay = (JSON.stringify(l) + " " + ex.title + " " + ex.detail).toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       return true;
     });
-    return `<div class="filters"><input id="log-search" placeholder="${esc(L("filterPlaceholder"))}" value="${esc(state.logQuery)}"><select id="log-level"><option value="">${esc(L("allLevels"))}</option>${levels.map(lv => `<option value="${esc(lv)}"${lv === state.logLevel ? " selected" : ""}>${esc(lv)}</option>`).join("")}</select><select id="log-project-filter"><option value="">${esc(L("allProjects"))}</option>${projects.map(p => `<option value="${esc(p.id)}"${p.id === state.logProject ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select><span class="muted small">${esc(L("eventsCount",{n:list.length,total:logs.length}))}</span></div>
-      <section class="panel"><div class="panel-head"><h2>${esc(L("title_logs"))}</h2></div>${list.length ? `<div class="log-list">${list.map(({l}) => {
-        const ts = l.TS || l.ts || "", level = String(l.Level || l.level || ""), name = String(l.Name || l.name || ""), fields = l.Fields || l.fields || {};
-        return `<article class="log-entry"><div class="log-head"><span class="badge log-level ${logLevelClass(level)}">${esc(level || "info")}</span><strong class="log-event">${esc(name)}</strong><time class="log-time mono" title="${esc(ts)}">${esc(logTimeLabel(ts))}</time></div><div class="log-fields">${logFieldSummary(fields)}</div><details${detailKeyAttr(logDetailKey(l))}><summary>${esc(L("rawJson"))}</summary><pre class="pre">${esc(JSON.stringify(fields, null, 2))}</pre></details></article>`;
-      }).join("")}</div>` : `<div class="empty">${esc(L("noLogs"))}</div>`}</section>`;
   }
+  function logFieldDetail(fields) {
+    const entries = fields && typeof fields === "object" && !Array.isArray(fields) ? Object.entries(fields) : [];
+    if (!entries.length) return `<p class="muted small">${esc(L("noFields"))}</p>`;
+    return `<dl class="log-detail-fields">${entries.map(([key, value]) => {
+      const raw = logFieldText(value);
+      const long = raw.length > 220 || raw.includes("\n");
+      return `<dt>${esc(key)}</dt><dd>${long ? `<pre class="pre log-long-value">${esc(raw)}</pre>` : `<span class="mono">${esc(raw)}</span>`}</dd>`;
+    }).join("")}</dl>`;
+  }
+  function renderLogDetail(l) {
+    const key = logDetailKey(l), name = logEventName(l), ts = logEventTS(l), level = logEventLevel(l);
+    const ex = logExplanation(l);
+    return `<section class="panel log-detail-panel" id="log-detail"><div class="panel-head"><h2>${esc(L("logDetail"))}</h2><span class="muted small mono">${esc(name || L("noData"))}</span></div><div class="panel-body log-detail">
+      <div class="log-detail-lead"><span class="badge log-level ${logLevelClass(level)}">${esc(level || "info")}</span><strong class="log-detail-title">${esc(ex.title)}</strong></div>
+      <time class="log-time mono log-detail-time" title="${esc(ts)}">${esc(logTimeLabel(ts))}</time>
+      <p class="log-detail-explain">${esc(ex.detail)}</p>
+      <dl class="kv log-detail-meta"><dt>${esc(L("event"))}</dt><dd class="mono">${esc(name || L("noData"))}</dd><dt>${esc(L("time"))}</dt><dd class="mono">${esc(ts || L("noData"))}</dd><dt>${esc(L("level"))}</dt><dd>${esc(level || "info")}</dd></dl>
+      <h4>${esc(L("fields"))}</h4>
+      ${logFieldDetail(logDisplayFields(l))}
+      <details${detailKeyAttr(key)}><summary>${esc(L("rawJson"))}</summary><pre class="pre">${esc(JSON.stringify(logRawDisplay(l), null, 2))}</pre></details>
+    </div></section>`;
+  }
+  function renderLogs(s) {
+    const logs = Array.isArray(s.logs) ? s.logs : [];
+    const projects = s.projects || [];
+    const levels = [...new Set(logs.map(logEventLevel).filter(Boolean))].sort();
+    const visible = logVisibleEntries(logs, projects);
+    let selectedKey = "";
+    let selected = null;
+    if (state.logSelected && visible.some(l => logDetailKey(l) === state.logSelected)) {
+      selectedKey = state.logSelected;
+      selected = visible.find(l => logDetailKey(l) === selectedKey) || null;
+    } else if (visible.length) {
+      selected = visible[0];
+      selectedKey = logDetailKey(selected);
+    }
+    state.logSelected = selectedKey;
+    const rows = visible.map(l => {
+      const key = logDetailKey(l), level = logEventLevel(l), ex = logExplanation(l);
+      const sel = key === selectedKey;
+      return `<button type="button" class="log-entry" data-log-key="${esc(key)}" role="option" aria-selected="${sel}">
+        <span class="log-row-line"><span class="badge log-level ${logLevelClass(level)}">${esc(level || "info")}</span><strong class="log-row-title">${esc(ex.title)}</strong><time class="log-time mono" title="${esc(logEventTS(l))}">${esc(logTimeLabel(logEventTS(l)))}</time></span>
+        <span class="log-row-sub"><span class="log-row-explain">${esc(clipText(ex.detail, 180))}</span><span class="log-row-event mono">${esc(logEventName(l))}</span></span>
+        <span class="log-fields log-row-fields">${logFieldSummary(logDisplayFields(l))}</span>
+      </button>`;
+    }).join("");
+    const hideToggle = `<label class="log-http-toggle" title="${esc(L("hideHttp"))}"><input type="checkbox" id="log-hide-http"${state.logHideHttp ? " checked" : ""}> ${esc(L("hideHttp"))}</label>`;
+    const countText = esc(L("eventsCount",{n:visible.length,total:logs.length}));
+    const count = `<span class="muted small" id="log-count">${countText}</span>`;
+    const filters = `<div class="filters log-filters"><input id="log-search" type="search" placeholder="${esc(L("filterPlaceholder"))}" value="${esc(state.logQuery)}"><select id="log-level"><option value="">${esc(L("allLevels"))}</option>${levels.map(lv => `<option value="${esc(lv)}"${lv === state.logLevel ? " selected" : ""}>${esc(lv)}</option>`).join("")}</select><select id="log-project-filter"><option value="">${esc(L("allProjects"))}</option>${projects.map(p => `<option value="${esc(p.id)}"${p.id === state.logProject ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>${hideToggle}${count}</div>`;
+    const emptyText = logs.length ? L("noVisibleLogs") : L("noLogs");
+    const listPanel = `<section class="panel log-list-panel"><div class="panel-head"><h2>${esc(L("logList"))}</h2><span class="muted small">${countText}</span></div>${visible.length ? `<div class="log-list" id="log-list" role="listbox" aria-label="${esc(L("logList"))}">${rows}</div>` : `<div class="empty">${esc(emptyText)}</div>`}</section>`;
+    const detailPanel = selected ? renderLogDetail(selected) : `<section class="panel log-detail-panel" id="log-detail"><div class="empty">${esc(emptyText)}</div></section>`;
+    return `${filters}<div class="logs-split">${listPanel}${detailPanel}</div>`;
+  }
+  function selectLog(key) { state.logSelected = String(key || ""); render(); }
+  function setHideHttp(value) { state.logHideHttp = !!value; render(); }
   function renderBuild(s) {
     const src = s.buildSources || [];
     const logs = (s.logs || []).filter(l => String(l.Name || l.name || "").toLowerCase().includes("build"));
@@ -494,7 +857,7 @@
       </tbody></table></div>` : `<div class="empty">${esc(L("noSources"))}</div>`}</section>
       <section class="panel"><div class="panel-head"><h2>${esc(L("buildPlan"))}</h2></div><div class="panel-body"><p>${esc(L("buildPlanText"))}</p><pre class="pre">truss build &lt;source-dir&gt;
 truss plugin install &lt;generated.zip&gt;</pre></div></section>
-      <section class="panel"><div class="panel-head"><h2>${esc(L("buildHistory"))}</h2><span class="muted small">${esc(L("eventsCount",{n:logs.length,total:logs.length}))}</span></div>${logs.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("time"))}</th><th>${esc(L("event"))}</th><th>${esc(L("fields"))}</th></tr></thead><tbody>${logs.map(l=>`<tr><td>${esc(l.TS||l.ts||"")}</td><td>${esc(l.Name||l.name||"")}</td><td><details${detailKeyAttr(logDetailKey(l))}><summary>${esc(L("fieldsTitle"))}</summary><pre class="pre">${esc(JSON.stringify(l.Fields||l.fields||{},null,2))}</pre></details></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">${esc(L("noBuildEvents"))}</div>`}</section>`;
+      <section class="panel"><div class="panel-head"><h2>${esc(L("buildHistory"))}</h2><span class="muted small">${esc(L("eventsCount",{n:logs.length,total:logs.length}))}</span></div>${logs.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(L("time"))}</th><th>${esc(L("event"))}</th><th>${esc(L("fields"))}</th></tr></thead><tbody>${logs.map(l=>`<tr><td>${esc(l.TS||l.ts||"")}</td><td>${esc(logRedactAssetPath(l.Name||l.name||""))}</td><td><details${detailKeyAttr(logDetailKey(l))}><summary>${esc(L("fieldsTitle"))}</summary><pre class="pre">${esc(JSON.stringify(logDisplayFields(l),null,2))}</pre></details></td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">${esc(L("noBuildEvents"))}</div>`}</section>`;
   }
   function hookCurrentScope() {
     return state.hookScope === "project" && state.hookProjectId ? "project" : "global";
@@ -524,7 +887,7 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
   }
   function hookPreviewText(h) {
     const p = {hook_event:"session-start",host:"claude-code",tool:"Edit",project_name:"demo",project_root:h.projectRoot || "/project",workflow_ids:"default",active_round_id:"round-example",active_round_workflow:"default",active_round_node:"check",owner_session:"session-example",lease_expires_at:"2026-01-01T01:00:00Z",read_rounds:"round-read(owner)",goal_id:"goal-example",goal_text:"Finish the task",goal_stage:"dev",goal_rounds:"1",goal_max_rounds:"15",goal_no_progress:"0",goal_instructions:"；下一步：实现并验证",goal_last_error:"",goal_reason:"预算耗尽",stop_hook_active:"true",goal_status:"blocked"};
-    return (h.keys || []).map(k => {
+    return hookServerKeys(h).map(k => {
       const row = hookRowView(h, k);
       const text = row.enabled ? row.value : row.inherited;
       return `[${k}]\n` + String(text).replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (m, name) => Object.prototype.hasOwnProperty.call(p, name) ? p[name] : m);
@@ -535,6 +898,96 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     const el = $("#hook-preview-text");
     if (el && state.hookData) el.textContent = hookPreviewText(state.hookData);
   }
+  // 0117 Hooks：按使用时机分组导航；17 个 key 与 hookconfig.Keys 一致，未知 key 归入“其他”。
+  const HOOK_GROUPS = [
+    { id:"sessionStart", titleKey:"hookGroupSessionStart", keys:["sessionStartIntro","sessionStartWorkflows","sessionStartOwnedRound","sessionStartInheritedRound","sessionStartOtherWriteRound","sessionStartReadRounds","sessionStartGoal"] },
+    { id:"preEdit", titleKey:"hookGroupPreEdit", keys:["preToolNoRound","preToolOtherOwner","preToolGoalStageMismatch"] },
+    { id:"postEdit", titleKey:"hookGroupPostEdit", keys:["postToolVerify"] },
+    { id:"stopGoal", titleKey:"hookGroupStopGoal", keys:["stopRoundOpen","stopGoalBlocked","stopGoalExhausted","stopGoalDone","stopGoalHalted","stopGoalHostError"] },
+    { id:"other", titleKey:"hookGroupOther", keys:[] }
+  ];
+  const HOOK_META = {
+    sessionStartIntro: { en:["Session start intro","Shown when a session starts; explains this project's Truss workflow rules."], zh:["会话开始说明","会话开始时显示，说明本项目的 Truss workflow 治理规则。"] },
+    sessionStartWorkflows: { en:["Available workflows","Lists the available workflows and when a write round is needed."], zh:["可用 workflow","列出可用 workflow，以及何时需要开启 write round。"] },
+    sessionStartOwnedRound: { en:["Owned write round","Shown when this session owns the active write round."], zh:["当前会话的 write round","当前会话持有 active write round 时显示。"] },
+    sessionStartInheritedRound: { en:["Inherited write round","Shown to a child session that inherits its parent's active write round."], zh:["继承的 write round","子会话继承父会话 active write round 时显示。"] },
+    sessionStartOtherWriteRound: { en:["Other session's write round","Warns that another session is editing the project."], zh:["其他会话的 write round","提醒另一个会话正在修改这个项目。"] },
+    sessionStartReadRounds: { en:["Active read rounds","Lists active read-only rounds (they do not hold the write lock)."], zh:["活动 read round","列出活动的只读 round（不占写锁）。"] },
+    sessionStartGoal: { en:["Active goal context","Shows the active goal, stage and budget when the session is attached to a goal."], zh:["活动 Goal 上下文","会话关联活动 goal 时显示目标、阶段与预算。"] },
+    preToolNoRound: { en:["No write round before edit","Reminder shown before an edit when no active write round exists."], zh:["编辑前未开 write round","没有 active write round 时，在编辑前提醒先开 round。"] },
+    preToolOtherOwner: { en:["Write round owned by another session","Shown before an edit when the active write round belongs to another session."], zh:["write round 属于其他会话","active write round 属于其他会话时，在编辑前阻止并提示等待。"] },
+    preToolGoalStageMismatch: { en:["Goal stage mismatch","Shown when the current round does not belong to the active goal's stage."], zh:["Goal 阶段不匹配","当前 round 不属于活动 goal 的阶段时显示。"] },
+    postToolVerify: { en:["Verify after edit","Reminder after an edit to verify with the orchestrated workflow."], zh:["编辑后验证","编辑后提醒用编排好的 workflow 验证。"] },
+    stopRoundOpen: { en:["Write round still open","Shown when a session tries to stop while its write round is still open."], zh:["write round 尚未收口","会话尝试停止但 write round 尚未 finish 时显示。"] },
+    stopGoalBlocked: { en:["Goal stage blocked","Shown when a goal stage has not passed acceptance, with the next step."], zh:["Goal 阶段阻塞","goal 阶段尚未通过验收时显示，并给出下一步。"] },
+    stopGoalExhausted: { en:["Goal budget exhausted","Shown when the goal stops advancing because the round budget is used up."], zh:["Goal 预算耗尽","goal 因轮次预算耗尽而停止自动推进时显示。"] },
+    stopGoalDone: { en:["Goal complete","Shown when all goal stages have passed."], zh:["Goal 已完成","goal 全部阶段通过时显示。"] },
+    stopGoalHalted: { en:["Goal halted","Shown when the goal has stopped and needs human attention."], zh:["Goal 已停止","goal 已停止、需要人工查看时显示。"] },
+    stopGoalHostError: { en:["Goal host error","Shown when deterministic acceptance cannot run (host unreachable or check failed)."], zh:["Goal 宿主错误","宿主不可达或确定性验收出错时显示。"] }
+  };
+  const HOOK_FALLBACK = { en:["Custom template","Custom or unknown template key; no built-in explanation is available."], zh:["自定义模板","自定义或未知模板 key，暂无内置说明。"] };
+  function hookKeyMeta(key) {
+    const m = HOOK_META[key];
+    const pair = m ? (state.lang === "zh" ? m.zh : m.en) : (state.lang === "zh" ? HOOK_FALLBACK.zh : HOOK_FALLBACK.en);
+    return { name: pair[0], desc: pair[1] };
+  }
+  function hookKeyName(key) { return hookKeyMeta(key).name; }
+  function hookKeyDesc(key) { return hookKeyMeta(key).desc; }
+  function hookServerKeys(h) {
+    const keys = Array.isArray(h && h.keys) ? h.keys.filter(k => typeof k === "string" && k) : [];
+    return keys.length ? keys : Object.keys(HOOK_META);
+  }
+  function hookGroupList(keys) {
+    const known = new Set();
+    const out = HOOK_GROUPS.map(g => {
+      const gk = g.keys.filter(k => keys.includes(k));
+      gk.forEach(k => known.add(k));
+      return { id:g.id, title:L(g.titleKey), keys:gk };
+    });
+    const extra = keys.filter(k => !known.has(k));
+    if (extra.length) {
+      const other = out.find(g => g.id === "other");
+      if (other) other.keys = extra;
+    }
+    return out.filter(g => g.keys.length);
+  }
+  function hookSourceHint(h, key) {
+    const row = hookRowView(h, key);
+    if (row.enabled) return L("hookSourceOverride");
+    if (hookCurrentScope() === "project") {
+      const g = (h && h.global && h.global.prompts) || {};
+      return Object.prototype.hasOwnProperty.call(g, key) ? L("hookSourceGlobal") : L("hookSourceDefault");
+    }
+    return L("hookSourceDefault");
+  }
+  function hookByteLength(value) {
+    const s = String(value == null ? "" : value);
+    try { if (typeof TextEncoder !== "undefined") return new TextEncoder().encode(s).length; } catch {}
+    // 回退：按 UTF-8 编码规则逐码点计数（后端 MaxTemplateSize 以字节计，不能用 JS UTF-16 length）。
+    let n = 0;
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      if (c < 0x80) n += 1;
+      else if (c < 0x800) n += 2;
+      else if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
+        const d = s.charCodeAt(i + 1);
+        if (d >= 0xdc00 && d <= 0xdfff) { n += 4; i++; } else n += 3;
+      } else n += 3;
+    }
+    return n;
+  }
+  function hookCharText(value) { return L("hookCharCount", {n:hookByteLength(value)}); }
+  function renderHookRow(h, key, active) {
+    const row = hookRowView(h, key);
+    const badge = row.enabled ? L("hookOverride") : L("hookInherit");
+    const meta = hookKeyMeta(key);
+    return `<div class="hook-row" data-hook-row="${esc(key)}"${active ? "" : " hidden"}>
+      <div class="hook-row-head"><div><h3 class="hook-row-title">${esc(meta.name)}</h3><div class="mono muted small">${esc(key)}</div></div><span class="badge">${esc(badge)}</span></div>
+      <p class="hook-desc muted">${esc(meta.desc)}</p>
+      <div class="hook-controls"><label class="hook-override small"><input type="checkbox" data-hook-enabled="${esc(key)}" ${row.enabled ? "checked" : ""}> ${esc(L("hookOverride"))}</label><span class="muted small" data-hook-source="${esc(key)}">${esc(hookSourceHint(h, key))}</span><span class="muted small hook-char-count"${active ? ' id="hook-char-count"' : ""}>${esc(hookCharText(row.value))}</span></div>
+      <textarea class="hook-template" data-hook-key="${esc(key)}" rows="10" spellcheck="false" aria-label="${esc(meta.name)}" ${row.enabled ? "" : "disabled"}>${esc(row.value)}</textarea>
+    </div>`;
+  }
   function renderHooks(s) {
     const h = state.hookData, projects = s.projects || [];
     if (!h) {
@@ -544,14 +997,18 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     }
     const scopeName = hookCurrentScope();
     const scope = (scopeName === "project" ? h.project : h.global) || { prompts: {} };
-    const keys = h.keys || [], params = h.params || [], pid = state.hookProjectId || "";
+    const keys = hookServerKeys(h), params = h.params || [], pid = state.hookProjectId || "";
+    if (!state.hookActiveKey || !keys.includes(state.hookActiveKey)) state.hookActiveKey = keys[0] || "";
+    const activeKey = state.hookActiveKey;
     const projectOptions = projects.map(p => `<option value="${esc(p.id)}"${p.id === pid ? " selected" : ""}>${esc(p.name)} (${esc(p.id)})</option>`).join("");
     const claude = (h.install || {}).claudeCode || {}, dsh = (h.install || {}).dsh || {};
-    const rows = keys.map(key => {
+    const rows = keys.map(key => renderHookRow(h, key, key === activeKey)).join("");
+    const groups = hookGroupList(keys);
+    const nav = groups.map(g => `<div class="hook-group" data-hook-group="${esc(g.id)}"><div class="hook-group-title">${esc(g.title)}</div>${g.keys.map(key => {
       const row = hookRowView(h, key);
       const badge = row.enabled ? L("hookOverride") : L("hookInherit");
-      return `<div class="hook-row"><div class="hook-row-head"><span class="mono">${esc(key)}</span><span class="badge">${esc(badge)}</span><label class="small"><input type="checkbox" data-hook-enabled="${esc(key)}" ${row.enabled ? "checked" : ""}> ${esc(L("hookOverride"))}</label></div><textarea class="hook-template" data-hook-key="${esc(key)}" rows="2" ${row.enabled ? "" : "disabled"}>${esc(row.value)}</textarea></div>`;
-    }).join("");
+      return `<button type="button" class="hook-nav-item${key === activeKey ? " active" : ""}" data-hook-select="${esc(key)}" aria-current="${key === activeKey ? "true" : "false"}"><span class="hook-nav-main"><span class="hook-nav-name">${esc(hookKeyName(key))}</span><span class="hook-nav-key mono">${esc(key)}</span></span><span class="badge">${esc(badge)}</span></button>`;
+    }).join("")}</div>`).join("");
     const warnings = (h.warnings || []).map(w => `<li>${esc(w)}</li>`).join("");
     return `<div class="notice">${esc(L("hookIntro"))}</div>
       ${state.hookDirty ? `<div class="notice">${esc(L("hookUnsaved"))}</div>` : ""}
@@ -561,9 +1018,49 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
         ${scope.error ? `<div class="notice">${esc(scope.error)}</div>` : ""}
         <h3>${esc(L("hookInstalled"))}</h3><ul><li>${esc(L("hookClaudeInstalled"))}: ${claude.installed ? esc(L("hookPresent")) : esc(L("hookAbsent"))} <span class="mono muted small">${esc(claude.path || "")}</span></li><li>${esc(L("hookDshBundle"))}: ${dsh.bundlePresent ? esc(L("hookPresent")) : esc(L("hookAbsent"))} <span class="mono muted small">${esc(dsh.bundlePath || "")}</span></li><li>${esc(L("hookDshPrompt"))}: ${dsh.promptPresent ? esc(L("hookPresent")) : esc(L("hookAbsent"))} <span class="mono muted small">${esc(dsh.promptPath || "")}</span></li></ul>
       </div></section>
-      <section class="panel"><div class="panel-head"><h2>${esc(L("hookParams"))}</h2></div><div class="panel-body"><p class="muted small">${esc(L("hookParamHint"))}</p><div class="row-actions">${params.map(p => `<button class="ghost" type="button" data-hook-param="${esc(p)}">{{${esc(p)}}}</button>`).join("")}</div><p class="muted small">${esc(L("hookClearHint"))}</p></div></section>
-      <section class="panel"><div class="panel-head"><h2>${esc(L("title_hooks"))} · ${esc(scopeName === "project" ? L("hookScopeProject") : L("hookScopeGlobal"))}</h2><div class="row-actions"><button class="primary" id="hook-save" type="button">${esc(L("hookSave"))}</button><button class="ghost danger" id="hook-reset" type="button">${esc(L("hookReset"))}</button></div></div><div class="panel-body">${rows}</div></section>
-      <section class="panel"><div class="panel-head"><h2>${esc(L("hookPreview"))} · ${esc(scopeName === "project" ? L("hookScopeProject") : L("hookScopeGlobal"))}</h2></div><div class="panel-body"><pre class="pre" id="hook-preview-text">${esc(hookPreviewText(h))}</pre></div></section>`;
+      <div class="hooks-split">
+        <aside class="panel hook-nav-panel"><div class="panel-head"><h2>${esc(L("hookNav"))}</h2><span class="muted small">${esc(keys.length)}</span></div><div class="panel-body"><p class="muted small hook-nav-hint">${esc(L("hookNavHint"))}</p><nav class="hook-groups" aria-label="${esc(L("hookNav"))}">${nav}</nav></div></aside>
+        <div class="hook-main">
+          <section class="panel hook-editor-panel">
+            <div class="panel-head hook-editor-bar"><div><h2>${esc(hookKeyName(activeKey))}</h2><div class="mono muted small">${esc(activeKey)} · ${esc(scopeName === "project" ? L("hookScopeProject") : L("hookScopeGlobal"))}</div></div><div class="row-actions"><span id="hook-dirty-flag" class="badge warn"${state.hookDirty ? "" : " hidden"}>${esc(L("hookUnsavedShort"))}</span><button class="primary" id="hook-save" type="button">${esc(L("hookSave"))}</button><button class="ghost danger" id="hook-reset" type="button">${esc(L("hookReset"))}</button></div></div>
+            <div class="panel-body">
+              ${rows}
+              <div class="hook-params"><h3>${esc(L("hookParams"))}</h3><p class="muted small">${esc(L("hookParamHint"))}</p><div class="row-actions">${params.map(p => `<button class="ghost" type="button" data-hook-param="${esc(p)}">{{${esc(p)}}}</button>`).join("")}</div><p class="muted small">${esc(L("hookClearHint"))}</p></div>
+            </div>
+          </section>
+          <section class="panel hook-preview-panel"><div class="panel-head"><h2>${esc(L("hookPreview"))} · ${esc(scopeName === "project" ? L("hookScopeProject") : L("hookScopeGlobal"))}</h2></div><div class="panel-body"><pre class="pre" id="hook-preview-text">${esc(hookPreviewText(h))}</pre></div></section>
+        </div>
+      </div>`;
+  }
+  function autoGrowHookTextarea(ta) {
+    if (!ta || !ta.style) return;
+    ta.style.height = "auto";
+    const h = Number(ta.scrollHeight);
+    if (Number.isFinite(h) && h > 0) ta.style.height = Math.max(240, h + 2) + "px";
+  }
+  function syncHookEditorUI() {
+    const key = state.hookActiveKey;
+    if (!key) return;
+    const ta = document.querySelector(`textarea[data-hook-key="${key}"]`);
+    const counter = $("#hook-char-count");
+    if (counter && ta) counter.textContent = hookCharText(ta.value);
+    autoGrowHookTextarea(ta);
+  }
+  function markHookDirty() {
+    state.hookDirty = true;
+    const flag = $("#hook-dirty-flag");
+    if (flag) flag.hidden = false;
+  }
+  function setHookBadge(key, text) {
+    const navBadge = document.querySelector(`[data-hook-select="${key}"] .badge`);
+    if (navBadge) navBadge.textContent = text;
+  }
+  function selectHookTemplate(key) {
+    if (!state.hookData || !key) return;
+    const keys = hookServerKeys(state.hookData);
+    if (!keys.includes(key) || state.hookActiveKey === key) return;
+    state.hookActiveKey = key;
+    render();
   }
 
   function render() {
@@ -605,28 +1102,42 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     $$("[data-action=start-plugin]").forEach(el => el.onclick = () => pluginLifecycle(el, "open"));
     $$("[data-action=close-plugin]").forEach(el => el.onclick = () => pluginLifecycle(el, "close"));
     const pluginUpload = $("#plugin-upload"); if (pluginUpload) pluginUpload.onclick = installPluginZip;
-    $$("[data-hook-scope]").forEach(el => el.onclick = () => { if (el.disabled) return; state.hookScope = el.dataset.hookScope; state.hookDraft = null; state.hookDirty = false; state.hookActiveKey = ""; render(); });
-    const hp = $("#hook-project"); if (hp) hp.onchange = () => { state.hookProjectId = hp.value; state.hookLoadedKey = ""; state.hookData = null; state.hookDraft = null; state.hookDirty = false; ensureHooks(true); render(); };
-    const hr = $("#hook-reload"); if (hr) hr.onclick = () => ensureHooks(true);
+    $$("[data-hook-scope]").forEach(el => el.onclick = () => {
+      if (el.disabled) return;
+      if (el.dataset.hookScope === state.hookScope) return;
+      if (state.hookDirty && !confirm(L("hookDiscardConfirm"))) return;
+      state.hookScope = el.dataset.hookScope; state.hookDraft = null; state.hookDirty = false; state.hookActiveKey = ""; render();
+    });
+    const hp = $("#hook-project"); if (hp) hp.onchange = () => {
+      if (state.hookDirty && !confirm(L("hookDiscardConfirm"))) { hp.value = state.hookProjectId || ""; return; }
+      state.hookProjectId = hp.value; state.hookLoadedKey = ""; state.hookData = null; state.hookDraft = null; state.hookDirty = false; ensureHooks(true); render();
+    };
+    const hr = $("#hook-reload"); if (hr) hr.onclick = () => { if (state.hookDirty && !confirm(L("hookDiscardConfirm"))) return; ensureHooks(true); };
+    $$("[data-hook-select]").forEach(el => el.onclick = () => selectHookTemplate(el.dataset.hookSelect));
     $$("[data-hook-enabled]").forEach(cb => cb.onchange = () => {
       const key = cb.dataset.hookEnabled, ta = document.querySelector(`textarea[data-hook-key="${key}"]`); if (!ta || !state.hookData) return;
       const rowBefore = hookRowView(state.hookData, key);
-      ta.disabled = !cb.checked; state.hookDirty = true; state.hookDraft = state.hookDraft || {};
+      ta.disabled = !cb.checked; markHookDirty(); state.hookDraft = state.hookDraft || {};
       const nextValue = cb.checked ? ta.value : rowBefore.inherited;
       if (!cb.checked) ta.value = nextValue;
       state.hookDraft[key] = {enabled:cb.checked, value:nextValue};
       const rowEl = cb.closest ? cb.closest(".hook-row") : null;
       const badge = rowEl && rowEl.querySelector ? rowEl.querySelector(".badge") : null;
       if (badge) badge.textContent = cb.checked ? L("hookOverride") : L("hookInherit");
+      setHookBadge(key, cb.checked ? L("hookOverride") : L("hookInherit"));
+      const sourceEl = document.querySelector(`[data-hook-source="${key}"]`);
+      if (sourceEl) sourceEl.textContent = hookSourceHint(state.hookData, key);
       updateHookPreview();
+      if (key === state.hookActiveKey) syncHookEditorUI();
       if (cb.checked) ta.focus();
     });
     $$(".hook-template").forEach(ta => {
       ta.onfocus = () => { state.hookActiveKey = ta.dataset.hookKey; };
       ta.oninput = () => {
-        state.hookDirty = true; state.hookDraft = state.hookDraft || {};
+        markHookDirty(); state.hookDraft = state.hookDraft || {};
         state.hookDraft[ta.dataset.hookKey] = {enabled:!ta.disabled, value:ta.value};
         updateHookPreview();
+        if (ta.dataset.hookKey === state.hookActiveKey) syncHookEditorUI();
       };
     });
     $$("[data-hook-param]").forEach(b => b.onclick = () => insertHookParam(b.dataset.hookParam));
@@ -639,6 +1150,9 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     const search = $("#log-search"); if (search) search.oninput = () => { state.logQuery = search.value; render(); const n = $("#log-search"); if(n){ n.focus(); n.setSelectionRange(n.value.length,n.value.length); } };
     const logLevel = $("#log-level"); if (logLevel) logLevel.onchange = () => { state.logLevel = logLevel.value; render(); };
     const logProject = $("#log-project-filter"); if (logProject) logProject.onchange = () => { state.logProject = logProject.value; render(); };
+    $$("[data-log-key]").forEach(el => el.onclick = () => selectLog(el.dataset.logKey));
+    const hideHttp = $("#log-hide-http"); if (hideHttp) hideHttp.onchange = () => setHideHttp(hideHttp.checked);
+    if (v === "hooks") syncHookEditorUI();
     renderSignals();
   }
   async function loadSnap() { state.snap = await api("/v1/workbench/snapshot"); startLive(); }
@@ -657,10 +1171,28 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
   }
   async function refresh(force) {
     if (state.view === "hooks" && state.hookDirty && force !== true) { toast("bad", L("hookUnsaved")); return; }
-    try { await loadSnap(); render(); } catch(e) { if(e.status === 401) { state.me = null; state.snap = null; showSignIn("signinExpired", true); } else $("#content").innerHTML = `<div class="notice">${esc(L("loadSnapshotFail",{message:e.message}))}</div>`; }
+    try { await loadSnap(); render(); }
+    catch(e) {
+      if (e && e.status === 401) {
+        if (await recoverSessionAfter401()) {
+          try { await loadSnap(); render(); return; }
+          catch(e2) {
+            if (e2 && e2.status === 401) { sessionExpired(); return; }
+            $("#content").innerHTML = `<div class="notice">${esc(L("loadSnapshotFail",{message:(e2 && e2.message) || String(e2)}))}</div>`;
+            return;
+          }
+        }
+        sessionExpired();
+        return;
+      }
+      $("#content").innerHTML = `<div class="notice">${esc(L("loadSnapshotFail",{message:e.message}))}</div>`;
+    }
   }
   function setView(v) {
-    if (state.view === "hooks" && v !== "hooks") { state.hookDraft = null; state.hookDirty = false; state.hookActiveKey = ""; }
+    if (state.view === "hooks" && v !== "hooks") {
+      if (state.hookDirty && !confirm(L("hookDiscardConfirm"))) return;
+      state.hookDraft = null; state.hookDirty = false; state.hookActiveKey = "";
+    }
     if (v !== "runs") state.openRun = "";
     state.view = v;
     if (v === "hooks") ensureHooks();
@@ -681,7 +1213,7 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     }).catch(e => {
       if ((state.hookProjectId || "") !== pid) return;
       state.hookLoading = ""; state.hookError = (e && e.message) || String(e); render();
-      if (e && e.status === 401) actionFailure(e);
+      if (needsAuthRecovery(e)) actionFailure(e);
     });
   }
   function hookProjectLabel(scope) { return scope === "project" ? L("hookScopeProject") : L("hookScopeGlobal"); }
@@ -710,7 +1242,7 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     try {
       const d = await api(url, {method:"PUT", body:JSON.stringify({prompts})});
       state.hookData = d.hooks || d; state.hookLoadedKey = pid || "__global__"; state.hookDraft = null; state.hookDirty = false; toast("ok", L("hookSaved")); render();
-    } catch(e) { if (e && e.status === 401) actionFailure(e); else toast("bad", L("hookLoadFail", {message:(e && e.message) || String(e)})); }
+    } catch(e) { if (needsAuthRecovery(e)) actionFailure(e); else toast("bad", L("hookLoadFail", {message:(e && e.message) || String(e)})); }
   }
   async function resetHooks() {
     const scope = state.hookScope === "project" && state.hookProjectId ? "project" : "global", pid = state.hookProjectId || "";
@@ -719,7 +1251,7 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     try {
       const d = await api(url, {method:"DELETE"});
       state.hookData = d.hooks || d; state.hookLoadedKey = pid || "__global__"; state.hookDraft = null; state.hookDirty = false; toast("ok", L("hookResetDone")); render();
-    } catch(e) { if (e && e.status === 401) actionFailure(e); else toast("bad", L("hookLoadFail", {message:(e && e.message) || String(e)})); }
+    } catch(e) { if (needsAuthRecovery(e)) actionFailure(e); else toast("bad", L("hookLoadFail", {message:(e && e.message) || String(e)})); }
   }
   function insertHookParam(param) {
     const key = state.hookActiveKey;
@@ -736,8 +1268,17 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     if (document.hidden || !state.autoRefresh || !state.me || !state.snap || pollBusy || liveReady) return;
     if (state.view === "hooks" && state.hookDirty) return;
     pollBusy = true;
-    try { await loadSnap(); if (!autoRenderBlocked()) render(); }
-    catch(e) { if (e && e.status === 401) { state.me = null; state.snap = null; showSignIn("signinExpired", true); } }
+    try {
+      await loadSnap();
+      if (!autoRenderBlocked()) render();
+    } catch(e) {
+      if (e && e.status === 401) {
+        if (await recoverSessionAfter401()) {
+          try { await loadSnap(); if (!autoRenderBlocked()) render(); }
+          catch(e2) { if (e2 && e2.status === 401) sessionExpired(); }
+        } else sessionExpired();
+      }
+    }
     finally { pollBusy = false; }
   }
   async function cancelRun(el) {
@@ -750,7 +1291,7 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
       await refresh();
     } catch(e) {
       el.disabled = false; el.textContent = old;
-      if (e && e.status === 401) actionFailure(e); else toast("bad", L("runCancelFail", {message:(e && e.message) || String(e)}));
+      if (needsAuthRecovery(e)) actionFailure(e); else toast("bad", L("runCancelFail", {message:(e && e.message) || String(e)}));
     }
   }
   async function decideApproval(el) {
@@ -764,7 +1305,7 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
       await refresh();
     } catch(e) {
       el.disabled = false;
-      if (e && e.status === 401) actionFailure(e); else toast("bad", L("approvalDecisionFail", {message:(e && e.message) || String(e)}));
+      if (needsAuthRecovery(e)) actionFailure(e); else toast("bad", L("approvalDecisionFail", {message:(e && e.message) || String(e)}));
     }
   }
   async function loadRoundJournal(el) {
@@ -777,7 +1318,7 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
       render();
     } catch(e) {
       el.disabled = false;
-      if (e && e.status === 401) actionFailure(e); else toast("bad", L("journalLoadFail", {message:(e && e.message) || String(e)}));
+      if (needsAuthRecovery(e)) actionFailure(e); else toast("bad", L("journalLoadFail", {message:(e && e.message) || String(e)}));
     }
   }
   async function roundAction(el, kind) {
@@ -794,7 +1335,7 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
       await refresh();
     } catch(e) {
       el.disabled = false;
-      if (e && e.status === 401) actionFailure(e); else toast("bad", L("roundActionFail", {message:(e && e.message) || String(e)}));
+      if (needsAuthRecovery(e)) actionFailure(e); else toast("bad", L("roundActionFail", {message:(e && e.message) || String(e)}));
     }
   }
   function copyRoundCLI(el) {
@@ -806,7 +1347,7 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     } else fallback();
   }
   function pluginActionFailure(e) {
-    if (e && e.status === 401) actionFailure(e); else toast("bad", L("pluginActionFailed", {message:(e && e.message) || String(e)}));
+    if (needsAuthRecovery(e)) actionFailure(e); else toast("bad", L("pluginActionFailed", {message:(e && e.message) || String(e)}));
   }
   function pluginInstalledToast(d) {
     toast("ok", L("pluginInstalled"));
@@ -866,7 +1407,7 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
       toast("ok", L("goalStarted")); await refresh();
     } catch(e) {
       if (btn) { btn.disabled = false; btn.textContent = L("goalStartBtn"); }
-      if (e && e.status === 401) actionFailure(e); else toast("bad", L("goalActionFail", {message:(e && e.message) || String(e)}));
+      if (needsAuthRecovery(e)) actionFailure(e); else toast("bad", L("goalActionFail", {message:(e && e.message) || String(e)}));
     }
   }
   async function goalAction(el, action) {
@@ -887,12 +1428,12 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
       await refresh();
     } catch(e) {
       el.disabled = false; el.textContent = old;
-      if (e && e.status === 401) actionFailure(e); else toast("bad", L("goalActionFail", {message:(e && e.message) || String(e)}));
+      if (needsAuthRecovery(e)) actionFailure(e); else toast("bad", L("goalActionFail", {message:(e && e.message) || String(e)}));
     }
   }
   async function openPluginUI(plugin) {
     try { const d = await api(`/v1/plugins/${encodeURIComponent(plugin)}/ui-ticket`, {method:"POST", body:"{}"}); window.open(d.url, "_blank", "noopener"); }
-    catch(e) { alert(L("openUiFail", {message:e.message})); }
+    catch(e) { if (needsAuthRecovery(e)) { actionFailure(e); return; } alert(L("openUiFail", {message:e.message})); }
   }
   $("#token-form").onsubmit = async (e) => {
     e.preventDefault();
@@ -902,12 +1443,15 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
     catch(err) { $("#signin-error").textContent = err.message; }
   };
   $("#logout").onclick = async () => {
+    // 本机免登录下登出后下一次 /me 又会自动补发会话，按钮已隐藏；这里再兜底避免误导。
+    if (localNoAuth()) return;
     try { await api("/v1/workbench/logout", {method:"POST"}); } catch {}
     state.me = null; state.snap = null; showSignIn("signinLoggedOut", false);
   };
   $("#refresh").onclick = refresh;
   $("#auto-toggle").onclick = () => { state.autoRefresh = !state.autoRefresh; updateAutoToggle(); if (state.autoRefresh) { startLive(); pollRefresh(); } else stopLive(); };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { startLive(); pollRefresh(); } else stopLive(); });
+  window.addEventListener("beforeunload", (e) => { if (state.view === "hooks" && state.hookDirty) { e.preventDefault(); e.returnValue = ""; return ""; } });
   document.addEventListener("keydown", (e) => {
     const tag = String((e.target && e.target.tagName) || "").toUpperCase();
     if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -922,13 +1466,18 @@ truss plugin install &lt;generated.zip&gt;</pre></div></section>
   applyLanguage();
   (async () => {
     const hash = new URLSearchParams(location.hash.slice(1));
+    let ticketFailed = false;
     if (hash.has("ticket")) {
       try { const d = await api("/v1/workbench/session", {method:"POST", body:JSON.stringify({ticket:hash.get("ticket")})}); history.replaceState(null, "", location.pathname); state.me = d; }
-      catch(e) { showSignIn("signinTicketError", true); history.replaceState(null, "", location.pathname); return; }
+      catch(e) { ticketFailed = true; history.replaceState(null, "", location.pathname); }
     }
     try {
       if (!state.me) state.me = await api("/v1/workbench/me");
       await loadSnap(); showApp(); render();
-    } catch(e) { if (e.status === 401) showSignIn("signinDefault", false); else showSignIn("signinRefreshErr", true); }
+    } catch(e) {
+      // 本机免登录下失效 ticket 不应把用户留在错误页：/me 成功时直接进入；严格模式保留 ticket 错误文案。
+      if (e.status === 401) showSignIn(ticketFailed ? "signinTicketError" : "signinDefault", ticketFailed);
+      else showSignIn("signinRefreshErr", true);
+    }
   })();
 })();

@@ -1,6 +1,6 @@
 // 本文件（host.go）：宿主进程启动（默认入口与 `truss serve` 共用），含可选交互 REPL（M33）。
 //
-// truss: v2.7.7-alpha
+// truss: v2.7.11-alpha
 package main
 
 import (
@@ -19,10 +19,11 @@ import (
 )
 
 type hostOptions struct {
-	Addr    string
-	DataDir string
-	Idle    time.Duration
-	Repl    bool
+	Addr             string
+	DataDir          string
+	Idle             time.Duration
+	Repl             bool
+	RequireLocalAuth bool
 }
 
 func runHost(opts hostOptions) int {
@@ -65,7 +66,7 @@ func runHostWith(opts hostOptions, run hostRunner) int {
 		go runREPLReady(ctx, stop, opts.Addr, addrReady, dataDir)
 	}
 	defer removeOwnHostPID(pidPath)
-	if err := run(ctx, app.Config{Addr: opts.Addr, Version: version, DataDir: opts.DataDir, IdleTimeout: opts.Idle, OnReady: onReady, BuiltinBundleIDs: builtinBundleIDs(), BuiltinBundleZip: builtinBundleZip}); err != nil {
+	if err := run(ctx, app.Config{Addr: opts.Addr, Version: version, DataDir: opts.DataDir, IdleTimeout: opts.Idle, OnReady: onReady, BuiltinBundleIDs: builtinBundleIDs(), BuiltinBundleZip: builtinBundleZip, RequireLocalAuth: opts.RequireLocalAuth}); err != nil {
 		fmt.Fprintln(os.Stderr, "truss:", err)
 		return 1
 	}

@@ -18,8 +18,11 @@ import (
 	"github.com/TimeOoout/truss/twc/workspace"
 )
 
-const defaultWorkflowJSON = `{
+// DefaultWorkflowJSON 是新项目 default workflow 的初始内容（truss new project 与
+// truss workflow add default 共用，避免两处默认定义漂移）。
+const DefaultWorkflowJSON = `{
   "schemaVersion": "twc/v1",
+  "description": "新项目默认 workflow：只运行 project-check 校验项目契约；项目成长后可改用 dev-workflow 模板或按需加入 go-test 等节点。",
   "nodes": [
     {"id": "project-check", "builtin": "project-check"}
   ]
@@ -65,7 +68,7 @@ func NewProjectFiles(name string, extraWorkflowIDs []string, customAgents []byte
 	roadmapText := string(records.RoadmapTemplate(name, date))
 	files := map[string][]byte{
 		"truss.project/project.json":           DefaultProjectBytes(name),
-		"truss.project/workflows/default.json": []byte(defaultWorkflowJSON),
+		"truss.project/workflows/default.json": []byte(DefaultWorkflowJSON),
 		"ROADMAP.md":                           []byte(roadmapText),
 		".gitignore":                           []byte(".truss/\nruns/\nshared/\n.cache/\n"),
 	}
@@ -100,19 +103,22 @@ func NewProjectFiles(name string, extraWorkflowIDs []string, customAgents []byte
 	return files, nil
 }
 
-// WorkflowDescription 返回内置 workflow 的默认用途说明。
+// WorkflowDescription 返回内置 workflow 的默认用途说明（缺省回退用）。
+// 未知 id 返回空字符串，由调用方决定如何展示“未填写用途说明”。
 func WorkflowDescription(id string) string {
 	switch id {
 	case "default":
-		return "project-check 契约校验"
+		return "日常改动与发布前门禁：检查项目契约，跑测试、go vet 与跨平台构建，同步文档，校验治理记录与 CR 台账并收敛 CR。"
 	case "devnote":
-		return "devnote 决策记录（decision agent）"
+		return "记录一次方案决策：按标准模板写 .devnote 记录，校验记录并重建索引后复查项目契约。"
 	case "cr":
-		return "CR 评审 / 验收（decision agent/human）"
+		return "做一轮 CR 评审与验收：评审 agent 写 findings，人工确认处置与验收结论，再生成 CR 结果、重建索引并同步文档。"
+	case "page":
+		return "编辑主页/站点：同步文档、构建站点并运行站点检查。"
 	case "release":
-		return "发布文档 / 批准（decision agent/human）"
+		return "准备发布：更新发布说明与版本/变更记录，等待人工批准后复查项目契约。"
 	default:
-		return "内建 workflow"
+		return ""
 	}
 }
 

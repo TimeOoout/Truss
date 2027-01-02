@@ -8,7 +8,9 @@
 
 `truss version`（或 `truss --version` / `truss -version`）离线打印版本号（构建时 `-ldflags "-X main.version=..."` 注入，源码直接 `go build` 默认为 `dev`）并 `exit 0`，不启动宿主、不监听端口、不创建 dataDir、不读取项目；不支持 `-v`（避免与 verbose 冲突）。`truss help version` 查看说明。
 
-`truss workbench [-no-open]` 读本地 admin token 申请一次性 60 秒 ticket 并打开 `/workbench/#ticket=...`；`truss plugin ui <plugin> [-no-open]` 同理申请插件 UI ticket（`truss_ui` cookie）。详见 [docs/workbench.md](workbench.md) 与 [docs/plugin-ui.md](plugin-ui.md)。
+`truss workbench [-no-open]` 与 `truss plugin ui <plugin> [-no-open]` 仍是 ticket 快捷方式：分别读本地 admin token 申请一次性 60 秒 ticket，打开 `/workbench/#ticket=...` 或插件 UI `/ui/<name>/#ticket=...`（换取 `truss_workbench` / `truss_ui` cookie），自动完成登录、兼容严格模式与旧脚本。本机回环访问默认免登录：直接打开 `/workbench/` 或 `/ui/<name>/` 即可，不必先运行它们，也不需要 ticket。宿主默认本机免登录（回环直连、Host 在白名单、无代理转发头且浏览器同源信号通过时直接进入 `/workbench/` 与 `/ui/<name>/`，无需 ticket）；`truss serve -require-local-auth`（默认 `false`，`-daemon` 透传）或顶层 `truss -require-local-auth` 强制所有访问登录；非本机 Host/RemoteAddr、带 `Forwarded` / `X-Forwarded-*` / `X-Real-IP` / `X-Client-IP` / `CF-Connecting-IP` / `True-Client-IP` / `X-Original-*` / `X-Rewrite-URL` / `Via` 等代理转发头（出现即拒绝，空值也算），或浏览器同源信号不通过（`Sec-Fetch-Site` 为 `cross-site`/`same-site` 等；`Origin` 非同源或为 `null`）的请求不会自动登录。经本机反向代理、SSH 隧道或端口转发访问时必须显式开启 `-require-local-auth`：代理若改写 Host 且不附加转发头，服务端无法与普通本机直连区分。本机模式仍要求写请求同源 `Origin` + `X-Truss-CSRF` 与 HttpOnly + SameSite=Strict cookie，插件 iframe 仍保持 sandbox，admin token 不暴露给页面；本机上的任意程序/扩展可以访问工作台，这是明确的便利性取舍。详见 [docs/workbench.md](workbench.md) 与 [docs/plugin-ui.md](plugin-ui.md)。
+
+workflow 定义可带可选 `description` 用途说明（仓库与内置 workflow 已填，工作台 Workflow 页展示；缺失时显示未填写提示）；`truss workflow list` 仍只输出每行一个 id，不因该字段改变。详见 [docs/workbench.md](workbench.md)。
 
 不带子命令启动前台宿主时会进入 `truss>` REPL。REPL 与顶层 CLI 共用命令表：直接输入 `status`、`run ...`、`plugin ...`、`workflow ...`、`instance ...`、`goal ...`、`workbench ...`、`hook install ...`、`version` 等（不要写 `truss` 前缀）；`help` 只列出 REPL 实际可用的命令，并单独注明 `serve` / `stop` / `mcp` 等必须在 REPL 外运行及原因。`pwd`、`project use <目录>`、`quit` / `exit` 是 REPL 专用命令；运行期 `hook` 事件模式需要独立 stdio。新增顶层命令时要同时同步 REPL 命令表、help 和 `repl_sync_test.go`。
 
@@ -35,7 +37,7 @@
 | `POST /v1/admin/projects/ensure` | 宿主级签发/重建 project token（CLI 的项目命令按需自动调用，一般无需手工） |
 | `POST /v1/permissions/request` | 插件 SDK `RequestPermission` / `request_permission`（插件令牌；无 CLI 申请入口） |
 | `GET /v1/approvals`、`GET /v1/approvals/{id}`、`POST /v1/approvals/{id}/decision` | `truss approval list|show|approve|deny`（`-scope once|run -by human|agent -project 目录`）；服务端按凭据派生 actor：admin/project token 默认 agent，人类需在终端提供 `TRUSS_APPROVAL_TOKEN`（<data>/approval.token） |
-| 无子命令 / `truss serve` | 启动宿主；终端默认进入 `truss> ` REPL（`-repl=false` 关闭）；前台与 `truss serve -daemon`（日志 `<data>/truss.log`）就绪后都会写 `<data>/truss.pid` 与 `<data>/truss.addr`，`truss stop` / `truss serve -stop` 停止；前台也可 Ctrl+C |
+| 无子命令 / `truss serve` | 启动宿主；终端默认进入 `truss> ` REPL（`-repl=false` 关闭）；默认本机免登录，`truss serve -require-local-auth` 或顶层 `truss -require-local-auth` 强制工作台/插件 UI 登录（`truss serve` 默认 `false`，`-daemon` 透传该开关）；前台与 `truss serve -daemon`（日志 `<data>/truss.log`）就绪后都会写 `<data>/truss.pid` 与 `<data>/truss.addr`，`truss stop` / `truss serve -stop` 停止；前台也可 Ctrl+C |
 | `POST /v1/admin/stop` | `truss stop [-data 目录]`（body `{"pid":<pid>}`，`X-Truss-Token: admin.token`）；也可 `truss api POST /v1/admin/stop -body '{"pid":<pid>}'` |
 | `POST /v1/build` | `truss build ...`（本地构建；需要宿主内构建时用 `truss api POST /v1/build -body @req.json`） |
 | `POST /v1/capability` / `/v1/plugin/call` / `/v1/bus/publish` / `/v1/bus/subscribe` | `truss api` 通用客户端（插件令牌用 `-token` 或 `-header`） |

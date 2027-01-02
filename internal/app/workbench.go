@@ -16,6 +16,7 @@ import (
 	"github.com/TimeOoout/truss/internal/contract/manifest"
 	"github.com/TimeOoout/truss/internal/host"
 	"github.com/TimeOoout/truss/internal/services/pluginconfig"
+	"github.com/TimeOoout/truss/internal/services/projecttemplates"
 	"github.com/TimeOoout/truss/twc/project"
 	"github.com/TimeOoout/truss/twc/round"
 )
@@ -236,9 +237,28 @@ func (s *stack) workbenchSnapshot() (any, error) {
 						continue
 					}
 					var wf any
-					if json.Unmarshal(raw, &wf) == nil {
-						workflows = append(workflows, map[string]any{"projectId": id, "project": p["name"], "id": strings.TrimSuffix(e.Name(), ".json"), "workflow": wf})
+					if json.Unmarshal(raw, &wf) != nil {
+						continue
 					}
+					wfID := strings.TrimSuffix(e.Name(), ".json")
+					// description 优先取 workflow 文件；为空（或旧文件没有该字段）时回退
+					// 内置默认说明，仍未命中则保持空字符串，由前端提示“未填写用途说明”。
+					desc := ""
+					if dag, _ := project.ParseWorkflowDAG(raw); dag != nil {
+						desc = strings.TrimSpace(dag.Description)
+					} else if m, ok := wf.(map[string]any); ok {
+						// 文件 schema 暂不合法但仍有可读的 description 时，不因校验失败丢失用途说明。
+						if s, ok := m["description"].(string); ok {
+							desc = strings.TrimSpace(s)
+						}
+					}
+					if desc == "" {
+						desc = projecttemplates.WorkflowDescription(wfID)
+					}
+					workflows = append(workflows, map[string]any{
+						"projectId": id, "project": p["name"], "id": wfID, "workflow": wf,
+						"description": desc,
+					})
 				}
 			}
 		}

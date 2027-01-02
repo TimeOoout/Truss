@@ -1,11 +1,12 @@
 // 本文件（serve.go）：`truss serve`（前台/daemon）与 `truss stop` —— 后台宿主、PID 与日志（M33）。
 //
-// truss: v2.7.5-alpha
+// truss: v2.7.11-alpha
 package main
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"net/http"
@@ -48,32 +49,59 @@ func daemonPaths(dataDir string) (data, pid, log string) {
 	return data, filepath.Join(data, "truss.pid"), filepath.Join(data, "truss.log")
 }
 
-func runServe(args []string) int {
+const serveUsage = "用法: truss serve [-addr 地址] [-data 目录] [-idle-timeout 时长] [-daemon|-stop] [-repl=true|false] [-require-local-auth]"
+
+var errServeExtraArgs = errors.New("truss serve: unexpected arguments")
+
+// serveFlags 是 `truss serve` 的解析结果，单独抽出便于单测 flag 透传。
+type serveFlags struct {
+	Addr             string
+	DataDir          string
+	Idle             time.Duration
+	Daemon           bool
+	Stop             bool
+	Repl             bool
+	RequireLocalAuth bool
+}
+
+func parseServeFlags(args []string) (serveFlags, error) {
 	fs := flag.NewFlagSet("truss serve", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
-	addr := fs.String("addr", "127.0.0.1:7777", "HTTP 监听地址")
-	dataDir := fs.String("data", defaultDataDir(), "数据目录（默认 exe 同级 .truss）")
-	idle := fs.Duration("idle-timeout", 30*time.Minute, "空闲回收阈值（0 关闭）")
-	daemon := fs.Bool("daemon", false, "脱离终端在后台启动宿主；PID/日志写入 data 目录")
-	stop := fs.Bool("stop", false, "停止当前 dataDir 下的宿主（前台或 -daemon，等价 truss stop）")
-	repl := fs.Bool("repl", stdinIsTerminal(), "前台启动时提供交互 REPL（终端默认）")
+	var f serveFlags
+	fs.StringVar(&f.Addr, "addr", "127.0.0.1:7777", "HTTP 监听地址")
+	fs.StringVar(&f.DataDir, "data", defaultDataDir(), "数据目录（默认 exe 同级 .truss）")
+	fs.DurationVar(&f.Idle, "idle-timeout", 30*time.Minute, "空闲回收阈值（0 关闭）")
+	fs.BoolVar(&f.Daemon, "daemon", false, "脱离终端在后台启动宿主；PID/日志写入 data 目录")
+	fs.BoolVar(&f.Stop, "stop", false, "停止当前 dataDir 下的宿主（前台或 -daemon，等价 truss stop）")
+	fs.BoolVar(&f.Repl, "repl", stdinIsTerminal(), "前台启动时提供交互 REPL（终端默认）")
+	fs.BoolVar(&f.RequireLocalAuth, "require-local-auth", false, "要求本机访问工作台/插件 UI 也必须登录（禁用本机免登录）")
 	if err := fs.Parse(args); err != nil {
+		return f, err
+	}
+	if fs.NArg() != 0 {
+		return f, errServeExtraArgs
+	}
+	return f, nil
+}
+
+func runServe(args []string) int {
+	f, err := parseServeFlags(args)
+	if err != nil {
 		if err == flag.ErrHelp {
 			return 0
 		}
+		if err == errServeExtraArgs {
+			fmt.Fprintln(os.Stderr, serveUsage)
+		}
 		return 2
 	}
-	if fs.NArg() != 0 {
-		fmt.Fprintln(os.Stderr, "用法: truss serve [-addr 地址] [-data 目录] [-idle-timeout 时长] [-daemon|-stop] [-repl=true|false]")
-		return 2
+	if f.Stop {
+		return stopHost(f.DataDir)
 	}
-	if *stop {
-		return stopHost(*dataDir)
+	if f.Daemon {
+		return startDaemonWith(f.Addr, f.DataDir, f.Idle, f.RequireLocalAuth)
 	}
-	if *daemon {
-		return startDaemon(*addr, *dataDir, *idle)
-	}
-	return runHost(hostOptions{Addr: *addr, DataDir: *dataDir, Idle: *idle, Repl: *repl})
+	return runHost(hostOptions{Addr: f.Addr, DataDir: f.DataDir, Idle: f.Idle, Repl: f.Repl, RequireLocalAuth: f.RequireLocalAuth})
 }
 
 func runStop(args []string) int {
@@ -91,6 +119,10 @@ func runStop(args []string) int {
 }
 
 func startDaemon(addr, dataDir string, idle time.Duration) int {
+	return startDaemonWith(addr, dataDir, idle, false)
+}
+
+func startDaemonWith(addr, dataDir string, idle time.Duration, requireLocalAuth bool) int {
 	data, pidPath, logPath := daemonPaths(dataDir)
 	if _, err := datadir.Ensure(data); err != nil {
 		fmt.Fprintln(os.Stderr, "truss serve -daemon:", err)
@@ -139,7 +171,7 @@ func startDaemon(addr, dataDir string, idle time.Duration) int {
 		fmt.Fprintln(os.Stderr, "truss serve -daemon:", datadir.AddHint(err, data))
 		return 1
 	}
-	args := []string{"serve", "-addr", addr, "-data", data, "-idle-timeout", idle.String(), "-repl=false"}
+	args := daemonServeArgs(addr, data, idle, false, requireLocalAuth)
 	cmd := exec.Command(exe, args...)
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
@@ -175,6 +207,16 @@ func startDaemon(addr, dataDir string, idle time.Duration) int {
 	_ = logFile.Close()
 	fmt.Printf("Truss 已在后台启动\n  pid: %d\n  addr: %s\n  log: %s\n  stop: truss stop -data %s\n", pid, actual, logPath, dataDir)
 	return 0
+}
+
+// daemonServeArgs 构造 daemon 子进程的 serve 参数；-require-local-auth 显式透传，
+// 保证后台与前台的本机免登录行为一致。
+func daemonServeArgs(addr, data string, idle time.Duration, repl, requireLocalAuth bool) []string {
+	return []string{
+		"serve", "-addr", addr, "-data", data,
+		"-idle-timeout", idle.String(), "-repl=" + strconv.FormatBool(repl),
+		"-require-local-auth=" + strconv.FormatBool(requireLocalAuth),
+	}
 }
 
 func acquireDaemonStartLock(data string, timeout time.Duration) (func(), error) {

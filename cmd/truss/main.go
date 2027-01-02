@@ -7,7 +7,7 @@
 // 后面加一个子系统就要改一次 main。保持它是"壳"，加多少功能都不用动它。
 // 本文件（main.go）：进程入口：子命令分发、监听参数、信号处理。
 //
-// truss: v2.7.7-alpha
+// truss: v2.7.11-alpha
 package main
 
 import (
@@ -151,6 +151,7 @@ func main() {
 	// 空闲回收：打开的插件超过该时长未被使用就自动关闭（0 关闭）。
 	idle := flag.Duration("idle-timeout", 30*time.Minute, "打开插件的空闲回收阈值（0 关闭）")
 	repl := flag.Bool("repl", stdinIsTerminal(), "宿主启动后提供交互 REPL（终端默认；管道/后台不启用）")
+	requireLocalAuth := flag.Bool("require-local-auth", false, "要求本机访问工作台/插件 UI 也必须登录（禁用本机免登录）")
 
 	// 注意默认值绑的是 127.0.0.1 而不是 0.0.0.0：
 	// 这是本地软件，只应被本机访问，不该暴露到局域网。
@@ -161,5 +162,5 @@ func main() {
 		fmt.Fprintln(os.Stderr, "  全部命令: truss help")
 	}
 
-	os.Exit(runHost(hostOptions{Addr: *addr, DataDir: *dataDir, Idle: *idle, Repl: *repl}))
+	os.Exit(runHost(hostOptions{Addr: *addr, DataDir: *dataDir, Idle: *idle, Repl: *repl, RequireLocalAuth: *requireLocalAuth}))
 }

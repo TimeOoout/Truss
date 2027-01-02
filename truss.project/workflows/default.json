@@ -1,5 +1,6 @@
 {
   "schemaVersion": "twc/v1",
+  "description": "日常改动与发布前门禁：检查项目契约，跑测试、go vet 与跨平台构建，同步文档，校验治理记录与 CR 台账并收敛 CR。",
   "nodes": [
     {
       "id": "check",

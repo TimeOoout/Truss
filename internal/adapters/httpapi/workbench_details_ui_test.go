@@ -1,7 +1,8 @@
 // 本文件（workbench_details_ui_test.go）：工作台详情在 2 秒快照刷新下保持展开，
-// 以及输入/文本选择期间不抢换 DOM 的 JS 行为回归（通过 node 执行生产 workbench.js）。
+// 输入/文本选择期间不抢换 DOM、Workflow 用途说明与原始 JSON 折叠的 JS 行为回归
+// （通过 node 执行生产 workbench.js）。
 //
-// truss: v2.7.10-alpha
+// truss: v2.7.11-alpha
 
 package httpapi
 
@@ -203,7 +204,22 @@ function detailsByKey() {
   assert.ok(wb.renderPlugins({ plugins: [{ id: 'pid', name: 'x', version: '1' }], pluginConfigs: [{ projectId: 'p', plugin: 'x', config: {} }], pluginCalls: [], builtinBundles: [] }).includes('data-detail-key="plugin:pid"'));
   assert.ok(wb.renderPlugins({ plugins: [{ id: 'pid', name: 'x', version: '1' }], pluginConfigs: [{ projectId: 'p', plugin: 'x', config: {} }], pluginCalls: [], builtinBundles: [] }).includes('data-detail-key="plugin-config:p:x"'));
   assert.ok(wb.renderGoals({ projects: [], goals: [{ projectId: 'p', goal: { id: 'g1', goal: 'G' } }], approvals: [] }).includes('data-detail-key="goal:p:g1"'));
-  assert.ok(wb.renderChoreographer({ workflows: [{ id: 'wf', project: 'P', projectId: 'p', workflow: {} }] }).includes('data-detail-key="workflow:p:wf"'));
+  // 0117：Workflow choreographer 显示用途说明（snapshot 优先、旧定义回退）、节点列表与折叠 JSON。
+  const wfHtml = wb.renderChoreographer({ workflows: [
+    { id: 'wf', project: 'P', projectId: 'p', description: 'Use this flow when shipping a release.', workflow: { nodes: [{ id: 'check' }, { id: 'test', builtin: 'go-test' }] } },
+    { id: 'wf2', project: 'P', projectId: 'p', workflow: { description: 'Legacy inline description', nodes: [] } },
+    { id: 'wf3', project: 'P', projectId: 'p', workflow: { nodes: [] } },
+  ] });
+  assert.ok(wfHtml.includes('data-detail-key="workflow:p:wf"'));
+  assert.ok(wfHtml.includes('Use this flow when shipping a release.'), 'workflow purpose from snapshot description');
+  assert.ok(wfHtml.includes('Legacy inline description'), 'workflow purpose falls back to the inline definition');
+  assert.ok(wfHtml.includes('Purpose not provided'), 'missing workflow purpose shows the fallback copy');
+  assert.ok(wfHtml.includes('<ol class="workflow-nodes">') && wfHtml.includes('check') && wfHtml.includes('go-test'), 'node list remains visible');
+  assert.ok(wfHtml.includes('<summary>Workflow JSON</summary>'), 'raw workflow JSON remains folded by default');
+  wb.state.lang = 'zh';
+  const wfZh = wb.renderChoreographer({ workflows: [{ id: 'wf', project: 'P', projectId: 'p', description: '', workflow: { nodes: [] } }] });
+  assert.ok(wfZh.includes('未填写用途说明') && wfZh.includes('用途'), 'zh purpose label and missing copy');
+  wb.state.lang = 'en';
   const log = { TS: '2026-12-27T00:00:00Z', Level: 'info', Name: 'evt', Fields: { a: 1 } };
   const logKey = wb.logDetailKey(log);
   assert.ok(wb.renderLogs({ logs: [log], projects: [] }).includes('data-detail-key="' + logKey + '"'));

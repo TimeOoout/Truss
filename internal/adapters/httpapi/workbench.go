@@ -1,6 +1,6 @@
 // 本文件（workbench.go）：0099 工作台的一次性 ticket、持久化 HttpOnly 会话、CSRF 与只读快照入口。
 //
-// truss: v2.7.0-beta
+// truss: v2.7.11-alpha
 
 package httpapi
 
@@ -28,8 +28,11 @@ import (
 var workbenchAssets embed.FS
 
 type WorkbenchDeps struct {
-	DataDir        string
-	Snapshot       func() (any, error)
+	DataDir  string
+	Snapshot func() (any, error)
+	// Logs 是可选的工作台专用日志源（快照与 SSE 每次取 200 条）。
+	// 为 nil 时回退到全局日志源 deps.logs，保持旧行为；/v1/logs 始终走 deps.logs。
+	Logs           func(int) []LogEntry
 	BuiltinBundles []string
 	BuiltinZip     func(id string) ([]byte, error)
 	HooksGet       func(projectID string) (any, error)
@@ -96,6 +99,18 @@ func newWorkbench(deps WorkbenchDeps, adminToken string) *workbenchManager {
 	w := &workbenchManager{deps: deps, adminFp: tokenFingerprint(adminToken), tickets: map[string]wbTicket{}, sessions: map[string]*wbSession{}}
 	w.loadLocked()
 	return w
+}
+
+// attachLogs 给工作台快照补上日志：优先工作台专用日志源（保留非 HTTP 事件），
+// 未注入时回退到全局日志源 deps.logs；两者都没有时不写 logs 字段（旧协议）。
+func (w *workbenchManager) attachLogs(m map[string]any, fallback func(int) []LogEntry) {
+	if w.deps.Logs != nil {
+		m["logs"] = w.deps.Logs(200)
+		return
+	}
+	if fallback != nil {
+		m["logs"] = fallback(200)
+	}
 }
 
 func tokenFingerprint(token string) string {
@@ -240,10 +255,12 @@ func sameOriginWrite(r *http.Request) bool {
 		return false
 	}
 	u, err := url.Parse(origin)
-	if err != nil || u.Host != r.Host || (u.Scheme != "http" && u.Scheme != "https") {
+	if err != nil || u.User != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return false
 	}
-	return true
+	// Host 名大小写不敏感（如 Host: LOCALHOST:7788 与 Origin: http://localhost:7788 同源），
+	// 端口仍按原字符串精确比较。
+	return strings.EqualFold(u.Host, strings.TrimSpace(r.Host))
 }
 
 func (w *workbenchManager) withAuth(next http.Handler, caps CapabilityDeps) http.Handler {
@@ -313,13 +330,28 @@ func (w *workbenchManager) register(mux *http.ServeMux, deps routerDeps, caps Ca
 	mux.HandleFunc("GET /workbench/workbench.css", func(rw http.ResponseWriter, r *http.Request) { w.serveAsset(rw, "workbench_assets/workbench.css") })
 	mux.HandleFunc("GET /workbench/workbench.js", func(rw http.ResponseWriter, r *http.Request) { w.serveAsset(rw, "workbench_assets/workbench.js") })
 	mux.HandleFunc("GET /v1/workbench/me", func(rw http.ResponseWriter, r *http.Request) {
+		rw.Header().Set("Cache-Control", "no-store")
+		rw.Header().Set("Referrer-Policy", "no-referrer")
+		rw.Header().Set("X-Content-Type-Options", "nosniff")
 		raw := wbCookie(r)
 		s := w.lookupSession(raw)
+		localNoAuth := localNoAuthAllowed(r, deps.requireLocalAuth)
+		if s == nil && localNoAuth {
+			// 0117：本机免登录只复用原有会话签发逻辑自动建立受保护会话；
+			// 写请求的 Origin + X-Truss-CSRF 保护与 cookie 属性保持不变。
+			now := time.Now()
+			w.mu.Lock()
+			raw, _ = w.issueSessionLocked(now)
+			w.saveLocked()
+			w.mu.Unlock()
+			http.SetCookie(rw, &http.Cookie{Name: "truss_workbench", Value: raw, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: int(wbIdleTTL.Seconds())})
+			s = w.lookupSession(raw)
+		}
 		if s == nil {
 			writeJSON(rw, http.StatusUnauthorized, map[string]any{"error": "需要工作台会话"})
 			return
 		}
-		writeJSON(rw, http.StatusOK, map[string]any{"ok": true, "csrf": s.csrf, "idleExpiresAt": s.idleExpires, "absoluteExpiresAt": s.absoluteExp})
+		writeJSON(rw, http.StatusOK, map[string]any{"ok": true, "csrf": s.csrf, "idleExpiresAt": s.idleExpires, "absoluteExpiresAt": s.absoluteExp, "localNoAuth": localNoAuth})
 	})
 	mux.HandleFunc("POST /v1/workbench/tickets", func(rw http.ResponseWriter, r *http.Request) {
 		if !authorized(r, caps.Token, caps.Insecure) {
@@ -369,7 +401,7 @@ func (w *workbenchManager) register(mux *http.ServeMux, deps routerDeps, caps Ca
 			return
 		}
 		http.SetCookie(rw, &http.Cookie{Name: "truss_workbench", Value: raw, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: int(wbIdleTTL.Seconds())})
-		writeJSON(rw, http.StatusOK, map[string]any{"ok": true, "csrf": csrf})
+		writeJSON(rw, http.StatusOK, map[string]any{"ok": true, "csrf": csrf, "localNoAuth": localNoAuthAllowed(r, deps.requireLocalAuth)})
 	})
 	mux.HandleFunc("POST /v1/workbench/session/token", func(rw http.ResponseWriter, r *http.Request) {
 		if !sameOriginWrite(r) && r.Header.Get("Origin") != "" {
@@ -395,7 +427,7 @@ func (w *workbenchManager) register(mux *http.ServeMux, deps routerDeps, caps Ca
 		w.saveLocked()
 		w.mu.Unlock()
 		http.SetCookie(rw, &http.Cookie{Name: "truss_workbench", Value: raw, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: int(wbIdleTTL.Seconds())})
-		writeJSON(rw, http.StatusOK, map[string]any{"ok": true, "csrf": csrf})
+		writeJSON(rw, http.StatusOK, map[string]any{"ok": true, "csrf": csrf, "localNoAuth": localNoAuthAllowed(r, deps.requireLocalAuth)})
 	})
 	mux.HandleFunc("POST /v1/workbench/logout", func(rw http.ResponseWriter, r *http.Request) {
 		raw := wbCookie(r)
@@ -428,9 +460,7 @@ func (w *workbenchManager) register(mux *http.ServeMux, deps routerDeps, caps Ca
 		}
 		m["version"] = deps.version
 		m["dataDir"] = deps.dataDir
-		if deps.logs != nil {
-			m["logs"] = deps.logs(200)
-		}
+		w.attachLogs(m, deps.logs)
 		bundles := w.deps.BuiltinBundles
 		if bundles == nil {
 			bundles = []string{}
@@ -474,9 +504,7 @@ func (w *workbenchManager) register(mux *http.ServeMux, deps routerDeps, caps Ca
 			}
 			m["version"] = deps.version
 			m["dataDir"] = deps.dataDir
-			if deps.logs != nil {
-				m["logs"] = deps.logs(200)
-			}
+			w.attachLogs(m, deps.logs)
 			bundles := w.deps.BuiltinBundles
 			if bundles == nil {
 				bundles = []string{}

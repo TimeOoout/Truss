@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/TimeOoout/truss/twc/project"
 )
 
 func TestDefaultProjectAndWorkspaceBytes(t *testing.T) {
@@ -47,6 +49,39 @@ func TestNewProjectFilesRendersAgentAndWorkflows(t *testing.T) {
 	}
 	if _, ok := files["truss.project/project.json"]; !ok {
 		t.Fatal("project.json missing")
+	}
+}
+
+func TestNewProjectDefaultWorkflowHasDescription(t *testing.T) {
+	files, err := NewProjectFiles("demo", nil, nil, false, "hello {{name}}", func(id string) ([]byte, error) {
+		t.Fatalf("unexpected workflow id %q", id)
+		return nil, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := files["truss.project/workflows/default.json"]
+	if string(raw) != DefaultWorkflowJSON {
+		t.Fatalf("默认 workflow 应使用 DefaultWorkflowJSON: %s", raw)
+	}
+	dag, vs := project.ParseWorkflowDAG(raw)
+	if dag == nil || len(vs) != 0 {
+		t.Fatalf("默认 workflow 应合法: %v", vs)
+	}
+	if strings.TrimSpace(dag.Description) == "" {
+		t.Fatal("默认 workflow 应带用途说明")
+	}
+}
+
+func TestWorkflowDescriptionBuiltinFallbacks(t *testing.T) {
+	for _, id := range []string{"default", "devnote", "cr", "page", "release"} {
+		desc := WorkflowDescription(id)
+		if strings.TrimSpace(desc) == "" {
+			t.Fatalf("WorkflowDescription(%q) 应有内置回退说明", id)
+		}
+	}
+	if got := WorkflowDescription("custom"); got != "" {
+		t.Fatalf("未知 workflow id 应返回空字符串，实际 %q", got)
 	}
 }
 

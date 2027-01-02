@@ -1,5 +1,6 @@
 {
   "schemaVersion": "twc/v1",
+  "description": "准备发布：更新发布说明与版本/变更记录，等待人工批准后复查项目契约。",
   "nodes": [
     {"id": "project-check", "builtin": "project-check"},
     {"id": "update-release-docs", "after": ["project-check"], "decision": {

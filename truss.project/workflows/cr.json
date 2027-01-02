@@ -1,5 +1,6 @@
 {
   "schemaVersion": "twc/v1",
+  "description": "做一轮 CR 评审与验收：评审 agent 写 findings，人工确认处置与验收结论，再生成 CR 结果、重建索引并同步文档。",
   "nodes": [
     {
       "id": "project-check",

@@ -12,7 +12,7 @@
 //
 // 本文件（app.go）：组装点：注册表、日志、调度器、能力网关与 HTTP 生命周期。
 //
-// truss: v2.7.10-alpha
+// truss: v2.7.11-alpha
 package app
 
 import (
@@ -58,6 +58,11 @@ type Config struct {
 	// 供工作台插件管理的内嵌安装入口使用（命令包 main 负责打包实现）。
 	BuiltinBundleIDs []string
 	BuiltinBundleZip func(id string) ([]byte, error)
+
+	// RequireLocalAuth 为 true 时禁用本机免登录（0117）：
+	// 即使工作台/插件 UI 经回环直连，也要求原有登录/ticket 会话流程。
+	// 默认 false；由 `truss serve -require-local-auth` 透传（含 -daemon）。
+	RequireLocalAuth bool
 }
 
 // Run 启动框架，阻塞直到 ctx 被取消或发生不可恢复的错误。
@@ -239,6 +244,9 @@ func Run(ctx context.Context, cfg Config) error {
 		}
 		return out
 	}
+	// 工作台专用日志源：在 http.request 轮询洪水下仍保留非 HTTP 真实事件（0117）。
+	// /v1/logs 与 CLI 仍走上面的 logsFn 与日志文件，语义不变。
+	wbLogsFn := workbenchLogsFn(lg)
 
 	// 把调度器状态翻译成 HTTP 的稳定形状（CR-071）。
 	statusFn := func() []httpapi.PluginStatus {
@@ -252,6 +260,7 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 
 	srv := host.NewHTTPServer(host.WithLogging(lg, httpapi.LocalHostOnly(newHandler(cfg.Version, store, capDeps,
+		httpapi.WithRequireLocalAuth(cfg.RequireLocalAuth),
 		httpapi.WithPluginStatus(statusFn),
 		httpapi.WithLogs(logsFn),
 		httpapi.WithDataDir(dataDir),
@@ -268,6 +277,7 @@ func Run(ctx context.Context, cfg Config) error {
 		}),
 		httpapi.WithWorkbench(httpapi.WorkbenchDeps{
 			DataDir: dataDir, Snapshot: st.workbenchSnapshot,
+			Logs:           wbLogsFn,
 			BuiltinBundles: cfg.BuiltinBundleIDs, BuiltinZip: cfg.BuiltinBundleZip,
 			HooksGet: st.workbenchHooks,
 			HooksSave: func(scope, projectID string, prompts map[string]string) (any, error) {

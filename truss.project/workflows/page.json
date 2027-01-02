@@ -1,5 +1,6 @@
 {
   "schemaVersion": "twc/v1",
+  "description": "编辑主页/站点：同步文档、构建站点并运行站点检查。",
   "nodes": [
     {
       "id": "project-check",
